@@ -66,7 +66,7 @@ func (this *Gemini) WatchTradesAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Gemini) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Gemini) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -108,7 +108,6 @@ func (this *Gemini) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symb
 		limitResolved = trades.GetLimit(market["symbol"], limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -127,7 +126,7 @@ func (this *Gemini) WatchTradesForSymbolsAsync(symbols []any, optionalArgs ...an
 	go this.watchTradesForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *Gemini) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbols []any, optionalArgs ...any) any {
+func (this *Gemini) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbols []any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -147,7 +146,6 @@ func (this *Gemini) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Tr
 		limitResolved = trades.GetLimit(tradeSymbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 func (this *Gemini) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
@@ -312,7 +310,11 @@ func (this *Gemini) HandleTradesForMultidata(client ccxt.ClientInterface, trades
 		var market map[string]any = this.SafeMarket(marketId)
 		var symbol *string = this.SafeString(market, "symbol", "")
 		var trade map[string]any = this.ParseWsTrade(rawTrade, market)
-		trade["timestamp"] = timestamp
+		if timestamp != nil {
+			trade["timestamp"] = *timestamp
+		} else {
+			trade["timestamp"] = nil
+		}
 		trade["datetime"] = this.Iso8601(timestamp)
 		if !(this.Trades.Get(symbol) != nil) {
 			this.Trades.Store(symbol, ccxt.NewArrayCache(tradesLimit))
@@ -351,7 +353,7 @@ func (this *Gemini) WatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan c
 	go this.watchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Gemini) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Gemini) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -389,7 +391,6 @@ func (this *Gemini) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbo
 		limitResolved = ohlcv.GetLimit(symbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(ohlcv, since, limitResolved, 0, true))}
-	return nil
 }
 
 func (this *Gemini) HandleOHLCV(client ccxt.ClientInterface, message map[string]any) map[string]any {
@@ -419,25 +420,26 @@ func (this *Gemini) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 	//     }
 	//
 	var typeVar *string = this.SafeString(message, "type", "")
-	var timeframeIdFull string = (*typeVar)[8:]
+	sliceStr1 := *typeVar
+	var timeframeIdFull string = sliceStr1[min(8, len(sliceStr1)):]
 	var timeframeEndIndex int64 = int64(strings.Index(timeframeIdFull, "_"))
-	sliceLen2 := int64(len(timeframeIdFull))
-	var sliceStart1 int64 = 0
-	if sliceStart1 < 0 {
-		sliceStart1 = 0
-	} else if sliceStart1 > sliceLen2 {
-		sliceStart1 = sliceLen2
+	sliceLen3 := int64(len(timeframeIdFull))
+	var sliceStart2 int64 = 0
+	if sliceStart2 < 0 {
+		sliceStart2 = 0
+	} else if sliceStart2 > sliceLen3 {
+		sliceStart2 = sliceLen3
 	}
-	var sliceEnd3 int64 = timeframeEndIndex
-	if sliceEnd3 < 0 {
-		sliceEnd3 = sliceLen2 + sliceEnd3
+	var sliceEnd4 int64 = timeframeEndIndex
+	if sliceEnd4 < 0 {
+		sliceEnd4 = sliceLen3 + sliceEnd4
 	}
-	if sliceEnd3 < sliceStart1 {
-		sliceEnd3 = sliceStart1
-	} else if sliceEnd3 > sliceLen2 {
-		sliceEnd3 = sliceLen2
+	if sliceEnd4 < sliceStart2 {
+		sliceEnd4 = sliceStart2
+	} else if sliceEnd4 > sliceLen3 {
+		sliceEnd4 = sliceLen3
 	}
-	var timeframeId string = timeframeIdFull[sliceStart1:sliceEnd3]
+	var timeframeId string = timeframeIdFull[sliceStart2:sliceEnd4]
 	var marketId string = strings.ToLower(*this.SafeString(message, "symbol", ""))
 	var market map[string]any = this.SafeMarket(marketId)
 	var symbol *string = this.SafeSymbol(marketId, market)
@@ -447,32 +449,32 @@ func (this *Gemini) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 		return message
 	}
 	symbolOhlcvs := this.Ohlcvs.Get(symbol)
-	_, ok4 := symbolOhlcvs[*timeframe]
-	if !(ok4) {
+	_, ok5 := symbolOhlcvs[*timeframe]
+	if !(ok5) {
 		var limit int64 = *this.SafeInteger(this.Options, "OHLCVLimit", 1000)
-		dict5 := this.Ohlcvs.Get(symbol)
-		if dict5 == nil {
-			dict5 = map[string]any{}
+		dict6 := this.Ohlcvs.Get(symbol)
+		if dict6 == nil {
+			dict6 = map[string]any{}
 		}
-		this.Ohlcvs.Store(symbol, dict5)
-		ohlcvMap6 := maps.Clone(this.Ohlcvs.Get(symbol))
-		if ohlcvMap6 == nil {
-			ohlcvMap6 = map[string]any{}
+		this.Ohlcvs.Store(symbol, dict6)
+		ohlcvMap7 := maps.Clone(this.Ohlcvs.Get(symbol))
+		if ohlcvMap7 == nil {
+			ohlcvMap7 = map[string]any{}
 		}
-		ohlcvMap6[*timeframe] = ccxt.NewArrayCacheByTimestamp(limit)
-		this.Ohlcvs.Store(symbol, ohlcvMap6)
+		ohlcvMap7[*timeframe] = ccxt.NewArrayCacheByTimestamp(limit)
+		this.Ohlcvs.Store(symbol, ohlcvMap7)
 	}
-	v7, _ := this.Ohlcvs.Get(symbol)[*timeframe].(ccxt.WsArrayCache)
-	var stored ccxt.WsArrayCache = v7
+	v8, _ := this.Ohlcvs.Get(symbol)[*timeframe].(ccxt.WsArrayCache)
+	var stored ccxt.WsArrayCache = v8
 	var changesLength int64 = int64(len(changes))
 	// reverse order of array to store candles in ascending order
 	for i := int64(0); i < changesLength; i++ {
-		var index9 int64 = changesLength - i - 1
-		var rows8 []any
-		if index9 >= 0 && index9 < int64(len(changes)) {
-			rows8, _ = changes[index9].([]any)
+		var index10 int64 = changesLength - i - 1
+		var rows9 []any
+		if index10 >= 0 && index10 < int64(len(changes)) {
+			rows9, _ = changes[index10].([]any)
 		}
-		stored.Append(ccxt.OHLCVToList(this.ParseOHLCV(rows8, market)))
+		stored.Append(ccxt.OHLCVToList(this.ParseOHLCV(rows9, market)))
 	}
 	var messageHash string = "ohlcv:" + *symbol + ":" + timeframeId
 	client.Resolve(stored, messageHash)
@@ -491,10 +493,10 @@ func (this *Gemini) HandleOHLCV(client ccxt.ClientInterface, message map[string]
  */
 func (this *Gemini) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.OrderBookInterface] {
 	ch := make(chan ccxt.AsyncResult[ccxt.OrderBookInterface], 1)
-	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
+	go this.watchOrderBookBody(ch, symbol)
 	return ch
 }
-func (this *Gemini) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Gemini) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if ccxt.SafeMapIsNil(this.Markets) {
@@ -531,7 +533,6 @@ func (this *Gemini) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookIn
 	v3, _ := r1.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v3
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 func (this *Gemini) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {
@@ -613,7 +614,7 @@ func (this *Gemini) WatchOrderBookForSymbolsAsync(symbols []any, optionalArgs ..
 	go this.watchOrderBookForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *Gemini) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbols []any, optionalArgs ...any) any {
+func (this *Gemini) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbols []any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -624,7 +625,6 @@ func (this *Gemini) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.O
 	v1, _ := r.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v1
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 /**
@@ -641,7 +641,7 @@ func (this *Gemini) WatchBidsAsksAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.watchBidsAsksBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Gemini) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) any {
+func (this *Gemini) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -652,7 +652,6 @@ func (this *Gemini) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 	}
 	v1, _ := r.Value.(map[string]any)
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(v1)}
-	return nil
 }
 
 func (this *Gemini) HandleBidsAsksForMultidata(client ccxt.ClientInterface, rawBidAskChanges []any, timestamp *int64, nonce *int64) {
@@ -699,7 +698,11 @@ func (this *Gemini) HandleBidsAsksForMultidata(client ccxt.ClientInterface, rawB
 		currentBidAsk = this.Extend(map[string]any{}, cachedBidAsk)
 	} else {
 		currentBidAsk = this.Extend(ccxt.TickerToMap(this.ParseTicker(map[string]any{})))
-		currentBidAsk["symbol"] = symbol
+		if symbol != nil {
+			currentBidAsk["symbol"] = *symbol
+		} else {
+			currentBidAsk["symbol"] = nil
+		}
 	}
 	var messageHash string = "bidsasks:" + *symbol
 	// last update always overwrites the previous state and is the latest state
@@ -713,14 +716,34 @@ func (this *Gemini) HandleBidsAsksForMultidata(client ccxt.ClientInterface, rawB
 		}
 		var size *float64 = this.ParseNumber(sizeString)
 		if rawSide != nil && *rawSide == "bid" {
-			currentBidAsk["bid"] = price
-			currentBidAsk["bidVolume"] = size
+			if price != nil {
+				currentBidAsk["bid"] = *price
+			} else {
+				currentBidAsk["bid"] = nil
+			}
+			if size != nil {
+				currentBidAsk["bidVolume"] = *size
+			} else {
+				currentBidAsk["bidVolume"] = nil
+			}
 		} else {
-			currentBidAsk["ask"] = price
-			currentBidAsk["askVolume"] = size
+			if price != nil {
+				currentBidAsk["ask"] = *price
+			} else {
+				currentBidAsk["ask"] = nil
+			}
+			if size != nil {
+				currentBidAsk["askVolume"] = *size
+			} else {
+				currentBidAsk["askVolume"] = nil
+			}
 		}
 	}
-	currentBidAsk["timestamp"] = timestamp
+	if timestamp != nil {
+		currentBidAsk["timestamp"] = *timestamp
+	} else {
+		currentBidAsk["timestamp"] = nil
+	}
 	currentBidAsk["datetime"] = this.Iso8601(timestamp)
 	currentBidAsk["info"] = rawBidAskChanges
 	var bidsAsksDict map[string]any = map[string]any{}
@@ -734,7 +757,7 @@ func (this *Gemini) HelperForWatchMultipleConstructAsync(itemHashName string, op
 	go this.helperForWatchMultipleConstructBody(ch, itemHashName, optionalArgs...)
 	return ch
 }
-func (this *Gemini) helperForWatchMultipleConstructBody(ch chan ccxt.AsyncResult[any], itemHashName string, optionalArgs ...any) any {
+func (this *Gemini) helperForWatchMultipleConstructBody(ch chan ccxt.AsyncResult[any], itemHashName string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -781,7 +804,6 @@ func (this *Gemini) helperForWatchMultipleConstructBody(ch chan ccxt.AsyncResult
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r1.Value}
-	return nil
 }
 
 func (this *Gemini) HandleOrderBookForMultidata(client ccxt.ClientInterface, rawOrderBookChanges []any, timestamp *int64, nonce *int64) {
@@ -889,7 +911,7 @@ func (this *Gemini) WatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResul
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Gemini) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Gemini) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -932,7 +954,6 @@ func (this *Gemini) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opti
 		limitResolved = orders.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true))}
-	return nil
 }
 
 func (this *Gemini) HandleHeartbeat(client ccxt.ClientInterface, message map[string]any) map[string]any {

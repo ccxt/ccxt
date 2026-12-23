@@ -618,9 +618,7 @@ public partial class deepcoin : ccxt.deepcoin
         }
         Dictionary<string, object> market = this.market(symbol);
         string messageHash = (("orderbook" + "::") + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)));
-        (string?, IDictionary<string, object>) _tuple8 = this.orderBookSuffix(market, "watchOrderBook", parameters);
-        string suffix = _tuple8.Item1;
-        IDictionary<string, object> paramsValue = _tuple8.Item2;
+        (string suffix, IDictionary<string, object> paramsValue) = this.orderBookSuffix(market, "watchOrderBook", parameters);
         ccxt.pro.IOrderBook orderbook = await this.watchPublic<ccxt.pro.IOrderBook>(market, messageHash, "25", paramsValue, suffix);
         return orderbook.limit().Copy();
     }
@@ -644,9 +642,7 @@ public partial class deepcoin : ccxt.deepcoin
         }
         Dictionary<string, object> market = this.market(symbol);
         string messageHash = (("orderbook" + "::") + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)));
-        (string?, IDictionary<string, object>) _tuple9 = this.orderBookSuffix(market, "unWatchOrderBook", parameters);
-        string suffix = _tuple9.Item1;
-        IDictionary<string, object> paramsValue = _tuple9.Item2;
+        (string suffix, IDictionary<string, object> paramsValue) = this.orderBookSuffix(market, "unWatchOrderBook", parameters);
         Dictionary<string, object> subscription = new Dictionary<string, object>() { { "topic", "orderbook" } };
         return await this.unWatchPublic<object>(market, messageHash, "25", paramsValue, subscription, suffix);
     }
@@ -666,9 +662,7 @@ public partial class deepcoin : ccxt.deepcoin
         // itself was accepted on 116 and 117 of them, and the handful whose
         // tick was rejected accepted the next coarser level
         string symbol = this.safeString(market, "symbol", "");
-        (string?, IDictionary<string, object>) _tuple10 = this.handleOptionStringAndParams(parameters, methodName, "aggregation");
-        string aggregationOption = _tuple10.Item1;
-        IDictionary<string, object> paramsAggregation = _tuple10.Item2;
+        (string aggregationOption, IDictionary<string, object> paramsAggregation) = this.handleOptionStringAndParams(parameters, methodName, "aggregation");
         string aggregation = aggregationOption;
         if ((aggregation == null))
         {
@@ -1079,7 +1073,7 @@ public partial class deepcoin : ccxt.deepcoin
         {
             messageHashes.Add(messageHash);
         }
-        string url = (((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item11) == true ? _item11 : null)?.TryGetValue("private", out var _item12) == true ? _item12 : null))) + "?listenKey=") + listenKey);
+        string url = (((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item8) == true ? _item8 : null)?.TryGetValue("private", out var _item9) == true ? _item9 : null))) + "?listenKey=") + listenKey);
         ccxt.pro.ArrayCache positions = await this.watchMultiple<ccxt.pro.ArrayCache>(url, messageHashes, parameters, new List<object>() { "private" });
         if (this.newUpdates)
         {

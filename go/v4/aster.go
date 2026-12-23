@@ -1178,7 +1178,7 @@ func (this *Aster) FetchCurrenciesAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchCurrenciesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Aster) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1201,7 +1201,6 @@ func (this *Aster) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opti
 	//     ]
 	//
 	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(sapiRows)}
-	return nil
 }
 
 func (this *Aster) ParseCurrency(rawCurrency any) map[string]any {
@@ -1251,7 +1250,7 @@ func (this *Aster) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]M
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Aster) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1388,7 +1387,6 @@ func (this *Aster) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opti
 	}
 	var rows []any = this.ArrayConcat(sapiRows, fapiRowsFiltered)
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(rows))}
-	return nil
 }
 
 func (this *Aster) ParseMarket(market any) map[string]any {
@@ -1546,7 +1544,7 @@ func (this *Aster) FetchTimeAsync(optionalArgs ...any) <-chan AsyncResult[*int64
 	go this.fetchTimeBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) any {
+func (this *Aster) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1574,7 +1572,6 @@ func (this *Aster) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...an
 	// }
 	//
 	ch <- AsyncResult[*int64]{Value: this.SafeInteger(response, "serverTime")}
-	return nil
 }
 
 func (this *Aster) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -1621,7 +1618,7 @@ func (this *Aster) FetchOHLCVAsync(symbol string, timeframe *string, since *int6
 	go this.fetchOHLCVBody(ch, symbol, timeframe, since, limit, params)
 	return ch
 }
-func (this *Aster) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Aster) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if timeframe == nil {
@@ -1640,7 +1637,7 @@ func (this *Aster) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, t
 	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	if limit != nil {
 		request["limit"] = min(*limit, 1500)
@@ -1663,7 +1660,6 @@ func (this *Aster) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, t
 	}
 	var response []any = r1.Value
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(response, market, *timeframe, since, limit, false))}
-	return nil
 }
 
 func (this *Aster) FetchKlinesByPriceAsync(market map[string]any, price *string, request map[string]any) <-chan AsyncResult[[]any] {
@@ -1671,7 +1667,7 @@ func (this *Aster) FetchKlinesByPriceAsync(market map[string]any, price *string,
 	go this.fetchKlinesByPriceBody(ch, market, price, request)
 	return ch
 }
-func (this *Aster) fetchKlinesByPriceBody(ch chan AsyncResult[[]any], market map[string]any, price *string, request map[string]any) any {
+func (this *Aster) fetchKlinesByPriceBody(ch chan AsyncResult[[]any], market map[string]any, price *string, request map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if price != nil && *price == "mark" {
@@ -1680,14 +1676,14 @@ func (this *Aster) fetchKlinesByPriceBody(ch chan AsyncResult[[]any], market map
 			panic(r.Err)
 		}
 		ch <- AsyncResult[[]any]{Value: r.Value}
-		return nil
+		return
 	} else if price != nil && *price == "index" {
 		r1 := <-this.FapiPublicGetV3IndexPriceKlines(request)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]any]{Value: r1.Value}
-		return nil
+		return
 	} else {
 		//
 		// both SPOT & PERP has same format
@@ -1715,14 +1711,14 @@ func (this *Aster) fetchKlinesByPriceBody(ch chan AsyncResult[[]any], market map
 				panic(r2.Err)
 			}
 			ch <- AsyncResult[[]any]{Value: r2.Value}
-			return nil
+			return
 		}
 		r3 := <-this.SapiPublicGetV3Klines(request)
 		if r3.Err != nil {
 			panic(r3.Err)
 		}
 		ch <- AsyncResult[[]any]{Value: r3.Value}
-		return nil
+		return
 	}
 }
 
@@ -1868,7 +1864,7 @@ func (this *Aster) FetchTradesAsync(symbol string, since *int64, limit *int64, p
 	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Aster) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
+func (this *Aster) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1891,7 +1887,11 @@ func (this *Aster) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, 
 	_, ok1 := params["until"]
 	var untilDefined bool = (ok1)
 	if sinceDefined {
-		request["startTime"] = since
+		if since != nil {
+			request["startTime"] = *since
+		} else {
+			request["startTime"] = nil
+		}
 	}
 	var paramsUntil map[string]any = params
 	if untilDefined {
@@ -1932,7 +1932,7 @@ func (this *Aster) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, 
 		// ]
 		//
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
-		return nil
+		return
 	} else {
 		var tern3 []any
 		if swap {
@@ -1964,7 +1964,7 @@ func (this *Aster) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, 
 		//        }, ...
 		//
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
-		return nil
+		return
 	}
 }
 
@@ -1986,7 +1986,7 @@ func (this *Aster) FetchMyTradesAsync(symbol *string, since *int64, limit *int64
 	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Aster) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Aster) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -2004,7 +2004,7 @@ func (this *Aster) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *strin
 	}
 	marketType, paramsMarketType := this.HandleMarketTypeAndParams("fetchMyTrades", market, params)
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	if limit != nil {
 		request["limit"] = min(*limit, 1000)
@@ -2050,7 +2050,6 @@ func (this *Aster) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *strin
 	// }
 	//
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(response, market, since, limit, paramsUntil))}
-	return nil
 }
 
 /**
@@ -2069,7 +2068,7 @@ func (this *Aster) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-cha
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Aster) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -2127,7 +2126,6 @@ func (this *Aster) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol str
 	//
 	var timestamp *int64 = this.SafeInteger(response, "T")
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(response, symbol, timestamp, "bids", "asks"))}
-	return nil
 }
 
 func (this *Aster) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
@@ -2246,7 +2244,7 @@ func (this *Aster) FetchTickerAsync(symbol string, optionalArgs ...any) <-chan A
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Aster) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2307,7 +2305,6 @@ func (this *Aster) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, o
 	//    }
 	//
 	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(this.Extend(map[string]any{}, response), market)}
-	return nil
 }
 
 /**
@@ -2327,7 +2324,7 @@ func (this *Aster) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[map
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Aster) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -2375,17 +2372,16 @@ func (this *Aster) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opti
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(r1.Value, symbolsNormalized))}
-		return nil
+		return
 	} else if marketType != nil && *marketType == "spot" {
 		r2 := <-this.SapiPublicGetV3Ticker24hr(paramsMarketType)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
 		ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(r2.Value, symbolsNormalized))}
-		return nil
+		return
 	}
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(nil, symbolsNormalized))}
-	return nil
 }
 
 /**
@@ -2404,7 +2400,7 @@ func (this *Aster) FetchLastPricesAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchLastPricesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchLastPricesBody(ch chan AsyncResult[map[string]LastPrice], optionalArgs ...any) any {
+func (this *Aster) fetchLastPricesBody(ch chan AsyncResult[map[string]LastPrice], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -2461,7 +2457,6 @@ func (this *Aster) fetchLastPricesBody(ch chan AsyncResult[map[string]LastPrice]
 	}
 	var symbolsNormalized2 []string = this.MarketSymbols(symbolsNormalized, nil, true, false, false)
 	ch <- AsyncResult[map[string]LastPrice]{Value: LastPriceMapFromMap(this.IndexBy(this.FilterByArray(results, "symbol", symbolsNormalized2, false), "symbol"))}
-	return nil
 }
 
 func (this *Aster) ParseLastPrice(entry map[string]any, optionalArgs ...any) map[string]any {
@@ -2502,7 +2497,7 @@ func (this *Aster) FetchBidsAsksAsync(optionalArgs ...any) <-chan AsyncResult[ma
 	go this.fetchBidsAsksBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Aster) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -2518,7 +2513,7 @@ func (this *Aster) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], opt
 	marketType, paramsMarketType := this.HandleMarketTypeAndParams("fetchBidsAsks", market, params)
 	if (marketType == nil || *marketType != "swap") && (marketType == nil || *marketType != "spot") {
 		ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(nil, symbolsNormalized))}
-		return nil
+		return
 	}
 	var tern1 []any
 	if marketType != nil && *marketType == "swap" {
@@ -2550,7 +2545,6 @@ func (this *Aster) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], opt
 	//        }, ...
 	//
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(response, symbolsNormalized))}
-	return nil
 }
 
 func (this *Aster) ParseFundingRate(contract map[string]any, optionalArgs ...any) FundingRate {
@@ -2625,7 +2619,7 @@ func (this *Aster) FetchFundingRateAsync(symbol string, optionalArgs ...any) <-c
 	go this.fetchFundingRateBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) any {
+func (this *Aster) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2661,7 +2655,6 @@ func (this *Aster) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol
 	//     }
 	//
 	ch <- AsyncResult[FundingRate]{Value: this.ParseFundingRate(this.Extend(map[string]any{}, response), market)}
-	return nil
 }
 
 /**
@@ -2678,7 +2671,7 @@ func (this *Aster) FetchFundingRatesAsync(optionalArgs ...any) <-chan AsyncResul
 	go this.fetchFundingRatesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) any {
+func (this *Aster) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -2710,7 +2703,6 @@ func (this *Aster) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingR
 	//     ]
 	//
 	ch <- AsyncResult[map[string]FundingRate]{Value: FundingRateMapFromMap(this.ParseFundingRates(this.ToArray(response), symbolsNormalized))}
-	return nil
 }
 
 /**
@@ -2727,7 +2719,7 @@ func (this *Aster) FetchFundingIntervalsAsync(optionalArgs ...any) <-chan AsyncR
 	go this.fetchFundingIntervalsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchFundingIntervalsBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) any {
+func (this *Aster) fetchFundingIntervalsBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -2757,7 +2749,6 @@ func (this *Aster) fetchFundingIntervalsBody(ch chan AsyncResult[map[string]Fund
 	//     ]
 	//
 	ch <- AsyncResult[map[string]FundingRate]{Value: FundingRateMapFromMap(this.ParseFundingRates(response, symbolsNormalized))}
-	return nil
 }
 
 /**
@@ -2777,7 +2768,7 @@ func (this *Aster) FetchFundingRateHistoryAsync(optionalArgs ...any) <-chan Asyn
 	go this.fetchFundingRateHistoryBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHistory], optionalArgs ...any) any {
+func (this *Aster) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHistory], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2797,7 +2788,7 @@ func (this *Aster) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRate
 		request["symbol"] = market["id"]
 	}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	if limit != nil {
 		request["limit"] = min(*limit, 1000)
@@ -2818,7 +2809,6 @@ func (this *Aster) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRate
 	//     ]
 	//
 	ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.ParseFundingRateHistories(response, market))}
-	return nil
 }
 
 func (this *Aster) ParseFundingRateHistory(contract any, optionalArgs ...any) FundingRateHistory {
@@ -2855,7 +2845,7 @@ func (this *Aster) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[Bal
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *Aster) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2885,7 +2875,7 @@ func (this *Aster) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs 
 		//        }, ...
 		//
 		ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(balances))}
-		return nil
+		return
 	} else if marketType != nil && *marketType == "spot" {
 		r2 := <-this.SapiPrivateGetV3Account(paramsMarketType)
 		if r2.Err != nil {
@@ -2906,10 +2896,9 @@ func (this *Aster) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs 
 		//     ]
 		//
 		ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(balances))}
-		return nil
+		return
 	}
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList([]any{}))}
-	return nil
 }
 
 func (this *Aster) ParseBalanceList(response []any) map[string]any {
@@ -2948,7 +2937,7 @@ func (this *Aster) SetMarginModeAsync(marginMode string, optionalArgs ...any) <-
 	go this.setMarginModeBody(ch, marginMode, optionalArgs...)
 	return ch
 }
-func (this *Aster) setMarginModeBody(ch chan AsyncResult[map[string]any], marginMode string, optionalArgs ...any) any {
+func (this *Aster) setMarginModeBody(ch chan AsyncResult[map[string]any], marginMode string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2985,7 +2974,6 @@ func (this *Aster) setMarginModeBody(ch chan AsyncResult[map[string]any], margin
 	//     { "code": 200,"msg": "success" }
 	//
 	ch <- AsyncResult[map[string]any]{Value: response}
-	return nil
 }
 
 /**
@@ -3002,7 +2990,7 @@ func (this *Aster) FetchPositionModeAsync(optionalArgs ...any) <-chan AsyncResul
 	go this.fetchPositionModeBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchPositionModeBody(ch chan AsyncResult[PositionModeInfo], optionalArgs ...any) any {
+func (this *Aster) fetchPositionModeBody(ch chan AsyncResult[PositionModeInfo], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -3020,7 +3008,6 @@ func (this *Aster) fetchPositionModeBody(ch chan AsyncResult[PositionModeInfo], 
 		"info":   response,
 		"hedged": this.SafeBool(response, "dualSidePosition"),
 	})}
-	return nil
 }
 
 /**
@@ -3038,7 +3025,7 @@ func (this *Aster) SetPositionModeAsync(hedged bool, optionalArgs ...any) <-chan
 	go this.setPositionModeBody(ch, hedged, optionalArgs...)
 	return ch
 }
-func (this *Aster) setPositionModeBody(ch chan AsyncResult[map[string]any], hedged bool, optionalArgs ...any) any {
+func (this *Aster) setPositionModeBody(ch chan AsyncResult[map[string]any], hedged bool, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -3062,7 +3049,6 @@ func (this *Aster) setPositionModeBody(ch chan AsyncResult[map[string]any], hedg
 		panic(r.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r.Value}
-	return nil
 }
 
 func (this *Aster) ParseTradingFee(fee map[string]any, optionalArgs ...any) TradingFeeInterface {
@@ -3095,7 +3081,7 @@ func (this *Aster) FetchTradingFeeAsync(symbol string, optionalArgs ...any) <-ch
 	go this.fetchTradingFeeBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface], symbol string, optionalArgs ...any) any {
+func (this *Aster) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3133,7 +3119,6 @@ func (this *Aster) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface],
 	//     }
 	//
 	ch <- AsyncResult[TradingFeeInterface]{Value: this.ParseTradingFee(response, market)}
-	return nil
 }
 
 func (this *Aster) ParseOrderStatus(status *string) *string {
@@ -3274,7 +3259,7 @@ func (this *Aster) FetchOrderAsync(id string, optionalArgs ...any) <-chan AsyncR
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Aster) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3293,7 +3278,7 @@ func (this *Aster) fetchOrderBody(ch chan AsyncResult[Order], id string, optiona
 	var clientOrderId *string = this.SafeString2(params, "clientOrderId", "clientOid")
 	var paramsOmitted map[string]any = this.OmitDict(params, []string{"clientOrderId", "clientOid"})
 	if clientOrderId != nil {
-		request["origClientOrderId"] = clientOrderId
+		request["origClientOrderId"] = *clientOrderId
 	} else {
 		request["orderId"] = id
 	}
@@ -3343,7 +3328,6 @@ func (this *Aster) fetchOrderBody(ch chan AsyncResult[Order], id string, optiona
 	//    }
 	//
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
-	return nil
 }
 
 /**
@@ -3362,7 +3346,7 @@ func (this *Aster) FetchOpenOrderAsync(id string, optionalArgs ...any) <-chan As
 	go this.fetchOpenOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchOpenOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Aster) fetchOpenOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3381,7 +3365,7 @@ func (this *Aster) fetchOpenOrderBody(ch chan AsyncResult[Order], id string, opt
 	var clientOrderId *string = this.SafeString2(params, "clientOrderId", "clientOid")
 	var paramsOmitted map[string]any = this.OmitDict(params, []string{"clientOrderId", "clientOid"})
 	if clientOrderId != nil {
-		request["origClientOrderId"] = clientOrderId
+		request["origClientOrderId"] = *clientOrderId
 	} else {
 		request["orderId"] = id
 	}
@@ -3431,7 +3415,6 @@ func (this *Aster) fetchOpenOrderBody(ch chan AsyncResult[Order], id string, opt
 	//    }
 	//
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
-	return nil
 }
 
 /**
@@ -3452,7 +3435,7 @@ func (this *Aster) FetchOrdersAsync(symbol *string, since *int64, limit *int64, 
 	go this.fetchOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Aster) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Aster) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -3473,7 +3456,7 @@ func (this *Aster) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string,
 		request["limit"] = min(*limit, 1000)
 	}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	requestUntil, paramsUntil := this.HandleUntilOption("endTime", request, params)
 	var query map[string]any = this.Extend(requestUntil, paramsUntil)
@@ -3523,7 +3506,6 @@ func (this *Aster) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string,
 	//        }, ...
 	//
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(response, market, since, limit))}
-	return nil
 }
 
 /**
@@ -3545,7 +3527,7 @@ func (this *Aster) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Aster) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Aster) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -3578,7 +3560,7 @@ func (this *Aster) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *str
 		}
 		var orders []any = r1.Value
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders, market, since, limit))}
-		return nil
+		return
 	}
 	var tern1 []any
 	if marketType != nil && *marketType == "spot" {
@@ -3623,7 +3605,6 @@ func (this *Aster) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *str
 	//    ]
 	//
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(response, market, since, limit))}
-	return nil
 }
 
 /**
@@ -3653,7 +3634,7 @@ func (this *Aster) CreateOrderAsync(symbol string, typeVar string, side string, 
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Aster) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Aster) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -3710,7 +3691,6 @@ func (this *Aster) createOrderBody(ch chan AsyncResult[Order], symbol string, ty
 	//    }
 	//
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
-	return nil
 }
 
 /**
@@ -3727,7 +3707,7 @@ func (this *Aster) CreateOrdersAsync(orders []map[string]any, optionalArgs ...an
 	go this.createOrdersBody(ch, orders, optionalArgs...)
 	return ch
 }
-func (this *Aster) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) any {
+func (this *Aster) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3805,7 +3785,6 @@ func (this *Aster) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[s
 	//    ]
 	//
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(response))}
-	return nil
 }
 
 func (this *Aster) CreateOrderRequest(symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) map[string]any {
@@ -3840,7 +3819,7 @@ func (this *Aster) CreateOrderRequest(symbol *string, typeVar *string, side *str
 	}
 	var clientOrderId *string = this.SafeString2(params, "newClientOrderId", "clientOrderId")
 	if clientOrderId != nil {
-		request["newClientOrderId"] = clientOrderId
+		request["newClientOrderId"] = *clientOrderId
 	}
 	var triggerPrice *string = this.SafeString2(params, "triggerPrice", "stopPrice")
 	var stopLossPrice *string = this.SafeString(params, "stopLossPrice", triggerPrice)
@@ -3856,7 +3835,11 @@ func (this *Aster) CreateOrderRequest(symbol *string, typeVar *string, side *str
 	if isTrailingPercentOrder {
 		if *this.SafeBool(market, "swap", false) {
 			uppercaseType = "TRAILING_STOP_MARKET"
-			request["callbackRate"] = trailingPercent
+			if trailingPercent != nil {
+				request["callbackRate"] = *trailingPercent
+			} else {
+				request["callbackRate"] = nil
+			}
 			if trailingTriggerPrice != nil {
 				request["activationPrice"] = this.PriceToPrecision(symbol, trailingTriggerPrice)
 			}
@@ -3931,7 +3914,11 @@ func (this *Aster) CreateOrderRequest(symbol *string, typeVar *string, side *str
 		}
 		triggerPriceIsRequired = true
 	} else if uppercaseType == "TRAILING_STOP_MARKET" {
-		request["callbackRate"] = trailingPercent
+		if trailingPercent != nil {
+			request["callbackRate"] = *trailingPercent
+		} else {
+			request["callbackRate"] = nil
+		}
 		if trailingTriggerPrice != nil {
 			request["activationPrice"] = this.PriceToPrecision(symbol, trailingTriggerPrice)
 		}
@@ -3968,7 +3955,11 @@ func (this *Aster) CreateOrderRequest(symbol *string, typeVar *string, side *str
 	var omitKeys []string = []string{"newClientOrderId", "clientOrderId", "stopPrice", "triggerPrice", "trailingTriggerPrice", "trailingPercent", "trailingDelta", "stopPrice", "stopLossPrice", "takeProfitPrice"}
 	var requestParams map[string]any = nil
 	if tifIsMissing {
-		request["timeInForce"] = tifOption
+		if tifOption != nil {
+			request["timeInForce"] = *tifOption
+		} else {
+			request["timeInForce"] = nil
+		}
 		requestParams = this.OmitDict(paramsTifOption, omitKeys)
 	} else {
 		requestParams = this.OmitDict(params, omitKeys)
@@ -3996,7 +3987,7 @@ func (this *Aster) CancelAllOrdersAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.cancelAllOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Aster) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4021,7 +4012,7 @@ func (this *Aster) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArg
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList([]any{OrderToMap(this.SafeOrder(map[string]any{
 			"info": result,
 		}))})}
-		return nil
+		return
 	}
 	r2 := <-this.SapiPrivateDeleteV3AllOpenOrders(this.Extend(request, params))
 	if r2.Err != nil {
@@ -4039,7 +4030,6 @@ func (this *Aster) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArg
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList([]any{OrderToMap(this.SafeOrder(map[string]any{
 		"info": response,
 	}))})}
-	return nil
 }
 
 /**
@@ -4058,7 +4048,7 @@ func (this *Aster) CancelOrderAsync(id string, optionalArgs ...any) <-chan Async
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Aster) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Aster) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4076,7 +4066,7 @@ func (this *Aster) cancelOrderBody(ch chan AsyncResult[Order], id string, option
 	}
 	var clientOrderId *string = this.SafeString2(params, "origClientOrderId", "clientOrderId")
 	if clientOrderId != nil {
-		request["origClientOrderId"] = clientOrderId
+		request["origClientOrderId"] = *clientOrderId
 	} else {
 		request["orderId"] = id
 	}
@@ -4098,7 +4088,6 @@ func (this *Aster) cancelOrderBody(ch chan AsyncResult[Order], id string, option
 	}
 	var response map[string]any = tern1
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
-	return nil
 }
 
 /**
@@ -4121,7 +4110,7 @@ func (this *Aster) CancelOrdersAsync(ids []string, optionalArgs ...any) <-chan A
 	go this.cancelOrdersBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Aster) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) any {
+func (this *Aster) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4187,7 +4176,7 @@ func (this *Aster) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, 
 		//    ]
 		//
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders, market))}
-		return nil
+		return
 	} else {
 		r2 := <-this.SapiPrivateDeleteV3AllOpenOrders(this.Extend(request, params))
 		if r2.Err != nil {
@@ -4198,7 +4187,7 @@ func (this *Aster) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, 
 		//  {"code": 200,"msg": "The operation of cancel all open order is done."}
 		//
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders, market))}
-		return nil
+		return
 	}
 }
 
@@ -4217,7 +4206,7 @@ func (this *Aster) SetLeverageAsync(leverage int64, optionalArgs ...any) <-chan 
 	go this.setLeverageBody(ch, leverage, optionalArgs...)
 	return ch
 }
-func (this *Aster) setLeverageBody(ch chan AsyncResult[map[string]any], leverage int64, optionalArgs ...any) any {
+func (this *Aster) setLeverageBody(ch chan AsyncResult[map[string]any], leverage int64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4250,7 +4239,6 @@ func (this *Aster) setLeverageBody(ch chan AsyncResult[map[string]any], leverage
 	//     }
 	//
 	ch <- AsyncResult[map[string]any]{Value: response}
-	return nil
 }
 
 /**
@@ -4267,7 +4255,7 @@ func (this *Aster) FetchLeveragesAsync(optionalArgs ...any) <-chan AsyncResult[m
 	go this.fetchLeveragesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchLeveragesBody(ch chan AsyncResult[map[string]Leverage], optionalArgs ...any) any {
+func (this *Aster) fetchLeveragesBody(ch chan AsyncResult[map[string]Leverage], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -4303,7 +4291,6 @@ func (this *Aster) fetchLeveragesBody(ch chan AsyncResult[map[string]Leverage], 
 	//     ]
 	//
 	ch <- AsyncResult[map[string]Leverage]{Value: LeverageMapFromMap(this.ParseLeverages(response, symbols, "symbol"))}
-	return nil
 }
 
 func (this *Aster) ParseLeverage(leverage map[string]any, optionalArgs ...any) Leverage {
@@ -4364,7 +4351,7 @@ func (this *Aster) FetchMarginModesAsync(optionalArgs ...any) <-chan AsyncResult
 	go this.fetchMarginModesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchMarginModesBody(ch chan AsyncResult[map[string]MarginMode], optionalArgs ...any) any {
+func (this *Aster) fetchMarginModesBody(ch chan AsyncResult[map[string]MarginMode], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -4402,7 +4389,6 @@ func (this *Aster) fetchMarginModesBody(ch chan AsyncResult[map[string]MarginMod
 	//
 	//
 	ch <- AsyncResult[map[string]MarginMode]{Value: MarginModeMapFromMap(this.ParseMarginModes(response, symbols, "symbol", "swap"))}
-	return nil
 }
 
 func (this *Aster) ParseMarginMode(marginMode map[string]any, optionalArgs ...any) MarginMode {
@@ -4453,7 +4439,7 @@ func (this *Aster) FetchMarginAdjustmentHistoryAsync(optionalArgs ...any) <-chan
 	go this.fetchMarginAdjustmentHistoryBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchMarginAdjustmentHistoryBody(ch chan AsyncResult[[]MarginModification], optionalArgs ...any) any {
+func (this *Aster) fetchMarginAdjustmentHistoryBody(ch chan AsyncResult[[]MarginModification], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4487,10 +4473,10 @@ func (this *Aster) fetchMarginAdjustmentHistoryBody(ch chan AsyncResult[[]Margin
 		request["limit"] = min(*limit, 1000)
 	}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	if until != nil {
-		request["endTime"] = until
+		request["endTime"] = *until
 	}
 	r1 := <-this.FapiPrivateGetV3PositionMarginHistory(this.Extend(request, paramsOmitted))
 	if r1.Err != nil {
@@ -4511,7 +4497,6 @@ func (this *Aster) fetchMarginAdjustmentHistoryBody(ch chan AsyncResult[[]Margin
 	//
 	var modifications []any = this.ParseMarginModifications(response)
 	ch <- AsyncResult[[]MarginModification]{Value: MarginModificationsFromList(this.FilterBySymbolSinceLimit(modifications, symbol, since, limit, false))}
-	return nil
 }
 
 func (this *Aster) ParseMarginModification(data map[string]any, optionalArgs ...any) map[string]any {
@@ -4573,7 +4558,7 @@ func (this *Aster) ModifyMarginHelperAsync(symbol string, amount float64, addOrR
 	go this.modifyMarginHelperBody(ch, symbol, amount, addOrReduce, optionalArgs...)
 	return ch
 }
-func (this *Aster) modifyMarginHelperBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, addOrReduce int64, optionalArgs ...any) any {
+func (this *Aster) modifyMarginHelperBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, addOrReduce int64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4605,7 +4590,6 @@ func (this *Aster) modifyMarginHelperBody(ch chan AsyncResult[MarginModification
 	ch <- AsyncResult[MarginModification]{Value: MarginModificationFromMap(this.Extend(this.ParseMarginModification(response, market), map[string]any{
 		"code": code,
 	}))}
-	return nil
 }
 
 /**
@@ -4623,7 +4607,7 @@ func (this *Aster) ReduceMarginAsync(symbol string, amount float64, optionalArgs
 	go this.reduceMarginBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Aster) reduceMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
+func (this *Aster) reduceMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4632,7 +4616,6 @@ func (this *Aster) reduceMarginBody(ch chan AsyncResult[MarginModification], sym
 		panic(r.Err)
 	}
 	ch <- AsyncResult[MarginModification]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -4650,7 +4633,7 @@ func (this *Aster) AddMarginAsync(symbol string, amount float64, optionalArgs ..
 	go this.addMarginBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Aster) addMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
+func (this *Aster) addMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4659,7 +4642,6 @@ func (this *Aster) addMarginBody(ch chan AsyncResult[MarginModification], symbol
 		panic(r.Err)
 	}
 	ch <- AsyncResult[MarginModification]{Value: r.Value}
-	return nil
 }
 
 func (this *Aster) ParseIncome(income map[string]any, optionalArgs ...any) map[string]any {
@@ -4709,7 +4691,7 @@ func (this *Aster) FetchFundingHistoryAsync(optionalArgs ...any) <-chan AsyncRes
 	go this.fetchFundingHistoryBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], optionalArgs ...any) any {
+func (this *Aster) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4729,7 +4711,7 @@ func (this *Aster) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory]
 		request["symbol"] = market["id"]
 	}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	if limit != nil {
 		request["limit"] = min(*limit, 1000) // max 1000
@@ -4741,7 +4723,6 @@ func (this *Aster) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory]
 	}
 	var response []any = r1.Value
 	ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(this.ParseIncomes(response, market, since, limit))}
-	return nil
 }
 
 func (this *Aster) ParseLedgerEntry(item map[string]any, optionalArgs ...any) LedgerEntry {
@@ -4822,7 +4803,7 @@ func (this *Aster) FetchLedgerAsync(optionalArgs ...any) <-chan AsyncResult[[]Le
 	go this.fetchLedgerBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArgs ...any) any {
+func (this *Aster) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4839,7 +4820,7 @@ func (this *Aster) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalA
 	}
 	var request map[string]any = map[string]any{}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	if limit != nil {
 		request["limit"] = min(*limit, 1000) // max 1000
@@ -4853,7 +4834,7 @@ func (this *Aster) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalA
 	}
 	var paramsOmitted map[string]any = tern1
 	if until != nil {
-		request["endTime"] = until
+		request["endTime"] = *until
 	}
 	r1 := <-this.FapiPrivateGetV3Income(this.Extend(request, paramsOmitted))
 	if r1.Err != nil {
@@ -4875,7 +4856,6 @@ func (this *Aster) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalA
 	//     ]
 	//
 	ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(this.ParseLedger(response, currency, since, limit))}
-	return nil
 }
 
 func (this *Aster) ParsePositionRisk(position map[string]any, optionalArgs ...any) map[string]any {
@@ -5078,7 +5058,7 @@ func (this *Aster) FetchPositionsRiskAsync(optionalArgs ...any) <-chan AsyncResu
 	go this.fetchPositionsRiskBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchPositionsRiskBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Aster) fetchPositionsRiskBody(ch chan AsyncResult[[]Position], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -5132,7 +5112,6 @@ func (this *Aster) fetchPositionsRiskBody(ch chan AsyncResult[[]Position], optio
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.FilterByArrayPositions(result, "symbol", symbolsNormalized))}
-	return nil
 }
 
 /**
@@ -5150,7 +5129,7 @@ func (this *Aster) FetchPositionsAsync(optionalArgs ...any) <-chan AsyncResult[[
 	go this.fetchPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Aster) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -5172,14 +5151,14 @@ func (this *Aster) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalA
 			panic(r.Err)
 		}
 		ch <- AsyncResult[[]Position]{Value: r.Value}
-		return nil
+		return
 	} else if defaultMethod != nil && *defaultMethod == "account" {
 		r1 := <-this.FetchAccountPositionsAsync(symbols, paramsMethod)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]Position]{Value: r1.Value}
-		return nil
+		return
 	} else {
 		panic(NotSupported(this.Id + ".options[\"fetchPositions\"][\"method\"] or params[\"method\"] = \"" + *defaultMethod + "\" is invalid, please choose between \"account\" and \"positionRisk\""))
 	}
@@ -5435,7 +5414,7 @@ func (this *Aster) FetchAccountPositionsAsync(optionalArgs ...any) <-chan AsyncR
 	go this.fetchAccountPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) fetchAccountPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Aster) fetchAccountPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -5463,7 +5442,6 @@ func (this *Aster) fetchAccountPositionsBody(ch chan AsyncResult[[]Position], op
 	var result []any = this.ParseAccountPositions(response, filterClosed)
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.FilterByArrayPositions(result, "symbol", symbolsNormalized))}
-	return nil
 }
 
 func (this *Aster) LoadLeverageBracketsAsync(reload bool, params map[string]any) <-chan AsyncResult[map[string]any] {
@@ -5471,7 +5449,7 @@ func (this *Aster) LoadLeverageBracketsAsync(reload bool, params map[string]any)
 	go this.loadLeverageBracketsBody(ch, reload, params)
 	return ch
 }
-func (this *Aster) loadLeverageBracketsBody(ch chan AsyncResult[map[string]any], reload bool, params map[string]any) any {
+func (this *Aster) loadLeverageBracketsBody(ch chan AsyncResult[map[string]any], reload bool, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -5538,7 +5516,6 @@ func (this *Aster) loadLeverageBracketsBody(ch chan AsyncResult[map[string]any],
 	}
 	v2, _ := SafeMapGet(this.Options, "leverageBrackets").(map[string]any)
 	ch <- AsyncResult[map[string]any]{Value: v2}
-	return nil
 }
 
 func (this *Aster) KeccakMessage(message []byte) string {
@@ -5625,7 +5602,7 @@ func (this *Aster) WithdrawAsync(code string, amount float64, address string, op
 	go this.withdrawBody(ch, code, amount, address, optionalArgs...)
 	return ch
 }
-func (this *Aster) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) any {
+func (this *Aster) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5659,12 +5636,16 @@ func (this *Aster) withdrawBody(ch chan AsyncResult[Transaction], code string, a
 	if chainId == nil {
 		panic(ArgumentsRequired(this.Id + " withdraw require chainId or network parameter"))
 	}
-	request["chainId"] = chainId
+	if chainId != nil {
+		request["chainId"] = *chainId
+	} else {
+		request["chainId"] = nil
+	}
 	var fee *string = this.SafeString(paramsWithdrawTag, "fee")
 	if fee == nil {
 		panic(ArgumentsRequired(this.Id + " withdraw require fee parameter"))
 	}
-	request["fee"] = fee
+	request["fee"] = *fee
 	var paramsOmitted map[string]any = this.OmitDict(paramsWithdrawTag, []string{"chainId", "network", "fee"})
 	request["amount"] = this.CurrencyToPrecision(&code, amount, network)
 	request["userSignature"] = this.SignWithdrawPayload(request, network)
@@ -5680,7 +5661,6 @@ func (this *Aster) withdrawBody(ch chan AsyncResult[Transaction], code string, a
 	//   }
 	//
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(response, currency)}
-	return nil
 }
 
 func (this *Aster) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {
@@ -5726,7 +5706,7 @@ func (this *Aster) TransferAsync(code string, amount float64, fromAccount string
 	go this.transferBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
 	return ch
 }
-func (this *Aster) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) any {
+func (this *Aster) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5754,15 +5734,22 @@ func (this *Aster) transferBody(ch chan AsyncResult[TransferEntry], code string,
 	}
 	var defaultClientTranId *string = this.NumberToString(this.Milliseconds())
 	var clientTranId *string = this.SafeString(params, "clientTranId", defaultClientTranId)
-	request["kindType"] = typeVar
-	request["clientTranId"] = clientTranId
+	if typeVar != nil {
+		request["kindType"] = *typeVar
+	} else {
+		request["kindType"] = nil
+	}
+	if clientTranId != nil {
+		request["clientTranId"] = *clientTranId
+	} else {
+		request["clientTranId"] = nil
+	}
 	r1 := <-this.SapiPrivatePostV3AssetWalletTransfer(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
 	ch <- AsyncResult[TransferEntry]{Value: this.ParseTransfer(response, currency)}
-	return nil
 }
 
 func (this *Aster) ParseTransfer(transfer map[string]any, optionalArgs ...any) TransferEntry {
@@ -6006,7 +5993,7 @@ func (this *Aster) LoadMarketsAndSignInAsync() <-chan AsyncResult[bool] {
 	go this.loadMarketsAndSignInBody(ch)
 	return ch
 }
-func (this *Aster) loadMarketsAndSignInBody(ch chan AsyncResult[bool]) any {
+func (this *Aster) loadMarketsAndSignInBody(ch chan AsyncResult[bool]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var task1 <-chan AsyncResult[map[string]any] = this.LoadMarketsAsync(false, map[string]any{})
@@ -6020,7 +6007,6 @@ func (this *Aster) loadMarketsAndSignInBody(ch chan AsyncResult[bool]) any {
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[bool]{Value: false}
-	return nil
 }
 
 /**
@@ -6036,7 +6022,7 @@ func (this *Aster) SignInAsync(optionalArgs ...any) <-chan AsyncResult[any] {
 	go this.signInBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) signInBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Aster) signInBody(ch chan AsyncResult[any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -6045,7 +6031,7 @@ func (this *Aster) signInBody(ch chan AsyncResult[any], optionalArgs ...any) any
 			panic(NotSupported(this.Id + "after the latest upgrade (v4.5.52), CCXT now expects the l1 private key to be provided in the credentials."))
 		}
 		ch <- AsyncResult[any]{Value: false}
-		return nil
+		return
 	}
 	if int64(len(this.PrivateKey)) > 66 {
 		panic(NotSupported(this.Id + " after the latest update (v4.5.52), CCXT now expects the l1 private key to be provided in the credentials."))
@@ -6055,7 +6041,6 @@ func (this *Aster) signInBody(ch chan AsyncResult[any], optionalArgs ...any) any
 		panic(r.Err)
 	}
 	ch <- AsyncResult[any]{Value: true}
-	return nil
 }
 
 func (this *Aster) InitializeClientAsync(optionalArgs ...any) <-chan AsyncResult[bool] {
@@ -6063,19 +6048,19 @@ func (this *Aster) InitializeClientAsync(optionalArgs ...any) <-chan AsyncResult
 	go this.initializeClientBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Aster) initializeClientBody(ch chan AsyncResult[bool], optionalArgs ...any) any {
+func (this *Aster) initializeClientBody(ch chan AsyncResult[bool], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	var builderFee *bool = this.SafeBool(params, "builderFee", this.SafeBool(this.Options, "builderFee", true)) // we shouldn't omit here
 	if !(builderFee != nil && *builderFee) {
 		ch <- AsyncResult[bool]{Value: false}
-		return nil
+		return
 	}
 	var approvedBuilderFee *bool = this.SafeBool(this.Options, "approvedBuilderFee", false)
 	if approvedBuilderFee != nil && *approvedBuilderFee {
 		ch <- AsyncResult[bool]{Value: true}
-		return nil
+		return
 	}
 	r := <-this.FapiPrivateGetV3Builder()
 	if r.Err != nil {
@@ -6144,7 +6129,6 @@ func (this *Aster) initializeClientBody(ch chan AsyncResult[bool], optionalArgs 
 		}
 	}
 	ch <- AsyncResult[bool]{Value: false}
-	return nil
 }
 
 func (this *Aster) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {

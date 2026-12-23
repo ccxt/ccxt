@@ -117,9 +117,16 @@ pub fn testDecimalToPrecision() {
     assert!((exchange.decimal_to_precision("1114.5", Value::Int(ROUND), Value::Int(4i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("1115".into())));
     assert!((exchange.decimal_to_precision("1114.5", Value::Int(ROUND), Value::Int(5i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("1114.5".into())));
     assert!((exchange.decimal_to_precision("1115.5", Value::Int(ROUND), Value::Int(5i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("1115.5".into())));
+    assert!((exchange.decimal_to_precision("-1114.5", Value::Int(ROUND), Value::Int(3i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("-1110".into())));
+    assert!((exchange.decimal_to_precision("-1115.5", Value::Int(ROUND), Value::Int(3i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("-1120".into())));
+    assert!((exchange.decimal_to_precision("-5596000", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("-6000000".into())));
+    assert!((exchange.decimal_to_precision("1250", Value::Int(ROUND), Value::Int(2i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("1300".into())));
+    assert!((exchange.decimal_to_precision("-1250", Value::Int(ROUND), Value::Int(2i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("-1300".into())));
     assert!((exchange.decimal_to_precision("0.000123456700", Value::Int(ROUND), Value::Float(0.00012f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.00012".into())));
     assert!((exchange.decimal_to_precision("0.0001234567", Value::Int(ROUND), Value::Float(0.00013f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.00013".into())));
     assert!((exchange.decimal_to_precision("0.0001234567", Value::Int(TRUNCATE), Value::Float(0.00013f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("-0.0001234567", Value::Int(TRUNCATE), Value::Float(0.00013f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("-35.5", Value::Int(TRUNCATE), Value::Int(100i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0".into())));
     assert!((exchange.decimal_to_precision("101.000123456700", Value::Int(ROUND), Value::Int(100i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("100".into())));
     assert!((exchange.decimal_to_precision("0.000123456700", Value::Int(ROUND), Value::Int(100i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0".into())));
     assert!((exchange.decimal_to_precision("165", Value::Int(TRUNCATE), Value::Int(110i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("110".into())));
@@ -226,6 +233,8 @@ pub fn testDecimalToPrecision() {
     assert!((exchange.decimal_to_precision("10000001", Value::Int(TRUNCATE), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("10000000".into())));
     assert!((exchange.decimal_to_precision("19999999", Value::Int(TRUNCATE), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("10000000".into())));
     assert!((exchange.decimal_to_precision("19999999", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("20000000".into())));
+    assert!((exchange.decimal_to_precision("99.9999999999999999999999999999", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("100".into())));
+    assert!((exchange.decimal_to_precision("-99.9999999999999999999999999999", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("-100".into())));
     assert!((exchange.decimal_to_precision("1", Value::Int(TRUNCATE), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("1".into())));
     assert!((exchange.decimal_to_precision("1.0", Value::Int(TRUNCATE), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("1".into())));
     assert!((exchange.decimal_to_precision("1", Value::Int(TRUNCATE), Value::Int(3i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("1.000".into())));

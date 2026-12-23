@@ -1020,7 +1020,7 @@ func (this *Interactivebrokers) SignInAsync(optionalArgs ...any) <-chan AsyncRes
 	go this.signInBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) signInBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Interactivebrokers) signInBody(ch chan AsyncResult[any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1030,7 +1030,7 @@ func (this *Interactivebrokers) signInBody(ch chan AsyncResult[any], optionalArg
 			panic(r.Err)
 		}
 		ch <- AsyncResult[any]{Value: r.Value}
-		return nil
+		return
 	}
 	var encryptionPemPath *string = this.SafeString(this.Options, "encryptionPemPath", "")
 	var dhParamPemPath *string = this.SafeString(this.Options, "dhParamPemPath", "")
@@ -1091,7 +1091,6 @@ func (this *Interactivebrokers) signInBody(ch chan AsyncResult[any], optionalArg
 		panic(r4.Err)
 	}
 	ch <- AsyncResult[any]{Value: response}
-	return nil
 }
 
 /**
@@ -1107,13 +1106,13 @@ func (this *Interactivebrokers) AuthenticateAsync(optionalArgs ...any) <-chan As
 	go this.authenticateBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) authenticateBody(ch chan AsyncResult[*string], optionalArgs ...any) any {
+func (this *Interactivebrokers) authenticateBody(ch chan AsyncResult[*string], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	if this.IbkrIsAuthenticated() {
 		ch <- AsyncResult[*string]{Value: this.SafeString(this.Options, "liveSessionToken")}
-		return nil
+		return
 	}
 	// single-flight, see https://github.com/ccxt/ccxt/issues/29393
 	// concurrent private calls on a cold (or expiring) instance would each pass the staleness
@@ -1129,7 +1128,7 @@ func (this *Interactivebrokers) authenticateBody(ch chan AsyncResult[*string], o
 		}
 		if this.IbkrIsAuthenticated() {
 			ch <- AsyncResult[*string]{Value: this.SafeString(this.Options, "liveSessionToken")}
-			return nil
+			return
 		}
 	}
 	this.Options.Store("signInInProgress", true)
@@ -1152,7 +1151,6 @@ func (this *Interactivebrokers) authenticateBody(ch chan AsyncResult[*string], o
 	}
 	this.Options.Store("signInInProgress", false)
 	ch <- AsyncResult[*string]{Value: this.SafeString(this.Options, "liveSessionToken")}
-	return nil
 }
 
 /**
@@ -1190,7 +1188,7 @@ func (this *Interactivebrokers) IbkrGatewaySignInAsync(optionalArgs ...any) <-ch
 	go this.ibkrGatewaySignInBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) ibkrGatewaySignInBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Interactivebrokers) ibkrGatewaySignInBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1279,7 +1277,6 @@ func (this *Interactivebrokers) ibkrGatewaySignInBody(ch chan AsyncResult[map[st
 	this.Options.Store("gatewayAuthenticatedTimestamp", this.Milliseconds())
 	this.IbkrGatewayStartKeepAlive()
 	ch <- AsyncResult[map[string]any]{Value: response}
-	return nil
 }
 
 /**
@@ -1296,7 +1293,7 @@ func (this *Interactivebrokers) IbkrGatewayRegainSessionAsync(optionalArgs ...an
 	go this.ibkrGatewayRegainSessionBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) ibkrGatewayRegainSessionBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Interactivebrokers) ibkrGatewayRegainSessionBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1317,11 +1314,10 @@ func (this *Interactivebrokers) ibkrGatewayRegainSessionBody(ch chan AsyncResult
 		var response map[string]any = r1.Value
 		if (*this.SafeBool(response, "authenticated", false)) || (i >= retries-1) {
 			ch <- AsyncResult[map[string]any]{Value: response}
-			return nil
+			return
 		}
 	}
 	ch <- AsyncResult[map[string]any]{Value: map[string]any{}}
-	return nil
 }
 
 /**
@@ -1409,7 +1405,7 @@ func (this *Interactivebrokers) IbkrGatewayRegainLoopAsync() <-chan AsyncResult[
 	go this.ibkrGatewayRegainLoopBody(ch)
 	return ch
 }
-func (this *Interactivebrokers) ibkrGatewayRegainLoopBody(ch chan AsyncResult[any]) any {
+func (this *Interactivebrokers) ibkrGatewayRegainLoopBody(ch chan AsyncResult[any]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	this.Options.Store("gatewayRegainScheduled", false)
@@ -1418,7 +1414,7 @@ func (this *Interactivebrokers) ibkrGatewayRegainLoopBody(ch chan AsyncResult[an
 	var regainDelay int64 = this.IbkrGatewayRegainDelay()
 	if ((!(useGateway != nil && *useGateway)) || (lostTimestamp == nil)) || (regainDelay <= 0) {
 		ch <- AsyncResult[any]{Value: nil}
-		return nil
+		return
 	}
 	var caughtErr1 any
 	func() {
@@ -1437,7 +1433,7 @@ func (this *Interactivebrokers) ibkrGatewayRegainLoopBody(ch chan AsyncResult[an
 		errVal2, _ := (e).(*Error)
 		if errVal2 != nil && ExchangeClosedByUserFamily[errVal2.Type] {
 			ch <- AsyncResult[any]{Value: nil}
-			return nil
+			return
 		}
 		if this.Verbose {
 			this.Log("ibkrGatewayRegainLoop failed " + this.ExceptionMessage(e))
@@ -1448,7 +1444,6 @@ func (this *Interactivebrokers) ibkrGatewayRegainLoopBody(ch chan AsyncResult[an
 		}
 	}
 	ch <- AsyncResult[any]{Value: nil}
-	return nil
 }
 
 /**
@@ -1498,7 +1493,7 @@ func (this *Interactivebrokers) IbkrGatewayKeepAliveAsync() <-chan AsyncResult[a
 	go this.ibkrGatewayKeepAliveBody(ch)
 	return ch
 }
-func (this *Interactivebrokers) ibkrGatewayKeepAliveBody(ch chan AsyncResult[any]) any {
+func (this *Interactivebrokers) ibkrGatewayKeepAliveBody(ch chan AsyncResult[any]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var useGateway *bool = this.SafeBool(this.Options, "useGateway", false)
@@ -1506,7 +1501,7 @@ func (this *Interactivebrokers) ibkrGatewayKeepAliveBody(ch chan AsyncResult[any
 	if (!(useGateway != nil && *useGateway)) || (!(keepAlive != nil && *keepAlive)) {
 		this.Options.Store("gatewayKeepAliveStarted", false)
 		ch <- AsyncResult[any]{Value: nil}
-		return nil
+		return
 	}
 	var caughtErr1 any
 	func() {
@@ -1547,7 +1542,7 @@ func (this *Interactivebrokers) ibkrGatewayKeepAliveBody(ch chan AsyncResult[any
 		if errVal2 != nil && ExchangeClosedByUserFamily[errVal2.Type] {
 			this.Options.Store("gatewayKeepAliveStarted", false)
 			ch <- AsyncResult[any]{Value: nil}
-			return nil
+			return
 		}
 		// a failing tickle (e.g. the gateway container restarts) is retried on the next interval
 		this.Options.Store("gatewayAuthenticatedTimestamp", nil)
@@ -1558,7 +1553,6 @@ func (this *Interactivebrokers) ibkrGatewayKeepAliveBody(ch chan AsyncResult[any
 	var interval int64 = *this.SafeInteger(this.Options, "gatewayKeepAliveInterval", 60000)
 	this.Delay(interval, this.IbkrGatewayKeepAliveAsync)
 	ch <- AsyncResult[any]{Value: nil}
-	return nil
 }
 
 /**
@@ -1595,7 +1589,7 @@ func (this *Interactivebrokers) LoadAccountIdAsync(optionalArgs ...any) <-chan A
 	go this.loadAccountIdBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) loadAccountIdBody(ch chan AsyncResult[MapPair[string]], optionalArgs ...any) any {
+func (this *Interactivebrokers) loadAccountIdBody(ch chan AsyncResult[MapPair[string]], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1612,7 +1606,6 @@ func (this *Interactivebrokers) loadAccountIdBody(ch chan AsyncResult[MapPair[st
 		panic(ArgumentsRequired(this.Id + " requires an accountId in params[\"accountId\"] or options[\"accountId\"], fetchAccounts() returned no accounts"))
 	}
 	ch <- AsyncResult[MapPair[string]]{Value: MapPair[string]{V: *accountId, P: query}}
-	return nil
 }
 
 /**
@@ -1633,7 +1626,7 @@ func (this *Interactivebrokers) FetchBalanceAsync(optionalArgs ...any) <-chan As
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1743,7 +1736,6 @@ func (this *Interactivebrokers) fetchBalanceBody(ch chan AsyncResult[Balances], 
 		balanceResponse["orders"] = this.SafeList(results, index)
 	}
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalance(balanceResponse))}
-	return nil
 }
 
 func (this *Interactivebrokers) ParseBalance(response map[string]any) map[string]any {
@@ -1901,7 +1893,11 @@ func (this *Interactivebrokers) ParseBalance(response map[string]any) map[string
 		dict13 = map[string]any{}
 	}
 	var timestamp *int64 = this.SafeTimestamp(dict13, "timestamp")
-	result["timestamp"] = timestamp
+	if timestamp != nil {
+		result["timestamp"] = *timestamp
+	} else {
+		result["timestamp"] = nil
+	}
 	result["datetime"] = this.Iso8601(timestamp)
 	v14, _ := this.SafeBalance(result).(map[string]any)
 	return v14
@@ -1955,7 +1951,7 @@ func (this *Interactivebrokers) LoadMarketsAsync(reload bool, params map[string]
 	go this.loadMarketsBody(ch, reload, params)
 	return ch
 }
-func (this *Interactivebrokers) loadMarketsBody(ch chan AsyncResult[map[string]any], reload bool, params map[string]any) any {
+func (this *Interactivebrokers) loadMarketsBody(ch chan AsyncResult[map[string]any], reload bool, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1970,7 +1966,6 @@ func (this *Interactivebrokers) loadMarketsBody(ch chan AsyncResult[map[string]a
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -1993,7 +1988,7 @@ func (this *Interactivebrokers) FetchMarketsAsync(optionalArgs ...any) <-chan As
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2036,7 +2031,6 @@ func (this *Interactivebrokers) fetchMarketsBody(ch chan AsyncResult[[]MarketInt
 	}
 	var markets []any = joined3
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.IbkrDisambiguateContractSymbols(markets))}
-	return nil
 }
 
 /**
@@ -2094,7 +2088,7 @@ func (this *Interactivebrokers) FetchSecWithDetailsAsync(plainEntries map[string
 	go this.fetchSecWithDetailsBody(ch, plainEntries)
 	return ch
 }
-func (this *Interactivebrokers) fetchSecWithDetailsBody(ch chan AsyncResult[[]map[string]any], plainEntries map[string]any) any {
+func (this *Interactivebrokers) fetchSecWithDetailsBody(ch chan AsyncResult[[]map[string]any], plainEntries map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	keys1 := make([]string, 0, len(plainEntries))
@@ -2106,7 +2100,7 @@ func (this *Interactivebrokers) fetchSecWithDetailsBody(ch chan AsyncResult[[]ma
 	var numDetails int64 = int64(len(detailIds))
 	if numDetails == 0 {
 		ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(entries)}
-		return nil
+		return
 	}
 	var chunkSize int64 = 330 // above this number, response becomes unreliable
 	var promises []<-chan AsyncResult[any] = []<-chan AsyncResult[any]{}
@@ -2158,7 +2152,6 @@ func (this *Interactivebrokers) fetchSecWithDetailsBody(ch chan AsyncResult[[]ma
 		}
 	}
 	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(entries)}
-	return nil
 }
 
 func (this *Interactivebrokers) FetchForexMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]any] {
@@ -2166,7 +2159,7 @@ func (this *Interactivebrokers) FetchForexMarketsAsync(optionalArgs ...any) <-ch
 	go this.fetchForexMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchForexMarketsBody(ch chan AsyncResult[[]any], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchForexMarketsBody(ch chan AsyncResult[[]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2209,7 +2202,6 @@ func (this *Interactivebrokers) fetchForexMarketsBody(ch chan AsyncResult[[]any]
 	}
 	var detailMarkets []map[string]any = r1.Value
 	ch <- AsyncResult[[]any]{Value: this.ParseMarkets(MapSliceToList(detailMarkets))}
-	return nil
 }
 
 func (this *Interactivebrokers) FetchCryptoMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]any] {
@@ -2217,7 +2209,7 @@ func (this *Interactivebrokers) FetchCryptoMarketsAsync(optionalArgs ...any) <-c
 	go this.fetchCryptoMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchCryptoMarketsBody(ch chan AsyncResult[[]any], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchCryptoMarketsBody(ch chan AsyncResult[[]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2263,7 +2255,6 @@ func (this *Interactivebrokers) fetchCryptoMarketsBody(ch chan AsyncResult[[]any
 	}
 	var detailMarkets []map[string]any = r1.Value
 	ch <- AsyncResult[[]any]{Value: this.ParseMarkets(MapSliceToList(detailMarkets))}
-	return nil
 }
 
 /**
@@ -2279,7 +2270,7 @@ func (this *Interactivebrokers) FetchCoinbaseDerivativesSymbolsAsync() <-chan As
 	go this.fetchCoinbaseDerivativesSymbolsBody(ch)
 	return ch
 }
-func (this *Interactivebrokers) fetchCoinbaseDerivativesSymbolsBody(ch chan AsyncResult[[]string]) any {
+func (this *Interactivebrokers) fetchCoinbaseDerivativesSymbolsBody(ch chan AsyncResult[[]string]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var scanTypes []string = []string{"MOST_ACTIVE", "NOT_YET_TRADED_TODAY"} // these two ones cover all coinbase symbols
@@ -2331,7 +2322,6 @@ func (this *Interactivebrokers) fetchCoinbaseDerivativesSymbolsBody(ch chan Asyn
 		}
 	}
 	ch <- AsyncResult[[]string]{Value: result}
-	return nil
 }
 
 /**
@@ -2349,7 +2339,7 @@ func (this *Interactivebrokers) FetchFuturesAndSwapMarketsAsync(optionalArgs ...
 	go this.fetchFuturesAndSwapMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchFuturesAndSwapMarketsBody(ch chan AsyncResult[[]any], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchFuturesAndSwapMarketsBody(ch chan AsyncResult[[]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2458,7 +2448,6 @@ func (this *Interactivebrokers) fetchFuturesAndSwapMarketsBody(ch chan AsyncResu
 		}
 	}
 	ch <- AsyncResult[[]any]{Value: result}
-	return nil
 }
 
 /**
@@ -2472,10 +2461,10 @@ func (this *Interactivebrokers) fetchFuturesAndSwapMarketsBody(ch chan AsyncResu
  */
 func (this *Interactivebrokers) FetchCfdMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]any] {
 	ch := make(chan AsyncResult[[]any], 1)
-	go this.fetchCfdMarketsBody(ch, optionalArgs...)
+	go this.fetchCfdMarketsBody(ch)
 	return ch
 }
-func (this *Interactivebrokers) fetchCfdMarketsBody(ch chan AsyncResult[[]any], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchCfdMarketsBody(ch chan AsyncResult[[]any]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var entries map[string]any = map[string]any{}
@@ -2528,7 +2517,6 @@ func (this *Interactivebrokers) fetchCfdMarketsBody(ch chan AsyncResult[[]any], 
 		}
 	}
 	ch <- AsyncResult[[]any]{Value: this.ParseMarkets(result)}
-	return nil
 }
 
 /**
@@ -2547,7 +2535,7 @@ func (this *Interactivebrokers) FetchBondMarketsAsync(optionalArgs ...any) <-cha
 	go this.fetchBondMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchBondMarketsBody(ch chan AsyncResult[[]any], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchBondMarketsBody(ch chan AsyncResult[[]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2902,7 +2890,6 @@ func (this *Interactivebrokers) fetchBondMarketsBody(ch chan AsyncResult[[]any],
 		result = append(result, market)
 	}
 	ch <- AsyncResult[[]any]{Value: result}
-	return nil
 }
 
 func (this *Interactivebrokers) FetchStockMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]any] {
@@ -2910,7 +2897,7 @@ func (this *Interactivebrokers) FetchStockMarketsAsync(optionalArgs ...any) <-ch
 	go this.fetchStockMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchStockMarketsBody(ch chan AsyncResult[[]any], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchStockMarketsBody(ch chan AsyncResult[[]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2948,7 +2935,6 @@ func (this *Interactivebrokers) fetchStockMarketsBody(ch chan AsyncResult[[]any]
 	}
 	var markets []map[string]any = r1.Value
 	ch <- AsyncResult[[]any]{Value: this.ParseMarkets(MapSliceToList(markets))}
-	return nil
 }
 
 func (this *Interactivebrokers) MarketsEndpointCallAsync(request map[string]any, ep string, optionalArgs ...any) <-chan AsyncResult[any] {
@@ -2956,7 +2942,7 @@ func (this *Interactivebrokers) MarketsEndpointCallAsync(request map[string]any,
 	go this.marketsEndpointCallBody(ch, request, ep, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) marketsEndpointCallBody(ch chan AsyncResult[any], request map[string]any, ep string, optionalArgs ...any) any {
+func (this *Interactivebrokers) marketsEndpointCallBody(ch chan AsyncResult[any], request map[string]any, ep string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var defaultValue any = GetArg(optionalArgs, 0, nil)
@@ -2993,7 +2979,7 @@ func (this *Interactivebrokers) marketsEndpointCallBody(ch chan AsyncResult[any]
 			errVal4, _ := (e).(*Error)
 			if (errVal4 != nil && NullResponseFamily[errVal4.Type]) && (defaultValue != nil) {
 				ch <- AsyncResult[any]{Value: defaultValue}
-				return nil
+				return
 			}
 			if isLastRetry {
 				panic(e)
@@ -3001,11 +2987,10 @@ func (this *Interactivebrokers) marketsEndpointCallBody(ch chan AsyncResult[any]
 			<-this.Sleep(retryDelay)
 		}
 		if tryReturned3 {
-			return nil
+			return
 		}
 	}
 	ch <- AsyncResult[any]{Value: nil}
-	return nil
 }
 
 func (this *Interactivebrokers) IbkrRequestMarketsAsync(request map[string]any, ep string) <-chan AsyncResult[any] {
@@ -3013,7 +2998,7 @@ func (this *Interactivebrokers) IbkrRequestMarketsAsync(request map[string]any, 
 	go this.ibkrRequestMarketsBody(ch, request, ep)
 	return ch
 }
-func (this *Interactivebrokers) ibkrRequestMarketsBody(ch chan AsyncResult[any], request map[string]any, ep string) any {
+func (this *Interactivebrokers) ibkrRequestMarketsBody(ch chan AsyncResult[any], request map[string]any, ep string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if ep == "webapiGetV1ApiTrsrvSecdef" {
@@ -3021,53 +3006,52 @@ func (this *Interactivebrokers) ibkrRequestMarketsBody(ch chan AsyncResult[any],
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		ch <- AsyncResult[any]{Value: r.Value}
-		return nil
+		ch <- AsyncResult[any]{Value: r.Raw}
+		return
 	} else if ep == "webapiPostV1ApiIserverScannerRun" {
 		r1 := <-this.WebapiPostV1ApiIserverScannerRun(request)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		ch <- AsyncResult[any]{Value: r1.Value}
-		return nil
+		ch <- AsyncResult[any]{Value: r1.Raw}
+		return
 	} else if ep == "webapiGetV1ApiTrsrvFutures" {
 		r2 := <-this.WebapiGetV1ApiTrsrvFutures(request)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		ch <- AsyncResult[any]{Value: r2.Value}
-		return nil
+		ch <- AsyncResult[any]{Value: r2.Raw}
+		return
 	} else if ep == "webapiPostV1ApiIserverSecdefSearch" {
 		r3 := <-this.WebapiPostV1ApiIserverSecdefSearch(request)
 		if r3.Err != nil {
 			panic(r3.Err)
 		}
-		ch <- AsyncResult[any]{Value: r3.Value}
-		return nil
+		ch <- AsyncResult[any]{Value: r3.Raw}
+		return
 	} else if ep == "webapiGetV1ApiTrsrvAllConids" {
 		r4 := <-this.WebapiGetV1ApiTrsrvAllConids(request)
 		if r4.Err != nil {
 			panic(r4.Err)
 		}
-		ch <- AsyncResult[any]{Value: r4.Value}
-		return nil
+		ch <- AsyncResult[any]{Value: r4.Raw}
+		return
 	} else if ep == "webapiGetV1ApiIserverCurrencyPairs" {
 		r5 := <-this.WebapiGetV1ApiIserverCurrencyPairs(request)
 		if r5.Err != nil {
 			panic(r5.Err)
 		}
-		ch <- AsyncResult[any]{Value: r5.Value}
-		return nil
+		ch <- AsyncResult[any]{Value: r5.Raw}
+		return
 	} else if ep == "webapiGetV1ApiIserverSecdefInfo" {
 		r6 := <-this.WebapiGetV1ApiIserverSecdefInfo(request)
 		if r6.Err != nil {
 			panic(r6.Err)
 		}
-		ch <- AsyncResult[any]{Value: r6.Value}
-		return nil
+		ch <- AsyncResult[any]{Value: r6.Raw}
+		return
 	}
 	ch <- AsyncResult[any]{Value: nil}
-	return nil
 }
 
 func (this *Interactivebrokers) ParseMarket(market any) map[string]any {
@@ -3467,7 +3451,10 @@ func (this *Interactivebrokers) ParseMarket(market any) map[string]any {
 		}
 		contractSize = this.SafeString(market, "multiplier") // 0.1 BTC for MBT, 5 BTC for BRR
 		if expirationDate != nil {
-			var expiryDatetime string = (*expirationDate)[:4] + "-" + (*expirationDate)[4:6] + "-" + (*expirationDate)[6:8] + "T00:00:00Z"
+			sliceStr3 := *expirationDate
+			sliceStr4 := *expirationDate
+			sliceStr5 := *expirationDate
+			var expiryDatetime string = sliceStr3[:min(4, len(sliceStr3))] + "-" + sliceStr4[min(4, len(sliceStr4)):min(6, len(sliceStr4))] + "-" + sliceStr5[min(6, len(sliceStr5)):min(8, len(sliceStr5))] + "T00:00:00Z"
 			expiry = this.Parse8601(expiryDatetime)
 		}
 	} else if isBond {
@@ -3475,22 +3462,23 @@ func (this *Interactivebrokers) ParseMarket(market any) map[string]any {
 		base = baseTickerId
 		var coupon *string = this.SafeString(market, "coupon", "") // "No Coupon" for bills and strips
 		if (coupon == nil || *coupon != "") && (int64(strings.Index(*coupon, " ")) == -(1)) {
-			var ptr3 string = *base + "-" + *coupon
-			base = &ptr3
+			var ptr6 string = *base + "-" + *coupon
+			base = &ptr6
 		}
 		var maturityDate *string = this.SafeString(market, "maturityDate") // 20270131
 		if maturityDate != nil {
-			var ptr4 string = *base + "-" + (*maturityDate)[2:8]
-			base = &ptr4
+			sliceStr7 := *maturityDate
+			var ptr8 string = *base + "-" + sliceStr7[min(2, len(sliceStr7)):min(8, len(sliceStr7))]
+			base = &ptr8
 		}
 	} else if (isStock) || (isCfd) {
 		// stock and cfd tickers are not currencies, skip commonCurrencies remapping, 'BRK B' -> 'BRK.B'
 		var tickerParts []string = strings.Split(*baseTickerId, " ")
-		var ptr5 string = strings.Join(tickerParts, ".")
-		base = &ptr5
+		var ptr9 string = strings.Join(tickerParts, ".")
+		base = &ptr9
 		if isCfd {
-			var ptr6 string = "1"
-			contractSize = &ptr6 // one cfd is one share or index point, the multiplier is reported as 0 or 1
+			var ptr10 string = "1"
+			contractSize = &ptr10 // one cfd is one share or index point, the multiplier is reported as 0 or 1
 		}
 	} else if !(isSpot) {
 		contractSize = this.SafeString(this.Options, "defaultContractSize", "1")
@@ -3515,22 +3503,22 @@ func (this *Interactivebrokers) ParseMarket(market any) map[string]any {
 	} else if isFuture {
 		marketType = "future"
 	}
-	var tern8 *bool
+	var tern12 *bool
 	if isContract {
-		var ptr7 bool = true
-		tern8 = &ptr7
+		var ptr11 bool = true
+		tern12 = &ptr11
 	} else {
-		tern8 = nil
+		tern12 = nil
 	}
-	var linear *bool = tern8
-	var tern10 *bool
+	var linear *bool = tern12
+	var tern14 *bool
 	if isContract {
-		var ptr9 bool = false
-		tern10 = &ptr9
+		var ptr13 bool = false
+		tern14 = &ptr13
 	} else {
-		tern10 = nil
+		tern14 = nil
 	}
-	var inverse *bool = tern10
+	var inverse *bool = tern14
 	return this.SafeMarketStructure(map[string]any{
 		"id":             id,
 		"symbol":         symbol,
@@ -3597,7 +3585,7 @@ func (this *Interactivebrokers) FetchTickersAsync(optionalArgs ...any) <-chan As
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -3647,7 +3635,6 @@ func (this *Interactivebrokers) fetchTickersBody(ch chan AsyncResult[map[string]
 	//     ]
 	//
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(response, symbolsNormalized))}
-	return nil
 }
 
 /**
@@ -3667,7 +3654,7 @@ func (this *Interactivebrokers) IbkrFetchSnapshotAsync(symbols []string, fields 
 	go this.ibkrFetchSnapshotBody(ch, symbols, fields, readyFields, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) ibkrFetchSnapshotBody(ch chan AsyncResult[[]any], symbols []string, fields string, readyFields []string, optionalArgs ...any) any {
+func (this *Interactivebrokers) ibkrFetchSnapshotBody(ch chan AsyncResult[[]any], symbols []string, fields string, readyFields []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3693,12 +3680,11 @@ func (this *Interactivebrokers) ibkrFetchSnapshotBody(ch chan AsyncResult[[]any]
 		var response []any = r.Value
 		if (this.IbkrSnapshotReady(response, readyFields)) || (i >= retries) {
 			ch <- AsyncResult[[]any]{Value: response}
-			return nil
+			return
 		}
 		<-this.Sleep(retryDelay)
 	}
 	ch <- AsyncResult[[]any]{Value: []any{}}
-	return nil
 }
 
 func (this *Interactivebrokers) IbkrSnapshotReady(response []any, fieldIds []string) bool {
@@ -3740,7 +3726,7 @@ func (this *Interactivebrokers) FetchBidsAsksAsync(optionalArgs ...any) <-chan A
 	go this.fetchBidsAsksBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -3770,7 +3756,6 @@ func (this *Interactivebrokers) fetchBidsAsksBody(ch chan AsyncResult[map[string
 	//     [ { "84": "82836.00", "85": "0.00018171", "86": "82843.75", "88": "0.27167244", "conidEx": "479624278", "_updated": 1791449398940, "conid": 479624278 } ]
 	//
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(response, symbolsNormalized))}
-	return nil
 }
 
 /**
@@ -3787,7 +3772,7 @@ func (this *Interactivebrokers) FetchLastPricesAsync(optionalArgs ...any) <-chan
 	go this.fetchLastPricesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchLastPricesBody(ch chan AsyncResult[map[string]LastPrice], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchLastPricesBody(ch chan AsyncResult[map[string]LastPrice], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -3815,7 +3800,6 @@ func (this *Interactivebrokers) fetchLastPricesBody(ch chan AsyncResult[map[stri
 	//     [ { "31": "82838.50", "conidEx": "479624278", "_updated": 1791449398940, "conid": 479624278 } ]
 	//
 	ch <- AsyncResult[map[string]LastPrice]{Value: LastPriceMapFromMap(this.ParseLastPrices(response, symbolsNormalized))}
-	return nil
 }
 
 func (this *Interactivebrokers) ParseLastPrice(entry map[string]any, optionalArgs ...any) map[string]any {
@@ -3847,7 +3831,7 @@ func (this *Interactivebrokers) FetchMarkPricesAsync(optionalArgs ...any) <-chan
 	go this.fetchMarkPricesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchMarkPricesBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchMarkPricesBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -3875,7 +3859,6 @@ func (this *Interactivebrokers) fetchMarkPricesBody(ch chan AsyncResult[map[stri
 	//     [ { "7635": "82840.25", "conidEx": "479624278", "_updated": 1791449398940, "conid": 479624278 } ]
 	//
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(response, symbolsNormalized))}
-	return nil
 }
 
 /**
@@ -3892,7 +3875,7 @@ func (this *Interactivebrokers) FetchOpenInterestsAsync(optionalArgs ...any) <-c
 	go this.fetchOpenInterestsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchOpenInterestsBody(ch chan AsyncResult[map[string]OpenInterest], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchOpenInterestsBody(ch chan AsyncResult[map[string]OpenInterest], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -3928,7 +3911,6 @@ func (this *Interactivebrokers) fetchOpenInterestsBody(ch chan AsyncResult[map[s
 	//     [ { "31": "82838.50", "7697": "12345", "conidEx": "770561201", "_updated": 1791449398940, "conid": 770561201 } ]
 	//
 	ch <- AsyncResult[map[string]OpenInterest]{Value: OpenInterestMapFromMap(this.ParseOpenInterests(response, symbolsNormalized))}
-	return nil
 }
 
 func (this *Interactivebrokers) ParseOpenInterest(interest any, optionalArgs ...any) OpenInterest {
@@ -3966,7 +3948,7 @@ func (this *Interactivebrokers) FetchStatusAsync(optionalArgs ...any) <-chan Asy
 	go this.fetchStatusBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4006,7 +3988,6 @@ func (this *Interactivebrokers) fetchStatusBody(ch chan AsyncResult[Status], opt
 		"url":     nil,
 		"info":    response,
 	})}
-	return nil
 }
 
 func (this *Interactivebrokers) IbkrParseValue(value *string) *string {
@@ -4017,7 +3998,7 @@ func (this *Interactivebrokers) IbkrParseValue(value *string) *string {
 	var valueParts []string = strings.Split(*value, ",")
 	var result string = strings.Join(valueParts, "")
 	if (((strings.HasPrefix(result, "C")) || (strings.HasPrefix(result, "H"))) || (strings.HasPrefix(result, "+"))) || (strings.HasPrefix(result, "$")) {
-		result = result[1:]
+		result = result[min(1, len(result)):]
 	}
 	if strings.HasSuffix(result, "%") {
 		sliceLen2 := int64(len(result))
@@ -4129,7 +4110,7 @@ func (this *Interactivebrokers) FetchOHLCVAsync(symbol string, timeframe *string
 	go this.fetchOHLCVBody(ch, symbol, timeframe, since, limit, params)
 	return ch
 }
-func (this *Interactivebrokers) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Interactivebrokers) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if timeframe == nil {
@@ -4196,7 +4177,6 @@ func (this *Interactivebrokers) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], sym
 		data = []any{}
 	}
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, *timeframe, since, limit, false))}
-	return nil
 }
 
 func (this *Interactivebrokers) IbkrPeriod(duration int64, limit int64) string {
@@ -4223,7 +4203,8 @@ func (this *Interactivebrokers) IbkrPeriod(duration int64, limit int64) string {
 func (this *Interactivebrokers) IbkrFormatTime(timestamp int64) string {
 	// YYYYMMDD-hh:mm:ss in UTC
 	var iso *string = this.Iso8601(timestamp)
-	return this.Yyyymmdd(&timestamp, "") + "-" + (*iso)[11:19]
+	sliceStr1 := *iso
+	return this.Yyyymmdd(&timestamp, "") + "-" + sliceStr1[min(11, len(sliceStr1)):min(19, len(sliceStr1))]
 }
 
 func (this *Interactivebrokers) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -4244,7 +4225,7 @@ func (this *Interactivebrokers) FetchAccountsAsync(optionalArgs ...any) <-chan A
 	go this.fetchAccountsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchAccountsBody(ch chan AsyncResult[[]Account], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchAccountsBody(ch chan AsyncResult[[]Account], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4276,7 +4257,6 @@ func (this *Interactivebrokers) fetchAccountsBody(ch chan AsyncResult[[]Account]
 		accounts = append(accounts, this.ParseAccount(this.Extend(map[string]any{}, portfolioAccounts[i])))
 	}
 	ch <- AsyncResult[[]Account]{Value: AccountsFromList(accounts)}
-	return nil
 }
 
 func (this *Interactivebrokers) ParseAccount(account map[string]any) map[string]any {
@@ -4319,7 +4299,7 @@ func (this *Interactivebrokers) FetchServiceAccountsAsync(optionalArgs ...any) <
 	go this.fetchServiceAccountsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchServiceAccountsBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchServiceAccountsBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4402,7 +4382,6 @@ func (this *Interactivebrokers) fetchServiceAccountsBody(ch chan AsyncResult[map
 	//    }
 	//
 	ch <- AsyncResult[map[string]any]{Value: response}
-	return nil
 }
 
 /**
@@ -4421,7 +4400,7 @@ func (this *Interactivebrokers) FetchPortfolioAccountsAsync(optionalArgs ...any)
 	go this.fetchPortfolioAccountsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchPortfolioAccountsBody(ch chan AsyncResult[[]map[string]any], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchPortfolioAccountsBody(ch chan AsyncResult[[]map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4437,7 +4416,7 @@ func (this *Interactivebrokers) fetchPortfolioAccountsBody(ch chan AsyncResult[[
 		}
 		var subaccounts []any = r1.Value
 		ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(subaccounts)}
-		return nil
+		return
 	}
 	r2 := <-this.WebapiGetV1ApiPortfolioAccounts(query)
 	if r2.Err != nil {
@@ -4481,7 +4460,6 @@ func (this *Interactivebrokers) fetchPortfolioAccountsBody(ch chan AsyncResult[[
 	//    ]
 	//
 	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(response)}
-	return nil
 }
 
 /**
@@ -4499,7 +4477,7 @@ func (this *Interactivebrokers) SwitchToAccountAsync(accountId string, optionalA
 	go this.switchToAccountBody(ch, accountId, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) switchToAccountBody(ch chan AsyncResult[map[string]any], accountId string, optionalArgs ...any) any {
+func (this *Interactivebrokers) switchToAccountBody(ch chan AsyncResult[map[string]any], accountId string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4528,7 +4506,6 @@ func (this *Interactivebrokers) switchToAccountBody(ch chan AsyncResult[map[stri
 	//
 	this.Options.Store("accountId", accountId)
 	ch <- AsyncResult[map[string]any]{Value: response}
-	return nil
 }
 
 /**
@@ -4557,7 +4534,7 @@ func (this *Interactivebrokers) CreateOrderAsync(symbol string, typeVar string, 
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Interactivebrokers) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -4599,7 +4576,6 @@ func (this *Interactivebrokers) createOrderBody(ch chan AsyncResult[Order], symb
 	//     [ { "order_id": "1370093239", "order_status": "PreSubmitted", "encrypt_message": "1" } ]
 	//
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(result, market)}
-	return nil
 }
 
 func (this *Interactivebrokers) CreateTestOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
@@ -4607,7 +4583,7 @@ func (this *Interactivebrokers) CreateTestOrderAsync(symbol string, typeVar stri
 	go this.createTestOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) createTestOrderBody(ch chan AsyncResult[map[string]any], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Interactivebrokers) createTestOrderBody(ch chan AsyncResult[map[string]any], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -4651,7 +4627,6 @@ func (this *Interactivebrokers) createTestOrderBody(ch chan AsyncResult[map[stri
 	//     }
 	//
 	ch <- AsyncResult[map[string]any]{Value: previewResponse}
-	return nil
 }
 
 /**
@@ -4734,7 +4709,11 @@ func (this *Interactivebrokers) CreateOrderRequest(symbol string, typeVar string
 		orderType = &ptr6
 		request["price"] = this.ParseNumber(this.PriceToPrecision(&symbol, price))
 	}
-	request["orderType"] = orderType
+	if orderType != nil {
+		request["orderType"] = *orderType
+	} else {
+		request["orderType"] = nil
+	}
 	var defaultTimeInForce string = "DAY"
 	if assetClass != nil && *assetClass == "CRYPTO" {
 		var tern7 string
@@ -4746,12 +4725,20 @@ func (this *Interactivebrokers) CreateOrderRequest(symbol string, typeVar string
 		defaultTimeInForce = tern7
 	}
 	var timeInForce *string = this.SafeStringUpper2(params, "timeInForce", "tif", defaultTimeInForce)
-	request["tif"] = timeInForce
+	if timeInForce != nil {
+		request["tif"] = *timeInForce
+	} else {
+		request["tif"] = nil
+	}
 	if clientOrderId == nil {
 		var ptr8 string = "ccxt" + this.Uuid22()
 		clientOrderId = &ptr8
 	}
-	request["cOID"] = clientOrderId
+	if clientOrderId != nil {
+		request["cOID"] = *clientOrderId
+	} else {
+		request["cOID"] = nil
+	}
 	var query map[string]any = this.OmitDict(params, []string{"triggerPrice", "stopPrice", "trailingAmount", "trailingPercent", "clientOrderId", "cOID", "timeInForce", "tif", "cost", "cashQty"})
 	keys9 := make([]string, 0, len(query))
 	for k := range query {
@@ -4779,7 +4766,7 @@ func (this *Interactivebrokers) IbkrHandleOrderRepliesAsync(response any, method
 	go this.ibkrHandleOrderRepliesBody(ch, response, methodName)
 	return ch
 }
-func (this *Interactivebrokers) ibkrHandleOrderRepliesBody(ch chan AsyncResult[map[string]any], response any, methodName string) any {
+func (this *Interactivebrokers) ibkrHandleOrderRepliesBody(ch chan AsyncResult[map[string]any], response any, methodName string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	v1, _ := SafeMapGet(this.Options, "createOrder").(map[string]any)
@@ -4793,7 +4780,7 @@ func (this *Interactivebrokers) ibkrHandleOrderRepliesBody(ch chan AsyncResult[m
 		var orderId *string = this.SafeString2(first, "order_id", "orderId")
 		if orderId != nil {
 			ch <- AsyncResult[map[string]any]{Value: first}
-			return nil
+			return
 		}
 		//
 		// reply prompt
@@ -4859,7 +4846,7 @@ func (this *Interactivebrokers) EditOrderAsync(id string, symbol string, typeVar
 	go this.editOrderBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
+func (this *Interactivebrokers) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -4902,10 +4889,13 @@ func (this *Interactivebrokers) editOrderBody(ch chan AsyncResult[Order], id str
 	var order map[string]any = OrderToMap(this.ParseOrder(result, market))
 	order["type"] = typeVar
 	order["side"] = side
-	order["amount"] = amount
-	order["price"] = price
+	order["amount"] = *amount
+	if price != nil {
+		order["price"] = *price
+	} else {
+		order["price"] = nil
+	}
 	ch <- AsyncResult[Order]{Value: OrderFromMap(order)}
-	return nil
 }
 
 /**
@@ -4924,7 +4914,7 @@ func (this *Interactivebrokers) CancelOrderAsync(id string, optionalArgs ...any)
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Interactivebrokers) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4962,7 +4952,6 @@ func (this *Interactivebrokers) cancelOrderBody(ch chan AsyncResult[Order], id s
 	//     { "msg": "Request was submitted", "order_id": 123456789, "conid": 265598, "account": "U1234567" }
 	//
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, response), market)}
-	return nil
 }
 
 /**
@@ -4980,7 +4969,7 @@ func (this *Interactivebrokers) FetchOrderAsync(id string, optionalArgs ...any) 
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -5008,7 +4997,6 @@ func (this *Interactivebrokers) fetchOrderBody(ch chan AsyncResult[Order], id st
 		panic(NullResponse(this.Id + " fetchOrder() returned empty response"))
 	}
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, response), market)}
-	return nil
 }
 
 func (this *Interactivebrokers) IbkrFetchOrderStatusAsync(id string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
@@ -5016,7 +5004,7 @@ func (this *Interactivebrokers) IbkrFetchOrderStatusAsync(id string, optionalArg
 	go this.ibkrFetchOrderStatusBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) ibkrFetchOrderStatusBody(ch chan AsyncResult[map[string]any], id string, optionalArgs ...any) any {
+func (this *Interactivebrokers) ibkrFetchOrderStatusBody(ch chan AsyncResult[map[string]any], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5059,10 +5047,9 @@ func (this *Interactivebrokers) ibkrFetchOrderStatusBody(ch chan AsyncResult[map
 		}
 	}
 	if tryReturned2 {
-		return nil
+		return
 	}
 	ch <- AsyncResult[map[string]any]{Value: nil}
-	return nil
 }
 
 /**
@@ -5083,7 +5070,7 @@ func (this *Interactivebrokers) FetchOrdersAsync(symbol *string, since *int64, l
 	go this.fetchOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Interactivebrokers) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Interactivebrokers) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -5110,7 +5097,6 @@ func (this *Interactivebrokers) fetchOrdersBody(ch chan AsyncResult[[]Order], sy
 	var orders []any = MapSliceToList(r2.Value)
 	var parsed []any = this.ParseOrders(orders, market, nil, nil)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(parsed, symbol, since, limit, false))}
-	return nil
 }
 
 /**
@@ -5131,7 +5117,7 @@ func (this *Interactivebrokers) FetchOpenOrdersAsync(symbol *string, since *int6
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Interactivebrokers) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Interactivebrokers) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -5142,7 +5128,6 @@ func (this *Interactivebrokers) fetchOpenOrdersBody(ch chan AsyncResult[[]Order]
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]Order]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -5163,7 +5148,7 @@ func (this *Interactivebrokers) FetchClosedOrdersAsync(symbol *string, since *in
 	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Interactivebrokers) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Interactivebrokers) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -5174,7 +5159,6 @@ func (this *Interactivebrokers) fetchClosedOrdersBody(ch chan AsyncResult[[]Orde
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]Order]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -5195,7 +5179,7 @@ func (this *Interactivebrokers) FetchCanceledOrdersAsync(optionalArgs ...any) <-
 	go this.fetchCanceledOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -5207,7 +5191,6 @@ func (this *Interactivebrokers) fetchCanceledOrdersBody(ch chan AsyncResult[[]Or
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]Order]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -5228,7 +5211,7 @@ func (this *Interactivebrokers) FetchCanceledAndClosedOrdersAsync(optionalArgs .
 	go this.fetchCanceledAndClosedOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -5263,7 +5246,6 @@ func (this *Interactivebrokers) fetchCanceledAndClosedOrdersBody(ch chan AsyncRe
 		}
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(result, symbol, since, limit, false))}
-	return nil
 }
 
 /**
@@ -5283,7 +5265,7 @@ func (this *Interactivebrokers) FetchOrdersByStatusFilterAsync(status string, op
 	go this.fetchOrdersByStatusFilterBody(ch, status, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchOrdersByStatusFilterBody(ch chan AsyncResult[[]Order], status string, optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchOrdersByStatusFilterBody(ch chan AsyncResult[[]Order], status string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -5312,7 +5294,6 @@ func (this *Interactivebrokers) fetchOrdersByStatusFilterBody(ch chan AsyncResul
 	var parsed []any = this.ParseOrders(orders, market, nil, nil)
 	var filtered []any = this.FilterBy(parsed, "status", status)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(filtered, symbol, since, limit, false))}
-	return nil
 }
 
 /**
@@ -5329,7 +5310,7 @@ func (this *Interactivebrokers) FetchLiveOrdersRawAsync(optionalArgs ...any) <-c
 	go this.fetchLiveOrdersRawBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchLiveOrdersRawBody(ch chan AsyncResult[[]map[string]any], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchLiveOrdersRawBody(ch chan AsyncResult[[]map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5418,7 +5399,6 @@ func (this *Interactivebrokers) fetchLiveOrdersRawBody(ch chan AsyncResult[[]map
 		rows2 = []any{}
 	}
 	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(rows2)}
-	return nil
 }
 
 func (this *Interactivebrokers) ParseOrderStatus(status *string) *string {
@@ -5503,7 +5483,13 @@ func (this *Interactivebrokers) ParseOrder(order map[string]any, optionalArgs ..
 	var timestamp *int64 = this.SafeInteger(order, "lastExecutionTime_r")
 	if (timestamp == nil) && (orderTime != nil) {
 		// YYMMDDhhmmss in UTC
-		var datetime string = "20" + (*orderTime)[:2] + "-" + (*orderTime)[2:4] + "-" + (*orderTime)[4:6] + "T" + (*orderTime)[6:8] + ":" + (*orderTime)[8:10] + ":" + (*orderTime)[10:12] + "Z"
+		sliceStr1 := *orderTime
+		sliceStr2 := *orderTime
+		sliceStr3 := *orderTime
+		sliceStr4 := *orderTime
+		sliceStr5 := *orderTime
+		sliceStr6 := *orderTime
+		var datetime string = "20" + sliceStr1[:min(2, len(sliceStr1))] + "-" + sliceStr2[min(2, len(sliceStr2)):min(4, len(sliceStr2))] + "-" + sliceStr3[min(4, len(sliceStr3)):min(6, len(sliceStr3))] + "T" + sliceStr4[min(6, len(sliceStr4)):min(8, len(sliceStr4))] + ":" + sliceStr5[min(8, len(sliceStr5)):min(10, len(sliceStr5))] + ":" + sliceStr6[min(10, len(sliceStr6)):min(12, len(sliceStr6))] + "Z"
 		timestamp = this.Parse8601(datetime)
 	}
 	var rawType *string = this.SafeString2(order, "origOrderType", "order_type")
@@ -5511,11 +5497,11 @@ func (this *Interactivebrokers) ParseOrder(order map[string]any, optionalArgs ..
 	var sideId *string = this.SafeStringUpper(order, "side")
 	var side *string = nil
 	if (sideId != nil && *sideId == "B") || (sideId != nil && *sideId == "BUY") {
-		var ptr1 string = "buy"
-		side = &ptr1
+		var ptr7 string = "buy"
+		side = &ptr7
 	} else if (sideId != nil && *sideId == "S") || (sideId != nil && *sideId == "SELL") {
-		var ptr2 string = "sell"
-		side = &ptr2
+		var ptr8 string = "sell"
+		side = &ptr8
 	}
 	return this.SafeOrder(map[string]any{
 		"id":                  this.SafeString2(order, "order_id", "orderId"),
@@ -5565,7 +5551,7 @@ func (this *Interactivebrokers) FetchMyTradesAsync(symbol *string, since *int64,
 	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Interactivebrokers) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Interactivebrokers) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -5608,7 +5594,7 @@ func (this *Interactivebrokers) fetchMyTradesBody(ch chan AsyncResult[[]Trade], 
 			panic(r2.Err)
 		}
 		ch <- AsyncResult[[]Trade]{Value: r2.Value}
-		return nil
+		return
 	}
 	var days float64 = float64(*this.SafeInteger(options, "days", 7))
 	if since != nil {
@@ -5646,7 +5632,6 @@ func (this *Interactivebrokers) fetchMyTradesBody(ch chan AsyncResult[[]Trade], 
 	//     ]
 	//
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(response, market, since, limit))}
-	return nil
 }
 
 /**
@@ -5666,7 +5651,7 @@ func (this *Interactivebrokers) FetchMyTradesFromTransactionsAsync(market map[st
 	go this.fetchMyTradesFromTransactionsBody(ch, market, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchMyTradesFromTransactionsBody(ch chan AsyncResult[[]Trade], market map[string]any, optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchMyTradesFromTransactionsBody(ch chan AsyncResult[[]Trade], market map[string]any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -5728,7 +5713,6 @@ func (this *Interactivebrokers) fetchMyTradesFromTransactionsBody(ch chan AsyncR
 	//
 	transactions, _ := response["transactions"].([]any)
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(transactions, market, since, limit))}
-	return nil
 }
 
 func (this *Interactivebrokers) ParseTransactionDate(date *string) *int64 {
@@ -5887,7 +5871,7 @@ func (this *Interactivebrokers) FetchPositionsAsync(optionalArgs ...any) <-chan 
 	go this.fetchPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -5940,7 +5924,6 @@ func (this *Interactivebrokers) fetchPositionsBody(ch chan AsyncResult[[]Positio
 	//     ]
 	//
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.ParsePositions(response, symbols))}
-	return nil
 }
 
 /**
@@ -5958,7 +5941,7 @@ func (this *Interactivebrokers) FetchPositionsForSymbolAsync(symbol string, opti
 	go this.fetchPositionsForSymbolBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchPositionsForSymbolBody(ch chan AsyncResult[[]Position], symbol string, optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchPositionsForSymbolBody(ch chan AsyncResult[[]Position], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -6008,7 +5991,6 @@ func (this *Interactivebrokers) fetchPositionsForSymbolBody(ch chan AsyncResult[
 	//     ]
 	//
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.ParsePositionsForSymbol(response, market))}
-	return nil
 }
 
 func (this *Interactivebrokers) ParsePositionsForSymbol(response any, market map[string]any) []any {
@@ -6079,7 +6061,7 @@ func (this *Interactivebrokers) IbkrEncrypt(value string) string {
 	var encoded string = this.Urlencode(map[string]any{
 		"v": value,
 	})
-	return encoded[2:] // strip the 'v=' prefix
+	return encoded[min(2, len(encoded)):] // strip the 'v=' prefix
 }
 
 func (this *Interactivebrokers) IbkrBaseString(method string, url string, params map[string]any, optionalArgs ...any) string {
@@ -6129,7 +6111,7 @@ func (this *Interactivebrokers) IbkrImplodePath(path string, params map[string]a
 	for i := int64(0); i < int64(len(segments)); i++ {
 		var segment string = segments[i]
 		if strings.HasPrefix(segment, ":") {
-			var name string = segment[1:]
+			var name string = segment[min(1, len(segment)):]
 			var value *string = this.SafeString(params, name, segment)
 			imploded = append(imploded, *value)
 		} else {
@@ -6153,7 +6135,7 @@ func (this *Interactivebrokers) IbkrPathParams(path string) []string {
 	for i := int64(0); i < int64(len(segments)); i++ {
 		var segment string = segments[i]
 		if strings.HasPrefix(segment, ":") {
-			pathParams = append(pathParams, segment[1:])
+			pathParams = append(pathParams, segment[min(1, len(segment)):])
 		}
 	}
 	return pathParams
@@ -6336,7 +6318,7 @@ func (this *Interactivebrokers) RequestAsync(path string, optionalArgs ...any) <
 	go this.requestBody(ch, path, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) requestBody(ch chan AsyncResult[any], path string, optionalArgs ...any) any {
+func (this *Interactivebrokers) requestBody(ch chan AsyncResult[any], path string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var api []string = GetArgStringSlice(optionalArgs, 0, []string{"public"})
@@ -6397,11 +6379,10 @@ func (this *Interactivebrokers) requestBody(ch chan AsyncResult[any], path strin
 			<-this.Sleep(retryDelay)
 		}
 		if tryReturned3 {
-			return nil
+			return
 		}
 	}
 	ch <- AsyncResult[any]{Value: nil}
-	return nil
 }
 
 func (this *Interactivebrokers) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {

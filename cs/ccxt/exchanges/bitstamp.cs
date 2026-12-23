@@ -1353,9 +1353,7 @@ public partial class bitstamp : Exchange
     public async override Task<List<ccxt.FundingRateHistory>> FetchFundingRateHistory(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple1.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple1.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, "8h", paramsPaginate);
@@ -1375,9 +1373,7 @@ public partial class bitstamp : Exchange
         {
             request["since_timestamp"] = Math.Round((((double)(since ?? 0L)) / 1000.0));
         }
-        IList<object> _tuple2 = this.handleUntilOption("until_timestamp", request, paramsPaginate, 0.001);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple2[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple2[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("until_timestamp", request, paramsPaginate, 0.001);
         if ((limit != null))
         {
             requestUntil["limit"] = limit;
@@ -1787,7 +1783,7 @@ public partial class bitstamp : Exchange
             {
                 market = this.getMarketFromTrade(item);
             }
-            string direction = (((((parsedTrade.side is { Length: > 0 } _text3 ? _text3 : null) == "buy"))) ? "in" : "out");
+            string direction = (((((parsedTrade.side is { Length: > 0 } _text1 ? _text1 : null) == "buy"))) ? "in" : "out");
             return this.safeLedgerEntry(new Dictionary<string, object>() { { "info", item }, { "id", parsedTrade.id }, { "timestamp", parsedTrade.timestamp }, { "datetime", parsedTrade.datetime }, { "direction", direction }, { "account", null }, { "referenceId", parsedTrade.order }, { "referenceAccount", null }, { "type", type }, { "currency", this.safeString(market, "base") }, { "amount", parsedTrade.amount }, { "before", null }, { "after", null }, { "status", "ok" }, { "fee", ccxt.BaseExchange.FromFee(parsedTrade.fee) } }, currency);
         }
         else
@@ -1995,9 +1991,7 @@ public partial class bitstamp : Exchange
         parameters ??= new Dictionary<string, object>();
         // For fiat withdrawals please provide all required additional parameters in the 'params'
         // Check https://www.bitstamp.net/api/ under 'Open bank withdrawal' for list and description.
-        IList<object> _tuple4 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple4[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple4[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         if ((this.markets == null))
         {
             await this.loadMarkets();

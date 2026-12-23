@@ -12,7 +12,7 @@ use React\Promise;
 
 function test_features($exchange, $skipped_properties) {
     return Async\async(function () use ($exchange, $skipped_properties) {
-        $market_types = array('spot', 'swap', 'future', 'option');
+        $market_types = array('spot', 'swap', 'cfd', 'future', 'option');
         $sub_types = array('linear', 'inverse');
         $features = $exchange->features;
         $keys = (is_array($features) ? array_keys($features) : array());

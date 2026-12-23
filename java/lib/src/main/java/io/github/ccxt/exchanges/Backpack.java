@@ -30,7 +30,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Backpack extends BackpackApi {
     public Backpack() {
@@ -46,21 +45,18 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @method
-     * @name backpack#fetchCurrencies
      * @description fetches available crypto and tokenized stock currencies from the assets endpoint
      * @see https://docs.backpack.exchange/#tag/Assets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.stock] return tokenized stock assets only
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchCurrencies", "stock", false);
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchCurrencies", "stock", false);
         Boolean stock = _arr0.first();
         Map<String, Object> query = _arr0.second();
         List<Object> response = (this.publicGetApiV1Assets(query)).join();
@@ -103,7 +99,7 @@ public class Backpack extends BackpackApi {
         String symbol = this.safeString(rawCurrency, "symbol", "");
         Boolean stock = ((((symbol) != null && (symbol).endsWith(".US"))) || (((symbol) != null && (symbol).endsWith(".HK"))));
         String code = this.safeCurrencyCode(currencyId, null);
-        List<Object> networks = (List<Object>) (Object) (this.safeList(rawCurrency, "tokens", new ArrayList<Object>()));
+        List<Object> networks = this.safeList(rawCurrency, "tokens", new ArrayList<Object>());
         Map<String, Object> parsedNetworks = new HashMap<String, Object>();
         for (int j = 0; j < (int) ((long) (networks).size()); j++) {
             Object network = ((networks) == null || (j) < 0 || (j) >= (networks).size() ? null : (networks).get(j));
@@ -170,30 +166,26 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @method
-     * @name backpack#fetchMarkets
      * @description retrieves venue markets and tokenized stock RFQ markets discovered from securities
      * @see https://docs.backpack.exchange/#tag/Markets/operation/get_markets
      * @see https://docs.backpack.exchange/#tag/Stocks/operation/get_securities
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.stock] return tokenized stock markets only
      * @param {string|string[]} [params.marketType] market types to discover: spot, swap or stock
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.safeBool(this.options, "adjustForTimeDifference", false))) {
             (this.loadTimeDifference(new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchMarkets", "stock", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchMarkets", "stock", false);
         Boolean stock = _arr0.first();
         Map<String, Object> query = _arr0.second();
         String marketType = this.safeString(query, "marketType");
-        List<String> defaultTypes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> defaultTypes = new ArrayList<String>();
         if (((marketType) != null)) {
             (defaultTypes).add(marketType);
         } else {
@@ -207,7 +199,7 @@ public class Backpack extends BackpackApi {
         aliases.put("swap", "PERP");
         aliases.put("stock", "RFQ");
         List<String> supportedTypes = new ArrayList<String>(Arrays.asList("SPOT", "PERP", "RFQ"));
-        List<String> marketTypes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> marketTypes = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (requestedTypes).size()); i++) {
             String requestedType = this.safeString(requestedTypes, i, "");
             String normalizedType = this.safeString(aliases, requestedType, requestedType);
@@ -224,7 +216,7 @@ public class Backpack extends BackpackApi {
             (marketQuery).put("marketType", marketTypes);
         }
         List<Object> response = (this.publicGetApiV1Markets(marketQuery)).join();
-        List<Object> securities = (List<Object>) (Object) (this.toArray((this.requestMarketSecurities(includeRfq)).join()));
+        List<Object> securities = this.toArray((this.requestMarketSecurities(includeRfq)).join());
         Map<String, Object> securityById = this.indexBy(securities, "asset");
         List<Object> markets = new ArrayList<Object>();
         Map<String, Object> marketIds = new HashMap<String, Object>();
@@ -234,7 +226,7 @@ public class Backpack extends BackpackApi {
             if (!(this.inArray(rawType, marketTypes))) {
                 continue;
             }
-            Map<String, Object> security = this.safeDict(securityById, this.safeString(rawMarket, "baseSymbol"), (Map<String, Object>) null);
+            Map<String, Object> security = this.safeDict(securityById, this.safeString(rawMarket, "baseSymbol"), null);
             Map<String, Object> marketData = (((((security) == null))) ? (rawMarket) : (this.extend(rawMarket, new HashMap<String, Object>() {{ put("security", security); }})));
             Map<String, Object> market = this.parseMarket(marketData);
             if (((market) != null)) {
@@ -417,7 +409,7 @@ public class Backpack extends BackpackApi {
         String type = null;
         String rawType = this.safeString(market, "marketType");
         Boolean rfq = java.util.Objects.equals(rawType, "RFQ");
-        Map<String, Object> security = this.safeDict(market, "security", (Map<String, Object>) null);
+        Map<String, Object> security = this.safeDict(market, "security", null);
         String baseSymbol = this.safeString(market, "baseSymbol", "");
         Boolean stock = (((((((java.util.Objects.equals(this.safeString(market, "rwaMarketType"), "STOCK"))) || ((((security) != null))))) || (((baseSymbol) != null && (baseSymbol).endsWith(".US"))))) || (((baseSymbol) != null && (baseSymbol).endsWith(".HK"))));
         String typeOfMarket = this.parseMarketType(rawType);
@@ -430,7 +422,7 @@ public class Backpack extends BackpackApi {
             type = "spot";
             if (Boolean.TRUE.equals(rfq)) {
                 symbol = ((base + ".RFQ/") + quote);
-                List<Object> sessions = (List<Object>) (Object) (this.safeList(security, "sessions", new ArrayList<Object>()));
+                List<Object> sessions = this.safeList(security, "sessions", new ArrayList<Object>());
                 String stepSize = null;
                 String minimum = null;
                 String maximum = null;
@@ -533,18 +525,15 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name backpack#handleStockParams
      * @description resolves the stock market filter
      * @param {string} methodName calling method
      * @param {object} params exchange-specific parameters
      * @param {object} [market] resolved market
      * @returns {Array} stock flag and remaining parameters
      */
-    public Pair<Boolean, Map<String, Object>> handleStockParams(String methodName, Map<String, Object> parameters, Map<String, Object> market) {
+    public Pair<Boolean, Map<String, Object>> handleStockParams(String methodName, Map<String, Object> params, Map<String, Object> market) {
         Boolean defaultStock = this.safeBool(market, "stock", false);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, methodName, "stock", defaultStock);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, methodName, "stock", defaultStock);
         Boolean stock = _arr0.first();
         Map<String, Object> query = _arr0.second();
         if ((((((((market) != null))) && (Boolean.TRUE.equals(stock)))) && (!(Boolean.TRUE.equals(this.safeBool(market, "stock", false)))))) {
@@ -568,29 +557,23 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name backpack#fetchSecurities
      * @description fetches stock security metadata and session-specific share quantity constraints
      * @see https://docs.backpack.exchange/#tag/Stocks/operation/get_securities
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object[]} security metadata, not account holdings or proof of equity ownership
      */
-    public CompletableFuture<List<Object>> fetchSecurities(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSecuritiesCore(parameters));
+    public CompletableFuture<List<Object>> fetchSecurities(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSecuritiesCore(params));
     }
 
-    private List<Object> fetchSecuritiesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> response = (this.publicGetApiV1Securities(parameters)).join();
+    private List<Object> fetchSecuritiesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> response = (this.publicGetApiV1Securities(params)).join();
         (this.options).put("securities", response);
         return response;
     }
 
     /**
-     * @ignore
-     * @method
-     * @name backpack#fetchStockIndicativeQuote
      * @description fetches a size-specific indicative stock quote without submitting or accepting an RFQ
      * @see https://docs.backpack.exchange/#tag/Stocks/operation/get_stock_indicative_quote
      * @param {string} symbol unified stock market symbol
@@ -600,15 +583,15 @@ public class Backpack extends BackpackApi {
      * @param {boolean} [params.stock] selects tokenized stock data; inferred from symbol when omitted
      * @returns {object} indicative quote with availability, session constraints and non-guaranteed prices
      */
-    public CompletableFuture<Map<String, Object>> fetchStockIndicativeQuote(String symbol, String side, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStockIndicativeQuoteCore(symbol, side, amount, parameters));
+    public CompletableFuture<Map<String, Object>> fetchStockIndicativeQuote(String symbol, String side, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStockIndicativeQuoteCore(symbol, side, amount, params));
     }
 
-    private Map<String, Object> fetchStockIndicativeQuoteCore(String symbol, String side, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchStockIndicativeQuoteCore(String symbol, String side, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("fetchStockIndicativeQuote", parameters, market);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("fetchStockIndicativeQuote", params, market);
         Map<String, Object> query = _arr0.second();
         if (!java.util.Objects.equals(((market) == null ? null : (market).get("stock")), true)) {
             throw new BadSymbol((this.id + " fetchStockIndicativeQuote() requires a stock market"));
@@ -628,9 +611,6 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name backpack#rfqConversionMarket
      * @description resolves a stock RFQ market for a currency conversion pair
      * @param {string} fromCode source currency code
      * @param {string} toCode destination currency code
@@ -649,7 +629,7 @@ public class Backpack extends BackpackApi {
             quoteCode = fromCode;
         }
         String symbol = ((stockCode + ".RFQ/") + quoteCode);
-        Map<String, Object> market = this.safeDict(this.markets, symbol, (Map<String, Object>) null);
+        Map<String, Object> market = this.safeDict(this.markets, symbol, null);
         if ((((((((market) == null))) || ((!java.util.Objects.equals(this.safeString(market, "executionModel"), "rfq"))))) || (!(Boolean.TRUE.equals(this.safeBool(market, "stock", false)))))) {
             throw new BadSymbol(((this.id + " conversion requires a listed stock RFQ market: ") + symbol));
         }
@@ -658,9 +638,6 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name backpack#parseConversion
      * @description converts a submitted or accepted RFQ order into a conversion structure
      * @param {object} order parsed RFQ order
      * @param {object} [fromCurrency] source currency
@@ -677,12 +654,12 @@ public class Backpack extends BackpackApi {
         Boolean fromIsBase = java.util.Objects.equals(fromCode, this.safeString(market, "base"));
         Double filled = this.safeNumber(order, "filled", null);
         Double cost = this.safeNumber(order, "cost", null);
-        Map<String, Object> fee = this.safeDict(order, "fee", (Map<String, Object>) null);
+        Map<String, Object> fee = this.safeDict(order, "fee", null);
         Long timestamp = this.safeInteger(order, "timestamp");
         Double fromAmount = (((Boolean.TRUE.equals(fromIsBase))) ? (filled) : (cost));
         Double toAmount = (((Boolean.TRUE.equals(fromIsBase))) ? (cost) : (filled));
         Map<String, Object> _m0 = new HashMap<String, Object>();
-        _m0.put("info", this.safeDict(order, "info", (Map<String, Object>) null));
+        _m0.put("info", this.safeDict(order, "info", null));
         _m0.put("timestamp", timestamp);
         _m0.put("datetime", this.iso8601(timestamp));
         _m0.put("id", this.safeString(order, "id"));
@@ -696,23 +673,20 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @method
-     * @name backpack#fetchConvertQuote
      * @description fetches an indicative quote for converting between a tokenized stock and its quote currency
      * @see https://docs.backpack.exchange/#tag/Stocks/operation/get_stock_indicative_quote
      * @param {string} fromCode the currency to convert from
      * @param {string} toCode the currency to convert to
      * @param {float} amount amount in units of the from currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.price] optional limit price when converting quote currency to stock
      * @returns {object} indicative conversion estimate; the price is a bound and is not guaranteed
      */
-    public CompletableFuture<Conversion> fetchConvertQuote(String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchConvertQuoteCore(fromCode, toCode, amount, parameters)).thenApply(Conversion::new);
+    public CompletableFuture<Conversion> fetchConvertQuote(String fromCode, String toCode, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchConvertQuoteCore(fromCode, toCode, amount, params));
     }
 
-    private Object fetchConvertQuoteCore(String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Conversion fetchConvertQuoteCore(String fromCode, String toCode, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String amountString = this.numberToString(amount);
         if ((((((amountString) == null))) || (!(Precise.stringGt(amountString, "0"))))) {
             throw new ArgumentsRequired((this.id + " fetchConvertQuote() requires a positive amount"));
@@ -730,7 +704,7 @@ public class Backpack extends BackpackApi {
             if (((!(Boolean.TRUE.equals(this.safeBool(initialQuote, "available", false)))) || ((((initialPrice) == null))))) {
                 throw new InvalidOrder(((this.id + " fetchConvertQuote() stock indicative quote unavailable: ") + this.safeString(initialQuote, "reason", "priceUnavailable")));
             }
-            String priceParam = this.safeString(parameters, "price");
+            String priceParam = this.safeString(params, "price");
             if (((priceParam) == null)) {
                 priceParam = initialPrice;
             }
@@ -792,12 +766,10 @@ public class Backpack extends BackpackApi {
         _m3.put("toAmount", toAmount);
         _m3.put("price", this.safeNumber(quote, "price", null));
         _m3.put("fee", null);
-        return _m3;
+        return new Conversion(_m3);
     }
 
     /**
-     * @method
-     * @name backpack#createConvertTrade
      * @description converts between a tokenized stock and its quote currency through a bounded RFQ
      * @see https://docs.backpack.exchange/#tag/RFQ/operation/submit_rfq
      * @see https://docs.backpack.exchange/#tag/RFQ/operation/accept_quote
@@ -805,28 +777,27 @@ public class Backpack extends BackpackApi {
      * @param {string} fromCode the currency to convert from
      * @param {string} toCode the currency to convert to
      * @param {float} [amount] amount in units of the from currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.quoteId] accept this quote for RFQ id supplied as id
      * @param {float} [params.price] price bound from fetchConvertQuote; required when buying stock
      * @param {float} [params.baseAmount] stock quantity when converting quote currency to stock
      * @param {int} [params.clientOrderId] requester client identifier for a newly submitted RFQ
      * @returns {object} conversion result; RFQ submission may remain open and is not necessarily a fill
      */
-    public CompletableFuture<Conversion> createConvertTrade(String id, String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createConvertTradeCore(id, fromCode, toCode, amount, parameters)).thenApply(Conversion::new);
+    public CompletableFuture<Conversion> createConvertTrade(String id, String fromCode, String toCode, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createConvertTradeCore(id, fromCode, toCode, amount, params));
     }
 
-    private Object createConvertTradeCore(String id, String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Conversion createConvertTradeCore(String id, String fromCode, String toCode, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.rfqConversionMarket(fromCode, toCode);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("createConvertTrade", parameters, market);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("createConvertTrade", params, market);
         Map<String, Object> query = _arr0.second();
         String quoteId = this.safeString(query, "quoteId");
         if (((quoteId) != null)) {
             Map<String, Object> acceptParams = this.omit(query, new ArrayList<String>(Arrays.asList("quoteId", "price", "baseAmount", "clientOrderId")));
             Map<String, Object> accepted = (this.acceptRfqQuote(id, quoteId, this.safeSymbol(null, market, null, null), acceptParams)).join();
-            return this.parseConversion(accepted, this.currency(fromCode), this.currency(toCode));
+            return new Conversion(this.parseConversion(accepted, this.currency(fromCode), this.currency(toCode)));
         }
         String amountString = this.numberToString(amount);
         if ((((((amountString) == null))) || (!(Precise.stringGt(amountString, "0"))))) {
@@ -903,21 +874,18 @@ public class Backpack extends BackpackApi {
         Map<String, Object> _m4 = new HashMap<String, Object>();
         _m4.put("stock", true);
         Map<String, Object> order = (this.createRfqOrder(this.safeSymbol(null, market, null, null), "market", side, this.parseNumber(quantity), price, this.extend(orderParams, _m4))).join();
-        return this.parseConversion(order, this.currency(fromCode), this.currency(toCode));
+        return new Conversion(this.parseConversion(order, this.currency(fromCode), this.currency(toCode)));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name backpack#stockDataRequest
      * @description resolves venue or external stock statistics without treating RFQs as an order book
      * @param {string} methodName calling method
      * @param {object} params exchange-specific parameters
      * @param {object} [market] resolved market
      * @returns {object} market data parameters
      */
-    public Map<String, Object> stockDataRequest(String methodName, Map<String, Object> parameters, Map<String, Object> market) {
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams(methodName, parameters, market);
+    public Map<String, Object> stockDataRequest(String methodName, Map<String, Object> params, Map<String, Object> market) {
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams(methodName, params, market);
         Boolean stockValue = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Boolean stock = (java.util.Objects.equals(stockValue, true));
@@ -965,9 +933,6 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name backpack#filterStockStructures
      * @description filters parsed account structures by securities metadata, never by RFQ execution alone
      * @param {Array} entries parsed trades or orders
      * @returns {Array} tokenized stock structures
@@ -976,7 +941,7 @@ public class Backpack extends BackpackApi {
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (entries).size()); i++) {
             String symbol = this.safeString(((entries) == null || (i) < 0 || (i) >= (entries).size() ? null : (entries).get(i)), "symbol");
-            Map<String, Object> market = this.safeDict(this.markets, symbol, (Map<String, Object>) null);
+            Map<String, Object> market = this.safeDict(this.markets, symbol, null);
             if (Boolean.TRUE.equals(this.safeBool(market, "stock", false))) {
                 (result).add(((entries) == null || (i) < 0 || (i) >= (entries).size() ? null : (entries).get(i)));
             }
@@ -992,27 +957,23 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @method
-     * @name backpack#fetchTickers
      * @description fetches venue or external provider statistics, not executable RFQ prices
      * @see https://docs.backpack.exchange/#tag/Markets/operation/get_tickers
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.stock] return tokenized stock tickers only; inferred from requested symbols when omitted
      * @param {string} [params.source] Venue or External; RFQ symbols default to External, other symbols default to Venue
      * @param {string} [params.interval] ticker interval, External requires 1d
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchTickers", "stock", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchTickers", "stock", false);
         Boolean stockOnly = _arr0.first();
         Map<String, Object> query = _arr0.second();
         String source = this.safeString(query, "source", "Venue");
@@ -1040,7 +1001,7 @@ public class Backpack extends BackpackApi {
                 }
             }
         }
-        Boolean stockExplicitlyDisabled = !(Boolean.TRUE.equals(this.safeBool2(parameters, "stock", "defaultStock", true)));
+        Boolean stockExplicitlyDisabled = !(Boolean.TRUE.equals(this.safeBool2(params, "stock", "defaultStock", true)));
         Boolean needsExternalRfqTickers = (((((((java.util.Objects.equals(source, "Venue"))) && ((((this.safeString(query, "source")) == null))))) && (Boolean.TRUE.equals(hasRfqSymbol)))) && (!(Boolean.TRUE.equals(stockExplicitlyDisabled))));
         Map<String, Object> requestParams = query;
         if ((((((java.util.Objects.equals(source, "External"))) && ((((Boolean.TRUE.equals(stockOnly)) || (Boolean.TRUE.equals(hasStockSymbol))))))) && (!(Boolean.TRUE.equals(stockExplicitlyDisabled))))) {
@@ -1048,7 +1009,7 @@ public class Backpack extends BackpackApi {
             _m1.put("stock", true);
             requestParams = this.extend(query, _m1);
         }
-        Map<String, Object> request = this.stockDataRequest("fetchTickers", requestParams, (Map<String, Object>) null);
+        Map<String, Object> request = this.stockDataRequest("fetchTickers", requestParams, null);
         List<Object> response = (this.publicGetApiV1Tickers(request)).join();
         Map<String, Object> tickers = this.parseTickers(response, null, new HashMap<String, Object>());
         Map<String, Object> responseById = this.indexBy(response, "symbol");
@@ -1058,7 +1019,7 @@ public class Backpack extends BackpackApi {
             _m2.put("stock", true);
             _m2.put("source", "External");
             Map<String, Object> externalParams = this.extend(query, _m2);
-            List<Object> externalResponse = (this.publicGetApiV1Tickers(this.stockDataRequest("fetchTickers", externalParams, (Map<String, Object>) null))).join();
+            List<Object> externalResponse = (this.publicGetApiV1Tickers(this.stockDataRequest("fetchTickers", externalParams, null))).join();
             externalResponseById = this.indexBy(externalResponse, "symbol");
         }
         Map<String, Object> result = new HashMap<String, Object>();
@@ -1069,47 +1030,42 @@ public class Backpack extends BackpackApi {
                 continue;
             }
             Boolean marketIsRfq = java.util.Objects.equals(this.safeString(((market2) == null ? null : (market2).get("info")), "marketType"), "RFQ");
-            Map<String, Object> ticker = this.safeDict(tickers, marketSymbol, (Map<String, Object>) null);
+            Map<String, Object> ticker = this.safeDict(tickers, marketSymbol, null);
             if ((((((ticker) != null))) && (((((!java.util.Objects.equals(source, "External"))) || ((java.util.Objects.equals(((market2) == null ? null : (market2).get("stock")), true)))))))) {
                 (result).put(marketSymbol, ticker);
             } else if (Boolean.TRUE.equals(marketIsRfq)) {
                 String underlyingId = ((this.safeString(market2, "baseId", "") + "_") + this.safeString(market2, "quoteId", ""));
                 Boolean useExternal = (((java.util.Objects.equals(source, "External"))) || (Boolean.TRUE.equals(needsExternalRfqTickers)));
                 Map<String, Object> tickerSource = (((Boolean.TRUE.equals(useExternal))) ? (externalResponseById) : (responseById));
-                Map<String, Object> underlyingTicker = this.safeDict(tickerSource, underlyingId, (Map<String, Object>) null);
+                Map<String, Object> underlyingTicker = this.safeDict(tickerSource, underlyingId, null);
                 if (((underlyingTicker) != null)) {
                     (result).put(marketSymbol, this.parseTicker(underlyingTicker, market2));
                 }
             }
         }
-        return this.filterByArrayTickers(result, "symbol", symbols);
+        return new Tickers(this.filterByArrayTickers(result, "symbol", symbols));
     }
 
     /**
-     * @method
-     * @name backpack#fetchTicker
      * @description fetches underlying venue or external stock statistics, not an executable RFQ quote
      * @see https://docs.backpack.exchange/#tag/Markets/operation/get_ticker
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.stock] selects tokenized stock data; inferred from symbol when omitted
      * @param {string} [params.source] Venue or External; RFQ symbols default to External
      * @param {string} [params.interval] ticker interval, External requires 1d
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = this.stockDataRequest("fetchTicker", parameters, market);
+        Map<String, Object> request = this.stockDataRequest("fetchTicker", params, market);
         Map<String, Object> response = (this.publicGetApiV1Ticker(request)).join();
-        return this.parseTicker(response, market);
+        return new Ticker(this.parseTicker(response, market));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -1172,28 +1128,23 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @method
-     * @name backpack#fetchOrderBook
      * @description fetches venue order-book depth, RFQ and external provider depth are not supported
      * @see https://docs.backpack.exchange/#tag/Markets/operation/get_depth
-     * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return (default 100, max 500)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.stock] selects a tokenized stock spot order book; inferred from symbol when omitted
      * @param {string} [params.source] Venue, External provider depth is not supported
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("fetchOrderBook", parameters, market);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("fetchOrderBook", params, market);
         Map<String, Object> query = _arr0.second();
         String source = this.safeString(query, "source", "Venue");
         if ((((!java.util.Objects.equals(source, "Venue"))) || ((java.util.Objects.equals(this.safeString(((market) == null ? null : (market).get("info")), "marketType"), "RFQ"))))) {
@@ -1226,19 +1177,13 @@ public class Backpack extends BackpackApi {
             (orderbook).put("bids", this.arraySlice(((orderbook) == null ? null : (orderbook).get("bids")), 0L, limit));
             (orderbook).put("asks", this.arraySlice(((orderbook) == null ? null : (orderbook).get("asks")), 0L, limit));
         }
-        return orderbook;
+        return new OrderBook(orderbook);
     }
 
     /**
-     * @method
-     * @name backpack#fetchOHLCV
      * @description fetches venue or external stock candlestick data for the underlying market
      * @see https://docs.backpack.exchange/#tag/Markets/operation/get_klines
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in milliseconds of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch (default 100)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.stock] selects tokenized stock data; inferred from symbol when omitted
      * @param {string} [params.source] Venue or External; RFQ symbols default to External
      * @param {string} [params.price] last, mark or index, External requires last
@@ -1246,20 +1191,20 @@ public class Backpack extends BackpackApi {
      * @param {int} [params.until] latest candle timestamp in milliseconds
      * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String interval = this.safeString(this.timeframes, timeframe, timeframe);
         Long duration = Long.valueOf(((long) (this.parseTimeframe(timeframe)) * 1000L));
-        Map<String, Object> dataRequest = this.stockDataRequest("fetchOHLCV", parameters, market);
+        Map<String, Object> dataRequest = this.stockDataRequest("fetchOHLCV", params, market);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", this.safeString(dataRequest, "symbol"));
         request.put("interval", interval);
@@ -1296,8 +1241,8 @@ public class Backpack extends BackpackApi {
             (request).put("priceType", this.capitalize(price));
         }
         List<Object> response = (this.publicGetApiV1Klines(this.extend(request, paramsOmitted))).join();
-        List<Object> ohlcvs = (List<Object>) (Object) (this.toArray(response));
-        return this.parseOHLCVs(ohlcvs, market, timeframe, since, limitResolved, false);
+        List<Object> ohlcvs = this.toArray(response);
+        return BaseExchange.toArray(this.parseOHLCVs(ohlcvs, market, timeframe, since, limitResolved, false), OHLCV.class, OHLCV::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -1321,20 +1266,15 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @method
-     * @name backpack#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://docs.backpack.exchange/#tag/Markets/operation/get_mark_prices
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1344,9 +1284,9 @@ public class Backpack extends BackpackApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> response = (this.publicGetApiV1MarkPrices(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetApiV1MarkPrices(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, 0L, new HashMap<String, Object>());
-        return this.parseFundingRate(data, market);
+        return new FundingRate(this.parseFundingRate(data, market));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -1386,20 +1326,18 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @method
-     * @name backpack#fetchOpenInterest
      * @description Retrieves the open interest of a derivative trading pair
      * @see https://docs.backpack.exchange/#tag/Markets/operation/get_open_interest
      * @param {string} symbol Unified CCXT market symbol
      * @param {object} [params] exchange specific parameters
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=interest-history-structure}
      */
-    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, parameters)).thenApply(OpenInterest::new);
+    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, params));
     }
 
-    private Object fetchOpenInterestCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterest fetchOpenInterestCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1409,9 +1347,9 @@ public class Backpack extends BackpackApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> response = (this.publicGetApiV1OpenInterest(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetApiV1OpenInterest(this.extend(request, params))).join();
         Map<String, Object> interest = this.safeDict(response, 0L, new HashMap<String, Object>());
-        return this.parseOpenInterest(interest, market);
+        return new OpenInterest(this.parseOpenInterest(interest, market));
     }
 
     public Map<String, Object> parseOpenInterest(Object interest, Map<String, Object> market) {
@@ -1437,22 +1375,18 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @method
-     * @name backpack#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://docs.backpack.exchange/#tag/Markets/operation/get_funding_interval_rates
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of funding rate structures
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument"));
         }
@@ -1465,7 +1399,7 @@ public class Backpack extends BackpackApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
         }
-        List<Object> response = (this.publicGetApiV1FundingRates(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetApiV1FundingRates(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -1476,7 +1410,7 @@ public class Backpack extends BackpackApi {
         //     ]
         //
         List<Object> rates = new ArrayList<Object>();
-        List<Object> rawRates = (List<Object>) (Object) (this.toArray(response));
+        List<Object> rawRates = this.toArray(response);
         for (int i = 0; i < (int) ((long) (rawRates).size()); i++) {
             Object rate = ((rawRates) == null || (i) < 0 || (i) >= (rawRates).size() ? null : (rawRates).get(i));
             String datetime = this.safeString(rate, "intervalEndTimestamp");
@@ -1489,35 +1423,28 @@ public class Backpack extends BackpackApi {
             _m0.put("datetime", datetime);
             (rates).add(_m0);
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(rates, "timestamp"));
-        return this.filterBySymbolSinceLimit(sorted, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false);
+        List<Object> sorted = this.sortBy(rates, "timestamp");
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(sorted, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     /**
-     * @method
-     * @name backpack#fetchTrades
      * @description gets recent venue order-book trades, not public RFQ or external provider fills
      * @see https://docs.backpack.exchange/#tag/Trades/operation/get_recent_trades
      * @see https://docs.backpack.exchange/#tag/Trades/operation/get_historical_trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.offset] the number of trades to skip, default is 0
      * @param {boolean} [params.stock] selects tokenized stock spot trades; inferred from symbol when omitted
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("fetchTrades", parameters, market);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("fetchTrades", params, market);
         Map<String, Object> query = _arr0.second();
         if ((((!java.util.Objects.equals(this.safeString(query, "source", "Venue"), "Venue"))) || ((java.util.Objects.equals(this.safeString(((market) == null ? null : (market).get("info")), "marketType"), "RFQ"))))) {
             throw new NotSupported((this.id + " fetchTrades() only supports venue order-book trades; use fetchMyTrades() for RFQ fills"));
@@ -1530,22 +1457,18 @@ public class Backpack extends BackpackApi {
         Long offset = this.safeInteger(query, "offset");
         if (((offset) != null)) {
             List<Object> history = (this.publicGetApiV1TradesHistory(this.extend(request, query))).join();
-            return this.parseTrades(history, market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTrades(history, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         }
         List<Object> trades = (this.publicGetApiV1Trades(this.extend(request, query))).join();
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name backpack#fetchMyTrades
      * @description fetches venue fills or requester RFQ fills, combining stock records when no symbol is supplied
      * @see https://docs.backpack.exchange/#tag/History/operation/get_fills
      * @see https://docs.backpack.exchange/#tag/RFQ/operation/get_rfq_fill_history
-     * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch trades for, locally filtered for RFQ history pages
      * @param {int} [limit] the maximum number of trades structures to retrieve (default 100, max 1000)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch trades for, locally filtered for RFQ history pages
      * @param {boolean} [params.stock] selects tokenized stock fills; inferred from symbol when omitted
      * @param {boolean} [params.rfq] selects requester RFQ fills only, inferred from RFQ symbols
@@ -1553,28 +1476,27 @@ public class Backpack extends BackpackApi {
      * @param {string} [params.sortDirection] Asc or Desc
      * @param {boolean} [params.deferredSettlement] selects deferred or immediate RFQ settlement records
      * @param {string} [params.fillType] User or CollateralConversion for RFQs, additional exchange-specific types for venue fills
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("fetchMyTrades", parameters, market);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("fetchMyTrades", params, market);
         Boolean stockValue = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Boolean stock = (java.util.Objects.equals(stockValue, true));
-        Boolean rfq = ((Boolean.TRUE.equals(this.safeBool(query, "rfq", false))) || ((java.util.Objects.equals(this.safeString(this.safeDict(market, "info", (Map<String, Object>) null), "marketType"), "RFQ"))));
+        Boolean rfq = ((Boolean.TRUE.equals(this.safeBool(query, "rfq", false))) || ((java.util.Objects.equals(this.safeString(this.safeDict(market, "info", null), "marketType"), "RFQ"))));
         Boolean aggregate = ((((Boolean.TRUE.equals(stock)) && ((((market) == null))))) && (!(Boolean.TRUE.equals(rfq))));
         if (((((Boolean.TRUE.equals(rfq)) && ((((market) != null))))) && ((!java.util.Objects.equals(this.safeString(((market) == null ? null : (market).get("info")), "marketType"), "RFQ"))))) {
             throw new BadSymbol((this.id + " fetchMyTrades() rfq requires an RFQ market symbol"));
@@ -1610,8 +1532,8 @@ public class Backpack extends BackpackApi {
                     (filtered).add(((rfqTrades) == null || (i) < 0 || (i) >= (rfqTrades).size() ? null : (rfqTrades).get(i)));
                 }
             }
-            List<Object> sorted = (List<Object>) (Object) (this.sortBy(filtered, "timestamp"));
-            return this.filterBySinceLimit(sorted, since, limit, "timestamp", false);
+            List<Object> sorted = this.sortBy(filtered, "timestamp");
+            return BaseExchange.toArray(this.filterBySinceLimit(sorted, since, limit, "timestamp", false), Trade.class, Trade::new);
         }
         if (((since) != null)) {
             (request).put("from", since);
@@ -1631,8 +1553,8 @@ public class Backpack extends BackpackApi {
             (request).put("fillType", "User");
         }
         List<Object> response = (this.privateGetWapiV1HistoryFills(this.extend(paramsOmitted, request))).join();
-        List<Object> responseList = (List<Object>) (Object) (this.toArray(response));
-        return this.parseTrades(responseList, market, since, limit, new HashMap<String, Object>());
+        List<Object> responseList = this.toArray(response);
+        return BaseExchange.toArray(this.parseTrades(responseList, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -1679,7 +1601,7 @@ public class Backpack extends BackpackApi {
             side = ((Boolean.TRUE.equals(isBuyerMaker)) ? ("sell") : ("buy"));
         }
         String orderId = this.safeString2(trade, "orderId", "rfqId");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeAmount = this.safeString(trade, "fee");
         Long timestamp = this.safeInteger(trade, "timestamp");
         if (((feeAmount) != null)) {
@@ -1717,20 +1639,16 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @method
-     * @name backpack#fetchStatus
      * @description the latest known information on the availability of the exchange API
      * @see https://docs.backpack.exchange/#tag/System/operation/get_status
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetApiV1Status(parameters)).join();
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetApiV1Status(params)).join();
         //
         //     {
         //         "message":null,
@@ -1747,24 +1665,21 @@ public class Backpack extends BackpackApi {
         _m0.put("eta", null);
         _m0.put("url", null);
         _m0.put("info", response);
-        return _m0;
+        return new Status(_m0);
     }
 
     /**
-     * @method
-     * @name backpack#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
      * @see https://developer-pro.bitmart.com/en/spot/#get-system-time
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Long fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> response = (this.publicGetApiV1Time(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> response = (this.publicGetApiV1Time(params)).join();
         //
         //     1753131712992
         //
@@ -1772,29 +1687,25 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @method
-     * @name backpack#fetchBalance
      * @description queries the capital account, optionally filtering tokenized stock assets locally
      * @see https://docs.backpack.exchange/#tag/Capital/operation/get_balances
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.stock] return tokenized stock holdings only, without quote-currency cash
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchBalance", "stock", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchBalance", "stock", false);
         Boolean stock = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Map<String, Object> response = (this.privateGetApiV1Capital(query)).join();
         if (Boolean.TRUE.equals(stock)) {
-            List<Object> securities = (List<Object>) (Object) (this.safeList(this.options, "securities", (List<Object>) null));
+            List<Object> securities = this.safeList(this.options, "securities", null);
             if (((securities) == null)) {
                 securities = (this.fetchSecurities(new HashMap<String, Object>())).join();
             }
@@ -1807,9 +1718,9 @@ public class Backpack extends BackpackApi {
                     (balances).put(assetId, ((response) == null ? null : (response).get(assetId)));
                 }
             }
-            return this.parseBalance(balances);
+            return new Balances(this.parseBalance(balances));
         }
-        return this.parseBalance(response);
+        return new Balances(this.parseBalance(response));
     }
 
     public Balances parseBalance(Map<String, Object> response) {
@@ -1827,7 +1738,7 @@ public class Backpack extends BackpackApi {
         for (int i = 0; i < (int) ((long) (balanceKeys).size()); i++) {
             String id = ((balanceKeys) == null || (i) < 0 || (i) >= (balanceKeys).size() ? null : (balanceKeys).get(i));
             String code = this.safeCurrencyCode(id, null);
-            Map<String, Object> balance = this.safeDict(response, id, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(response, id, null);
             Map<String, Object> account = this.account();
             String locked = this.safeString(balance, "locked");
             String staked = this.safeString(balance, "staked");
@@ -1842,28 +1753,21 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @method
-     * @name backpack#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://docs.backpack.exchange/#tag/Capital/operation/get_deposits
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch entries for
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
@@ -1873,39 +1777,35 @@ public class Backpack extends BackpackApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchDeposits", "until", null));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchDeposits", "until", null));
         Long until = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsUntil = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((until) != null)) {
             (request).put("endTime", until);
         }
         List<Object> response = (this.privateGetWapiV1CapitalDeposits(this.extend(request, paramsUntil))).join();
-        return this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name backpack#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://docs.backpack.exchange/#tag/Capital/operation/get_withdrawals
      * @param {string} code unified currency code of the currency transferred
      * @param {int} [since] the earliest time in ms to fetch transfers for (default 24 hours ago)
      * @param {int} [limit] the maximum number of transfer structures to retrieve (default 50, max 200)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch transfers for (default time now)
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
@@ -1915,36 +1815,31 @@ public class Backpack extends BackpackApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchWithdrawals", "until", null));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchWithdrawals", "until", null));
         Long until = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsUntil = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((until) != null)) {
             (request).put("to", until);
         }
         List<Object> response = (this.privateGetWapiV1CapitalWithdrawals(this.extend(request, paramsUntil))).join();
-        return this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name backpack#withdraw
      * @description make a withdrawal
      * @see https://docs.backpack.exchange/#tag/Capital/operation/request_withdrawal
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @param {string} params.network the network to withdraw on (mandatory)
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((this.markets) == null)) {
@@ -1967,7 +1862,7 @@ public class Backpack extends BackpackApi {
         }
         (request).put("blockchain", networkId);
         Map<String, Object> response = (this.privatePostWapiV1CapitalWithdrawals(this.extend(request, query))).join();
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -2057,7 +1952,7 @@ public class Backpack extends BackpackApi {
         String tag = this.safeString(transaction, "platformMemo");
         Double feeCost = this.safeNumber(transaction, "fee", null);
         Boolean internal = this.safeBool(transaction, "isInternal", false);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("cost", feeCost);
@@ -2102,25 +1997,20 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @method
-     * @name backpack#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://docs.backpack.exchange/#tag/Capital/operation/get_deposit_address
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.networkCode] the network to fetch the deposit address (mandatory)
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(parameters));
+        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(params));
         String networkCode = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsNetworkCode = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((networkCode) == null)) {
@@ -2130,7 +2020,7 @@ public class Backpack extends BackpackApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("blockchain", this.networkCodeToId(networkCode, (String) (((currency) == null ? null : (currency).get("code")))));
         Map<String, Object> response = (this.privateGetWapiV1CapitalDepositAddress(this.extend(request, paramsNetworkCode))).join();
-        return this.parseDepositAddress(response, currency);
+        return new DepositAddress(this.parseDepositAddress(response, currency));
     }
 
     public Map<String, Object> parseDepositAddress(Map<String, Object> depositAddress, Map<String, Object> currency) {
@@ -2152,17 +2042,13 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @method
-     * @name backpack#createOrder
      * @description creates a venue order or bounded requester RFQ for a tokenized stock
      * @see https://docs.backpack.exchange/#tag/Order/operation/execute_order
      * @see https://docs.backpack.exchange/#tag/RFQ/operation/submit_rfq
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount quantity in base currency, RFQs require base quantity
      * @param {float} [price] limit price, ignored for venue market orders but an optional execution bound for market RFQs
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.cost] venue market orders only, quote-currency cost instead of amount
      * @param {boolean} [params.stock] selects tokenized stock spot or RFQ execution; inferred from symbol when omitted
      * @param {string} [params.executionMode] RFQ only, Immediate (default) or AwaitAccept for manually accepted limit RFQs
@@ -2183,19 +2069,18 @@ public class Backpack extends BackpackApi {
      * @param {object} [params.stopLoss] swap markets only, attached stop loss order
      * @param {float} [params.stopLoss.triggerPrice] stop loss trigger price
      * @param {float} [params.stopLoss.price] stop loss limit price, omitted for a market order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("createOrder", parameters, market);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("createOrder", params, market);
         Boolean stock = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Map<String, Object> _m1 = new HashMap<String, Object>();
@@ -2203,17 +2088,14 @@ public class Backpack extends BackpackApi {
         Map<String, Object> orderParams = this.extend(query, _m1);
         if (java.util.Objects.equals(this.safeString(((market) == null ? null : (market).get("info")), "marketType"), "RFQ")) {
             Map<String, Object> rfqResponse = (this.createRfqOrder(symbol, type, side, amount, price, orderParams)).join();
-            return rfqResponse;
+            return new Order(rfqResponse);
         }
         Map<String, Object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, orderParams);
         Map<String, Object> response = (this.privatePostApiV1Order(orderRequest)).join();
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name backpack#createRfqOrder
      * @description submits a base-quantity RFQ, with explicit market orders using an indicative execution bound
      * @see https://docs.backpack.exchange/#tag/RFQ/operation/submit_rfq
      * @param {string} symbol unified RFQ market symbol
@@ -2225,17 +2107,16 @@ public class Backpack extends BackpackApi {
      * @param {string} [params.executionMode] Immediate (default and required) to enforce the execution price bound
      * @param {int} [params.orderExpiryTime] exchange-specific resting RFQ expiry in milliseconds
      * @param {int} [params.clientOrderId] requester client identifier
-     * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<Order> createRfqOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createRfqOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createRfqOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createRfqOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createRfqOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createRfqOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("createRfqOrder", parameters, market);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("createRfqOrder", params, market);
         Map<String, Object> rfqParams = _arr0.second();
         Map<String, Object> paramsResolved = rfqParams;
         if (!java.util.Objects.equals(this.safeString(((market) == null ? null : (market).get("info")), "marketType"), "RFQ")) {
@@ -2303,7 +2184,7 @@ public class Backpack extends BackpackApi {
         if ((((((limitPrice) != null))) && (!(Precise.stringGt(limitPrice, "0"))))) {
             throw new InvalidOrder((this.id + " createOrder() RFQ price must be positive"));
         }
-        if ((((((this.safeInteger(parameters, "orderExpiryTime")) != null))) && ((!java.util.Objects.equals(executionMode, "Immediate"))))) {
+        if ((((((this.safeInteger(params, "orderExpiryTime")) != null))) && ((!java.util.Objects.equals(executionMode, "Immediate"))))) {
             throw new InvalidOrder((this.id + " createOrder() resting RFQs require Immediate execution"));
         }
         Map<String, Object> request = new HashMap<String, Object>();
@@ -2312,7 +2193,7 @@ public class Backpack extends BackpackApi {
         request.put("quantity", quantity);
         request.put("price", limitPrice);
         request.put("executionMode", executionMode);
-        Long clientOrderId = this.safeInteger(parameters, "clientOrderId");
+        Long clientOrderId = this.safeInteger(params, "clientOrderId");
         if (((clientOrderId) != null)) {
             (request).put("clientId", clientOrderId);
         }
@@ -2320,30 +2201,26 @@ public class Backpack extends BackpackApi {
         Map<String, Object> response = (this.privatePostApiV1Rfq(this.extend(query, request))).join();
         Map<String, Object> order = this.parseOrder(response, market);
         (order).put("type", type);
-        return order;
+        return new Order(order);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name backpack#acceptRfqQuote
      * @description explicitly accepts a selected current best quote, which may bind funds before settlement
      * @see https://docs.backpack.exchange/#tag/RFQ/operation/accept_quote
      * @param {string} id requester RFQ identifier
      * @param {string} quoteId selected quote identifier
      * @param {string} symbol unified RFQ market symbol
      * @param {object} [params] extra exchange-specific parameters
-     * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<Order> acceptRfqQuote(String id, String quoteId, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.acceptRfqQuoteCore(id, quoteId, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> acceptRfqQuote(String id, String quoteId, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.acceptRfqQuoteCore(id, quoteId, symbol, params));
     }
 
-    private Object acceptRfqQuoteCore(String id, String quoteId, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order acceptRfqQuoteCore(String id, String quoteId, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("acceptRfqQuote", parameters, market);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("acceptRfqQuote", params, market);
         Map<String, Object> query = _arr0.second();
         if (!java.util.Objects.equals(this.safeString(((market) == null ? null : (market).get("info")), "marketType"), "RFQ")) {
             throw new BadSymbol((this.id + " acceptRfqQuote() requires an RFQ market"));
@@ -2352,26 +2229,22 @@ public class Backpack extends BackpackApi {
         request.put("rfqId", id);
         request.put("quoteId", quoteId);
         Map<String, Object> response = (this.privatePostApiV1RfqAccept(this.extend(query, request))).join();
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name backpack#createOrders
      * @description creates venue order-book orders, RFQ batches are not supported
      * @see https://docs.backpack.exchange/#tag/Order/operation/execute_order_batch
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.stock] selects tokenized stock spot execution for all orders, otherwise inferred per symbol
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, params));
     }
 
-    private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "createOrders", "stock", false);
+    private List<Order> createOrdersCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "createOrders", "stock", false);
         Boolean stock = _arr0.first();
         Map<String, Object> query = _arr0.second();
         if (((this.markets) == null)) {
@@ -2379,7 +2252,7 @@ public class Backpack extends BackpackApi {
         }
         List<Object> ordersRequests = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            Map<String, Object> rawOrder = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> rawOrder = this.safeDict(orders, i, null);
             String marketId = this.safeString(rawOrder, "symbol");
             String type = this.safeString(rawOrder, "type");
             String side = this.safeString(rawOrder, "side");
@@ -2387,7 +2260,7 @@ public class Backpack extends BackpackApi {
             Double price = this.safeNumber(rawOrder, "price", null);
             Map<String, Object> orderParams = this.safeDict(rawOrder, "params", new HashMap<String, Object>());
             Map<String, Object> baseParams = new HashMap<String, Object>();
-            if (((Boolean.TRUE.equals(stock)) || (!(Boolean.TRUE.equals(this.safeBool2(parameters, "stock", "defaultStock", true)))))) {
+            if (((Boolean.TRUE.equals(stock)) || (!(Boolean.TRUE.equals(this.safeBool2(params, "stock", "defaultStock", true)))))) {
                 (baseParams).put("stock", stock);
             }
             Map<String, Object> baseQuery = this.extend(baseParams, query);
@@ -2396,15 +2269,11 @@ public class Backpack extends BackpackApi {
             (ordersRequests).add(orderRequest);
         }
         List<Object> response = (this.privatePostApiV1Orders(ordersRequests)).join();
-        return this.parseOrders(response, null, null, null, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name backpack#createOrderRequest
      * @description builds a venue order-book request and rejects RFQ batch execution
-     * @param {string} symbol unified market symbol
      * @param {string} type order type
      * @param {string} side order side
      * @param {float} amount base quantity
@@ -2412,8 +2281,8 @@ public class Backpack extends BackpackApi {
      * @param {object} [params] exchange-specific order parameters
      * @returns {object} venue order payload
      */
-    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
@@ -2421,7 +2290,7 @@ public class Backpack extends BackpackApi {
             throw new ArgumentsRequired((this.id + " requires a side argument"));
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("createOrder", parameters, market);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("createOrder", params, market);
         Map<String, Object> query = _arr0.second();
         if (java.util.Objects.equals(this.safeString(((market) == null ? null : (market).get("info")), "marketType"), "RFQ")) {
             throw new NotSupported((this.id + " createOrders() does not support RFQ batches; use createOrder()"));
@@ -2436,7 +2305,7 @@ public class Backpack extends BackpackApi {
         if (Boolean.TRUE.equals(isTriggerOrder)) {
             quantityKey = "triggerQuantity";
         }
-        List<String> omitKeys = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> omitKeys = new ArrayList<String>();
         if (java.util.Objects.equals(type, "limit")) {
             (request).put("price", this.priceToPrecision(symbol, price));
             (request).put(quantityKey, this.amountToPrecision(symbol, amount));
@@ -2465,8 +2334,8 @@ public class Backpack extends BackpackApi {
         if (Boolean.TRUE.equals(postOnly)) {
             (paramsPostOnly).put("postOnly", true);
         }
-        List<String> bracketKeys = (List<String>) (Object) (new ArrayList<Object>());
-        Map<String, Object> takeProfit = this.safeDict(paramsPostOnly, "takeProfit", (Map<String, Object>) null);
+        List<String> bracketKeys = new ArrayList<String>();
+        Map<String, Object> takeProfit = this.safeDict(paramsPostOnly, "takeProfit", null);
         if (((takeProfit) != null)) {
             String takeProfitTriggerPrice = this.safeString(takeProfit, "triggerPrice");
             if (((takeProfitTriggerPrice) != null)) {
@@ -2478,7 +2347,7 @@ public class Backpack extends BackpackApi {
             }
             (bracketKeys).add("takeProfit");
         }
-        Map<String, Object> stopLoss = this.safeDict(paramsPostOnly, "stopLoss", (Map<String, Object>) null);
+        Map<String, Object> stopLoss = this.safeDict(paramsPostOnly, "stopLoss", null);
         if (((stopLoss) != null)) {
             String stopLossTriggerPrice = this.safeString(stopLoss, "triggerPrice");
             if (((stopLossTriggerPrice) != null)) {
@@ -2513,40 +2382,34 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @method
-     * @name backpack#fetchOpenOrders
      * @description fetches open venue orders or RFQs with their candidate quotes
      * @see https://docs.backpack.exchange/#tag/Order/operation/get_open_orders
      * @see https://docs.backpack.exchange/#tag/RFQ/operation/get_open_rfqs
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.stock] selects tokenized stock orders; inferred from symbol when provided, otherwise selects both venue/RFQ records
      * @param {boolean} [params.rfq] selects requester RFQs only, inferred from RFQ symbols
      * @param {boolean} [params.deferredSettlement] selects deferred or immediate RFQ records
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("fetchOpenOrders", parameters, market);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("fetchOpenOrders", params, market);
         Boolean stockValue = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Boolean stock = (java.util.Objects.equals(stockValue, true));
-        Boolean rfq = ((Boolean.TRUE.equals(this.safeBool(query, "rfq", false))) || ((java.util.Objects.equals(this.safeString(this.safeDict(market, "info", (Map<String, Object>) null), "marketType"), "RFQ"))));
+        Boolean rfq = ((Boolean.TRUE.equals(this.safeBool(query, "rfq", false))) || ((java.util.Objects.equals(this.safeString(this.safeDict(market, "info", null), "marketType"), "RFQ"))));
         if (((((Boolean.TRUE.equals(rfq)) && ((((market) != null))))) && ((!java.util.Objects.equals(this.safeString(((market) == null ? null : (market).get("info")), "marketType"), "RFQ"))))) {
             throw new BadSymbol((this.id + " fetchOpenOrders() rfq requires an RFQ market symbol"));
         }
@@ -2569,27 +2432,23 @@ public class Backpack extends BackpackApi {
         if (Boolean.TRUE.equals(stock)) {
             orders = this.filterStockStructures(orders);
         }
-        return this.filterBySinceLimit(this.sortBy(orders, "timestamp"), since, limit, "timestamp", false);
+        return BaseExchange.toArray(this.filterBySinceLimit(this.sortBy(orders, "timestamp"), since, limit, "timestamp", false), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name backpack#fetchOpenOrder
      * @description fetches an open venue order or requester RFQ by identifier
      * @see https://docs.backpack.exchange/#tag/Order/operation/get_order
      * @see https://docs.backpack.exchange/#tag/RFQ/operation/get_open_rfqs
      * @param {string} id order or requester RFQ identifier
      * @param {string} symbol unified market symbol, required
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.stock] selects tokenized stock orders; inferred from symbol when omitted
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOpenOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOpenOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrderCore(id, symbol, params));
     }
 
-    private Object fetchOpenOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOpenOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2597,7 +2456,7 @@ public class Backpack extends BackpackApi {
             throw new ArgumentsRequired((this.id + " fetchOpenOrder() requires a symbol argument"));
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("fetchOpenOrder", parameters, market);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("fetchOpenOrder", params, market);
         Map<String, Object> query = _arr0.second();
         if (java.util.Objects.equals(this.safeString(((market) == null ? null : (market).get("info")), "marketType"), "RFQ")) {
             Map<String, Object> _m1 = new HashMap<String, Object>();
@@ -2607,7 +2466,7 @@ public class Backpack extends BackpackApi {
             for (int i = 0; i < (int) ((long) (rfqResponse).size()); i++) {
                 Map<String, Object> order = this.parseOrder(this.safeDict(rfqResponse, i, new HashMap<String, Object>()), market);
                 if (java.util.Objects.equals(((order) == null ? null : (order).get("id")), id)) {
-                    return order;
+                    return new Order(order);
                 }
             }
             throw new OrderNotFound((((this.id + " fetchOpenOrder() RFQ ") + id) + " not found"));
@@ -2616,34 +2475,30 @@ public class Backpack extends BackpackApi {
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("orderId", id);
         Map<String, Object> response = (this.privateGetApiV1Order(this.extend(request, query))).join();
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name backpack#fetchOrder
      * @description fetches an order from filtered history with an open-order fallback
      * @see https://docs.backpack.exchange/#tag/History
      * @see https://docs.backpack.exchange/#tag/RFQ/operation/get_rfq_history
      * @see https://docs.backpack.exchange/#tag/RFQ/operation/get_open_rfqs
      * @param {string} id order or requester RFQ identifier
-     * @param {string} symbol unified market symbol
      * @param {object} [params] extra exchange-specific parameters
      * @param {boolean} [params.stock] selects tokenized stock orders; inferred from symbol when omitted
-     * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrder() requires a symbol argument"));
         }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("fetchOrder", parameters, market);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("fetchOrder", params, market);
         Boolean stockSelected = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Boolean rfq = java.util.Objects.equals(this.safeString(((market) == null ? null : (market).get("info")), "marketType"), "RFQ");
@@ -2658,13 +2513,13 @@ public class Backpack extends BackpackApi {
         for (int i = 0; i < (int) ((long) (response).size()); i++) {
             Map<String, Object> order = this.parseOrder(this.safeDict(response, i, new HashMap<String, Object>()), market);
             if (java.util.Objects.equals(((order) == null ? null : (order).get("id")), id)) {
-                return order;
+                return new Order(order);
             }
         }
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("stock", stockSelected);
         Map<String, Object> openOrderParams = this.extend(query, _m1);
-        return (this.fetchOpenOrder(id, symbol, openOrderParams)).join();
+        return new Order((this.fetchOpenOrder(id, symbol, openOrderParams)).join());
     }
 
     public CompletableFuture<List<Object>> requestOrderHistory(Boolean rfq, Map<String, Object> request) {
@@ -2681,24 +2536,19 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @method
-     * @name backpack#cancelOrder
      * @description cancels a venue order or requests RFQ cancellation without assuming immediate cancellation
      * @see https://docs.backpack.exchange/#tag/Order/operation/cancel_order
      * @see https://docs.backpack.exchange/#tag/RFQ/operation/cancel_rfq
      * @param {string} id order or requester RFQ identifier
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.stock] selects tokenized stock orders; inferred from symbol when omitted
      * @param {int} [params.clientOrderId] RFQ client identifier instead of id
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2706,7 +2556,7 @@ public class Backpack extends BackpackApi {
             throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument"));
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("cancelOrder", parameters, market);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("cancelOrder", params, market);
         Map<String, Object> query = _arr0.second();
         if (java.util.Objects.equals(this.safeString(((market) == null ? null : (market).get("info")), "marketType"), "RFQ")) {
             Long clientOrderId = this.safeInteger(query, "clientOrderId");
@@ -2717,32 +2567,28 @@ public class Backpack extends BackpackApi {
                 (rfqRequest).put("clientId", clientOrderId);
             }
             Map<String, Object> rfqResponse = (this.privatePostApiV1RfqCancel(this.extend(this.omit(query, "clientOrderId"), rfqRequest))).join();
-            return this.parseOrder(rfqResponse, market);
+            return new Order(this.parseOrder(rfqResponse, market));
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orderId", id);
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         Map<String, Object> response = (this.privateDeleteApiV1Order(this.extend(request, query))).join();
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name backpack#cancelAllOrders
      * @description cancels venue orders, bulk RFQ cancellation is not supported
      * @see https://docs.backpack.exchange/#tag/Order/operation/cancel_open_orders
      * @see https://docs.backpack.exchange/#tag/RFQ
      * @param {string} symbol unified market symbol, required
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.stock] selects tokenized stock orders; inferred from symbol when omitted
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2750,7 +2596,7 @@ public class Backpack extends BackpackApi {
             throw new ArgumentsRequired((this.id + " cancelAllOrders() requires a symbol argument"));
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("cancelAllOrders", parameters, market);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("cancelAllOrders", params, market);
         Map<String, Object> query = _arr0.second();
         if (java.util.Objects.equals(this.safeString(((market) == null ? null : (market).get("info")), "marketType"), "RFQ")) {
             throw new NotSupported((this.id + " cancelAllOrders() does not support RFQs; cancel each RFQ explicitly with cancelOrder()"));
@@ -2758,19 +2604,15 @@ public class Backpack extends BackpackApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         List<Object> response = (this.privateDeleteApiV1Orders(this.extend(request, query))).join();
-        return this.parseOrders(response, market, null, null, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name backpack#fetchOrders
      * @description fetches venue or requester RFQ order history
      * @see https://docs.backpack.exchange/#tag/History/operation/get_order_history
      * @see https://docs.backpack.exchange/#tag/RFQ/operation/get_rfq_history
-     * @param {string} [symbol] unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for, locally filtered on retrieved pages
      * @param {int} [limit] the maximum number of order structures to retrieve (default 100, max 1000)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.stock] selects tokenized stock orders; inferred from symbol when provided, otherwise selects both venue/RFQ records
      * @param {boolean} [params.rfq] selects requester RFQ history only, inferred from RFQ symbols
      * @param {int} [params.offset] exchange history pagination offset
@@ -2778,17 +2620,17 @@ public class Backpack extends BackpackApi {
      * @param {boolean} [params.deferredSettlement] selects deferred or immediate RFQ history
      * @returns {Order[]} a list of [order structures]{@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -2796,11 +2638,11 @@ public class Backpack extends BackpackApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("fetchOrders", parameters, market);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleStockParams("fetchOrders", params, market);
         Boolean stockValue = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Boolean stock = (java.util.Objects.equals(stockValue, true));
-        Boolean rfq = ((Boolean.TRUE.equals(this.safeBool(query, "rfq", false))) || ((java.util.Objects.equals(this.safeString(this.safeDict(market, "info", (Map<String, Object>) null), "marketType"), "RFQ"))));
+        Boolean rfq = ((Boolean.TRUE.equals(this.safeBool(query, "rfq", false))) || ((java.util.Objects.equals(this.safeString(this.safeDict(market, "info", null), "marketType"), "RFQ"))));
         if (((((Boolean.TRUE.equals(rfq)) && ((((market) != null))))) && ((!java.util.Objects.equals(this.safeString(((market) == null ? null : (market).get("info")), "marketType"), "RFQ"))))) {
             throw new BadSymbol((this.id + " fetchOrders() rfq requires an RFQ market symbol"));
         }
@@ -2823,11 +2665,11 @@ public class Backpack extends BackpackApi {
         if (Boolean.TRUE.equals(stock)) {
             orders = this.filterStockStructures(orders);
         }
-        return this.filterBySinceLimit(this.sortBy(orders, "timestamp"), since, limit, "timestamp", false);
+        return BaseExchange.toArray(this.filterBySinceLimit(this.sortBy(orders, "timestamp"), since, limit, "timestamp", false), Order.class, Order::new);
     }
 
     public Order parseOrder(Map<String, Object> order, Map<String, Object> market) {
-        Map<String, Object> rfq = this.safeDict(order, "rfq", (Map<String, Object>) null);
+        Map<String, Object> rfq = this.safeDict(order, "rfq", null);
         if (((rfq) != null)) {
             Map<String, Object> parsed = this.parseOrder(rfq, market);
             (parsed).put("info", order);
@@ -3000,29 +2842,24 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @method
-     * @name backpack#fetchPositions
      * @description fetches derivative positions
      * @see https://docs.backpack.exchange/#tag/Futures/operation/get_positions
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.privateGetApiV1Position(parameters)).join();
+        List<Object> response = (this.privateGetApiV1Position(params)).join();
         if (this.isEmpty(symbols)) {
-            return this.parsePositions(response, null, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parsePositions(response, null, new HashMap<String, Object>()), Position.class, Position::new);
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        return this.parsePositions(response, symbolsNormalized, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parsePositions(response, symbolsNormalized, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -3111,28 +2948,23 @@ public class Backpack extends BackpackApi {
     }
 
     /**
-     * @method
-     * @name backpack#fetchFundingHistory
      * @description fetches the history of funding payments
      * @see https://docs.backpack.exchange/#tag/History/operation/get_funding_payments
-     * @param {string} symbol unified symbol of the market to fetch trades for
      * @param {int} [since] timestamp in ms of the earliest trade to fetch (default 24 hours ago)
      * @param {int} [limit] the maximum amount of trades to fetch (default 200, max 500)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest trade to fetch (default now)
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingHistory> fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -3140,8 +2972,8 @@ public class Backpack extends BackpackApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        List<Object> response = (this.privateGetWapiV1HistoryFunding(this.extend(request, parameters))).join();
-        return this.parseIncomes(response, market, since, limit);
+        List<Object> response = (this.privateGetWapiV1HistoryFunding(this.extend(request, params))).join();
+        return BaseExchange.toArray(this.parseIncomes(response, market, since, limit), FundingHistory.class, FundingHistory::new);
     }
 
     public Map<String, Object> parseIncome(Map<String, Object> income, Map<String, Object> market) {
@@ -3181,17 +3013,17 @@ public class Backpack extends BackpackApi {
         return Long.valueOf((java.util.Objects.requireNonNullElse(this.milliseconds(), 0L).longValue() - java.util.Objects.requireNonNullElse(timeDifference, 0L).longValue()));
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String endpoint = ("/" + path);
         String apiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((apiUrl) == null)) {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
-        Object sortedParams = ((((parameters) instanceof List)) ? (parameters) : (this.keysort(this.omit(parameters, new ArrayList<String>(Arrays.asList("stock", "defaultStock", "rfq", "callerMethodName"))))));
+        Object sortedParams = ((((params) instanceof List)) ? (params) : (this.keysort(this.omit(params, new ArrayList<String>(Arrays.asList("stock", "defaultStock", "rfq", "callerMethodName"))))));
         Map<String, Object> headersSigned = new HashMap<String, Object>();
         String bodySigned = null;
         if (java.util.Objects.equals(apiName, "private")) {
@@ -3246,11 +3078,11 @@ public class Backpack extends BackpackApi {
         return _m1;
     }
 
-    public String generateBatchPayload(List<Object> parameters, String ts, String recvWindow, String instruction) {
+    public String generateBatchPayload(List<Object> params, String ts, String recvWindow, String instruction) {
         String payload = "";
-        Long paramsLength = Long.valueOf((long) (parameters).size());
+        Long paramsLength = Long.valueOf((long) (params).size());
         for (int i = 0; i < java.util.Objects.requireNonNullElse(paramsLength, 0L).intValue(); i++) {
-            Map<String, Object> order = this.safeDict(parameters, i, new HashMap<String, Object>());
+            Map<String, Object> order = this.safeDict(params, i, new HashMap<String, Object>());
             Map<String, Object> sortedOrder = this.keysort(order);
             String orderQuery = this.urlencode(sortedOrder);
             payload = (payload + (((("instruction=" + instruction) + "&") + orderQuery) + "&"));

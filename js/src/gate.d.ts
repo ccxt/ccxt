@@ -31,16 +31,37 @@ export default class gate extends Exchange {
     /**
      * @method
      * @name gate#fetchMarkets
-     * @description retrieves data on all markets for gate
+     * @description retrieves Gate markets, with exchange-qualified symbols such as AAPL.US/USD for native stocks
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @see https://www.gate.com/docs/developers/apiv4/#query-all-supported-currency-pairs                                       // spot
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-supported-currency-pairs-supported-in-margin-trading         // margin
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts                                           // swap
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts-2                                         // future
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-contracts-for-specified-underlying-and-expiration-date       // option
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {boolean} [params.stock] load only native stocks and ETFs, or include 'stock' in options.fetchMarkets.types for mixed markets
+     * @param {string} [params.exchange] stock exchange code us, hk, jp or kr
+     * @param {string} [params.symbols] comma-separated stock symbols
+     * @param {int} [params.page] fetch a single stock page instead of all pages
+     * @param {int} [params.page_size] stock page size, maximum 500
      * @returns {object[]} an array of objects representing market data
      */
     fetchMarkets(params?: Dict): Promise<Market[]>;
+    /**
+     * @ignore
+     * @description load stock and ETF listings with share increments and order limits
+     */
+    fetchStockMarkets(params?: Dict): Promise<Market[]>;
+    /**
+     * @ignore
+     * @description qualify stock tickers by exchange to keep BTC.US/USD distinct from BTC/USD
+     */
+    gateStockBase(item: Dict): Str;
+    /**
+     * @ignore
+     * @description only native shares use the stock API, tokens and perpetuals keep their own endpoints
+     */
+    isGateStock(market: Market): boolean;
     fetchSpotMarkets(params?: Dict): Promise<Market[]>;
     fetchSwapMarkets(params?: Dict): Promise<Market[]>;
     fetchFutureMarkets(params?: Dict): Promise<Market[]>;
@@ -173,6 +194,7 @@ export default class gate extends Exchange {
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-contract-order-book
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -188,6 +210,7 @@ export default class gate extends Exchange {
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} symbol unified symbol of the market to fetch the ticker for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
@@ -203,8 +226,10 @@ export default class gate extends Exchange {
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {boolean} [params.stock] fetch stock quotes for the specified symbols
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
@@ -219,12 +244,14 @@ export default class gate extends Exchange {
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-futures-account
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-futures-account-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-account-information
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {object} [params] exchange specific parameters
      * @param {string} [params.type] spot, margin, swap or future, if not provided this.options['defaultType'] is used
      * @param {string} [params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - default="usdt" for swap and "btc" for future
      * @param {string} [params.marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used
      * @param {string} [params.symbol] margin only - unified ccxt symbol
      * @param {boolean} [params.unifiedAccount] default false, set to true for fetching the unified account balance
+     * @param {boolean} [params.stock] query the stock account
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     fetchBalance(params?: Dict): Promise<Balances>;
@@ -277,6 +304,7 @@ export default class gate extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest trade to fetch
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @param {string} [params.timeUnit] set to 'microsecond' for additional futures trade timestamps in info.create_time_us
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     fetchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
@@ -288,6 +316,7 @@ export default class gate extends Exchange {
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} id order id
      * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch trades for
@@ -304,6 +333,7 @@ export default class gate extends Exchange {
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch trades for
      * @param {int} [limit] the maximum number of trades structures to retrieve
@@ -319,6 +349,7 @@ export default class gate extends Exchange {
      * @param {int} [params.count_total] *contract only* whether to return total number matched, default to 0(no return)
      * @param {bool} [params.unifiedAccount] set to true for fetching trades in a unified account
      * @param {bool} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @param {string} [params.timeUnit] set to 'microsecond' for additional futures trade timestamps in info.create_time_us
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     fetchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
@@ -378,10 +409,11 @@ export default class gate extends Exchange {
      * @see https://www.gate.com/docs/developers/apiv4/en/#place-futures-order-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#create-price-triggered-order-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#create-an-options-order
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} symbol Unified CCXT market symbol
      * @param {string} type 'limit' or 'market' *"market" is contract only*
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount the amount of currency to trade
+     * @param {float} amount the amount of currency to trade, specified in shares for stock orders
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
      * @param {object} [params]  extra parameters specific to the exchange API endpoint
      * @param {float} [params.triggerPrice] The price at which a trigger order is triggered at
@@ -401,9 +433,25 @@ export default class gate extends Exchange {
      * @param {float} [params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
      * @param {bool} [params.unifiedAccount] set to true for creating an order in the unified account
      * @param {string} [params.clientOrderId] the clientOrderId of the order
+     * @param {bool} [params.trigger] require a trigger price for this order
      * @returns {object|undefined} [An order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
+    /**
+     * @ignore
+     * @description build a day order in shares for the Gate stock account
+     */
+    stockOrderRequest(symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num, orderParams: Dict): Dict;
+    /**
+     * @ignore
+     * @description normalize Gate stock acknowledgements and orders
+     */
+    parseStockOrder(order: Dict, market: Market): Order;
+    /**
+     * @ignore
+     * @description fetch open or historical orders for the stock account
+     */
+    fetchStockOrders(market: Market, openOnly: boolean, since: Int, limit: Int, orderParams: Dict): Promise<Order[]>;
     createOrdersRequest(orders: OrderRequest[], params?: Dict): Dict[];
     /**
      * @method
@@ -435,9 +483,10 @@ export default class gate extends Exchange {
     /**
      * @method
      * @name gate#editOrder
-     * @description edit a trade order, gate currently only supports the modification of the price or amount fields
+     * @description edit a spot or perpetual order
      * @see https://www.gate.com/docs/developers/apiv4/en/#amend-single-order
      * @see https://www.gate.com/docs/developers/apiv4/en/#amend-single-order-2
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
@@ -445,12 +494,30 @@ export default class gate extends Exchange {
      * @param {float} amount how much of the currency you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] amend a pending perpetual take-profit or stop-loss order
+     * @param {float} [params.triggerPrice] new trigger price for a perpetual trigger order
      * @param {bool} [params.unifiedAccount] set to true for editing an order in a unified account
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     editOrder(id: string, symbol: string, type: OrderType, side: OrderSide, amount?: Num, price?: Num, params?: Dict): Promise<Order>;
+    /**
+     * @method
+     * @name gate#editOrders
+     * @description amend up to five spot orders or ten perpetual orders with the same settlement currency
+     * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+     * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+     * @param {object[]} orders orders with id, symbol, type, side, amount or price and optional params
+     * @param {object} [params] extra parameters applied to each order
+     * @returns {object[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+     */
+    editOrders(orders: OrderRequest[], params?: Dict): Promise<Order[]>;
     parseOrderStatus(status: Str): Str;
     parseOrder(order: Dict, market?: Market): Order;
+    /**
+     * @ignore
+     * @description normalize the Gate text field for order creation and lookup
+     */
+    gateClientOrderId(clientOrderId: string): string;
     fetchOrderRequest(id: string, symbol?: Str, params?: Dict): [Dict, Dict];
     /**
      * @method
@@ -463,6 +530,7 @@ export default class gate extends Exchange {
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-auto-order-details-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-4
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} id Order id
      * @param {string} symbol Unified market symbol, *required for spot and margin*
      * @param {object} [params] Parameters specified by the exchange api
@@ -471,6 +539,7 @@ export default class gate extends Exchange {
      * @param {string} [params.type] 'spot', 'swap', or 'future', if not provided this.options['defaultMarginMode'] is used
      * @param {string} [params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - market settle currency is used if symbol !== undefined, default="usdt" for swap and "btc" for future
      * @param {bool} [params.unifiedAccount] set to true for fetching a unified account order
+     * @param {boolean} [params.stock] select the stock account when no symbol is supplied
      * @returns An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
@@ -479,6 +548,7 @@ export default class gate extends Exchange {
      * @name gate#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-open-orders
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
@@ -487,13 +557,14 @@ export default class gate extends Exchange {
      * @param {string} [params.type] spot, margin, swap or future, if not provided this.options['defaultType'] is used
      * @param {string} [params.marginMode] 'cross' or 'isolated' - marginMode for type='margin', if not provided this.options['defaultMarginMode'] is used
      * @param {bool} [params.unifiedAccount] set to true for fetching unified account orders
+     * @param {boolean} [params.stock] query the stock account when no symbol is supplied
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchOpenOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
     /**
      * @method
      * @name gate#fetchClosedOrders
-     * @description fetches information on multiple closed orders made by the user
+     * @description fetch Gate's finished history, including canceled and partially filled orders
      * @see https://www.gate.com/en-eu/docs/developers/apiv4/#list-orders
      * @see https://www.gate.com/en-eu/docs/developers/apiv4/#retrieve-running-auto-order-list
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-order-list
@@ -502,6 +573,7 @@ export default class gate extends Exchange {
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-auto-order-list-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-options-orders
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-order-list-by-time-range
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve
@@ -512,9 +584,53 @@ export default class gate extends Exchange {
      * @param {boolean} [params.historical] *swap only* true for using historical endpoint
      * @param {bool} [params.unifiedAccount] set to true for fetching unified account orders
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @param {boolean} [params.stock] query the stock account when no symbol is supplied
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchClosedOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
+    /**
+     * @method
+     * @name gate#fetchCanceledAndClosedOrders
+     * @description fetch filled and canceled orders together
+     * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+     * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
+     * @param {string} [symbol] unified market symbol
+     * @param {int} [since] earliest order timestamp in milliseconds
+     * @param {int} [limit] maximum number of finished orders to search
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] fetch trigger orders
+     * @param {int} [params.until] latest order timestamp in milliseconds
+     * @param {bool} [params.historical] use perpetual order history by time range
+     * @param {bool} [params.paginate] paginate results
+     * @param {boolean} [params.stock] query the stock account when no symbol is supplied
+     * @returns {object[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+     */
+    fetchCanceledAndClosedOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
+    /**
+     * @method
+     * @name gate#fetchCanceledOrders
+     * @description fetch canceled orders from Gate's finished order history
+     * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+     * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
+     * @param {string} [symbol] unified market symbol
+     * @param {int} [since] earliest order timestamp in milliseconds
+     * @param {int} [limit] maximum number of finished orders to search
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] fetch trigger orders
+     * @param {int} [params.until] latest order timestamp in milliseconds
+     * @param {bool} [params.historical] use perpetual order history by time range
+     * @param {bool} [params.paginate] paginate results
+     * @param {boolean} [params.stock] query the stock account when no symbol is supplied
+     * @returns {object[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+     */
+    fetchCanceledOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
+    /**
+     * @ignore
+     * @description Gate lists filled and canceled orders together
+     */
+    fetchFinishedOrders(method: string, symbol: Str, since: Int, limit: Int, orderParams: Dict): Promise<Order[]>;
     prepareOrdersByStatusRequest(status: Str, symbol?: Str, since?: Int, limit?: Int, params?: Dict): [Dict, Dict];
     fetchOrdersByStatus(status: string, symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
     requestOrdersByStatus(type: string, status: string, trigger: boolean, request: Dict): Promise<List>;
@@ -529,11 +645,13 @@ export default class gate extends Exchange {
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-auto-order-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-4
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} id Order id
      * @param {string} symbol Unified market symbol
      * @param {object} [params] Parameters specified by the exchange api
      * @param {bool} [params.trigger] True if the order to be cancelled is a trigger order
      * @param {bool} [params.unifiedAccount] set to true for canceling unified account orders
+     * @param {boolean} [params.stock] select the stock account when no symbol is supplied
      * @returns An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     cancelOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
@@ -563,6 +681,11 @@ export default class gate extends Exchange {
      */
     cancelOrdersForSymbols(orders: CancellationRequest[], params?: Dict): Promise<Order[]>;
     /**
+     * @ignore
+     * @description preserve batch result order and normalize successful cancellation acknowledgements
+     */
+    parseGateBatchOrders(response: List, canceled: boolean): Order[];
+    /**
      * @method
      * @name gate#cancelAllOrders
      * @description cancel all open orders
@@ -573,9 +696,11 @@ export default class gate extends Exchange {
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-auto-orders-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-3
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.unifiedAccount] set to true for canceling unified account orders
+     * @param {boolean} [params.stock] cancel all orders in the stock account when no symbol is supplied
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     cancelAllOrders(symbol?: Str, params?: Dict): Promise<Order[]>;
@@ -614,6 +739,7 @@ export default class gate extends Exchange {
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-specified-contract-position
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} symbol unified market symbol of the market the position is held in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
@@ -626,10 +752,12 @@ export default class gate extends Exchange {
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-user-s-positions-of-specified-underlying
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string[]|undefined} symbols Not used by gate, but parsed internally by CCXT
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - default="usdt" for swap and "btc" for future
      * @param {string} [params.type] swap, future or option, if not provided this.options['defaultType'] is used
+     * @param {boolean} [params.stock] query the stock account
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
     fetchPositions(symbols?: Strings, params?: Dict): Promise<Position[]>;
@@ -736,6 +864,11 @@ export default class gate extends Exchange {
     requestBorrowInterest(isUnifiedAccount: boolean, isolated: boolean, request: Dict): Promise<List>;
     parseBorrowInterest(info: Dict, market?: Market): BorrowInterest;
     nonce(): int;
+    /**
+     * @ignore
+     * @description Gate requires unquoted int64 ids that can exceed JavaScript's safe integer range
+     */
+    gateAmendmentJson(request: Dict): string;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
     modifyMarginHelper(symbol: string, amount: Num, params?: Dict): Promise<MarginModification>;
     parseMarginModification(data: Dict, market?: Market): MarginModification;

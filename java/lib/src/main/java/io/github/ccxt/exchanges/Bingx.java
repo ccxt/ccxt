@@ -54,20 +54,17 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the bingx server
      * @see https://bingx-api.github.io/docs/#/swapV2/base-info.html#Get%20Server%20Time
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the bingx server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Long fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.swapV2PublicGetServerTime(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.swapV2PublicGetServerTime(params)).join();
         //
         //    {
         //        "code": 0,
@@ -77,24 +74,21 @@ public class Bingx extends BingxApi {
         //        }
         //    }
         //
-        Map<String, Object> data = this.safeDict(response, "data", (Map<String, Object>) null);
+        Map<String, Object> data = this.safeDict(response, "data", null);
         return this.safeInteger(data, "serverTime");
     }
 
     /**
-     * @method
-     * @name bingx#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://bingx-api.github.io/docs-v3/#/en/Account%20and%20Wallet/Wallet%20Deposits%20and%20Withdrawals/Query%20currency%20deposit%20and%20withdrawal%20data
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (!(Boolean.TRUE.equals(this.checkRequiredCredentials(false)))) {
             return new HashMap<String, Object>();
         }
@@ -102,7 +96,7 @@ public class Bingx extends BingxApi {
         if (Boolean.TRUE.equals(isSandbox)) {
             return new HashMap<String, Object>();
         }
-        Map<String, Object> response = (this.walletsV1PrivateGetCapitalConfigGetall(parameters)).join();
+        Map<String, Object> response = (this.walletsV1PrivateGetCapitalConfigGetall(params)).join();
         //
         //    {
         //        "code": "0",
@@ -150,7 +144,7 @@ public class Bingx extends BingxApi {
         //            },
         //            ...
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         return this.parseCurrencies(data);
     }
 
@@ -158,7 +152,7 @@ public class Bingx extends BingxApi {
         String currencyId = this.safeString(rawCurrency, "coin");
         String code = this.safeCurrencyCode(currencyId, null);
         String name = this.safeString(rawCurrency, "name");
-        List<Object> networkList = (List<Object>) (Object) (this.safeList(rawCurrency, "networkList", (List<Object>) null));
+        List<Object> networkList = this.safeList(rawCurrency, "networkList", null);
         Map<String, Object> networks = new HashMap<String, Object>();
         for (int j = 0; j < (int) ((long) (networkList).size()); j++) {
             Object rawNetwork = ((networkList) == null || (j) < 0 || (j) >= (networkList).size() ? null : (networkList).get(j));
@@ -204,13 +198,13 @@ public class Bingx extends BingxApi {
         return this.safeCurrencyStructure(_m3);
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchSpotMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSpotMarketsCore(parameters));
+    public CompletableFuture<List<MarketInterface>> fetchSpotMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSpotMarketsCore(params));
     }
 
-    private List<MarketInterface> fetchSpotMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.spotV1PublicGetCommonSymbols(parameters)).join();
+    private List<MarketInterface> fetchSpotMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.spotV1PublicGetCommonSymbols(params)).join();
         //
         //    {
         //        "code": 0,
@@ -238,18 +232,18 @@ public class Bingx extends BingxApi {
         //         }
         //    }
         //
-        Map<String, Object> data = this.safeDict(response, "data", (Map<String, Object>) null);
-        List<Object> markets = (List<Object>) (Object) (this.safeList(data, "symbols", new ArrayList<Object>()));
+        Map<String, Object> data = this.safeDict(response, "data", null);
+        List<Object> markets = this.safeList(data, "symbols", new ArrayList<Object>());
         return (List<MarketInterface>) (Object) (this.parseMarkets(markets));
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchSwapMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSwapMarketsCore(parameters));
+    public CompletableFuture<List<MarketInterface>> fetchSwapMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSwapMarketsCore(params));
     }
 
-    private List<MarketInterface> fetchSwapMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.swapV2PublicGetQuoteContracts(parameters)).join();
+    private List<MarketInterface> fetchSwapMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.swapV2PublicGetQuoteContracts(params)).join();
         //
         //    {
         //        "code": 0,
@@ -281,17 +275,17 @@ public class Bingx extends BingxApi {
         //        ]
         //    }
         //
-        List<Object> markets = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> markets = this.safeList(response, "data", new ArrayList<Object>());
         return (List<MarketInterface>) (Object) (this.parseMarkets(markets));
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchInverseSwapMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchInverseSwapMarketsCore(parameters));
+    public CompletableFuture<List<MarketInterface>> fetchInverseSwapMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchInverseSwapMarketsCore(params));
     }
 
-    private List<MarketInterface> fetchInverseSwapMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.cswapV1PublicGetMarketContracts(parameters)).join();
+    private List<MarketInterface> fetchInverseSwapMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.cswapV1PublicGetMarketContracts(params)).join();
         //
         //     {
         //         "code": 0,
@@ -310,7 +304,7 @@ public class Bingx extends BingxApi {
         //         ]
         //     }
         //
-        List<Object> markets = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> markets = this.safeList(response, "data", new ArrayList<Object>());
         return (List<MarketInterface>) (Object) (this.parseMarkets(markets));
     }
 
@@ -431,71 +425,61 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchMarkets
      * @description retrieves data on all markets for bingx
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Market%20Data/Spot%20trading%20symbols
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/USDT-M%20Perp%20Futures%20symbols
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Contract%20Information
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<CompletableFuture<?>> requests = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchSwapMarkets(parameters)));
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<CompletableFuture<?>> requests = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchSwapMarkets(params)));
         Boolean isSandbox = this.safeBool(this.options, "sandboxMode", false);
         if (!(Boolean.TRUE.equals(isSandbox))) {
-            (requests).add(this.fetchInverseSwapMarkets(parameters));
-            (requests).add(this.fetchSpotMarkets(parameters));
+            (requests).add(this.fetchInverseSwapMarkets(params));
+            (requests).add(this.fetchSpotMarkets(params));
         }
         List<Object> promises = (CompletableFuture.allOf(requests.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(requests.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
-        List<Object> linearSwapMarkets = (List<Object>) (Object) (this.safeList(promises, 0L, new ArrayList<Object>()));
-        List<Object> inverseSwapMarkets = (List<Object>) (Object) (this.safeList(promises, 1L, new ArrayList<Object>()));
-        List<Object> spotMarkets = (List<Object>) (Object) (this.safeList(promises, 2L, new ArrayList<Object>()));
+        List<Object> linearSwapMarkets = this.safeList(promises, 0L, new ArrayList<Object>());
+        List<Object> inverseSwapMarkets = this.safeList(promises, 1L, new ArrayList<Object>());
+        List<Object> spotMarkets = this.safeList(promises, 2L, new ArrayList<Object>());
         List<Object> swapMarkets = this.arrayConcat(linearSwapMarkets, inverseSwapMarkets);
         return this.arrayConcat(spotMarkets, swapMarkets);
     }
 
     /**
-     * @method
-     * @name bingx#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Market%20Data/Kline%2FCandlestick%20Data
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Kline%2FCandlestick%20Data
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Mark%20Price%20Kline%2FCandlestick%20Data
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Get%20K-line%20Data
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch (max 1000 for inverse swaps, 1440 otherwise)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Long maxLimit = Long.valueOf((((Boolean.TRUE.equals(((market) == null ? null : (market).get("inverse"))))) ? (1000L) : (1440L)));
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
             // klines return up to 1440 candles only for 1m, 1000 for 5m and above
             Long paginationLimit = (((java.util.Objects.equals(timeframe, "1m"))) ? (maxLimit) : (Long.valueOf(1000L)));
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, paginationLimit)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, paginationLimit)).join()), OHLCV.class, OHLCV::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
@@ -560,32 +544,32 @@ public class Bingx extends BingxApi {
         //        ]
         //    }
         //
-        List<Object> ohlcvs = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        if (((((this.safeList(response, "data", (List<Object>) null)) == null)) && (((this.safeDict(response, "data", (Map<String, Object>) null)) != null)))) {
-            ohlcvs = new ArrayList<Object>(Arrays.asList(this.safeDict(response, "data", (Map<String, Object>) null)));
+        List<Object> ohlcvs = this.safeList(response, "data", new ArrayList<Object>());
+        if (((((this.safeList(response, "data", null)) == null)) && (((this.safeDict(response, "data", null)) != null)))) {
+            ohlcvs = new ArrayList<Object>(Arrays.asList(this.safeDict(response, "data", null)));
         }
-        return this.parseOHLCVs(ohlcvs, market, timeframe, since, limit, false);
+        return BaseExchange.toArray(this.parseOHLCVs(ohlcvs, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
-    public CompletableFuture<Map<String, Object>> fetchOHLCVResponse(Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVResponseCore(market, request, parameters));
+    public CompletableFuture<Map<String, Object>> fetchOHLCVResponse(Map<String, Object> market, Map<String, Object> request, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVResponseCore(market, request, params));
     }
 
-    private Map<String, Object> fetchOHLCVResponseCore(Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters) {
+    private Map<String, Object> fetchOHLCVResponseCore(Map<String, Object> market, Map<String, Object> request, Map<String, Object> params) {
         if (Boolean.TRUE.equals(this.safeBool(market, "spot", false))) {
             // bingx spot klines are anchored to UTC+8 by default, unlike the swap klines and other exchanges
             // the timeZone request parameter aligns the candle boundaries to UTC, live-verified for the spot endpoint
-            List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchOHLCV", "timeZone", 0L));
+            List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchOHLCV", "timeZone", 0L));
             Long timeZone = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
             Map<String, Object> paramsTimeZone = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
             (request).put("timeZone", timeZone);
             return (this.spotV1PublicGetMarketKline(this.extend(request, paramsTimeZone))).join();
         }
         if (Boolean.TRUE.equals(this.safeBool(market, "inverse", false))) {
-            return (this.cswapV1PublicGetMarketKlines(this.extend(request, parameters))).join();
+            return (this.cswapV1PublicGetMarketKlines(this.extend(request, params))).join();
         }
-        String price = this.safeString(parameters, "price");
-        Map<String, Object> paramsPrice = this.omit(parameters, "price");
+        String price = this.safeString(params, "price");
+        Map<String, Object> paramsPrice = this.omit(params, "price");
         if (java.util.Objects.equals(price, "mark")) {
             return (this.swapV1PublicGetMarketMarkPriceKlines(this.extend(request, paramsPrice))).join();
         }
@@ -633,23 +617,16 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Market%20Data/Recent%20Trades%20List
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Recent%20Trades%20List
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -659,7 +636,7 @@ public class Bingx extends BingxApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTrades", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTrades", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Long maxLimit = Long.valueOf((((java.util.Objects.equals(marketType, "spot"))) ? (500L) : (1000L)));
@@ -701,8 +678,8 @@ public class Bingx extends BingxApi {
         //      ]
         //    }
         //
-        List<Object> trades = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        List<Object> trades = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -888,30 +865,25 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Market%20Data/Order%20Book
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Order%20Book
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Query%20Depth%20Data
-     * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return (max 1000)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrderBook", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrderBook", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (((limit) != null)) {
@@ -1001,7 +973,7 @@ public class Bingx extends BingxApi {
         Long timestamp = this.safeInteger2(orderbook, "T", "ts");
         Map<String, Object> result = this.parseOrderBook(orderbook, ((market) == null ? null : (market).get("symbol")), timestamp, "bids", "asks", 0L, 1L, null);
         (result).put("nonce", nonce);
-        return result;
+        return new OrderBook(result);
     }
 
     public CompletableFuture<Map<String, Object>> fetchOrderBookResponse(String marketType, Map<String, Object> market, Map<String, Object> request) {
@@ -1019,21 +991,16 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Mark%20Price%20and%20Funding%20Rate
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Price%20%26%20Current%20Funding%20Rate
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1041,7 +1008,7 @@ public class Bingx extends BingxApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         Boolean inverse = this.safeBool(market, "inverse", false);
-        Map<String, Object> response = (this.fetchPremiumIndexResponse(inverse, this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.fetchPremiumIndexResponse(inverse, this.extend(request, params))).join();
         //
         //    {
         //        "code":0,
@@ -1059,10 +1026,10 @@ public class Bingx extends BingxApi {
         //    }
         //
         if (Boolean.TRUE.equals(inverse)) {
-            List<Object> dataList = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-            return this.parseFundingRate(this.safeDict(dataList, 0L, new HashMap<String, Object>()), market);
+            List<Object> dataList = this.safeList(response, "data", new ArrayList<Object>());
+            return new FundingRate(this.parseFundingRate(this.safeDict(dataList, 0L, new HashMap<String, Object>()), market));
         }
-        return this.parseFundingRate(this.safeDict(response, "data", new HashMap<String, Object>()), market);
+        return new FundingRate(this.parseFundingRate(this.safeDict(response, "data", new HashMap<String, Object>()), market));
     }
 
     public CompletableFuture<Map<String, Object>> fetchPremiumIndexResponse(Boolean inverse, Map<String, Object> request) {
@@ -1077,34 +1044,29 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchFundingRates
      * @description fetch the current funding rate for multiple symbols
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Mark%20Price%20and%20Funding%20Rate
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Price%20%26%20Current%20Funding%20Rate
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subType] "linear" or "inverse" (default is linear)
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, "swap", true, true, true);
         Map<String, Object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         String subType = "linear";
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchFundingRates", firstMarket, parameters, subType);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchFundingRates", firstMarket, params, subType);
         String subTypeOption = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         Map<String, Object> response = (this.fetchPremiumIndexResponse(java.util.Objects.equals(subTypeOption, "inverse"), paramsSubType)).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseFundingRates(data, symbolsNormalized);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return new FundingRates(this.parseFundingRates(data, symbolsNormalized));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -1150,24 +1112,20 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Get%20Funding%20Rate%20History
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for, inverse (Coin-M) markets are not supported
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch (max 1000)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding rate to fetch
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument"));
         }
@@ -1178,11 +1136,11 @@ public class Bingx extends BingxApi {
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("inverse")))) {
             throw new NotSupported((this.id + " fetchFundingRateHistory() is not supported for inverse swap markets"));
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingRateHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this::fetchFundingRateHistory, null, symbol, since, limit, "8h", paramsPaginate, null)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this::fetchFundingRateHistory, null, symbol, since, limit, "8h", paramsPaginate, null)).join()), FundingRateHistory.class, FundingRateHistory::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
@@ -1210,8 +1168,8 @@ public class Bingx extends BingxApi {
         //        ]
         //    }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseFundingRateHistories(data, market, since, limit);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseFundingRateHistories(data, market, since, limit), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     public Map<String, Object> parseFundingRateHistory(Map<String, Object> contract, Map<String, Object> market) {
@@ -1233,32 +1191,28 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchFundingHistory
      * @description fetches historical funding received
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Account%20Endpoints/Get%20Account%20Profit%20and%20Loss%20Fund%20Flow
      * @param {string} symbol unified symbol of the market to fetch the funding history for, inverse (Coin-M) markets are not supported
      * @param {int} [since] timestamp in ms of the earliest funding to fetch
      * @param {int} [limit] the maximum amount of [funding history structures]{@link https://docs.ccxt.com/?id=funding-history-structure} to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subType] 'linear' or 'inverse' (default is 'linear'), 'inverse' is not supported
      * @param {int} [params.until] timestamp in ms of the latest funding to fetch
-     * @returns {object[]} a list of [funding history structures]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingHistory> fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchFundingHistory", market, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchFundingHistory", market, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         Boolean isInverse = (((((market) != null))) ? ((java.util.Objects.equals(((market) == null ? null : (market).get("inverse")), true))) : ((java.util.Objects.equals(subType, "inverse"))));
@@ -1269,7 +1223,7 @@ public class Bingx extends BingxApi {
         Boolean paginate = _arr1.first();
         Map<String, Object> paramsPaginate = _arr1.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchFundingHistory", this::fetchFundingHistory, null, symbol, since, limit, "24h", paramsPaginate, null)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchFundingHistory", this::fetchFundingHistory, null, symbol, since, limit, "24h", paramsPaginate, null)).join()), FundingHistory.class, FundingHistory::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("incomeType", "FUNDING_FEE");
@@ -1304,8 +1258,8 @@ public class Bingx extends BingxApi {
         //                 }
         //             ]
         //         }
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseIncomes(data, market, since, limit);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseIncomes(data, market, since, limit), FundingHistory.class, FundingHistory::new);
     }
 
     public Map<String, Object> parseIncome(Map<String, Object> income, Map<String, Object> market) {
@@ -1335,8 +1289,6 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchOpenInterest
      * @description retrieves the open interest of a trading pair
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Open%20Interest%20Statistics
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Get%20Swap%20Open%20Positions
@@ -1344,12 +1296,12 @@ public class Bingx extends BingxApi {
      * @param {object} [params] exchange specific parameters
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, parameters)).thenApply(OpenInterest::new);
+    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, params));
     }
 
-    private Object fetchOpenInterestCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterest fetchOpenInterestCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1357,7 +1309,7 @@ public class Bingx extends BingxApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         Boolean inverse = this.safeBool(market, "inverse", false);
-        Map<String, Object> requestParams = this.extend(request, parameters);
+        Map<String, Object> requestParams = this.extend(request, params);
         Map<String, Object> response = ((Boolean.TRUE.equals(inverse)) ? ((this.cswapV1PublicGetMarketOpenInterest(requestParams)).join()) : ((this.swapV2PublicGetQuoteOpenInterest(requestParams)).join()));
         //
         // linear swap
@@ -1388,10 +1340,10 @@ public class Bingx extends BingxApi {
         //     }
         //
         if (Boolean.TRUE.equals(inverse)) {
-            List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-            return this.parseOpenInterest(this.safeDict(data, 0L, new HashMap<String, Object>()), market);
+            List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+            return new OpenInterest(this.parseOpenInterest(this.safeDict(data, 0L, new HashMap<String, Object>()), market));
         }
-        return this.parseOpenInterest(this.safeDict(response, "data", new HashMap<String, Object>()), market);
+        return new OpenInterest(this.parseOpenInterest(this.safeDict(response, "data", new HashMap<String, Object>()), market));
     }
 
     public Map<String, Object> parseOpenInterest(Object interest, Map<String, Object> market) {
@@ -1433,29 +1385,24 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Market%20Data/24hr%20Ticker%20Price%20Change%20Statistics
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/24hr%20Ticker%20Price%20Change%20Statistics
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Query%2024-Hour%20Price%20Change
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.fetchTickerResponse((Boolean) (((market) == null ? null : (market).get("spot"))), this.safeBool(market, "inverse", false), this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.fetchTickerResponse((Boolean) (((market) == null ? null : (market).get("spot"))), this.safeBool(market, "inverse", false), this.extend(request, params))).join();
         //
         // spot and swap
         //
@@ -1484,13 +1431,13 @@ public class Bingx extends BingxApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", (List<Object>) null));
+        List<Object> data = this.safeList(response, "data", null);
         if (((data) != null)) {
             Map<String, Object> first = this.safeDict(data, 0L, new HashMap<String, Object>());
-            return this.parseTicker(first, market);
+            return new Ticker(this.parseTicker(first, market));
         }
         Map<String, Object> dataDict = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseTicker(dataDict, market);
+        return new Ticker(this.parseTicker(dataDict, market));
     }
 
     public CompletableFuture<Map<String, Object>> fetchTickerResponse(Boolean spot, Boolean inverse, Map<String, Object> request) {
@@ -1508,27 +1455,23 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchBidsAsks
      * @description fetches the bid and ask price and volume for multiple markets
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Market%20Data/Symbol%20Order%20Book%20Ticker
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Symbol%20Order%20Book%20Ticker
      * @param {string[]} [symbols] unified symbols of the markets to fetch the bids and asks for, all spot markets are returned if not assigned, swap requires exactly one symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, params));
     }
 
-    private Object fetchBidsAsksCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchBidsAsksCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         Map<String, Object> market = this.getMarketFromSymbols(symbolsNormalized);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBidsAsks", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBidsAsks", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1539,7 +1482,7 @@ public class Bingx extends BingxApi {
                 (request).put("symbol", this.safeString(market, "id"));
             }
             Map<String, Object> response = (this.spotV2PublicGetQuoteBookTicker(this.extend(request, paramsMarketType))).join();
-            rows = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+            rows = this.safeList(response, "data", new ArrayList<Object>());
         } else {
             if ((((((((market) == null))) || ((Boolean.TRUE.equals(this.safeBool(market, "inverse", false)))))) || ((!java.util.Objects.equals(symbolsLength, 1L))))) {
                 throw new ArgumentsRequired((this.id + " fetchBidsAsks() requires exactly one linear swap symbol for contract markets"));
@@ -1555,30 +1498,26 @@ public class Bingx extends BingxApi {
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
             (results).add(this.parseTicker(this.safeDict(rows, i, new HashMap<String, Object>()), rowMarket));
         }
-        return this.filterByArrayTickers(results, "symbol", symbolsNormalized);
+        return new Tickers(this.filterByArrayTickers(results, "symbol", symbolsNormalized));
     }
 
     /**
-     * @method
-     * @name bingx#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Market%20Data/24hr%20Ticker%20Price%20Change%20Statistics
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/24hr%20Ticker%20Price%20Change%20Statistics
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Query%2024-Hour%20Price%20Change
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         if (((symbolsNormalized) != null)) {
             String firstSymbol = this.safeString(symbolsNormalized, 0L);
@@ -1586,7 +1525,7 @@ public class Bingx extends BingxApi {
                 market = this.market(firstSymbol);
             }
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("fetchTickers", market, paramsMarketType, null);
@@ -1622,31 +1561,26 @@ public class Bingx extends BingxApi {
         //         ]
         //     }
         //
-        List<Object> tickers = (List<Object>) (Object) (this.safeList(response, "data", (List<Object>) null));
-        return this.parseTickers(tickers, symbolsNormalized, new HashMap<String, Object>());
+        List<Object> tickers = this.safeList(response, "data", null);
+        return new Tickers(this.parseTickers(tickers, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name bingx#fetchMarkPrice
      * @description fetches mark prices for the market
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Mark%20Price%20and%20Funding%20Rate
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Price%20%26%20Current%20Funding%20Rate
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchMarkPrice(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarkPriceCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchMarkPrice(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarkPriceCore(symbol, params));
     }
 
-    private Object fetchMarkPriceCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchMarkPriceCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchMarkPrice", market, parameters, "linear");
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchMarkPrice", market, params, "linear");
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1669,8 +1603,8 @@ public class Bingx extends BingxApi {
             //     ]
             // }
             //
-            List<Object> rows = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-            return this.parseTicker(this.safeDict(rows, 0L, new HashMap<String, Object>()), market);
+            List<Object> rows = this.safeList(response, "data", new ArrayList<Object>());
+            return new Ticker(this.parseTicker(this.safeDict(rows, 0L, new HashMap<String, Object>()), market));
         } else {
             //
             // {
@@ -1685,30 +1619,26 @@ public class Bingx extends BingxApi {
             //     }
             // }
             //
-            return this.parseTicker(this.safeDict(response, "data", new HashMap<String, Object>()), market);
+            return new Ticker(this.parseTicker(this.safeDict(response, "data", new HashMap<String, Object>()), market));
         }
     }
 
     /**
-     * @method
-     * @name bingx#fetchMarkPrices
      * @description fetches mark prices for multiple markets
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Mark%20Price%20and%20Funding%20Rate
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Price%20%26%20Current%20Funding%20Rate
      * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchMarkPrices(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarkPricesCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchMarkPrices(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarkPricesCore(symbols, params));
     }
 
-    private Object fetchMarkPricesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchMarkPricesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         if (((symbolsNormalized) != null)) {
             String firstSymbol = this.safeString(symbolsNormalized, 0L);
@@ -1716,7 +1646,7 @@ public class Bingx extends BingxApi {
                 market = this.market(firstSymbol);
             }
         }
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchMarkPrices", market, parameters, "linear");
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchMarkPrices", market, params, "linear");
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         Map<String, Object> response = (this.fetchPremiumIndexResponse(java.util.Objects.equals(subType, "inverse"), paramsSubType)).join();
@@ -1749,8 +1679,8 @@ public class Bingx extends BingxApi {
         //         ]
         //     }
         //
-        List<Object> tickers = (List<Object>) (Object) (this.safeList(response, "data", (List<Object>) null));
-        return this.parseTickers(tickers, symbolsNormalized, new HashMap<String, Object>());
+        List<Object> tickers = this.safeList(response, "data", null);
+        return new Tickers(this.parseTickers(tickers, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -1870,34 +1800,30 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Account%20Endpoints/Query%20Assets
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Account%20Endpoints/Query%20account%20data
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20Account%20Assets
      * @see https://bingx-api.github.io/docs-v3/#/en/Account%20and%20Wallet/Fund%20Account/Query%20Assets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.standard] whether to fetch standard contract balances
      * @param {string} [params.type] the type of balance to fetch (spot, swap, funding) default is `spot`
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchBalance", "standard", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchBalance", "standard", false);
         Boolean standard = _arr0.first();
         Map<String, Object> paramsStandard = _arr0.second();
-        Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("fetchBalance", (Map<String, Object>) null, paramsStandard, null);
+        Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("fetchBalance", null, paramsStandard, null);
         String subType = (String) (_arr1.first());
         Map<String, Object> paramsSubType = _arr1.second();
-        Pair<String, Map<String, Object>> _arr2 = this.handleMarketTypeAndParams("fetchBalance", (Map<String, Object>) null, paramsSubType, null);
+        Pair<String, Map<String, Object>> _arr2 = this.handleMarketTypeAndParams("fetchBalance", null, paramsSubType, null);
         String marketType = _arr2.first();
         Map<String, Object> marketTypeQuery = _arr2.second();
         if (Boolean.TRUE.equals(standard)) {
@@ -1920,7 +1846,7 @@ public class Bingx extends BingxApi {
             //         ]
             //     }
             //
-            return this.parseBalance(response);
+            return new Balances(this.parseBalance(response));
         } else if ((((java.util.Objects.equals(marketType, "funding"))) || ((java.util.Objects.equals(marketType, "fund"))))) {
             Map<String, Object> response2 = (this.fundV1PrivateGetAccountBalance(marketTypeQuery)).join();
             // {
@@ -1936,7 +1862,7 @@ public class Bingx extends BingxApi {
             //         ]
             //     }
             // }
-            return this.parseBalance(response2);
+            return new Balances(this.parseBalance(response2));
         } else if (java.util.Objects.equals(marketType, "spot")) {
             Map<String, Object> response3 = (this.spotV1PrivateGetAccountBalance(marketTypeQuery)).join();
             //
@@ -1955,7 +1881,7 @@ public class Bingx extends BingxApi {
             //         }
             //     }
             //
-            return this.parseBalance(response3);
+            return new Balances(this.parseBalance(response3));
         } else if (java.util.Objects.equals(subType, "inverse")) {
             Map<String, Object> response4 = (this.cswapV1PrivateGetUserBalance(marketTypeQuery)).join();
             //
@@ -1977,7 +1903,7 @@ public class Bingx extends BingxApi {
             //         ]
             //     }
             //
-            return this.parseBalance(response4);
+            return new Balances(this.parseBalance(response4));
         } else {
             Map<String, Object> response5 = (this.swapV3PrivateGetUserBalance(marketTypeQuery)).join();
             //
@@ -1999,7 +1925,7 @@ public class Bingx extends BingxApi {
             //             }
             //         ]
             //     }
-            return this.parseBalance(response5);
+            return new Balances(this.parseBalance(response5));
         }
     }
 
@@ -2084,13 +2010,13 @@ public class Bingx extends BingxApi {
         //
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
-        List<Object> contractBalances = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        Map<String, Object> firstContractBalances = this.safeDict(contractBalances, 0L, (Map<String, Object>) null);
+        List<Object> contractBalances = this.safeList(response, "data", new ArrayList<Object>());
+        Map<String, Object> firstContractBalances = this.safeDict(contractBalances, 0L, null);
         Boolean isContract = ((firstContractBalances) != null);
-        List<Object> spotBalances = (List<Object>) (Object) (this.safeList2(this.safeDict(response, "data", new HashMap<String, Object>()), "balances", "assets", new ArrayList<Object>()));
+        List<Object> spotBalances = this.safeList2(this.safeDict(response, "data", new HashMap<String, Object>()), "balances", "assets", new ArrayList<Object>());
         if (Boolean.TRUE.equals(isContract)) {
             for (int i = 0; i < (int) ((long) (contractBalances).size()); i++) {
-                Map<String, Object> balance = this.safeDict(contractBalances, i, (Map<String, Object>) null);
+                Map<String, Object> balance = this.safeDict(contractBalances, i, null);
                 String currencyId = this.safeString(balance, "asset");
                 if (((currencyId) == null)) {
                     break;
@@ -2106,7 +2032,7 @@ public class Bingx extends BingxApi {
             }
         } else {
             for (int i2 = 0; i2 < (int) ((long) (spotBalances).size()); i2++) {
-                Map<String, Object> balance2 = this.safeDict(spotBalances, i2, (Map<String, Object>) null);
+                Map<String, Object> balance2 = this.safeDict(spotBalances, i2, null);
                 String currencyId2 = this.safeString(balance2, "asset");
                 String code2 = this.safeCurrencyCode(currencyId2, null);
                 Map<String, Object> account2 = this.account();
@@ -2121,23 +2047,19 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchPositionHistory
      * @description fetches historical positions
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20Position%20History
      * @param {string} symbol unified contract symbol
      * @param {int} [since] the earliest time in ms to fetch positions for
      * @param {int} [limit] the maximum amount of records to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch positions for
-     * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositionHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositionHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchPositionHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2150,7 +2072,7 @@ public class Bingx extends BingxApi {
         if (((since) != null)) {
             (request).put("startTs", since);
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTs", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTs", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("linear"))))) {
@@ -2186,41 +2108,36 @@ public class Bingx extends BingxApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> records = (List<Object>) (Object) (this.safeList(data, "positionHistory", new ArrayList<Object>()));
+        List<Object> records = this.safeList(data, "positionHistory", new ArrayList<Object>());
         List<Object> positions = this.parsePositions(records, null, new HashMap<String, Object>());
-        return this.filterBySymbolSinceLimit(positions, symbol, since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(positions, symbol, since, limit, false), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name bingx#fetchPositions
      * @description fetch all open positions
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Account%20Endpoints/Query%20position%20data
      * @see https://bingx-api.github.io/docs/#/en-us/standard/contract-interface.html#position
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20warehouse
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.standard] whether to fetch standard contract positions
-     * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchPositions", "standard", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchPositions", "standard", false);
         Boolean standard = _arr0.first();
         Map<String, Object> paramsStandard = _arr0.second();
         if (Boolean.TRUE.equals(standard)) {
             Map<String, Object> response = (this.contractV1PrivateGetAllPosition(paramsStandard)).join();
-            return this.parsePositions(this.safeList(response, "data", new ArrayList<Object>()), symbolsNormalized, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parsePositions(this.safeList(response, "data", new ArrayList<Object>()), symbolsNormalized, new HashMap<String, Object>()), Position.class, Position::new);
         } else {
-            Map<String, Object> market = (Map<String, Object>) null;
+            Map<String, Object> market = null;
             if (((symbolsNormalized) != null)) {
                 String firstSymbol = this.safeString(symbolsNormalized, 0L);
                 if (((firstSymbol) != null)) {
@@ -2258,7 +2175,7 @@ public class Bingx extends BingxApi {
                 //         ]
                 //     }
                 //
-                return this.parsePositions(this.safeList(response2, "data", new ArrayList<Object>()), symbolsNormalized, new HashMap<String, Object>());
+                return BaseExchange.toArray(this.parsePositions(this.safeList(response2, "data", new ArrayList<Object>()), symbolsNormalized, new HashMap<String, Object>()), Position.class, Position::new);
             } else {
                 Map<String, Object> response3 = (this.swapV2PrivateGetUserPositions(paramsSubType)).join();
                 //
@@ -2292,27 +2209,23 @@ public class Bingx extends BingxApi {
                 //         ]
                 //     }
                 //
-                return this.parsePositions(this.safeList(response3, "data", new ArrayList<Object>()), symbolsNormalized, new HashMap<String, Object>());
+                return BaseExchange.toArray(this.parsePositions(this.safeList(response3, "data", new ArrayList<Object>()), symbolsNormalized, new HashMap<String, Object>()), Position.class, Position::new);
             }
         }
     }
 
     /**
-     * @method
-     * @name bingx#fetchPosition
      * @description fetch data on a single open contract trade position
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Account%20Endpoints/Query%20position%20data
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20warehouse
      * @param {string} symbol unified market symbol of the market the position is held in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, parameters)).thenApply(Position::new);
+    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, params));
     }
 
-    private Object fetchPositionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Position fetchPositionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2323,7 +2236,7 @@ public class Bingx extends BingxApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("inverse")))) {
-            Map<String, Object> response = (this.cswapV1PrivateGetUserPositions(this.extend(request, parameters))).join();
+            Map<String, Object> response = (this.cswapV1PrivateGetUserPositions(this.extend(request, params))).join();
             //
             //     {
             //         "code": 0,
@@ -2350,10 +2263,10 @@ public class Bingx extends BingxApi {
             //         ]
             //     }
             //
-            List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-            return this.parsePosition(this.safeDict(data, 0L, new HashMap<String, Object>()), market);
+            List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+            return new Position(this.parsePosition(this.safeDict(data, 0L, new HashMap<String, Object>()), market));
         } else {
-            Map<String, Object> response2 = (this.swapV2PrivateGetUserPositions(this.extend(request, parameters))).join();
+            Map<String, Object> response2 = (this.swapV2PrivateGetUserPositions(this.extend(request, params))).join();
             //
             //     {
             //         "code": 0,
@@ -2385,8 +2298,8 @@ public class Bingx extends BingxApi {
             //         ]
             //     }
             //
-            List<Object> data2 = (List<Object>) (Object) (this.safeList(response2, "data", new ArrayList<Object>()));
-            return this.parsePosition(this.safeDict(data2, 0L, new HashMap<String, Object>()), market);
+            List<Object> data2 = this.safeList(response2, "data", new ArrayList<Object>());
+            return new Position(this.parsePosition(this.safeDict(data2, 0L, new HashMap<String, Object>()), market));
         }
     }
 
@@ -2529,65 +2442,50 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#createMarketOrderWithCost
      * @description create a spot or linear swap market order by providing the symbol, side and cost
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} side 'buy' or 'sell'
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketOrderWithCost(String symbol, String side, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketOrderWithCostCore(symbol, side, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketOrderWithCost(String symbol, String side, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketOrderWithCostCore(symbol, side, cost, params));
     }
 
-    private Object createMarketOrderWithCostCore(String symbol, String side, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        (parameters).put("quoteOrderQty", cost);
-        return (this.createOrder(symbol, "market", side, cost, null, parameters)).join();
+    private Order createMarketOrderWithCostCore(String symbol, String side, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        (params).put("quoteOrderQty", cost);
+        return new Order((this.createOrder(symbol, "market", side, cost, null, params)).join());
     }
 
     /**
-     * @method
-     * @name bingx#createMarketBuyOrderWithCost
      * @description create a spot or linear swap market buy order by providing the symbol and cost
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        (parameters).put("quoteOrderQty", cost);
-        return (this.createOrder(symbol, "market", "buy", cost, null, parameters)).join();
+    private Order createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        (params).put("quoteOrderQty", cost);
+        return new Order((this.createOrder(symbol, "market", "buy", cost, null, params)).join());
     }
 
     /**
-     * @method
-     * @name bingx#createMarketSellOrderWithCost
      * @description create a spot or linear swap market sell order by providing the symbol and cost
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketSellOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketSellOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketSellOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketSellOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketSellOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        (parameters).put("quoteOrderQty", cost);
-        return (this.createOrder(symbol, "market", "sell", cost, null, parameters)).join();
+    private Order createMarketSellOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        (params).put("quoteOrderQty", cost);
+        return new Order((this.createOrder(symbol, "market", "sell", cost, null, params)).join());
     }
 
-    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
@@ -2595,24 +2493,19 @@ public class Bingx extends BingxApi {
             throw new ArgumentsRequired((this.id + " requires a side argument"));
         }
         /**
-         * @method
-         * @ignore
-         * @name bingx#createOrderRequest
          * @description helper function to build request
-         * @param {string} symbol unified symbol of the market to create an order in
          * @param {string} type 'market' or 'limit'
          * @param {string} side 'buy' or 'sell'
          * @param {float} amount how much you want to trade in units of the base currency
          * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} request to be sent to the exchange
          */
         Map<String, Object> market = this.market(symbol);
-        String cost = this.safeString2(parameters, "cost", "quoteOrderQty");
+        String cost = this.safeString2(params, "cost", "quoteOrderQty");
         if ((((Boolean.TRUE.equals(((market) == null ? null : (market).get("inverse"))))) && ((((cost) != null))))) {
             throw new NotSupported((this.id + " createOrder() with cost or quoteOrderQty is not supported for inverse swap markets"));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("createOrder", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("createOrder", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         String typeValue = (type).toUpperCase();
@@ -2720,8 +2613,8 @@ public class Bingx extends BingxApi {
             Boolean isTrailingAmountOrder = ((trailingAmount) != null);
             Boolean isTrailingPercentOrder = ((trailingPercent) != null);
             Boolean isTrailing = ((Boolean.TRUE.equals(isTrailingAmountOrder)) || (Boolean.TRUE.equals(isTrailingPercentOrder)));
-            Map<String, Object> stopLossDict = this.safeDict(paramsPostOnly, "stopLoss", (Map<String, Object>) null);
-            Map<String, Object> takeProfitDict = this.safeDict(paramsPostOnly, "takeProfit", (Map<String, Object>) null);
+            Map<String, Object> stopLossDict = this.safeDict(paramsPostOnly, "stopLoss", null);
+            Map<String, Object> takeProfitDict = this.safeDict(paramsPostOnly, "takeProfit", null);
             Boolean hasStopLoss = ((stopLossDict) != null);
             Boolean hasTakeProfit = ((takeProfitDict) != null);
             // only omit these keys if they are set ! https://github.com/ccxt/ccxt/pull/29185
@@ -2863,19 +2756,15 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#createOrder
      * @description create a trade order
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Place%20order
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Place%20order
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Place%20TWAP%20Order
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Trade%20order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] a unique id for the order
      * @param {bool} [params.postOnly] true to place a post only order
      * @param {string} [params.timeInForce] spot supports 'PO', 'GTC' and 'IOC', swap supports 'PO', 'GTC', 'IOC' and 'FOK'
@@ -2901,23 +2790,22 @@ public class Bingx extends BingxApi {
      * @param {string} [params.positionSide] *contracts only* "BOTH" for one way mode, "LONG" for buy side of hedged mode, "SHORT" for sell side of hedged mode
      * @param {boolean} [params.hedged] *swap only* whether the order is in hedged mode or one way mode
      * @param {bool} [params.closePosition] *swap only* true to close the entire position with a TP/SL order, in which case the quantity is not sent
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Boolean test = this.safeBool(parameters, "test", false);
+        Boolean test = this.safeBool(params, "test", false);
         if (((Boolean.TRUE.equals(test)) && (((((!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))))) || ((Boolean.TRUE.equals(((market) == null ? null : (market).get("inverse")))))))))) {
             throw new NotSupported((this.id + " createOrder() only supports test orders for linear swap markets"));
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, "test");
+        Map<String, Object> paramsOmitted = this.omit(params, "test");
         Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, paramsOmitted);
         Map<String, Object> response = (this.submitOrder(market, type, test, request)).join();
         //
@@ -2997,7 +2885,7 @@ public class Bingx extends BingxApi {
         }
         // when the response arrives as an already-parsed dict, the attached SL/TP members are still stringified json
         Map<String, Object> fixedMembers = new HashMap<String, Object>();
-        Map<String, Object> stopLossDict = this.safeDict(result, "stopLoss", (Map<String, Object>) null);
+        Map<String, Object> stopLossDict = this.safeDict(result, "stopLoss", null);
         String stopLoss = this.safeString(result, "stopLoss");
         // for py fix, the SL is already parsed as object (instead of stringified, as it's provided)
         // so we need trick to check if it's non-parsed string yet
@@ -3008,7 +2896,7 @@ public class Bingx extends BingxApi {
         if ((((((takeProfit) != null))) && (((((long) ((takeProfit) == null ? -1 : (takeProfit).indexOf("{"))) == (0L)))))) {
             (fixedMembers).put("takeProfit", this.parseJson(takeProfit));
         }
-        return this.parseOrder(this.extend(result, fixedMembers), market);
+        return new Order(this.parseOrder(this.extend(result, fixedMembers), market));
     }
 
     public CompletableFuture<Map<String, Object>> submitOrder(Map<String, Object> market, String type, Boolean test, Map<String, Object> request) {
@@ -3049,29 +2937,25 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#createOrders
      * @description create a list of trade orders
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Place%20multiple%20orders
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Place%20multiple%20orders
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params, linear swap and spot only
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.sync] *spot only* if true, multiple orders are ordered serially and all orders do not require the same symbol/side/type
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, params));
     }
 
-    private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> createOrdersCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<Object> ordersRequests = new ArrayList<Object>();
-        List<String> marketIds = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> marketIds = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            Map<String, Object> rawOrder = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> rawOrder = this.safeDict(orders, i, null);
             String marketId = this.safeString(rawOrder, "symbol", "");
             String type = this.safeString(rawOrder, "type");
             (marketIds).add(marketId);
@@ -3096,7 +2980,7 @@ public class Bingx extends BingxApi {
             }
             (request).put("batchOrders", this.json(ordersRequests));
         } else {
-            Boolean sync = this.safeBool(parameters, "sync", false);
+            Boolean sync = this.safeBool(params, "sync", false);
             if (Boolean.TRUE.equals(sync)) {
                 (request).put("sync", true);
             }
@@ -3150,8 +3034,8 @@ public class Bingx extends BingxApi {
         //
         Object response = (((((rawResponse) instanceof String))) ? (this.decodeOrderResponse(rawResponse)) : (rawResponse));
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> result = (List<Object>) (Object) (this.safeList(data, "orders", new ArrayList<Object>()));
-        return this.parseOrders(result, market, null, null, new HashMap<String, Object>());
+        List<Object> result = this.safeList(data, "orders", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(result, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     public String parseOrderSide(String side) {
@@ -3464,7 +3348,7 @@ public class Bingx extends BingxApi {
         //         "workingType": ""
         //     }
         //
-        Map<String, Object> newOrder = this.safeDict2(order, "newOrderResponse", "orderOpenResponse", (Map<String, Object>) null);
+        Map<String, Object> newOrder = this.safeDict2(order, "newOrderResponse", "orderOpenResponse", null);
         Map<String, Object> orderData = (((((newOrder) != null))) ? (newOrder) : (order));
         String positionSide = this.safeString2(orderData, "positionSide", "ps");
         String marketType = "swap";
@@ -3502,14 +3386,14 @@ public class Bingx extends BingxApi {
         }
         // the venue sends stopLoss as a dict, as stringified json or as a number (no price)
         String stopLossString = this.safeString(orderData, "stopLoss");
-        Boolean stopLossIsDict = ((this.safeDict(orderData, "stopLoss", (Map<String, Object>) null)) != null);
+        Boolean stopLossIsDict = ((this.safeDict(orderData, "stopLoss", null)) != null);
         String stopLossPrice = this.omitZero(this.safeString(this.safeDict(orderData, "stopLoss", new HashMap<String, Object>()), "stopPrice"));
         if (((((!(Boolean.TRUE.equals(stopLossIsDict))) && ((((stopLossString) != null))))) && (((((long) ((stopLossString) == null ? -1 : (stopLossString).indexOf("{"))) == (0L)))))) {
             stopLossPrice = this.omitZero(this.safeString(this.parseJson(stopLossString), "stopPrice"));
         }
         // the venue sends takeProfit as a dict, as stringified json or as a number (no price)
         String takeProfitString = this.safeString(orderData, "takeProfit");
-        Boolean takeProfitIsDict = ((this.safeDict(orderData, "takeProfit", (Map<String, Object>) null)) != null);
+        Boolean takeProfitIsDict = ((this.safeDict(orderData, "takeProfit", null)) != null);
         String takeProfitPrice = this.omitZero(this.safeString(this.safeDict(orderData, "takeProfit", new HashMap<String, Object>()), "stopPrice"));
         if (((((!(Boolean.TRUE.equals(takeProfitIsDict))) && ((((takeProfitString) != null))))) && (((((long) ((takeProfitString) == null ? -1 : (takeProfitString).indexOf("{"))) == (0L)))))) {
             takeProfitPrice = this.omitZero(this.safeString(this.parseJson(takeProfitString), "stopPrice"));
@@ -3575,30 +3459,24 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#cancelOrder
      * @description cancels an open order
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Cancel%20Order
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Cancel%20Order
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Cancel%20TWAP%20Order
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Cancel%20an%20Order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Boolean isTwapOrder = this.safeBool(parameters, "twap", false);
-        Map<String, Object> paramsOmitted = this.omit(parameters, "twap");
+        Boolean isTwapOrder = this.safeBool(params, "twap", false);
+        Map<String, Object> paramsOmitted = this.omit(params, "twap");
         if (Boolean.TRUE.equals(isTwapOrder)) {
             Map<String, Object> twapRequest = new HashMap<String, Object>();
             twapRequest.put("mainOrderId", id);
@@ -3627,7 +3505,7 @@ public class Bingx extends BingxApi {
             //         }
             //     }
             //
-            return this.parseOrderResponse(response, (Map<String, Object>) null);
+            return new Order(this.parseOrderResponse(response, null));
         } else {
             if (((symbol) == null)) {
                 throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument"));
@@ -3654,11 +3532,11 @@ public class Bingx extends BingxApi {
             }
             if (java.util.Objects.equals(type, "spot")) {
                 Map<String, Object> response2 = (this.spotV1PrivatePostTradeCancel(this.extend(request, paramsSubType))).join();
-                return this.parseOrderResponse(response2, market);
+                return new Order(this.parseOrderResponse(response2, market));
             }
             Map<String, Object> requestParams = this.extend(request, paramsSubType);
             Map<String, Object> swapResponse = (((java.util.Objects.equals(subType, "inverse"))) ? ((this.cswapV1PrivateDeleteTradeCancelOrder(requestParams)).join()) : ((this.swapV2PrivateDeleteTradeOrder(requestParams)).join()));
-            return this.parseOrderResponse(swapResponse, market);
+            return new Order(this.parseOrderResponse(swapResponse, market));
         }
     }
 
@@ -3767,34 +3645,30 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#cancelAllOrders
      * @description cancel all open orders
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Cancel%20all%20Open%20Orders%20on%20a%20Symbol
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Cancel%20All%20Open%20Orders
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Cancel%20all%20orders
      * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap' (default is 'spot' if symbol is not provided)
      * @param {string} [params.subType] 'linear' or 'inverse' for swap markets (default is 'linear' if symbol is not provided)
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelAllOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelAllOrders", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("cancelAllOrders", market, paramsMarketType, null);
@@ -3824,7 +3698,7 @@ public class Bingx extends BingxApi {
             //         }
             //     }
             //
-            return this.parseCanceledOrders(response);
+            return BaseExchange.toArray(this.parseCanceledOrders(response), Order.class, Order::new);
         } else if (java.util.Objects.equals(marketType, "swap")) {
             if (java.util.Objects.equals(subType, "inverse")) {
                 Map<String, Object> response2 = (this.cswapV1PrivateDeleteTradeAllOpenOrders(this.extend(request, paramsSubType))).join();
@@ -3883,7 +3757,7 @@ public class Bingx extends BingxApi {
                 //         }
                 //     }
                 //
-                return this.parseCanceledOrders(response2);
+                return BaseExchange.toArray(this.parseCanceledOrders(response2), Order.class, Order::new);
             } else {
                 Map<String, Object> response3 = (this.swapV2PrivateDeleteTradeAllOpenOrders(this.extend(request, paramsSubType))).join();
                 //
@@ -3915,7 +3789,7 @@ public class Bingx extends BingxApi {
                 //        }
                 //    }
                 //
-                return this.parseCanceledOrders(response3);
+                return BaseExchange.toArray(this.parseCanceledOrders(response3), Order.class, Order::new);
             }
         }
         throw new BadRequest((this.id + " cancelAllOrders is only supported for spot and swap markets."));
@@ -3923,28 +3797,24 @@ public class Bingx extends BingxApi {
 
     public List<Object> parseCanceledOrders(Map<String, Object> response) {
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> orders = (List<Object>) (Object) (this.safeList2(data, "success", "orders", new ArrayList<Object>()));
+        List<Object> orders = this.safeList2(data, "success", "orders", new ArrayList<Object>());
         return this.parseOrders(orders, null, null, null, new HashMap<String, Object>());
     }
 
     /**
-     * @method
-     * @name bingx#cancelOrders
      * @description cancel multiple orders
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Cancel%20multiple%20orders
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Cancel%20multiple%20orders
      * @param {string[]} ids order ids
      * @param {string} symbol unified market symbol, inverse (Coin-M) markets are not supported
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string[]} [params.clientOrderIds] client order ids
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelOrders() requires a symbol argument"));
         }
@@ -3957,8 +3827,8 @@ public class Bingx extends BingxApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> clientOrderIds = (List<Object>) (Object) (this.safeList(parameters, "clientOrderIds", (List<Object>) null));
-        Map<String, Object> paramsOmitted = this.omit(parameters, "clientOrderIds");
+        List<Object> clientOrderIds = this.safeList(params, "clientOrderIds", null);
+        Map<String, Object> paramsOmitted = this.omit(params, "clientOrderIds");
         Long idsCount = Long.valueOf((long) (ids).size());
         List<String> idsToParse = ids;
         Boolean areClientOrderIds = (((clientOrderIds) != null));
@@ -3966,8 +3836,8 @@ public class Bingx extends BingxApi {
             idsCount = Long.valueOf((long) (clientOrderIds).size());
             idsToParse = (List<String>) (Object) (clientOrderIds);
         }
-        List<String> parsedIds = (List<String>) (Object) (new ArrayList<Object>());
-        List<String> orderIdList = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> parsedIds = new ArrayList<String>();
+        List<String> orderIdList = new ArrayList<String>();
         for (int i = 0; i < java.util.Objects.requireNonNullElse(idsCount, 0L).intValue(); i++) {
             String id = this.safeString(idsToParse, i, "");
             String stringId = String.valueOf(id);
@@ -4008,7 +3878,7 @@ public class Bingx extends BingxApi {
             //        }
             //    }
             //
-            return this.parseCanceledOrders(response);
+            return BaseExchange.toArray(this.parseCanceledOrders(response), Order.class, Order::new);
         } else {
             if (Boolean.TRUE.equals(areClientOrderIds)) {
                 (request).put("clientOrderIDList", this.json(parsedIds));
@@ -4045,28 +3915,25 @@ public class Bingx extends BingxApi {
             //        }
             //    }
             //
-            return this.parseCanceledOrders(response2);
+            return BaseExchange.toArray(this.parseCanceledOrders(response2), Order.class, Order::new);
         }
     }
 
     /**
-     * @method
-     * @name bingx#cancelAllOrdersAfter
      * @description dead man's switch, cancel all orders after the given timeout
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Cancel%20All%20After
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Cancel%20All%20After
      * @param {number} timeout time in milliseconds, 0 represents cancel the timer
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] spot or swap market
      * @param {string} [params.subType] 'linear' or 'inverse' (default is 'linear'), 'inverse' is not supported
      * @returns {object} the api result
      */
-    public CompletableFuture<Map<String, Object>> cancelAllOrdersAfter(Long timeout, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersAfterCore(timeout, parameters));
+    public CompletableFuture<Map<String, Object>> cancelAllOrdersAfter(Long timeout, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersAfterCore(timeout, params));
     }
 
-    private Map<String, Object> cancelAllOrdersAfterCore(Long timeout, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> cancelAllOrdersAfterCore(Long timeout, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -4077,10 +3944,10 @@ public class Bingx extends BingxApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", requestType);
         request.put("timeOut", timeoutSeconds);
-        Pair<String, Map<String, Object>> _arr1 = this.handleMarketTypeAndParams("cancelAllOrdersAfter", (Map<String, Object>) null, parameters, null);
+        Pair<String, Map<String, Object>> _arr1 = this.handleMarketTypeAndParams("cancelAllOrdersAfter", null, params, null);
         String type = _arr1.first();
         Map<String, Object> paramsMarketType = _arr1.second();
-        Pair<Object, Map<String, Object>> _arr2 = this.handleSubTypeAndParams("cancelAllOrdersAfter", (Map<String, Object>) null, paramsMarketType, null);
+        Pair<Object, Map<String, Object>> _arr2 = this.handleSubTypeAndParams("cancelAllOrdersAfter", null, paramsMarketType, null);
         String subType = (String) (_arr2.first());
         Map<String, Object> paramsSubType = _arr2.second();
         if ((((java.util.Objects.equals(type, "swap"))) && ((java.util.Objects.equals(subType, "inverse"))))) {
@@ -4107,30 +3974,25 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Query%20Order%20details
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20Order%20details
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/TWAP%20Order%20Details
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20Order
      * @param {string} id the order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.twap] if fetching twap order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Boolean isTwapOrder = this.safeBool(parameters, "twap", false);
-        Map<String, Object> paramsOmitted = this.omit(parameters, "twap");
+        Boolean isTwapOrder = this.safeBool(params, "twap", false);
+        Map<String, Object> paramsOmitted = this.omit(params, "twap");
         if (Boolean.TRUE.equals(isTwapOrder)) {
             Map<String, Object> twapRequest = new HashMap<String, Object>();
             twapRequest.put("mainOrderId", id);
@@ -4160,7 +4022,7 @@ public class Bingx extends BingxApi {
             //         }
             //     }
             //
-            return this.parseOrderResponse(response, (Map<String, Object>) null);
+            return new Order(this.parseOrderResponse(response, null));
         } else {
             if (((symbol) == null)) {
                 throw new ArgumentsRequired((this.id + " fetchOrder() requires a symbol argument"));
@@ -4209,7 +4071,7 @@ public class Bingx extends BingxApi {
                 //         }
                 //     }
                 //
-                return this.parseOrderResponse(response2, market);
+                return new Order(this.parseOrderResponse(response2, market));
             } else if (java.util.Objects.equals(subType, "inverse")) {
                 Map<String, Object> response3 = (this.cswapV1PrivateGetTradeOrderDetail(this.extend(request, paramsSubType))).join();
                 //
@@ -4263,7 +4125,7 @@ public class Bingx extends BingxApi {
                 //         }
                 //     }
                 //
-                return this.parseOrderResponse(response3, market);
+                return new Order(this.parseOrderResponse(response3, market));
             } else {
                 Map<String, Object> response4 = (this.swapV2PrivateGetTradeOrder(this.extend(request, paramsSubType))).join();
                 //
@@ -4292,41 +4154,34 @@ public class Bingx extends BingxApi {
                 //         }
                 //     }
                 //
-                return this.parseOrderResponse(response4, market);
+                return new Order(this.parseOrderResponse(response4, market));
             }
         }
     }
 
     /**
-     * @method
-     * @name bingx#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/All%20Orders
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20Order%20history (returns less fields than above)
-     * @param {string} [symbol] unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch entries for
      * @param {int} [params.orderId] Only return subsequent orders, and return the latest order by default
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrders", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("fetchOrders", market, paramsMarketType, null);
@@ -4401,41 +4256,35 @@ public class Bingx extends BingxApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> orders = (List<Object>) (Object) (this.safeList(data, "orders", new ArrayList<Object>()));
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        List<Object> orders = this.safeList(data, "orders", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name bingx#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Current%20Open%20Orders
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Current%20All%20Open%20Orders
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20all%20current%20pending%20orders
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20TWAP%20Entrusted%20Order
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.twap] if fetching twap open orders
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOpenOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOpenOrders", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("fetchOpenOrders", market, paramsMarketType, null);
@@ -4443,17 +4292,17 @@ public class Bingx extends BingxApi {
         Map<String, Object> paramsSubType = _arr1.second();
         if (java.util.Objects.equals(type, "spot")) {
             Map<String, Object> response = (this.spotV1PrivateGetTradeOpenOrders(this.extend(request, paramsSubType))).join();
-            return this.parseOrdersResponse(response, market, since, limit);
+            return BaseExchange.toArray(this.parseOrdersResponse(response, market, since, limit), Order.class, Order::new);
         }
         Boolean isTwapOrder = this.safeBool(paramsSubType, "twap", false);
         Map<String, Object> paramsOmitted = this.omit(paramsSubType, "twap");
         Map<String, Object> requestParams = this.extend(request, paramsOmitted);
         if (Boolean.TRUE.equals(isTwapOrder)) {
             Map<String, Object> response2 = (this.swapV1PrivateGetTwapOpenOrders(requestParams)).join();
-            return this.parseOrdersResponse(response2, market, since, limit);
+            return BaseExchange.toArray(this.parseOrdersResponse(response2, market, since, limit), Order.class, Order::new);
         }
         Map<String, Object> swapResponse = (((java.util.Objects.equals(subType, "inverse"))) ? ((this.cswapV1PrivateGetTradeOpenOrders(requestParams)).join()) : ((this.swapV2PrivateGetTradeOpenOrders(requestParams)).join()));
-        return this.parseOrdersResponse(swapResponse, market, since, limit);
+        return BaseExchange.toArray(this.parseOrdersResponse(swapResponse, market, since, limit), Order.class, Order::new);
     }
 
     public List<Object> parseOrdersResponse(Map<String, Object> response, Map<String, Object> market, Long since, Long limit) {
@@ -4597,13 +4446,11 @@ public class Bingx extends BingxApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> orders = (List<Object>) (Object) (this.safeList2(data, "orders", "list", new ArrayList<Object>()));
+        List<Object> orders = this.safeList2(data, "orders", "list", new ArrayList<Object>());
         return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
     }
 
     /**
-     * @method
-     * @name bingx#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Query%20Order%20history
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20Order%20history
@@ -4612,27 +4459,23 @@ public class Bingx extends BingxApi {
      * @param {string} [symbol] unified market symbol of the closed orders
      * @param {int} [since] timestamp in ms of the earliest order
      * @param {int} [limit] the max number of closed orders to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch orders for
      * @param {boolean} [params.standard] whether to fetch standard contract orders
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> orders = (List<Object>) (Object) ((this.fetchCanceledAndClosedOrders(symbol, since, limit, parameters)).join());
-        return (List<Object>) (Object) (this.filterBy(orders, "status", "closed"));
+        List<Object> orders = (List<Object>) (Object) ((this.fetchCanceledAndClosedOrders(symbol, since, limit, params)).join());
+        return BaseExchange.toArray(this.filterBy(orders, "status", "closed"), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name bingx#fetchCanceledOrders
      * @description fetches information on multiple canceled orders made by the user
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Query%20Order%20history
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20Order%20history
@@ -4641,58 +4484,49 @@ public class Bingx extends BingxApi {
      * @param {string} [symbol] unified market symbol of the canceled orders
      * @param {int} [since] timestamp in ms of the earliest order
      * @param {int} [limit] the max number of canceled orders to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch orders for
      * @param {boolean} [params.standard] whether to fetch standard contract orders
-     * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> orders = (List<Object>) (Object) ((this.fetchCanceledAndClosedOrders(symbol, since, limit, parameters)).join());
-        return (List<Object>) (Object) (this.filterBy(orders, "status", "canceled"));
+        List<Object> orders = (List<Object>) (Object) ((this.fetchCanceledAndClosedOrders(symbol, since, limit, params)).join());
+        return BaseExchange.toArray(this.filterBy(orders, "status", "canceled"), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name bingx#fetchCanceledAndClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Query%20Order%20history
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20Order%20history
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/User's%20History%20Orders
      * @see https://bingx-api.github.io/docs/#/standard/contract-interface.html#Historical%20order
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20TWAP%20Historical%20Orders
-     * @param {string} [symbol] unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch orders for
      * @param {boolean} [params.standard] whether to fetch standard contract orders
      * @param {boolean} [params.twap] if fetching twap orders
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchCanceledAndClosedOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchCanceledAndClosedOrders", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("fetchCanceledAndClosedOrders", market, paramsMarketType, null);
@@ -4703,7 +4537,7 @@ public class Bingx extends BingxApi {
         Map<String, Object> paramsStandard = _arr2.second();
         if (Boolean.TRUE.equals(standard)) {
             Map<String, Object> response = (this.contractV1PrivateGetAllOrders(this.extend(request, paramsStandard))).join();
-            return this.parseOrdersResponse(response, market, since, limit);
+            return BaseExchange.toArray(this.parseOrdersResponse(response, market, since, limit), Order.class, Order::new);
         } else if (java.util.Objects.equals(type, "spot")) {
             if (((since) != null)) {
                 (request).put("startTime", since);
@@ -4741,7 +4575,7 @@ public class Bingx extends BingxApi {
             //        }
             //    }
             //
-            return this.parseOrdersResponse(response2, market, since, limit);
+            return BaseExchange.toArray(this.parseOrdersResponse(response2, market, since, limit), Order.class, Order::new);
         } else {
             Boolean isTwapOrder = this.safeBool(paramsStandard, "twap", false);
             Map<String, Object> paramsOmitted = this.omit(paramsStandard, "twap");
@@ -4795,7 +4629,7 @@ public class Bingx extends BingxApi {
                 //         }
                 //     }
                 //
-                return this.parseOrdersResponse(response3, market, since, limit);
+                return BaseExchange.toArray(this.parseOrdersResponse(response3, market, since, limit), Order.class, Order::new);
             } else if (java.util.Objects.equals(subType, "inverse")) {
                 Map<String, Object> response4 = (this.cswapV1PrivateGetTradeOrderHistory(this.extend(request, paramsOmitted))).join();
                 //
@@ -4851,7 +4685,7 @@ public class Bingx extends BingxApi {
                 //         }
                 //     }
                 //
-                return this.parseOrdersResponse(response4, market, since, limit);
+                return BaseExchange.toArray(this.parseOrdersResponse(response4, market, since, limit), Order.class, Order::new);
             } else {
                 Map<String, Object> response5 = (this.swapV2PrivateGetTradeAllOrders(this.extend(request, paramsOmitted))).join();
                 //
@@ -4882,35 +4716,30 @@ public class Bingx extends BingxApi {
                 //         }
                 //     }
                 //
-                return this.parseOrdersResponse(response5, market, since, limit);
+                return BaseExchange.toArray(this.parseOrdersResponse(response5, market, since, limit), Order.class, Order::new);
             }
         }
     }
 
     /**
-     * @method
-     * @name bingx#transfer
      * @description transfer currency internally between wallets on the same account
      * @see https://bingx-api.github.io/docs-v3/#/en/Account%20and%20Wallet/Fund%20Account/Asset%20Transfer%20New
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from (spot, swap, futures, or funding)
      * @param {string} toAccount account to transfer to (spot, swap (linear or inverse), future, or funding)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Object accountsByType = ((this.options) == null ? null : (this.options).get("accountsByType"));
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("transfer", (Map<String, Object>) null, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("transfer", null, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         String fromIdMapped = this.safeString(accountsByType, fromAccount, fromAccount);
@@ -4946,43 +4775,38 @@ public class Bingx extends BingxApi {
         _m1.put("fromAccount", fromAccount);
         _m1.put("toAccount", toAccount);
         _m1.put("status", null);
-        return _m1;
+        return new TransferEntry(_m1);
     }
 
     /**
-     * @method
-     * @name bingx#fetchTransfers
      * @description fetch a history of internal transfers made on an account
      * @see https://bingx-api.github.io/docs-v3/#/en/Account%20and%20Wallet/Fund%20Account/Asset%20transfer%20records%20new
      * @param {string} [code] unified currency code of the currency transferred
-     * @param {int} [since] the earliest time in ms to fetch transfers for
      * @param {int} [limit] the maximum number of transfers structures to retrieve (default 10, max 100)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.fromAccount] transfer from (spot, swap (linear or inverse), future, or funding), required unless transferId is provided
      * @param {string} [params.toAccount] transfer to (spot, swap(linear or inverse), future, or funding), required unless transferId is provided
      * @param {string} [params.transferId] the transfer ID, either transferId or both fromAccount and toAccount are required
      * @param {int} [params.until] the latest time in ms to fetch transfers for
      * @param {boolean} [params.paginate] whether to paginate the results (default false)
-     * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof TransferEntry ? (TransferEntry) _el : new TransferEntry(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, params));
     }
 
-    private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<TransferEntry> fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
         Object accountsByType = ((this.options) == null ? null : (this.options).get("accountsByType"));
-        String fromAccount = this.safeString(parameters, "fromAccount");
-        String toAccount = this.safeString(parameters, "toAccount");
-        String transferId = this.safeString(parameters, "transferId");
+        String fromAccount = this.safeString(params, "fromAccount");
+        String toAccount = this.safeString(params, "toAccount");
+        String transferId = this.safeString(params, "transferId");
         String fromId = this.safeString(accountsByType, fromAccount, fromAccount);
         String toId = this.safeString(accountsByType, toAccount, toAccount);
         if ((((((transferId) == null))) && (((((((fromId) == null))) || ((((toId) == null)))))))) {
@@ -4995,11 +4819,11 @@ public class Bingx extends BingxApi {
             (request).put("toAccount", toId);
         }
         Long maxLimit = 100L;
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchTransfers", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (this.fetchPaginatedCallDynamic("fetchTransfers", this::fetchTransfers, code, since, limit, paramsPaginate, maxLimit, true)).join();
+            return BaseExchange.toArray((this.fetchPaginatedCallDynamic("fetchTransfers", this::fetchTransfers, code, since, limit, paramsPaginate, maxLimit, true)).join(), TransferEntry.class, TransferEntry::new);
         }
         Map<String, Object> paramsOmitted = this.omit(paramsPaginate, new ArrayList<String>(Arrays.asList("fromAccount", "toAccount")));
         if (((since) != null)) {
@@ -5028,8 +4852,8 @@ public class Bingx extends BingxApi {
         //         ]
         //     }
         //
-        List<Object> rows = (List<Object>) (Object) (this.safeList(response, "rows", new ArrayList<Object>()));
-        return this.parseTransfers(rows, currency, since, limit, new HashMap<String, Object>());
+        List<Object> rows = this.safeList(response, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTransfers(rows, currency, since, limit, new HashMap<String, Object>()), TransferEntry.class, TransferEntry::new);
     }
 
     public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency) {
@@ -5063,32 +4887,28 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchDepositAddressesByNetwork
      * @description fetch the deposit addresses for a currency associated with this account
      * @see https://bingx-api.github.io/docs-v3/#/en/Account%20and%20Wallet/Wallet%20Deposits%20and%20Withdrawals/Main%20Account%20Deposit%20Address
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary [address structures]{@link https://docs.ccxt.com/?id=address-structure}, indexed by the network
      */
-    public CompletableFuture<Map<String, Object>> fetchDepositAddressesByNetwork(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesByNetworkCore(code, parameters));
+    public CompletableFuture<Map<String, Object>> fetchDepositAddressesByNetwork(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesByNetworkCore(code, params));
     }
 
-    private Map<String, Object> fetchDepositAddressesByNetworkCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchDepositAddressesByNetworkCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Long defaultRecvWindow = this.safeInteger(this.options, "recvWindow");
-        Long recvWindow = this.safeInteger(parameters, "recvWindow", defaultRecvWindow);
+        Long recvWindow = this.safeInteger(params, "recvWindow", defaultRecvWindow);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("coin", ((currency) == null ? null : (currency).get("id")));
         request.put("offset", 0L);
         request.put("limit", 1000L);
         request.put("recvWindow", recvWindow);
-        Map<String, Object> response = (this.walletsV1PrivateGetCapitalDepositAddress(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.walletsV1PrivateGetCapitalDepositAddress(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -5107,40 +4927,35 @@ public class Bingx extends BingxApi {
         //         }
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(this.safeDict(response, "data", (Map<String, Object>) null), "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(this.safeDict(response, "data", null), "data", new ArrayList<Object>());
         List<Object> parsed = this.parseDepositAddresses(data, (List<String>) (Object) (new ArrayList<Object>(Arrays.asList(((currency) == null ? null : (currency).get("code"))))), false, new HashMap<String, Object>());
         return this.indexBy(parsed, "network");
     }
 
     /**
-     * @method
-     * @name bingx#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://bingx-api.github.io/docs-v3/#/en/Account%20and%20Wallet/Wallet%20Deposits%20and%20Withdrawals/Main%20Account%20Deposit%20Address
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.network] The chain of currency. This only apply for multi-chain currency, and there is no need for single chain currency
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String network = this.safeString(parameters, "network");
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("network")));
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String network = this.safeString(params, "network");
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("network")));
         Map<String, Object> addressStructures = (this.fetchDepositAddressesByNetwork(code, paramsOmitted)).join();
         if (((network) != null)) {
-            return this.safeDict(addressStructures, network, (Map<String, Object>) null);
+            return new DepositAddress(this.safeDict(addressStructures, network, null));
         } else {
             Object options = ((this.options) == null ? null : (this.options).get("defaultNetworks"));
             String defaultNetworkForCurrency = this.safeString(options, code);
             if (((defaultNetworkForCurrency) != null)) {
-                return this.safeDict(addressStructures, defaultNetworkForCurrency, (Map<String, Object>) null);
+                return new DepositAddress(this.safeDict(addressStructures, defaultNetworkForCurrency, null));
             } else {
                 List<String> keys = new ArrayList<String>((addressStructures).keySet());
-                return this.safeDict(addressStructures, this.safeString(keys, 0L), (Map<String, Object>) null);
+                return new DepositAddress(this.safeDict(addressStructures, this.safeString(keys, 0L), null));
             }
         }
     }
@@ -5183,28 +4998,21 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Wallet%20deposits%20and%20withdrawals/Deposit%20records
-     * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch deposits for
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("coin", ((currency) == null ? null : (currency).get("id")));
@@ -5215,7 +5023,7 @@ public class Bingx extends BingxApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         List<Object> response = (this.spotV3PrivateGetCapitalDepositHisrec(this.extend(requestUntil, paramsUntil))).join();
@@ -5236,32 +5044,25 @@ public class Bingx extends BingxApi {
         //        },
         //    ]
         //
-        return this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name bingx#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Wallet%20deposits%20and%20withdrawals/Withdraw%20records
-     * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch withdrawals for
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("coin", ((currency) == null ? null : (currency).get("id")));
@@ -5272,7 +5073,7 @@ public class Bingx extends BingxApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         List<Object> response = (this.spotV3PrivateGetCapitalWithdrawHistory(this.extend(requestUntil, paramsUntil))).join();
@@ -5295,7 +5096,7 @@ public class Bingx extends BingxApi {
         //        },
         //    ]
         //
-        return this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -5346,7 +5147,7 @@ public class Bingx extends BingxApi {
         //
         // parse withdraw-type output first...
         //
-        Map<String, Object> data = this.safeDict(transaction, "data", (Map<String, Object>) null);
+        Map<String, Object> data = this.safeDict(transaction, "data", null);
         String dataId = (((((data) == null))) ? (null) : (this.safeString(data, "id")));
         String id = this.safeString(transaction, "id", dataId);
         String address = this.safeString(transaction, "address");
@@ -5436,22 +5237,17 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#setMarginMode
      * @description set margin mode to 'cross' or 'isolated'
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Change%20Margin%20Type
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Set%20Margin%20Type
      * @param {string} marginMode 'cross' or 'isolated'
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, params));
     }
 
-    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setMarginMode() requires a symbol argument"));
         }
@@ -5470,7 +5266,7 @@ public class Bingx extends BingxApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("marginType", marginModeValue);
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("setMarginMode", market, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("setMarginMode", market, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         if (java.util.Objects.equals(subType, "inverse")) {
@@ -5481,54 +5277,42 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#addMargin
      * @description add margin
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Modify%20Isolated%20Position%20Margin
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Adjust%20Position%20Margin
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to add
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.positionSide] "LONG" or "SHORT", required for Coin-M
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, params));
     }
 
-    private Object addMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification addMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", 1L);
-        return (this.setMargin(symbol, amount, this.extend(request, parameters))).join();
+        return new MarginModification((this.setMargin(symbol, amount, this.extend(request, params))).join());
     }
 
     /**
-     * @method
-     * @name bingx#reduceMargin
      * @description remove margin from a position
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Modify%20Isolated%20Position%20Margin
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Adjust%20Position%20Margin
-     * @param {string} symbol unified market symbol
      * @param {float} amount the amount of margin to remove
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.positionSide] "LONG" or "SHORT", required for Coin-M
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, params));
     }
 
-    private Object reduceMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification reduceMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", 2L);
-        return (this.setMargin(symbol, amount, this.extend(request, parameters))).join();
+        return new MarginModification((this.setMargin(symbol, amount, this.extend(request, params))).join());
     }
 
     /**
-     * @method
-     * @name bingx#setMargin
      * @description Either adds or reduces margin in an isolated position in order to set the margin to a specific value
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Modify%20Isolated%20Position%20Margin
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Adjust%20Position%20Margin
@@ -5536,15 +5320,14 @@ public class Bingx extends BingxApi {
      * @param {float} amount the amount to set the margin to
      * @param {object} [params] parameters specific to the exchange API endpoint
      * @param {string} [params.positionSide] "LONG" or "SHORT", required for Coin-M
-     * @returns {object} A [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> setMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> setMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setMarginCore(symbol, amount, params));
     }
 
-    private Object setMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Long type = this.safeInteger(parameters, "type");
+    private MarginModification setMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Long type = this.safeInteger(params, "type");
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " setMargin() requires a type parameter either 1 (increase margin) or 2 (decrease margin)"));
         }
@@ -5556,7 +5339,7 @@ public class Bingx extends BingxApi {
         }
         Map<String, Object> market = this.market(symbol);
         String precisionSymbol = (String) (((market) == null ? null : (market).get("symbol")));
-        String positionSide = this.safeString(parameters, "positionSide");
+        String positionSide = this.safeString(params, "positionSide");
         if ((((java.util.Objects.equals(((market) == null ? null : (market).get("inverse")), true))) && ((((positionSide) == null))))) {
             throw new ArgumentsRequired((this.id + " setMargin() requires a positionSide parameter for Coin-M markets"));
         }
@@ -5570,7 +5353,7 @@ public class Bingx extends BingxApi {
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("amount", amountString);
         request.put("type", type);
-        Map<String, Object> requestParams = this.extend(request, parameters);
+        Map<String, Object> requestParams = this.extend(request, params);
         Map<String, Object> response = (((java.util.Objects.equals(((market) == null ? null : (market).get("inverse")), true))) ? ((this.cswapV1PrivatePostTradePositionMargin(requestParams)).join()) : ((this.swapV2PrivatePostTradePositionMargin(requestParams)).join()));
         //
         //    {
@@ -5587,11 +5370,11 @@ public class Bingx extends BingxApi {
             Map<String, Object> inverseResult = this.parseMarginModification(this.extend(_m0, this.safeDict(response, "data", new HashMap<String, Object>())), market);
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("info", response);
-            return this.extend(inverseResult, _m1);
+            return new MarginModification(this.extend(inverseResult, _m1));
         }
         Map<String, Object> result = this.parseMarginModification(response, market);
         (result).put("info", response);
-        return result;
+        return new MarginModification(result);
     }
 
     public Map<String, Object> parseMarginModification(Map<String, Object> data, Map<String, Object> market) {
@@ -5620,21 +5403,16 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchLeverage
      * @description fetch the set leverage for a market
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20Leverage%20and%20Available%20Positions
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20Leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, parameters)).thenApply(Leverage::new);
+    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, params));
     }
 
-    private Object fetchLeverageCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverage fetchLeverageCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -5642,7 +5420,7 @@ public class Bingx extends BingxApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("inverse")))) {
-            Map<String, Object> response = (this.cswapV1PrivateGetTradeLeverage(this.extend(request, parameters))).join();
+            Map<String, Object> response = (this.cswapV1PrivateGetTradeLeverage(this.extend(request, params))).join();
             //
             //     {
             //         "code": 0,
@@ -5659,9 +5437,9 @@ public class Bingx extends BingxApi {
             //         }
             //     }
             //
-            return this.parseLeverage(this.safeDict(response, "data", new HashMap<String, Object>()), market);
+            return new Leverage(this.parseLeverage(this.safeDict(response, "data", new HashMap<String, Object>()), market));
         } else {
-            Map<String, Object> response2 = (this.swapV2PrivateGetTradeLeverage(this.extend(request, parameters))).join();
+            Map<String, Object> response2 = (this.swapV2PrivateGetTradeLeverage(this.extend(request, params))).join();
             //
             //     {
             //         "code": 0,
@@ -5680,7 +5458,7 @@ public class Bingx extends BingxApi {
             //         }
             //     }
             //
-            return this.parseLeverage(this.safeDict(response2, "data", new HashMap<String, Object>()), market);
+            return new Leverage(this.parseLeverage(this.safeDict(response2, "data", new HashMap<String, Object>()), market));
         }
     }
 
@@ -5724,29 +5502,24 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#setLeverage
      * @description set the level of leverage for a market
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Set%20Leverage
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Modify%20Leverage
      * @param {float} leverage the rate of leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.side] hedged: ['long' or 'short']. one way: ['both']
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
         }
-        String side = this.safeStringUpper(parameters, "side");
+        String side = this.safeStringUpper(params, "side");
         this.checkRequiredArgument("setLeverage", side, "side", new ArrayList<String>(Arrays.asList("LONG", "SHORT", "BOTH")));
-        Map<String, Object> paramsOmitted = this.omit(parameters, "side");
+        Map<String, Object> paramsOmitted = this.omit(params, "side");
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -5763,27 +5536,20 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Query%20transaction%20details
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20historical%20transaction%20orders
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20Order%20Trade%20Detail
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms for the ending date filter, default is undefined
      * @param {string} [params.tradingUnit] COIN (default, base currency amount) or CONT (number of contract sheets)
      * @param {string} params.orderId the order id required for inverse swap
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument"));
         }
@@ -5792,7 +5558,7 @@ public class Bingx extends BingxApi {
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchMyTrades", market, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchMyTrades", market, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         if (java.util.Objects.equals(subType, "inverse")) {
@@ -5805,7 +5571,7 @@ public class Bingx extends BingxApi {
                 (request).put("pageSize", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
             }
             Map<String, Object> response = (this.cswapV1PrivateGetTradeAllFillOrders(this.extend(request, paramsSubType))).join();
-            List<Object> fills = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+            List<Object> fills = this.safeList(response, "data", new ArrayList<Object>());
             //
             //     {
             //         "code": 0,
@@ -5832,7 +5598,7 @@ public class Bingx extends BingxApi {
             //         ]
             //     }
             //
-            return this.parseTrades(fills, market, since, limit, paramsTrades);
+            return BaseExchange.toArray(this.parseTrades(fills, market, since, limit, paramsTrades), Trade.class, Trade::new);
         } else {
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
             Long now = this.milliseconds();
@@ -5862,7 +5628,7 @@ public class Bingx extends BingxApi {
                 }
                 Map<String, Object> response2 = (this.spotV1PrivateGetTradeMyTrades(this.extend(request, paramsUntil))).join();
                 Map<String, Object> data = this.safeDict(response2, "data", new HashMap<String, Object>());
-                List<Object> fills2 = (List<Object>) (Object) (this.safeList(data, "fills", new ArrayList<Object>()));
+                List<Object> fills2 = this.safeList(data, "fills", new ArrayList<Object>());
                 //
                 //     {
                 //         "code": 0,
@@ -5887,14 +5653,14 @@ public class Bingx extends BingxApi {
                 //         }
                 //     }
                 //
-                return this.parseTrades(fills2, market, since, limit, paramsUntil);
+                return BaseExchange.toArray(this.parseTrades(fills2, market, since, limit, paramsUntil), Trade.class, Trade::new);
             } else {
                 String tradingUnit = this.safeStringUpper(paramsUntil, "tradingUnit", "COIN");
                 Map<String, Object> paramsTrades2 = this.omit(paramsUntil, "tradingUnit");
                 (request).put("tradingUnit", tradingUnit);
                 Map<String, Object> response3 = (this.swapV2PrivateGetTradeAllFillOrders(this.extend(request, paramsTrades2))).join();
                 Map<String, Object> data2 = this.safeDict(response3, "data", new HashMap<String, Object>());
-                List<Object> fills3 = (List<Object>) (Object) (this.safeList(data2, "fill_orders", new ArrayList<Object>()));
+                List<Object> fills3 = this.safeList(data2, "fill_orders", new ArrayList<Object>());
                 //
                 //    {
                 //       "code": "0",
@@ -5915,7 +5681,7 @@ public class Bingx extends BingxApi {
                 //      }
                 //    }
                 //
-                return this.parseTrades(fills3, market, since, limit, paramsTrades2);
+                return BaseExchange.toArray(this.parseTrades(fills3, market, since, limit, paramsTrades2), Trade.class, Trade::new);
             }
         }
     }
@@ -5942,7 +5708,7 @@ public class Bingx extends BingxApi {
         if (!java.util.Objects.equals(networksLength, 0L)) {
             for (int i = 0; i < java.util.Objects.requireNonNullElse(networksLength, 0L).intValue(); i++) {
                 String networkCode = this.safeString(networkCodes, i, "");
-                Map<String, Object> network = this.safeDict(networks, networkCode, (Map<String, Object>) null);
+                Map<String, Object> network = this.safeDict(networks, networkCode, null);
                 Map<String, Object> _m2 = new HashMap<String, Object>();
                 Map<String, Object> _m3 = new HashMap<String, Object>();
                 _m3.put("fee", null);
@@ -5966,56 +5732,47 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchDepositWithdrawFees
      * @description fetch deposit and withdraw fees
      * @see https://bingx-api.github.io/docs-v3/#/en/Account%20and%20Wallet/Wallet%20Deposits%20and%20Withdrawals/Query%20currency%20deposit%20and%20withdrawal%20data
      * @param {string[]|undefined} codes list of unified currency codes
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, parameters)).thenApply(DepositWithdrawFees::new);
+    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, params));
     }
 
-    private Object fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositWithdrawFees fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.fetchCurrencies(parameters)).join();
+        Map<String, Object> response = (this.fetchCurrencies(params)).join();
         Map<String, Object> depositWithdrawFees = new HashMap<String, Object>();
         List<String> responseCodes = new ArrayList<String>((response).keySet());
         for (int i = 0; i < (int) ((long) (responseCodes).size()); i++) {
             String code = ((responseCodes) == null || (i) < 0 || (i) >= (responseCodes).size() ? null : (responseCodes).get(i));
             if ((((((codes) == null))) || ((this.inArray(code, codes))))) {
-                Map<String, Object> entry = this.safeDict(response, code, (Map<String, Object>) null);
-                (depositWithdrawFees).put(code, this.parseDepositWithdrawFee(entry, (Map<String, Object>) null));
+                Map<String, Object> entry = this.safeDict(response, code, null);
+                (depositWithdrawFees).put(code, this.parseDepositWithdrawFee(entry, null));
             }
         }
-        return depositWithdrawFees;
+        return new DepositWithdrawFees(depositWithdrawFees);
     }
 
     /**
-     * @method
-     * @name bingx#withdraw
      * @description make a withdrawal
      * @see https://bingx-api.github.io/docs-v3/#/en/Account%20and%20Wallet/Wallet%20Deposits%20and%20Withdrawals/Withdraw
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @param {int} [params.walletType] 1 fund (funding) account, 2 standard account, 3 perpetual account, 15 spot account
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         this.checkAddress(address, code, tagWithdrawTag);
@@ -6048,7 +5805,7 @@ public class Bingx extends BingxApi {
         }
         Map<String, Object> paramsOmitted = this.omit(paramsWalletType, new ArrayList<String>(Arrays.asList("walletType", "network")));
         Map<String, Object> response = (this.walletsV1PrivatePostCapitalWithdrawApply(this.extend(request, paramsOmitted))).join();
-        Map<String, Object> data = this.safeDict(response, "data", (Map<String, Object>) null);
+        Map<String, Object> data = this.safeDict(response, "data", null);
         //    {
         //        "code":0,
         //        "timestamp":1689258953651,
@@ -6056,17 +5813,17 @@ public class Bingx extends BingxApi {
         //           "id":"1197073063359000577"
         //        }
         //    }
-        return this.parseTransaction(data, (Map<String, Object>) null);
+        return new Transaction(this.parseTransaction(data, null));
     }
 
-    public Map<String, Object> parseParams(Map<String, Object> parameters) {
-        Map<String, Object> copied = this.extend(new HashMap<String, Object>(), parameters);
-        Map<String, Object> sortedParams = this.keysort(parameters);
+    public Map<String, Object> parseParams(Map<String, Object> params) {
+        Map<String, Object> copied = this.extend(new HashMap<String, Object>(), params);
+        Map<String, Object> sortedParams = this.keysort(params);
         List<String> rawKeys = new ArrayList<String>((sortedParams).keySet());
         Long rawKeysLength = Long.valueOf((long) (rawKeys).size());
         for (int i = 0; i < java.util.Objects.requireNonNullElse(rawKeysLength, 0L).intValue(); i++) {
             String key = ((rawKeys) == null || (i) < 0 || (i) >= (rawKeys).size() ? null : (rawKeys).get(i));
-            List<Object> value = (List<Object>) (Object) (this.safeList(sortedParams, key, (List<Object>) null));
+            List<Object> value = this.safeList(sortedParams, key, null);
             if (((value) != null)) {
                 String arrStr = "[";
                 for (int j = 0; j < (int) ((long) (value).size()); j++) {
@@ -6084,8 +5841,6 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchMyLiquidations
      * @description retrieves the users liquidated positions
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/User's%20Force%20Orders
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20force%20orders
@@ -6094,23 +5849,22 @@ public class Bingx extends BingxApi {
      * @param {int} [limit] the maximum number of liquidation structures to retrieve (max 100)
      * @param {object} [params] exchange specific parameters for the bingx api endpoint
      * @param {int} [params.until] timestamp in ms of the latest liquidation
-     * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
-    public CompletableFuture<List<Liquidation>> fetchMyLiquidations(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Liquidation ? (Liquidation) _el : new Liquidation(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Liquidation>> fetchMyLiquidations(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyLiquidationsCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Liquidation> fetchMyLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("autoCloseType", "LIQUIDATION");
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (requestUntil).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -6153,8 +5907,8 @@ public class Bingx extends BingxApi {
             //         ]
             //     }
             //
-            List<Object> liquidations = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-            return this.parseLiquidations(liquidations, market, since, limit);
+            List<Object> liquidations = this.safeList(response, "data", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseLiquidations(liquidations, market, since, limit), Liquidation.class, Liquidation::new);
         } else {
             Map<String, Object> response2 = (this.swapV2PrivateGetTradeForceOrders(this.extend(requestUntil, paramsSubType))).join();
             //
@@ -6187,8 +5941,8 @@ public class Bingx extends BingxApi {
             //     }
             //
             Map<String, Object> data = this.safeDict(response2, "data", new HashMap<String, Object>());
-            List<Object> liquidations2 = (List<Object>) (Object) (this.safeList(data, "orders", new ArrayList<Object>()));
-            return this.parseLiquidations(liquidations2, market, since, limit);
+            List<Object> liquidations2 = this.safeList(data, "orders", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseLiquidations(liquidations2, market, since, limit), Liquidation.class, Liquidation::new);
         }
     }
 
@@ -6235,35 +5989,31 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#closePosition
      * @description closes open positions for a market
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Close%20All%20Positions
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Close%20position%20by%20position%20ID
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Close%20all%20positions%20in%20bulk
      * @param {string} symbol Unified CCXT market symbol
      * @param {string} [side] not used by bingx
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string|undefined} [params.positionId] the id of the position you would like to close, only supported for linear swap
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> closePosition(String symbol, String side, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.closePositionCore(symbol, side, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> closePosition(String symbol, String side, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.closePositionCore(symbol, side, params));
     }
 
-    private Object closePositionCore(String symbol, String side, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order closePositionCore(String symbol, String side, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        String positionId = this.safeString(parameters, "positionId");
+        String positionId = this.safeString(params, "positionId");
         Map<String, Object> request = new HashMap<String, Object>();
         if (((positionId) != null)) {
             if ((((!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))))) || ((Boolean.TRUE.equals(((market) == null ? null : (market).get("inverse"))))))) {
                 throw new NotSupported((this.id + " closePosition() with a positionId is only supported for linear swap markets"));
             }
-            Map<String, Object> response = (this.swapV1PrivatePostTradeClosePosition(this.extend(request, parameters))).join();
+            Map<String, Object> response = (this.swapV1PrivatePostTradeClosePosition(this.extend(request, params))).join();
             //
             //    {
             //        "code": 0,
@@ -6280,11 +6030,11 @@ public class Bingx extends BingxApi {
             //        }
             //    }
             //
-            return this.parseOrder(this.safeDict(response, "data", new HashMap<String, Object>()), market);
+            return new Order(this.parseOrder(this.safeDict(response, "data", new HashMap<String, Object>()), market));
         } else {
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
             if (Boolean.TRUE.equals(((market) == null ? null : (market).get("inverse")))) {
-                Map<String, Object> response2 = (this.cswapV1PrivatePostTradeCloseAllPositions(this.extend(request, parameters))).join();
+                Map<String, Object> response2 = (this.cswapV1PrivatePostTradeCloseAllPositions(this.extend(request, params))).join();
                 //
                 //     {
                 //         "code": 0,
@@ -6296,9 +6046,9 @@ public class Bingx extends BingxApi {
                 //         }
                 //     }
                 //
-                return this.parseOrder(this.safeDict(response2, "data", new HashMap<String, Object>()), market);
+                return new Order(this.parseOrder(this.safeDict(response2, "data", new HashMap<String, Object>()), market));
             } else {
-                Map<String, Object> response3 = (this.swapV2PrivatePostTradeCloseAllPositions(this.extend(request, parameters))).join();
+                Map<String, Object> response3 = (this.swapV2PrivatePostTradeCloseAllPositions(this.extend(request, params))).join();
                 //
                 //    {
                 //        "code": 0,
@@ -6311,36 +6061,33 @@ public class Bingx extends BingxApi {
                 //        }
                 //    }
                 //
-                return this.parseOrder(this.safeDict(response3, "data", new HashMap<String, Object>()), market);
+                return new Order(this.parseOrder(this.safeDict(response3, "data", new HashMap<String, Object>()), market));
             }
         }
     }
 
     /**
-     * @method
-     * @name bingx#closeAllPositions
      * @description closes open positions for a market
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Close%20All%20Positions
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Close%20all%20positions%20in%20bulk
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.recvWindow] request valid time window value
      * @returns {object[]} [a list of position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> closeAllPositions(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.closeAllPositionsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> closeAllPositions(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.closeAllPositionsCore(params));
     }
 
-    private Object closeAllPositionsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> closeAllPositionsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Long defaultRecvWindow = this.safeInteger(this.options, "recvWindow");
-        Long recvWindow = this.safeInteger(parameters, "recvWindow", defaultRecvWindow);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("closeAllPositions", (Map<String, Object>) null, parameters, null);
+        Long recvWindow = this.safeInteger(params, "recvWindow", defaultRecvWindow);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("closeAllPositions", null, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
-        Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("closeAllPositions", (Map<String, Object>) null, paramsMarketType, null);
+        Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("closeAllPositions", null, paramsMarketType, null);
         String subType = (String) (_arr1.first());
         Map<String, Object> paramsSubType = _arr1.second();
         if (java.util.Objects.equals(marketType, "margin")) {
@@ -6361,7 +6108,7 @@ public class Bingx extends BingxApi {
             //         }
             //     }
             //
-            return this.parseClosedPositions(response);
+            return BaseExchange.toArray(this.parseClosedPositions(response), Position.class, Position::new);
         } else {
             Map<String, Object> response2 = (this.swapV2PrivatePostTradeCloseAllPositions(this.extend(request, paramsSubType))).join();
             //
@@ -6377,44 +6124,41 @@ public class Bingx extends BingxApi {
             //        }
             //    }
             //
-            return this.parseClosedPositions(response2);
+            return BaseExchange.toArray(this.parseClosedPositions(response2), Position.class, Position::new);
         }
     }
 
     public List<Object> parseClosedPositions(Map<String, Object> response) {
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> success = (List<Object>) (Object) (this.safeList(data, "success", new ArrayList<Object>()));
+        List<Object> success = this.safeList(data, "success", new ArrayList<Object>());
         List<Object> positions = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (success).size()); i++) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("positionId", ((success) == null || (i) < 0 || (i) >= (success).size() ? null : (success).get(i)));
-            Map<String, Object> position = this.parsePosition(_m0, (Map<String, Object>) null);
+            Map<String, Object> position = this.parsePosition(_m0, null);
             (positions).add(position);
         }
         return positions;
     }
 
     /**
-     * @method
-     * @name bingx#fetchPositionMode
      * @description fetchs the position mode, hedged or one way, hedged for binance is set identically for all linear markets or all inverse markets
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20position%20mode
      * @param {string} symbol unified market symbol, inverse (Coin-M) markets are not supported
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an object detailing whether the market is in hedged or one-way mode
      */
-    public CompletableFuture<PositionModeInfo> fetchPositionMode(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionModeCore(symbol, parameters)).thenApply(PositionModeInfo::new);
+    public CompletableFuture<PositionModeInfo> fetchPositionMode(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionModeCore(symbol, params));
     }
 
-    private Object fetchPositionModeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> market = (Map<String, Object>) null;
+    private PositionModeInfo fetchPositionModeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
             market = this.market(symbol);
         }
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchPositionMode", market, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchPositionMode", market, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         if ((((java.util.Objects.equals(subType, "inverse"))) || (((((((market) != null))) && ((Boolean.TRUE.equals(((market) == null ? null : (market).get("inverse")))))))))) {
@@ -6436,31 +6180,27 @@ public class Bingx extends BingxApi {
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("info", response);
         _m1.put("hedged", (java.util.Objects.equals(dualSidePosition, "true")));
-        return _m1;
+        return new PositionModeInfo(_m1);
     }
 
     /**
-     * @method
-     * @name bingx#setPositionMode
      * @description set hedged to true or false for a market
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Set%20Position%20Mode
      * @param {bool} hedged set to true to use dualSidePosition
      * @param {string} symbol unified market symbol, inverse (Coin-M) markets are not supported
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, params));
     }
 
-    private Map<String, Object> setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> market = (Map<String, Object>) null;
+    private Map<String, Object> setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
             market = this.market(symbol);
         }
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("setPositionMode", market, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("setPositionMode", market, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         if ((((java.util.Objects.equals(subType, "inverse"))) || (((((((market) != null))) && ((Boolean.TRUE.equals(((market) == null ? null : (market).get("inverse")))))))))) {
@@ -6486,24 +6226,19 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#editOrder
      * @description cancels an order and places a new order
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Cancel%20an%20Existing%20Order%20and%20Send%20a%20New%20Order  // spot
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Cancel%20an%20Existing%20Order%20and%20Send%20a%20New%20Orde  // swap
-     * @param {string} id order id
      * @param {string} symbol unified symbol of the market to create an order in, inverse (Coin-M) markets are not supported
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of the currency you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.triggerPrice] Trigger price used for TAKE_STOP_LIMIT, TAKE_STOP_MARKET, TRIGGER_LIMIT, TRIGGER_MARKET order types.
      * @param {object} [params.takeProfit] *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered
      * @param {float} [params.takeProfit.triggerPrice] take profit trigger price
      * @param {object} [params.stopLoss] *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered
      * @param {float} [params.stopLoss.triggerPrice] stop loss trigger price
-     *
      * EXCHANGE SPECIFIC PARAMETERS
      * @param {string} [params.cancelClientOrderID] the user-defined id of the order to be canceled, 1-40 characters, different orders cannot use the same clientOrderID, only supports a query range of 2 hours
      * @param {string} [params.cancelClientOrderId] the client order id of the order to cancel
@@ -6515,14 +6250,13 @@ public class Bingx extends BingxApi {
      * @param {string} [params.reduceOnly] *contract only* true or false, default=false for single position mode. this parameter is not accepted for both long and short positions mode
      * @param {float} [params.priceRate] *contract only* for type TRAILING_STOP_Market or TRAILING_TP_SL, Max = 1
      * @param {string} [params.workingType] *contract only* StopPrice trigger price types, MARK_PRICE (default) or CONTRACT_PRICE
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -6530,8 +6264,8 @@ public class Bingx extends BingxApi {
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("inverse")))) {
             throw new NotSupported((this.id + " editOrder() is not supported for inverse swap markets"));
         }
-        String cancelClientOrderId = this.safeString2(parameters, "cancelClientOrderId", "cancelClientOrderID");
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("cancelClientOrderId", "cancelClientOrderID")));
+        String cancelClientOrderId = this.safeString2(params, "cancelClientOrderId", "cancelClientOrderID");
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("cancelClientOrderId", "cancelClientOrderID")));
         Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, paramsOmitted);
         if (((cancelClientOrderId) != null)) {
             String cancelClientOrderIdRequest = "cancelClientOrderId";
@@ -6599,7 +6333,7 @@ public class Bingx extends BingxApi {
             //        }
             //    }
             //
-            return this.parseOrder(this.safeDict(response, "data", new HashMap<String, Object>()), market);
+            return new Order(this.parseOrder(this.safeDict(response, "data", new HashMap<String, Object>()), market));
         } else {
             Map<String, Object> response2 = (this.spotV1PrivatePostTradeOrderCancelReplace(request)).join();
             //
@@ -6639,33 +6373,29 @@ public class Bingx extends BingxApi {
             //        }
             //    }
             //
-            return this.parseOrder(this.safeDict(response2, "data", new HashMap<String, Object>()), market);
+            return new Order(this.parseOrder(this.safeDict(response2, "data", new HashMap<String, Object>()), market));
         }
     }
 
     /**
-     * @method
-     * @name bingx#fetchMarginMode
      * @description fetches the margin mode of the trading pair
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20Margin%20Type
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20Margin%20Type
      * @param {string} symbol unified symbol of the market to fetch the margin mode for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin mode structure]{@link https://docs.ccxt.com/?id=margin-mode-structure}
      */
-    public CompletableFuture<MarginMode> fetchMarginMode(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarginModeCore(symbol, parameters)).thenApply(MarginMode::new);
+    public CompletableFuture<MarginMode> fetchMarginMode(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarginModeCore(symbol, params));
     }
 
-    private Object fetchMarginModeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginMode fetchMarginModeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchMarginMode", market, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchMarginMode", market, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         if (java.util.Objects.equals(subType, "inverse")) {
@@ -6681,7 +6411,7 @@ public class Bingx extends BingxApi {
             //         }
             //     }
             //
-            return this.parseMarginMode(this.safeDict(response, "data", new HashMap<String, Object>()), market);
+            return new MarginMode(this.parseMarginMode(this.safeDict(response, "data", new HashMap<String, Object>()), market));
         } else {
             Map<String, Object> response2 = (this.swapV2PrivateGetTradeMarginType(this.extend(request, paramsSubType))).join();
             //
@@ -6693,7 +6423,7 @@ public class Bingx extends BingxApi {
             //         }
             //     }
             //
-            return this.parseMarginMode(this.safeDict(response2, "data", new HashMap<String, Object>()), market);
+            return new MarginMode(this.parseMarginMode(this.safeDict(response2, "data", new HashMap<String, Object>()), market));
         }
     }
 
@@ -6711,22 +6441,17 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchTradingFee
      * @description fetch the trading fees for a market
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Query%20Trading%20Commission%20Rate
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Account%20Endpoints/Query%20Trading%20Commission%20Rate
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20Trade%20Commission%20Rate
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, parameters)).thenApply(TradingFeeInterface::new);
+    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, params));
     }
 
-    private Object fetchTradingFeeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFeeInterface fetchTradingFeeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -6734,7 +6459,7 @@ public class Bingx extends BingxApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
-            Map<String, Object> response = (this.spotV1PrivateGetUserCommissionRate(this.extend(request, parameters))).join();
+            Map<String, Object> response = (this.spotV1PrivateGetUserCommissionRate(this.extend(request, params))).join();
             //
             //     {
             //         "code": 0,
@@ -6747,9 +6472,9 @@ public class Bingx extends BingxApi {
             //     }
             //
             Map<String, Object> commission = this.safeDict(response, "data", new HashMap<String, Object>());
-            return this.parseTradingFee(this.extend(new HashMap<String, Object>(), commission), market);
+            return new TradingFeeInterface(this.parseTradingFee(this.extend(new HashMap<String, Object>(), commission), market));
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("inverse")))) {
-            Map<String, Object> response2 = (this.cswapV1PrivateGetUserCommissionRate(parameters)).join();
+            Map<String, Object> response2 = (this.cswapV1PrivateGetUserCommissionRate(params)).join();
             //
             //     {
             //         "code": 0,
@@ -6762,9 +6487,9 @@ public class Bingx extends BingxApi {
             //     }
             //
             Map<String, Object> commission2 = this.safeDict(response2, "data", new HashMap<String, Object>());
-            return this.parseTradingFee(this.extend(new HashMap<String, Object>(), commission2), market);
+            return new TradingFeeInterface(this.parseTradingFee(this.extend(new HashMap<String, Object>(), commission2), market));
         } else {
-            Map<String, Object> response3 = (this.swapV2PrivateGetUserCommissionRate(parameters)).join();
+            Map<String, Object> response3 = (this.swapV2PrivateGetUserCommissionRate(params)).join();
             //
             //     {
             //         "code": 0,
@@ -6779,7 +6504,7 @@ public class Bingx extends BingxApi {
             //
             Map<String, Object> data = this.safeDict(response3, "data", new HashMap<String, Object>());
             Map<String, Object> commission3 = this.safeDict(data, "commission", new HashMap<String, Object>());
-            return this.parseTradingFee(this.extend(new HashMap<String, Object>(), commission3), market);
+            return new TradingFeeInterface(this.parseTradingFee(this.extend(new HashMap<String, Object>(), commission3), market));
         }
     }
 
@@ -6801,14 +6526,14 @@ public class Bingx extends BingxApi {
         return _m0;
     }
 
-    public String customEncode(Map<String, Object> parameters) {
-        Map<String, Object> sortedParams = this.keysort(parameters);
+    public String customEncode(Map<String, Object> params) {
+        Map<String, Object> sortedParams = this.keysort(params);
         List<String> rawKeys = new ArrayList<String>((sortedParams).keySet());
         Long rawKeysLength = Long.valueOf((long) (rawKeys).size());
         String result = "";
         for (int i = 0; i < java.util.Objects.requireNonNullElse(rawKeysLength, 0L).intValue(); i++) {
             String key = ((rawKeys) == null || (i) < 0 || (i) >= (rawKeys).size() ? null : (rawKeys).get(i));
-            List<Object> value = (List<Object>) (Object) (this.safeList(sortedParams, key, (List<Object>) null));
+            List<Object> value = this.safeList(sortedParams, key, null);
             String pair = this.safeString(sortedParams, key, "");
             Boolean flag = this.safeBool(sortedParams, key, null);
             if (((flag) != null)) {
@@ -6840,20 +6565,16 @@ public class Bingx extends BingxApi {
     }
 
     /**
-     * @method
-     * @name bingx#fetchMarketLeverageTiers
      * @description retrieve information on the maximum leverage, for different trade sizes for a single market
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Position%20and%20Maintenance%20Margin%20Ratio
      * @param {string} symbol unified market symbol, inverse (Coin-M) markets are not supported
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [leverage tiers structure]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}
      */
-    public CompletableFuture<List<LeverageTier>> fetchMarketLeverageTiers(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketLeverageTiersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LeverageTier ? (LeverageTier) _el : new LeverageTier(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<LeverageTier>> fetchMarketLeverageTiers(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketLeverageTiersCore(symbol, params));
     }
 
-    private Object fetchMarketLeverageTiersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LeverageTier> fetchMarketLeverageTiersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -6866,7 +6587,7 @@ public class Bingx extends BingxApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.swapV1PrivateGetMaintMarginRatio(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.swapV1PrivateGetMaintMarginRatio(this.extend(request, params))).join();
         //
         //     {
         //         "code": 0,
@@ -6884,8 +6605,8 @@ public class Bingx extends BingxApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseMarketLeverageTiers(data, market);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseMarketLeverageTiers(data, market), LeverageTier.class, LeverageTier::new);
     }
 
     public List<Object> parseMarketLeverageTiers(Object info, Map<String, Object> market) {
@@ -6903,7 +6624,7 @@ public class Bingx extends BingxApi {
         //
         List<Object> tiers = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) ((List<?>) (info)).size()); i++) {
-            Map<String, Object> tier = this.safeDict(info, i, (Map<String, Object>) null);
+            Map<String, Object> tier = this.safeDict(info, i, null);
             String tierString = this.safeString(tier, "tier");
             List<String> tierParts = new ArrayList<String>(Arrays.asList((tierString).split(java.util.regex.Pattern.quote(" "), -1)));
             String marketId = this.safeString(tier, "symbol");
@@ -6922,10 +6643,10 @@ public class Bingx extends BingxApi {
         return tiers;
     }
 
-    public Map<String, Object> sign(String path, List<String> section, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> section, String method, Object params) {
         if (section == null) { section = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String type = ((section) == null || (0) < 0 || (0) >= (section).size() ? null : (section).get(0));
         String version = ((section) == null || (1) < 0 || (1) >= (section).size() ? null : (section).get(1));
         String access = ((section) == null || (2) < 0 || (2) >= (section).size() ? null : (section).get(2));
@@ -6935,7 +6656,7 @@ public class Bingx extends BingxApi {
         if ((((Boolean.TRUE.equals(isSandbox))) && (((url) == null)))) {
             throw new NotSupported((((this.id + " does not have a testnet/sandbox URL for ") + type) + " endpoints"));
         }
-        String pathValue = this.implodeParams(path, parameters);
+        String pathValue = this.implodeParams(path, params);
         Boolean versionIsTransfer = (java.util.Objects.equals(version, "transfer"));
         Boolean versionIsAsset = (java.util.Objects.equals(version, "asset"));
         if (((Boolean.TRUE.equals(versionIsTransfer)) || (Boolean.TRUE.equals(versionIsAsset)))) {
@@ -6956,11 +6677,11 @@ public class Bingx extends BingxApi {
             }
         }
         url = (url + ((("/" + version) + "/") + pathValue));
-        Map<String, Object> requestHeaders = (Map<String, Object>) null;
+        Map<String, Object> requestHeaders = null;
         String requestBody = null;
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("timestamp", this.nonce());
-        Map<String, Object> paramsSorted = this.keysort(this.extend(this.omit(parameters, this.extractParams(pathValue)), _m0));
+        Map<String, Object> paramsSorted = this.keysort(this.extend(this.omit(params, this.extractParams(pathValue)), _m0));
         if (java.util.Objects.equals(access, "public")) {
             if ((((long) (new ArrayList<String>((paramsSorted).keySet())).size()) > (0L))) {
                 url = (url + ("?" + this.urlencode(paramsSorted)));
@@ -6968,7 +6689,7 @@ public class Bingx extends BingxApi {
         } else if (java.util.Objects.equals(access, "private")) {
             this.checkRequiredCredentials(true);
             Boolean isJsonContentType = (((((((java.util.Objects.equals(type, "subAccount"))) || ((java.util.Objects.equals(type, "account/transfer")))))) && ((java.util.Objects.equals(method, "POST")))));
-            Map<String, Object> parsedParams = (Map<String, Object>) null;
+            Map<String, Object> parsedParams = null;
             String encodeRequest = null;
             if (Boolean.TRUE.equals(isJsonContentType)) {
                 encodeRequest = this.customEncode(paramsSorted);

@@ -842,7 +842,10 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
     }
 
     case 'returnStmt': {
-        const retType = ctx.currentMethod?.coreReturnType ?? 'Object';
+        let project = ctx.currentMethod?.projectResult;
+        if (!ctx.inAsyncCore || ctx.baseReturn || ctx.inLambda) project = undefined;
+        let retType = ctx.currentMethod?.coreReturnType ?? 'Object';
+        if (project || (ctx.inLambda && ctx.currentMethod?.projectResult)) retType = 'Object';
         if (retType === 'void') {
             if (s.value && s.value.kind !== 'nullLit') {
                 ctx.pushPreludeFrame();
@@ -852,11 +855,12 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
             }
             out.push(`${ind}return;`);
         } else if (!s.value) {
-            out.push(`${ind}return null;`);
+            out.push(`${ind}return ${project?.('null') ?? 'null'};`);
         } else {
             ctx.pushPreludeFrame();
             let val: string;
             const valType = exprJavaType(ctx, s.value);
+            let resultType = valType;
             const watched = s.value.kind === 'awaitExpr' ? s.value.expr : s.value;
             if (ctx.inAsyncCore && ctx.baseReturn) {
                 val = ctx.baseReturn(s.value);
@@ -869,10 +873,10 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
                 } else if (retType !== 'Object' && !ALL_TYPED_MAP_CLASSES.has(retType)) {
                     val = printWatchJoin(ctx, watched, retType, printBody);
                 } else {
-                    // The wrapper creates DTOs after the core returns. The WS payload
-                    // here is the raw collection, not an already-converted DTO.
-                    const type = s.value.kind === 'awaitExpr' && valType !== 'Object' ? valType : returnKind(ctx) ?? 'Object';
-                    val = printWatchJoin(ctx, watched, type, printBody);
+                    // Watch returns the raw payload; project DTOs only after joining it.
+                    resultType = returnKind(ctx) ?? 'Object';
+                    if (s.value.kind === 'awaitExpr' && valType !== 'Object') resultType = valType;
+                    val = printWatchJoin(ctx, watched, resultType, printBody);
                 }
             } else if (ctx.inAsyncCore && (valType.startsWith('CompletableFuture<') || valType === 'io.github.ccxt.ws.Future' || s.value.type.kind === 'promise')) {
                 const raw = printExpr(ctx, s.value, printBody);
@@ -895,6 +899,7 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
                     joined = `((${ref}) instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) (${ref})).getFuture().join() : ((CompletableFuture<?>) (${ref})).join())`;
                     joinedType = 'Object';
                 }
+                resultType = joinedType;
                 if (retType === 'Object' || joinedType === retType) {
                     val = joined;
                 } else if (retType === 'Long' || retType === 'Double') {
@@ -908,6 +913,11 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
                 val = coerceExpr(ctx, s.value, retType, printBody);
             }
             flushPrelude(ctx.popPreludeFrame(), ind, out);
+            if (project) {
+                val = project(val);
+            } else if (ctx.inAsyncCore && !ctx.baseReturn && !ctx.inLambda && retType === 'Object') {
+                ctx.inferredCoreType = mergeCoreTypes(ctx.inferredCoreType, resultType);
+            }
             out.push(`${ind}return ${val};`);
         }
         return out;
@@ -1147,6 +1157,18 @@ function defaultZeroForType(jType: string): string {
     if (jType === 'double') return '0.0';
     if (jType === 'boolean') return 'false';
     return 'null';
+}
+
+// Infer from joined Java values in their lexical scopes, not the erased public future.
+function mergeCoreTypes(previous: string | undefined, type: string): string | undefined {
+    if (type === 'null') return previous;
+    if (type === 'void') return 'Object';
+    const next = boxedJavaType(type);
+    if (!previous || previous === next) return next;
+    if (previous.startsWith('List<') && next.startsWith('List<')) return 'List<?>';
+    if (MAP_SUBTYPE_CLASSES.has(previous) && MAP_SUBTYPE_CLASSES.has(next)) return 'Map<String, Object>';
+    if (isNumericJavaType(previous) && isNumericJavaType(next)) return 'Number';
+    return 'Object';
 }
 
 function coerceRawToType(ctx: JavaPrintContext, rawExpr: string, rawType: string, jType: string): string {

@@ -75,7 +75,7 @@ class extended extends \ccxt\async\extended {
         $messageHash = 'orderbook:' . $symbolValue;
         $query = $this->urlencode($params);
         $url = ($this->urls['api']['ws']) . '/orderbooks/' . $this->safe_string($market, 'id', '');
-        if (strlen($query) > 0) {
+        if (mb_strlen($query) > 0) {
             $url .= '?' . $query;
         }
         $orderbook = Async\await($this->watch($url, $messageHash, null, $messageHash, array(
@@ -588,7 +588,7 @@ class extended extends \ccxt\async\extended {
         $messageHash = 'fundingRate:' . $symbolValue;
         $query = $this->urlencode($params);
         $url = ($this->urls['api']['ws']) . '/funding/' . $this->safe_string($market, 'id', '');
-        if (strlen($query) > 0) {
+        if (mb_strlen($query) > 0) {
             $url .= '?' . $query;
         }
         return Async\await($this->watch($url, $messageHash, null, $messageHash, array(
@@ -666,7 +666,7 @@ class extended extends \ccxt\async\extended {
         $messageHash = 'markPrice:' . $symbolValue;
         $query = $this->urlencode($params);
         $url = ($this->urls['api']['ws']) . '/prices/mark/' . $this->safe_string($market, 'id', '');
-        if (strlen($query) > 0) {
+        if (mb_strlen($query) > 0) {
             $url .= '?' . $query;
         }
         return Async\await($this->watch($url, $messageHash, null, $messageHash, array(
@@ -733,7 +733,7 @@ class extended extends \ccxt\async\extended {
         $messageHash = 'trades:' . $symbolValue;
         $query = $this->urlencode($params);
         $url = ($this->urls['api']['ws']) . '/publicTrades/' . $this->safe_string($market, 'id', '');
-        if (strlen($query) > 0) {
+        if (mb_strlen($query) > 0) {
             $url .= '?' . $query;
         }
         $trades = Async\await($this->watch($url, $messageHash, null, $messageHash, array(

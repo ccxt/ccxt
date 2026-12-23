@@ -44,10 +44,10 @@ public class Deepcoin extends DeepcoinApi {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "deepcoin"); put("name", "DeepCoin"); put("countries", new ArrayList<String>(Arrays.asList("SG"))); put("rateLimit", 200L); put("version", "v1"); put("certified", false); put("pro", true); put("has", new HashMap<String, Object>() {{ put("CORS", null); put("spot", true); put("margin", true); put("swap", true); put("future", false); put("option", false); put("addMargin", false); put("cancelAllOrders", true); put("cancelAllOrdersAfter", false); put("cancelOrder", true); put("cancelOrders", true); put("cancelWithdraw", false); put("closePosition", true); put("createConvertTrade", false); put("createDepositAddress", false); put("createLimitBuyOrder", true); put("createLimitOrder", true); put("createLimitSellOrder", true); put("createMarketBuyOrder", true); put("createMarketBuyOrderWithCost", true); put("createMarketOrder", true); put("createMarketOrderWithCost", true); put("createMarketSellOrder", true); put("createMarketSellOrderWithCost", true); put("createOrder", true); put("createOrders", false); put("createOrderWithTakeProfitAndStopLoss", true); put("createPostOnlyOrder", true); put("createReduceOnlyOrder", true); put("createStopLossOrder", false); put("createTakeProfitOrder", false); put("createTrailingAmountOrder", false); put("createTrailingPercentOrder", false); put("createTriggerOrder", true); put("editOrder", true); put("fetchAccounts", false); put("fetchBalance", true); put("fetchCanceledAndClosedOrders", true); put("fetchCanceledOrders", true); put("fetchClosedOrder", true); put("fetchClosedOrders", true); put("fetchConvertCurrencies", false); put("fetchConvertQuote", false); put("fetchConvertTrade", false); put("fetchConvertTradeHistory", false); put("fetchCurrencies", false); put("fetchDepositAddress", true); put("fetchDepositAddresses", true); put("fetchDeposits", true); put("fetchDepositsWithdrawals", false); put("fetchDepositWithdrawFees", false); put("fetchFundingHistory", false); put("fetchFundingRate", true); put("fetchFundingRateHistory", true); put("fetchFundingRates", true); put("fetchIndexOHLCV", true); put("fetchLedger", true); put("fetchLeverage", false); put("fetchLeverageTiers", false); put("fetchMarginAdjustmentHistory", false); put("fetchMarginMode", false); put("fetchMarkets", true); put("fetchMarkOHLCV", true); put("fetchMyTrades", true); put("fetchOHLCV", true); put("fetchOpenInterest", false); put("fetchOpenInterestHistory", false); put("fetchOpenOrder", true); put("fetchOpenOrders", true); put("fetchOrder", false); put("fetchOrderBook", true); put("fetchOrders", false); put("fetchOrderTrades", true); put("fetchPosition", false); put("fetchPositionHistory", false); put("fetchPositionMode", false); put("fetchPositions", true); put("fetchPositionsForSymbol", true); put("fetchPositionsHistory", false); put("fetchPremiumIndexOHLCV", false); put("fetchStatus", false); put("fetchTicker", false); put("fetchTickers", true); put("fetchTime", false); put("fetchTrades", true); put("fetchTradingFee", false); put("fetchTradingFees", false); put("fetchTransactions", false); put("fetchTransfers", false); put("fetchWithdrawals", true); put("reduceMargin", false); put("sandbox", false); put("setLeverage", true); put("setMargin", false); put("setMarginMode", false); put("setPositionMode", false); put("transfer", true); put("withdraw", false); }}); put("timeframes", new HashMap<String, Object>() {{ put("1m", "1m"); put("5m", "5m"); put("15m", "15m"); put("30m", "30m"); put("1h", "1H"); put("4h", "4H"); put("12h", "12H"); put("1d", "1D"); put("1w", "1W"); put("1M", "1M"); put("1y", "1Y"); }}); put("urls", new HashMap<String, Object>() {{ put("logo", "https://github.com/user-attachments/assets/ddf3e178-c3b6-409d-8f9f-af8b7cf80454"); put("api", new HashMap<String, Object>() {{ put("public", "https://api.deepcoin.com"); put("private", "https://api.deepcoin.com"); }}); put("www", "https://www.deepcoin.com/"); put("doc", "https://www.deepcoin.com/docs"); put("referral", new HashMap<String, Object>() {{ put("url", "https://s.deepcoin.com/UzkyODgy"); put("discount", 0.1); }}); }}); put("api", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("deepcoin/market/books", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deepcoin/market/candles", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deepcoin/market/instruments", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deepcoin/market/tickers", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deepcoin/market/index-candles", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deepcoin/market/trades", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deepcoin/market/mark-price-candles", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deepcoin/market/mark-price", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deepcoin/market/open-interest-volume", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deepcoin/market/long-short-ratio", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deepcoin/market/taker-volume", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deepcoin/market/step-margin", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/funding-rate", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/fund-rate/current-funding-rate", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/fund-rate/history", new HashMap<String, Object>() {{ put("cost", 5L); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("deepcoin/account/balances", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/account/all-balances", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/account/bills", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/account/positions", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/account/trade-fee", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/account/leverage-info", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/account/positions-history", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/fills", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/orderByID", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/order", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/finishOrderByID", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/orders-history", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/v2/orders-pending", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/trigger-orders-pending", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/trigger-orders-history", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/copytrading/support-contracts", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/copytrading/leader-position", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/copytrading/estimate-profit", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/copytrading/history-profit", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/copytrading/follower-rank", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/internal-transfer/support", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/internal-transfer/history-order", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/rebate/config", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/agents/users", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/agents/users/rebate-list", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/agents/users/rebates", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/asset/deposit-list", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/asset/withdraw-list", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/asset/recharge-chain-list", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/listenkey/acquire", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/listenkey/extend", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/sub-account/sub-account-apikey", new HashMap<String, Object>() {{ put("cost", 5L); }}); }}); put("post", new HashMap<String, Object>() {{ put("deepcoin/account/set-leverage", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/order", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/replace-order", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/cancel-order", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/batch-cancel-order", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/cancel-trigger-order", new HashMap<String, Object>() {{ put("cost", (1.0 / 6.0)); }}); put("deepcoin/trade/swap/cancel-all", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/trigger-order", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/amend-trigger-order", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/batch-close-position", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/replace-order-sltp", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/close-position-by-ids", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/increase-position", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/trade/merge-positions", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/copytrading/leader-settings", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/copytrading/set-contracts", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/internal-transfer", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/rebate/config", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/asset/transfer", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/sub-account/create-sub-account", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/sub-account/sub-account-apikey", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("deepcoin/sub-account/delete-sub-account-apikey", new HashMap<String, Object>() {{ put("cost", 5L); }}); }}); }}); }}); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("taker", Deepcoin.this.parseNumber("0.0015")); put("maker", Deepcoin.this.parseNumber("0.0010")); }}); }}); put("features", new HashMap<String, Object>() {{ put("spot", new HashMap<String, Object>() {{ put("sandbox", false); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", true); put("triggerPrice", true); put("triggerPriceType", new HashMap<String, Object>() {{ put("last", true); put("mark", false); put("index", false); }}); put("triggerDirection", false); put("stopLossPrice", true); put("takeProfitPrice", true); put("attachedStopLossTakeProfit", new HashMap<String, Object>() {{ put("triggerPriceType", new HashMap<String, Object>() {{ put("last", false); put("mark", false); put("index", false); }}); put("price", true); }}); put("timeInForce", new HashMap<String, Object>() {{ put("IOC", true); put("FOK", true); put("PO", true); put("GTD", false); }}); put("hedged", true); put("trailing", false); put("marketBuyRequiresPrice", false); }}); put("createOrders", null); put("fetchMyTrades", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 100L); put("daysBack", 60L); put("untilDays", null); put("symbolRequired", true); }}); put("fetchOrder", null); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 100L); put("trigger", true); put("trailing", false); put("symbolRequired", true); }}); put("fetchOrders", null); put("fetchClosedOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 100L); put("daysBack", null); put("daysBackCanceled", null); put("untilDays", null); put("trigger", true); put("trailing", false); put("symbolRequired", true); }}); put("fetchOHLCV", new HashMap<String, Object>() {{ put("limit", 300L); }}); }}); put("swap", new HashMap<String, Object>() {{ put("linear", new HashMap<String, Object>() {{ put("extends", "spot"); }}); put("inverse", new HashMap<String, Object>() {{ put("extends", "spot"); }}); }}); }}); put("requiredCredentials", new HashMap<String, Object>() {{ put("apiKey", true); put("secret", true); put("password", true); }}); put("precisionMode", TICK_SIZE); put("options", new HashMap<String, Object>() {{ put("recvWindow", 5000L); put("defaultNetworks", new HashMap<String, Object>() {{ put("ETH", "ERC20"); put("USDT", "TRC20"); put("USDC", "ERC20"); }}); put("networks", new HashMap<String, Object>() {{ put("ERC20", "ERC20"); put("TRC20", "TRC20"); put("ARBITRUM", "ARBITRUM"); put("BEP20", "BSC(BEP20)"); put("SOL", "SOL"); put("BTC", "Bitcoin"); put("ADA", "Cardano"); }}); put("networksById", new HashMap<String, Object>()); put("fetchMarkets", new HashMap<String, Object>() {{ put("types", new ArrayList<String>(Arrays.asList("spot", "swap"))); }}); put("timeInForce", new HashMap<String, Object>() {{ put("GTC", "GTC"); put("IOC", "IOC"); put("PO", "PO"); }}); put("exchangeType", new HashMap<String, Object>() {{ put("spot", "SPOT"); put("swap", "SWAP"); put("SPOT", "SPOT"); put("SWAP", "SWAP"); }}); put("accountsByType", new HashMap<String, Object>() {{ put("spot", 1L); put("fund", 2L); put("rebate", 3L); put("inverse", 5L); put("linear", 7L); put("demo", 10L); }}); }}); put("commonCurrencies", new HashMap<String, Object>()); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("24", OrderNotFound.class); put("31", InsufficientFunds.class); put("36", InsufficientFunds.class); put("44", BadRequest.class); put("49", InvalidOrder.class); put("194", InvalidOrder.class); put("195", InvalidOrder.class); put("199", BadRequest.class); put("100010", InsufficientFunds.class); put("unsupportedAction", BadRequest.class); put("localIDNotExist", BadRequest.class); }}); put("broad", new HashMap<String, Object>() {{ put("no available", NotSupported.class); put("field is required", ArgumentsRequired.class); put("not in acceptable range", BadRequest.class); put("subscription cluster does not \"exist\"", BadRequest.class); put("must be equal or lesser than", BadRequest.class); }}); }}); }});
     }
 
-    public Pair<String, Map<String, Object>> handleMarketTypeAndParams(Object methodName, Map<String, Object> market, Map<String, Object> parameters, String defaultValue) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String instType = this.safeString(parameters, "instType");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "instType");
+    public Pair<String, Map<String, Object>> handleMarketTypeAndParams(Object methodName, Map<String, Object> market, Map<String, Object> params, String defaultValue) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String instType = this.safeString(params, "instType");
+        Map<String, Object> paramsOmitted = this.omit(params, "instType");
         String type = this.safeString(paramsOmitted, "type");
         if ((((((type) == null))) && ((((instType) != null))))) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -63,19 +63,15 @@ public class Deepcoin extends DeepcoinApi {
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchMarkets
      * @see https://www.deepcoin.com/docs/DeepCoinMarket/getBaseInfo
      * @description retrieves data on all markets for okcoin
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<String> types = new ArrayList<String>(Arrays.asList("spot", "swap"));
         Object fetchMarketsOption = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
         if (((fetchMarketsOption) != null)) {
@@ -86,7 +82,7 @@ public class Deepcoin extends DeepcoinApi {
         List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (types).size()); i++) {
-            (promises).add(this.fetchMarketsByType(this.safeString(types, i), parameters));
+            (promises).add(this.fetchMarketsByType(this.safeString(types, i), params));
         }
         List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         for (int i2 = 0; i2 < (int) ((long) (responses).size()); i2++) {
@@ -95,15 +91,15 @@ public class Deepcoin extends DeepcoinApi {
         return result;
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchMarketsByType(String type, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsByTypeCore(type, parameters));
+    public CompletableFuture<List<MarketInterface>> fetchMarketsByType(String type, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsByTypeCore(type, params));
     }
 
-    private List<MarketInterface> fetchMarketsByTypeCore(String type, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchMarketsByTypeCore(String type, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instType", this.convertToInstrumentType(type));
-        Map<String, Object> response = (this.publicGetDeepcoinMarketInstruments(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetDeepcoinMarketInstruments(this.extend(request, params))).join();
         //
         // spot
         //
@@ -133,7 +129,7 @@ public class Deepcoin extends DeepcoinApi {
         //         ]
         //     }
         //
-        List<Object> dataResponse = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> dataResponse = this.safeList(response, "data", new ArrayList<Object>());
         return (List<MarketInterface>) (Object) (this.parseMarkets(dataResponse));
     }
 
@@ -292,21 +288,15 @@ public class Deepcoin extends DeepcoinApi {
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://www.deepcoin.com/docs/DeepCoinMarket/marketBooks
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -315,7 +305,7 @@ public class Deepcoin extends DeepcoinApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
         request.put("sz", limitResolved);
-        Map<String, Object> response = (this.publicGetDeepcoinMarketBooks(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetDeepcoinMarketBooks(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -333,38 +323,31 @@ public class Deepcoin extends DeepcoinApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseOrderBook(data, symbol, null, "bids", "asks", 0L, 1L, null);
+        return new OrderBook(this.parseOrderBook(data, symbol, null, "bids", "asks", 0L, 1L, null));
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://www.deepcoin.com/docs/DeepCoinMarket/getKlineData
      * @see https://www.deepcoin.com/docs/DeepCoinMarket/getIndexKlineData
      * @see https://www.deepcoin.com/docs/DeepCoinMarket/getMarkKlineData
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @param {string} [params.price] "mark" or "index" for mark price and index price candles
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         String price = this.safeString(paramsPaginate, "price");
@@ -376,7 +359,7 @@ public class Deepcoin extends DeepcoinApi {
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("calculateUntil", true);
             Map<String, Object> paramsExtended = this.extend(paramsPaginate, _m1);
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsExtended, maxLimit)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsExtended, maxLimit)).join()), OHLCV.class, OHLCV::new);
         }
         String bar = this.safeString(this.timeframes, timeframe, timeframe);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -414,12 +397,12 @@ public class Deepcoin extends DeepcoinApi {
         }
         if (java.util.Objects.equals(price, "mark")) {
             Map<String, Object> markResponse = (this.publicGetDeepcoinMarketMarkPriceCandles(this.extend(request, paramsOmitted))).join();
-            List<Object> markCandles = (List<Object>) (Object) (this.safeList(markResponse, "data", new ArrayList<Object>()));
-            return this.parseOHLCVs(markCandles, market, timeframe, since, limit, false);
+            List<Object> markCandles = this.safeList(markResponse, "data", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseOHLCVs(markCandles, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
         } else if (java.util.Objects.equals(price, "index")) {
             Map<String, Object> indexResponse = (this.publicGetDeepcoinMarketIndexCandles(this.extend(request, paramsOmitted))).join();
-            List<Object> indexCandles = (List<Object>) (Object) (this.safeList(indexResponse, "data", new ArrayList<Object>()));
-            return this.parseOHLCVs(indexCandles, market, timeframe, since, limit, false);
+            List<Object> indexCandles = this.safeList(indexResponse, "data", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseOHLCVs(indexCandles, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
         }
         Map<String, Object> response = (this.publicGetDeepcoinMarketCandles(this.extend(request, paramsOmitted))).join();
         //
@@ -448,38 +431,34 @@ public class Deepcoin extends DeepcoinApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOHLCVs(data, market, timeframe, since, limit, false);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(data, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://www.deepcoin.com/docs/DeepCoinMarket/getMarketTickers
      * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         Map<String, Object> market = this.getMarketFromSymbols(symbolsNormalized);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instType", this.convertToInstrumentType(marketType));
         Map<String, Object> response = (this.publicGetDeepcoinMarketTickers(this.extend(request, paramsMarketType))).join();
-        List<Object> tickers = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTickers(tickers, symbolsNormalized, new HashMap<String, Object>());
+        List<Object> tickers = this.safeList(response, "data", new ArrayList<Object>());
+        return new Tickers(this.parseTickers(tickers, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -545,22 +524,16 @@ public class Deepcoin extends DeepcoinApi {
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://www.deepcoin.com/docs/DeepCoinMarket/getTrades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch (default 100, max 500)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -572,9 +545,9 @@ public class Deepcoin extends DeepcoinApi {
         }
         String productGroup = this.getProductGroupFromMarket(market);
         (request).put("productGroup", productGroup);
-        Map<String, Object> response = (this.publicGetDeepcoinMarketTrades(this.extend(request, parameters))).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTrades(data, market, since, limit, new HashMap<String, Object>());
+        Map<String, Object> response = (this.publicGetDeepcoinMarketTrades(this.extend(request, params))).join();
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(data, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public String getProductGroupFromMarket(Map<String, Object> market) {
@@ -626,7 +599,7 @@ public class Deepcoin extends DeepcoinApi {
         Long timestamp = this.safeInteger(trade, "ts");
         String side = this.safeString(trade, "side");
         String execType = this.safeString(trade, "execType");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCost = this.safeString(trade, "fee");
         if (((feeCost) != null)) {
             String feeCurrencyId = this.safeString(trade, "feeCcy");
@@ -661,31 +634,27 @@ public class Deepcoin extends DeepcoinApi {
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://www.deepcoin.com/docs/DeepCoinAccount/getAccountBalance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] "spot" or "swap", the market type for the balance
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String marketType = null;
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBalance", (Map<String, Object>) null, parameters, marketType);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBalance", null, params, marketType);
         String marketTypeOption = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instType", this.convertToInstrumentType(marketTypeOption));
         Map<String, Object> response = (this.privateGetDeepcoinAccountBalances(this.extend(request, paramsMarketType))).join();
-        return this.parseBalance(response);
+        return new Balances(this.parseBalance(response));
     }
 
     public Balances parseBalance(Map<String, Object> response) {
@@ -707,9 +676,9 @@ public class Deepcoin extends DeepcoinApi {
         result.put("info", response);
         result.put("timestamp", null);
         result.put("datetime", null);
-        List<Object> balances = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> balances = this.safeList(response, "data", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (balances).size()); i++) {
-            Map<String, Object> balance = this.safeDict(balances, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(balances, i, null);
             String symbol = this.safeString(balance, "ccy");
             String code = this.safeCurrencyCode(symbol, null);
             Map<String, Object> account = this.account();
@@ -722,35 +691,28 @@ public class Deepcoin extends DeepcoinApi {
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://www.deepcoin.com/docs/assets/deposit
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch entries for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchDeposits", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchDeposits", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallCursor("fetchDeposits", this::fetchDeposits, null, null, code, since, limit, paramsPaginate, "code", null, 1L, 50L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallCursor("fetchDeposits", this::fetchDeposits, null, null, code, since, limit, paramsPaginate, "code", null, 1L, 50L)).join()), Transaction.class, Transaction::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("coin", ((currency) == null ? null : (currency).get("id")));
@@ -768,42 +730,38 @@ public class Deepcoin extends DeepcoinApi {
         Map<String, Object> paramsOmitted = this.omit(paramsPaginate, "until");
         Map<String, Object> response = (this.privateGetDeepcoinAssetDepositList(this.extend(request, paramsOmitted))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> items = (List<Object>) (Object) (this.safeList(data, "data", new ArrayList<Object>()));
+        List<Object> items = this.safeList(data, "data", new ArrayList<Object>());
         Map<String, Object> transactionParams = new HashMap<String, Object>();
         transactionParams.put("type", "deposit");
-        return this.parseTransactions(items, currency, since, limit, transactionParams);
+        return BaseExchange.toArray(this.parseTransactions(items, currency, since, limit, transactionParams), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://www.deepcoin.com/docs/assets/withdraw
      * @param {string} code unified currency code of the currency transferred
      * @param {int} [since] the earliest time in ms to fetch transfers for (default 24 hours ago)
      * @param {int} [limit] the maximum number of transfer structures to retrieve (default 50, max 200)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch transfers for (default time now)
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchWithdrawals", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchWithdrawals", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallCursor("fetchWithdrawals", this::fetchWithdrawals, null, null, code, since, limit, paramsPaginate, "code", null, 1L, 50L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallCursor("fetchWithdrawals", this::fetchWithdrawals, null, null, code, since, limit, paramsPaginate, "code", null, 1L, 50L)).join()), Transaction.class, Transaction::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("coin", ((currency) == null ? null : (currency).get("id")));
@@ -821,10 +779,10 @@ public class Deepcoin extends DeepcoinApi {
         Map<String, Object> paramsOmitted = this.omit(paramsPaginate, "until");
         Map<String, Object> response = (this.privateGetDeepcoinAssetWithdrawList(this.extend(request, paramsOmitted))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> items = (List<Object>) (Object) (this.safeList(data, "data", new ArrayList<Object>()));
+        List<Object> items = this.safeList(data, "data", new ArrayList<Object>());
         Map<String, Object> transactionParams = new HashMap<String, Object>();
         transactionParams.put("type", "withdrawal");
-        return this.parseTransactions(items, currency, since, limit, transactionParams);
+        return BaseExchange.toArray(this.parseTransactions(items, currency, since, limit, transactionParams), Transaction.class, Transaction::new);
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -882,20 +840,16 @@ public class Deepcoin extends DeepcoinApi {
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchDepositAddresses
      * @description fetch deposit addresses for multiple currencies and chain types
      * @see https://www.deepcoin.com/docs/assets/chainlist
      * @param {string[]|undefined} codes list of unified currency codes, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [address structures]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<List<DepositAddress>> fetchDepositAddresses(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesCore(codes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof DepositAddress ? (DepositAddress) _el : new DepositAddress(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<DepositAddress>> fetchDepositAddresses(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesCore(codes, params));
     }
 
-    private Object fetchDepositAddressesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<DepositAddress> fetchDepositAddressesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -911,7 +865,7 @@ public class Deepcoin extends DeepcoinApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currency_id", ((currency) == null ? null : (currency).get("id")));
         request.put("lang", "en");
-        Map<String, Object> response = (this.privateGetDeepcoinAssetRechargeChainList(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetDeepcoinAssetRechargeChainList(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -939,32 +893,27 @@ public class Deepcoin extends DeepcoinApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> list = (List<Object>) (Object) (this.safeList(data, "list", new ArrayList<Object>()));
+        List<Object> list = this.safeList(data, "list", new ArrayList<Object>());
         Map<String, Object> additionalParams = new HashMap<String, Object>();
         additionalParams.put("currency", code);
-        return this.parseDepositAddresses(list, codes, false, additionalParams);
+        return BaseExchange.toArray(this.parseDepositAddresses(list, codes, false, additionalParams), DepositAddress.class, DepositAddress::new);
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://www.deepcoin.com/docs/assets/chainlist
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.network] unified network code for deposit chain
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        String network = this.safeString(parameters, "network");
+        String network = this.safeString(params, "network");
         String defaultNetwork = this.safeString(((this.options) == null ? null : (this.options).get("defaultNetworks")), code);
         if ((((((network) == null))) || ((java.util.Objects.equals(network, ""))))) {
             network = defaultNetwork;
@@ -972,7 +921,7 @@ public class Deepcoin extends DeepcoinApi {
         if (((network) != null)) {
             network = this.safeString(this.networkAliases, network, network);
         }
-        Map<String, Object> paramsOmitted = (((((network) != null))) ? (this.omit(parameters, "network")) : (parameters));
+        Map<String, Object> paramsOmitted = (((((network) != null))) ? (this.omit(params, "network")) : (params));
         List<Object> addressess = (List<Object>) (Object) ((this.fetchDepositAddresses(new ArrayList<String>(Arrays.asList(code)), paramsOmitted)).join());
         Long length = Long.valueOf((long) (addressess).size());
         Long index = 0L;
@@ -985,7 +934,7 @@ public class Deepcoin extends DeepcoinApi {
                 }
             }
         }
-        return this.safeDict(addressess, index, new HashMap<String, Object>());
+        return new DepositAddress(this.safeDict(addressess, index, new HashMap<String, Object>()));
     }
 
     public Map<String, Object> parseDepositAddress(Map<String, Object> response, Map<String, Object> currency) {
@@ -1021,33 +970,28 @@ public class Deepcoin extends DeepcoinApi {
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
      * @see https://www.deepcoin.com/docs/DeepCoinAccount/getAccountBills
-     * @param {string} [code] unified currency code
      * @param {int} [since] timestamp in ms of the earliest ledger entry
      * @param {int} [limit] max number of ledger entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest ledger entry
      * @param {string} [params.type] 'spot' or 'swap', the market type for the ledger (default 'spot')
-     * @returns {object[]} a list of [ledger structures]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchLedger", (Map<String, Object>) null, parameters, "spot");
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchLedger", null, params, "spot");
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instType", this.convertToInstrumentType(marketType));
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("ccy", ((currency) == null ? null : (currency).get("id")));
@@ -1090,8 +1034,8 @@ public class Deepcoin extends DeepcoinApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseLedger(data, currency, since, limit, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseLedger(data, currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
     }
 
     public Map<String, Object> parseLedgerEntry(Map<String, Object> item, Map<String, Object> currency) {
@@ -1146,25 +1090,20 @@ public class Deepcoin extends DeepcoinApi {
     }
 
     /**
-     * @method
-     * @name deepcoin#transfer
      * @description transfer currency internally between wallets on the same account
      * @see https://www.deepcoin.com/docs/assets/transfer
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from ('spot', 'inverse', 'linear', 'fund', 'rebate' or 'demo')
      * @param {string} toAccount account to transfer to ('spot', 'inverse', 'linear', 'fund', 'rebate' or 'demo')
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.userId] user id
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "transfer", "userId", null);
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "transfer", "userId", null);
         String userIdOption = _arr0.first();
         Map<String, Object> paramsUserId = _arr0.second();
         String userId = null;
@@ -1210,7 +1149,7 @@ public class Deepcoin extends DeepcoinApi {
             (transfer).put("toAccount", toAccount);
             (transfer).put("amount", amount);
         }
-        return transfer;
+        return new TransferEntry(transfer);
     }
 
     public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency) {
@@ -1244,17 +1183,13 @@ public class Deepcoin extends DeepcoinApi {
     }
 
     /**
-     * @method
-     * @name deepcoin#createOrder
      * @description create a trade order
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/order
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/triggerOrder
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] a unique id for the order
      * @param {string} [params.timeInForce] *non trigger orders only* 'GTC' (Good Till Cancel), 'IOC' (Immediate Or Cancel) or 'PO' (Post Only)
      * @param {bool} [params.postOnly] *non trigger orders only* true to place a post only order
@@ -1265,25 +1200,24 @@ public class Deepcoin extends DeepcoinApi {
      * @param {string} [params.positionSide] if position mode is one-way: set to 'net', if position mode is hedge-mode: set to 'long' or 'short'
      * @param {bool} [params.hedged] *swap only* true for hedged mode, false for one way mode
      * @param {string} [params.marginMode] *swap only*'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        String triggerPrice = this.safeString(parameters, "triggerPrice");
-        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, parameters);
+        String triggerPrice = this.safeString(params, "triggerPrice");
+        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, params);
         if (((triggerPrice) != null)) {
             // trigger orders
             Map<String, Object> triggerResponse = (this.privatePostDeepcoinTradeTriggerOrder(request)).join();
             Map<String, Object> triggerData = this.safeDict(triggerResponse, "data", new HashMap<String, Object>());
-            return this.parseOrder(this.extend(new HashMap<String, Object>(), triggerData), market);
+            return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), triggerData), market));
         } else {
             // regular orders
             //
@@ -1301,18 +1235,13 @@ public class Deepcoin extends DeepcoinApi {
             //
             Map<String, Object> response = (this.privatePostDeepcoinTradeOrder(request)).join();
             Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-            return this.parseOrder(this.extend(new HashMap<String, Object>(), data), market);
+            return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), data), market));
         }
     }
 
-    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        /**
-         * @method
-         * @ignore
-         * @name deepcoin#createOrderRequest
-         * @description helper function to build request
-         */
+    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        /** @description helper function to build request */
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
@@ -1320,35 +1249,30 @@ public class Deepcoin extends DeepcoinApi {
             throw new ArgumentsRequired((this.id + " requires a side argument"));
         }
         Map<String, Object> market = this.market(symbol);
-        String triggerPrice = this.safeString(parameters, "triggerPrice");
+        String triggerPrice = this.safeString(params, "triggerPrice");
         // const isTriggerOrder = (triggerPrice !== undefined) || this.safeString2 (params, 'stopLossPrice', 'takeProfitPrice') !== undefined;
         Boolean isTriggerOrder = (((triggerPrice) != null));
-        String cost = this.safeString(parameters, "cost");
+        String cost = this.safeString(params, "cost");
         if (((cost) != null)) {
             if ((((!(Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))))) || ((((triggerPrice) != null))))) {
                 throw new BadRequest((this.id + " createOrder() accepts a cost parameter for spot non-trigger market orders only"));
             }
         }
         if (Boolean.TRUE.equals(isTriggerOrder)) {
-            return this.createTriggerOrderRequest(symbol, type, side, amount, price, parameters);
+            return this.createTriggerOrderRequest(symbol, type, side, amount, price, params);
         } else {
-            return this.createRegularOrderRequest(symbol, type, side, amount, price, parameters);
+            return this.createRegularOrderRequest(symbol, type, side, amount, price, params);
         }
     }
 
-    public Map<String, Object> createRegularOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createRegularOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @method
-         * @ignore
-         * @name deepcoin#createRegularOrderRequest
          * @description helper function to build request
-         * @param {string} symbol unified symbol of the market to create an order in
          * @param {string} type 'market' or 'limit'
          * @param {string} side 'buy' or 'sell'
          * @param {float} amount how much you want to trade in units of the base currency
          * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @param {float} [params.cost] *spot only* the cost of the order in units of the quote currency, for market orders only
          * @param {string} [params.clientOrderId] a unique id for the order
          * @param {string} [params.timeInForce] 'GTC' (Good Till Cancel), 'IOC' (Immediate Or Cancel) or 'PO' (Post Only)
@@ -1366,14 +1290,14 @@ public class Deepcoin extends DeepcoinApi {
             throw new ArgumentsRequired((this.id + " requires a side argument"));
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = this.handleTypePostOnlyAndTimeInForce(type, parameters);
+        Pair<String, Map<String, Object>> _arr0 = this.handleTypePostOnlyAndTimeInForce(type, params);
         String orderType = _arr0.first();
         Map<String, Object> paramsOrderType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
         request.put("side", side);
         request.put("ordType", orderType);
-        List<String> keysToOmit = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> keysToOmit = new ArrayList<String>();
         String clientOrderId = this.safeString(paramsOrderType, "clientOrderId");
         if (((clientOrderId) != null)) {
             (request).put("clOrdId", clientOrderId);
@@ -1400,7 +1324,7 @@ public class Deepcoin extends DeepcoinApi {
         } else if (!(Boolean.TRUE.equals(isMarketOrder))) {
             throw new BadRequest((this.id + " createOrder() requires a price argument for limit orders"));
         }
-        Map<String, Object> paramsRequest = (Map<String, Object>) null;
+        Map<String, Object> paramsRequest = null;
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
             String cost = this.safeString(paramsOrderType, "cost");
             if (((cost) != null)) {
@@ -1447,19 +1371,14 @@ public class Deepcoin extends DeepcoinApi {
         return this.extend(request, paramsRequest);
     }
 
-    public Map<String, Object> createTriggerOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createTriggerOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @method
-         * @ignore
-         * @name deepcoin#createTriggerOrderRequest
          * @description helper function to build request
-         * @param {string} symbol unified symbol of the market to create an order in
          * @param {string} type 'market' or 'limit'
          * @param {string} side 'buy' or 'sell'
          * @param {float} amount how much you want to trade in units of the base currency
          * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @param {bool} [params.reduceOnly] a mark to reduce the position size for margin orders
          * @param {string} [params.marginMode] *swap only* 'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
          */
@@ -1476,7 +1395,7 @@ public class Deepcoin extends DeepcoinApi {
         request.put("sz", this.amountToPrecision(symbol, amount));
         request.put("side", side);
         request.put("orderType", type);
-        String triggerPrice = this.safeString(parameters, "triggerPrice");
+        String triggerPrice = this.safeString(params, "triggerPrice");
         // const takeProfitPrice = this.safeString (params, 'takeProfitPrice');
         // const stopLossPrice = this.safeString (params, 'stopLossPrice');
         // const isTpOrSlOrder = (takeProfitPrice !== undefined) || (stopLossPrice !== undefined);
@@ -1495,7 +1414,7 @@ public class Deepcoin extends DeepcoinApi {
             throw new ArgumentsRequired((this.id + " createOrder() requires a price argument for limit trigger orders"));
         }
         String marginMode = "cross";
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("createOrder", parameters, marginMode);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("createOrder", params, marginMode);
         String marginModeOption = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         Long isCrossMargin = 1L;
@@ -1527,8 +1446,8 @@ public class Deepcoin extends DeepcoinApi {
         return this.extend(request, paramsMrgPosition);
     }
 
-    public Pair<String, Map<String, Object>> handleTypePostOnlyAndTimeInForce(String type, Map<String, Object> parameters) {
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handlePostOnly(java.util.Objects.equals(type, "market"), java.util.Objects.equals(type, "post_only"), parameters);
+    public Pair<String, Map<String, Object>> handleTypePostOnlyAndTimeInForce(String type, Map<String, Object> params) {
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handlePostOnly(java.util.Objects.equals(type, "market"), java.util.Objects.equals(type, "post_only"), params);
         Boolean postOnly = _arr0.first();
         Map<String, Object> paramsPostOnly = _arr0.second();
         String timeInForce = this.handleTimeInForce(paramsPostOnly);
@@ -1543,85 +1462,64 @@ public class Deepcoin extends DeepcoinApi {
     }
 
     /**
-     * @method
-     * @name deepcoin#createMarketOrderWithCost
      * @description create a market order by providing the symbol, side and cost
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} side 'buy' or 'sell'
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketOrderWithCost(String symbol, String side, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketOrderWithCostCore(symbol, side, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketOrderWithCost(String symbol, String side, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketOrderWithCostCore(symbol, side, cost, params));
     }
 
-    private Object createMarketOrderWithCostCore(String symbol, String side, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketOrderWithCostCore(String symbol, String side, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("cost", cost);
-        Map<String, Object> paramsExtended = this.extend(parameters, _m0);
-        return (this.createOrder(symbol, "market", side, 0.0, null, paramsExtended)).join();
+        Map<String, Object> paramsExtended = this.extend(params, _m0);
+        return new Order((this.createOrder(symbol, "market", side, 0.0, null, paramsExtended)).join());
     }
 
     /**
-     * @method
-     * @name deepcoin#createMarketBuyOrderWithCost
      * @description create a market buy order by providing the symbol and cost
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("cost", cost);
-        Map<String, Object> paramsExtended = this.extend(parameters, _m0);
-        return (this.createOrder(symbol, "market", "buy", 0.0, null, paramsExtended)).join();
+        Map<String, Object> paramsExtended = this.extend(params, _m0);
+        return new Order((this.createOrder(symbol, "market", "buy", 0.0, null, paramsExtended)).join());
     }
 
     /**
-     * @method
-     * @name deepcoin#createMarketSellOrderWithCost
      * @description create a market sell order by providing the symbol and cost
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketSellOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketSellOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketSellOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketSellOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketSellOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketSellOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("cost", cost);
-        Map<String, Object> paramsExtended = this.extend(parameters, _m0);
-        return (this.createOrder(symbol, "market", "sell", 0.0, null, paramsExtended)).join();
+        Map<String, Object> paramsExtended = this.extend(params, _m0);
+        return new Order((this.createOrder(symbol, "market", "sell", 0.0, null, paramsExtended)).join());
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchClosedOrder
      * @description fetches information on a closed order made by the user
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/finishOrderByID
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchClosedOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchClosedOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrderCore(id, symbol, params));
     }
 
-    private Object fetchClosedOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchClosedOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1632,7 +1530,7 @@ public class Deepcoin extends DeepcoinApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
         request.put("ordId", id);
-        Map<String, Object> response = (this.privateGetDeepcoinTradeFinishOrderByID(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetDeepcoinTradeFinishOrderByID(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -1679,27 +1577,22 @@ public class Deepcoin extends DeepcoinApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> entry = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), entry), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), entry), market));
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchOpenOrder
      * @description fetch an open order by it's id
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/orderByID
-     * @param {string} id order id
      * @param {string} symbol unified market symbol, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOpenOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOpenOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrderCore(id, symbol, params));
     }
 
-    private Object fetchOpenOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOpenOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1710,52 +1603,45 @@ public class Deepcoin extends DeepcoinApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
         request.put("ordId", id);
-        Map<String, Object> response = (this.privateGetDeepcoinTradeOrderByID(this.extend(request, parameters))).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        Map<String, Object> response = (this.privateGetDeepcoinTradeOrderByID(this.extend(request, params))).join();
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Long length = Long.valueOf((long) (data).size());
         if (java.util.Objects.equals(length, 0L)) {
             throw new OrderNotFound(((this.id + " fetchOpenOrder() could not find order id ") + id));
         }
         Map<String, Object> entry = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), entry), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), entry), market));
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchCanceledAndClosedOrders
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/ordersHistory
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/triggerOrdersHistory
      * @description fetches information on multiple canceled and closed orders made by the user
-     * @param {string} [symbol] unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] whether to fetch trigger/algo orders (default false)
      * @param {string} [params.type] *non trigger orders only* 'spot' or 'swap', the market type for the orders
      * @param {string} [params.state] *non trigger orders only* 'canceled' or 'filled', the order state to filter by
      * @param {string} [params.OrderType] *trigger orders only* 'limit' or 'market'
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchCanceledAndClosedOrders", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchCanceledAndClosedOrders", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchCanceledAndClosedOrders", this::fetchCanceledAndClosedOrders, symbol, since, limit, paramsPaginate, null, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchCanceledAndClosedOrders", this::fetchCanceledAndClosedOrders, symbol, since, limit, paramsPaginate, null, true)).join()), Order.class, Order::new);
         }
         Boolean trigger = this.safeBool(paramsPaginate, "trigger", false);
         String methodName = this.safeString(paramsPaginate, "methodName", "fetchCanceledAndClosedOrders");
         Map<String, Object> paramsMethodName = this.omit(paramsPaginate, "methodName");
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
@@ -1805,7 +1691,7 @@ public class Deepcoin extends DeepcoinApi {
             //     }
             //
             Map<String, Object> triggerResponse = (this.privateGetDeepcoinTradeTriggerOrdersHistory(this.extend(request, paramsOmitted))).join();
-            return this.parseOrders(this.safeList(triggerResponse, "data", new ArrayList<Object>()), market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders(this.safeList(triggerResponse, "data", new ArrayList<Object>()), market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
         } else {
             //
             //     {
@@ -1854,32 +1740,26 @@ public class Deepcoin extends DeepcoinApi {
             //     }
             //
             Map<String, Object> response = (this.privateGetDeepcoinTradeOrdersHistory(this.extend(request, paramsMarketType))).join();
-            return this.parseOrders(this.safeList(response, "data", new ArrayList<Object>()), market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders(this.safeList(response, "data", new ArrayList<Object>()), market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
         }
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchCanceledOrders
      * @description fetches information on multiple canceled orders made by the user
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/ordersHistory
      * @param {string} symbol unified market symbol of the market the orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap', the market type for the orders
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String methodName = "fetchCanceledOrders";
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("methodName", methodName);
-        Map<String, Object> paramsExtended = this.extend(parameters, _m0);
+        Map<String, Object> paramsExtended = this.extend(params, _m0);
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("state", "canceled");
         Map<String, Object> paramsExtended2 = this.extend(paramsExtended, _m1);
@@ -1887,27 +1767,21 @@ public class Deepcoin extends DeepcoinApi {
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/ordersHistory
      * @param {string} symbol unified market symbol of the market the orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap', the market type for the orders
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String methodName = "fetchClosedOrders";
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("methodName", methodName);
-        Map<String, Object> paramsExtended = this.extend(parameters, _m0);
+        Map<String, Object> paramsExtended = this.extend(params, _m0);
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("state", "filled");
         Map<String, Object> paramsExtended2 = this.extend(paramsExtended, _m1);
@@ -1915,26 +1789,19 @@ public class Deepcoin extends DeepcoinApi {
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/ordersPendingV2
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/triggerOrdersPending
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] whether to fetch trigger/algo orders (default false)
      * @param {int} [params.index] *non trigger orders only* pagination index, default is 1
      * @param {string} [params.orderType] *trigger orders only* 'limit' or 'market'
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1942,14 +1809,14 @@ public class Deepcoin extends DeepcoinApi {
             throw new ArgumentsRequired((this.id + " fetchOpenOrders() requires a symbol argument"));
         }
         Map<String, Object> market = this.market(symbol);
-        Long index = this.safeInteger(parameters, "index", 1L);
+        Long index = this.safeInteger(params, "index", 1L);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Boolean trigger = this.safeBool(parameters, "trigger", false);
-        Map<String, Object> paramsOmitted = this.omit(parameters, "trigger");
+        Boolean trigger = this.safeBool(params, "trigger", false);
+        Map<String, Object> paramsOmitted = this.omit(params, "trigger");
         if (Boolean.TRUE.equals(trigger)) {
             (request).put("instType", this.convertToInstrumentType((String) (((market) == null ? null : (market).get("type")))));
             //
@@ -1986,7 +1853,7 @@ public class Deepcoin extends DeepcoinApi {
             Map<String, Object> triggerResponse = (this.privateGetDeepcoinTradeTriggerOrdersPending(this.extend(request, paramsOmitted))).join();
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("status", "open");
-            return this.parseOrders(this.safeList(triggerResponse, "data", new ArrayList<Object>()), market, since, limit, _m0);
+            return BaseExchange.toArray(this.parseOrders(this.safeList(triggerResponse, "data", new ArrayList<Object>()), market, since, limit, _m0), Order.class, Order::new);
         } else {
             (request).put("index", index);
             //
@@ -2035,30 +1902,24 @@ public class Deepcoin extends DeepcoinApi {
             //         ]
             //     }
             //
-            Map<String, Object> response = (this.privateGetDeepcoinTradeV2OrdersPending(this.extend(request, parameters))).join();
+            Map<String, Object> response = (this.privateGetDeepcoinTradeV2OrdersPending(this.extend(request, params))).join();
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("status", "open");
-            return this.parseOrders(this.safeList(response, "data", new ArrayList<Object>()), market, since, limit, _m1);
+            return BaseExchange.toArray(this.parseOrders(this.safeList(response, "data", new ArrayList<Object>()), market, since, limit, _m1), Order.class, Order::new);
         }
     }
 
     /**
-     * @method
-     * @name deepcoin#cancelOrder
      * @description cancels an open order
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/cancelOrder
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] whether the order is a trigger/algo order (default false)
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2069,35 +1930,31 @@ public class Deepcoin extends DeepcoinApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
         request.put("ordId", id);
-        Boolean trigger = this.safeBool(parameters, "trigger", false);
+        Boolean trigger = this.safeBool(params, "trigger", false);
         if (Boolean.TRUE.equals(trigger)) {
-            Map<String, Object> paramsOmitted = this.omit(parameters, "trigger");
+            Map<String, Object> paramsOmitted = this.omit(params, "trigger");
             Map<String, Object> triggerResponse = (this.privatePostDeepcoinTradeCancelTriggerOrder(this.extend(request, paramsOmitted))).join();
             Map<String, Object> triggerData = this.safeDict(triggerResponse, "data", new HashMap<String, Object>());
-            return this.parseOrder(this.extend(new HashMap<String, Object>(), triggerData), market);
+            return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), triggerData), market));
         }
-        Map<String, Object> response = (this.privatePostDeepcoinTradeCancelOrder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostDeepcoinTradeCancelOrder(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), data), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), data), market));
     }
 
     /**
-     * @method
-     * @name deepcoin#cancelAllOrders
      * @description cancel all open orders in a market
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/cancelAllOrder
      * @param {string} symbol unified market symbol of the market to cancel orders in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] *swap only* 'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
      * @param {bool} [params.merged] *swap only* true for merged positions, false for split positions (default true)
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2109,9 +1966,9 @@ public class Deepcoin extends DeepcoinApi {
             throw new NotSupported((this.id + " cancelAllOrders() is not supported for spot markets"));
         }
         String productGroup = this.getProductGroupFromMarket(market);
-        String marginMode = this.safeString(parameters, "marginMode");
+        String marginMode = this.safeString(params, "marginMode");
         Long encodedMarginMode = Long.valueOf((((java.util.Objects.equals(marginMode, "isolated"))) ? (0L) : (1L)));
-        Map<String, Object> paramsOmitted = (((((marginMode) != null))) ? (this.omit(parameters, "marginMode")) : (parameters));
+        Map<String, Object> paramsOmitted = (((((marginMode) != null))) ? (this.omit(params, "marginMode")) : (params));
         Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(paramsOmitted, "cancelAllOrders", "merged", true);
         Boolean merged = _arr0.first();
         Map<String, Object> paramsMerged = _arr0.second();
@@ -2122,13 +1979,11 @@ public class Deepcoin extends DeepcoinApi {
         request.put("IsCrossMargin", encodedMarginMode);
         request.put("IsMergeMode", isMergedMode);
         Map<String, Object> response = (this.privatePostDeepcoinTradeSwapCancelAll(this.extend(request, paramsMerged))).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrders(data, market, null, null, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(data, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name deepcoin#editOrder
      * @description edit a trade order
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/replaceOrder
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/replaceTPSL
@@ -2138,17 +1993,15 @@ public class Deepcoin extends DeepcoinApi {
      * @param {string} [side] 'buy' or 'sell' (not used in deepcoin editOrder)
      * @param {float} [amount] how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.stopLossPrice] the price that a stop loss order is triggered at
      * @param {float} [params.takeProfitPrice] the price that a take profit order is triggered at
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2159,8 +2012,8 @@ public class Deepcoin extends DeepcoinApi {
             throw new NotSupported((this.id + " editOrder() is not supported for spot markets"));
         }
         String symbolResolved = (String) (((market) == null ? null : (market).get("symbol")));
-        Double stopLossPrice = this.safeNumber(parameters, "stopLossPrice", null);
-        Double takeProfitPrice = this.safeNumber(parameters, "takeProfitPrice", null);
+        Double stopLossPrice = this.safeNumber(params, "stopLossPrice", null);
+        Double takeProfitPrice = this.safeNumber(params, "takeProfitPrice", null);
         Boolean isTPSL = (((((stopLossPrice) != null))) || ((((takeProfitPrice) != null))));
         if (Boolean.TRUE.equals(isTPSL)) {
             if ((((((price) != null))) || ((((amount) != null))))) {
@@ -2172,10 +2025,10 @@ public class Deepcoin extends DeepcoinApi {
             if (((takeProfitPrice) != null)) {
                 (request).put("tpTriggerPx", (((((symbolResolved) != null))) ? (this.priceToPrecision(symbolResolved, takeProfitPrice)) : (this.numberToString(takeProfitPrice))));
             }
-            Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stopLossPrice", "takeProfitPrice")));
+            Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("stopLossPrice", "takeProfitPrice")));
             Map<String, Object> tpslResponse = (this.privatePostDeepcoinTradeReplaceOrderSltp(this.extend(request, paramsOmitted))).join();
             Map<String, Object> tpslData = this.safeDict(tpslResponse, "data", new HashMap<String, Object>());
-            return this.parseOrder(this.extend(new HashMap<String, Object>(), tpslData), (Map<String, Object>) null);
+            return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), tpslData), null));
         } else {
             if (((price) != null)) {
                 if (((symbolResolved) != null)) {
@@ -2191,31 +2044,27 @@ public class Deepcoin extends DeepcoinApi {
                     (request).put("volume", this.numberToString(amount));
                 }
             }
-            Map<String, Object> response = (this.privatePostDeepcoinTradeReplaceOrder(this.extend(request, parameters))).join();
+            Map<String, Object> response = (this.privatePostDeepcoinTradeReplaceOrder(this.extend(request, params))).join();
             Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-            return this.parseOrder(this.extend(new HashMap<String, Object>(), data), (Map<String, Object>) null);
+            return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), data), null));
         }
     }
 
     /**
-     * @method
-     * @name deepcoin#cancelOrders
      * @description cancel multiple orders
      * @param {string[]} ids order ids
      * @param {string} [symbol] unified market symbol, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
@@ -2224,9 +2073,9 @@ public class Deepcoin extends DeepcoinApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("OrderSysIDs", ids);
-        Map<String, Object> response = (this.privatePostDeepcoinTradeBatchCancelOrder(this.extend(request, parameters))).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrders(data, market, null, null, new HashMap<String, Object>());
+        Map<String, Object> response = (this.privatePostDeepcoinTradeBatchCancelOrder(this.extend(request, params))).join();
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(data, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     public Order parseOrder(Map<String, Object> order, Map<String, Object> market) {
@@ -2309,7 +2158,7 @@ public class Deepcoin extends DeepcoinApi {
             average = null;
         }
         String feeCurrencyId = this.safeString(order, "feeCcy");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCurrencyId) != null)) {
             String feeCost = this.safeString(order, "fee");
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -2376,21 +2225,16 @@ public class Deepcoin extends DeepcoinApi {
     }
 
     /**
-     * @method
      * @description fetch open positions for a single market
-     * @name deepcoin#fetchPositionsForSymbol
      * @see https://www.deepcoin.com/docs/DeepCoinAccount/accountPositions
      * @description fetch all open positions for specific symbol
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositionsForSymbol(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsForSymbolCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositionsForSymbol(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsForSymbolCore(symbol, params));
     }
 
-    private Object fetchPositionsForSymbolCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsForSymbolCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2400,37 +2244,32 @@ public class Deepcoin extends DeepcoinApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instType", instrumentType);
         request.put("instId", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.privateGetDeepcoinAccountPositions(this.extend(request, parameters))).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parsePositions(data, new ArrayList<String>(Arrays.asList(marketSymbol)), new HashMap<String, Object>());
+        Map<String, Object> response = (this.privateGetDeepcoinAccountPositions(this.extend(request, params))).join();
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parsePositions(data, new ArrayList<String>(Arrays.asList(marketSymbol)), new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchPositions
      * @description fetch all open positions
      * @see https://www.deepcoin.com/docs/DeepCoinAccount/accountPositions
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, true, false);
         String marketType = "swap";
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbolsNormalized) != null)) {
             String firstSymbol = this.safeString(symbolsNormalized, 0L);
             market = this.market(firstSymbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchPositions", market, parameters, marketType);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchPositions", market, params, marketType);
         String marketTypeOption = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         String instrumentType = this.convertToInstrumentType(marketTypeOption);
@@ -2461,8 +2300,8 @@ public class Deepcoin extends DeepcoinApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parsePositions(data, symbolsNormalized, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parsePositions(data, symbolsNormalized, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -2528,23 +2367,18 @@ public class Deepcoin extends DeepcoinApi {
     }
 
     /**
-     * @method
-     * @name deepcoin#setLeverage
      * @description set the level of leverage for a market
      * @see https://www.deepcoin.com/docs/DeepCoinAccount/accountSetLeverage
      * @param {float} leverage the rate of leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated' (default is cross)
      * @param {string} [params.mrgPosition] 'merge' or 'split', default is merge
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
         }
@@ -2558,7 +2392,7 @@ public class Deepcoin extends DeepcoinApi {
         }
         Map<String, Object> market = this.market(symbol);
         String marginMode = "cross";
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("setLeverage", parameters, marginMode);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("setLeverage", params, marginMode);
         String marginModeOption = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         if ((((!java.util.Objects.equals(marginModeOption, "cross"))) && ((!java.util.Objects.equals(marginModeOption, "isolated"))))) {
@@ -2595,32 +2429,28 @@ public class Deepcoin extends DeepcoinApi {
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchFundingRates
      * @description fetch the funding rate for multiple markets
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/currentFundRate
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subType] "linear" or "inverse"
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, "swap", true, true, true);
         String subType = "linear";
-        Map<String, Object> firstMarket = (Map<String, Object>) null;
+        Map<String, Object> firstMarket = null;
         if (((symbolsNormalized) != null)) {
             String firstSymbol = this.safeString(symbolsNormalized, 0L);
             firstMarket = this.market(firstSymbol);
         }
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchFundingRates", firstMarket, parameters, subType);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchFundingRates", firstMarket, params, subType);
         String subTypeOption = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         String instType = "SwapU";
@@ -2651,25 +2481,20 @@ public class Deepcoin extends DeepcoinApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rates = (List<Object>) (Object) (this.safeList(data, "current_fund_rates", new ArrayList<Object>()));
-        return this.parseFundingRates(rates, symbolsNormalized);
+        List<Object> rates = this.safeList(data, "current_fund_rates", new ArrayList<Object>());
+        return new FundingRates(this.parseFundingRates(rates, symbolsNormalized));
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/currentFundRate
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2680,7 +2505,7 @@ public class Deepcoin extends DeepcoinApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
         request.put("instType", this.getProductGroupFromMarket(market));
-        Map<String, Object> response = (this.publicGetDeepcoinTradeFundRateCurrentFundingRate(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetDeepcoinTradeFundRateCurrentFundingRate(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -2696,9 +2521,9 @@ public class Deepcoin extends DeepcoinApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rates = (List<Object>) (Object) (this.safeList(data, "current_fund_rates", new ArrayList<Object>()));
+        List<Object> rates = this.safeList(data, "current_fund_rates", new ArrayList<Object>());
         Map<String, Object> entry = this.safeDict(rates, 0L, new HashMap<String, Object>());
-        return this.parseFundingRate(entry, market);
+        return new FundingRate(this.parseFundingRate(entry, market));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -2733,23 +2558,19 @@ public class Deepcoin extends DeepcoinApi {
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/fundingRateHistory
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.page] pagination page number
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument"));
         }
@@ -2762,7 +2583,7 @@ public class Deepcoin extends DeepcoinApi {
         if (((limit) != null)) {
             (request).put("size", limit);
         }
-        Map<String, Object> response = (this.publicGetDeepcoinTradeFundRateHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetDeepcoinTradeFundRateHistory(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -2786,8 +2607,8 @@ public class Deepcoin extends DeepcoinApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseFundingRateHistories(rows, market, since, limit);
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseFundingRateHistories(rows, market, since, limit), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     public Map<String, Object> parseFundingRateHistory(Map<String, Object> info, Map<String, Object> market) {
@@ -2812,35 +2633,28 @@ public class Deepcoin extends DeepcoinApi {
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/tradeFills
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest trade to fetch
      * @param {string} [params.type] 'spot' or 'swap', the market type for the trades (default is 'spot')
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchMyTrades", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, null, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, null, true)).join()), Trade.class, Trade::new);
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -2889,93 +2703,81 @@ public class Deepcoin extends DeepcoinApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTrades(data, market, since, limit, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(data, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchOrderTrades
      * @description fetch all the trades made from a single order
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/tradeFills
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap', the market type for the trades
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters));
+    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, params));
     }
 
-    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        String marketType = this.safeString(parameters, "type");
+        String marketType = this.safeString(params, "type");
         if (((((symbol) == null)) && (((marketType) == null)))) {
             throw new ArgumentsRequired((this.id + " fetchOrderTrades requires a symbol argument or a market type in the params"));
         }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("ordId", id);
-        Map<String, Object> paramsExtended = this.extend(_m0, parameters);
+        Map<String, Object> paramsExtended = this.extend(_m0, params);
         return (this.fetchMyTrades(symbol, since, limit, paramsExtended)).join();
     }
 
     /**
-     * @method
-     * @name deepcoin#closePosition
      * @description closes open positions for a market
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/batchClosePosition
      * @see https://www.deepcoin.com/docs/DeepCoinTrade/closePositionByIds
      * @param {string} symbol Unified CCXT market symbol
      * @param {string} [side] not used by deepcoin
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string|undefined} [params.positionId] the id of the position you would like to close
      * @param {string[]|undefined} [params.positionIds] list of position ids to close (for batch closing)
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> closePosition(String symbol, String side, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.closePositionCore(symbol, side, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> closePosition(String symbol, String side, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.closePositionCore(symbol, side, params));
     }
 
-    private Object closePositionCore(String symbol, String side, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order closePositionCore(String symbol, String side, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String productGroup = this.getProductGroupFromMarket(market);
-        String positionId = this.safeString(parameters, "positionId");
-        List<Object> positionIds = (List<Object>) (Object) (this.safeList(parameters, "positionIds", (List<Object>) null));
+        String positionId = this.safeString(params, "positionId");
+        List<Object> positionIds = this.safeList(params, "positionIds", null);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
         request.put("productGroup", productGroup);
         if (((((positionId) == null)) && (((positionIds) == null)))) {
-            Map<String, Object> batchResponse = (this.privatePostDeepcoinTradeBatchClosePosition(this.extend(request, parameters))).join();
-            List<Object> batchData = (List<Object>) (Object) (this.safeList(batchResponse, "data", new ArrayList<Object>()));
-            return this.parseOrder(this.safeDict(batchData, 0L, new HashMap<String, Object>()), market);
+            Map<String, Object> batchResponse = (this.privatePostDeepcoinTradeBatchClosePosition(this.extend(request, params))).join();
+            List<Object> batchData = this.safeList(batchResponse, "data", new ArrayList<Object>());
+            return new Order(this.parseOrder(this.safeDict(batchData, 0L, new HashMap<String, Object>()), market));
         }
         if (((positionId) != null)) {
             (request).put("positionIds", new ArrayList<String>(Arrays.asList(positionId)));
         }
-        Map<String, Object> paramsOmitted = (((((positionId) != null))) ? (this.omit(parameters, "positionId")) : (parameters));
+        Map<String, Object> paramsOmitted = (((((positionId) != null))) ? (this.omit(params, "positionId")) : (params));
         Map<String, Object> response = (this.privatePostDeepcoinTradeClosePositionByIds(this.extend(request, paramsOmitted))).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrder(this.safeDict(data, 0L, new HashMap<String, Object>()), market);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return new Order(this.parseOrder(this.safeDict(data, 0L, new HashMap<String, Object>()), market));
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String requestPath = path;
         if (java.util.Objects.equals(method, "GET")) {
-            String query = this.urlencode(parameters);
+            String query = this.urlencode(params);
             if ((((long) (query).length()) > (0L))) {
                 requestPath = ((path + "?") + query);
             }
@@ -3000,7 +2802,7 @@ public class Deepcoin extends DeepcoinApi {
             privateHeaders.put("appid", "200103");
             String requestBody = null;
             if (!java.util.Objects.equals(method, "GET")) {
-                String body = this.json(parameters);
+                String body = this.json(params);
                 (privateHeaders).put("Content-Type", "application/json");
                 payload = (payload + body);
                 requestBody = body;
@@ -3032,7 +2834,7 @@ public class Deepcoin extends DeepcoinApi {
         if ((((((((msg) != null))) && ((java.util.Objects.equals(msg, ""))))) && ((((sMsg) != null))))) {
             msg = sMsg;
         }
-        List<Object> errorList = (List<Object>) (Object) (this.safeList(data, "errorList", new ArrayList<Object>()));
+        List<Object> errorList = this.safeList(data, "errorList", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (errorList).size()); i++) {
             Map<String, Object> entry = this.safeDict(errorList, i, new HashMap<String, Object>());
             errorCode = this.safeString(entry, "errorCode");
@@ -3052,7 +2854,7 @@ public class Deepcoin extends DeepcoinApi {
             this.throwBroadlyMatchedException((Map<String, Object>) (((this.exceptions) == null ? null : (this.exceptions).get("broad"))), msg, feedback);
             throw new ExchangeError(feedback);
         } else {
-            List<Object> list = (List<Object>) (Object) (this.safeList(data, "list", new ArrayList<Object>()));
+            List<Object> list = this.safeList(data, "list", new ArrayList<Object>());
             if ((((((data) != null && (data).containsKey("list")))) && ((((list) == null))))) {
                 throw new NullResponse(feedback);
             }

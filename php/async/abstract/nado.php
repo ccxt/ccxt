@@ -10,193 +10,193 @@ abstract class nado extends \ccxt\async\Exchange {
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function gateway_public_get_symbols($params = array()) {
+    public function gateway_public_get_symbols($params = array()): \React\Promise\PromiseInterface {
         return $this->request('symbols', array('gateway', 'public'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function gateway_public_get_query($params = array()) {
+    public function gateway_public_get_query($params = array()): \React\Promise\PromiseInterface {
         return $this->request('query', array('gateway', 'public'), 'GET', $params, array("cost" => 2, "byType" => array("status" => 1, "contracts" => 1, "order" => 1, "subaccount_orders" => 2, "subaccount_info" => 2)));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function gateway_public_get_edge_query($params = array()) {
+    public function gateway_public_get_edge_query($params = array()): \React\Promise\PromiseInterface {
         return $this->request('edge/query', array('gateway', 'public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function gateway_public_post_query($params = array()) {
+    public function gateway_public_post_query($params = array()): \React\Promise\PromiseInterface {
         return $this->request('query', array('gateway', 'public'), 'POST', $params, array("cost" => 2, "byType" => array("status" => 1, "contracts" => 1, "order" => 1, "subaccount_orders" => 2, "subaccount_info" => 2)));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function gateway_public_post_edge_query($params = array()) {
+    public function gateway_public_post_edge_query($params = array()): \React\Promise\PromiseInterface {
         return $this->request('edge/query', array('gateway', 'public'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function gateway_private_post_execute($params = array()) {
+    public function gateway_private_post_execute($params = array()): \React\Promise\PromiseInterface {
         return $this->request('execute', array('gateway', 'private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function gatewayv2_public_get_assets($params = array()) {
+    public function gatewayv2_public_get_assets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('assets', array('gatewayV2', 'public'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function gatewayv2_public_get_pairs($params = array()) {
+    public function gatewayv2_public_get_pairs($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pairs', array('gatewayV2', 'public'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function gatewayv2_public_get_orderbook($params = array()) {
+    public function gatewayv2_public_get_orderbook($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orderbook', array('gatewayV2', 'public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function archive_post($params = array()) {
+    public function archive_post($params = array()): \React\Promise\PromiseInterface {
         return $this->request('', array('archive'), 'POST', $params, array("cost" => 2, "byQuery" => array("candlesticks" => [2, 100], "events" => [2, 10], "matches" => [2, 10], "orders" => [2, 20], "interest_and_funding" => [5])));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function archivev2_public_get_tickers($params = array()) {
+    public function archivev2_public_get_tickers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('tickers', array('archiveV2', 'public'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function archivev2_public_get_contracts($params = array()) {
+    public function archivev2_public_get_contracts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('contracts', array('archiveV2', 'public'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function archivev2_public_get_trades($params = array()) {
+    public function archivev2_public_get_trades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trades', array('archiveV2', 'public'), 'GET', $params, array("cost" => 4, "byRows" => [2, 50]));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function archivev2_public_get_symbols($params = array()) {
+    public function archivev2_public_get_symbols($params = array()): \React\Promise\PromiseInterface {
         return $this->request('symbols', array('archiveV2', 'public'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function trigger_private_post_execute($params = array()) {
+    public function trigger_private_post_execute($params = array()): \React\Promise\PromiseInterface {
         return $this->request('execute', array('trigger', 'private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function trigger_private_post_query($params = array()) {
+    public function trigger_private_post_query($params = array()): \React\Promise\PromiseInterface {
         return $this->request('query', array('trigger', 'private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function gatewayPublicGetSymbols($params = array()) {
+    public function gatewayPublicGetSymbols($params = array()): \React\Promise\PromiseInterface {
         return $this->request('symbols', array('gateway', 'public'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function gatewayPublicGetQuery($params = array()) {
+    public function gatewayPublicGetQuery($params = array()): \React\Promise\PromiseInterface {
         return $this->request('query', array('gateway', 'public'), 'GET', $params, array("cost" => 2, "byType" => array("status" => 1, "contracts" => 1, "order" => 1, "subaccount_orders" => 2, "subaccount_info" => 2)));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function gatewayPublicGetEdgeQuery($params = array()) {
+    public function gatewayPublicGetEdgeQuery($params = array()): \React\Promise\PromiseInterface {
         return $this->request('edge/query', array('gateway', 'public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function gatewayPublicPostQuery($params = array()) {
+    public function gatewayPublicPostQuery($params = array()): \React\Promise\PromiseInterface {
         return $this->request('query', array('gateway', 'public'), 'POST', $params, array("cost" => 2, "byType" => array("status" => 1, "contracts" => 1, "order" => 1, "subaccount_orders" => 2, "subaccount_info" => 2)));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function gatewayPublicPostEdgeQuery($params = array()) {
+    public function gatewayPublicPostEdgeQuery($params = array()): \React\Promise\PromiseInterface {
         return $this->request('edge/query', array('gateway', 'public'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function gatewayPrivatePostExecute($params = array()) {
+    public function gatewayPrivatePostExecute($params = array()): \React\Promise\PromiseInterface {
         return $this->request('execute', array('gateway', 'private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function gatewayV2PublicGetAssets($params = array()) {
+    public function gatewayV2PublicGetAssets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('assets', array('gatewayV2', 'public'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function gatewayV2PublicGetPairs($params = array()) {
+    public function gatewayV2PublicGetPairs($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pairs', array('gatewayV2', 'public'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function gatewayV2PublicGetOrderbook($params = array()) {
+    public function gatewayV2PublicGetOrderbook($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orderbook', array('gatewayV2', 'public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function archivePost($params = array()) {
+    public function archivePost($params = array()): \React\Promise\PromiseInterface {
         return $this->request('', array('archive'), 'POST', $params, array("cost" => 2, "byQuery" => array("candlesticks" => [2, 100], "events" => [2, 10], "matches" => [2, 10], "orders" => [2, 20], "interest_and_funding" => [5])));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function archiveV2PublicGetTickers($params = array()) {
+    public function archiveV2PublicGetTickers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('tickers', array('archiveV2', 'public'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function archiveV2PublicGetContracts($params = array()) {
+    public function archiveV2PublicGetContracts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('contracts', array('archiveV2', 'public'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function archiveV2PublicGetTrades($params = array()) {
+    public function archiveV2PublicGetTrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trades', array('archiveV2', 'public'), 'GET', $params, array("cost" => 4, "byRows" => [2, 50]));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function archiveV2PublicGetSymbols($params = array()) {
+    public function archiveV2PublicGetSymbols($params = array()): \React\Promise\PromiseInterface {
         return $this->request('symbols', array('archiveV2', 'public'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function triggerPrivatePostExecute($params = array()) {
+    public function triggerPrivatePostExecute($params = array()): \React\Promise\PromiseInterface {
         return $this->request('execute', array('trigger', 'private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function triggerPrivatePostQuery($params = array()) {
+    public function triggerPrivatePostQuery($params = array()): \React\Promise\PromiseInterface {
         return $this->request('query', array('trigger', 'private'), 'POST', $params, array("cost" => 1));
     }
 }

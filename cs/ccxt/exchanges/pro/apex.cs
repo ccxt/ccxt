@@ -925,10 +925,10 @@ public partial class apex : ccxt.apex
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
             string symbolsString = this.safeString(parts, 1, "");
             List<object> symbols = new List<object>((symbolsString).Split(new string[] { "," }, StringSplitOptions.None));
-            IList<object> positions = ((IList<object>)this.filterByArray(newPositions, "symbol", symbols, false));
+            List<ccxt.Position> positions = ccxt.BaseExchange.ToPositionList(this.filterByArray(newPositions, "symbol", symbols, false));
             if (!(this.isEmpty(positions)))
             {
-                client.resolve(positions, messageHash);
+                client.resolve(ccxt.BaseExchange.FromPositionList(positions), messageHash);
             }
         }
         client.resolve(newPositions, "positions");

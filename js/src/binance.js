@@ -7929,7 +7929,7 @@ export default class binance extends Exchange {
         const isOptionType = type === 'option';
         const isLinearType = this.isLinear(type, subType);
         const isInverseType = this.isInverse(type, subType);
-        const isContractConditional = (isLinearType || isInverseType) && (isConditional === true) && (!isPortfolioMargin);
+        const isContractConditional = (isLinearType || isInverseType) && (isConditional === true) && !(isInverseType && isPortfolioMargin);
         const clientOrderId = this.safeStringN(paramsPapi, ['origClientOrderId', 'clientOrderId', 'clientAlgoId']);
         if (clientOrderId !== undefined) {
             if (isOptionType) {
@@ -7954,6 +7954,9 @@ export default class binance extends Exchange {
         }
         else if (isLinearType) {
             if (isPortfolioMargin) {
+                if (isContractConditional) {
+                    return await this.papiGetUmAlgoAlgoOrder(this.extend(request, paramsStock));
+                }
                 return await this.papiGetUmOrder(this.extend(request, paramsStock));
             }
             else if (isConditional === true) {
@@ -11847,12 +11850,14 @@ export default class binance extends Exchange {
         const notionalString = this.safeString2(position, 'notional', 'notionalValue');
         const notionalStringAbs = Precise.stringAbs(notionalString);
         let maintenanceMarginPercentageString = undefined;
+        let maintenanceAmountString = '0';
         for (let i = 0; i < leverageBracket.length; i++) {
             const bracket = this.safeList(leverageBracket, i, []);
             if (Precise.stringLt(notionalStringAbs, this.safeString(bracket, 0))) {
                 break;
             }
             maintenanceMarginPercentageString = this.safeString(bracket, 1);
+            maintenanceAmountString = this.safeString(bracket, 2, '0');
         }
         const notional = this.parseNumber(notionalStringAbs);
         const contractsAbs = Precise.stringAbs(this.safeString(position, 'positionAmt'));
@@ -11900,7 +11905,7 @@ export default class binance extends Exchange {
                     const inner = Precise.stringMul(liquidationPriceString, onePlusMaintenanceMarginPercentageString);
                     const leftSide = Precise.stringAdd(inner, entryPriceSignString);
                     const quotePrecision = this.precisionFromString(this.safeString2(precision, 'quote', 'price'));
-                    collateralString = Precise.stringDiv(Precise.stringMul(leftSide, contractsAbs), '1', quotePrecision);
+                    collateralString = Precise.stringDiv(Precise.stringSub(Precise.stringMul(leftSide, contractsAbs), maintenanceAmountString), '1', quotePrecision);
                 }
                 else {
                     // walletBalance = (contracts * contractSize) * (±1/entryPrice - (±1 - mmp) / liquidationPrice)
@@ -11916,7 +11921,7 @@ export default class binance extends Exchange {
                     const leftSide = Precise.stringMul(contractsAbs, contractSizeString);
                     const rightSide = Precise.stringSub(Precise.stringDiv('1', entryPriceSignString), Precise.stringDiv(onePlusMaintenanceMarginPercentageString, liquidationPriceString));
                     const basePrecision = this.precisionFromString(this.safeString(precision, 'base'));
-                    collateralString = Precise.stringDiv(Precise.stringMul(leftSide, rightSide), '1', basePrecision);
+                    collateralString = Precise.stringDiv(Precise.stringSub(Precise.stringMul(leftSide, rightSide), maintenanceAmountString), '1', basePrecision);
                 }
             }
         }
@@ -11933,7 +11938,7 @@ export default class binance extends Exchange {
             timestamp = undefined;
         }
         const maintenanceMarginPercentage = this.parseNumber(maintenanceMarginPercentageString);
-        let maintenanceMarginString = Precise.stringMul(maintenanceMarginPercentageString, notionalStringAbs);
+        let maintenanceMarginString = Precise.stringSub(Precise.stringMul(maintenanceMarginPercentageString, notionalStringAbs), maintenanceAmountString);
         if (maintenanceMarginString === undefined) {
             // for a while, this new value was a backup to the existing calculations, but in future we might prioritize this
             maintenanceMarginString = this.safeString(position, 'maintMargin');
@@ -12042,7 +12047,8 @@ export default class binance extends Exchange {
                     const bracket = this.safeDict(brackets, j);
                     const floorValue = this.safeString2(bracket, 'notionalFloor', 'qtyFloor');
                     const maintenanceMarginPercentage = this.safeString(bracket, 'maintMarginRatio');
-                    result.push([floorValue, maintenanceMarginPercentage]);
+                    const maintenanceAmount = this.safeString(bracket, 'cum');
+                    result.push([floorValue, maintenanceMarginPercentage, maintenanceAmount]);
                 }
                 const leverageBracketsDict = this.safeDict(this.options, 'leverageBrackets', {});
                 leverageBracketsDict[symbol] = result;

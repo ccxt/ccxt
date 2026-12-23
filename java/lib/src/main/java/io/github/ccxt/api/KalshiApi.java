@@ -21,125 +21,15 @@ public class KalshiApi extends Exchange
         super(options);
     }
 
-    /**
-     * Calls the publicGetMarkets endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  publicGetMarkets (Object... optionalArgs)
-    {
-        return this.callAsync ("publicGetMarkets", optionalArgs);
-    }
-
-    /**
-     * Calls the publicGetMarketsTicker endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  publicGetMarketsTicker (Object... optionalArgs)
-    {
-        return this.callAsync ("publicGetMarketsTicker", optionalArgs);
-    }
-
-    /**
-     * Calls the publicGetMarketsTickerOrderbook endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  publicGetMarketsTickerOrderbook (Object... optionalArgs)
-    {
-        return this.callAsync ("publicGetMarketsTickerOrderbook", optionalArgs);
-    }
-
-    /**
-     * Calls the publicGetTrades endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  publicGetTrades (Object... optionalArgs)
-    {
-        return this.callAsync ("publicGetTrades", optionalArgs);
-    }
-
-    /**
-     * Calls the publicGetFundingRatesEstimate endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  publicGetFundingRatesEstimate (Object... optionalArgs)
-    {
-        return this.callAsync ("publicGetFundingRatesEstimate", optionalArgs);
-    }
-
-    /**
-     * Calls the publicGetFundingRatesHistorical endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  publicGetFundingRatesHistorical (Object... optionalArgs)
-    {
-        return this.callAsync ("publicGetFundingRatesHistorical", optionalArgs);
-    }
-
-    /**
-     * Calls the privateGetBalance endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  privateGetBalance (Object... optionalArgs)
-    {
-        return this.callAsync ("privateGetBalance", optionalArgs);
-    }
-
-    /**
-     * Calls the privateGetPositions endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  privateGetPositions (Object... optionalArgs)
-    {
-        return this.callAsync ("privateGetPositions", optionalArgs);
-    }
-
-    /**
-     * Calls the privateGetOrdersOrderId endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  privateGetOrdersOrderId (Object... optionalArgs)
-    {
-        return this.callAsync ("privateGetOrdersOrderId", optionalArgs);
-    }
-
-    /**
-     * Calls the privatePostOrders endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  privatePostOrders (Object... optionalArgs)
-    {
-        return this.callAsync ("privatePostOrders", optionalArgs);
-    }
-
-    /**
-     * Calls the privateDeleteOrdersOrderId endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  privateDeleteOrdersOrderId (Object... optionalArgs)
-    {
-        return this.callAsync ("privateDeleteOrdersOrderId", optionalArgs);
-    }
-
+    public CompletableFuture<Map<String, Object>> publicGetMarkets (Object... optionalArgs) { return this.callAsync ("publicGetMarkets", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetMarketsTicker (Object... optionalArgs) { return this.callAsync ("publicGetMarketsTicker", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetMarketsTickerOrderbook (Object... optionalArgs) { return this.callAsync ("publicGetMarketsTickerOrderbook", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetTrades (Object... optionalArgs) { return this.callAsync ("publicGetTrades", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetFundingRatesEstimate (Object... optionalArgs) { return this.callAsync ("publicGetFundingRatesEstimate", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetFundingRatesHistorical (Object... optionalArgs) { return this.callAsync ("publicGetFundingRatesHistorical", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetBalance (Object... optionalArgs) { return this.callAsync ("privateGetBalance", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetPositions (Object... optionalArgs) { return this.callAsync ("privateGetPositions", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGetOrdersOrderId (Object... optionalArgs) { return this.callAsync ("privateGetOrdersOrderId", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privatePostOrders (Object... optionalArgs) { return this.callAsync ("privatePostOrders", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateDeleteOrdersOrderId (Object... optionalArgs) { return this.callAsync ("privateDeleteOrdersOrderId", optionalArgs); }
 }

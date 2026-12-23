@@ -962,12 +962,8 @@ public partial class phemex : Exchange
             string first = this.safeString(symbols, 0);
             market = this.market(first);
         }
-        IList<object> _tuple2 = this.handleMarketTypeAndParams("fetchTickers", market, parameters);
-        string type = ((string)_tuple2[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple2[1]);
-        IList<object> _tuple3 = this.handleSubTypeAndParams("fetchTickers", market, paramsMarketType);
-        string subType = ((string)_tuple3[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple3[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTickers", market, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchTickers", market, paramsMarketType);
         Dictionary<string, object> query = this.omit(paramsSubType, "type");
         if ((type == "spot"))
         {
@@ -1488,9 +1484,7 @@ public partial class phemex : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple4 = this.handleMarketTypeAndParams("fetchBalance", null, parameters);
-        string type = ((string)_tuple4[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple4[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchBalance", null, parameters);
         string code = this.safeString(paramsMarketType, "code");
         Dictionary<string, object> paramsOmitted = this.omit(paramsMarketType, new List<object>() { "code" });
         Dictionary<string, object> request = new Dictionary<string, object>() {};
@@ -1500,9 +1494,7 @@ public partial class phemex : Exchange
         }
         if ((type == "swap"))
         {
-            (string?, IDictionary<string, object>) _tuple5 = this.handleOptionStringAndParams(paramsOmitted, "fetchBalance", "settle", "USDT");
-            string settle = _tuple5.Item1;
-            IDictionary<string, object> paramsSettle = _tuple5.Item2;
+            (string settle, IDictionary<string, object> paramsSettle) = this.handleOptionStringAndParams(paramsOmitted, "fetchBalance", "settle", "USDT");
             if (((code != null) || (settle != null)))
             {
                 string coin = null;
@@ -2105,9 +2097,7 @@ public partial class phemex : Exchange
                 string triggerType = this.safeString(orderParams, "triggerType", "ByMarkPrice");
                 request["triggerType"] = triggerType;
                 // set direction & exchange specific order type
-                IList<object> _tuple6 = this.handleParamString(orderParams, "triggerDirection");
-                string triggerDirection = ((string)_tuple6[0]);
-                IDictionary<string, object> paramsTriggerDirection = ((IDictionary<string, object>)_tuple6[1]);
+                (string triggerDirection, IDictionary<string, object> paramsTriggerDirection) = this.handleParamString(orderParams, "triggerDirection");
                 orderParams = paramsTriggerDirection;
                 if ((triggerDirection == null))
                 {
@@ -2892,9 +2882,7 @@ public partial class phemex : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple7 = this.handleMarketTypeAndParams("fetchMyTrades", market, parameters);
-        string type = ((string)_tuple7[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple7[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchMyTrades", market, parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((limit != null))
         {
@@ -3332,13 +3320,9 @@ public partial class phemex : Exchange
         }
         else
         {
-            (string?, IDictionary<string, object>) _tuple8 = this.handleOptionStringAndParams(paramsOmitted, "fetchPositions", "settle", code);
-            settle = _tuple8.Item1;
-            paramsSettle = _tuple8.Item2;
+            (settle, paramsSettle) = this.handleOptionStringAndParams(paramsOmitted, "fetchPositions", "settle", code);
         }
-        IList<object> _tuple9 = this.handleSubTypeAndParams("fetchPositions", market, paramsSettle);
-        string subType = ((string)_tuple9[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple9[1]);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchPositions", market, paramsSettle);
         bool isUSDTSettled = (settle == "USDT");
         if (isUSDTSettled)
         {
@@ -3356,9 +3340,7 @@ public partial class phemex : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() { { "currency", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) } };
         if (isUSDTSettled)
         {
-            (string?, IDictionary<string, object>) _tuple10 = this.handleOptionStringAndParams(paramsSubType, "fetchPositions", "method", "privateGetGAccountsAccountPositions");
-            string method = _tuple10.Item1;
-            IDictionary<string, object> paramsMethod = _tuple10.Item2;
+            (string method, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(paramsSubType, "fetchPositions", "method", "privateGetGAccountsAccountPositions");
             if ((method == "privateGetGAccountsAccountPositions"))
             {
                 Dictionary<string, object> accountPositionsResponse = await this.privateGetGAccountsAccountPositions(this.extend(request, paramsMethod));
@@ -4524,9 +4506,7 @@ public partial class phemex : Exchange
         {
             throw new BadRequest((this.id + " fetchFundingRateHistory() supports swap contracts only"));
         }
-        (bool?, IDictionary<string, object>) _tuple11 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple11.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple11.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, paramsPaginate, 100);
@@ -4549,9 +4529,7 @@ public partial class phemex : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple12 = this.handleUntilOption("end", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple12[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple12[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end", request, paramsPaginate);
         if (isUsdtSettled)
         {
             Dictionary<string, object> v2Response = await this.v2GetApiDataPublicDataFundingRateHistory(this.extend(requestUntil, paramsUntil));
@@ -4608,18 +4586,14 @@ public partial class phemex : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple13 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple13[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple13[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
         this.checkAddress(address, code, tagWithdrawTag);
         Dictionary<string, object> currency = this.currency(code);
-        (string?, IDictionary<string, object>) _tuple14 = this.handleNetworkCodeAndParams(paramsWithdrawTag);
-        string networkCode = _tuple14.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple14.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         string networkId = null;
         if ((networkCode != null))
         {
@@ -4881,9 +4855,7 @@ public partial class phemex : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple15 = this.handleUntilOption("endTime", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple15[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple15[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, parameters);
         Dictionary<string, object> response = await this.privateGetAssetsConvert(this.extend(requestUntil, paramsUntil));
         //
         //     {
@@ -5013,13 +4985,9 @@ public partial class phemex : Exchange
         }
         else
         {
-            (string?, IDictionary<string, object>) _tuple16 = this.handleOptionStringAndParams(paramsOmitted, "fetchPositionsADLRank", "settle", code);
-            settle = _tuple16.Item1;
-            paramsSettle = _tuple16.Item2;
+            (settle, paramsSettle) = this.handleOptionStringAndParams(paramsOmitted, "fetchPositionsADLRank", "settle", code);
         }
-        IList<object> _tuple17 = this.handleSubTypeAndParams("fetchPositionsADLRank", market, paramsSettle);
-        string subType = ((string)_tuple17[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple17[1]);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchPositionsADLRank", market, paramsSettle);
         bool isUSDTSettled = (settle == "USDT");
         if (isUSDTSettled)
         {
@@ -5037,9 +5005,7 @@ public partial class phemex : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() { { "currency", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) } };
         if (isUSDTSettled)
         {
-            (string?, IDictionary<string, object>) _tuple18 = this.handleOptionStringAndParams(paramsSubType, "fetchPositionsADLRank", "method", "privateGetGAccountsAccountPositions");
-            string method = _tuple18.Item1;
-            IDictionary<string, object> paramsMethod = _tuple18.Item2;
+            (string method, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(paramsSubType, "fetchPositionsADLRank", "method", "privateGetGAccountsAccountPositions");
             if ((method == "privateGetGAccountsAccountPositions"))
             {
                 Dictionary<string, object> accountPositionsResponse = await this.privateGetGAccountsAccountPositions(this.extend(request, paramsMethod));

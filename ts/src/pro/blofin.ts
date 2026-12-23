@@ -802,7 +802,9 @@ export default class blofin extends blofinRest {
             const positions = this.filterByArray (newPositions, 'symbol', [ symbol ], false);
             client.resolve (positions, channelName + ':' + symbol);
         }
-        client.resolve (newPositions, channelName);
+        if (channelName !== undefined) {
+            client.resolve (newPositions, channelName);
+        }
     }
 
     /**

@@ -92,33 +92,26 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://api-docs.poloniex.com/spot/api/public/market-data#candles
      * @see https://api-docs.poloniex.com/v3/futures/api/market/get-kline-data
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 500L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 500L)).join()), OHLCV.class, OHLCV::new);
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -169,8 +162,8 @@ public class Poloniex extends PoloniexApi {
             //             "1740770099999",
             //           ],
             //
-            List<Object> data = (List<Object>) (Object) (this.safeList(responseRaw, "data", (List<Object>) null));
-            return this.parseOHLCVs(data, market, timeframe, since, limit, false);
+            List<Object> data = this.safeList(responseRaw, "data", null);
+            return BaseExchange.toArray(this.parseOHLCVs(data, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
         }
         List<Object> response = (this.publicGetMarketsSymbolCandles(this.extend(requestUntil, paramsUntil))).join();
         //
@@ -193,19 +186,19 @@ public class Poloniex extends PoloniexApi {
         //         ]
         //     ]
         //
-        return this.parseOHLCVs(response, market, timeframe, since, limit, false);
+        return BaseExchange.toArray(this.parseOHLCVs(response, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     // Keep the flag boolean in TypeScript without narrowing the untyped PHP parent parameter.
-    public CompletableFuture<Object> loadMarkets(Object reload, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.loadMarketsCore(reload, parameters));
+    public CompletableFuture<Object> loadMarkets(Object reload, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.loadMarketsCore(reload, params));
     }
 
-    private Object loadMarketsCore(Object reload, Map<String, Object> parameters) {
+    private Object loadMarketsCore(Object reload, Map<String, Object> params) {
         if (reload == null) { reload = false; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Object markets = (super.loadMarkets(reload, parameters)).join();
-        Map<String, Object> currenciesByNumericId = this.safeDict(this.options, "currenciesByNumericId", (Map<String, Object>) null);
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Object markets = (super.loadMarkets(reload, params)).join();
+        Map<String, Object> currenciesByNumericId = this.safeDict(this.options, "currenciesByNumericId", null);
         if ((((((currenciesByNumericId) == null))) || (((reload) != null && !Boolean.FALSE.equals(reload) && !"".equals(reload))))) {
             (this.options).put("currenciesByNumericId", this.indexBy(this.currencies, "numericId"));
         }
@@ -213,32 +206,28 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#fetchMarkets
      * @description retrieves data on all markets for poloniex
      * @see https://api-docs.poloniex.com/spot/api/public/reference-data#symbol-information
      * @see https://api-docs.poloniex.com/v3/futures/api/market/get-all-product-info
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchSpotMarkets(parameters), this.fetchSwapMarkets(parameters)));
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchSpotMarkets(params), this.fetchSwapMarkets(params)));
         List<Object> results = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         return this.arrayConcat(((results) == null || (0) < 0 || (0) >= (results).size() ? null : (results).get(0)), ((results) == null || (1) < 0 || (1) >= (results).size() ? null : (results).get(1)));
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchSpotMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSpotMarketsCore(parameters));
+    public CompletableFuture<List<MarketInterface>> fetchSpotMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSpotMarketsCore(params));
     }
 
-    private List<MarketInterface> fetchSpotMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> markets = (this.publicGetMarkets(parameters)).join();
+    private List<MarketInterface> fetchSpotMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> markets = (this.publicGetMarkets(params)).join();
         //
         //     [
         //         {
@@ -265,14 +254,14 @@ public class Poloniex extends PoloniexApi {
         return (List<MarketInterface>) (Object) (this.parseMarkets(markets));
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchSwapMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSwapMarketsCore(parameters));
+    public CompletableFuture<List<MarketInterface>> fetchSwapMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSwapMarketsCore(params));
     }
 
-    private List<MarketInterface> fetchSwapMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchSwapMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // do similar as spot per https://api-docs.poloniex.com/v3/futures/api/market/get-product-info
-        Map<String, Object> response = (this.swapPublicGetV3MarketAllInstruments(parameters)).join();
+        Map<String, Object> response = (this.swapPublicGetV3MarketAllInstruments(params)).join();
         //
         //    {
         //        "code": "200",
@@ -311,7 +300,7 @@ public class Poloniex extends PoloniexApi {
         //                "limitMaxQty": "1000000"
         //            },
         //
-        List<Object> markets = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> markets = this.safeList(response, "data", new ArrayList<Object>());
         return (List<MarketInterface>) (Object) (this.parseMarkets(markets));
     }
 
@@ -334,7 +323,7 @@ public class Poloniex extends PoloniexApi {
         }
         String state = this.safeString(market, "state");
         Boolean active = java.util.Objects.equals(state, "NORMAL");
-        Map<String, Object> symbolTradeLimit = this.safeDict(market, "symbolTradeLimit", (Map<String, Object>) null);
+        Map<String, Object> symbolTradeLimit = this.safeDict(market, "symbolTradeLimit", null);
         // these are known defaults
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("id", id);
@@ -503,20 +492,17 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
      * @see https://api-docs.poloniex.com/spot/api/public/reference-data#system-timestamp
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Long fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetTimestamp(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetTimestamp(params)).join();
         return this.safeInteger(response, "serverTime");
     }
 
@@ -605,23 +591,19 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://api-docs.poloniex.com/spot/api/public/market-data#ticker
      * @see https://api-docs.poloniex.com/v3/futures/api/market/get-market-info
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, true, false);
         if (((symbolsNormalized) != null)) {
@@ -633,7 +615,7 @@ public class Poloniex extends PoloniexApi {
                 }
             }
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (java.util.Objects.equals(marketType, "swap")) {
@@ -664,8 +646,8 @@ public class Poloniex extends PoloniexApi {
             //                "iPx": "2.1834"
             //            },
             //
-            List<Object> data = (List<Object>) (Object) (this.safeList(responseRaw, "data", (List<Object>) null));
-            return this.parseTickers(data, symbolsNormalized, new HashMap<String, Object>());
+            List<Object> data = this.safeList(responseRaw, "data", null);
+            return new Tickers(this.parseTickers(data, symbolsNormalized, new HashMap<String, Object>()));
         }
         List<Object> response = (this.publicGetMarketsTicker24h(paramsMarketType)).join();
         //
@@ -692,24 +674,21 @@ public class Poloniex extends PoloniexApi {
         //         }
         //     ]
         //
-        return this.parseTickers(response, symbolsNormalized, new HashMap<String, Object>());
+        return new Tickers(this.parseTickers(response, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name poloniex#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://api-docs.poloniex.com/spot/api/public/reference-data#currencyv2-information
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> response = (this.publicGetV2Currencies(parameters)).join();
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> response = (this.publicGetV2Currencies(params)).join();
         //
         //    [
         //        {
@@ -746,7 +725,7 @@ public class Poloniex extends PoloniexApi {
         String id = this.safeString(currency, "coin");
         String code = this.safeCurrencyCode(id, null);
         Map<String, Object> networks = new HashMap<String, Object>();
-        List<Object> chains = (List<Object>) (Object) (this.safeList(currency, "networkList", new ArrayList<Object>()));
+        List<Object> chains = this.safeList(currency, "networkList", new ArrayList<Object>());
         Long chainsLength = Long.valueOf((long) (chains).size());
         for (int j = 0; j < java.util.Objects.requireNonNullElse(chainsLength, 0L).intValue(); j++) {
             Map<String, Object> chain = this.safeDict(chains, j, new HashMap<String, Object>());
@@ -794,32 +773,27 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://api-docs.poloniex.com/spot/api/public/market-data#ticker
      * @see https://api-docs.poloniex.com/v3/futures/api/market/get-market-info
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         String marketSymbol = (String) (((market) == null ? null : (market).get("symbol")));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("contract")))) {
-            Map<String, Object> tickers = (this.fetchTickers(new ArrayList<String>(Arrays.asList(marketSymbol)), parameters)).join();
-            Map<String, Object> contractTicker = this.safeDict(tickers, symbol, (Map<String, Object>) null);
-            return contractTicker;
+            Map<String, Object> tickers = (this.fetchTickers(new ArrayList<String>(Arrays.asList(marketSymbol)), params)).join();
+            Map<String, Object> contractTicker = this.safeDict(tickers, symbol, null);
+            return new Ticker(contractTicker);
         }
-        Map<String, Object> response = (this.publicGetMarketsSymbolTicker24h(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetMarketsSymbolTicker24h(this.extend(request, params))).join();
         //
         //     {
         //         "symbol" : "BTC_USDT",
@@ -842,7 +816,7 @@ public class Poloniex extends PoloniexApi {
         //         "markPrice" : "26444.11"
         //     }
         //
-        return this.parseTicker(response, market);
+        return new Ticker(this.parseTicker(response, market));
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -949,7 +923,7 @@ public class Poloniex extends PoloniexApi {
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, "_", null);
         String symbol = this.safeString(marketResolved, "symbol");
         String side = this.safeStringLower2(trade, "side", "takerSide");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String priceString = this.safeString2(trade, "price", "px");
         String amountString = this.safeString2(trade, "quantity", "qty");
         String costString = this.safeString2(trade, "amount", "amt");
@@ -980,23 +954,16 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://api-docs.poloniex.com/spot/api/public/market-data#trades
      * @see https://api-docs.poloniex.com/v3/futures/api/market/get-execution-info
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1005,7 +972,7 @@ public class Poloniex extends PoloniexApi {
             (request).put("limit", limit);
         }
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("contract")))) {
-            Map<String, Object> response = (this.swapPublicGetV3MarketTrades(this.extend(request, parameters))).join();
+            Map<String, Object> response = (this.swapPublicGetV3MarketTrades(this.extend(request, params))).join();
             //
             //     {
             //         code: "200",
@@ -1020,10 +987,10 @@ public class Poloniex extends PoloniexApi {
             //             cT: "1740777074704",
             //         },
             //
-            List<Object> tradesList = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-            return this.parseTrades(tradesList, market, since, limit, new HashMap<String, Object>());
+            List<Object> tradesList = this.safeList(response, "data", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseTrades(tradesList, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         }
-        List<Object> trades = (this.publicGetMarketsSymbolTrades(this.extend(request, parameters))).join();
+        List<Object> trades = (this.publicGetMarketsSymbolTrades(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -1037,37 +1004,30 @@ public class Poloniex extends PoloniexApi {
         //         }
         //     ]
         //
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name poloniex#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://api-docs.poloniex.com/spot/api/private/trade#trade-history
      * @see https://api-docs.poloniex.com/v3/futures/api/trade/get-execution-details
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch entries for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchMyTrades", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, null, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, null, true)).join()), Trade.class, Trade::new);
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -1129,8 +1089,8 @@ public class Poloniex extends PoloniexApi {
             //                "actType": "TRADING"
             //            },
             //
-            List<Object> data = (List<Object>) (Object) (this.safeList(raw, "data", new ArrayList<Object>()));
-            return this.parseTrades(data, market, since, limit, new HashMap<String, Object>());
+            List<Object> data = this.safeList(raw, "data", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseTrades(data, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         }
         List<Object> response = (this.privateGetTrades(this.extend(requestUntil, paramsUntil))).join();
         //
@@ -1154,7 +1114,7 @@ public class Poloniex extends PoloniexApi {
         //         }
         //     ]
         //
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public String parseOrderStatus(String status) {
@@ -1275,11 +1235,11 @@ public class Poloniex extends PoloniexApi {
         String marketId = this.safeString(order, "symbol");
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, "_", null);
         String symbol = this.safeString(marketResolved, "symbol");
-        List<Object> resultingTrades = (List<Object>) (Object) (this.safeList(order, "resultingTrades", (List<Object>) null));
+        List<Object> resultingTrades = this.safeList(order, "resultingTrades", null);
         if (((resultingTrades) == null)) {
-            Map<String, Object> tradesByMarket = this.safeDict(order, "resultingTrades", (Map<String, Object>) null);
+            Map<String, Object> tradesByMarket = this.safeDict(order, "resultingTrades", null);
             if (((tradesByMarket) != null)) {
-                resultingTrades = (List<Object>) (Object) (this.safeList(tradesByMarket, this.safeString(marketResolved, "id", marketId), (List<Object>) null));
+                resultingTrades = this.safeList(tradesByMarket, this.safeString(marketResolved, "id", marketId), null);
             }
         }
         String price = this.safeStringN(order, new ArrayList<String>(Arrays.asList("price", "rate", "px")));
@@ -1295,7 +1255,7 @@ public class Poloniex extends PoloniexApi {
         String rawType = this.safeString(order, "type");
         String type = this.parseOrderType(rawType);
         String id = this.safeStringN(order, new ArrayList<String>(Arrays.asList("orderNumber", "id", "orderId", "ordId")));
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCurrency = this.safeString2(order, "tokenFeeCurrency", "feeCcy");
         String feeCost = null;
         String feeCurrencyCode = null;
@@ -1373,33 +1333,27 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://api-docs.poloniex.com/spot/api/private/order#open-orders
      * @see https://api-docs.poloniex.com/spot/api/private/smart-order#open-orders  // trigger orders
      * @see https://api-docs.poloniex.com/v3/futures/api/trade/get-current-orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] set true to fetch trigger orders instead of regular orders
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOpenOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOpenOrders", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (((limit) != null)) {
@@ -1454,8 +1408,8 @@ public class Poloniex extends PoloniexApi {
             //                "qCcy": "USDT"
             //            },
             //
-            List<Object> orders = (List<Object>) (Object) (this.safeList(raw, "data", new ArrayList<Object>()));
-            return this.parseOrders(orders, market, since, limit, extension);
+            List<Object> orders = this.safeList(raw, "data", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, extension), Order.class, Order::new);
         }
         Map<String, Object> query = this.extend(request, paramsOmitted);
         List<Object> response = (((java.util.Objects.equals(isTrigger, true))) ? ((this.privateGetSmartorders(query)).join()) : ((this.privateGetOrders(query)).join()));
@@ -1482,35 +1436,28 @@ public class Poloniex extends PoloniexApi {
         //         }
         //     ]
         //
-        return this.parseOrders(response, market, since, limit, extension);
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, extension), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name poloniex#fetchClosedOrders
      * @see https://api-docs.poloniex.com/v3/futures/api/trade/get-order-history
      * @description fetches information on multiple closed orders made by the user
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest entry
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchClosedOrders", market, parameters, "swap");
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchClosedOrders", market, params, "swap");
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (java.util.Objects.equals(marketType, "spot")) {
@@ -1566,40 +1513,35 @@ public class Poloniex extends PoloniexApi {
         //                "qCcy": "USDT"
         //            },
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrders(data, market, since, limit, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(data, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name poloniex#createOrder
      * @description create a trade order
      * @see https://api-docs.poloniex.com/spot/api/private/order#create-order
      * @see https://api-docs.poloniex.com/spot/api/private/smart-order#create-order  // trigger orders
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.triggerPrice] the price at which a trigger order is triggered at
      * @param {float} [params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
      * @param {string} [params.clientOrderId] a unique identifier for the order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("side", ((side)).toUpperCase());
-        Double triggerPrice = this.safeNumber2(parameters, "stopPrice", "triggerPrice", null);
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.orderRequest(symbol, type, side, amount, request, price, parameters);
+        Double triggerPrice = this.safeNumber2(params, "stopPrice", "triggerPrice", null);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.orderRequest(symbol, type, side, amount, request, price, params);
         Map<String, Object> requestValue = _arr0.first();
         Map<String, Object> paramsValue = _arr0.second();
         if ((((Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) || ((Boolean.TRUE.equals(((market) == null ? null : (market).get("future"))))))) {
@@ -1608,7 +1550,7 @@ public class Poloniex extends PoloniexApi {
             // {"code":200,"msg":"Success","data":{"ordId":"418876147745775616","clOrdId":"polo418876147745775616"}}
             //
             Map<String, Object> order = this.safeDict(responseInitial, "data", new HashMap<String, Object>());
-            return this.parseOrder(this.extend(new HashMap<String, Object>(), order), market);
+            return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), order), market));
         }
         Map<String, Object> query = this.extend(requestValue, paramsValue);
         Map<String, Object> response = (((((triggerPrice) != null))) ? ((this.privatePostSmartorders(query)).join()) : ((this.privatePostOrders(query)).join()));
@@ -1618,12 +1560,10 @@ public class Poloniex extends PoloniexApi {
         //         "clientOrderId" : ""
         //     }
         //
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), response), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), response), market));
     }
 
     /**
-     * @method
-     * @name poloniex#createOrders
      * @description create a list of trade orders, all orders must be of the same market type, either spot or swap
      * @see https://api-docs.poloniex.com/spot/api/private/order#create-multiple-orders
      * @see https://api-docs.poloniex.com/v3/futures/api/trade/place-multiple-orders
@@ -1631,18 +1571,17 @@ public class Poloniex extends PoloniexApi {
      * @param {object} [params] extra parameters specific to the exchange API endpoint, applied to every order
      * @param {string} [params.marginMode] *swap only* 'cross' or 'isolated', defaults to 'cross'
      * @param {string} [params.posSide] *swap only* 'LONG', 'SHORT' or 'BOTH', defaults to 'BOTH', the batch endpoint requires it explicitly
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters));
+    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, params));
     }
 
-    private List<Order> createOrdersCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> createOrdersCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         List<Object> ordersRequests = new ArrayList<Object>();
         List<Object> ordersMarkets = new ArrayList<Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Boolean isContract = false;
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
             Object rawOrder = ((orders) == null || (i) < 0 || (i) >= (orders).size() ? null : (orders).get(i));
@@ -1662,7 +1601,7 @@ public class Poloniex extends PoloniexApi {
             Double price = this.safeNumber(rawOrder, "price", null);
             Map<String, Object> orderParams = this.safeDict(rawOrder, "params", new HashMap<String, Object>());
             // the request body is a bare list, so there is no room for common params - extend each order with them instead
-            Map<String, Object> extendedParams = this.extend(orderParams, parameters);
+            Map<String, Object> extendedParams = this.extend(orderParams, params);
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("symbol", ((marketInner) == null ? null : (marketInner).get("id")));
             request.put("side", this.safeStringUpper(rawOrder, "side"));
@@ -1688,7 +1627,7 @@ public class Poloniex extends PoloniexApi {
         Long dataLength = Long.valueOf((long) (data).size());
         for (int i2 = 0; i2 < java.util.Objects.requireNonNullElse(dataLength, 0L).intValue(); i2++) {
             Map<String, Object> entry = this.safeDict(data, i2, new HashMap<String, Object>());
-            Map<String, Object> entryMarket = this.safeDict(ordersMarkets, i2, (Map<String, Object>) null);
+            Map<String, Object> entryMarket = this.safeDict(ordersMarkets, i2, null);
             (results).add(this.parseOrder(entry, entryMarket));
         }
         return (List<Order>) (Object) (results);
@@ -1711,7 +1650,7 @@ public class Poloniex extends PoloniexApi {
             //         ]
             //     }
             //
-            return (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+            return this.safeList(response, "data", new ArrayList<Object>());
         } else {
             //
             //     [
@@ -1723,21 +1662,21 @@ public class Poloniex extends PoloniexApi {
         }
     }
 
-    public Pair<Map<String, Object>, Map<String, Object>> orderRequest(String symbol, String type, String side, Object amount, Map<String, Object> request, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Pair<Map<String, Object>, Map<String, Object>> orderRequest(String symbol, String type, String side, Object amount, Map<String, Object> request, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // build the request on a copy: the caller keeps its own dict and reads ours
         Map<String, Object> result = this.extend(new HashMap<String, Object>(), request);
-        Double triggerPrice = this.safeNumber2(parameters, "stopPrice", "triggerPrice", null);
+        Double triggerPrice = this.safeNumber2(params, "stopPrice", "triggerPrice", null);
         Map<String, Object> market = this.market(symbol);
         Boolean isContract = (java.util.Objects.equals(((market) == null ? null : (market).get("contract")), true));
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "marginMode", null));
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "marginMode", null));
         String marginMode = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsMarginMode = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         List<?> _arr1 = (List<?>) (this.handleParamString(paramsMarginMode, "hedged", null));
         String hedged = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
         Map<String, Object> paramsHedged = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
         // marginMode and hedged are consumed for contract markets only
-        Map<String, Object> query = parameters;
+        Map<String, Object> query = params;
         if (Boolean.TRUE.equals(isContract)) {
             query = paramsHedged;
         }
@@ -1832,28 +1771,22 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#editOrder
      * @description edit a trade order
      * @see https://api-docs.poloniex.com/spot/api/private/order#cancel-replace-order
      * @see https://api-docs.poloniex.com/spot/api/private/smart-order#cancel-replace-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} [amount] how much of the currency you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.triggerPrice] The price at which a trigger order is triggered at
      * @param {string} [params.clientOrderId] a unique identifier for the order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("spot"))))) {
@@ -1861,8 +1794,8 @@ public class Poloniex extends PoloniexApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", id);
-        Double triggerPrice = this.safeNumber2(parameters, "stopPrice", "triggerPrice", null);
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.orderRequest(symbol, type, side, amount, request, price, parameters);
+        Double triggerPrice = this.safeNumber2(params, "stopPrice", "triggerPrice", null);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.orderRequest(symbol, type, side, amount, request, price, params);
         Map<String, Object> requestValue = _arr0.first();
         Map<String, Object> paramsValue = _arr0.second();
         Map<String, Object> query = this.extend(requestValue, paramsValue);
@@ -1877,15 +1810,15 @@ public class Poloniex extends PoloniexApi {
         _m1.put("side", side);
         _m1.put("type", type);
         Map<String, Object> order = this.extend(response, _m1);
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), order), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), order), market));
     }
 
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         //
         // @method
         // @name poloniex#cancelOrder
@@ -1907,7 +1840,7 @@ public class Poloniex extends PoloniexApi {
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("spot"))))) {
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
             (request).put("ordId", id);
-            Map<String, Object> raw = (this.swapPrivateDeleteV3TradeOrder(this.extend(request, parameters))).join();
+            Map<String, Object> raw = (this.swapPrivateDeleteV3TradeOrder(this.extend(request, params))).join();
             //
             //    {
             //        "code": "200",
@@ -1918,13 +1851,13 @@ public class Poloniex extends PoloniexApi {
             //        }
             //    }
             //
-            return this.parseOrder(this.safeDict(raw, "data", new HashMap<String, Object>()), (Map<String, Object>) null);
+            return new Order(this.parseOrder(this.safeDict(raw, "data", new HashMap<String, Object>()), null));
         }
-        String clientOrderId = this.safeString(parameters, "clientOrderId");
+        String clientOrderId = this.safeString(params, "clientOrderId");
         String idValue = (((((clientOrderId) != null))) ? (clientOrderId) : (id));
         (request).put("id", idValue);
-        Boolean isTrigger = this.safeBool2(parameters, "trigger", "stop", null);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId", "trigger", "stop")));
+        Boolean isTrigger = this.safeBool2(params, "trigger", "stop", null);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("clientOrderId", "trigger", "stop")));
         Map<String, Object> query = this.extend(request, paramsOmitted);
         Map<String, Object> response = (((java.util.Objects.equals(isTrigger, true))) ? ((this.privateDeleteSmartordersId(query)).join()) : ((this.privateDeleteOrdersId(query)).join()));
         //
@@ -1936,36 +1869,32 @@ public class Poloniex extends PoloniexApi {
         //       "message":""
         //   }
         //
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), response), (Map<String, Object>) null);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), response), null));
     }
 
     /**
-     * @method
-     * @name poloniex#cancelOrders
      * @description cancel multiple orders
      * @see https://api-docs.poloniex.com/spot/api/private/order#cancel-multiple-orders-by-ids
      * @see https://api-docs.poloniex.com/v3/futures/api/trade/cancel-multiple-orders
      * @param {string[]} ids order ids
      * @param {string} [symbol] unified market symbol, required for swap markets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string[]} [params.clientOrderIds] alternative to ids, cancel by client order ids
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelOrders", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
-        List<Object> clientOrderIds = (List<Object>) (Object) (this.safeList2(paramsMarketType, "clientOrderIds", "clOrdIds", (List<Object>) null));
+        List<Object> clientOrderIds = this.safeList2(paramsMarketType, "clientOrderIds", "clOrdIds", null);
         Map<String, Object> query = this.omit(paramsMarketType, new ArrayList<String>(Arrays.asList("clientOrderIds", "clOrdIds")));
         Map<String, Object> request = new HashMap<String, Object>();
         Long idsLength = Long.valueOf((long) (ids).size());
@@ -1991,8 +1920,8 @@ public class Poloniex extends PoloniexApi {
             //         ]
             //     }
             //
-            List<Object> data = (List<Object>) (Object) (this.safeList(responseRaw, "data", new ArrayList<Object>()));
-            return this.parseOrders(data, market, null, null, new HashMap<String, Object>());
+            List<Object> data = this.safeList(responseRaw, "data", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseOrders(data, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
         }
         if (((idsLength) != null && ((idsLength).longValue() > (0L)))) {
             (request).put("orderIds", ids);
@@ -2006,36 +1935,32 @@ public class Poloniex extends PoloniexApi {
         //         { "orderId": "123456789", "clientOrderId": "", "state": "PENDING_CANCEL", "code": 200, "message": "" }
         //     ]
         //
-        return this.parseOrders(response, market, null, null, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name poloniex#cancelAllOrders
      * @description cancel all open orders
      * @see https://api-docs.poloniex.com/spot/api/private/order#cancel-all-orders
      * @see https://api-docs.poloniex.com/spot/api/private/smart-order#cancel-all-orders  // trigger orders
      * @see https://api-docs.poloniex.com/v3/futures/api/trade/cancel-all-orders - contract markets
      * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] true if canceling trigger orders
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbols", new ArrayList<Object>());
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbols", new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("id")))));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelAllOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelAllOrders", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (((java.util.Objects.equals(marketType, "swap")) || (java.util.Objects.equals(marketType, "future")))) {
@@ -2054,8 +1979,8 @@ public class Poloniex extends PoloniexApi {
             //        ]
             //    }
             //
-            List<Object> orders = (List<Object>) (Object) (this.safeList(raw, "data", new ArrayList<Object>()));
-            return this.parseOrders(orders, market, null, null, new HashMap<String, Object>());
+            List<Object> orders = this.safeList(raw, "data", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseOrders(orders, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
         }
         Boolean isTrigger = this.safeBool2(paramsMarketType, "trigger", "stop", null);
         Map<String, Object> paramsOmitted = this.omit(paramsMarketType, new ArrayList<String>(Arrays.asList("trigger", "stop")));
@@ -2078,37 +2003,32 @@ public class Poloniex extends PoloniexApi {
         //         }
         //     ]
         //
-        return this.parseOrders(response, market, null, null, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name poloniex#fetchOrder
      * @description fetch an order by it's id
      * @see https://api-docs.poloniex.com/spot/api/private/order#order-details
      * @see https://api-docs.poloniex.com/spot/api/private/smart-order#open-orders  // trigger orders
-     * @param {string} id order id
      * @param {string} symbol unified market symbol, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] true if fetching a trigger order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         String idValue = this.numberToString(id);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", idValue);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrder", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrder", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (!java.util.Objects.equals(marketType, "spot")) {
@@ -2139,19 +2059,19 @@ public class Poloniex extends PoloniexApi {
         //         "updateTime": 1646196019020
         //     }
         //
-        Map<String, Object> order = this.parseOrder(response, (Map<String, Object>) null);
+        Map<String, Object> order = this.parseOrder(response, null);
         (order).put("id", idValue);
-        return order;
+        return new Order(order);
     }
 
-    public CompletableFuture<String> fetchOrderStatus(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderStatusCore(id, symbol, parameters));
+    public CompletableFuture<String> fetchOrderStatus(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderStatusCore(id, symbol, params));
     }
 
-    private String fetchOrderStatusCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private String fetchOrderStatusCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        List<Object> orders = (List<Object>) (Object) ((this.fetchOpenOrders(symbol, null, null, parameters)).join());
+        List<Object> orders = (List<Object>) (Object) ((this.fetchOpenOrders(symbol, null, null, params)).join());
         Map<String, Object> indexed = this.indexBy(orders, "id");
         Map<String, Object> statuses = new HashMap<String, Object>();
         statuses.put("true", "open");
@@ -2161,27 +2081,19 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#fetchOrderTrades
      * @description fetch all the trades made from a single order
      * @see https://api-docs.poloniex.com/spot/api/private/trade#trades-by-order-id
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, params));
     }
 
-    private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", id);
-        List<Object> trades = (this.privateGetOrdersIdTrades(this.extend(request, parameters))).join();
+        List<Object> trades = (this.privateGetOrdersIdTrades(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -2203,7 +2115,7 @@ public class Poloniex extends PoloniexApi {
         //         }
         //     ]
         //
-        return this.parseTrades(trades, null, null, null, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, null, null, null, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Balances parseBalanceList(Object response) {
@@ -2215,9 +2127,9 @@ public class Poloniex extends PoloniexApi {
         if (((response) instanceof List)) {
             for (int i = 0; i < (int) ((long) ((List<?>) (response)).size()); i++) {
                 Map<String, Object> account = this.safeDict(response, i, new HashMap<String, Object>());
-                List<Object> balances = (List<Object>) (Object) (this.safeList(account, "balances", new ArrayList<Object>()));
+                List<Object> balances = this.safeList(account, "balances", new ArrayList<Object>());
                 for (int j = 0; j < (int) ((long) (balances).size()); j++) {
-                    Map<String, Object> balance = this.safeDict(balances, j, (Map<String, Object>) null);
+                    Map<String, Object> balance = this.safeDict(balances, j, null);
                     String currencyId = this.safeString(balance, "currency");
                     String code = this.safeCurrencyCode(currencyId, null);
                     Map<String, Object> newAccount = this.account();
@@ -2234,9 +2146,9 @@ public class Poloniex extends PoloniexApi {
         Long ts = this.safeInteger(response, "uTime");
         (result).put("timestamp", ts);
         (result).put("datetime", this.iso8601(ts));
-        List<Object> details = (List<Object>) (Object) (this.safeList(response, "details", new ArrayList<Object>()));
+        List<Object> details = this.safeList(response, "details", new ArrayList<Object>());
         for (int i2 = 0; i2 < (int) ((long) (details).size()); i2++) {
-            Map<String, Object> balance2 = this.safeDict(details, i2, (Map<String, Object>) null);
+            Map<String, Object> balance2 = this.safeDict(details, i2, null);
             String currencyId2 = this.safeString(balance2, "ccy");
             String code2 = this.safeCurrencyCode(currencyId2, null);
             Map<String, Object> account2 = this.account();
@@ -2250,22 +2162,18 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://api-docs.poloniex.com/spot/api/private/account#all-account-balances
      * @see https://api-docs.poloniex.com/v3/futures/api/account/balance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBalance", (Map<String, Object>) null, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBalance", null, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (!java.util.Objects.equals(marketType, "spot")) {
@@ -2308,7 +2216,7 @@ public class Poloniex extends PoloniexApi {
             //    }
             //
             Map<String, Object> data = this.safeDict(responseRaw, "data", new HashMap<String, Object>());
-            return this.parseBalanceList(data);
+            return new Balances(this.parseBalanceList(data));
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("accountType", "SPOT");
@@ -2329,25 +2237,22 @@ public class Poloniex extends PoloniexApi {
         //         }
         //     ]
         //
-        return this.parseBalanceList(response);
+        return new Balances(this.parseBalanceList(response));
     }
 
     /**
-     * @method
-     * @name poloniex#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://api-docs.poloniex.com/spot/api/private/account#fee-info
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> response = (this.privateGetFeeinfo(parameters)).join();
+        Map<String, Object> response = (this.privateGetFeeinfo(params)).join();
         //
         //     {
         //         "trxDiscount" : false,
@@ -2369,26 +2274,21 @@ public class Poloniex extends PoloniexApi {
             _m0.put("tierBased", true);
             (result).put(symbol, _m0);
         }
-        return result;
+        return new TradingFees(result);
     }
 
     /**
-     * @method
-     * @name poloniex#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://api-docs.poloniex.com/spot/api/public/market-data#order-book
      * @see https://api-docs.poloniex.com/v3/futures/api/market/get-order-book
-     * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return, rounded up to one of 5, 10, 20, 50, 100, 150
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -2398,7 +2298,7 @@ public class Poloniex extends PoloniexApi {
             (request).put("limit", this.findNearestCeiling(new ArrayList<Object>(Arrays.asList(5L, 10L, 20L, 50L, 100L, 150L)), limit));
         }
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("contract")))) {
-            Map<String, Object> responseRaw = (this.swapPublicGetV3MarketOrderBook(this.extend(request, parameters))).join();
+            Map<String, Object> responseRaw = (this.swapPublicGetV3MarketOrderBook(this.extend(request, params))).join();
             //
             //    {
             //       "code": 200,
@@ -2413,9 +2313,9 @@ public class Poloniex extends PoloniexApi {
             //
             Map<String, Object> data = this.safeDict(responseRaw, "data", new HashMap<String, Object>());
             Long ts = this.safeInteger(data, "ts");
-            return this.parseOrderBook(data, symbol, ts, null, null, null, null, null);
+            return new OrderBook(this.parseOrderBook(data, symbol, ts, null, null, null, null, null));
         }
-        Map<String, Object> response = (this.publicGetMarketsSymbolOrderBook(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetMarketsSymbolOrderBook(this.extend(request, params))).join();
         //
         //     {
         //         "time" : 1659695219507,
@@ -2426,8 +2326,8 @@ public class Poloniex extends PoloniexApi {
         //     }
         //
         Long timestamp = this.safeInteger(response, "time");
-        List<Object> asks = (List<Object>) (Object) (this.safeList(response, "asks", new ArrayList<Object>()));
-        List<Object> bids = (List<Object>) (Object) (this.safeList(response, "bids", new ArrayList<Object>()));
+        List<Object> asks = this.safeList(response, "asks", new ArrayList<Object>());
+        List<Object> bids = this.safeList(response, "bids", new ArrayList<Object>());
         List<Object> asksResult = new ArrayList<Object>();
         List<Object> bidsResult = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (asks).size()); i++) {
@@ -2451,24 +2351,19 @@ public class Poloniex extends PoloniexApi {
         _m0.put("timestamp", timestamp);
         _m0.put("datetime", this.iso8601(timestamp));
         _m0.put("nonce", null);
-        return _m0;
+        return new OrderBook(_m0);
     }
 
     /**
-     * @method
-     * @name poloniex#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://api-docs.poloniex.com/v3/futures/api/market/get-current-funding-rate
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
@@ -2476,7 +2371,7 @@ public class Poloniex extends PoloniexApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.swapPublicGetV3MarketFundingRate(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.swapPublicGetV3MarketFundingRate(this.extend(request, params))).join();
         //
         //    {
         //        "code": 200,
@@ -2491,7 +2386,7 @@ public class Poloniex extends PoloniexApi {
         //    }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseFundingRate(data, market);
+        return new FundingRate(this.parseFundingRate(data, market));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -2543,20 +2438,15 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#fetchOpenInterest
      * @description retrieves the open interest of a contract trading pair
      * @see https://api-docs.poloniex.com/v3/futures/api/market/current-open-positions
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, parameters)).thenApply(OpenInterest::new);
+    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, params));
     }
 
-    private Object fetchOpenInterestCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterest fetchOpenInterestCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
@@ -2564,7 +2454,7 @@ public class Poloniex extends PoloniexApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.swapPublicGetV3MarketOpenInterest(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.swapPublicGetV3MarketOpenInterest(this.extend(request, params))).join();
         //
         //    {
         //        "code": 200,
@@ -2576,7 +2466,7 @@ public class Poloniex extends PoloniexApi {
         //    }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseOpenInterest(data, market);
+        return new OpenInterest(this.parseOpenInterest(data, market));
     }
 
     public Map<String, Object> parseOpenInterest(Object interest, Map<String, Object> market) {
@@ -2602,56 +2492,47 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#createDepositAddress
      * @description create a currency deposit address
      * @see https://api-docs.poloniex.com/spot/api/private/wallet#deposit-addresses
      * @param {string} code unified currency code of the currency for the deposit address
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, params));
     }
 
-    private Object createDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress createDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> prepared = this.prepareRequestForDepositAddress(code, parameters);
-        Map<String, Object> request = this.safeDict(prepared, "request", (Map<String, Object>) null);
-        Map<String, Object> paramsValue = this.safeDict(prepared, "query", (Map<String, Object>) null);
+        Map<String, Object> prepared = this.prepareRequestForDepositAddress(code, params);
+        Map<String, Object> request = this.safeDict(prepared, "request", null);
+        Map<String, Object> paramsValue = this.safeDict(prepared, "query", null);
         Map<String, Object> currency = this.currency(code);
-        Map<String, Object> networkEntry = this.safeDict(prepared, "networkEntry", (Map<String, Object>) null);
+        Map<String, Object> networkEntry = this.safeDict(prepared, "networkEntry", null);
         Map<String, Object> response = (this.privatePostWalletsAddress(this.extend(request, paramsValue))).join();
         //
         //     {
         //         "address" : "0xfxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxf"
         //     }
         //
-        return this.parseDepositAddressSpecial(response, currency, networkEntry);
+        return new DepositAddress(this.parseDepositAddressSpecial(response, currency, networkEntry));
     }
 
     /**
-     * @method
-     * @name poloniex#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://api-docs.poloniex.com/spot/api/private/wallet#deposit-addresses
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> prepared = this.prepareRequestForDepositAddress(code, parameters);
-        Map<String, Object> request = this.safeDict(prepared, "request", (Map<String, Object>) null);
-        Map<String, Object> paramsValue = this.safeDict(prepared, "query", (Map<String, Object>) null);
+        Map<String, Object> prepared = this.prepareRequestForDepositAddress(code, params);
+        Map<String, Object> request = this.safeDict(prepared, "request", null);
+        Map<String, Object> paramsValue = this.safeDict(prepared, "query", null);
         Map<String, Object> currency = this.currency(code);
-        Map<String, Object> networkEntry = this.safeDict(prepared, "networkEntry", (Map<String, Object>) null);
+        Map<String, Object> networkEntry = this.safeDict(prepared, "networkEntry", null);
         Map<String, Object> response = (this.privateGetWalletsAddresses(this.extend(request, paramsValue))).join();
         //
         //     {
@@ -2663,16 +2544,16 @@ public class Poloniex extends PoloniexApi {
         if (((length) != null && ((length).longValue() < (1L)))) {
             throw new ExchangeError((this.id + " fetchDepositAddress() returned an empty response, you might need to try \"createDepositAddress\" at first and then use \"fetchDepositAddress\""));
         }
-        return this.parseDepositAddressSpecial(response, currency, networkEntry);
+        return new DepositAddress(this.parseDepositAddressSpecial(response, currency, networkEntry));
     }
 
-    public Map<String, Object> prepareRequestForDepositAddress(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> prepareRequestForDepositAddress(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (!((((this.currencies) != null && (this.currencies).containsKey(code))))) {
             throw new BadSymbol((((this.id + " fetchDepositAddress(): can not recognize ") + code) + " currency, you might try using unified currency-code and add provide specific \"network\" parameter, like: fetchDepositAddress(\"USDT\", { \"network\": \"TRC20\" })"));
         }
         Map<String, Object> currency = this.currency(code);
-        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(parameters));
+        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(params));
         String networkCodeRaw = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((networkCodeRaw) == null)) {
@@ -2681,7 +2562,7 @@ public class Poloniex extends PoloniexApi {
         }
         String exchangeNetworkId = null;
         String networkCode = this.networkIdToCode(networkCodeRaw, code);
-        Map<String, Object> networkEntry = (((((networkCode) == null))) ? (null) : (this.safeDict(((currency) == null ? null : (currency).get("networks")), networkCode, (Map<String, Object>) null)));
+        Map<String, Object> networkEntry = (((((networkCode) == null))) ? (null) : (this.safeDict(((currency) == null ? null : (currency).get("networks")), networkCode, null)));
         if (((networkEntry) != null)) {
             exchangeNetworkId = this.safeString(networkEntry, "id");
         } else {
@@ -2721,23 +2602,18 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#transfer
      * @description transfer currency internally between wallets on the same account
      * @see https://api-docs.poloniex.com/spot/api/private/account#accounts-transfer
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from
      * @param {string} toAccount account to transfer to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> currency = this.currency(code);
         Object accountsByType = ((this.options) == null ? null : (this.options).get("accountsByType"));
@@ -2749,7 +2625,7 @@ public class Poloniex extends PoloniexApi {
         request.put("currency", ((currency) == null ? null : (currency).get("id")));
         request.put("fromAccount", fromId);
         request.put("toAccount", toId);
-        Map<String, Object> response = (this.privatePostAccountsTransfer(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostAccountsTransfer(this.extend(request, params))).join();
         //
         //    {
         //        "transferId" : "168041074"
@@ -2759,29 +2635,25 @@ public class Poloniex extends PoloniexApi {
         _m0.put("amount", this.parseNumber(amountToPrecision));
         _m0.put("fromAccount", fromAccount);
         _m0.put("toAccount", toAccount);
-        return this.extend(this.parseTransfer(response, currency), _m0);
+        return new TransferEntry(this.extend(this.parseTransfer(response, currency), _m0));
     }
 
     /**
-     * @method
-     * @name poloniex#fetchTransfer
      * @description fetch a transfer
      * @see https://api-docs.poloniex.com/spot/api/private/account#accounts-transfer-record
      * @param {string} id transfer id
      * @param {string} [code] not used by poloniex fetchTransfer
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> fetchTransfer(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransferCore(id, code, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> fetchTransfer(String id, String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransferCore(id, code, params));
     }
 
-    private Object fetchTransferCore(String id, String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry fetchTransferCore(String id, String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", id);
-        Map<String, Object> response = (this.privateGetAccountsTransferId(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetAccountsTransferId(this.extend(request, params))).join();
         //
         //     {
         //         "id": "342284495",
@@ -2793,29 +2665,24 @@ public class Poloniex extends PoloniexApi {
         //         "createTime": 1787154736417
         //     }
         //
-        return this.parseTransfer(response, (Map<String, Object>) null);
+        return new TransferEntry(this.parseTransfer(response, null));
     }
 
     /**
-     * @method
-     * @name poloniex#fetchTransfers
      * @description fetch a history of internal transfers made on an account
      * @see https://api-docs.poloniex.com/spot/api/private/account#accounts-transfer-records
      * @param {string} [code] unified currency code of the currency transferred
-     * @param {int} [since] the earliest time in ms to fetch transfers for
      * @param {int} [limit] the maximum number of transfer structures to retrieve, default 100, max 1000
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch transfers for
-     * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof TransferEntry ? (TransferEntry) _el : new TransferEntry(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, params));
     }
 
-    private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<TransferEntry> fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((code) != null)) {
             currency = this.currency(code);
@@ -2827,7 +2694,7 @@ public class Poloniex extends PoloniexApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         List<Object> response = (this.privateGetAccountsTransfer(this.extend(requestUntil, paramsUntil))).join();
@@ -2844,7 +2711,7 @@ public class Poloniex extends PoloniexApi {
         //         }
         //     ]
         //
-        return this.parseTransfers(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransfers(response, currency, since, limit, new HashMap<String, Object>()), TransferEntry.class, TransferEntry::new);
     }
 
     public String parseTransferStatus(String status) {
@@ -2894,24 +2761,19 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#withdraw
      * @description make a withdrawal
      * @see https://api-docs.poloniex.com/spot/api/private/wallet#withdraw-currency
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         this.checkAddress(address, code, tagWithdrawTag);
@@ -2939,15 +2801,15 @@ public class Poloniex extends PoloniexApi {
         //         "withdrawalNumber": 13449869
         //     }
         //
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
-    public CompletableFuture<Map<String, Object>> fetchTransactionsHelper(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionsHelperCore(code, since, limit, parameters));
+    public CompletableFuture<Map<String, Object>> fetchTransactionsHelper(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionsHelperCore(code, since, limit, params));
     }
 
-    private Map<String, Object> fetchTransactionsHelperCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchTransactionsHelperCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Long year = 31104000L;
         Long now = this.seconds();
@@ -2961,7 +2823,7 @@ public class Poloniex extends PoloniexApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("start", start);
         request.put("end", now);
-        Map<String, Object> response = (this.privateGetWalletsActivity(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetWalletsActivity(this.extend(request, params))).join();
         //
         //     {
         //         "adjustments":[],
@@ -3037,83 +2899,68 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#fetchDepositsWithdrawals
      * @description fetch history of deposits and withdrawals
      * @see https://api-docs.poloniex.com/spot/api/private/wallet#wallets-activity-records
      * @param {string} [code] unified currency code for the currency of the deposit/withdrawals, default is undefined
      * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
      * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> response = (this.fetchTransactionsHelper(code, since, limit, parameters)).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> response = (this.fetchTransactionsHelper(code, since, limit, params)).join();
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
-        List<Object> withdrawals = (List<Object>) (Object) (this.safeList(response, "withdrawals", new ArrayList<Object>()));
-        List<Object> deposits = (List<Object>) (Object) (this.safeList(response, "deposits", new ArrayList<Object>()));
+        List<Object> withdrawals = this.safeList(response, "withdrawals", new ArrayList<Object>());
+        List<Object> deposits = this.safeList(response, "deposits", new ArrayList<Object>());
         List<Object> withdrawalTransactions = this.parseTransactions(withdrawals, currency, since, limit, new HashMap<String, Object>());
         List<Object> depositTransactions = this.parseTransactions(deposits, currency, since, limit, new HashMap<String, Object>());
         List<Object> transactions = this.arrayConcat(depositTransactions, withdrawalTransactions);
-        return this.filterByCurrencySinceLimit(this.sortBy(transactions, "timestamp"), code, since, limit, false);
+        return BaseExchange.toArray(this.filterByCurrencySinceLimit(this.sortBy(transactions, "timestamp"), code, since, limit, false), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name poloniex#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://api-docs.poloniex.com/spot/api/private/wallet#wallets-activity-records
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.fetchTransactionsHelper(code, since, limit, parameters)).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.fetchTransactionsHelper(code, since, limit, params)).join();
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
-        List<Object> withdrawals = (List<Object>) (Object) (this.safeList(response, "withdrawals", new ArrayList<Object>()));
+        List<Object> withdrawals = this.safeList(response, "withdrawals", new ArrayList<Object>());
         List<Object> transactions = this.parseTransactions(withdrawals, currency, since, limit, new HashMap<String, Object>());
-        return this.filterByCurrencySinceLimit(transactions, code, since, limit, false);
+        return BaseExchange.toArray(this.filterByCurrencySinceLimit(transactions, code, since, limit, false), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name poloniex#fetchDepositWithdrawFees
      * @description fetch deposit and withdraw fees
      * @see https://api-docs.poloniex.com/spot/api/public/reference-data#currency-information
      * @param {string[]|undefined} codes list of unified currency codes
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [fees structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, parameters)).thenApply(DepositWithdrawFees::new);
+    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, params));
     }
 
-    private Object fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositWithdrawFees fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("includeMultiChainCurrencies", true);
-        List<Object> response = (this.publicGetCurrencies(this.extend(parameters, _m0))).join();
-        return this.parseCurrencyFeeEntries(response, codes);
+        List<Object> response = (this.publicGetCurrencies(this.extend(params, _m0))).join();
+        return new DepositWithdrawFees(this.parseCurrencyFeeEntries(response, codes));
     }
 
     public Map<String, Object> parseCurrencyFeeEntries(Object response, List<String> codes) {
@@ -3148,7 +2995,7 @@ public class Poloniex extends PoloniexApi {
             Map<String, Object> entry = this.safeDict(response, i, new HashMap<String, Object>());
             List<String> currencies = new ArrayList<String>((entry).keySet());
             String currencyId = this.safeString(currencies, 0L);
-            (data).put(currencyId, this.safeDict(entry, currencyId, (Map<String, Object>) null));
+            (data).put(currencyId, this.safeDict(entry, currencyId, null));
         }
         return this.parseDepositWithdrawFees(data, codes, null);
     }
@@ -3182,19 +3029,19 @@ public class Poloniex extends PoloniexApi {
         for (int i = 0; i < (int) ((long) (responseKeys).size()); i++) {
             String currencyId = ((responseKeys) == null || (i) < 0 || (i) >= (responseKeys).size() ? null : (responseKeys).get(i));
             String code = this.safeCurrencyCode(currencyId, null);
-            Map<String, Object> feeInfo = this.safeDict(feesById, currencyId, (Map<String, Object>) null);
+            Map<String, Object> feeInfo = this.safeDict(feesById, currencyId, null);
             if ((((((code) != null))) && (((((((codesValue) == null))) || ((this.inArray(code, codesValue)))))))) {
                 Map<String, Object> currency = this.currency(code);
                 (depositWithdrawFees).put(code, this.parseDepositWithdrawFee(feeInfo, currency));
                 Map<String, Object> parsedFee = this.safeDict(depositWithdrawFees, code, new HashMap<String, Object>());
-                List<Object> childChains = (List<Object>) (Object) (this.safeList(feeInfo, "childChains", new ArrayList<Object>()));
+                List<Object> childChains = this.safeList(feeInfo, "childChains", new ArrayList<Object>());
                 Long chainsLength = Long.valueOf((long) (childChains).size());
                 if (((chainsLength) != null && ((chainsLength).longValue() > (0L)))) {
                     for (int j = 0; j < (int) ((long) (childChains).size()); j++) {
                         String rawNetworkId = this.safeString(childChains, j, "");
                         String networkId = (rawNetworkId).replaceFirst(java.util.regex.Pattern.quote(code), java.util.regex.Matcher.quoteReplacement(""));
                         String networkCode = this.networkIdToCode(networkId, (String) (((currency) == null ? null : (currency).get("code"))));
-                        Map<String, Object> networkInfo = this.safeDict(feesById, networkId, (Map<String, Object>) null);
+                        Map<String, Object> networkInfo = this.safeDict(feesById, networkId, null);
                         Map<String, Object> networkObject = new HashMap<String, Object>();
                         Double withdrawFee = this.safeNumber(networkInfo, "withdrawalFee", null);
                         Map<String, Object> withdrawObject = new HashMap<String, Object>();
@@ -3250,30 +3097,23 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://api-docs.poloniex.com/spot/api/private/wallet#wallets-activity-records
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.fetchTransactionsHelper(code, since, limit, parameters)).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.fetchTransactionsHelper(code, since, limit, params)).join();
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
-        List<Object> deposits = (List<Object>) (Object) (this.safeList(response, "deposits", new ArrayList<Object>()));
+        List<Object> deposits = this.safeList(response, "deposits", new ArrayList<Object>());
         List<Object> transactions = this.parseTransactions(deposits, currency, since, limit, new HashMap<String, Object>());
-        return this.filterByCurrencySinceLimit(transactions, code, since, limit, false);
+        return BaseExchange.toArray(this.filterByCurrencySinceLimit(transactions, code, since, limit, false), Transaction.class, Transaction::new);
     }
 
     public String parseTransactionStatus(String status) {
@@ -3377,28 +3217,23 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#setLeverage
      * @description set the level of leverage for a market
      * @see https://api-docs.poloniex.com/v3/futures/api/positions/set-leverage
      * @param {int} leverage the rate of leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated'
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
         }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("setLeverage", parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("setLeverage", params, null);
         String marginMode = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         if (((marginMode) == null)) {
@@ -3421,25 +3256,20 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#fetchLeverage
      * @description fetch the set leverage for a market
      * @see https://api-docs.poloniex.com/v3/futures/api/positions/get-leverages
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, parameters)).thenApply(Leverage::new);
+    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, params));
     }
 
-    private Object fetchLeverageCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverage fetchLeverageCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("fetchLeverage", parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("fetchLeverage", params, null);
         String marginMode = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         if (((marginMode) == null)) {
@@ -3484,7 +3314,7 @@ public class Poloniex extends PoloniexApi {
         //        ]
         //    }
         //
-        return this.parseLeverage(response, market);
+        return new Leverage(this.parseLeverage(response, market));
     }
 
     public Map<String, Object> parseLeverage(Map<String, Object> leverage, Map<String, Object> market) {
@@ -3492,9 +3322,9 @@ public class Poloniex extends PoloniexApi {
         Long longLeverage = null;
         String marketId = null;
         String marginMode = null;
-        List<Object> data = (List<Object>) (Object) (this.safeList(leverage, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(leverage, "data", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
-            Map<String, Object> entry = this.safeDict(data, i, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(data, i, null);
             marketId = this.safeString(entry, "symbol");
             // mgnMode arrives upper case; parseOrder and parsePosition read the
             // same field with safeStringLower
@@ -3520,21 +3350,18 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#fetchPositionMode
      * @description fetches the position mode, hedged or one way, hedged is set identically for all linear markets or all inverse markets
      * @see https://api-docs.poloniex.com/v3/futures/api/positions/position-mode-switch
      * @param {string} [symbol] unified symbol of the market to fetch the position mode for (not used by fetchPositionMode)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an object detailing whether the market is in hedged or one-way mode
      */
-    public CompletableFuture<PositionModeInfo> fetchPositionMode(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionModeCore(symbol, parameters)).thenApply(PositionModeInfo::new);
+    public CompletableFuture<PositionModeInfo> fetchPositionMode(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionModeCore(symbol, params));
     }
 
-    private Object fetchPositionModeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.swapPrivateGetV3PositionMode(parameters)).join();
+    private PositionModeInfo fetchPositionModeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.swapPrivateGetV3PositionMode(params)).join();
         //
         //    {
         //        "code": "200",
@@ -3550,32 +3377,28 @@ public class Poloniex extends PoloniexApi {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
         _m0.put("hedged", hedged);
-        return _m0;
+        return new PositionModeInfo(_m0);
     }
 
     /**
-     * @method
-     * @name poloniex#setPositionMode
      * @description set hedged to true or false for a market
      * @see https://api-docs.poloniex.com/v3/futures/api/positions/position-mode-switch
      * @param {bool} hedged set to true to use the hedged position mode
      * @param {string} symbol not used by setPositionMode ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, params));
     }
 
-    private Map<String, Object> setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String mode = "ONE_WAY";
         if (Boolean.TRUE.equals(hedged)) {
             mode = "HEDGE";
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("posMode", mode);
-        Map<String, Object> response = (this.swapPrivatePostV3PositionMode(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.swapPrivatePostV3PositionMode(this.extend(request, params))).join();
         //
         //    {
         //        "code": "200",
@@ -3587,24 +3410,19 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#fetchPositions
      * @description fetch all open positions
      * @see https://api-docs.poloniex.com/v3/futures/api/positions/get-current-position
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.standard] whether to fetch standard contract positions
-     * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.swapPrivateGetV3TradePositionOpens(parameters)).join();
+        Map<String, Object> response = (this.swapPrivateGetV3TradePositionOpens(params)).join();
         //
         //    {
         //        "code": "200",
@@ -3640,8 +3458,8 @@ public class Poloniex extends PoloniexApi {
         //        ]
         //    }
         //
-        List<Object> positions = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parsePositions(positions, symbolsNormalized, new HashMap<String, Object>());
+        List<Object> positions = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parsePositions(positions, symbolsNormalized, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -3721,12 +3539,12 @@ public class Poloniex extends PoloniexApi {
         return this.safePosition(_m0);
     }
 
-    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, String type, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, String type, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, params));
     }
 
-    private Object modifyMarginHelperCore(String symbol, Double amount, String type, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification modifyMarginHelperCore(String symbol, Double amount, String type, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         String amountResolved = this.amountToPrecision(symbol, amount);
@@ -3735,10 +3553,10 @@ public class Poloniex extends PoloniexApi {
         request.put("amt", Precise.stringAbs(amountResolved));
         request.put("type", (type).toUpperCase());
         // todo: hedged handling, tricky
-        if (!((((parameters) != null && (parameters).containsKey("posMode"))))) {
+        if (!((((params) != null && (params).containsKey("posMode"))))) {
             (request).put("posMode", "BOTH");
         }
-        Map<String, Object> response = (this.swapPrivatePostV3TradePositionMargin(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.swapPrivatePostV3TradePositionMargin(this.extend(request, params))).join();
         //
         // {
         //     "code": 200,
@@ -3755,8 +3573,8 @@ public class Poloniex extends PoloniexApi {
         if (java.util.Objects.equals(type, "reduce")) {
             amountResolved = Precise.stringAbs(amountResolved);
         }
-        Map<String, Object> data = this.safeDict(response, "data", (Map<String, Object>) null);
-        return this.parseMarginModification(data, market);
+        Map<String, Object> data = this.safeDict(response, "data", null);
+        return new MarginModification(this.parseMarginModification(data, market));
     }
 
     public Map<String, Object> parseMarginModification(Map<String, Object> data, Map<String, Object> market) {
@@ -3779,57 +3597,47 @@ public class Poloniex extends PoloniexApi {
     }
 
     /**
-     * @method
-     * @name poloniex#reduceMargin
      * @description remove margin from a position
-     * @param {string} symbol unified market symbol
      * @param {float} amount the amount of margin to remove
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, params));
     }
 
-    private Object reduceMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification reduceMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // modifyMarginHelper sends Precise.stringAbs (amountToPrecision (amount)), so the sign is irrelevant
-        return (this.modifyMarginHelper(symbol, amount, "reduce", parameters)).join();
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "reduce", params)).join());
     }
 
     /**
-     * @method
-     * @name poloniex#addMargin
      * @description add margin
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to add
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, params));
     }
 
-    private Object addMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, "add", parameters)).join();
+    private MarginModification addMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "add", params)).join());
     }
 
     public Long nonce() {
         return this.milliseconds();
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
-        Boolean isArray = ((parameters) instanceof List);
-        if (((java.util.Objects.equals(method, "GET")) && ((((Object) (parameters) instanceof Map<?, ?> _map0 && _map0.containsKey("symbol")))))) {
-            ((Map<String, Object>) (parameters)).put("symbol", this.encodeURIComponent(this.safeString(parameters, "symbol")));
+        Boolean isArray = ((params) instanceof List);
+        if (((java.util.Objects.equals(method, "GET")) && ((((Object) (params) instanceof Map<?, ?> _map0 && _map0.containsKey("symbol")))))) {
+            ((Map<String, Object>) (params)).put("symbol", this.encodeURIComponent(this.safeString(params, "symbol")));
         }
-        Object query = this.omit(parameters, this.extractParams(path));
-        String implodedPath = this.implodeParams(path, parameters);
+        Object query = this.omit(params, this.extractParams(path));
+        String implodedPath = this.implodeParams(path, params);
         String url = ((((String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map1 ? _map1.get("spot") : null))) + "/") + implodedPath);
         if (this.inArray(apiName, new ArrayList<String>(Arrays.asList("swapPublic", "swapPrivate")))) {
             url = ((this.safeString(((this.urls) == null ? null : (this.urls).get("api")), "swap", "") + "/") + implodedPath);
@@ -3838,7 +3646,7 @@ public class Poloniex extends PoloniexApi {
         // shape into count(x) (a hoisted key list becomes strlen() on an array) and the C#/Java key-list
         // cast throws on a bare-list params (the batch endpoints pass one), so `isArray ||` guards it.
         String bodyJson = null;
-        Map<String, Object> signedHeaders = (Map<String, Object>) null;
+        Map<String, Object> signedHeaders = null;
         if (((java.util.Objects.equals(apiName, "public")) || (java.util.Objects.equals(apiName, "swapPublic")))) {
             if ((((long) (new ArrayList<String>(((Map<String, ?>) (query)).keySet())).size()) > (0L))) {
                 url = ((url + "?") + this.urlencode(query));

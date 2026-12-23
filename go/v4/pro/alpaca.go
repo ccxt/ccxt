@@ -91,7 +91,7 @@ func (this *Alpaca) WatchTickerAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.watchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *Alpaca) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -119,7 +119,6 @@ func (this *Alpaca) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbo
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(r2.Value)}
-	return nil
 }
 
 func (this *Alpaca) HandleTicker(client ccxt.ClientInterface, message map[string]any) {
@@ -204,7 +203,7 @@ func (this *Alpaca) WatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan c
 	go this.watchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Alpaca) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
@@ -239,7 +238,6 @@ func (this *Alpaca) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbo
 		limitResolved = ohlcv.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(ohlcv, since, limitResolved, 0, true))}
-	return nil
 }
 
 func (this *Alpaca) HandleOHLCV(client ccxt.ClientInterface, message map[string]any) {
@@ -298,7 +296,7 @@ func (this *Alpaca) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-ch
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Alpaca) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -328,7 +326,6 @@ func (this *Alpaca) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookIn
 	v2, _ := r2.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v2
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 func (this *Alpaca) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {
@@ -398,7 +395,7 @@ func (this *Alpaca) WatchTradesAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Alpaca) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -433,7 +430,6 @@ func (this *Alpaca) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symb
 		limitResolved = trades.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 func (this *Alpaca) HandleTrades(client ccxt.ClientInterface, message map[string]any) {
@@ -478,7 +474,7 @@ func (this *Alpaca) WatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.watchMyTradesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) any {
+func (this *Alpaca) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -522,7 +518,6 @@ func (this *Alpaca) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], op
 		limitResolved = trades.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -540,7 +535,7 @@ func (this *Alpaca) WatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResul
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Alpaca) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -584,7 +579,6 @@ func (this *Alpaca) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opti
 		limitResolved = orders.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true))}
-	return nil
 }
 
 func (this *Alpaca) HandleTradeUpdate(client ccxt.ClientInterface, message map[string]any) {
@@ -805,10 +799,10 @@ func (this *Alpaca) ParseMyTrade(trade map[string]any, optionalArgs ...any) map[
 
 func (this *Alpaca) AuthenticateAsync(url *string, optionalArgs ...any) <-chan ccxt.AsyncResult[*string] {
 	ch := make(chan ccxt.AsyncResult[*string], 1)
-	go this.authenticateBody(ch, url, optionalArgs...)
+	go this.authenticateBody(ch, url)
 	return ch
 }
-func (this *Alpaca) authenticateBody(ch chan ccxt.AsyncResult[*string], url *string, optionalArgs ...any) any {
+func (this *Alpaca) authenticateBody(ch chan ccxt.AsyncResult[*string], url *string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	this.CheckRequiredCredentials(true)
@@ -840,7 +834,6 @@ func (this *Alpaca) authenticateBody(ch chan ccxt.AsyncResult[*string], url *str
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](r.Value)}
-	return nil
 }
 
 func (this *Alpaca) HandleErrorMessage(client ccxt.ClientInterface, message map[string]any) bool {

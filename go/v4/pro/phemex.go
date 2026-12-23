@@ -340,7 +340,7 @@ func (this *Phemex) WatchBalanceAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.watchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Phemex) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) any {
+func (this *Phemex) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -363,7 +363,6 @@ func (this *Phemex) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 	}
 	v2, _ := r1.Value.(map[string]any)
 	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(v2)}
-	return nil
 }
 
 func (this *Phemex) HandleBalance(client ccxt.ClientInterface, message []any, typeVar string) {
@@ -442,8 +441,16 @@ func (this *Phemex) HandleBalance(client ccxt.ClientInterface, message []any, ty
 			var totalEv *string = this.SafeString2(balance, "accountBalanceEv", "balanceEv")
 			total = this.FromEn(totalEv, &scale)
 		}
-		account["used"] = used
-		account["total"] = total
+		if used != nil {
+			account["used"] = *used
+		} else {
+			account["used"] = nil
+		}
+		if total != nil {
+			account["total"] = *total
+		} else {
+			account["total"] = nil
+		}
 		if code != nil {
 			balanceState[*code] = account
 		}
@@ -498,7 +505,10 @@ func (this *Phemex) HandleTrades(client ccxt.ClientInterface, message map[string
 		stored = ccxt.NewArrayCache(limit)
 		this.Trades.Store(symbol, stored)
 	}
-	var trades []any = ccxt.SafeList2Typed(message, "trades", "trades_p", []any{})
+	trades, _ := message["trades"].([]any)
+	if trades == nil {
+		trades, _ = message["trades_p"].([]any)
+	}
 	var parsed []any = this.ParseTrades(trades, market)
 	for i := int64(0); i < int64(len(parsed)); i++ {
 		stored.Append(parsed[i])
@@ -541,7 +551,13 @@ func (this *Phemex) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 	var marketId *string = this.SafeString(message, "symbol")
 	var market map[string]any = this.SafeMarket(marketId)
 	var symbol *string = this.SafeString(market, "symbol", "")
-	var candles []any = ccxt.SafeList2Typed(message, "kline", "kline_p", []any{})
+	candles, _ := message["kline"].([]any)
+	if candles == nil {
+		candles, _ = message["kline_p"].([]any)
+	}
+	if candles == nil {
+		candles = []any{}
+	}
 	var first []any
 	if 0 < len(candles) {
 		first, _ = candles[0].([]any)
@@ -591,7 +607,7 @@ func (this *Phemex) WatchTickerAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.watchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Phemex) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *Phemex) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -631,7 +647,6 @@ func (this *Phemex) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbo
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(r1.Value)}
-	return nil
 }
 
 /**
@@ -651,7 +666,7 @@ func (this *Phemex) WatchTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.watchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Phemex) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) any {
+func (this *Phemex) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -703,10 +718,9 @@ func (this *Phemex) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 			result[*tickerSymbol] = ccxt.TickerFromMap(ticker)
 		}
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: result}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers.ToMap(), symbolsNormalized)}
-	return nil
 }
 
 /**
@@ -727,7 +741,7 @@ func (this *Phemex) WatchTradesAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Phemex) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Phemex) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -772,7 +786,6 @@ func (this *Phemex) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symb
 		limitResolved = trades.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -793,7 +806,7 @@ func (this *Phemex) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-ch
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Phemex) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Phemex) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -833,7 +846,6 @@ func (this *Phemex) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookIn
 	v4, _ := r1.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v4
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 /**
@@ -855,7 +867,7 @@ func (this *Phemex) WatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan c
 	go this.watchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Phemex) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Phemex) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -901,7 +913,6 @@ func (this *Phemex) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbo
 		limitResolved = ohlcv.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(ohlcv, since, limitResolved, 0, true))}
-	return nil
 }
 
 func (this *Phemex) UnSubscribePublicAsync(method string, subMessageHash string, marketParams []any, subscription map[string]any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
@@ -909,7 +920,7 @@ func (this *Phemex) UnSubscribePublicAsync(method string, subMessageHash string,
 	go this.unSubscribePublicBody(ch, method, subMessageHash, marketParams, subscription, optionalArgs...)
 	return ch
 }
-func (this *Phemex) unSubscribePublicBody(ch chan ccxt.AsyncResult[bool], method string, subMessageHash string, marketParams []any, subscription map[string]any, optionalArgs ...any) any {
+func (this *Phemex) unSubscribePublicBody(ch chan ccxt.AsyncResult[bool], method string, subMessageHash string, marketParams []any, subscription map[string]any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -933,7 +944,6 @@ func (this *Phemex) unSubscribePublicBody(ch chan ccxt.AsyncResult[bool], method
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r.Value)}
-	return nil
 }
 
 /**
@@ -952,7 +962,7 @@ func (this *Phemex) UnWatchTradesAsync(symbol string, optionalArgs ...any) <-cha
 	go this.unWatchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Phemex) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Phemex) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -980,7 +990,6 @@ func (this *Phemex) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol str
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -1000,7 +1009,7 @@ func (this *Phemex) UnWatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan
 	go this.unWatchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Phemex) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Phemex) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -1031,7 +1040,6 @@ func (this *Phemex) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol stri
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 func (this *Phemex) HandleUnSubscription(client ccxt.ClientInterface, message map[string]any) {
@@ -1042,15 +1050,10 @@ func (this *Phemex) HandleUnSubscription(client ccxt.ClientInterface, message ma
 	//     { "error": { "code": 6001, "message": "invalid argument" }, "id": 2, "result": null }
 	//
 	var id *string = this.SafeString(message, "id")
-	var subscriptions map[string]any = client.SubscriptionsSnapshot()
-	keys1 := make([]string, 0, len(subscriptions))
-	for k := range subscriptions {
-		keys1 = append(keys1, k)
-	}
-	var subscriptionHashes []string = keys1
+	var subscriptionHashes []string = client.SubscriptionKeys()
 	for i := int64(0); i < int64(len(subscriptionHashes)); i++ {
 		var subscriptionHash string = subscriptionHashes[i]
-		subscription, _ := subscriptions[subscriptionHash].(map[string]any)
+		var subscription map[string]any = client.SubscriptionDict(subscriptionHash)
 		var isUnSubscription *bool = this.SafeBool(subscription, "unsubscribe", false)
 		var subscriptionId *string = this.SafeString(subscription, "id")
 		if ((isUnSubscription != nil && *isUnSubscription) && (subscriptionId != nil)) && ((subscriptionId == nil && id == nil) || (subscriptionId != nil && id != nil && *subscriptionId == *id)) {
@@ -1148,7 +1151,7 @@ func (this *Phemex) HandleOrderBook(client ccxt.ClientInterface, message map[str
 		if book == nil {
 			book = map[string]any{}
 		}
-		var parsedSnapshot map[string]any = this.CustomParseOrderBook(book, *symbol, timestamp, "bids", "asks", float64(0), float64(1), market)
+		var parsedSnapshot map[string]any = this.CustomParseOrderBook(book, *symbol, timestamp, "bids", "asks", 0, 1, market)
 		var snapshot map[string]any = this.Extend(parsedSnapshot, map[string]any{
 			"nonce": nonce,
 		})
@@ -1203,7 +1206,7 @@ func (this *Phemex) WatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.watchMyTradesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Phemex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) any {
+func (this *Phemex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1258,7 +1261,6 @@ func (this *Phemex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], op
 		limitResolved = trades.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true))}
-	return nil
 }
 
 func (this *Phemex) HandleMyTrades(client ccxt.ClientInterface, message []any) {
@@ -1425,7 +1427,7 @@ func (this *Phemex) WatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResul
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Phemex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Phemex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1481,7 +1483,6 @@ func (this *Phemex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opti
 		limitResolved = orders.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true))}
-	return nil
 }
 
 func (this *Phemex) HandleOrders(client ccxt.ClientInterface, message map[string]any) {
@@ -2018,111 +2019,109 @@ func (this *Phemex) HandleMessage(client ccxt.ClientInterface, message map[strin
 	//     ]
 	// }
 	var id *string = this.SafeString(message, "id", "")
-	var subscriptions map[string]any = client.SubscriptionsSnapshot()
-	_, ok1 := subscriptions[*id]
-	if ok1 {
-		var method *bool = this.SafeBool(subscriptions, id)
+	if client.SubscriptionHas(id) {
+		var method *bool = ccxt.SubscriptionBool(client, id)
 		client.SubscriptionDel(id)
 		if method == nil || !*method {
 			this.HandleAuthenticate(client, message)
 			return
 		}
 	}
-	_, ok2 := message["result"]
-	cond4 := (ok2)
-	if !cond4 {
-		_, ok3 := message["error"]
-		cond4 = (ok3)
+	_, ok1 := message["result"]
+	cond3 := (ok1)
+	if !cond3 {
+		_, ok2 := message["error"]
+		cond3 = (ok2)
 	}
-	if cond4 {
+	if cond3 {
 		this.HandleUnSubscription(client, message)
 		return
 	}
 	var methodName *string = this.SafeString(message, "method", "")
-	_, ok5 := message["market24h"]
-	cond7 := (ok5)
-	if !cond7 {
-		_, ok6 := message["spot_market24h"]
-		cond7 = (ok6)
+	_, ok4 := message["market24h"]
+	cond6 := (ok4)
+	if !cond6 {
+		_, ok5 := message["spot_market24h"]
+		cond6 = (ok5)
 	}
-	if (cond7) || (int64(strings.Index(*methodName, "perp_market24h_pack_p")) >= 0) {
+	if (cond6) || (int64(strings.Index(*methodName, "perp_market24h_pack_p")) >= 0) {
 		this.HandleTicker(client, message)
 		return
 	} else {
-		_, ok11 := message["trades"]
-		cond13 := (ok11)
-		if !cond13 {
-			_, ok12 := message["trades_p"]
-			cond13 = (ok12)
+		_, ok10 := message["trades"]
+		cond12 := (ok10)
+		if !cond12 {
+			_, ok11 := message["trades_p"]
+			cond12 = (ok11)
 		}
-		if cond13 {
+		if cond12 {
 			this.HandleTrades(client, message)
 			return
 		} else {
-			_, ok17 := message["kline"]
-			cond19 := (ok17)
-			if !cond19 {
-				_, ok18 := message["kline_p"]
-				cond19 = (ok18)
+			_, ok16 := message["kline"]
+			cond18 := (ok16)
+			if !cond18 {
+				_, ok17 := message["kline_p"]
+				cond18 = (ok17)
 			}
-			if cond19 {
+			if cond18 {
 				this.HandleOHLCV(client, message)
 				return
 			} else {
-				_, ok23 := message["book"]
-				cond25 := (ok23)
-				if !cond25 {
-					_, ok24 := message["orderbook_p"]
-					cond25 = (ok24)
+				_, ok22 := message["book"]
+				cond24 := (ok22)
+				if !cond24 {
+					_, ok23 := message["orderbook_p"]
+					cond24 = (ok23)
 				}
-				if cond25 {
+				if cond24 {
 					this.HandleOrderBook(client, message)
 					return
 				}
 			}
 		}
 	}
-	_, ok26 := message["orders"]
-	cond28 := (ok26)
-	if !cond28 {
-		_, ok27 := message["orders_p"]
-		cond28 = (ok27)
+	_, ok25 := message["orders"]
+	cond27 := (ok25)
+	if !cond27 {
+		_, ok26 := message["orders_p"]
+		cond27 = (ok26)
 	}
-	if cond28 {
+	if cond27 {
 		this.HandleOrders(client, message)
 	}
-	_, ok29 := message["accounts"]
-	cond31 := (ok29)
-	if !cond31 {
-		_, ok30 := message["accounts_p"]
-		cond31 = (ok30)
+	_, ok28 := message["accounts"]
+	cond30 := (ok28)
+	if !cond30 {
+		_, ok29 := message["accounts_p"]
+		cond30 = (ok29)
 	}
-	cond33 := cond31
-	if !cond33 {
-		_, ok32 := message["wallets"]
-		cond33 = (ok32)
+	cond32 := cond30
+	if !cond32 {
+		_, ok31 := message["wallets"]
+		cond32 = (ok31)
 	}
-	if cond33 {
+	if cond32 {
 		var typeVar string = "spot"
-		_, ok34 := message["accounts"]
-		if ok34 {
+		_, ok33 := message["accounts"]
+		if ok33 {
 			typeVar = "swap"
 		}
-		_, ok35 := message["accounts_p"]
-		if ok35 {
+		_, ok34 := message["accounts_p"]
+		if ok34 {
 			typeVar = "perpetual"
 		}
-		var rows36 []any
-		for _, key37 := range []string{"accounts", "accounts_p", "wallets"} {
-			if value := message[key37]; value != nil && value != "" {
-				rows36, _ = value.([]any)
+		var rows35 []any
+		for _, key36 := range []string{"accounts", "accounts_p", "wallets"} {
+			if value := message[key36]; value != nil && value != "" {
+				rows35, _ = value.([]any)
 				break
 			}
 		}
-		if rows36 == nil {
-			rows36 = []any{}
+		if rows35 == nil {
+			rows35 = []any{}
 		}
-		var accounts []any = rows36
+		var accounts []any = rows35
 		this.HandleBalance(client, accounts, typeVar)
 	}
 }
@@ -2145,9 +2144,7 @@ func (this *Phemex) HandleAuthenticate(client ccxt.ClientInterface, message map[
 	} else {
 		var errorVar error = ccxt.AuthenticationError(this.Id + " " + this.Json(message))
 		client.Reject(errorVar, messageHash)
-		var subscriptions map[string]any = client.SubscriptionsSnapshot()
-		_, ok1 := subscriptions[messageHash]
-		if ok1 {
+		if client.SubscriptionHas(messageHash) {
 			client.SubscriptionDel(messageHash)
 		}
 	}
@@ -2158,7 +2155,7 @@ func (this *Phemex) SubscribePrivateAsync(typeVar *string, messageHash string, o
 	go this.subscribePrivateBody(ch, typeVar, messageHash, optionalArgs...)
 	return ch
 }
-func (this *Phemex) subscribePrivateBody(ch chan ccxt.AsyncResult[any], typeVar *string, messageHash string, optionalArgs ...any) any {
+func (this *Phemex) subscribePrivateBody(ch chan ccxt.AsyncResult[any], typeVar *string, messageHash string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2196,7 +2193,6 @@ func (this *Phemex) subscribePrivateBody(ch chan ccxt.AsyncResult[any], typeVar 
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r2.Value}
-	return nil
 }
 
 func (this *Phemex) AuthenticateAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[*string] {
@@ -2204,7 +2200,7 @@ func (this *Phemex) AuthenticateAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.authenticateBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Phemex) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalArgs ...any) any {
+func (this *Phemex) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2214,13 +2210,11 @@ func (this *Phemex) authenticateBody(ch chan ccxt.AsyncResult[*string], optional
 	var client ccxt.ClientInterface = this.Client(url)
 	var requestId int64 = this.RequestId()
 	var messageHash string = "authenticated"
-	var subscriptions map[string]any = client.SubscriptionsSnapshot()
-	_, ok2 := subscriptions[messageHash]
-	if ok2 {
-		var existingFuture any = subscriptions[messageHash]
+	if client.SubscriptionHas(messageHash) {
+		var existingFuture any = client.SubscriptionGet(messageHash)
 		if existingFuture != nil {
 			ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](existingFuture)}
-			return nil
+			return
 		}
 	}
 	var expiryDelta int64 = *this.SafeInteger(this.Options, "expires", 120)
@@ -2235,25 +2229,16 @@ func (this *Phemex) authenticateBody(ch chan ccxt.AsyncResult[*string], optional
 	}
 	var subscriptionHash string = strconv.FormatInt(requestId, 10)
 	var message map[string]any = this.Extend(request, params)
-	_, ok3 := subscriptions[messageHash]
-	if !(ok3) {
-		subscriptions[subscriptionHash] = this.HandleAuthenticate
-		for subK, subV := range subscriptions {
-			client.SubscriptionSet(subK, subV)
-		}
+	if !(client.SubscriptionHas(messageHash)) {
+		client.SubscriptionSet(subscriptionHash, this.HandleAuthenticate)
 	}
 	r := <-this.Watch(url, messageHash, message, messageHash)
 	if r.Err != nil {
 		panic(r.Err)
 	}
 	var future any = r.Value
-	var updatedSubscriptions map[string]any = client.SubscriptionsSnapshot()
-	updatedSubscriptions[messageHash] = future
-	for subK, subV := range updatedSubscriptions {
-		client.SubscriptionSet(subK, subV)
-	}
+	client.SubscriptionSet(messageHash, future)
 	ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](future)}
-	return nil
 }
 
 func NewPhemex(userConfig map[string]any) *Phemex {

@@ -1332,9 +1332,7 @@ public partial class gemini : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple2 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple2[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple2[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
@@ -1490,7 +1488,7 @@ public partial class gemini : Exchange
         }
         ccxt.DepositAddresses indexedByNetwork = await this.FetchDepositAddressesByNetwork(code, parameters);
         string networkCode = this.handleNetworkCodeAndParams(parameters).Item1;
-        return ((networkCode) is string _key4 && (indexedByNetwork).depositAddresses?.TryGetValue(_key4, out var _item3) == true ? _item3 : default(ccxt.DepositAddress));
+        return ((networkCode) is string _key3 && (indexedByNetwork).depositAddresses?.TryGetValue(_key3, out var _item2) == true ? _item2 : default(ccxt.DepositAddress));
     }
 
     /**
@@ -1512,9 +1510,7 @@ public partial class gemini : Exchange
         }
         Dictionary<string, object> currency = this.currency(code);
         string codeValue = ((string)(currency != null && currency.ContainsKey("code") ? currency["code"] : null));
-        (string?, IDictionary<string, object>) _tuple5 = this.handleNetworkCodeAndParams(parameters);
-        string networkCode = _tuple5.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple5.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(parameters);
         if ((networkCode == null))
         {
             throw new ArgumentsRequired((this.id + " fetchDepositAddresses() requires a network parameter"));

@@ -839,9 +839,7 @@ public partial class coinsph : Exchange
             else if ((orderSide == "BUY"))
             {
                 string quoteAmount = null;
-                (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(paramsType, "createOrder", "createMarketBuyOrderRequiresPrice", true);
-                bool? createMarketBuyOrderRequiresPrice = _tuple1.Item1;
-                IDictionary<string, object> paramsRequiresPrice = _tuple1.Item2;
+                (bool? createMarketBuyOrderRequiresPrice, IDictionary<string, object> paramsRequiresPrice) = this.handleOptionBoolAndParams(paramsType, "createOrder", "createMarketBuyOrderRequiresPrice", true);
                 double? cost = this.safeNumber2(paramsRequiresPrice, "cost", "quoteOrderQty");
                 paramsQuote = this.omit(paramsRequiresPrice, "cost");
                 if ((cost != null))
@@ -1318,9 +1316,7 @@ public partial class coinsph : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple2 = this.handleParamString(parameters, "tag");
-        string tag = ((string)_tuple2[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple2[1]);
+        (string tag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("withdraw") ? this.options["withdraw"] : null));
         bool? warning = this.safeBool(options, "warning", true);
         if ((warning == true))

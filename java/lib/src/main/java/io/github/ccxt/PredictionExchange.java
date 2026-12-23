@@ -61,17 +61,17 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         return this.safeBool(this.has, "prediction", false);
     }
 
-    public List<Object> parseSearchQueries(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public List<Object> parseSearchQueries(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // accepts either `query` (a single search string) or `queries` (a list of strings)
-        String singleQuery = this.safeString(parameters, "query");
+        String singleQuery = this.safeString(params, "query");
         if (((singleQuery) != null)) {
             return new ArrayList<Object>(Arrays.asList(singleQuery));
         }
         // every element must be a string (a number is stringified like safeString does), so all ports see string[]
-        List<Object> rawQueries = (List<Object>) (Object) (this.toArray(this.safeList(parameters, "queries", new ArrayList<Object>())));
+        List<Object> rawQueries = this.toArray(this.safeList(params, "queries", new ArrayList<Object>()));
         Long rawQueriesLength = Long.valueOf((long) (rawQueries).size());
-        List<String> queries = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> queries = new ArrayList<String>();
         for (int i = 0; i < java.util.Objects.requireNonNullElse(rawQueriesLength, 0L).intValue(); i++) {
             String query = this.safeString(rawQueries, i);
             if (((query) == null)) {
@@ -82,17 +82,17 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         return (List<Object>) (Object) (queries);
     }
 
-    public void requireEventQuery(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public void requireEventQuery(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // fetchEvents must be scoped by at least one selector — an unfiltered call would page the
         // entire exchange. require one of query / queries / tags / eventId / slug, or one of the
         // venue-specific scope params an exchange declares in options['eventScopeParams'],
         // e.g. kalshi's category / series_ticker
-        String query = this.safeString(parameters, "query");
-        List<Object> queries = this.safeList(parameters, "queries", new ArrayList<Object>());
-        List<Object> tags = this.safeList(parameters, "tags", new ArrayList<Object>());
-        String eventId = this.safeString(parameters, "eventId");
-        String slug = this.safeString(parameters, "slug");
+        String query = this.safeString(params, "query");
+        List<Object> queries = this.safeList(params, "queries", new ArrayList<Object>());
+        List<Object> tags = this.safeList(params, "tags", new ArrayList<Object>());
+        String eventId = this.safeString(params, "eventId");
+        String slug = this.safeString(params, "slug");
         Long queriesLength = Long.valueOf((long) (queries).size());
         Long tagsLength = Long.valueOf((long) (tags).size());
         if ((((((((((((query) != null))) || ((((queriesLength) != null && ((queriesLength).longValue() > (0L))))))) || ((((tagsLength) != null && ((tagsLength).longValue() > (0L))))))) || ((((eventId) != null))))) || ((((slug) != null))))) {
@@ -103,7 +103,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         String extraNames = "";
         for (int i = 0; i < java.util.Objects.requireNonNullElse(extraScopeParamsLength, 0L).intValue(); i++) {
             String scopeKey = this.safeString(extraScopeParams, i, "");
-            if (((parameters) != null && (parameters).containsKey(scopeKey))) {
+            if (((params) != null && (params).containsKey(scopeKey))) {
                 return;
             }
             extraNames = ((extraNames + ", ") + scopeKey);
@@ -111,20 +111,20 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         throw new ArgumentsRequired((((this.id + " fetchEvents() requires at least one of query, queries, tags, eventId, slug") + extraNames) + " to scope the search"));
     }
 
-    public Object applyEventFetchParams(Object events, Map<String, Object> parameters, Object queries) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Object applyEventFetchParams(Object events, Map<String, Object> params, Object queries) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // applies the unified fetchEvents options client-side (eventId/slug/status/searchIn/sort/limit)
         // so exchanges whose API can't filter natively still support them consistently.
         // every fetched event lands in the cache before filtering, so loadEvents()/event()
         // serve them later without another request
         this.setEvents(events);
-        List<Object> result = (List<Object>) (Object) (events);
-        String eventId = this.safeString(parameters, "eventId");
-        String slug = this.safeString(parameters, "slug");
+        List<Object> result = (List<Object>) (events);
+        String eventId = this.safeString(params, "eventId");
+        String slug = this.safeString(params, "slug");
         if ((((((eventId) != null))) || ((((slug) != null))))) {
             List<Object> filtered = new ArrayList<Object>();
             for (int i = 0; i < (int) ((long) (result).size()); i++) {
-                Map<String, Object> event = this.safeDict(result, i, (Map<String, Object>) null);
+                Map<String, Object> event = this.safeDict(result, i, null);
                 Boolean idMatch = (((((eventId) != null))) && ((java.util.Objects.equals(this.safeString(event, "id"), eventId))));
                 Boolean slugMatch = (((((slug) != null))) && ((java.util.Objects.equals(this.safeString(event, "slug"), slug))));
                 if (((Boolean.TRUE.equals(idMatch)) || (Boolean.TRUE.equals(slugMatch)))) {
@@ -133,8 +133,8 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
             }
             result = filtered;
         }
-        result = (List<Object>) (Object) (this.filterEventsByStatus(result, this.safeString(parameters, "status")));
-        result = (List<Object>) (Object) (this.filterEventsByTags(result, this.safeList(parameters, "tags", (List<Object>) null)));
+        result = (List<Object>) (Object) (this.filterEventsByStatus(result, this.safeString(params, "status")));
+        result = (List<Object>) (Object) (this.filterEventsByTags(result, this.safeList(params, "tags", null)));
         // own-line length read so the regex transpiler treats `queries` as an array (count())
         // and not a string (strlen()); guard undefined since the default is undefined
         Long queriesLength = 0L;
@@ -142,9 +142,9 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
             queriesLength = Long.valueOf((long) ((List<?>) (queries)).size());
         }
         if (((queriesLength) != null && ((queriesLength).longValue() > (0L)))) {
-            result = (List<Object>) (Object) (this.filterEventsBySearchIn(result, queries, this.safeString(parameters, "searchIn")));
+            result = (List<Object>) (Object) (this.filterEventsBySearchIn(result, queries, this.safeString(params, "searchIn")));
         }
-        String sort = this.safeString(parameters, "sort");
+        String sort = this.safeString(params, "sort");
         if (((sort) != null)) {
             String sortKey = "";
             if (java.util.Objects.equals(sort, "volume")) {
@@ -164,15 +164,15 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
                     (sortPatch).put(sortKey, this.safeNumber(((result) == null || (i2) < 0 || (i2) >= (result).size() ? null : (result).get(i2)), sortKey, 0L));
                     (sortable).add(this.extend(this.safeDict(result, i2, new HashMap<String, Object>()), sortPatch));
                 }
-                result = (List<Object>) (Object) (this.sortBy(sortable, sortKey, true, 0L));
+                result = this.sortBy(sortable, sortKey, true, 0L);
             }
         }
-        Long limit = this.safeInteger(parameters, "limit");
+        Long limit = this.safeInteger(params, "limit");
         if (((limit) != null)) {
             // clamp to the result length: arraySlice(x, 0, limit) with limit > length panics in Go
             // via reflect Slice, and throws in C#, unlike JS/Python which return the whole array
             Long resultLength = Long.valueOf((long) (result).size());
-            Long limitValue = this.safeInteger(parameters, "limit", 0L);
+            Long limitValue = this.safeInteger(params, "limit", 0L);
             Long sliceEnd = resultLength;
             if (((limitValue) != null && (resultLength) != null && ((limitValue).longValue() < (resultLength).longValue()))) {
                 sliceEnd = limitValue;
@@ -190,7 +190,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         Boolean wantActive = (java.util.Objects.equals(status, "active"));
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) ((List<?>) (events)).size()); i++) {
-            Map<String, Object> event = this.safeDict(events, i, (Map<String, Object>) null);
+            Map<String, Object> event = this.safeDict(events, i, null);
             Boolean isActive = this.safeBool(event, "active", null);
             // keep events whose status is unknown (already filtered server-side, no `active` field)
             if ((((((isActive) == null))) || ((java.util.Objects.equals(isActive, wantActive))))) {
@@ -214,7 +214,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         Boolean checkDescription = (((java.util.Objects.equals(searchIn, "description"))) || ((java.util.Objects.equals(searchIn, "both"))));
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) ((List<?>) (events)).size()); i++) {
-            Map<String, Object> event = this.safeDict(events, i, (Map<String, Object>) null);
+            Map<String, Object> event = this.safeDict(events, i, null);
             String title = this.safeStringLower(event, "title", "");
             String description = this.safeStringLower(event, "description", "");
             Boolean matched = false;
@@ -272,7 +272,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         if (java.util.Objects.equals(tagsLength, 0L)) {
             return events;
         }
-        List<String> wanted = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> wanted = new ArrayList<String>();
         for (int i = 0; i < java.util.Objects.requireNonNullElse(tagsLength, 0L).intValue(); i++) {
             String wantedKey = this.normalizeTagKey(this.safeString(tags, i, ""));
             if (!java.util.Objects.equals(wantedKey, "")) {
@@ -282,7 +282,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         }
         List<Object> result = new ArrayList<Object>();
         for (int i2 = 0; i2 < (int) ((long) ((List<?>) (events)).size()); i2++) {
-            Map<String, Object> event = this.safeDict(events, i2, (Map<String, Object>) null);
+            Map<String, Object> event = this.safeDict(events, i2, null);
             List<Object> eventTags = this.safeList(event, "tags", new ArrayList<Object>());
             Boolean matched = false;
             for (int ti = 0; ti < (int) ((long) (eventTags).size()); ti++) {
@@ -314,11 +314,11 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         return result;
     }
 
-    public CompletableFuture<List<PredictionEvent>> fetchEvents(Map<String, Object> parameters) {
+    public CompletableFuture<List<PredictionEvent>> fetchEvents(Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchEvents() is not supported yet")));
     }
 
-    public CompletableFuture<PredictionEvent> fetchEvent(String id, Map<String, Object> parameters) {
+    public CompletableFuture<PredictionEvent> fetchEvent(String id, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchEvent() is not supported yet")));
     }
 
@@ -333,7 +333,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
             this.events_by_slug = new HashMap<String, Object>();
         }
         for (int i = 0; i < (int) ((long) ((List<?>) (events)).size()); i++) {
-            Map<String, Object> event = this.safeDict(events, i, (Map<String, Object>) null);
+            Map<String, Object> event = this.safeDict(events, i, null);
             if (((event) == null)) {
                 continue;
             }
@@ -374,44 +374,44 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         return result;
     }
 
-    public CompletableFuture<Object> loadEventsHelper(Boolean reload, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.loadEventsHelperCore(reload, parameters));
+    public CompletableFuture<Object> loadEventsHelper(Boolean reload, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.loadEventsHelperCore(reload, params));
     }
 
-    private Object loadEventsHelperCore(Boolean reload, Map<String, Object> parameters) {
+    private Object loadEventsHelperCore(Boolean reload, Map<String, Object> params) {
         if (reload == null) { reload = false; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         // note: the cache-hit shortcut ignores params, so events fetched under one scope are
         // returned for a later differently-scoped call. events are scoped (unlike global
         // markets), so prefer fetchEvents (params) directly when you need a specific scope
         if (((!(Boolean.TRUE.equals(reload))) && ((((((this.events) != null)) && (((this.events) != null))))))) {
             return this.events;
         }
-        List<Object> events = (List<Object>) (Object) ((this.fetchEvents(parameters)).join());
+        List<Object> events = (List<Object>) (Object) ((this.fetchEvents(params)).join());
         return this.setEvents(events);
     }
 
-    public CompletableFuture<Object> loadEvents(Boolean reload, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.loadEventsCore(reload, parameters));
+    public CompletableFuture<Object> loadEvents(Boolean reload, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.loadEventsCore(reload, params));
     }
 
-    private Object loadEventsCore(Boolean reload, Map<String, Object> parameters) {
+    private Object loadEventsCore(Boolean reload, Map<String, Object> params) {
         if (reload == null) { reload = false; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         // cached entry point mirroring loadMarkets. unlike loadMarkets there is no cross-call
         // promise coalescing: the promise-sharing idiom is not expressible in the transpiled
         // base, so two truly concurrent first calls may fetch twice (both land in the cache)
-        return (this.loadEventsHelper(reload, parameters)).join();
+        return (this.loadEventsHelper(reload, params)).join();
     }
 
     public Object getEvent(Object eventIdOrSlug) {
         // cache-only event resolver (the event analogue of this.outcome) - the cache fills
         // through fetchEvents; this never fetches
         if ((((((this.events) != null))) && ((((this.events) != null && (this.events).containsKey(eventIdOrSlug)))))) {
-            return this.safeDict(this.events, eventIdOrSlug, (Map<String, Object>) null);
+            return this.safeDict(this.events, eventIdOrSlug, null);
         }
         if ((((((this.events_by_slug) != null))) && ((((this.events_by_slug) != null && (this.events_by_slug).containsKey(eventIdOrSlug)))))) {
-            return this.safeDict(this.events_by_slug, eventIdOrSlug, (Map<String, Object>) null);
+            return this.safeDict(this.events_by_slug, eventIdOrSlug, null);
         }
         throw new BadSymbol((((this.id + " has no cached event ") + eventIdOrSlug) + " - call fetchEvents ({ 'query': ... }) first"));
     }
@@ -424,10 +424,10 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
             throw new ExchangeError((this.id + " outcomes not loaded - call loadOutcomes () or an outcome-addressed method first"));
         }
         if (((this.outcomes) != null && (this.outcomes).containsKey(outcomeSymbol))) {
-            return this.safeDict(this.outcomes, outcomeSymbol, (Map<String, Object>) null);
+            return this.safeDict(this.outcomes, outcomeSymbol, null);
         }
         if ((((((this.outcomes_by_id) != null))) && ((((this.outcomes_by_id) != null && (this.outcomes_by_id).containsKey(outcomeSymbol)))))) {
-            return this.safeDict(this.outcomes_by_id, outcomeSymbol, (Map<String, Object>) null);
+            return this.safeDict(this.outcomes_by_id, outcomeSymbol, null);
         }
         throw new BadSymbol((((this.id + " does not have outcome ") + outcomeSymbol) + " - pass a known outcome handle or outcomeId, or call fetchEvents ()/loadOutcomes () first"));
     }
@@ -451,10 +451,10 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
     public Map<String, Object> safeOutcome(String outcomeIdOrSymbol, Map<String, Object> market) {
         if (((outcomeIdOrSymbol) != null)) {
             if ((((((this.outcomes) != null))) && ((((this.outcomes) != null && (this.outcomes).containsKey(outcomeIdOrSymbol)))))) {
-                return this.safeDict(this.outcomes, outcomeIdOrSymbol, (Map<String, Object>) null);
+                return this.safeDict(this.outcomes, outcomeIdOrSymbol, null);
             }
             if ((((((this.outcomes_by_id) != null))) && ((((this.outcomes_by_id) != null && (this.outcomes_by_id).containsKey(outcomeIdOrSymbol)))))) {
-                return this.safeDict(this.outcomes_by_id, outcomeIdOrSymbol, (Map<String, Object>) null);
+                return this.safeDict(this.outcomes_by_id, outcomeIdOrSymbol, null);
             }
         }
         if (((market) != null)) {
@@ -477,7 +477,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         if (((!(Boolean.TRUE.equals(this.hasOutcome(outcomeIdOrSymbol)))) && ((((outcomeObj) != null))))) {
             return this.safeString(outcomeObj, "outcome");
         }
-        Map<String, Object> outcomeObjValue = this.safeOutcome(outcomeIdOrSymbol, (Map<String, Object>) null);
+        Map<String, Object> outcomeObjValue = this.safeOutcome(outcomeIdOrSymbol, null);
         return this.safeString(outcomeObjValue, "outcome");
     }
 
@@ -533,7 +533,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
             }
         }
         List<String> rawParts = new ArrayList<String>(Arrays.asList((s).split(java.util.regex.Pattern.quote("-"), -1)));
-        List<String> parts = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> parts = new ArrayList<String>();
         for (int i3 = 0; i3 < (int) ((long) (rawParts).size()); i3++) {
             String w = ((rawParts) == null || (i3) < 0 || (i3) >= (rawParts).size() ? null : (rawParts).get(i3));
             if ((((((long) (w).length()) > (0L))) && (!(this.inArray(w, stopWords))))) {
@@ -635,7 +635,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         }
         List<Object> outcomesList = this.safeList(market, "outcomes", new ArrayList<Object>());
         for (int j = 0; j < (int) ((long) (outcomesList).size()); j++) {
-            Map<String, Object> oc = this.safeDict(outcomesList, j, (Map<String, Object>) null);
+            Map<String, Object> oc = this.safeDict(outcomesList, j, null);
             if (((oc) == null)) {
                 continue;
             }
@@ -651,7 +651,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
                 // on a real collision of same handle but different outcomeId, disambiguate the
                 // second one deterministically instead of silently overwriting the first —
                 // trading the wrong market would otherwise be indistinguishable
-                Map<String, Object> existing = this.safeDict(this.outcomes, ocSymbol, (Map<String, Object>) null);
+                Map<String, Object> existing = this.safeDict(this.outcomes, ocSymbol, null);
                 if (((existing) != null)) {
                     String existingId = this.safeString(existing, "outcomeId");
                     if ((((((((existingId) != null))) && ((((ocId) != null))))) && ((!java.util.Objects.equals(existingId, ocId))))) {
@@ -694,7 +694,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         }
         List<String> marketKeys = new ArrayList<String>((this.markets).keySet());
         for (int i = 0; i < (int) ((long) (marketKeys).size()); i++) {
-            this.indexMarketOutcomes(this.safeDict(this.markets, ((marketKeys) == null || (i) < 0 || (i) >= (marketKeys).size() ? null : (marketKeys).get(i)), (Map<String, Object>) null));
+            this.indexMarketOutcomes(this.safeDict(this.markets, ((marketKeys) == null || (i) < 0 || (i) >= (marketKeys).size() ? null : (marketKeys).get(i)), null));
         }
     }
 
@@ -719,13 +719,13 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         this.populateOutcomes();
     }
 
-    public CompletableFuture<Object> loadOutcomes(List<String> outcomes, Boolean reload, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.loadOutcomesCore(outcomes, reload, parameters));
+    public CompletableFuture<Object> loadOutcomes(List<String> outcomes, Boolean reload, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.loadOutcomesCore(outcomes, reload, params));
     }
 
-    private Object loadOutcomesCore(List<String> outcomes, Boolean reload, Map<String, Object> parameters) {
+    private Object loadOutcomesCore(List<String> outcomes, Boolean reload, Map<String, Object> params) {
         if (reload == null) { reload = false; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         // outcome-addressed methods call this first, mirroring loadMarkets(). two modes:
         // - an `outcomes` list (scoped): sync-filter the cache and resolve ONLY the misses through
         //   fetchOutcomes — venues with a batch by-id endpoint (kalshi, polymarket) override it to
@@ -748,10 +748,10 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
                     }
                 }
                 if (Boolean.TRUE.equals(coldMiss)) {
-                    (this.loadOutcomes((List<String>) null, false, new HashMap<String, Object>())).join();
+                    (this.loadOutcomes(null, false, new HashMap<String, Object>())).join();
                 }
             }
-            List<String> missing = (List<String>) (Object) (new ArrayList<Object>());
+            List<String> missing = new ArrayList<String>();
             for (int i2 = 0; i2 < (int) ((long) (outcomes).size()); i2++) {
                 if (((Boolean.TRUE.equals(reload)) || (!(Boolean.TRUE.equals(this.hasOutcome(((outcomes) == null || (i2) < 0 || (i2) >= (outcomes).size() ? null : (outcomes).get(i2)))))))) {
                     (missing).add(((outcomes) == null || (i2) < 0 || (i2) >= (outcomes).size() ? null : (outcomes).get(i2)));
@@ -766,15 +766,12 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         if (((((!(Boolean.TRUE.equals(reload))) && ((((this.outcomes) != null))))) && (!(this.isEmpty(this.outcomes))))) {
             return this.outcomes;
         }
-        (this.loadMarkets(reload, parameters)).join();
+        (this.loadMarkets(reload, params)).join();
         this.populateOutcomes();
         return this.outcomes;
     }
 
     /**
-     * @ignore
-     * @method
-     * @name PredictionExchange#fetchOutcomes
      * @description resolves several uncached outcomes. the base has no batch by-id endpoint, so it fetches them one by one through fetchOutcome (which throws BadSymbol for an unresolvable one); venues with a batch endpoint (kalshi, polymarket) override this to collapse the list into one request
      * @param {string[]} outcomeSymbols the uncached outcome handles or ids to resolve
      * @returns {object} the outcome cache
@@ -808,7 +805,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         }
         if (!(Boolean.TRUE.equals(reload))) {
             if (Boolean.TRUE.equals(this.hasOutcome(outcomeSymbol))) {
-                return this.safeOutcome(outcomeSymbol, (Map<String, Object>) null);
+                return this.safeOutcome(outcomeSymbol, null);
             }
             Boolean wasWarm = (((((this.outcomes) != null))) && (!(this.isEmpty(this.outcomes))));
             // if markets are already loaded (offline-injected, or loaded by loadMarkets/fetchEvents)
@@ -817,7 +814,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
             if (((((!(Boolean.TRUE.equals(wasWarm))) && ((((this.markets) != null))))) && (!(this.isEmpty(this.markets))))) {
                 this.populateOutcomes();
                 if (Boolean.TRUE.equals(this.hasOutcome(outcomeSymbol))) {
-                    return this.safeOutcome(outcomeSymbol, (Map<String, Object>) null);
+                    return this.safeOutcome(outcomeSymbol, null);
                 }
             }
             Boolean loadAll = this.safeBool(this.options, "loadAllOutcomes", false);
@@ -826,9 +823,9 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
                 // a miss on an already-warm cache is authoritative — the outcome genuinely isn't
                 // listed, so fall through to fetchOutcome (a real BadSymbol) rather than refetching
                 // the whole listing (which would mask typos and clobber offline-injected markets)
-                (this.loadOutcomes((List<String>) null, false, new HashMap<String, Object>())).join();
+                (this.loadOutcomes(null, false, new HashMap<String, Object>())).join();
                 if (Boolean.TRUE.equals(this.hasOutcome(outcomeSymbol))) {
-                    return this.safeOutcome(outcomeSymbol, (Map<String, Object>) null);
+                    return this.safeOutcome(outcomeSymbol, null);
                 }
             }
         }
@@ -860,7 +857,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         // handles join words with '_' (slug-derived) or legacy '-' separated inputs (normalized below)
         String normalized = ((marketPart).toLowerCase()).replace("-", "_");
         List<String> rawWords = new ArrayList<String>(Arrays.asList((normalized).split(java.util.regex.Pattern.quote("_"), -1)));
-        List<String> words = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> words = new ArrayList<String>();
         Boolean hasLetters = false;
         String letters = "abcdefghijklmnopqrstuvwxyz";
         for (int i = 0; i < (int) ((long) (rawWords).size()); i++) {
@@ -921,87 +918,69 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
                 }
             }
             if (Boolean.TRUE.equals(this.hasOutcome((String) (outcomeSymbol)))) {
-                return this.safeOutcome((String) (outcomeSymbol), (Map<String, Object>) null);
+                return this.safeOutcome((String) (outcomeSymbol), null);
             }
         }
         throw new BadSymbol((((this.id + " could not resolve outcome ") + outcomeSymbol) + " — call fetchEvents ({ 'query': ... }) first, or pass a known outcomeId"));
     }
 
     /**
-     * @method
-     * @name fetchTicker
      * @description fetches a price ticker for a single prediction outcome
      * @param {string} outcome unified outcome handle
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object} a prediction [ticker structure](https://docs.ccxt.com/#/?id=ticker-structure)
      */
-    public CompletableFuture<PredictionTicker> fetchTicker(String outcome, Map<String, Object> parameters) {
+    public CompletableFuture<PredictionTicker> fetchTicker(String outcome, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchTicker() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name fetchTickers
      * @description fetches price tickers for multiple prediction outcomes at once
      * @param {string[]} [outcomes] unified outcome handles or outcome ids
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object} a dictionary of prediction [ticker structures](https://docs.ccxt.com/#/?id=ticker-structure) indexed by outcome
      */
-    public CompletableFuture<PredictionTickers> fetchTickers(List<String> outcomes, Map<String, Object> parameters) {
+    public CompletableFuture<PredictionTickers> fetchTickers(List<String> outcomes, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchTickers() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name fetchOrderBook
      * @description fetches the order book for a prediction outcome
      * @param {string} outcome unified outcome handle
-     * @param {int} [limit] the maximum number of order book entries to return
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object} a prediction [order book structure](https://docs.ccxt.com/#/?id=order-book-structure)
      */
-    public CompletableFuture<PredictionOrderBook> fetchOrderBook(String outcome, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<PredictionOrderBook> fetchOrderBook(String outcome, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchOrderBook() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name fetchOHLCV
      * @description fetches historical candlestick data for a prediction outcome
      * @param {string} outcome unified outcome handle
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum number of candles to fetch
      * @param {object} [params] extra exchange-specific parameters
      * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(outcome, timeframe, since, limit, parameters));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String outcome, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(outcome, timeframe, since, limit, params));
     }
 
-    private List<OHLCV> fetchOHLCVCore(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String outcome, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (super.fetchOHLCV(outcome, timeframe, since, limit, parameters)).join();
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (super.fetchOHLCV(outcome, timeframe, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name fetchTrades
      * @description get the list of most recent trades for a prediction outcome
      * @param {string} outcome unified outcome handle
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum number of trades to fetch
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=public-trades)
      */
-    public CompletableFuture<List<PredictionTrade>> fetchTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<PredictionTrade>> fetchTrades(String outcome, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchTrades() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name createOrder
      * @description create a trade order on a prediction outcome
      * @param {string} outcome unified outcome handle
      * @param {string} type 'market' or 'limit'
@@ -1011,265 +990,211 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object} a prediction [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<PredictionOrder> createOrder(String outcome, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
+    public CompletableFuture<PredictionOrder> createOrder(String outcome, String type, String side, Double amount, Double price, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " createOrder() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name cancelOrder
      * @description cancels an open order
-     * @param {string} id order id
      * @param {string} [outcome] unified outcome handle
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object} a prediction [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<PredictionOrder> cancelOrder(String id, String outcome, Map<String, Object> parameters) {
+    public CompletableFuture<PredictionOrder> cancelOrder(String id, String outcome, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " cancelOrder() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name watchTicker
      * @description watches a price ticker for a single prediction outcome
      * @param {string} outcome unified outcome handle
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object} a prediction [ticker structure](https://docs.ccxt.com/#/?id=ticker-structure)
      */
-    public CompletableFuture<PredictionTicker> watchTicker(String outcome, Map<String, Object> parameters) {
+    public CompletableFuture<PredictionTicker> watchTicker(String outcome, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " watchTicker() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name watchOrderBook
      * @description watches the order book for a prediction outcome
      * @param {string} outcome unified outcome handle
-     * @param {int} [limit] the maximum number of order book entries to return
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object} a prediction [order book structure](https://docs.ccxt.com/#/?id=order-book-structure)
      */
-    public CompletableFuture<PredictionOrderBook> watchOrderBook(String outcome, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<PredictionOrderBook> watchOrderBook(String outcome, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " watchOrderBook() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name watchTrades
      * @description watches the most recent trades for a prediction outcome
      * @param {string} outcome unified outcome handle
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum number of trades to fetch
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=public-trades)
      */
-    public CompletableFuture<List<PredictionTrade>> watchTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<PredictionTrade>> watchTrades(String outcome, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " watchTrades() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name fetchOrders
      * @description fetches information on multiple orders made by the user
      * @param {string} [outcome] unified outcome handle
-     * @param {int} [since] timestamp in ms of the earliest order to fetch
-     * @param {int} [limit] the maximum number of orders to fetch
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> fetchOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<PredictionOrder>> fetchOrders(String outcome, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchOrders() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name fetchOpenOrders
      * @description fetches information on the user's open orders
      * @param {string} [outcome] unified outcome handle
-     * @param {int} [since] timestamp in ms of the earliest order to fetch
-     * @param {int} [limit] the maximum number of orders to fetch
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> fetchOpenOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<PredictionOrder>> fetchOpenOrders(String outcome, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchOpenOrders() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @param {string} [outcome] unified outcome handle
-     * @param {int} [since] timestamp in ms of the earliest order to fetch
-     * @param {int} [limit] the maximum number of orders to fetch
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> fetchClosedOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<PredictionOrder>> fetchClosedOrders(String outcome, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchClosedOrders() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name fetchOrderTrades
      * @description fetch all the trades made from a single order
-     * @param {string} id order id
      * @param {string} [outcome] unified outcome handle
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum number of trades to fetch
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
      */
-    public CompletableFuture<List<PredictionTrade>> fetchOrderTrades(String id, String outcome, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<PredictionTrade>> fetchOrderTrades(String id, String outcome, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchOrderTrades() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name fetchMyTrades
      * @description fetch all trades made by the user
      * @param {string} [outcome] unified outcome handle
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum number of trades to fetch
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
      */
-    public CompletableFuture<List<PredictionTrade>> fetchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<PredictionTrade>> fetchMyTrades(String outcome, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchMyTrades() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name fetchPosition
      * @description fetch the open position held on a single prediction outcome
      * @param {string} outcome unified outcome handle
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object} a prediction [position structure](https://docs.ccxt.com/#/?id=position-structure)
      */
-    public CompletableFuture<PredictionPosition> fetchPosition(String outcome, Map<String, Object> parameters) {
+    public CompletableFuture<PredictionPosition> fetchPosition(String outcome, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchPosition() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name fetchPositions
      * @description fetches the user's open positions
      * @param {string[]} [outcomes] unified outcome handles to filter by
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object[]} a list of prediction [position structures](https://docs.ccxt.com/#/?id=position-structure)
      */
-    public CompletableFuture<List<PredictionPosition>> fetchPositions(List<String> outcomes, Map<String, Object> parameters) {
+    public CompletableFuture<List<PredictionPosition>> fetchPositions(List<String> outcomes, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchPositions() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name fetchTradingFee
      * @description fetch the trading fee for a prediction outcome
      * @param {string} outcome unified outcome handle
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object} a prediction [fee structure](https://docs.ccxt.com/#/?id=fee-structure)
      */
-    public CompletableFuture<PredictionTradingFee> fetchTradingFee(String outcome, Map<String, Object> parameters) {
+    public CompletableFuture<PredictionTradingFee> fetchTradingFee(String outcome, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchTradingFee() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name fetchOpenInterest
      * @description fetch the open interest of a prediction outcome
      * @param {string} outcome unified outcome handle
      * @param {object} [params] extra exchange-specific parameters
-     * @returns {object} an [open interest structure](https://docs.ccxt.com/#/?id=open-interest-structure)
      */
-    public CompletableFuture<PredictionOpenInterest> fetchOpenInterest(String outcome, Map<String, Object> parameters) {
+    public CompletableFuture<PredictionOpenInterest> fetchOpenInterest(String outcome, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchOpenInterest() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name createOrders
      * @description create a list of trade orders
      * @param {object[]} orders a list of PredictionOrderRequest objects, each carrying an `outcome` handle
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> createOrders(List<?> orders, Map<String, Object> parameters) {
+    public CompletableFuture<List<PredictionOrder>> createOrders(List<?> orders, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " createOrders() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name cancelOrders
      * @description cancel multiple orders
      * @param {string[]} ids order ids
      * @param {string} [outcome] unified outcome handle
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> cancelOrders(List<String> ids, String outcome, Map<String, Object> parameters) {
+    public CompletableFuture<List<PredictionOrder>> cancelOrders(List<String> ids, String outcome, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " cancelOrders() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name createMarketBuyOrderWithCost
      * @description create a market buy order on a prediction outcome by providing the cost
      * @param {string} outcome unified outcome handle
      * @param {float} cost how much you want to spend, in cost terms
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object} a prediction [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<PredictionOrder> createMarketBuyOrderWithCost(String outcome, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(outcome, cost, parameters));
+    public CompletableFuture<PredictionOrder> createMarketBuyOrderWithCost(String outcome, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(outcome, cost, params));
     }
 
-    private PredictionOrder createMarketBuyOrderWithCostCore(String outcome, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOrder createMarketBuyOrderWithCostCore(String outcome, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // safeBool, not this.options['...'] — a raw missing-key access throws KeyError in Python/PHP
         // when the option is undeclared (it is for every prediction exchange)
         if (((Boolean.TRUE.equals(this.safeBool(this.options, "createMarketBuyOrderRequiresPrice", false))) || (Boolean.TRUE.equals(this.safeBool(this.has, "createMarketBuyOrderWithCost", false))))) {
-            return (this.createOrder(outcome, "market", "buy", cost, 1.0, parameters)).join();
+            return (this.createOrder(outcome, "market", "buy", cost, 1.0, params)).join();
         }
         throw new NotSupported((this.id + " createMarketBuyOrderWithCost() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name createMarketSellOrderWithCost
      * @description create a market sell order on a prediction outcome by providing the cost
      * @param {string} outcome unified outcome handle
      * @param {float} cost how much you want to receive, in cost terms
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object} a prediction [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<PredictionOrder> createMarketSellOrderWithCost(String outcome, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketSellOrderWithCostCore(outcome, cost, parameters));
+    public CompletableFuture<PredictionOrder> createMarketSellOrderWithCost(String outcome, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketSellOrderWithCostCore(outcome, cost, params));
     }
 
-    private PredictionOrder createMarketSellOrderWithCostCore(String outcome, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOrder createMarketSellOrderWithCostCore(String outcome, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((Boolean.TRUE.equals(this.safeBool(this.options, "createMarketSellOrderRequiresPrice", false))) || (Boolean.TRUE.equals(this.safeBool(this.has, "createMarketSellOrderWithCost", false))))) {
-            return (this.createOrder(outcome, "market", "sell", cost, 1.0, parameters)).join();
+            return (this.createOrder(outcome, "market", "sell", cost, 1.0, params)).join();
         }
         throw new NotSupported((this.id + " createMarketSellOrderWithCost() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name watchTickers
      * @description watches price tickers for multiple prediction outcomes
      * @param {string[]} [outcomes] unified outcome handles to watch
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object} a dictionary of prediction [ticker structures](https://docs.ccxt.com/#/?id=ticker-structure)
      */
-    public CompletableFuture<PredictionTickers> watchTickers(List<String> outcomes, Map<String, Object> parameters) {
+    public CompletableFuture<PredictionTickers> watchTickers(List<String> outcomes, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " watchTickers() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name watchOrders
      * @description watches information on multiple orders made by the user
      * @param {string} [outcome] unified outcome handle
      * @param {int} [since] timestamp in ms of the earliest order to watch
@@ -1277,13 +1202,11 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> watchOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<PredictionOrder>> watchOrders(String outcome, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " watchOrders() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name watchMyTrades
      * @description watches all trades made by the user
      * @param {string} [outcome] unified outcome handle
      * @param {int} [since] timestamp in ms of the earliest trade to watch
@@ -1291,13 +1214,11 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
      */
-    public CompletableFuture<List<PredictionTrade>> watchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<PredictionTrade>> watchMyTrades(String outcome, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " watchMyTrades() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name watchPositions
      * @description watches the open positions held by the user
      * @param {string[]} [outcomes] unified outcome handles to watch
      * @param {int} [since] timestamp in ms of the earliest position to watch
@@ -1305,13 +1226,11 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object[]} a list of prediction [position structures](https://docs.ccxt.com/#/?id=position-structure)
      */
-    public CompletableFuture<List<PredictionPosition>> watchPositions(List<String> outcomes, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<PredictionPosition>> watchPositions(List<String> outcomes, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " watchPositions() is not supported yet")));
     }
 
     /**
-     * @method
-     * @name fetchSettlements
      * @description fetches the user's settled (resolved) positions — the "close the loop" record after
      * markets resolve, with the collateral paid out and the realized pnl
      * @param {string} [outcome] filter to a single unified outcome handle
@@ -1320,7 +1239,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object[]} a list of prediction settlement structures
      */
-    public CompletableFuture<List<PredictionSettlement>> fetchSettlements(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<PredictionSettlement>> fetchSettlements(String outcome, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchSettlements() is not supported yet")));
     }
 
@@ -1371,7 +1290,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
                         lastTradeTimestamp = tradeTimestamp;
                     }
                 }
-                Map<String, Object> tradeFee = this.safeDict(trade, "fee", (Map<String, Object>) null);
+                Map<String, Object> tradeFee = this.safeDict(trade, "fee", null);
                 if (((tradeFee) != null)) {
                     (feeList).add(tradeFee);
                 }
@@ -1396,11 +1315,11 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
                 cost = Precise.stringMul(filled, multiplyPrice);
             }
         }
-        Map<String, Object> fee = this.safeDict(outcomeOrder, "fee", (Map<String, Object>) null);
+        Map<String, Object> fee = this.safeDict(outcomeOrder, "fee", null);
         // own-line length reads so the regex transpiler emits count() (array), not strlen()
         Long feeListLength = Long.valueOf((long) (feeList).size());
         if ((((((fee) == null))) && ((((feeListLength) != null && ((feeListLength).longValue() > (0L))))))) {
-            fee = this.safeDict(this.reduceFeesByCurrency(feeList), 0L, (Map<String, Object>) null);
+            fee = this.safeDict(this.reduceFeesByCurrency(feeList), 0L, null);
         }
         // derive timeInForce/postOnly the same way the crypto safeOrder does (prediction has no
         // trigger orders, so the isTriggerOrSLTp guard collapses): a market order defaults to IOC
@@ -1479,7 +1398,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         result.put("price", this.parseNumber(price));
         result.put("amount", this.parseNumber(amount));
         result.put("cost", this.parseNumber(cost));
-        result.put("fee", this.safeDict(trade, "fee", (Map<String, Object>) null));
+        result.put("fee", this.safeDict(trade, "fee", null));
         result.put("realizedPnl", this.safeNumber(trade, "realizedPnl", null));
         result.put("outcome", this.safeString(trade, "outcome"));
         result.put("outcomeId", this.safeString(trade, "outcomeId"));
@@ -1613,82 +1532,71 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
     }
 
     /**
-     * @ignore
-     * @method
-     * @name PredictionExchange#parsePredictionTrades
      * @description parses a list of raw trades with the exchange's parsePredictionTrade, sorts them and filters by the outcome handle — the prediction analogue of the base parseTrades
      * @param {object[]} trades the raw trades
      * @param {object} [outcomeObj] the resolved outcome object the trades belong to
      * @param {int} [since] timestamp in ms of the earliest trade to return
-     * @param {int} [limit] the maximum number of trades to return
      * @param {object} [params] extra fields to merge into every parsed trade
      * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=public-trades)
      */
-    public List<Object> parsePredictionTrades(Object trades, Map<String, Object> outcomeObj, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public List<Object> parsePredictionTrades(Object trades, Map<String, Object> outcomeObj, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // prediction-market analogue of the base parseTrades: the base aggregator post-filters
         // by the market's `symbol` key, but prediction structures carry an `outcome` handle
         // instead — and an outcome object rebuilt from cached markets may still hold a legacy
         // `symbol` key, which would silently drop every parsed row
-        List<Object> rows = (List<Object>) (Object) (this.toArray(trades));
+        List<Object> rows = this.toArray(trades);
         List<Object> results = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
             Map<String, Object> parsed = this.parsePredictionTrade(this.safeDict(rows, i, new HashMap<String, Object>()), outcomeObj);
-            Map<String, Object> trade = this.extend(parsed, parameters);
+            Map<String, Object> trade = this.extend(parsed, params);
             (results).add(trade);
         }
-        results = (List<Object>) (Object) (this.sortBy2(results, "timestamp", "id"));
+        results = this.sortBy2(results, "timestamp", "id");
         String outcomeHandle = this.safeString(outcomeObj, "outcome");
         return this.filterByValueSinceLimit(results, "outcome", outcomeHandle, since, limit, "timestamp", false);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name PredictionExchange#parsePredictionOrders
      * @description parses a list of raw orders with the exchange's parsePredictionOrder, sorts them and filters by the outcome handle — the prediction analogue of the base parseOrders
      * @param {object[]} orders the raw orders
      * @param {object} [outcomeObj] the resolved outcome object the orders belong to
      * @param {int} [since] timestamp in ms of the earliest order to return
-     * @param {int} [limit] the maximum number of orders to return
      * @param {object} [params] extra fields to merge into every parsed order
      * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public List<Object> parsePredictionOrders(Object orders, Map<String, Object> outcomeObj, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public List<Object> parsePredictionOrders(Object orders, Map<String, Object> outcomeObj, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // prediction-market analogue of the base parseOrders — see parsePredictionTrades
-        List<Object> rows = (List<Object>) (Object) (this.toArray(orders));
+        List<Object> rows = this.toArray(orders);
         List<Object> results = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
             Map<String, Object> parsed = this.parsePredictionOrder(this.safeDict(rows, i, new HashMap<String, Object>()), outcomeObj);
-            Map<String, Object> order = this.extend(parsed, parameters);
+            Map<String, Object> order = this.extend(parsed, params);
             (results).add(order);
         }
-        results = (List<Object>) (Object) (this.sortBy(results, "timestamp"));
+        results = this.sortBy(results, "timestamp");
         String outcomeHandle = this.safeString(outcomeObj, "outcome");
         return this.filterByOutcomeSinceLimit(results, outcomeHandle, since, limit, false);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name PredictionExchange#parsePredictionPositions
      * @description parses a list of raw positions with the exchange's parsePredictionPosition — the prediction analogue of the base parsePositions
      * @param {object[]} positions the raw positions
      * @param {object} [params] extra fields to merge into every parsed position
      * @returns {object[]} a list of prediction [position structures](https://docs.ccxt.com/#/?id=position-structure)
      */
-    public List<Object> parsePredictionPositions(Object positions, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public List<Object> parsePredictionPositions(Object positions, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // prediction-market analogue of the base parsePositions, which resolves its `symbols`
         // argument through marketSymbols() and would throw BadSymbol on outcome handles.
         // venue-specific outcome filtering stays in the exchange (position identity differs
         // per venue: kalshi positions are market-level, polymarket ones are per token)
-        List<Object> rows = (List<Object>) (Object) (this.toArray(positions));
+        List<Object> rows = this.toArray(positions);
         List<Object> results = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
-            Map<String, Object> parsed = this.parsePredictionPosition(this.safeDict(rows, i, new HashMap<String, Object>()), (Map<String, Object>) null);
-            Map<String, Object> position = this.extend(parsed, parameters);
+            Map<String, Object> parsed = this.parsePredictionPosition(this.safeDict(rows, i, new HashMap<String, Object>()), null);
+            Map<String, Object> position = this.extend(parsed, params);
             (results).add(position);
         }
         return results;
@@ -1866,12 +1774,12 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         Map<String, Object> headers = new HashMap<String, Object>();
         headers.put("Content-Type", "application/json");
         Map<String, Object> response = (Map<String, Object>) (Object) ((this.fetch(rpcUrl, "POST", headers, this.json(payload))).join());
-        Map<String, Object> rpcError = this.safeDict(response, "error", (Map<String, Object>) null);
+        Map<String, Object> rpcError = this.safeDict(response, "error", null);
         if (((rpcError) != null)) {
             throw new ExchangeError(((((this.id + " rpc ") + method) + " error: ") + this.json(rpcError)));
         }
         // A receipt is an object; the remaining RPC methods return hex strings.
-        if (((this.safeDict(response, "result", (Map<String, Object>) null)) != null)) {
+        if (((this.safeDict(response, "result", null)) != null)) {
             return ((response) == null ? null : (response).get("result"));
         }
         return this.safeString(response, "result");
@@ -1917,50 +1825,45 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         throw new ExchangeError((((this.id + " transaction ") + txHash) + " not mined within timeout"));
     }
 
-    public CompletableFuture<PredictionOrder> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters));
+    public CompletableFuture<PredictionOrder> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private PredictionOrder editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOrder editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((amount) == null)) {
             throw new ArgumentsRequired((this.id + " editOrder() requires an amount argument"));
         }
         (this.cancelOrder(id, symbol, new HashMap<String, Object>())).join();
-        return (this.createOrder(symbol, type, side, amount, price, parameters)).join();
+        return (this.createOrder(symbol, type, side, amount, price, params)).join();
     }
 
-    public CompletableFuture<PredictionOrder> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<PredictionOrder> fetchOrder(String id, String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchOrder() is not supported yet")));
     }
 
-    public CompletableFuture<PredictionOrder> createMarketOrderWithCost(String symbol, String side, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketOrderWithCostCore(symbol, side, cost, parameters));
+    public CompletableFuture<PredictionOrder> createMarketOrderWithCost(String symbol, String side, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketOrderWithCostCore(symbol, side, cost, params));
     }
 
-    private PredictionOrder createMarketOrderWithCostCore(String symbol, String side, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOrder createMarketOrderWithCostCore(String symbol, String side, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @method
-         * @name createMarketOrderWithCost
          * @description create a market order by providing the symbol, side and cost
-         * @param {string} symbol unified symbol of the market to create an order in
          * @param {string} side 'buy' or 'sell'
          * @param {float} cost how much you want to trade in units of the quote currency
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */
         if ((((((((((this.has) == null ? null : (this.has).get("createMarketOrderWithCost"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("createMarketOrderWithCost")), false))))) || (((((((((((this.has) == null ? null : (this.has).get("createMarketBuyOrderWithCost"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("createMarketBuyOrderWithCost")), false))))) && ((((((((this.has) == null ? null : (this.has).get("createMarketSellOrderWithCost"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("createMarketSellOrderWithCost")), false)))))))))) {
-            return (this.createOrder(symbol, "market", side, cost, 1.0, parameters)).join();
+            return (this.createOrder(symbol, "market", side, cost, 1.0, params)).join();
         }
         throw new NotSupported((this.id + " createMarketOrderWithCost() is not supported yet"));
     }
 
-    public CompletableFuture<List<PredictionOrder>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
+    public CompletableFuture<List<PredictionOrder>> cancelAllOrders(String symbol, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " cancelAllOrders() is not supported yet")));
     }
 
-    public CompletableFuture<List<PredictionOrder>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    public CompletableFuture<List<PredictionOrder>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
         return CompletableFuture.failedFuture(new NotSupported((this.id + " fetchCanceledOrders() is not supported yet")));
     }
 }

@@ -97,6 +97,17 @@ public partial class poloniex : ccxt.poloniex
             {
                 throw new ArgumentsRequired((this.id + " subscribe() symbols is required"));
             }
+            if (!(isPrivate))
+            {
+                for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
+                {
+                    Dictionary<string, object> market = this.market(((string)symbols[i]));
+                    if (!(((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true)))
+                    {
+                        throw new NotSupported((((((this.id + " ") + name) + " websocket channel does not support ") + ((string)(market != null && market.ContainsKey("type") ? market["type"] : null))) + " markets"));
+                    }
+                }
+            }
             marketIds = this.marketIds(symbols);
         }
         string symbolsSuffix = ((((symbols == null))) ? "" : String.Join(",", symbols));
@@ -197,9 +208,7 @@ public partial class poloniex : ccxt.poloniex
         if (isMarketBuy)
         {
             string quoteAmount = null;
-            (bool?, IDictionary<string, object>) _tuple8 = this.handleOptionBoolAndParams(parameters, "createOrder", "createMarketBuyOrderRequiresPrice", true);
-            bool? createMarketBuyOrderRequiresPrice = _tuple8.Item1;
-            IDictionary<string, object> paramsRequiresPrice = _tuple8.Item2;
+            (bool? createMarketBuyOrderRequiresPrice, IDictionary<string, object> paramsRequiresPrice) = this.handleOptionBoolAndParams(parameters, "createOrder", "createMarketBuyOrderRequiresPrice", true);
             double? cost = this.safeNumber(paramsRequiresPrice, "cost");
             paramsOmitted = this.omit(paramsRequiresPrice, "cost");
             if ((cost != null))
@@ -414,7 +423,7 @@ public partial class poloniex : ccxt.poloniex
         }
         string symbolValue = this.symbol(symbol);
         ccxt.Tickers tickers = await this.WatchTickers(new List<object>() { symbolValue }, parameters);
-        return ((symbolValue) is string _key10 && (tickers).tickers?.TryGetValue(_key10, out var _item9) == true ? _item9 : default(ccxt.Ticker));
+        return ((symbolValue) is string _key9 && (tickers).tickers?.TryGetValue(_key9, out var _item8) == true ? _item8 : default(ccxt.Ticker));
     }
 
     /**
@@ -480,7 +489,7 @@ public partial class poloniex : ccxt.poloniex
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
         string name = "trades";
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item11) == true ? _item11 : null)?.TryGetValue("public", out var _item12) == true ? _item12 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item10) == true ? _item10 : null)?.TryGetValue("public", out var _item11) == true ? _item11 : null));
         IList<object> marketIds = this.marketIds(symbolsNormalized);
         Dictionary<string, object> subscribe = new Dictionary<string, object>() { { "event", "subscribe" }, { "channel", new List<object>() { name } }, { "symbols", marketIds } };
         Dictionary<string, object> request = this.extend(subscribe, parameters);
@@ -489,6 +498,11 @@ public partial class poloniex : ccxt.poloniex
         {
             for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
+                Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
+                if (!(((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true)))
+                {
+                    throw new NotSupported((((((this.id + " ") + name) + " websocket channel does not support ") + ((string)(market != null && market.ContainsKey("type") ? market["type"] : null))) + " markets"));
+                }
                 messageHashes.Add(((name + "::") + ((string)symbolsNormalized[i])));
             }
         }
@@ -563,9 +577,7 @@ public partial class poloniex : ccxt.poloniex
         }
         IDictionary<string, object> watchOrderBookOptions = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("watchOrderBook") ? this.options["watchOrderBook"] : null));
         string name = this.safeString(watchOrderBookOptions, "name", "book_lv2");
-        (string?, IDictionary<string, object>) _tuple13 = this.handleOptionStringAndParams(parameters, "watchOrderBook", "name", name);
-        string nameOption = _tuple13.Item1;
-        IDictionary<string, object> paramsName = _tuple13.Item2;
+        (string nameOption, IDictionary<string, object> paramsName) = this.handleOptionStringAndParams(parameters, "watchOrderBook", "name", name);
         ccxt.pro.IOrderBook orderbook = await this.subscribe<ccxt.pro.IOrderBook>(nameOption, nameOption, false, new List<object>() { symbol }, paramsName);
         return orderbook.limit().Copy();
     }
@@ -654,7 +666,7 @@ public partial class poloniex : ccxt.poloniex
         // balance from a rest snapshot once per subscription - otherwise the
         // first resolves would only list the currencies that changed since
         // subscribing
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item14) == true ? _item14 : null)?.TryGetValue("private", out var _item15) == true ? _item15 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item12) == true ? _item12 : null)?.TryGetValue("private", out var _item13) == true ? _item13 : null));
         WebSocketClient client = this.client(url);
         this.setBalanceCache(client, name);
         IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("watchBalance") ? this.options["watchBalance"] : null));
@@ -784,14 +796,14 @@ public partial class poloniex : ccxt.poloniex
         List<object> parsed = this.parseWsOHLCV(data, market);
         if ((((symbol != null)) && ((timeframe != null))))
         {
-            IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key17 && this.ohlcvs?.TryGetValue(_key17, out var _item16) == true ? _item16 : new Dictionary<string, object>() {});
+            IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key15 && this.ohlcvs?.TryGetValue(_key15, out var _item14) == true ? _item14 : new Dictionary<string, object>() {});
             if (!(((symbolOhlcvs != null && timeframe != null && symbolOhlcvs.ContainsKey(timeframe)))))
             {
                 Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-                this.ohlcvs[symbol] = ((symbol) is string _key19 && this.ohlcvs?.TryGetValue(_key19, out var _item18) == true ? _item18 : new Dictionary<string, object>() {});
-                ((symbol) is string _key21 && this.ohlcvs?.TryGetValue(_key21, out var _item20) == true ? _item20 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+                this.ohlcvs[symbol] = ((symbol) is string _key17 && this.ohlcvs?.TryGetValue(_key17, out var _item16) == true ? _item16 : new Dictionary<string, object>() {});
+                ((symbol) is string _key19 && this.ohlcvs?.TryGetValue(_key19, out var _item18) == true ? _item18 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
             }
-            ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key25 && ((symbol) is string _key23 && this.ohlcvs?.TryGetValue(_key23, out var _item22) == true ? _item22 : null)?.TryGetValue(_key25, out var _item24) == true && _item24 is ccxt.pro.ArrayCacheByTimestamp _found26 ? _found26 : null);
+            ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key23 && ((symbol) is string _key21 && this.ohlcvs?.TryGetValue(_key21, out var _item20) == true ? _item20 : null)?.TryGetValue(_key23, out var _item22) == true && _item22 is ccxt.pro.ArrayCacheByTimestamp _found24 ? _found24 : null);
             stored.append(parsed);
             if ((channel != null))
             {
@@ -1048,7 +1060,7 @@ public partial class poloniex : ccxt.poloniex
                             previousOrder["remaining"] = this.parseNumber(Precise.stringSub(previousOrderAmount, previousOrderFilled));
                         }
                     }
-                    previousOrder["fee"] = this.safeDict(previousOrder, "fee", new Dictionary<string, object>() { { "rate", null }, { "cost", 0 }, { "currency", ((trade.fee)?.currency is { Length: > 0 } _text27 ? _text27 : null) } });
+                    previousOrder["fee"] = this.safeDict(previousOrder, "fee", new Dictionary<string, object>() { { "rate", null }, { "cost", 0 }, { "currency", ((trade.fee)?.currency is { Length: > 0 } _text25 ? _text25 : null) } });
                     if ((((this.safeString((previousOrder != null && previousOrder.ContainsKey("fee") ? previousOrder["fee"] : null), "cost") != null)) && (((trade.fee)?.cost != null))))
                     {
                         string stringOrderCost = this.safeString((previousOrder != null && previousOrder.ContainsKey("fee") ? previousOrder["fee"] : null), "cost");
@@ -1358,7 +1370,7 @@ public partial class poloniex : ccxt.poloniex
     {
         // emulated using the orders' stream
         string messageHash = "myTrades";
-        string symbol = (parsedTrade.symbol is { Length: > 0 } _text28 ? _text28 : "");
+        string symbol = (parsedTrade.symbol is { Length: > 0 } _text26 ? _text26 : "");
         if ((this.myTrades == null))
         {
             Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);

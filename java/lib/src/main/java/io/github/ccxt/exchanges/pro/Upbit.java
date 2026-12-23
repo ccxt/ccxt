@@ -20,7 +20,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Upbit extends io.github.ccxt.exchanges.Upbit {
     public Upbit() {
@@ -35,12 +34,12 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchOrderBook", true); put("watchTicker", true); put("watchTickers", true); put("watchTrades", true); put("watchTradesForSymbols", true); put("watchOHLCV", true); put("watchOrders", true); put("watchMyTrades", true); put("watchBalance", true); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", "wss://{hostname}/websocket/v1"); }}); }}); put("options", new HashMap<String, Object>() {{ put("tradesLimit", 1000L); }}); }});
     }
 
-    public CompletableFuture<Object> watchPublicMultiple(List<String> symbols, String channel, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPublicMultipleCore(symbols, channel, parameters));
+    public CompletableFuture<Object> watchPublicMultiple(List<String> symbols, String channel, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPublicMultipleCore(symbols, channel, params));
     }
 
-    private Object watchPublicMultipleCore(List<String> symbols, String channel, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object watchPublicMultipleCore(List<String> symbols, String channel, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -60,7 +59,7 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit {
             (client.subscriptions).putIfAbsent(subscriptionsKey, this.createSafeDictionary(true));
         }
         Map<String, Object> subscriptions = this.safeDict(client.subscriptions, subscriptionsKey, new HashMap<String, Object>());
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
             String marketId = this.safeString(marketIds, i, "");
             String symbol = this.safeString(symbolsNormalized, i, "");
@@ -86,38 +85,29 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit {
     }
 
     /**
-     * @method
-     * @name upbit#watchTicker
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://global-docs.upbit.com/reference/websocket-ticker
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (Map<String, Object>) (Object) ((this.watchPublicMultiple(new ArrayList<String>(Arrays.asList(symbol)), "ticker", new HashMap<String, Object>())).join());
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new Ticker((Map<String, Object>) (Object) ((this.watchPublicMultiple(new ArrayList<String>(Arrays.asList(symbol)), "ticker", new HashMap<String, Object>())).join()));
     }
 
     /**
-     * @method
-     * @name upbit#watchTickers
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
      * @see https://global-docs.upbit.com/reference/websocket-ticker
      * @param {string[]} symbols unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, params));
     }
 
-    private Object watchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers watchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> newTickers = (Map<String, Object>) (Object) ((this.watchPublicMultiple(symbols, "ticker", new HashMap<String, Object>())).join());
         if (this.newUpdates) {
             Map<String, Object> tickers = new HashMap<String, Object>();
@@ -125,104 +115,78 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit {
             if (((newTickersSymbol) != null)) {
                 (tickers).put(newTickersSymbol, newTickers);
             }
-            return tickers;
+            return new Tickers(tickers);
         }
         List<String> tickerSymbols = this.marketSymbols(symbols, null, true, false, false);
-        return this.filterByArray(this.tickers, "symbol", tickerSymbols, true);
+        return new Tickers(this.filterByArray(this.tickers, "symbol", tickerSymbols, true));
     }
 
     /**
-     * @method
-     * @name upbit#watchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://global-docs.upbit.com/reference/websocket-trade
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.watchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, parameters)).join();
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.watchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name upbit#watchTradesForSymbols
      * @description get the list of most recent trades for a list of symbols
      * @see https://global-docs.upbit.com/reference/websocket-trade
      * @param {string[]} symbols unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, params));
     }
 
-    private Object watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.watchPublicMultiple(symbols, "trade", new HashMap<String, Object>())).join());
-        Map<String, Object> first = this.safeDict(trades, 0L, (Map<String, Object>) null);
+        Map<String, Object> first = this.safeDict(trades, 0L, null);
         String tradeSymbol = this.safeString(first, "symbol");
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, tradeSymbol, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name upbit#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://global-docs.upbit.com/reference/websocket-orderbook
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.watchPublicMultiple(new ArrayList<String>(Arrays.asList(symbol)), "orderbook", new HashMap<String, Object>())).join());
-        return ((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit();
+        return new OrderBook(((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit());
     }
 
     /**
-     * @method
-     * @name upbit#watchOHLCV
      * @description watches information an OHLCV with timestamp, openingPrice, highPrice, lowPrice, tradePrice, baseVolume in 1s.
      * @see https://docs.upbit.com/kr/reference/websocket-candle for Upbit KR
      * @see https://global-docs.upbit.com/reference/websocket-candle for Upbit Global
-     * @param {string} symbol unified market symbol of the market orders were made in
      * @param {string} timeframe specifies the OHLCV candle interval to watch. As of now, Upbit only supports 1s candles.
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {OHLCV[]} a list of [OHLCV structures]{@link https://docs.ccxt.com/?id=ohlcv-structure}
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1s"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (!java.util.Objects.equals(timeframe, "1s")) {
             throw new NotSupported((((this.id + " watchOHLCV does not support") + timeframe) + " candle."));
         }
         String timeFrameOHLCV = ("candle." + timeframe);
-        return (List<Object>) (Object) ((this.watchPublicMultiple(new ArrayList<String>(Arrays.asList(symbol)), timeFrameOHLCV, new HashMap<String, Object>())).join());
+        return BaseExchange.toArray((List<Object>) (Object) ((this.watchPublicMultiple(new ArrayList<String>(Arrays.asList(symbol)), timeFrameOHLCV, new HashMap<String, Object>())).join()), OHLCV.class, OHLCV::new);
     }
 
     public void handleTicker(Client client, Map<String, Object> message) {
@@ -292,19 +256,19 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit {
         //        "bid_size": 5 }, ... ],
         //   "stream_type": "SNAPSHOT" }
         String marketId = this.safeString(message, "code");
-        String symbol = this.safeSymbol(marketId, (Map<String, Object>) null, "-", null);
+        String symbol = this.safeSymbol(marketId, null, "-", null);
         Map<String, Object> options = this.safeDict(this.options, "watchOrderBook", new HashMap<String, Object>());
         Long limit = this.safeInteger(options, "limit", 15L);
         // upbit always returns a snapshot of 15 topmost entries
         // the "REALTIME" deltas are not incremental
         // therefore we reset the orderbook on each update
         // and reinitialize it again with new bidasks
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "orderbook_units", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "orderbook_units", new ArrayList<Object>());
         Long timestamp = this.safeInteger(message, "timestamp");
         List<Object> bidsSnapshot = new ArrayList<Object>();
         List<Object> asksSnapshot = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
-            Map<String, Object> entry = this.safeDict(data, i, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(data, i, null);
             Double bidPrice = this.safeNumber(entry, "bid_price", null);
             Double bidSize = this.safeNumber(entry, "bid_size", null);
             Double askPrice = this.safeNumber(entry, "ask_price", null);
@@ -378,8 +342,8 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit {
         (client).resolve(ohlcv, messageHash);
     }
 
-    public void authenticate(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public void authenticate(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         Map<String, Object> wsOptions = this.safeDict(this.options, "ws", new HashMap<String, Object>());
         String authenticated = this.safeString(wsOptions, "token");
@@ -398,12 +362,12 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit {
         }
     }
 
-    public CompletableFuture<Object> watchPrivate(String symbol, String channel, String messageHash, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(symbol, channel, messageHash, parameters));
+    public CompletableFuture<Object> watchPrivate(String symbol, String channel, String messageHash, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(symbol, channel, messageHash, params));
     }
 
-    private Object watchPrivateCore(String symbol, String channel, String messageHash, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object watchPrivateCore(String symbol, String channel, String messageHash, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.authenticate(new HashMap<String, Object>());
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", channel);
@@ -447,22 +411,15 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit {
     }
 
     /**
-     * @method
-     * @name upbit#watchOrders
      * @description watches information on multiple orders made by the user
      * @see https://global-docs.upbit.com/reference/websocket-myorder
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -473,26 +430,19 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbol, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, symbol, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, symbol, since, limitResolved, true), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name upbit#watchMyTrades
      * @description watches information on multiple trades made by the user
      * @see https://global-docs.upbit.com/reference/websocket-myorder
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -503,7 +453,7 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbol, limit);
         }
-        return this.filterBySymbolSinceLimit(trades, symbol, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(trades, symbol, since, limitResolved, true), Trade.class, Trade::new);
     }
 
     public String parseWsOrderStatus(String status) {
@@ -565,7 +515,7 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit {
         String status = this.parseWsOrderStatus(rawStatus);
         String marketId = this.safeString(order, "code");
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCost = this.safeString(order, "paid_fee");
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -628,7 +578,7 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit {
         if (((isMaker) != null)) {
             takerOrMaker = ((Boolean.TRUE.equals(isMaker)) ? ("maker") : ("taker"));
         }
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCost = this.safeString(trade, "trade_fee");
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -669,7 +619,7 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit {
             this.myTrades = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
         }
         io.github.ccxt.ws.ArrayCache myTrades = (io.github.ccxt.ws.ArrayCache) (this.myTrades);
-        Map<String, Object> trade = this.parseWsTrade(message, (Map<String, Object>) null);
+        Map<String, Object> trade = this.parseWsTrade(message, null);
         (myTrades).append(trade);
         String messageHash = "myTrades";
         (client).resolve(myTrades, messageHash);
@@ -677,7 +627,7 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit {
     }
 
     public void handleOrder(Client client, Map<String, Object> message) {
-        Map<String, Object> parsed = this.parseWsOrder(message, (Map<String, Object>) null);
+        Map<String, Object> parsed = this.parseWsOrder(message, null);
         String symbol = (String) (((parsed) == null ? null : (parsed).get("symbol")));
         String orderId = (String) (((parsed) == null ? null : (parsed).get("id")));
         if (((this.orders) == null)) {
@@ -686,21 +636,21 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit {
         }
         io.github.ccxt.ws.ArrayCache cachedOrders = (io.github.ccxt.ws.ArrayCache) (this.orders);
         Map<String, Object> orders = (((((symbol) == null))) ? (new HashMap<String, Object>()) : (this.safeDict(((cachedOrders) == null ? null : (cachedOrders).hashmap), symbol, new HashMap<String, Object>())));
-        Map<String, Object> order = (((((orderId) == null))) ? (null) : (this.safeDict(orders, orderId, (Map<String, Object>) null)));
+        Map<String, Object> order = (((((orderId) == null))) ? (null) : (this.safeDict(orders, orderId, null)));
         if (((order) != null)) {
             // paid_fee is cumulative, so the cached fee is only a fallback
-            Map<String, Object> parsedFee = this.safeDict(parsed, "fee", (Map<String, Object>) null);
+            Map<String, Object> parsedFee = this.safeDict(parsed, "fee", null);
             if (((parsedFee) == null)) {
-                Map<String, Object> fee = this.safeDict(order, "fee", (Map<String, Object>) null);
+                Map<String, Object> fee = this.safeDict(order, "fee", null);
                 if (((fee) != null)) {
                     (parsed).put("fee", fee);
                 }
-                List<Object> fees = (List<Object>) (Object) (this.safeList(order, "fees", (List<Object>) null));
+                List<Object> fees = this.safeList(order, "fees", null);
                 if (((fees) != null)) {
                     (parsed).put("fees", fees);
                 }
             }
-            (parsed).put("trades", (List<Object>) (Object) (this.safeList(order, "trades", (List<Object>) null)));
+            (parsed).put("trades", this.safeList(order, "trades", null));
             Long lastTradeTimestamp = this.safeInteger(parsed, "lastTradeTimestamp");
             if (((lastTradeTimestamp) == null)) {
                 (parsed).put("lastTradeTimestamp", this.safeInteger(order, "lastTradeTimestamp"));
@@ -730,25 +680,21 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit {
     }
 
     /**
-     * @method
-     * @name upbit#watchBalance
      * @see https://global-docs.upbit.com/reference/websocket-myasset
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(params));
     }
 
-    private Object watchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances watchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String channel = "myAsset";
         String messageHash = "myAsset";
-        return (Map<String, Object>) (Object) ((this.watchPrivate(null, channel, messageHash, new HashMap<String, Object>())).join());
+        return new Balances((Map<String, Object>) (Object) ((this.watchPrivate(null, channel, messageHash, new HashMap<String, Object>())).join()));
     }
 
     public void handleBalance(Client client, Map<String, Object> message) {
@@ -768,12 +714,12 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit {
         //     "stream_type": "REALTIME"
         // }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "assets", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "assets", new ArrayList<Object>());
         Long timestamp = this.safeInteger(message, "timestamp");
         (this.balance).put("timestamp", timestamp);
         (this.balance).put("datetime", this.iso8601(timestamp));
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
-            Map<String, Object> balance = this.safeDict(data, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(data, i, null);
             String currencyId = this.safeString(balance, "currency");
             String code = this.safeCurrencyCode(currencyId, null);
             String available = this.safeString(balance, "balance");

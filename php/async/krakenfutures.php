@@ -585,7 +585,7 @@ class krakenfutures extends Exchange {
             $symbol = $id;
             $split = explode('_', ($id));
             $splitMarket = $this->safe_string($split, 1, '');
-            $baseIdLength = strlen($splitMarket) - 3;
+            $baseIdLength = mb_strlen($splitMarket) - 3;
             $baseId = mb_substr($splitMarket, 0, $baseIdLength);
             $quoteId = 'usd'; // always USD
             $base = $this->safe_currency_code($baseId);
@@ -618,6 +618,10 @@ class krakenfutures extends Exchange {
                     $symbol = $base . '/' . $quote . ':' . $settle . '-' . $this->yymmdd($expiry);
                 }
             }
+            // tradeable stays true on contracts that already stopped trading
+            $suspended = $this->safe_bool($market, 'suspended', false);
+            $expired = $this->safe_bool($market, 'isExpired', false);
+            $active = ($this->safe_bool($market, 'tradeable') === true) && (!$suspended) && (!$expired);
             $result[] = array(
                 'id' => $id,
                 'symbol' => $symbol,
@@ -634,7 +638,7 @@ class krakenfutures extends Exchange {
                 'future' => $future,
                 'option' => false,
                 'index' => $index,
-                'active' => $this->safe_bool($market, 'tradeable'),
+                'active' => $active,
                 'contract' => $contract,
                 'linear' => $linear,
                 'inverse' => $inverse,
@@ -657,7 +661,8 @@ class krakenfutures extends Exchange {
                     ),
                     'amount' => array(
                         'min' => null,
-                        'max' => null,
+                        // the venue caps the position size, it has no per-order maximum
+                        'max' => $this->safe_number($market, 'maxPositionSize'),
                     ),
                     'price' => array(
                         'min' => null,

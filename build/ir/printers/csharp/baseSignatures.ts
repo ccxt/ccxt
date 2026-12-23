@@ -1,5 +1,5 @@
 import { unwrapNullable, type IRMethod, type IRParam } from '../../types.js';
-import { csharpIdent, type CSharpCoreConfig, type MethodSignature } from '../csharp.js';
+import { baseTupleReturn, csharpIdent, type CSharpCoreConfig, type MethodSignature } from '../csharp.js';
 
 const DICT = 'Dictionary<string, object>';
 const IDICT = 'IDictionary<string, object>';
@@ -68,6 +68,7 @@ const boxedStrings: Record<string, number[]> = {
     handleParamString: [2], getSymbolsForMarketType: [0, 1], safeCurrency: [0], handleOptionStringAndParams: [3],
     currencyToPrecision: [2], safeSymbol: [3], handleTriggerDirectionAndParams: [1], parseMarginModes: [2],
     parseLeverages: [2], parseConversions: [2, 3], parseMarginModifications: [2], borrowMargin: [2], waitForTransactionReceipt: [1],
+    request: [2], fetch2: [2], calculateFee: [5], calculateFeeWithRate: [5], parseOrderBook: [3, 4],
 };
 const nullableStrings: Record<string, number[]> = {
     featuresMapper: [1], calculateFeeWithRate: [0, 1, 2], calculateFee: [0, 1, 2], repayIsolatedMargin: [0],
@@ -182,7 +183,7 @@ const listViews = new Set([
 ]);
 const boxedResults = new Set([
     'marketOrNull', 'featuresMapper', 'parseTradingViewOHLCV', 'filterByArrayPositions', 'filterByOutcomesSinceLimit',
-    'parseOrderBookBidAskL3', 'getSymbolsForMarketType', 'isTriggerOrder', 'calculateFee', 'filterByArrayTickers',
+    'parseOrderBookBidAskL3', 'getSymbolsForMarketType', 'calculateFee', 'filterByArrayTickers',
     'setEvents', 'parseTickersList', 'parseTickersDict', 'parseToNumeric', 'findNearestCeiling',
 ]);
 
@@ -217,13 +218,7 @@ function resultType(m: IRMethod): string {
         case 'struct':
             return ['Order', 'Trade', 'Ticker', 'OrderBook', 'OrderBookL3'].includes(t.name) && name !== 'parseWsOrderTrade' ? `ccxt.${t.name}` : DICT;
         case 'array': return t.elem.kind === 'struct' && !m.isAsync ? `List<ccxt.${t.elem.name}>` : 'List<object>';
-        case 'tuple':
-            if (name.startsWith('handleOptionIntegerAndParams')) return '(Int64?, object)';
-            if (name.startsWith('handleOptionBoolAndParams')) return `(bool?, ${IDICT})`;
-            if (name.startsWith('handleOptionStringAndParams') || name === 'handleNetworkCodeAndParams' || name === 'handleMarginModeAndParams') return `(string?, ${IDICT})`;
-            if (name === 'handleMaxEntriesPerRequestAndParams') return `(Int64?, ${IDICT})`;
-            if (name === 'handleTriggerPricesAndParams') return `(string?, string?, string?, ${IDICT})`;
-            return 'List<object>';
+        case 'tuple': return baseTupleReturn(name) ?? 'List<object>';
         default: return 'object';
     }
 }

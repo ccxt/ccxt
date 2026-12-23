@@ -894,7 +894,7 @@ func (this *Poloniex) FetchOHLCVAsync(symbol string, timeframe *string, since *i
 	go this.fetchOHLCVBody(ch, symbol, timeframe, since, limit, params)
 	return ch
 }
-func (this *Poloniex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Poloniex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if timeframe == nil {
@@ -915,7 +915,7 @@ func (this *Poloniex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(r1.Value)}
-		return nil
+		return
 	}
 	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
@@ -935,11 +935,11 @@ func (this *Poloniex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 		keyEnd = &ptr5
 	}
 	if since != nil {
-		request[*keyStart] = since
+		request[*keyStart] = *since
 	}
 	if limit != nil {
 		// limit should in between 100 and 500
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	requestUntil, paramsUntil := this.HandleUntilOption(*keyEnd, request, paramsPaginate)
 	if ((since != nil) && (limit != nil)) && (this.SafeInteger(requestUntil, keyEnd) == nil) {
@@ -975,7 +975,7 @@ func (this *Poloniex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 		//
 		data, _ := responseRaw["data"].([]any)
 		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, *timeframe, since, limit, false))}
-		return nil
+		return
 	}
 	r3 := <-this.PublicGetMarketsSymbolCandles(this.Extend(requestUntil, paramsUntil))
 	if r3.Err != nil {
@@ -1003,7 +1003,6 @@ func (this *Poloniex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 	//     ]
 	//
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(response, market, *timeframe, since, limit, false))}
-	return nil
 }
 
 // Keep the flag boolean in TypeScript without narrowing the untyped PHP parent parameter.
@@ -1012,7 +1011,7 @@ func (this *Poloniex) LoadMarketsAsync(reload bool, params map[string]any) <-cha
 	go this.loadMarketsBody(ch, reload, params)
 	return ch
 }
-func (this *Poloniex) loadMarketsBody(ch chan AsyncResult[map[string]any], reload bool, params map[string]any) any {
+func (this *Poloniex) loadMarketsBody(ch chan AsyncResult[map[string]any], reload bool, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1028,7 +1027,6 @@ func (this *Poloniex) loadMarketsBody(ch chan AsyncResult[map[string]any], reloa
 		this.Options.Store("currenciesByNumericId", this.IndexBy(this.Currencies, "numericId"))
 	}
 	ch <- AsyncResult[map[string]any]{Value: markets}
-	return nil
 }
 
 /**
@@ -1045,7 +1043,7 @@ func (this *Poloniex) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Poloniex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1056,7 +1054,6 @@ func (this *Poloniex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 	}
 	var results [][]any = StructListsToLists(r.Value, MarketInterfaceToMap)
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ArrayConcat(results[0], results[1]))}
-	return nil
 }
 
 func (this *Poloniex) FetchSpotMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]MarketInterface] {
@@ -1064,7 +1061,7 @@ func (this *Poloniex) FetchSpotMarketsAsync(optionalArgs ...any) <-chan AsyncRes
 	go this.fetchSpotMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchSpotMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Poloniex) fetchSpotMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1097,7 +1094,6 @@ func (this *Poloniex) fetchSpotMarketsBody(ch chan AsyncResult[[]MarketInterface
 	//     ]
 	//
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(markets))}
-	return nil
 }
 
 func (this *Poloniex) FetchSwapMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]MarketInterface] {
@@ -1105,7 +1101,7 @@ func (this *Poloniex) FetchSwapMarketsAsync(optionalArgs ...any) <-chan AsyncRes
 	go this.fetchSwapMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchSwapMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Poloniex) fetchSwapMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1158,7 +1154,6 @@ func (this *Poloniex) fetchSwapMarketsBody(ch chan AsyncResult[[]MarketInterface
 		markets = []any{}
 	}
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(markets))}
-	return nil
 }
 
 func (this *Poloniex) ParseMarket(market any) map[string]any {
@@ -1366,7 +1361,7 @@ func (this *Poloniex) FetchTimeAsync(optionalArgs ...any) <-chan AsyncResult[*in
 	go this.fetchTimeBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) any {
+func (this *Poloniex) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1376,7 +1371,6 @@ func (this *Poloniex) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ..
 	}
 	var response map[string]any = r.Value
 	ch <- AsyncResult[*int64]{Value: this.SafeInteger(response, "serverTime")}
-	return nil
 }
 
 func (this *Poloniex) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
@@ -1478,7 +1472,7 @@ func (this *Poloniex) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Poloniex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -1535,7 +1529,7 @@ func (this *Poloniex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 		//
 		data, _ := responseRaw["data"].([]any)
 		ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(data, symbolsNormalized))}
-		return nil
+		return
 	}
 	r2 := <-this.PublicGetMarketsTicker24h(paramsMarketType)
 	if r2.Err != nil {
@@ -1567,7 +1561,6 @@ func (this *Poloniex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 	//     ]
 	//
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(response, symbolsNormalized))}
-	return nil
 }
 
 /**
@@ -1583,7 +1576,7 @@ func (this *Poloniex) FetchCurrenciesAsync(optionalArgs ...any) <-chan AsyncResu
 	go this.fetchCurrenciesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Poloniex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1622,7 +1615,6 @@ func (this *Poloniex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], o
 	//        },
 	//
 	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(response)}
-	return nil
 }
 
 func (this *Poloniex) ParseCurrency(currency any) map[string]any {
@@ -1698,7 +1690,7 @@ func (this *Poloniex) FetchTickerAsync(symbol string, optionalArgs ...any) <-cha
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Poloniex) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1719,7 +1711,7 @@ func (this *Poloniex) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string
 		var tickers map[string]Ticker = r1.Value
 		var contractTicker Ticker = tickers[symbol]
 		ch <- AsyncResult[Ticker]{Value: contractTicker}
-		return nil
+		return
 	}
 	r2 := <-this.PublicGetMarketsSymbolTicker24h(this.Extend(request, params))
 	if r2.Err != nil {
@@ -1749,7 +1741,6 @@ func (this *Poloniex) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string
 	//     }
 	//
 	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(response, market)}
-	return nil
 }
 
 func (this *Poloniex) ParseTrade(trade any, optionalArgs ...any) Trade {
@@ -1904,7 +1895,7 @@ func (this *Poloniex) FetchTradesAsync(symbol string, since *int64, limit *int64
 	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Poloniex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
+func (this *Poloniex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1919,7 +1910,7 @@ func (this *Poloniex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol strin
 		"symbol": market["id"],
 	}
 	if limit != nil {
-		request["limit"] = limit // max 1000, for spot & swap
+		request["limit"] = *limit // max 1000, for spot & swap
 	}
 	if *this.SafeBool(market, "contract", false) {
 		r1 := <-this.SwapPublicGetV3MarketTrades(this.Extend(request, params))
@@ -1943,7 +1934,7 @@ func (this *Poloniex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol strin
 		//
 		tradesList, _ := response["data"].([]any)
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(tradesList, market, since, limit))}
-		return nil
+		return
 	}
 	r2 := <-this.PublicGetMarketsSymbolTrades(this.Extend(request, params))
 	if r2.Err != nil {
@@ -1964,7 +1955,6 @@ func (this *Poloniex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol strin
 	//     ]
 	//
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
-	return nil
 }
 
 /**
@@ -1986,7 +1976,7 @@ func (this *Poloniex) FetchMyTradesAsync(symbol *string, since *int64, limit *in
 	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Poloniex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Poloniex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -2003,7 +1993,7 @@ func (this *Poloniex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *st
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList(r1.Value)}
-		return nil
+		return
 	}
 	var market map[string]any = nil
 	if symbol != nil {
@@ -2025,10 +2015,10 @@ func (this *Poloniex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *st
 		endKey = &ptr4
 	}
 	if since != nil {
-		request[*startKey] = since
+		request[*startKey] = *since
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	if (isContract) && (symbol != nil) {
 		request["symbol"] = this.SafeString(market, "id")
@@ -2073,7 +2063,7 @@ func (this *Poloniex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *st
 		//
 		data, _ := raw["data"].([]any)
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(data, market, since, limit))}
-		return nil
+		return
 	}
 	r3 := <-this.PrivateGetTrades(this.Extend(requestUntil, paramsUntil))
 	if r3.Err != nil {
@@ -2102,7 +2092,6 @@ func (this *Poloniex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *st
 	//     ]
 	//
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(response, market, since, limit))}
-	return nil
 }
 
 func (this *Poloniex) ParseOrderStatus(status *string) *string {
@@ -2360,7 +2349,7 @@ func (this *Poloniex) FetchOpenOrdersAsync(symbol *string, since *int64, limit *
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Poloniex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Poloniex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -2436,7 +2425,7 @@ func (this *Poloniex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *
 		//
 		orders, _ := raw["data"].([]any)
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders, market, since, limit, extension))}
-		return nil
+		return
 	}
 	var query map[string]any = this.Extend(request, paramsOmitted)
 	var tern1 []any
@@ -2478,7 +2467,6 @@ func (this *Poloniex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *
 	//     ]
 	//
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(response, market, since, limit, extension))}
-	return nil
 }
 
 /**
@@ -2498,7 +2486,7 @@ func (this *Poloniex) FetchClosedOrdersAsync(symbol *string, since *int64, limit
 	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Poloniex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Poloniex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -2522,7 +2510,7 @@ func (this *Poloniex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol
 		request["limit"] = min(200, *limit)
 	}
 	if since != nil {
-		request["sTime"] = since
+		request["sTime"] = *since
 	}
 	requestUntil, paramsUntil := this.HandleUntilOption("eTime", request, paramsMarketType)
 	r1 := <-this.SwapPrivateGetV3TradeOrderHistory(this.Extend(requestUntil, paramsUntil))
@@ -2572,7 +2560,6 @@ func (this *Poloniex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol
 	//
 	data, _ := response["data"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market, since, limit))}
-	return nil
 }
 
 /**
@@ -2597,7 +2584,7 @@ func (this *Poloniex) CreateOrderAsync(symbol string, typeVar string, side strin
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Poloniex) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2627,7 +2614,7 @@ func (this *Poloniex) createOrderBody(ch chan AsyncResult[Order], symbol string,
 			order = map[string]any{}
 		}
 		ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, order), market)}
-		return nil
+		return
 	}
 	var query map[string]any = this.Extend(requestValue, paramsValue)
 	var tern1 map[string]any
@@ -2652,7 +2639,6 @@ func (this *Poloniex) createOrderBody(ch chan AsyncResult[Order], symbol string,
 	//     }
 	//
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, response), market)}
-	return nil
 }
 
 /**
@@ -2672,7 +2658,7 @@ func (this *Poloniex) CreateOrdersAsync(orders []map[string]any, optionalArgs ..
 	go this.createOrdersBody(ch, orders, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) any {
+func (this *Poloniex) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2749,7 +2735,6 @@ func (this *Poloniex) createOrdersBody(ch chan AsyncResult[[]Order], orders []ma
 		results = append(results, OrderToMap(this.ParseOrder(entry, entryMarket)))
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(results)}
-	return nil
 }
 
 func (this *Poloniex) SubmitBatchOrdersAsync(ordersRequests []any, isContract bool) <-chan AsyncResult[[]any] {
@@ -2757,7 +2742,7 @@ func (this *Poloniex) SubmitBatchOrdersAsync(ordersRequests []any, isContract bo
 	go this.submitBatchOrdersBody(ch, ordersRequests, isContract)
 	return ch
 }
-func (this *Poloniex) submitBatchOrdersBody(ch chan AsyncResult[[]any], ordersRequests []any, isContract bool) any {
+func (this *Poloniex) submitBatchOrdersBody(ch chan AsyncResult[[]any], ordersRequests []any, isContract bool) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if isContract {
@@ -2781,7 +2766,7 @@ func (this *Poloniex) submitBatchOrdersBody(ch chan AsyncResult[[]any], ordersRe
 			rows1 = []any{}
 		}
 		ch <- AsyncResult[[]any]{Value: rows1}
-		return nil
+		return
 	} else {
 		//
 		//     [
@@ -2794,7 +2779,7 @@ func (this *Poloniex) submitBatchOrdersBody(ch chan AsyncResult[[]any], ordersRe
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]any]{Value: r1.Value}
-		return nil
+		return
 	}
 }
 
@@ -2849,7 +2834,11 @@ func (this *Poloniex) OrderRequest(symbol string, typeVar string, side string, a
 			tern2 = "STOP_LIMIT"
 		}
 		upperCaseType = tern2
-		result["stopPrice"] = triggerPrice
+		if triggerPrice != nil {
+			result["stopPrice"] = *triggerPrice
+		} else {
+			result["stopPrice"] = nil
+		}
 	} else if isPostOnly {
 		upperCaseType = "LIMIT_MAKER"
 	}
@@ -2881,7 +2870,11 @@ func (this *Poloniex) OrderRequest(symbol string, typeVar string, side string, a
 				var ptr4 string = "amount"
 				amountKey = &ptr4
 			}
-			result[*amountKey] = quoteAmount
+			if quoteAmount != nil {
+				result[*amountKey] = *quoteAmount
+			} else {
+				result[*amountKey] = nil
+			}
 		} else {
 			var ptr5 string = "sz"
 			var amountKey *string = &ptr5
@@ -2916,7 +2909,7 @@ func (this *Poloniex) OrderRequest(symbol string, typeVar string, side string, a
 			var ptr12 string = "clientOrderId"
 			clientOrderIdKey = &ptr12
 		}
-		result[*clientOrderIdKey] = clientOrderId
+		result[*clientOrderIdKey] = *clientOrderId
 		queryOmitted = this.OmitDict(queryOmitted, []string{"clientOrderId", "clOrdId"})
 	}
 	// remember the timestamp before issuing the request
@@ -2945,7 +2938,7 @@ func (this *Poloniex) EditOrderAsync(id string, symbol string, typeVar string, s
 	go this.editOrderBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
+func (this *Poloniex) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2991,7 +2984,6 @@ func (this *Poloniex) editOrderBody(ch chan AsyncResult[Order], id string, symbo
 		"type": typeVar,
 	})
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, order), market)}
-	return nil
 }
 
 func (this *Poloniex) CancelOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -2999,7 +2991,7 @@ func (this *Poloniex) CancelOrderAsync(id string, optionalArgs ...any) <-chan As
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Poloniex) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3048,7 +3040,7 @@ func (this *Poloniex) cancelOrderBody(ch chan AsyncResult[Order], id string, opt
 			dict1 = map[string]any{}
 		}
 		ch <- AsyncResult[Order]{Value: this.ParseOrder(dict1)}
-		return nil
+		return
 	}
 	var clientOrderId *string = this.SafeString(params, "clientOrderId")
 	var tern2 string
@@ -3087,7 +3079,6 @@ func (this *Poloniex) cancelOrderBody(ch chan AsyncResult[Order], id string, opt
 	//   }
 	//
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, response))}
-	return nil
 }
 
 /**
@@ -3107,7 +3098,7 @@ func (this *Poloniex) CancelOrdersAsync(ids []string, optionalArgs ...any) <-cha
 	go this.cancelOrdersBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) any {
+func (this *Poloniex) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3153,7 +3144,7 @@ func (this *Poloniex) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []strin
 		//
 		data, _ := responseRaw["data"].([]any)
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market))}
-		return nil
+		return
 	}
 	if idsLength > 0 {
 		request["orderIds"] = StringSliceToList(ids)
@@ -3172,7 +3163,6 @@ func (this *Poloniex) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []strin
 	//     ]
 	//
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(response, market))}
-	return nil
 }
 
 /**
@@ -3192,7 +3182,7 @@ func (this *Poloniex) CancelAllOrdersAsync(optionalArgs ...any) <-chan AsyncResu
 	go this.cancelAllOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Poloniex) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3233,7 +3223,7 @@ func (this *Poloniex) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optional
 		//
 		orders, _ := raw["data"].([]any)
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders, market))}
-		return nil
+		return
 	}
 	var isTrigger *bool = this.SafeBool2(paramsMarketType, "trigger", "stop")
 	var paramsOmitted map[string]any = this.OmitDict(paramsMarketType, []string{"trigger", "stop"})
@@ -3271,7 +3261,6 @@ func (this *Poloniex) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optional
 	//     ]
 	//
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(response, market))}
-	return nil
 }
 
 /**
@@ -3291,7 +3280,7 @@ func (this *Poloniex) FetchOrderAsync(id string, optionalArgs ...any) <-chan Asy
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Poloniex) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3356,7 +3345,6 @@ func (this *Poloniex) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 	var order map[string]any = OrderToMap(this.ParseOrder(response))
 	order["id"] = idValue
 	ch <- AsyncResult[Order]{Value: OrderFromMap(order)}
-	return nil
 }
 
 func (this *Poloniex) FetchOrderStatusAsync(id string, optionalArgs ...any) <-chan AsyncResult[*string] {
@@ -3364,7 +3352,7 @@ func (this *Poloniex) FetchOrderStatusAsync(id string, optionalArgs ...any) <-ch
 	go this.fetchOrderStatusBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchOrderStatusBody(ch chan AsyncResult[*string], id string, optionalArgs ...any) any {
+func (this *Poloniex) fetchOrderStatusBody(ch chan AsyncResult[*string], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3392,7 +3380,6 @@ func (this *Poloniex) fetchOrderStatusBody(ch chan AsyncResult[*string], id stri
 	}
 	var found string = tern2
 	ch <- AsyncResult[*string]{Value: this.SafeString(statuses, found)}
-	return nil
 }
 
 /**
@@ -3412,7 +3399,7 @@ func (this *Poloniex) FetchOrderTradesAsync(id string, optionalArgs ...any) <-ch
 	go this.fetchOrderTradesBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string, optionalArgs ...any) any {
+func (this *Poloniex) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
@@ -3450,7 +3437,6 @@ func (this *Poloniex) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id stri
 	//     ]
 	//
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades))}
-	return nil
 }
 
 func (this *Poloniex) ParseBalanceList(response any) map[string]any {
@@ -3483,7 +3469,11 @@ func (this *Poloniex) ParseBalanceList(response any) map[string]any {
 	}
 	// for swap
 	var ts *int64 = this.SafeInteger(response, "uTime")
-	result["timestamp"] = ts
+	if ts != nil {
+		result["timestamp"] = *ts
+	} else {
+		result["timestamp"] = nil
+	}
 	result["datetime"] = this.Iso8601(ts)
 	object4, _ := response.(map[string]any)
 	details, _ := object4["details"].([]any)
@@ -3516,7 +3506,7 @@ func (this *Poloniex) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *Poloniex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3573,7 +3563,7 @@ func (this *Poloniex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 			data = map[string]any{}
 		}
 		ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(data))}
-		return nil
+		return
 	}
 	var request map[string]any = map[string]any{
 		"accountType": "SPOT",
@@ -3600,7 +3590,6 @@ func (this *Poloniex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 	//     ]
 	//
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(response))}
-	return nil
 }
 
 /**
@@ -3616,7 +3605,7 @@ func (this *Poloniex) FetchTradingFeesAsync(optionalArgs ...any) <-chan AsyncRes
 	go this.fetchTradingFeesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) any {
+func (this *Poloniex) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3651,7 +3640,6 @@ func (this *Poloniex) fetchTradingFeesBody(ch chan AsyncResult[map[string]Tradin
 		}
 	}
 	ch <- AsyncResult[map[string]TradingFeeInterface]{Value: TradingFeeInterfaceMapFromMap(result)}
-	return nil
 }
 
 /**
@@ -3670,7 +3658,7 @@ func (this *Poloniex) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Poloniex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -3712,7 +3700,7 @@ func (this *Poloniex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 		}
 		var ts *int64 = this.SafeInteger(data, "ts")
 		ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(data, symbol, ts))}
-		return nil
+		return
 	}
 	r2 := <-this.PublicGetMarketsSymbolOrderBook(this.Extend(request, params))
 	if r2.Err != nil {
@@ -3755,7 +3743,6 @@ func (this *Poloniex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 		"datetime":  this.Iso8601(timestamp),
 		"nonce":     nil,
 	})}
-	return nil
 }
 
 /**
@@ -3772,7 +3759,7 @@ func (this *Poloniex) FetchFundingRateAsync(symbol string, optionalArgs ...any) 
 	go this.fetchFundingRateBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) any {
+func (this *Poloniex) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3810,7 +3797,6 @@ func (this *Poloniex) fetchFundingRateBody(ch chan AsyncResult[FundingRate], sym
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[FundingRate]{Value: this.ParseFundingRate(data, market)}
-	return nil
 }
 
 func (this *Poloniex) ParseFundingRate(contract map[string]any, optionalArgs ...any) FundingRate {
@@ -3877,7 +3863,7 @@ func (this *Poloniex) FetchOpenInterestAsync(symbol string, optionalArgs ...any)
 	go this.fetchOpenInterestBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], symbol string, optionalArgs ...any) any {
+func (this *Poloniex) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3912,7 +3898,6 @@ func (this *Poloniex) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], s
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[OpenInterest]{Value: this.ParseOpenInterest(data, market)}
-	return nil
 }
 
 func (this *Poloniex) ParseOpenInterest(interest any, optionalArgs ...any) OpenInterest {
@@ -3952,7 +3937,7 @@ func (this *Poloniex) CreateDepositAddressAsync(code string, optionalArgs ...any
 	go this.createDepositAddressBody(ch, code, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) createDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) any {
+func (this *Poloniex) createDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3976,7 +3961,6 @@ func (this *Poloniex) createDepositAddressBody(ch chan AsyncResult[DepositAddres
 	//     }
 	//
 	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(this.ParseDepositAddressSpecial(response, currency, networkEntry))}
-	return nil
 }
 
 /**
@@ -3993,7 +3977,7 @@ func (this *Poloniex) FetchDepositAddressAsync(code string, optionalArgs ...any)
 	go this.fetchDepositAddressBody(ch, code, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) any {
+func (this *Poloniex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4026,7 +4010,6 @@ func (this *Poloniex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress
 		panic(ExchangeError(this.Id + " fetchDepositAddress() returned an empty response, you might need to try \"createDepositAddress\" at first and then use \"fetchDepositAddress\""))
 	}
 	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(this.ParseDepositAddressSpecial(response, currency, networkEntry))}
-	return nil
 }
 
 func (this *Poloniex) PrepareRequestForDepositAddress(code string, optionalArgs ...any) map[string]any {
@@ -4115,7 +4098,7 @@ func (this *Poloniex) TransferAsync(code string, amount float64, fromAccount str
 	go this.transferBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) any {
+func (this *Poloniex) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4150,7 +4133,6 @@ func (this *Poloniex) transferBody(ch chan AsyncResult[TransferEntry], code stri
 		"fromAccount": fromAccount,
 		"toAccount":   toAccount,
 	}))}
-	return nil
 }
 
 /**
@@ -4168,7 +4150,7 @@ func (this *Poloniex) FetchTransferAsync(id string, optionalArgs ...any) <-chan 
 	go this.fetchTransferBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchTransferBody(ch chan AsyncResult[TransferEntry], id string, optionalArgs ...any) any {
+func (this *Poloniex) fetchTransferBody(ch chan AsyncResult[TransferEntry], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -4196,7 +4178,6 @@ func (this *Poloniex) fetchTransferBody(ch chan AsyncResult[TransferEntry], id s
 	//     }
 	//
 	ch <- AsyncResult[TransferEntry]{Value: this.ParseTransfer(response)}
-	return nil
 }
 
 /**
@@ -4216,7 +4197,7 @@ func (this *Poloniex) FetchTransfersAsync(optionalArgs ...any) <-chan AsyncResul
 	go this.fetchTransfersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], optionalArgs ...any) any {
+func (this *Poloniex) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4234,10 +4215,10 @@ func (this *Poloniex) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], o
 		request["currency"] = currency["id"]
 	}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	requestUntil, paramsUntil := this.HandleUntilOption("endTime", request, params)
 	r1 := <-this.PrivateGetAccountsTransfer(this.Extend(requestUntil, paramsUntil))
@@ -4259,7 +4240,6 @@ func (this *Poloniex) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], o
 	//     ]
 	//
 	ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(this.ParseTransfers(response, currency, since, limit))}
-	return nil
 }
 
 func (this *Poloniex) ParseTransferStatus(status *string) *string {
@@ -4328,7 +4308,7 @@ func (this *Poloniex) WithdrawAsync(code string, amount float64, address string,
 	go this.withdrawBody(ch, code, amount, address, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) any {
+func (this *Poloniex) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4347,7 +4327,11 @@ func (this *Poloniex) withdrawBody(ch chan AsyncResult[Transaction], code string
 	}
 	request["network"] = this.NetworkCodeToId(networkCode, code)
 	if tagWithdrawTag != nil {
-		request["paymentId"] = tagWithdrawTag
+		if tagWithdrawTag != nil {
+			request["paymentId"] = *tagWithdrawTag
+		} else {
+			request["paymentId"] = nil
+		}
 	}
 	r := <-this.PrivatePostV2WalletsWithdraw(this.Extend(request, paramsNetworkCode))
 	if r.Err != nil {
@@ -4362,7 +4346,6 @@ func (this *Poloniex) withdrawBody(ch chan AsyncResult[Transaction], code string
 	//     }
 	//
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(response, currency)}
-	return nil
 }
 
 func (this *Poloniex) FetchTransactionsHelperAsync(optionalArgs ...any) <-chan AsyncResult[map[string]any] {
@@ -4370,7 +4353,7 @@ func (this *Poloniex) FetchTransactionsHelperAsync(optionalArgs ...any) <-chan A
 	go this.fetchTransactionsHelperBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchTransactionsHelperBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Poloniex) fetchTransactionsHelperBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
@@ -4471,7 +4454,6 @@ func (this *Poloniex) fetchTransactionsHelperBody(ch chan AsyncResult[map[string
 	//     }
 	//
 	ch <- AsyncResult[map[string]any]{Value: response}
-	return nil
 }
 
 /**
@@ -4490,7 +4472,7 @@ func (this *Poloniex) FetchDepositsWithdrawalsAsync(optionalArgs ...any) <-chan 
 	go this.fetchDepositsWithdrawalsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Poloniex) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4516,7 +4498,6 @@ func (this *Poloniex) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transac
 	var depositTransactions []any = this.ParseTransactions(deposits, currency, since, limit)
 	var transactions []any = this.ArrayConcat(depositTransactions, withdrawalTransactions)
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterByCurrencySinceLimit(this.SortBy(transactions, "timestamp"), code, since, limit, false))}
-	return nil
 }
 
 /**
@@ -4535,7 +4516,7 @@ func (this *Poloniex) FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncRes
 	go this.fetchWithdrawalsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Poloniex) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4554,7 +4535,6 @@ func (this *Poloniex) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], o
 	withdrawals, _ := response["withdrawals"].([]any)
 	var transactions []any = this.ParseTransactions(withdrawals, currency, since, limit)
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterByCurrencySinceLimit(transactions, code, since, limit, false))}
-	return nil
 }
 
 /**
@@ -4571,7 +4551,7 @@ func (this *Poloniex) FetchDepositWithdrawFeesAsync(optionalArgs ...any) <-chan 
 	go this.fetchDepositWithdrawFeesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchDepositWithdrawFeesBody(ch chan AsyncResult[map[string]DepositWithdrawFee], optionalArgs ...any) any {
+func (this *Poloniex) fetchDepositWithdrawFeesBody(ch chan AsyncResult[map[string]DepositWithdrawFee], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var codes []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -4588,7 +4568,6 @@ func (this *Poloniex) fetchDepositWithdrawFeesBody(ch chan AsyncResult[map[strin
 	}
 	var response []any = r1.Value
 	ch <- AsyncResult[map[string]DepositWithdrawFee]{Value: DepositWithdrawFeeMapFromMap(this.ParseCurrencyFeeEntries(response, codes))}
-	return nil
 }
 
 func (this *Poloniex) ParseCurrencyFeeEntries(response any, codes []string) map[string]any {
@@ -4774,7 +4753,7 @@ func (this *Poloniex) FetchDepositsAsync(optionalArgs ...any) <-chan AsyncResult
 	go this.fetchDepositsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Poloniex) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4793,7 +4772,6 @@ func (this *Poloniex) fetchDepositsBody(ch chan AsyncResult[[]Transaction], opti
 	deposits, _ := response["deposits"].([]any)
 	var transactions []any = this.ParseTransactions(deposits, currency, since, limit)
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterByCurrencySinceLimit(transactions, code, since, limit, false))}
-	return nil
 }
 
 func (this *Poloniex) ParseTransactionStatus(status *string) *string {
@@ -4920,7 +4898,7 @@ func (this *Poloniex) SetLeverageAsync(leverage int64, optionalArgs ...any) <-ch
 	go this.setLeverageBody(ch, leverage, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) setLeverageBody(ch chan AsyncResult[map[string]any], leverage int64, optionalArgs ...any) any {
+func (this *Poloniex) setLeverageBody(ch chan AsyncResult[map[string]any], leverage int64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4955,7 +4933,6 @@ func (this *Poloniex) setLeverageBody(ch chan AsyncResult[map[string]any], lever
 	}
 	var response map[string]any = r1.Value
 	ch <- AsyncResult[map[string]any]{Value: response}
-	return nil
 }
 
 /**
@@ -4972,7 +4949,7 @@ func (this *Poloniex) FetchLeverageAsync(symbol string, optionalArgs ...any) <-c
 	go this.fetchLeverageBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol string, optionalArgs ...any) any {
+func (this *Poloniex) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5032,7 +5009,6 @@ func (this *Poloniex) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol st
 	//    }
 	//
 	ch <- AsyncResult[Leverage]{Value: this.ParseLeverage(response, market)}
-	return nil
 }
 
 func (this *Poloniex) ParseLeverage(leverage map[string]any, optionalArgs ...any) Leverage {
@@ -5082,7 +5058,7 @@ func (this *Poloniex) FetchPositionModeAsync(optionalArgs ...any) <-chan AsyncRe
 	go this.fetchPositionModeBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchPositionModeBody(ch chan AsyncResult[PositionModeInfo], optionalArgs ...any) any {
+func (this *Poloniex) fetchPositionModeBody(ch chan AsyncResult[PositionModeInfo], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -5107,7 +5083,6 @@ func (this *Poloniex) fetchPositionModeBody(ch chan AsyncResult[PositionModeInfo
 		"info":   response,
 		"hedged": hedged,
 	})}
-	return nil
 }
 
 /**
@@ -5125,7 +5100,7 @@ func (this *Poloniex) SetPositionModeAsync(hedged bool, optionalArgs ...any) <-c
 	go this.setPositionModeBody(ch, hedged, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) setPositionModeBody(ch chan AsyncResult[map[string]any], hedged bool, optionalArgs ...any) any {
+func (this *Poloniex) setPositionModeBody(ch chan AsyncResult[map[string]any], hedged bool, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -5151,7 +5126,6 @@ func (this *Poloniex) setPositionModeBody(ch chan AsyncResult[map[string]any], h
 	//    }
 	//
 	ch <- AsyncResult[map[string]any]{Value: response}
-	return nil
 }
 
 /**
@@ -5169,7 +5143,7 @@ func (this *Poloniex) FetchPositionsAsync(optionalArgs ...any) <-chan AsyncResul
 	go this.fetchPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Poloniex) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -5221,7 +5195,6 @@ func (this *Poloniex) fetchPositionsBody(ch chan AsyncResult[[]Position], option
 	//
 	positions, _ := response["data"].([]any)
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.ParsePositions(positions, symbolsNormalized))}
-	return nil
 }
 
 func (this *Poloniex) ParsePosition(position map[string]any, optionalArgs ...any) Position {
@@ -5313,7 +5286,7 @@ func (this *Poloniex) ModifyMarginHelperAsync(symbol string, amount *float64, ty
 	go this.modifyMarginHelperBody(ch, symbol, amount, typeVar, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) modifyMarginHelperBody(ch chan AsyncResult[MarginModification], symbol string, amount *float64, typeVar string, optionalArgs ...any) any {
+func (this *Poloniex) modifyMarginHelperBody(ch chan AsyncResult[MarginModification], symbol string, amount *float64, typeVar string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5356,7 +5329,6 @@ func (this *Poloniex) modifyMarginHelperBody(ch chan AsyncResult[MarginModificat
 	}
 	data, _ := response["data"].(map[string]any)
 	ch <- AsyncResult[MarginModification]{Value: MarginModificationFromMap(this.ParseMarginModification(data, market))}
-	return nil
 }
 
 func (this *Poloniex) ParseMarginModification(data map[string]any, optionalArgs ...any) map[string]any {
@@ -5399,7 +5371,7 @@ func (this *Poloniex) ReduceMarginAsync(symbol string, amount float64, optionalA
 	go this.reduceMarginBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) reduceMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
+func (this *Poloniex) reduceMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5409,7 +5381,6 @@ func (this *Poloniex) reduceMarginBody(ch chan AsyncResult[MarginModification], 
 		panic(r.Err)
 	}
 	ch <- AsyncResult[MarginModification]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -5426,7 +5397,7 @@ func (this *Poloniex) AddMarginAsync(symbol string, amount float64, optionalArgs
 	go this.addMarginBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) addMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
+func (this *Poloniex) addMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5435,7 +5406,6 @@ func (this *Poloniex) addMarginBody(ch chan AsyncResult[MarginModification], sym
 		panic(r.Err)
 	}
 	ch <- AsyncResult[MarginModification]{Value: r.Value}
-	return nil
 }
 
 func (this *Poloniex) Nonce() int64 {

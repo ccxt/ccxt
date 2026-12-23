@@ -202,7 +202,7 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
             rustName,
             rustSigType: 'impl Into<Params> + Send',
             bodyTy: 'Dict',
-            prologueBind: `let mut ${rustName}: Dict = if let Value::Dict(__d) = ${rustName}.into().into_value() { __d } else { Dict::default() };`,
+            prologueBind: `let mut ${rustName}: Dict = ${rustName}.into().into_dict();`,
             fromDynArg: (idx) => `Params::from_arg(args, ${idx})`,
         };
     }
@@ -1120,7 +1120,7 @@ export const BASE_MUT_SELF_METHODS = new Set<string>([
     'handleErrors', 'incrementingNonce', 'loadAccounts', 'loadMarkets', 'loadTimeDifference',
     'loadTradingLimits', 'parseCurrencies', 'parseCurrency', 'request', 'safeDeterministicCall',
     'setMarkets', 'setMarketsFromExchange', 'setSandboxMode', 'sign', 'signIn',
-    'unWatch', 'watch', 'watchMultiple',
+    'sendWsMessage', 'unWatch', 'watch', 'watchMultiple',
     'fetchRestOrderBookSafe', 'fetchWebEndpoint', 'fetchL2OrderBook', 'fetchTransactionFee',
     'isUTAEnabled', 'loadMarketsAndSignIn', 'setValidateServerSsl',
     'applyEventFetchParams', 'setEvents', 'loadEventsHelper', 'loadEvents', 'indexMarketOutcomes', 'populateOutcomes',
@@ -1595,6 +1595,7 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     // ---- WS / Pro helpers ----
     watch: { fixedArgs: ['opt_str', 'opt_str', 'into_val', 'opt_str', 'into_val'], isAsync: true, retTy: 'Value' },
     watchMultiple: { fixedArgs: ['opt_str', 'ws_hash_list', 'into_val', 'ws_hash_list', 'into_val'], isAsync: true, retTy: 'Value' },
+    sendWsMessage: { fixedArgs: ['opt_str', 'into_val'], isAsync: true, retTy: 'Void' },
     orderBook: { fixedArgs: [], restKind: 'slice_val', retTy: 'Book' },
     countedOrderBook: { fixedArgs: [], restKind: 'slice_val', retTy: 'Book' },
     indexedOrderBook: { fixedArgs: [], restKind: 'slice_val', retTy: 'Book' },

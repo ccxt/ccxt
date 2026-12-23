@@ -119,7 +119,7 @@ impl Mudrex {
     }
 
     pub fn request_id(&mut self) -> i64 {
-        let reqid: i64 = ((self.safe_integer_k(&(self.options), "correlationId", &[]).as_i64().unwrap_or(0i64)) + (1i64));
+        let reqid: i64 = ((self.safe_integer_k_i64(&(self.options), "correlationId").unwrap_or(0i64)) + (1i64));
         { let __key = ("correlationId").to_string(); let __item = Value::from(reqid); Arc::make_mut(&mut self.options).insert(__key, __item); }
         return reqid;
     }
@@ -140,7 +140,7 @@ impl Mudrex {
 
     pub async fn watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -162,7 +162,7 @@ impl Mudrex {
 
     pub async fn watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -209,7 +209,7 @@ impl Mudrex {
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -288,10 +288,10 @@ impl Mudrex {
         }
         let mut market: Market = { let __ba0 = Some(((s).as_deref().unwrap_or("")).to_uppercase()); self.safe_market(__ba0.as_deref(), None::<&Market>, &[]) };
         let symbol: &str = ((market).symbol).as_str();
-        let mut parsed: List = Arc::new(vec![Value::from(self.safe_timestamp_k(&(data), "t", &[]).as_i64()), Value::from(self.safe_number_k(&(data), "o", &[]).as_f64()), Value::from(self.safe_number_k(&(data), "h", &[]).as_f64()), Value::from(self.safe_number_k(&(data), "l", &[]).as_f64()), Value::from(self.safe_number_k(&(data), "c", &[]).as_f64()), Value::from(self.safe_number_k(&(data), "v", &[]).as_f64())]);
+        let mut parsed: List = Arc::new(vec![Value::from(self.safe_timestamp_k_i64(&(data), "t")), Value::from(self.safe_number_k_f64(&(data), "o")), Value::from(self.safe_number_k_f64(&(data), "h")), Value::from(self.safe_number_k_f64(&(data), "l")), Value::from(self.safe_number_k_f64(&(data), "c")), Value::from(self.safe_number_k_f64(&(data), "v"))]);
         let mut symbolOhlcvs: Dict = self.safe_dict_or(&(Value::from(&self.ohlcvs)), symbol, Value::Null);
         if !((symbolOhlcvs).contains_key((tf).as_deref().unwrap_or(""))) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "OHLCVLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "OHLCVLimit").unwrap_or(1000i64);
             CacheShelves::ensure(&mut self.ohlcvs, &(symbol));
             { let __k0 = &(symbol); let __k1 = &(tf); let __cache = ArrayCacheByTimestamp::new(limit); CacheShelves::put2(&mut self.ohlcvs, __k0, __k1, __cache); }
         }
@@ -317,7 +317,7 @@ impl Mudrex {
                 let mut market: Market = { let __ba0 = Some(((s).as_deref().unwrap_or("")).to_uppercase()); self.safe_market(__ba0.as_deref(), None::<&Market>, &[]) };
                 let symbol: &str = ((market).symbol).as_str();
                 let timestamp: i64 = self.milliseconds();
-                let last: Option<f64> = self.safe_number_k(t, "p", &[]).as_f64();
+                let last: Option<f64> = self.safe_number_k_f64(t, "p");
                 let mut result: Dict = self.safe_ticker(Value::Dict({ let mut __m = IndexMap::with_capacity(6); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("last".to_string(), Value::from(last)); __m.insert("close".to_string(), Value::from(last)); __m.insert("info".to_string(), Value::from(t)); Arc::new(__m) }), None::<&Market>);
                 { let __key = (symbol).to_string(); let __item = Value::from(&(result)); Arc::make_mut(&mut self.tickers).insert(__key, __item); }
                 let mut messageHash: String = format!("{}{}", "ticker:", symbol);

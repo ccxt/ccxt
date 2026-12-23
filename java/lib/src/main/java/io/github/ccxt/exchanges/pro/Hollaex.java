@@ -17,7 +17,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
     public Hollaex() {
@@ -29,33 +28,27 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
     }
 
     public Map<String, Object> describe() {
-        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchBalance", true); put("watchMyTrades", false); put("watchOHLCV", false); put("watchOrderBook", true); put("watchOrders", true); put("watchTicker", false); put("watchTickers", false); put("watchTrades", true); put("watchTradesForSymbols", false); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", "wss://api.hollaex.com/stream"); }}); put("test", new HashMap<String, Object>() {{ put("ws", "wss://api.sandbox.hollaex.com/stream"); }}); }}); put("options", new HashMap<String, Object>() {{ put("watchBalance", new HashMap<String, Object>()); put("watchOrders", new HashMap<String, Object>()); }}); put("streaming", new HashMap<String, Object>() {{ put("ping", "ping"); }}); put("exceptions", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("Bearer or HMAC authentication required", BadSymbol.class); put("Error: wrong input", BadRequest.class); }}); }}); }}); }});
+        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchBalance", true); put("watchMyTrades", false); put("watchOHLCV", false); put("watchOrderBook", true); put("watchOrders", true); put("watchTicker", false); put("watchTickers", false); put("watchTrades", true); put("unWatchTrades", true); put("watchTradesForSymbols", false); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", "wss://api.hollaex.com/stream"); }}); put("test", new HashMap<String, Object>() {{ put("ws", "wss://api.sandbox.hollaex.com/stream"); }}); }}); put("options", new HashMap<String, Object>() {{ put("watchBalance", new HashMap<String, Object>()); put("watchOrders", new HashMap<String, Object>()); }}); put("streaming", new HashMap<String, Object>() {{ put("ping", "ping"); }}); put("exceptions", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("Bearer or HMAC authentication required", BadSymbol.class); put("Error: wrong input", BadRequest.class); }}); }}); }}); }});
     }
 
     /**
-     * @method
-     * @name hollaex#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://apidocs.hollaex.com/#sending-receiving-messages
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String marketId = this.safeString(market, "id", "");
         String messageHash = (("orderbook" + ":") + marketId);
-        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.watchPublic(messageHash, parameters)).join());
-        return ((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit();
+        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.watchPublic(messageHash, params)).join());
+        return new OrderBook(((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit());
     }
 
     public void handleOrderBook(Client client, Map<String, Object> message) {
@@ -86,7 +79,7 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
         String marketIdValue = this.safeString(market, "id", "");
         String symbol = this.safeString(market, "symbol");
         if (((symbol) != null)) {
-            Map<String, Object> data = this.safeDict(message, "data", (Map<String, Object>) null);
+            Map<String, Object> data = this.safeDict(message, "data", null);
             String timestamp = this.safeString(data, "timestamp");
             Long timestampMs = this.parse8601(timestamp);
             Map<String, Object> snapshot = this.parseOrderBook(data, symbol, timestampMs, null, null, null, null, null);
@@ -109,22 +102,15 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
     }
 
     /**
-     * @method
-     * @name hollaex#watchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://apidocs.hollaex.com/#sending-receiving-messages
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -132,12 +118,37 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         String marketId = this.safeString(market, "id", "");
         String messageHash = (("trade" + ":") + marketId);
-        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.watchPublic(messageHash, parameters)).join());
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.watchPublic(messageHash, params)).join());
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolValue, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
+    }
+
+    /**
+     * @description unWatches the list of most recent trades for a particular symbol
+     * @see https://apidocs.hollaex.com/#sending-receiving-messages
+     * @see https://apidocs.hollaex.com/#public-events
+     * @param {string} symbol unified symbol of the market to unwatch the trades for
+     * @returns {any} true once hollaex acknowledges the unsubscribe
+     */
+    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, params));
+    }
+
+    private Object unWatchTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        String marketId = this.safeString(market, "id", "");
+        String subMessageHash = (("trade" + ":") + marketId);
+        Map<String, Object> subscription = new HashMap<String, Object>();
+        subscription.put("topic", "trades");
+        subscription.put("symbols", new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("symbol")))));
+        return (this.unWatchPublic(subMessageHash, subscription, params)).join();
     }
 
     public void handleTrades(Client client, Map<String, Object> message) {
@@ -166,7 +177,7 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
             (this.trades).put(symbol, new ArrayCache(java.util.Objects.requireNonNullElse(limit, 0L).intValue()));
         }
         io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) (((this.trades) == null ? null : (this.trades).get(symbol)));
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         List<Object> parsedTrades = this.parseTrades(data, market, null, null, new HashMap<String, Object>());
         for (int i = 0; i < (int) ((long) (parsedTrades).size()); i++) {
             (stored).append(((parsedTrades) == null || (i) < 0 || (i) >= (parsedTrades).size() ? null : (parsedTrades).get(i)));
@@ -179,22 +190,16 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
     }
 
     /**
-     * @method
-     * @name hollaex#watchMyTrades
      * @description watches information on multiple trades made by the user
      * @see https://apidocs.hollaex.com/#sending-receiving-messages
      * @param {string} symbol unified market symbol of the market trades were made in
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trade structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -206,12 +211,12 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
             String marketId = this.safeString(market, "id", "");
             messageHash = ((messageHash + ":") + marketId);
         }
-        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.watchPrivate(messageHash, parameters)).join());
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.watchPrivate(messageHash, params)).join());
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true), Trade.class, Trade::new);
     }
 
     public void handleMyTrades(Client client, Map<String, Object> message, Map<String, Object> subscription) {
@@ -238,7 +243,7 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
         // }
         //
         String channel = this.safeString(message, "topic");
-        List<Object> rawTrades = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> rawTrades = this.safeList(message, "data", new ArrayList<Object>());
         // usually the first message is an empty array
         // when the user does not have any trades yet
         Long dataLength = Long.valueOf((long) (rawTrades).size());
@@ -275,22 +280,15 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
     }
 
     /**
-     * @method
-     * @name hollaex#watchOrders
      * @description watches information on multiple orders made by the user
      * @see https://apidocs.hollaex.com/#sending-receiving-messages
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -302,12 +300,12 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
             String marketId = this.safeString(market, "id", "");
             messageHash = ((messageHash + ":") + marketId);
         }
-        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById orders = (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.watchPrivate(messageHash, parameters)).join());
+        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById orders = (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.watchPrivate(messageHash, params)).join());
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true), Order.class, Order::new);
     }
 
     public void handleOrder(Client client, Map<String, Object> message, Map<String, Object> subscription) {
@@ -369,8 +367,8 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
         //       }
         //
         String channel = this.safeString(message, "topic");
-        Map<String, Object> dataDict = this.safeDict(message, "data", (Map<String, Object>) null);
-        List<Object> rawOrders = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        Map<String, Object> dataDict = this.safeDict(message, "data", null);
+        List<Object> rawOrders = this.safeList(message, "data", new ArrayList<Object>());
         if (((dataDict) != null)) {
             rawOrders = new ArrayList<Object>(Arrays.asList(dataDict));
         }
@@ -409,21 +407,17 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
     }
 
     /**
-     * @method
-     * @name hollaex#watchBalance
      * @description watch balance and get the amount of funds available for trading or funds locked in orders
      * @see https://apidocs.hollaex.com/#sending-receiving-messages
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(params));
     }
 
-    private Object watchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances watchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String messageHash = "wallet";
-        return (Map<String, Object>) (Object) ((this.watchPrivate(messageHash, parameters)).join());
+        return new Balances((Map<String, Object>) (Object) ((this.watchPrivate(messageHash, params)).join()));
     }
 
     public void handleBalance(Client client, Map<String, Object> message) {
@@ -467,26 +461,72 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
         (client).resolve(this.balance, messageHash);
     }
 
-    public CompletableFuture<Object> watchPublic(String messageHash, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPublicCore(messageHash, parameters));
+    public CompletableFuture<Object> watchPublic(String messageHash, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPublicCore(messageHash, params));
     }
 
-    private Object watchPublicCore(String messageHash, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object watchPublicCore(String messageHash, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("op", "subscribe");
         request.put("args", new ArrayList<String>(Arrays.asList(messageHash)));
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         return (this.<Object>watch(url, messageHash, message, messageHash, null)).join();
     }
 
-    public CompletableFuture<Object> watchPrivate(String messageHash, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(messageHash, parameters));
+    /**
+     * @description unsubscribes from a public channel, the pending unsubscription is stored under the channel because hollaex's answer names only the channel
+     * @param {string} subMessageHash the channel the watch method subscribed with, like trade:btc-usdt
+     * @param {object} subscription the topic and symbols of the caches to clean once the unsubscribe is acknowledged
+     * @returns {any} true once hollaex acknowledges the unsubscribe
+     */
+    public CompletableFuture<Object> unWatchPublic(String subMessageHash, Map<String, Object> subscription, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchPublicCore(subMessageHash, subscription, params));
     }
 
-    private Object watchPrivateCore(String messageHash, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchPublicCore(String subMessageHash, Map<String, Object> subscription, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
+        String messageHash = ("unsubscribe:" + subMessageHash);
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("op", "unsubscribe");
+        request.put("args", new ArrayList<String>(Arrays.asList(subMessageHash)));
+        Map<String, Object> _m1 = new HashMap<String, Object>();
+        _m1.put("unsubscribe", true);
+        _m1.put("subMessageHash", subMessageHash);
+        _m1.put("messageHash", messageHash);
+        Map<String, Object> unsubscription = this.extend(subscription, _m1);
+        Map<String, Object> message = this.extend(request, params);
+        return (this.<Object>watch(url, messageHash, message, messageHash, unsubscription)).join();
+    }
+
+    public void handleUnSubscription(Client client, Map<String, Object> message) {
+        //
+        //     { "message": "Unsubscribed from channel trade:btc-usdt" }
+        //
+        // a channel not subscribed on the connection is answered with an error, the requested state is reached all the same
+        //
+        //     { "error": "Not subscribed to channel trade:btc-usdt" }
+        //
+        String text = this.safeString2(message, "message", "error", "");
+        List<String> parts = new ArrayList<String>(Arrays.asList((text).split(java.util.regex.Pattern.quote(" channel "), -1)));
+        String subMessageHash = this.safeString(parts, 1L, "");
+        String messageHash = ("unsubscribe:" + subMessageHash);
+        Map<String, Object> subscription = this.safeDict(client.subscriptions, messageHash, null);
+        if (((subscription) == null)) {
+            return;
+        }
+        this.cleanUnsubscription(client, subMessageHash, messageHash, false);
+        this.cleanCache(subscription);
+    }
+
+    public CompletableFuture<Object> watchPrivate(String messageHash, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(messageHash, params));
+    }
+
+    private Object watchPrivateCore(String messageHash, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         String expires = this.safeString(this.options, "ws-expires", "");
         if (java.util.Objects.equals(expires, "")) {
@@ -508,7 +548,7 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("op", "subscribe");
         request.put("args", new ArrayList<String>(Arrays.asList(messageHash)));
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         return (this.<Object>watch(signedUrl, messageHash, message, messageHash, null)).join();
     }
 
@@ -626,17 +666,23 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
             this.handlePong(client, message);
             return;
         }
+        // an unsubscribe is answered in plain text naming the channel, without a request id
+        String text = this.safeString2(message, "message", "error", "");
+        if (((((text) != null && (text).startsWith("Unsubscribed from channel "))) || (((text) != null && (text).startsWith("Not subscribed to channel "))))) {
+            this.handleUnSubscription(client, message);
+            return;
+        }
         String topic = this.safeString(message, "topic");
         if (java.util.Objects.equals(topic, "trade")) {
             this.handleTrades(client, message);
         } else if (java.util.Objects.equals(topic, "orderbook")) {
             this.handleOrderBook(client, message);
         } else if (java.util.Objects.equals(topic, "order")) {
-            this.handleOrder(client, message, (Map<String, Object>) null);
+            this.handleOrder(client, message, null);
         } else if (java.util.Objects.equals(topic, "wallet")) {
             this.handleBalance(client, message);
         } else if (java.util.Objects.equals(topic, "usertrade")) {
-            this.handleMyTrades(client, message, (Map<String, Object>) null);
+            this.handleMyTrades(client, message, null);
         }
     }
 

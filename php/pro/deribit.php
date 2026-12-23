@@ -1013,7 +1013,7 @@ class deribit extends \ccxt\async\deribit {
         $extendedRequest = $this->deep_extend($request, $params);
         $maxMessageByteLimit = 32767; // 'Message Too Big: limit 32768B'
         $jsonedText = $this->json($extendedRequest);
-        if (strlen($jsonedText) >= $maxMessageByteLimit) {
+        if (mb_strlen($jsonedText) >= $maxMessageByteLimit) {
             throw new ExchangeError($this->id . ' requested subscription length over limit, try to reduce symbols amount');
         }
         return Async\await($this->watch_multiple($url, $messageHashes, $extendedRequest, $rawSubscriptions));

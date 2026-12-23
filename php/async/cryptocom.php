@@ -2689,7 +2689,7 @@ class cryptocom extends Exchange {
         $low = $this->safe_number($ticker, 'l');
         $bid = $this->safe_number($ticker, 'b');
         $ask = $this->safe_number($ticker, 'k');
-        $percentage = $this->safe_string($ticker, 'c');
+        $percentage = Precise::string_mul($this->safe_string($ticker, 'c'), '100');
         $baseVolume = $this->safe_string($ticker, 'v');
         $quoteVolume = ($marketResolved['quote'] === 'USD') ? $this->safe_string($ticker, 'vv') : null;
         return $this->safe_ticker(array(

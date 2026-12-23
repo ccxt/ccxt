@@ -51,19 +51,15 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchMarkets
      * @description retrieves data on all markets for whitebit
      * @see https://docs.whitebit.com/public/http-v4/#market-info
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.safeBool(this.options, "adjustForTimeDifference", false))) {
             (this.loadTimeDifference(new HashMap<String, Object>())).join();
         }
@@ -196,20 +192,17 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://docs.whitebit.com/public/http-v4/#asset-status-list
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.v4PublicGetAssets(parameters)).join();
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.v4PublicGetAssets(params)).join();
         //
         // {
         //   BTC: {
@@ -286,8 +279,8 @@ public class Whitebit extends WhitebitApi {
         Boolean hasProvider = (((Object) (rawCurrency) instanceof Map<?, ?> _map0 && _map0.containsKey("providers")));
         Map<String, Object> networks = new HashMap<String, Object>();
         Map<String, Object> rawNetworks = this.safeDict(rawCurrency, "networks", new HashMap<String, Object>());
-        List<Object> depositsNetworks = (List<Object>) (Object) (this.safeList(rawNetworks, "deposits", new ArrayList<Object>()));
-        List<Object> withdrawsNetworks = (List<Object>) (Object) (this.safeList(rawNetworks, "withdraws", new ArrayList<Object>()));
+        List<Object> depositsNetworks = this.safeList(rawNetworks, "deposits", new ArrayList<Object>());
+        List<Object> withdrawsNetworks = this.safeList(rawNetworks, "withdraws", new ArrayList<Object>());
         Map<String, Object> networkLimits = this.safeDict(rawCurrency, "limits", new HashMap<String, Object>());
         Map<String, Object> depositLimits = this.safeDict(networkLimits, "deposit", new HashMap<String, Object>());
         Map<String, Object> withdrawLimits = this.safeDict(networkLimits, "withdraw", new HashMap<String, Object>());
@@ -350,26 +343,21 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchTransactionFees
-     * @deprecated
      * @description please use fetchDepositWithdrawFees instead
      * @see https://docs.whitebit.com/public/http-v4/#fee
      * @param {string[]|undefined} codes not used by fetchTransactionFees ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
     @Deprecated
-    public CompletableFuture<Map<String, Object>> fetchTransactionFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionFeesCore(codes, parameters));
+    public CompletableFuture<Map<String, Object>> fetchTransactionFees(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionFeesCore(codes, params));
     }
 
-    private Map<String, Object> fetchTransactionFeesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchTransactionFeesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v4PublicGetFee(parameters)).join();
+        Map<String, Object> response = (this.v4PublicGetFee(params)).join();
         //
         //      {
         //          "1INCH":{
@@ -419,24 +407,20 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchDepositWithdrawFees
      * @description fetch deposit and withdraw fees
      * @see https://docs.whitebit.com/public/http-v4/#fee
      * @param {string[]|undefined} codes not used by fetchDepositWithdrawFees ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, parameters)).thenApply(DepositWithdrawFees::new);
+    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, params));
     }
 
-    private Object fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositWithdrawFees fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v4PublicGetFee(parameters)).join();
+        Map<String, Object> response = (this.v4PublicGetFee(params)).join();
         //
         //    {
         //        "1INCH": {
@@ -479,7 +463,7 @@ public class Whitebit extends WhitebitApi {
         //        ...
         //    }
         //
-        return this.parseDepositWithdrawFees(response, codes, null);
+        return new DepositWithdrawFees(this.parseDepositWithdrawFees(response, codes, null));
     }
 
     public Map<String, Object> parseDepositWithdrawFees(Object response, List<String> codes, String currencyIdKey) {
@@ -533,10 +517,10 @@ public class Whitebit extends WhitebitApi {
             String entry = ((currencyIds) == null || (i) < 0 || (i) >= (currencyIds).size() ? null : (currencyIds).get(i));
             List<String> splitEntry = new ArrayList<String>(Arrays.asList((entry).split(java.util.regex.Pattern.quote(" "), -1)));
             String currencyId = ((splitEntry) == null || (0) < 0 || (0) >= (splitEntry).size() ? null : (splitEntry).get(0));
-            Map<String, Object> feeInfo = this.safeDict(feesById, entry, (Map<String, Object>) null);
+            Map<String, Object> feeInfo = this.safeDict(feesById, entry, null);
             String code = this.safeCurrencyCode(currencyId, null);
             if ((((((code) != null))) && (((((((codesValue) == null))) || ((this.inArray(code, codesValue)))))))) {
-                Map<String, Object> depositWithdrawFee = this.safeDict(depositWithdrawFees, code, (Map<String, Object>) null);
+                Map<String, Object> depositWithdrawFee = this.safeDict(depositWithdrawFees, code, null);
                 if (((depositWithdrawFee) == null)) {
                     (depositWithdrawFees).put(code, this.depositWithdrawFee(new HashMap<String, Object>()));
                 }
@@ -545,8 +529,8 @@ public class Whitebit extends WhitebitApi {
                 (feeEntryInfo).put(entry, feeInfo);
                 (feeEntry).put("info", feeEntryInfo);
                 String networkId = this.safeString(splitEntry, 1L);
-                Map<String, Object> withdraw = this.safeDict(feeInfo, "withdraw", (Map<String, Object>) null);
-                Map<String, Object> deposit = this.safeDict(feeInfo, "deposit", (Map<String, Object>) null);
+                Map<String, Object> withdraw = this.safeDict(feeInfo, "withdraw", null);
+                Map<String, Object> deposit = this.safeDict(feeInfo, "deposit", null);
                 Double withdrawFee = this.safeNumber(withdraw, "fixed", null);
                 Double depositFee = this.safeNumber(deposit, "fixed", null);
                 Boolean withdrawPercentage = (((((withdrawFee) != null))) ? (false) : (null));
@@ -584,23 +568,20 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://docs.whitebit.com/public/http-v4/#asset-status-list
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v4PublicGetAssets(parameters)).join();
+        Map<String, Object> response = (this.v4PublicGetAssets(params)).join();
         //
         //      {
         //          "1INCH": {
@@ -637,24 +618,20 @@ public class Whitebit extends WhitebitApi {
             _m0.put("taker", this.parseNumber(takerFee));
             (result).put(symbol, _m0);
         }
-        return result;
+        return new TradingFees(result);
     }
 
     /**
-     * @method
-     * @name whitebit#fetchTradingLimits
      * @description fetch the trading limits for a market
      * @see https://docs.whitebit.com/public/http-v4/#market-info
      * @param {string[]|undefined} symbols unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [trading limits structure]{@link https://docs.ccxt.com/?id=trading-limits-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchTradingLimits(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingLimitsCore(symbols, parameters));
+    public CompletableFuture<Map<String, Object>> fetchTradingLimits(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingLimitsCore(symbols, params));
     }
 
-    private Map<String, Object> fetchTradingLimitsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchTradingLimitsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -710,7 +687,7 @@ public class Whitebit extends WhitebitApi {
         List<String> marketIds = new ArrayList<String>((this.markets).keySet());
         for (int i = 0; i < (int) ((long) (marketIds).size()); i++) {
             String marketId = ((marketIds) == null || (i) < 0 || (i) >= (marketIds).size() ? null : (marketIds).get(i));
-            Map<String, Object> market = this.safeDict(this.markets, marketId, (Map<String, Object>) null);
+            Map<String, Object> market = this.safeDict(this.markets, marketId, null);
             String marketSymbol = this.safeString(market, "symbol");
             if ((((((((((market) == null))) || ((((market) == null))))) || ((((marketSymbol) == null))))) || ((java.util.Objects.equals(marketSymbol, ""))))) {
                 continue;
@@ -723,10 +700,10 @@ public class Whitebit extends WhitebitApi {
                 }
             }
             // Extract trading limits
-            Map<String, Object> limits = this.safeDict(market, "limits", (Map<String, Object>) null);
-            Map<String, Object> amountLimits = this.safeDict(limits, "amount", (Map<String, Object>) null);
-            Map<String, Object> priceLimits = this.safeDict(limits, "price", (Map<String, Object>) null);
-            Map<String, Object> costLimits = this.safeDict(limits, "cost", (Map<String, Object>) null);
+            Map<String, Object> limits = this.safeDict(market, "limits", null);
+            Map<String, Object> amountLimits = this.safeDict(limits, "amount", null);
+            Map<String, Object> priceLimits = this.safeDict(limits, "price", null);
+            Map<String, Object> costLimits = this.safeDict(limits, "cost", null);
             // Validate that all required limits exist and are valid numbers
             Boolean hasAmountLimits = (((((((((amountLimits) != null))) && ((((amountLimits) != null))))) && (((this.safeNumber(amountLimits, "min", null)) != null)))) && (((this.safeNumber(amountLimits, "max", null)) != null)));
             Boolean hasPriceLimits = (((((((((priceLimits) != null))) && ((((priceLimits) != null))))) && (((this.safeNumber(priceLimits, "min", null)) != null)))) && (((this.safeNumber(priceLimits, "max", null)) != null)));
@@ -755,26 +732,22 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchFundingLimits
      * @description fetch the deposit and withdrawal limits for a currency
      * @see https://docs.whitebit.com/public/http-v4/#asset-status-list
      * @see https://docs.whitebit.com/public/http-v4/#fee
      * @param {string[]|undefined} codes unified currency codes
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding limits structure]{@link https://docs.ccxt.com/?id=funding-limits-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchFundingLimits(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingLimitsCore(codes, parameters));
+    public CompletableFuture<Map<String, Object>> fetchFundingLimits(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingLimitsCore(codes, params));
     }
 
-    private Map<String, Object> fetchFundingLimitsCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchFundingLimitsCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         // Fetch both currencies and fees data for comprehensive funding limits
-        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchCurrencies(new HashMap<String, Object>()), this.v4PublicGetFee(parameters)));
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchCurrencies(new HashMap<String, Object>()), this.v4PublicGetFee(params)));
         List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         Map<String, Object> currenciesData = this.safeDict(responses, 0L, new HashMap<String, Object>());
         Map<String, Object> feesData = this.safeDict(responses, 1L, new HashMap<String, Object>());
@@ -838,7 +811,7 @@ public class Whitebit extends WhitebitApi {
         List<String> currencyKeys = new ArrayList<String>((currenciesData).keySet());
         for (int i = 0; i < (int) ((long) (currencyKeys).size()); i++) {
             String code = ((currencyKeys) == null || (i) < 0 || (i) >= (currencyKeys).size() ? null : (currencyKeys).get(i));
-            Map<String, Object> currency = this.safeDict(currenciesData, code, (Map<String, Object>) null);
+            Map<String, Object> currency = this.safeDict(currenciesData, code, null);
             if (((currency) == null)) {
                 // Skip invalid currency silently
                 continue;
@@ -848,11 +821,11 @@ public class Whitebit extends WhitebitApi {
                 continue;
             }
             // Find corresponding fee data for this currency
-            Map<String, Object> feeData = (Map<String, Object>) null;
+            Map<String, Object> feeData = null;
             List<String> feeKeys = new ArrayList<String>((feesData).keySet());
             for (int j = 0; j < (int) ((long) (feeKeys).size()); j++) {
                 String feeKey = ((feeKeys) == null || (j) < 0 || (j) >= (feeKeys).size() ? null : (feeKeys).get(j));
-                Map<String, Object> fee = this.safeDict(feesData, feeKey, (Map<String, Object>) null);
+                Map<String, Object> fee = this.safeDict(feesData, feeKey, null);
                 if ((((((((fee) != null)) && (((fee) != null))))) && (java.util.Objects.equals(this.safeString(fee, "ticker"), code)))) {
                     feeData = fee;
                     break;
@@ -870,12 +843,12 @@ public class Whitebit extends WhitebitApi {
             withdrawLimitsResult.put("max", ((withdrawLimits) == null ? null : (withdrawLimits).get("max")));
             // Add fee information if available
             if (((feeData) != null)) {
-                Map<String, Object> depositFee = this.safeDict(feeData, "deposit", (Map<String, Object>) null);
-                Map<String, Object> withdrawFee = this.safeDict(feeData, "withdraw", (Map<String, Object>) null);
+                Map<String, Object> depositFee = this.safeDict(feeData, "deposit", null);
+                Map<String, Object> withdrawFee = this.safeDict(feeData, "withdraw", null);
                 if ((((((depositFee) != null))) && ((((depositFee) != null))))) {
                     Map<String, Object> depositFeeData = new HashMap<String, Object>();
                     depositFeeData.put("fixed", this.safeNumber(depositFee, "fixed", null));
-                    Map<String, Object> depositFlex = this.safeDict(depositFee, "flex", (Map<String, Object>) null);
+                    Map<String, Object> depositFlex = this.safeDict(depositFee, "flex", null);
                     if (((depositFlex) != null)) {
                         Map<String, Object> _m1 = new HashMap<String, Object>();
                         _m1.put("min", this.safeNumber(depositFlex, "min_fee", null));
@@ -888,7 +861,7 @@ public class Whitebit extends WhitebitApi {
                 if ((((((withdrawFee) != null))) && ((((withdrawFee) != null))))) {
                     Map<String, Object> withdrawFeeData = new HashMap<String, Object>();
                     withdrawFeeData.put("fixed", this.safeNumber(withdrawFee, "fixed", null));
-                    Map<String, Object> withdrawFlex = this.safeDict(withdrawFee, "flex", (Map<String, Object>) null);
+                    Map<String, Object> withdrawFlex = this.safeDict(withdrawFee, "flex", null);
                     if (((withdrawFlex) != null)) {
                         Map<String, Object> _m2 = new HashMap<String, Object>();
                         _m2.put("min", this.safeNumber(withdrawFlex, "min_fee", null));
@@ -903,7 +876,7 @@ public class Whitebit extends WhitebitApi {
             Map<String, Object> limits = new HashMap<String, Object>();
             limits.put("deposit", depositLimitsResult);
             limits.put("withdraw", withdrawLimitsResult);
-            Map<String, Object> currencyNetworks = this.safeDict(currency, "networks", (Map<String, Object>) null);
+            Map<String, Object> currencyNetworks = this.safeDict(currency, "networks", null);
             if (((currencyNetworks) != null)) {
                 (limits).put("networks", currencyNetworks);
             }
@@ -916,27 +889,22 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://docs.whitebit.com/public/http-v4/#market-activity
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.v1PublicGetTicker(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PublicGetTicker(this.extend(request, params))).join();
         //
         //      {
         //         "success":true,
@@ -955,7 +923,7 @@ public class Whitebit extends WhitebitApi {
         //     }
         //
         Map<String, Object> ticker = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseTicker(ticker, market);
+        return new Ticker(this.parseTicker(ticker, market));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -1075,34 +1043,28 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchOrder
      * @description fetches information on an order by the id
      * @see https://docs.whitebit.com/private/http-trade-v4/#query-unexecutedactive-orders
      * @see https://docs.whitebit.com/private/http-trade-v4/#query-executed-orders
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.checkActive] whether to check active orders (default: true)
      * @param {boolean} [params.checkExecuted] whether to check executed orders (default: true)
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params)).thenApply(res -> new Order(res));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         // Extract control parameters from params
-        Boolean checkActive = this.safeBool(parameters, "checkActive", true);
-        Boolean checkExecuted = this.safeBool(parameters, "checkExecuted", true);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("checkActive", "checkExecuted")));
+        Boolean checkActive = this.safeBool(params, "checkActive", true);
+        Boolean checkExecuted = this.safeBool(params, "checkExecuted", true);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("checkActive", "checkExecuted")));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orderId", id);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("market", ((market) == null ? null : (market).get("id")));
@@ -1112,13 +1074,13 @@ public class Whitebit extends WhitebitApi {
             try {
                 List<Object> response = (this.v4PrivatePostOrders(this.extend(request, paramsOmitted))).join();
                 // Search for order in active orders response (array format)
-                List<Object> orders = (List<Object>) (Object) (this.toArray(response));
+                List<Object> orders = this.toArray(response);
                 for (int i = 0; i < (int) ((long) (orders).size()); i++) {
                     Object order = ((orders) == null || (i) < 0 || (i) >= (orders).size() ? null : (orders).get(i));
                     String orderId = this.safeString(order, "orderId", "");
                     if (java.util.Objects.equals(orderId, id)) {
                         String marketId = this.safeString(order, "market");
-                        Map<String, Object> marketNew = this.safeMarket(marketId, (Map<String, Object>) null, "_", null);
+                        Map<String, Object> marketNew = this.safeMarket(marketId, null, "_", null);
                         return this.parseOrder(this.safeDict(orders, i, new HashMap<String, Object>()), marketNew);
                     }
                 }
@@ -1138,8 +1100,8 @@ public class Whitebit extends WhitebitApi {
                 List<String> marketIds = new ArrayList<String>((executedById).keySet());
                 for (int i2 = 0; i2 < (int) ((long) (marketIds).size()); i2++) {
                     String marketId2 = ((marketIds) == null || (i2) < 0 || (i2) >= (marketIds).size() ? null : (marketIds).get(i2));
-                    Map<String, Object> marketNew2 = this.safeMarket(marketId2, (Map<String, Object>) null, "_", null);
-                    List<Object> marketOrders = (List<Object>) (Object) (this.safeList(response2, marketId2, new ArrayList<Object>()));
+                    Map<String, Object> marketNew2 = this.safeMarket(marketId2, null, "_", null);
+                    List<Object> marketOrders = this.safeList(response2, marketId2, new ArrayList<Object>());
                     for (int j = 0; j < (int) ((long) (marketOrders).size()); j++) {
                         Object order2 = ((marketOrders) == null || (j) < 0 || (j) >= (marketOrders).size() ? null : (marketOrders).get(j));
                         String orderId2 = this.safeString(order2, "id", "");
@@ -1160,22 +1122,18 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://docs.whitebit.com/public/http-v4/#market-activity
      * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap' - default is 'spot'. If type is 'swap', it will call v4PublicGetFutures
      * @param {string} [params.method] either v2PublicGetTicker or v4PublicGetTicker or v4PublicGetFutures - default is v4PublicGetTicker for spot and mixed markets, and v4PublicGetFutures for swap
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1193,7 +1151,7 @@ public class Whitebit extends WhitebitApi {
         } else {
             onlyContractSymbols = false;
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", (Map<String, Object>) null, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", null, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams(paramsMarketType, "fetchTickers", "method", null);
@@ -1209,9 +1167,9 @@ public class Whitebit extends WhitebitApi {
             }
         }
         Map<String, Object> response = (this.fetchTickersByMethod(method, paramsMethod)).join();
-        List<Object> resultList = (List<Object>) (Object) (this.safeList(response, "result", (List<Object>) null));
+        List<Object> resultList = this.safeList(response, "result", null);
         if (((resultList) != null)) {
-            return this.parseTickers(resultList, symbolsNormalized, new HashMap<String, Object>());
+            return new Tickers(this.parseTickers(resultList, symbolsNormalized, new HashMap<String, Object>()));
         }
         List<String> marketIds = new ArrayList<String>((response).keySet());
         Map<String, Object> result = new HashMap<String, Object>();
@@ -1222,7 +1180,7 @@ public class Whitebit extends WhitebitApi {
             String symbol2 = (String) (((ticker) == null ? null : (ticker).get("symbol")));
             (result).put((symbol2), ticker);
         }
-        return this.filterByArrayTickers(result, "symbol", symbolsNormalized);
+        return new Tickers(this.filterByArrayTickers(result, "symbol", symbolsNormalized));
     }
 
     public CompletableFuture<Map<String, Object>> fetchTickersByMethod(String method, Map<String, Object> request) {
@@ -1290,21 +1248,15 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.whitebit.com/public/http-v4/#orderbook
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1314,7 +1266,7 @@ public class Whitebit extends WhitebitApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.v4PublicGetOrderbookMarket(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v4PublicGetOrderbookMarket(this.extend(request, params))).join();
         //
         //      {
         //          "timestamp": 1594391413,
@@ -1335,33 +1287,26 @@ public class Whitebit extends WhitebitApi {
         //      }
         //
         Long timestamp = this.safeTimestamp(response, "timestamp");
-        return this.parseOrderBook(response, symbol, timestamp, null, null, null, null, null);
+        return new OrderBook(this.parseOrderBook(response, symbol, timestamp, null, null, null, null, null));
     }
 
     /**
-     * @method
-     * @name whitebit#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://docs.whitebit.com/public/http-v4/#recent-trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", ((market) == null ? null : (market).get("id")));
-        List<Object> response = (this.v4PublicGetTradesMarket(this.extend(request, parameters))).join();
+        List<Object> response = (this.v4PublicGetTradesMarket(this.extend(request, params))).join();
         //
         //      [
         //          {
@@ -1374,37 +1319,30 @@ public class Whitebit extends WhitebitApi {
         //          },
         //      ],
         //
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name whitebit#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://docs.whitebit.com/private/http-trade-v4/#query-executed-order-history
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("market", ((market) == null ? null : (market).get("id")));
         }
-        Object response = (this.v4PrivatePostTradeAccountExecutedHistory(this.extend(request, parameters))).join();
-        return this.parseExecutedTrades(response, market, since, limit);
+        Object response = (this.v4PrivatePostTradeAccountExecutedHistory(this.extend(request, params))).join();
+        return BaseExchange.toArray(this.parseExecutedTrades(response, market, since, limit), Trade.class, Trade::new);
     }
 
     public List<Object> parseExecutedTrades(Object response, Map<String, Object> market, Long since, Long limit) {
@@ -1453,12 +1391,12 @@ public class Whitebit extends WhitebitApi {
             List<String> keys = new ArrayList<String>((tradesById).keySet());
             for (int i = 0; i < (int) ((long) (keys).size()); i++) {
                 String marketId = ((keys) == null || (i) < 0 || (i) >= (keys).size() ? null : (keys).get(i));
-                Map<String, Object> marketNew = this.safeMarket(marketId, (Map<String, Object>) null, "_", null);
-                List<Object> rawTrades = (List<Object>) (Object) (this.safeList(tradesById, marketId, new ArrayList<Object>()));
+                Map<String, Object> marketNew = this.safeMarket(marketId, null, "_", null);
+                List<Object> rawTrades = this.safeList(tradesById, marketId, new ArrayList<Object>());
                 List<Object> parsed = this.parseTrades(rawTrades, marketNew, since, limit, new HashMap<String, Object>());
                 results = this.arrayConcat(results, parsed);
             }
-            results = (List<Object>) (Object) (this.sortBy2(results, "timestamp", "id"));
+            results = this.sortBy2(results, "timestamp", "id");
             return this.filterBySinceLimit(results, since, limit, "timestamp", false);
         }
     }
@@ -1521,7 +1459,7 @@ public class Whitebit extends WhitebitApi {
         if (((role) != null)) {
             takerOrMaker = (((java.util.Objects.equals(role, 1L))) ? ("maker") : ("taker"));
         }
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCost = this.safeString(trade, "fee");
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -1547,25 +1485,18 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://docs.whitebit.com/public/http-v1/#kline
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1581,8 +1512,8 @@ public class Whitebit extends WhitebitApi {
         if (((since) != null)) {
             limitResolved = cappedLimit;
         }
-        Long until = this.safeInteger(parameters, "until");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "until");
+        Long until = this.safeInteger(params, "until");
+        Map<String, Object> paramsOmitted = this.omit(params, "until");
         if ((((((since) != null))) || ((((until) != null))))) {
             // the exchange ignores a start alone: it returns the last candles that closed by the end.
             // It refuses an end past its own clock, which may be behind this one, so an end within a
@@ -1623,8 +1554,8 @@ public class Whitebit extends WhitebitApi {
         //         ]
         //     }
         //
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-        return this.parseOHLCVs(result, market, timeframe, since, limitResolved, false);
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(result, market, timeframe, since, limitResolved, false), OHLCV.class, OHLCV::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -1643,20 +1574,16 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchStatus
      * @description the latest known information on the availability of the exchange API
      * @see https://docs.whitebit.com/public/http-v4/#server-status
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> response = (this.v4PublicGetPing(parameters)).join();
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> response = (this.v4PublicGetPing(params)).join();
         //
         //      [
         //          "pong"
@@ -1670,24 +1597,21 @@ public class Whitebit extends WhitebitApi {
         _m0.put("eta", null);
         _m0.put("url", null);
         _m0.put("info", response);
-        return _m0;
+        return new Status(_m0);
     }
 
     /**
-     * @method
-     * @name whitebit#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
      * @see https://docs.whitebit.com/public/http-v4/#server-time
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Long fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.v4PublicGetTime(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.v4PublicGetTime(params)).join();
         //
         //     {
         //         "time":1737380046
@@ -1697,74 +1621,59 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#createMarketOrderWithCost
      * @description create a market order by providing the symbol, side and cost
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} side 'buy' or 'sell'
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketOrderWithCost(String symbol, String side, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketOrderWithCostCore(symbol, side, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketOrderWithCost(String symbol, String side, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketOrderWithCostCore(symbol, side, cost, params));
     }
 
-    private Object createMarketOrderWithCostCore(String symbol, String side, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketOrderWithCostCore(String symbol, String side, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> req = new HashMap<String, Object>();
         req.put("cost", cost);
         // only buy side is supported
-        return (this.createOrder(symbol, "market", side, 0.0, null, this.extend(req, parameters))).join();
+        return new Order((this.createOrder(symbol, "market", side, 0.0, null, this.extend(req, params))).join());
     }
 
     /**
-     * @method
-     * @name whitebit#createMarketBuyOrderWithCost
      * @description create a market buy order by providing the symbol and cost
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.createMarketOrderWithCost(symbol, "buy", cost, parameters)).join();
+    private Order createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new Order((this.createMarketOrderWithCost(symbol, "buy", cost, params)).join());
     }
 
     /**
-     * @method
-     * @name whitebit#createOrder
      * @description create a trade order
      * @see https://docs.whitebit.com/private/http-trade-v4/#create-limit-order
      * @see https://docs.whitebit.com/private/http-trade-v4/#create-market-order
      * @see https://docs.whitebit.com/private/http-trade-v4/#create-buy-stock-market-order
      * @see https://docs.whitebit.com/private/http-trade-v4/#create-stop-limit-order
      * @see https://docs.whitebit.com/private/http-trade-v4/#create-stop-market-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.cost] *market orders only* the cost of the order in units of the base currency
      * @param {float} [params.triggerPrice] The price at which a trigger order is triggered at
      * @param {bool} [params.postOnly] If true, the order will only be posted to the order book and not executed immediately
      * @param {string} [params.timeInForce] "GTC", "IOC" or "PO"; IOC and PO are limit-order only, not supported for stop orders
      * @param {string} [params.clientOrderId] a unique id for the order
      * @param {string} [params.marginMode] 'cross' or 'isolated', for margin trading, uses this.options.defaultMarginMode if not passed, defaults to undefined/None/null
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1772,7 +1681,7 @@ public class Whitebit extends WhitebitApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", ((market) == null ? null : (market).get("id")));
         request.put("side", side);
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "cost", null));
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "cost", null));
         String cost = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsCost = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((cost) != null)) {
@@ -1831,7 +1740,7 @@ public class Whitebit extends WhitebitApi {
             (request).put("price", this.priceToPrecision(symbol, price));
         }
         Map<String, Object> response = (this.submitOrder(this.extend(request, orderParams), isStopOrder, isLimitOrder, useCollateralEndpoint, ((cost) != null))).join();
-        return this.parseOrder(response, (Map<String, Object>) null);
+        return new Order(this.parseOrder(response, null));
     }
 
     public CompletableFuture<Map<String, Object>> submitOrder(Map<String, Object> request, Boolean isStopOrder, Boolean isLimitOrder, Boolean useCollateralEndpoint, Boolean hasCost) {
@@ -1864,25 +1773,20 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#editOrder
      * @description edit a trade order
      * @see https://docs.whitebit.com/private/http-trade-v4/#modify-order
      * @param {string} id cancel order id
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} price the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1890,21 +1794,21 @@ public class Whitebit extends WhitebitApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", ((market) == null ? null : (market).get("id")));
         // Handle clientOrderId vs orderId (clientOrderId takes priority)
-        String clientOrderId = this.safeString(parameters, "clientOrderId");
+        String clientOrderId = this.safeString(params, "clientOrderId");
         if (((clientOrderId) != null)) {
             (request).put("clientOrderId", clientOrderId);
         } else {
             (request).put("orderId", id);
         }
         // Handle amount vs total parameter based on order type and side
-        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "activationPrice")), null);
+        Double triggerPrice = this.safeNumberN(params, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "activationPrice")), null);
         Boolean isStopOrder = (((triggerPrice) != null));
         // Handle activation price for stop orders
         if (Boolean.TRUE.equals(isStopOrder)) {
             (request).put("activation_price", this.priceToPrecision(symbol, triggerPrice));
         }
         Boolean isLimitOrder = java.util.Objects.equals(type, "limit");
-        Double total = this.safeNumber(parameters, "total", null);
+        Double total = this.safeNumber(params, "total", null);
         if (((total) != null)) {
             (request).put("total", this.amountToPrecision(symbol, total));
         } else if (((amount) != null)) {
@@ -1928,27 +1832,21 @@ public class Whitebit extends WhitebitApi {
         if (!(Boolean.TRUE.equals(hasModifiableParam))) {
             throw new ArgumentsRequired((this.id + " editOrder() requires at least one of: amount, price, activationPrice, or total parameters"));
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId", "triggerPrice", "stopPrice", "activationPrice", "total")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("clientOrderId", "triggerPrice", "stopPrice", "activationPrice", "total")));
         Map<String, Object> response = (this.v4PrivatePostOrderModify(this.extend(request, paramsOmitted))).join();
-        return this.parseOrder(response, (Map<String, Object>) null);
+        return new Order(this.parseOrder(response, null));
     }
 
     /**
-     * @method
-     * @name whitebit#cancelOrder
      * @description cancels an open order
      * @see https://docs.whitebit.com/private/http-trade-v4/#cancel-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument"));
         }
@@ -1959,7 +1857,7 @@ public class Whitebit extends WhitebitApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", ((market) == null ? null : (market).get("id")));
         request.put("orderId", this.parseToInt(id));
-        Map<String, Object> response = (this.v4PrivatePostOrderCancel(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v4PrivatePostOrderCancel(this.extend(request, params))).join();
         //
         //    {
         //        "orderId": 4180284841, // order id
@@ -1979,36 +1877,32 @@ public class Whitebit extends WhitebitApi {
         //        "activation_price": "40000" // activation price if activation price is set
         //    }
         //
-        return this.parseOrder(response, (Map<String, Object>) null);
+        return new Order(this.parseOrder(response, null));
     }
 
     /**
-     * @method
-     * @name whitebit#cancelAllOrders
      * @description cancel all open orders
      * @see https://docs.whitebit.com/private/http-trade-v4/#cancel-all-orders
      * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] market type, ['swap', 'spot']
      * @param {boolean} [params.isMargin] cancel all margin orders
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("market", ((market) == null ? null : (market).get("id")));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelAllOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelAllOrders", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         List<Object> requestType = new ArrayList<Object>();
@@ -2033,72 +1927,62 @@ public class Whitebit extends WhitebitApi {
         //
         // []
         //
-        return this.parseOrders(response, market, null, null, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name whitebit#fetchOrders
      * @description fetches information on multiple orders made by the user (combines open and closed orders)
      * @see https://docs.whitebit.com/private/http-trade-v4/#query-unexecutedactive-orders
      * @see https://docs.whitebit.com/private/http-trade-v4/#query-executed-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         // Fetch both open and closed orders in parallel
-        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchOpenOrders(symbol, since, limit, parameters), this.fetchClosedOrders(symbol, since, limit, parameters)));
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchOpenOrders(symbol, since, limit, params), this.fetchClosedOrders(symbol, since, limit, params)));
         List<Object> _arr0 = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd1 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         List<Object> openOrders = (List<Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         List<Object> closedOrders = (List<Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         List<Object> allOrders = this.arrayConcat(openOrders, closedOrders);
         // Sort by timestamp (most recent first)
-        List<Object> sortedOrders = (List<Object>) (Object) (this.sortBy(allOrders, "timestamp", true));
+        List<Object> sortedOrders = this.sortBy(allOrders, "timestamp", true);
         // Apply limit if specified (since and symbol filtering already handled by individual methods)
         Long sortedOrdersLength = Long.valueOf((long) (sortedOrders).size());
         if (((((limit) != null)) && (((sortedOrdersLength) != null && (limit) != null && ((sortedOrdersLength).longValue() > (limit).longValue()))))) {
-            return this.arraySlice(sortedOrders, 0L, limit);
+            return BaseExchange.toArray(this.arraySlice(sortedOrders, 0L, limit), Order.class, Order::new);
         }
-        return sortedOrders;
+        return BaseExchange.toArray(sortedOrders, Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name whitebit#cancelAllOrdersAfter
      * @description dead man's switch, cancel all orders after the given timeout
      * @see https://docs.whitebit.com/private/http-trade-v4/#sync-kill-switch-timer
      * @param {number} timeout time in milliseconds, 0 represents cancel the timer
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.types] Order types value. Example: "spot", "margin", "futures" or null
      * @param {string} [params.symbol] symbol unified symbol of the market the order was made in
      * @returns {object} the api result
      */
-    public CompletableFuture<Map<String, Object>> cancelAllOrdersAfter(Long timeout, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersAfterCore(timeout, parameters));
+    public CompletableFuture<Map<String, Object>> cancelAllOrdersAfter(Long timeout, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersAfterCore(timeout, params));
     }
 
-    private Map<String, Object> cancelAllOrdersAfterCore(Long timeout, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> cancelAllOrdersAfterCore(Long timeout, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        String symbol = this.safeString(parameters, "symbol");
+        String symbol = this.safeString(params, "symbol");
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelAllOrdersAfter() requires a symbol argument in params"));
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> paramsOmitted = this.omit(parameters, "symbol");
+        Map<String, Object> paramsOmitted = this.omit(params, "symbol");
         if (((timeout) == null)) {
             throw new ExchangeError((this.id + " cancelAllOrdersAfter() missing timeout"));
         }
@@ -2128,7 +2012,7 @@ public class Whitebit extends WhitebitApi {
         for (int i = 0; i < (int) ((long) (balanceKeys).size()); i++) {
             String id = ((balanceKeys) == null || (i) < 0 || (i) >= (balanceKeys).size() ? null : (balanceKeys).get(i));
             String code = this.safeCurrencyCode(id, null);
-            Map<String, Object> balance = this.safeDict(response, id, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(response, id, null);
             Map<String, Object> account = this.account();
             if (((balance) != null)) {
                 (account).put("free", this.safeString2(balance, "available", "main_balance"));
@@ -2145,29 +2029,25 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://docs.whitebit.com/private/http-main-v4/#main-balance
      * @see https://docs.whitebit.com/private/http-trade-v4/#trading-balance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBalance", (Map<String, Object>) null, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBalance", null, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (java.util.Objects.equals(marketType, "swap")) {
             Map<String, Object> collateral = (this.v4PrivatePostCollateralAccountBalance(paramsMarketType)).join();
-            return this.parseBalance(collateral);
+            return new Balances(this.parseBalance(collateral));
         }
         String defaultAccount = this.safeString(((this.options) == null ? null : (this.options).get("fetchBalance")), "account");
         String account = this.safeString2(paramsMarketType, "account", "type", defaultAccount);
@@ -2196,30 +2076,24 @@ public class Whitebit extends WhitebitApi {
         //          "USDT": 1000
         //     }
         //
-        return this.parseBalance(response);
+        return new Balances(this.parseBalance(response));
     }
 
     /**
-     * @method
-     * @name whitebit#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://docs.whitebit.com/private/http-trade-v4/#query-unexecutedactive-orders
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
@@ -2228,7 +2102,7 @@ public class Whitebit extends WhitebitApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 100L));
         }
-        List<Object> response = (this.v4PrivatePostOrders(this.extend(request, parameters))).join();
+        List<Object> response = (this.v4PrivatePostOrders(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -2251,31 +2125,24 @@ public class Whitebit extends WhitebitApi {
         //
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("status", "open");
-        return this.parseOrders(response, market, since, limit, _m0);
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, _m0), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name whitebit#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://docs.whitebit.com/private/http-trade-v4/#query-executed-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("market", ((market) == null ? null : (market).get("id")));
@@ -2284,7 +2151,7 @@ public class Whitebit extends WhitebitApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 100L));
         }
-        Map<String, Object> response = (this.v4PrivatePostTradeAccountOrderHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v4PrivatePostTradeAccountOrderHistory(this.extend(request, params))).join();
         //
         //     {
         //         "BTC_USDT": [
@@ -2306,16 +2173,16 @@ public class Whitebit extends WhitebitApi {
         List<Object> results = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (marketIds).size()); i++) {
             String marketId = ((marketIds) == null || (i) < 0 || (i) >= (marketIds).size() ? null : (marketIds).get(i));
-            Map<String, Object> marketNew = this.safeMarket(marketId, (Map<String, Object>) null, "_", null);
-            List<Object> orders = (List<Object>) (Object) (this.safeList(response, marketId, new ArrayList<Object>()));
+            Map<String, Object> marketNew = this.safeMarket(marketId, null, "_", null);
+            List<Object> orders = this.safeList(response, marketId, new ArrayList<Object>());
             for (int j = 0; j < (int) ((long) (orders).size()); j++) {
                 Map<String, Object> _m0 = new HashMap<String, Object>();
                 _m0.put("status", "closed");
                 (results).add(this.extend(this.parseOrder(this.safeDict(orders, j, new HashMap<String, Object>()), marketNew), _m0));
             }
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(results, "timestamp"));
-        return this.filterBySymbolSinceLimit(sorted, symbolResolved, since, limit, false);
+        List<Object> sorted = this.sortBy(results, "timestamp");
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(sorted, symbolResolved, since, limit, false), Order.class, Order::new);
     }
 
     public String parseOrderType(String type) {
@@ -2394,7 +2261,7 @@ public class Whitebit extends WhitebitApi {
             amount = filled;
         }
         String dealFee = this.safeString(order, "dealFee");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((dealFee) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("cost", this.parseNumber(dealFee));
@@ -2446,29 +2313,21 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchOrderTrades
      * @description fetch all the trades made from a single order
      * @see https://docs.whitebit.com/private/http-trade-v4/#query-executed-order-deals
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, params));
     }
 
-    private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orderId", this.parseToInt(id));
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("market", ((market) == null ? null : (market).get("id")));
@@ -2476,7 +2335,7 @@ public class Whitebit extends WhitebitApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 100L));
         }
-        Map<String, Object> response = (this.v4PrivatePostTradeAccountOrder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v4PrivatePostTradeAccountOrder(this.extend(request, params))).join();
         //
         //     {
         //         "records": [
@@ -2496,32 +2355,25 @@ public class Whitebit extends WhitebitApi {
         //         "limit": 100
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "records", new ArrayList<Object>()));
-        return this.parseTrades(data, market, null, null, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "records", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(data, market, null, null, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name whitebit#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://docs.whitebit.com/private/http-main-v4/#get-depositwithdraw-history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.transactionMethod] transaction method (1=deposit, 2=withdrawal) - automatically set to '2' for withdrawals
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((code) != null)) {
             currency = this.currency(code);
@@ -2537,7 +2389,7 @@ public class Whitebit extends WhitebitApi {
         (request).put("limit", limitResolved);
         // Use transactionMethod parameter to filter withdrawals server-side (method = 2)
         (request).put("transactionMethod", "2");
-        Map<String, Object> response = (this.v4PrivatePostMainAccountHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v4PrivatePostMainAccountHistory(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -2556,31 +2408,24 @@ public class Whitebit extends WhitebitApi {
         //         { ... }                                 // More withdrawal transactions
         //     ]
         //
-        return this.parseTransactions(this.safeList(response, "records", new ArrayList<Object>()), currency, since, limitResolved, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(this.safeList(response, "records", new ArrayList<Object>()), currency, since, limitResolved, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name whitebit#fetchTransactions
      * @description fetch history of deposits and withdrawals
      * @see https://docs.whitebit.com/private/http-main-v4/#get-depositwithdraw-history
-     * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch transactions for
-     * @param {int} [limit] the maximum number of transactions structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.transactionMethod] transaction method (1=deposit, 2=withdrawal) - automatically set to '1' for deposits
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchTransactions(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchTransactions(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionsCore(code, since, limit, params));
     }
 
-    private Object fetchTransactionsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchTransactionsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((code) != null)) {
             currency = this.currency(code);
@@ -2595,7 +2440,7 @@ public class Whitebit extends WhitebitApi {
         }
         (request).put("limit", limitResolved);
         // Do not filter by transactionMethod to get all transactions (deposits and withdrawals)
-        Map<String, Object> response = (this.v4PrivatePostMainAccountHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v4PrivatePostMainAccountHistory(this.extend(request, params))).join();
         //
         //     {
         //         "records": [
@@ -2623,26 +2468,21 @@ public class Whitebit extends WhitebitApi {
         //         "offset": 0
         //     }
         //
-        List<Object> records = (List<Object>) (Object) (this.safeList(response, "records", new ArrayList<Object>()));
-        return this.parseTransactions(records, currency, since, limitResolved, new HashMap<String, Object>());
+        List<Object> records = this.safeList(response, "records", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTransactions(records, currency, since, limitResolved, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name whitebit#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://docs.whitebit.com/private/http-main-v4/#get-fiat-deposit-address
      * @see https://docs.whitebit.com/private/http-main-v4/#get-cryptocurrency-deposit-address
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2651,22 +2491,22 @@ public class Whitebit extends WhitebitApi {
         request.put("ticker", ((currency) == null ? null : (currency).get("id")));
         Boolean fiat = this.isFiat(code);
         if (Boolean.TRUE.equals(fiat)) {
-            String provider = this.safeString(parameters, "provider");
+            String provider = this.safeString(params, "provider");
             if (((provider) == null)) {
                 throw new ArgumentsRequired((this.id + " fetchDepositAddress() requires a provider when the ticker is fiat"));
             }
             (request).put("provider", provider);
-            Double amount = this.safeNumber(parameters, "amount", null);
+            Double amount = this.safeNumber(params, "amount", null);
             if (((amount) == null)) {
                 throw new ArgumentsRequired((this.id + " fetchDepositAddress() requires an amount when the ticker is fiat"));
             }
             (request).put("amount", amount);
-            String uniqueId = this.safeString(parameters, "uniqueId");
+            String uniqueId = this.safeString(params, "uniqueId");
             if (((uniqueId) == null)) {
                 throw new ArgumentsRequired((this.id + " fetchDepositAddress() requires an uniqueId when the ticker is fiat"));
             }
         }
-        Map<String, Object> query = this.extend(request, parameters);
+        Map<String, Object> query = this.extend(request, params);
         Map<String, Object> response = ((Boolean.TRUE.equals(fiat)) ? ((this.v4PrivatePostMainAccountFiatDepositUrl(query)).join()) : ((this.v4PrivatePostMainAccountAddress(query)).join()));
         //
         // fiat
@@ -2705,33 +2545,29 @@ public class Whitebit extends WhitebitApi {
         _m0.put("network", null);
         _m0.put("address", address);
         _m0.put("tag", tag);
-        return _m0;
+        return new DepositAddress(_m0);
     }
 
     /**
-     * @method
-     * @name whitebit#createDepositAddress
      * @description create a currency deposit address
      * @see https://docs.whitebit.com/private/http-main-v4/#create-new-address-for-deposit
      * @param {string} code unified currency code of the currency for the deposit address
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.network] the blockchain network to create a deposit address on
      * @param {string} [params.type] address type, available for specific currencies
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, params));
     }
 
-    private Object createDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress createDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("ticker", ((currency) == null ? null : (currency).get("id")));
-        Map<String, Object> response = (this.v4PrivatePostMainAccountCreateNewAddress(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v4PrivatePostMainAccountCreateNewAddress(this.extend(request, params))).join();
         //
         //     {
         //         "account": {
@@ -2751,7 +2587,7 @@ public class Whitebit extends WhitebitApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "account", new HashMap<String, Object>());
-        return this.parseDepositAddress(data, currency);
+        return new DepositAddress(this.parseDepositAddress(data, currency));
     }
 
     public Map<String, Object> parseDepositAddress(Map<String, Object> depositAddress, Map<String, Object> currency) {
@@ -2771,24 +2607,20 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchAccounts
      * @description fetch all the accounts associated with a profile
      * @see https://docs.whitebit.com/private/http-main-v4/#sub-account-list
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [account structures]{@link https://docs.ccxt.com/?id=account-structure}
      */
-    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Account ? (Account) _el : new Account(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(params));
     }
 
-    private Object fetchAccountsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Account> fetchAccountsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<Object> accounts = new ArrayList<Object>();
-        Map<String, Object> response = (this.v4PrivatePostSubAccountList(parameters)).join();
+        Map<String, Object> response = (this.v4PrivatePostSubAccountList(params)).join();
         //
         //     {
         //         "offset": 0,
@@ -2807,7 +2639,7 @@ public class Whitebit extends WhitebitApi {
         //         ]
         //     }
         //
-        List<Object> subAccounts = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> subAccounts = this.safeList(response, "data", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (subAccounts).size()); i++) {
             Map<String, Object> subAccount = this.safeDict(subAccounts, i, new HashMap<String, Object>());
             String accountId = this.safeString(subAccount, "id");
@@ -2820,25 +2652,20 @@ public class Whitebit extends WhitebitApi {
             _m0.put("info", subAccount);
             (accounts).add(_m0);
         }
-        return accounts;
+        return BaseExchange.toArray(accounts, Account.class, Account::new);
     }
 
     /**
-     * @method
-     * @name whitebit#setLeverage
      * @description set the level of leverage for a market
      * @see https://docs.whitebit.com/private/http-trade-v4/#change-collateral-account-leverage
      * @param {float} leverage the rate of leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2850,27 +2677,22 @@ public class Whitebit extends WhitebitApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("leverage", leverage);
-        return (this.v4PrivatePostCollateralAccountLeverage(this.extend(request, parameters))).join();
+        return (this.v4PrivatePostCollateralAccountLeverage(this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name whitebit#transfer
      * @description transfer currency internally between wallets on the same account
      * @see https://docs.whitebit.com/private/http-main-v4/#transfer-between-main-and-trade-balances
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from - main, spot, collateral
      * @param {string} toAccount account to transfer to - main, spot, collateral
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2883,13 +2705,13 @@ public class Whitebit extends WhitebitApi {
         request.put("amount", amountString);
         request.put("from", fromAccountId);
         request.put("to", toAccountId);
-        List<Object> response = (this.v4PrivatePostMainAccountTransfer(this.extend(request, parameters))).join();
+        List<Object> response = (this.v4PrivatePostMainAccountTransfer(this.extend(request, params))).join();
         //
         //    []
         //
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
-        return this.extend(this.parseTransfer(new HashMap<String, Object>(), currency), _m0);
+        return new TransferEntry(this.extend(this.parseTransfer(new HashMap<String, Object>(), currency), _m0));
     }
 
     public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency) {
@@ -2910,24 +2732,19 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#withdraw
      * @description make a withdrawal
      * @see https://docs.whitebit.com/private/http-main-v4/#create-withdraw-request
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((this.markets) == null)) {
@@ -2960,7 +2777,7 @@ public class Whitebit extends WhitebitApi {
         //
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("id", uniqueId);
-        return this.extend(this.parseTransaction(response, currency), _m1);
+        return new Transaction(this.extend(this.parseTransaction(response, currency), _m1));
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -3058,25 +2875,21 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchDeposit
      * @description fetch information on a deposit
      * @see https://docs.whitebit.com/private/http-main-v4/#get-depositwithdraw-history
      * @param {string} id deposit id
      * @param {string} code not used by fetchDeposit ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> fetchDeposit(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositCore(id, code, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> fetchDeposit(String id, String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositCore(id, code, params));
     }
 
-    private Object fetchDepositCore(String id, String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction fetchDepositCore(String id, String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("transactionMethod", 1L);
         request.put("uniqueId", id);
@@ -3086,7 +2899,7 @@ public class Whitebit extends WhitebitApi {
             currency = this.currency(code);
             (request).put("ticker", ((currency) == null ? null : (currency).get("id")));
         }
-        Map<String, Object> response = (this.v4PrivatePostMainAccountHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v4PrivatePostMainAccountHistory(this.extend(request, params))).join();
         //
         //     {
         //         "limit": 100,
@@ -3124,32 +2937,25 @@ public class Whitebit extends WhitebitApi {
         //         "total": 300                                                                                             // total number of  transactions, use this for calculating ‘limit’ and ‘offset'
         //     }
         //
-        List<Object> records = (List<Object>) (Object) (this.safeList(response, "records", new ArrayList<Object>()));
+        List<Object> records = this.safeList(response, "records", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(records, 0L, new HashMap<String, Object>());
-        return this.parseTransaction(first, currency);
+        return new Transaction(this.parseTransaction(first, currency));
     }
 
     /**
-     * @method
-     * @name whitebit#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://docs.whitebit.com/private/http-main-v4/#get-depositwithdraw-history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("transactionMethod", 1L);
         request.put("limit", 100L);
@@ -3161,7 +2967,7 @@ public class Whitebit extends WhitebitApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 100L));
         }
-        Map<String, Object> response = (this.v4PrivatePostMainAccountHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v4PrivatePostMainAccountHistory(this.extend(request, params))).join();
         //
         //     {
         //         "limit": 100,
@@ -3199,42 +3005,36 @@ public class Whitebit extends WhitebitApi {
         //         "total": 300                                                                                             // total number of  transactions, use this for calculating ‘limit’ and ‘offset'
         //     }
         //
-        List<Object> records = (List<Object>) (Object) (this.safeList(response, "records", new ArrayList<Object>()));
+        List<Object> records = this.safeList(response, "records", new ArrayList<Object>());
         List<Object> recordsList = new ArrayList<Object>();
         if (((records) != null)) {
             recordsList = records;
         }
-        return this.parseTransactions(recordsList, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(recordsList, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name whitebit#fetchBorrowInterest
      * @description fetch the interest owed by the user for borrowing currency for margin trading
      * @see https://docs.whitebit.com/private/http-trade-v4/#open-positions
-     * @param {string} code unified currency code
-     * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch borrrow interest for
      * @param {int} [limit] the maximum number of structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [borrow interest structures]{@link https://docs.ccxt.com/?id=borrow-interest-structure}
      */
-    public CompletableFuture<List<BorrowInterest>> fetchBorrowInterest(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof BorrowInterest ? (BorrowInterest) _el : new BorrowInterest(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<BorrowInterest>> fetchBorrowInterest(String code, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, params));
     }
 
-    private Object fetchBorrowInterestCore(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<BorrowInterest> fetchBorrowInterestCore(String code, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("market", ((market) == null ? null : (market).get("id")));
         }
-        List<Object> response = (this.v4PrivatePostCollateralAccountPositionsOpen(this.extend(request, parameters))).join();
+        List<Object> response = (this.v4PrivatePostCollateralAccountPositionsOpen(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -3257,7 +3057,7 @@ public class Whitebit extends WhitebitApi {
         //     ]
         //
         List<Object> interest = this.parseBorrowInterests(response, market);
-        return this.filterByCurrencySinceLimit(interest, code, since, limit, false);
+        return BaseExchange.toArray(this.filterByCurrencySinceLimit(interest, code, since, limit, false), BorrowInterest.class, BorrowInterest::new);
     }
 
     public Map<String, Object> parseBorrowInterest(Map<String, Object> info, Map<String, Object> market) {
@@ -3297,49 +3097,40 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://docs.whitebit.com/public/http-v4/#available-futures-markets-list
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String symbolValue = this.symbol(symbol);
-        Map<String, Object> response = (this.fetchFundingRates(new ArrayList<String>(Arrays.asList(symbolValue)), parameters)).join();
-        Map<String, Object> fundingRate = this.safeDict(response, symbolValue, (Map<String, Object>) null);
-        return fundingRate;
+        Map<String, Object> response = (this.fetchFundingRates(new ArrayList<String>(Arrays.asList(symbolValue)), params)).join();
+        Map<String, Object> fundingRate = this.safeDict(response, symbolValue, null);
+        return new FundingRate(fundingRate);
     }
 
     /**
-     * @method
-     * @name whitebit#fetchFundingRates
      * @description fetch the funding rate for multiple markets
      * @see https://docs.whitebit.com/public/http-v4/#available-futures-markets-list
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.v4PublicGetFutures(parameters)).join();
+        Map<String, Object> response = (this.v4PublicGetFutures(params)).join();
         //
         //    [
         //        {
@@ -3384,8 +3175,8 @@ public class Whitebit extends WhitebitApi {
         //        }
         //    ]
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-        return this.parseFundingRates(data, symbolsNormalized);
+        List<Object> data = this.safeList(response, "result", new ArrayList<Object>());
+        return new FundingRates(this.parseFundingRates(data, symbolsNormalized));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -3450,23 +3241,18 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchFundingHistory
      * @description fetch the history of funding payments paid and received on this account
      * @see https://docs.whitebit.com/private/http-trade-v4/#funding-history
-     * @param {string} [symbol] unified market symbol
      * @param {int} [since] the starting timestamp in milliseconds
      * @param {int} [limit] the number of entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch funding history for
-     * @returns {object[]} a list of [funding history structures]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingHistory> fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3482,7 +3268,7 @@ public class Whitebit extends WhitebitApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endDate", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endDate", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         Map<String, Object> response = (this.v4PrivatePostCollateralAccountFundingHistory(this.extend(requestUntil, paramsUntil))).join();
@@ -3503,8 +3289,8 @@ public class Whitebit extends WhitebitApi {
         //         "offset": 0
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "records", new ArrayList<Object>()));
-        return this.parseFundingHistories(data, market, since, limit);
+        List<Object> data = this.safeList(response, "records", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseFundingHistories(data, market, since, limit), FundingHistory.class, FundingHistory::new);
     }
 
     public Map<String, Object> parseFundingHistory(Map<String, Object> contract, Map<String, Object> market) {
@@ -3535,23 +3321,19 @@ public class Whitebit extends WhitebitApi {
     public List<Object> parseFundingHistories(List<Object> contracts, Map<String, Object> market, Long since, Long limit) {
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (contracts).size()); i++) {
-            Map<String, Object> contract = this.safeDict(contracts, i, (Map<String, Object>) null);
+            Map<String, Object> contract = this.safeDict(contracts, i, null);
             (result).add(this.parseFundingHistory(contract, market));
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(result, "timestamp"));
+        List<Object> sorted = this.sortBy(result, "timestamp");
         return this.filterBySinceLimit(sorted, since, limit, "timestamp", false);
     }
 
     /**
-     * @method
-     * @name whitebit#fetchDepositsWithdrawals
      * @description fetch history of deposits and withdrawals
      * @see https://github.com/whitebit-exchange/api-docs/blob/main/pages/private/http-main-v4.md#get-depositwithdraw-history
      * @param {string} [code] unified currency code for the currency of the deposit/withdrawals, default is undefined
      * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
      * @param {int} [limit] max number of deposit/withdrawals to return, default = 50, Min: 1, Max: 100
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     *
      * EXCHANGE SPECIFIC PARAMETERS
      * @param {number} [params.transactionMethod] Method. Example: 1 to display deposits / 2 to display withdraws. Do not send this parameter in order to receive both deposits and withdraws.
      * @param {string} [params.address] Can be used for filtering transactions by specific address or memo.
@@ -3559,19 +3341,18 @@ public class Whitebit extends WhitebitApi {
      * @param {string} [params.uniqueId] Can be used for filtering transactions by specific unique id
      * @param {int} [params.offset] If you want the request to return entries starting from a particular line, you can use OFFSET clause to tell it where it should start. Default: 0, Min: 0, Max: 10000
      * @param {string[]} [params.status] Can be used for filtering transactions by status codes. Caution: You must use this parameter with appropriate transactionMethod and use valid status codes for this method. You can find them below. Example: "status": [3,7]
-     * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("ticker", ((currency) == null ? null : (currency).get("id")));
@@ -3579,7 +3360,7 @@ public class Whitebit extends WhitebitApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.v4PrivatePostMainAccountHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v4PrivatePostMainAccountHistory(this.extend(request, params))).join();
         //
         //    {
         //        "limit": 100,
@@ -3618,31 +3399,27 @@ public class Whitebit extends WhitebitApi {
         //        "total": 300                                                                                    // total number of  transactions, use this for calculating ‘limit’ and ‘offset'
         //    }
         //
-        List<Object> records = (List<Object>) (Object) (this.safeList(response, "records", (List<Object>) null));
+        List<Object> records = this.safeList(response, "records", null);
         List<Object> recordsList = new ArrayList<Object>();
         if (((records) != null)) {
             recordsList = records;
         }
-        return this.parseTransactions(recordsList, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(recordsList, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name whitebit#fetchConvertQuote
      * @description fetch a quote for converting from one currency to another
      * @see https://docs.whitebit.com/private/http-trade-v4/#convert-estimate
      * @param {string} fromCode the currency that you want to sell and convert from
      * @param {string} toCode the currency that you want to buy and convert into
      * @param {float} amount how much you want to trade in units of the from currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
      */
-    public CompletableFuture<Conversion> fetchConvertQuote(String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchConvertQuoteCore(fromCode, toCode, amount, parameters)).thenApply(Conversion::new);
+    public CompletableFuture<Conversion> fetchConvertQuote(String fromCode, String toCode, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchConvertQuoteCore(fromCode, toCode, amount, params));
     }
 
-    private Object fetchConvertQuoteCore(String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Conversion fetchConvertQuoteCore(String fromCode, String toCode, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3653,7 +3430,7 @@ public class Whitebit extends WhitebitApi {
         request.put("to", toCode);
         request.put("amount", this.numberToString(amount));
         request.put("direction", "from");
-        Map<String, Object> response = (this.v4PrivatePostConvertEstimate(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v4PrivatePostConvertEstimate(this.extend(request, params))).join();
         //
         //     {
         //         "give": "4",
@@ -3665,27 +3442,23 @@ public class Whitebit extends WhitebitApi {
         //         "to": "BTC"
         //     }
         //
-        return this.parseConversion(response, fromCurrency, toCurrency);
+        return new Conversion(this.parseConversion(response, fromCurrency, toCurrency));
     }
 
     /**
-     * @method
-     * @name whitebit#createConvertTrade
      * @description convert from one currency to another
      * @see https://docs.whitebit.com/private/http-trade-v4/#convert-confirm
      * @param {string} id the id of the trade that you want to make
      * @param {string} fromCode the currency that you want to sell and convert from
      * @param {string} toCode the currency that you want to buy and convert into
      * @param {float} [amount] how much you want to trade in units of the from currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
      */
-    public CompletableFuture<Conversion> createConvertTrade(String id, String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createConvertTradeCore(id, fromCode, toCode, amount, parameters)).thenApply(Conversion::new);
+    public CompletableFuture<Conversion> createConvertTrade(String id, String fromCode, String toCode, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createConvertTradeCore(id, fromCode, toCode, amount, params));
     }
 
-    private Object createConvertTradeCore(String id, String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Conversion createConvertTradeCore(String id, String fromCode, String toCode, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3693,37 +3466,33 @@ public class Whitebit extends WhitebitApi {
         Map<String, Object> toCurrency = this.currency(toCode);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("quoteId", id);
-        Map<String, Object> response = (this.v4PrivatePostConvertConfirm(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v4PrivatePostConvertConfirm(this.extend(request, params))).join();
         //
         //     {
         //         "finalGive": "4",
         //         "finalReceive": "0.00004772"
         //     }
         //
-        return this.parseConversion(response, fromCurrency, toCurrency);
+        return new Conversion(this.parseConversion(response, fromCurrency, toCurrency));
     }
 
     /**
-     * @method
-     * @name whitebit#fetchConvertTradeHistory
      * @description fetch the users history of conversion trades
      * @see https://docs.whitebit.com/private/http-trade-v4/#convert-history
      * @param {string} [code] the unified currency code
      * @param {int} [since] the earliest time in ms to fetch conversions for
      * @param {int} [limit] the maximum number of conversion structures to retrieve, default 20, max 200
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.until] the end time in ms
      * @param {string} [params.fromTicker] the currency that you sold and converted from
      * @param {string} [params.toTicker] the currency that you bought and converted into
      * @param {string} [params.quoteId] the quote id of the conversion
-     * @returns {object[]} a list of [conversion structures]{@link https://docs.ccxt.com/?id=conversion-structure}
      */
-    public CompletableFuture<List<Conversion>> fetchConvertTradeHistory(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchConvertTradeHistoryCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Conversion ? (Conversion) _el : new Conversion(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Conversion>> fetchConvertTradeHistory(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchConvertTradeHistoryCore(code, since, limit, params));
     }
 
-    private Object fetchConvertTradeHistoryCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Conversion> fetchConvertTradeHistoryCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3738,7 +3507,7 @@ public class Whitebit extends WhitebitApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("to", request, parameters, 0.001);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("to", request, params, 0.001);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         Map<String, Object> response = (this.v4PrivatePostConvertHistory(this.extend(requestUntil, paramsUntil))).join();
@@ -3765,8 +3534,8 @@ public class Whitebit extends WhitebitApi {
         //         "offset": 0
         //     }
         //
-        List<Object> rows = (List<Object>) (Object) (this.safeList(response, "records", new ArrayList<Object>()));
-        return this.parseConversions(rows, code, "fromCurrency", "toCurrency", since, limit, new HashMap<String, Object>());
+        List<Object> rows = this.safeList(response, "records", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseConversions(rows, code, "fromCurrency", "toCurrency", since, limit, new HashMap<String, Object>()), Conversion.class, Conversion::new);
     }
 
     public Map<String, Object> parseConversion(Map<String, Object> conversion, Map<String, Object> fromCurrency, Map<String, Object> toCurrency) {
@@ -3807,7 +3576,7 @@ public class Whitebit extends WhitebitApi {
         //         "rate": "0.00001193"
         //     }
         //
-        List<Object> path = (List<Object>) (Object) (this.safeList(conversion, "path", new ArrayList<Object>()));
+        List<Object> path = this.safeList(conversion, "path", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(path, 0L, new HashMap<String, Object>());
         String fromPath = this.safeString(first, "from");
         String toPath = this.safeString(first, "to");
@@ -3831,23 +3600,19 @@ public class Whitebit extends WhitebitApi {
     }
 
     /**
-     * @method
-     * @name whitebit#fetchPositionHistory
      * @description fetches historical positions
      * @see https://docs.whitebit.com/private/http-trade-v4/#positions-history
      * @param {string} symbol unified contract symbol
      * @param {int} [since] the earliest time in ms to fetch positions for
      * @param {int} [limit] the maximum amount of records to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.positionId] the id of the requested position
-     * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositionHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositionHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchPositionHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3860,7 +3625,7 @@ public class Whitebit extends WhitebitApi {
         if (((limit) != null)) {
             (request).put("limit", since);
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endDate", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endDate", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         List<Object> response = (this.v4PrivatePostCollateralAccountPositionsHistory(this.extend(requestUntil, paramsUntil))).join();
@@ -3888,29 +3653,24 @@ public class Whitebit extends WhitebitApi {
         //     ]
         //
         List<Object> positions = this.parsePositions(response, null, new HashMap<String, Object>());
-        return this.filterBySymbolSinceLimit(positions, symbol, since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(positions, symbol, since, limit, false), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name whitebit#fetchPositions
      * @description fetch all open positions
      * @see https://docs.whitebit.com/private/http-trade-v4/#open-positions
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        List<Object> response = (this.v4PrivatePostCollateralAccountPositionsOpen(parameters)).join();
+        List<Object> response = (this.v4PrivatePostCollateralAccountPositionsOpen(params)).join();
         //
         //     [
         //         {
@@ -3932,31 +3692,27 @@ public class Whitebit extends WhitebitApi {
         //         }
         //     ]
         //
-        return this.parsePositions(response, symbolsNormalized, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parsePositions(response, symbolsNormalized, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name whitebit#fetchPosition
      * @description fetch data on a single open contract trade position
      * @see https://docs.whitebit.com/private/http-trade-v4/#open-positions
      * @param {string} symbol unified market symbol of the market the position is held in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, parameters)).thenApply(Position::new);
+    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, params));
     }
 
-    private Object fetchPositionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Position fetchPositionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> response = (this.v4PrivatePostCollateralAccountPositionsOpen(this.extend(request, parameters))).join();
+        List<Object> response = (this.v4PrivatePostCollateralAccountPositionsOpen(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -3979,7 +3735,7 @@ public class Whitebit extends WhitebitApi {
         //     ]
         //
         Map<String, Object> data = this.safeDict(response, 0L, new HashMap<String, Object>());
-        return this.parsePosition(data, market);
+        return new Position(this.parsePosition(data, market));
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -4063,37 +3819,33 @@ public class Whitebit extends WhitebitApi {
     }
 
     public Boolean isFiat(String currency) {
-        List<Object> fiatCurrencies = (List<Object>) (Object) (this.safeList(this.options, "fiatCurrencies", new ArrayList<Object>()));
+        List<Object> fiatCurrencies = this.safeList(this.options, "fiatCurrencies", new ArrayList<Object>());
         return this.inArray(currency, fiatCurrencies);
     }
 
     /**
-     * @method
-     * @name whitebit#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://docs.whitebit.com/api-reference/market-data/funding-history
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch (default 100, max 100)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding rate
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument"));
         }
         Long maxLimit = 100L;
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingRateHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, maxLimit, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, maxLimit, true)).join()), FundingRateHistory.class, FundingRateHistory::new);
         }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -4122,7 +3874,7 @@ public class Whitebit extends WhitebitApi {
         //         }
         //     ]
         //
-        return this.parseFundingRateHistories(response, market, since, limit);
+        return BaseExchange.toArray(this.parseFundingRateHistories(response, market, since, limit), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     public Map<String, Object> parseFundingRateHistory(Map<String, Object> info, Map<String, Object> market) {
@@ -4142,17 +3894,17 @@ public class Whitebit extends WhitebitApi {
         return Long.valueOf((java.util.Objects.requireNonNullElse(this.milliseconds(), 0L).longValue() - java.util.Objects.requireNonNullElse(this.safeInteger(this.options, "timeDifference", 0L), 0L).longValue()));
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
         String version = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String accessibility = ((api) == null || (1) < 0 || (1) >= (api).size() ? null : (api).get(1));
         Map<String, Object> publicHeaders = new HashMap<String, Object>();
         (publicHeaders).put("User-Agent", ((("ccxt/" + this.id) + "-") + this.version));
-        String pathWithParams = ("/" + this.implodeParams(path, parameters));
-        String apiUrl = this.safeString(this.safeDict(((this.urls) == null ? null : (this.urls).get("api")), version, (Map<String, Object>) null), accessibility);
+        String pathWithParams = ("/" + this.implodeParams(path, params));
+        String apiUrl = this.safeString(this.safeDict(((this.urls) == null ? null : (this.urls).get("api")), version, null), accessibility);
         if (((apiUrl) == null)) {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
@@ -4170,7 +3922,7 @@ public class Whitebit extends WhitebitApi {
             String nonce = String.valueOf(this.incrementingNonce());
             byte[] secret = this.encode(this.secret);
             String request = (((("/" + "api") + "/") + version) + pathWithParams);
-            Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams((Map<String, Object>) (Object) (parameters), "sign", "nonceWindow", false);
+            Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams((Map<String, Object>) (Object) (params), "sign", "nonceWindow", false);
             Boolean nonceWindow = _arr0.first();
             Map<String, Object> requestParams = _arr0.second();
             Map<String, Object> _m1 = new HashMap<String, Object>();
@@ -4212,7 +3964,7 @@ public class Whitebit extends WhitebitApi {
             // For cases where we have a meaningful status
             // {"response":null,"status":422,"errors":{"orderId":["Finished order id 435453454535 not found on your account"]},"notification":null,"warning":"Finished order id 435453454535 not found on your account","_token":null}
             String status = this.safeString(response, "status");
-            Map<String, Object> errors = this.safeDict(response, "errors", (Map<String, Object>) null);
+            Map<String, Object> errors = this.safeDict(response, "errors", null);
             // {"code":10,"message":"Unauthorized request."}
             String message = this.safeString(response, "message");
             // For these cases where we have a generic code variable error key
@@ -4230,7 +3982,7 @@ public class Whitebit extends WhitebitApi {
                     Long errorsLength = Long.valueOf((long) (errorKeys).size());
                     if (((errorsLength) != null && ((errorsLength).longValue() > (0L)))) {
                         String errorKey = this.safeString(errorKeys, 0L, "");
-                        List<Object> errorMessageArray = (List<Object>) (Object) (this.safeList(errorObject, errorKey, new ArrayList<Object>()));
+                        List<Object> errorMessageArray = this.safeList(errorObject, errorKey, new ArrayList<Object>());
                         errorInfo = this.safeString(errorMessageArray, 0L, body);
                     }
                 }
@@ -4247,7 +3999,7 @@ public class Whitebit extends WhitebitApi {
                 String errorInfo2 = null;
                 if (((errKeysLength) != null && ((errKeysLength).longValue() > (0L)))) {
                     String errorKey2 = this.safeString(errKeys, 0L, "");
-                    List<Object> errorMessageArray2 = (List<Object>) (Object) (this.safeList(errMsg, errorKey2, new ArrayList<Object>()));
+                    List<Object> errorMessageArray2 = this.safeList(errMsg, errorKey2, new ArrayList<Object>());
                     errorInfo2 = this.safeString(errorMessageArray2, 0L, body);
                 }
                 String feedback2 = ((this.id + " ") + body);

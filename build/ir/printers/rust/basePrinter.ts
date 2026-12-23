@@ -303,6 +303,9 @@ export class RustBasePrinter implements IRPrinter {
         const mutatingMethods = new Set<string>();
         const names = new Set(plans.map(p => p.name));
         const calls = new Map<string, BaseCallSpec>([
+            ['setLastRestRequestTimestamp', { rustName: 'set_last_rest_request_timestamp_mut', fixedArgs: [], retTy: 'Void' }],
+            ['setLastRequest', { rustName: 'set_last_request_mut', fixedArgs: ['val'], retTy: 'Void' }],
+            ['addFetchCache', { rustName: 'add_fetch_cache_mut', fixedArgs: ['val'], retTy: 'Void' }],
             ['throttle', { fixedArgs: [], restKind: 'slice_val', isAsync: true, retTy: 'Value' }],
             ['lockLastNonce', { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' }],
             ['unlockLastNonce', { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' }],
@@ -335,7 +338,7 @@ export class RustBasePrinter implements IRPrinter {
                 mutatingMethods, recursiveCalls: new Set(), retTy, ownMethods, ownMethodSigs,
                 indentUnit: '    ', vars: new Map(), cacheRows: new Map(), tmpCounter: 0,
                 params: new Map(method.params.map((p, i) => [p.name, paramTys[i]])),
-                inTrySync: false, inTryAsync: false, breakFlags: new Map(), base: { calls, qualify, fallible: !!BASE_CALL_SPECS[method.name]?.tryHelper },
+                inTrySync: false, inTryAsync: false, base: { calls, qualify, fallible: !!BASE_CALL_SPECS[method.name]?.tryHelper },
             };
             if (plan.unified) this.emitUnified(lines, ctx, plan, plan.unified);
             else this.emitBase(lines, ctx, plan);
@@ -387,6 +390,9 @@ export class RustBasePrinter implements IRPrinter {
         }
         if (!ctx.isPrediction) {
             switch (method.name) {
+            case 'cleanRestData':
+                lines.push('        self.flush_request_bookkeeping();');
+                break;
             case 'safeCurrency':
                 lines.push(`        resolve_safe_currency(self, ${args[0]}, optional_args)`, '    }');
                 return;

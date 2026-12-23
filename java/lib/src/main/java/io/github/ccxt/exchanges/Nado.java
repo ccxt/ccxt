@@ -28,7 +28,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Nado extends NadoApi {
     public Nado() {
@@ -44,17 +43,13 @@ public class Nado extends NadoApi {
     }
 
     /**
-     * @method
-     * @name nado#createOrder
      * @description create a trade order
      * @see https://docs.nado.xyz/developer-resources/api/gateway/executes/place-order
      * @see https://docs.nado.xyz/developer-resources/api/trigger/executes/place-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type must be 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
      * @param {string|int} [params.expiration] order expiration timestamp in seconds, defaults to 4294967295
      * @param {string|int} [params.appendix] pre-encoded order appendix
@@ -67,18 +62,17 @@ public class Nado extends NadoApi {
      * @param {float} [params.takeProfitPrice] *swap only* The price at which a take profit order is triggered at
      * @param {string} [params.triggerDirection] the direction of the trigger price, 'ascending' or 'descending', also accepts the 'above'/'up' and 'below'/'down' aliases
      * @param {int} [params.id] client-provided request id, returned by the exchange in the response
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = (this.createOrderRequest(symbol, type, side, amount, price, parameters)).join();
+        Map<String, Object> request = (this.createOrderRequest(symbol, type, side, amount, price, params)).join();
         Map<String, Object> placeOrder = this.safeDict(request, "place_order", new HashMap<String, Object>());
         Boolean isTriggerOrder = (((placeOrder) != null && (placeOrder).containsKey("trigger")));
         Map<String, Object> response = (this.executeOrderRequest(request, isTriggerOrder)).join();
@@ -95,7 +89,7 @@ public class Nado extends NadoApi {
         //
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("place_order", placeOrder);
-        return this.parseOrder(this.extend(_m0, response), market);
+        return new Order(this.parseOrder(this.extend(_m0, response), market));
     }
 
     public CompletableFuture<Map<String, Object>> executeOrderRequest(Map<String, Object> request, Boolean trigger) {
@@ -110,24 +104,19 @@ public class Nado extends NadoApi {
     }
 
     /**
-     * @method
-     * @ignore
-     * @name nado#createOrderRequest
      * @description build and sign the place_order execute payload
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type must be 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the request payload for the place_order execute
      */
-    public CompletableFuture<Map<String, Object>> createOrderRequest(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderRequestCore(symbol, type, side, amount, price, parameters));
+    public CompletableFuture<Map<String, Object>> createOrderRequest(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderRequestCore(symbol, type, side, amount, price, params));
     }
 
-    private Map<String, Object> createOrderRequestCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> createOrderRequestCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> market = this.market(symbol);
         if (!java.util.Objects.equals(type, "limit")) {
             throw new InvalidOrder((this.id + " createOrder() supports limit orders only"));
@@ -143,7 +132,7 @@ public class Nado extends NadoApi {
         if (java.util.Objects.equals(side, "sell")) {
             amountX18 = Precise.stringMul(amountX18, "-1");
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "createOrder", "subaccount", "default");
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "createOrder", "subaccount", "default");
         String subaccount = _arr0.first();
         Map<String, Object> paramsSubaccount = _arr0.second();
         Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams(paramsSubaccount, "createOrder", "expiration", "4294967295");
@@ -235,17 +224,13 @@ public class Nado extends NadoApi {
     }
 
     /**
-     * @method
-     * @name nado#editOrder
      * @description edit a trade order
      * @see https://docs.nado.xyz/developer-resources/api/gateway/executes/cancel-and-place
-     * @param {string} id order id
      * @param {string} symbol unified symbol of the market to edit an order in
      * @param {string} type must be 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
      * @param {string|int} [params.expiration] order expiration timestamp in seconds, defaults to 4294967295
      * @param {string|int} [params.appendix] pre-encoded order appendix
@@ -256,18 +241,17 @@ public class Nado extends NadoApi {
      * @param {boolean} [params.placeRequiresUnfilled] when true, aborts the new order if the canceled order had partial fills or the cancel failed, exchange-specific alias params.place_requires_unfilled, defaults to true
      * @param {int} [params.id] client-provided request id, returned by the exchange in the response
      * @param {float} [params.triggerPrice] not supported, editing trigger orders throws NotSupported, the same applies to params.stopPrice, params.stopLossPrice and params.takeProfitPrice
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = (this.editOrderRequest(id, symbol, type, side, amount, price, parameters)).join();
+        Map<String, Object> request = (this.editOrderRequest(id, symbol, type, side, amount, price, params)).join();
         Map<String, Object> response = (this.gatewayPrivatePostExecute(request)).join();
         //
         //     {
@@ -283,34 +267,29 @@ public class Nado extends NadoApi {
         Map<String, Object> placeOrder = this.safeDict(cancelAndPlace, "place_order", new HashMap<String, Object>());
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("place_order", placeOrder);
-        return this.parseOrder(this.extend(_m0, response), market);
+        return new Order(this.parseOrder(this.extend(_m0, response), market));
     }
 
     /**
-     * @method
-     * @ignore
-     * @name nado#editOrderRequest
      * @description build and sign the cancel_and_place execute payload
-     * @param {string} id order id
      * @param {string} symbol unified symbol of the market to edit an order in
      * @param {string} type must be 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the request payload for the cancel_and_place execute
      */
-    public CompletableFuture<Map<String, Object>> editOrderRequest(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderRequestCore(id, symbol, type, side, amount, price, parameters));
+    public CompletableFuture<Map<String, Object>> editOrderRequest(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderRequestCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Map<String, Object> editOrderRequestCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> editOrderRequestCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> market = this.market(symbol);
         if (!java.util.Objects.equals(type, "limit")) {
             throw new InvalidOrder((this.id + " editOrder() supports limit orders only"));
         }
-        String triggerPrice = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice")));
+        String triggerPrice = this.safeStringN(params, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice")));
         if (((triggerPrice) != null)) {
             throw new NotSupported((this.id + " editOrder() and editOrderWs() do not support trigger orders, cancel the trigger order and create a new one instead"));
         }
@@ -329,7 +308,7 @@ public class Nado extends NadoApi {
             amountX18 = Precise.stringMul(amountX18, "-1");
         }
         Object editOrderOptions = ((this.options) == null ? null : (this.options).get("editOrder"));
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "editOrder", "subaccount", "default");
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "editOrder", "subaccount", "default");
         String subaccount = _arr0.first();
         Map<String, Object> paramsSubaccount = _arr0.second();
         Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams(paramsSubaccount, "editOrder", "expiration", "4294967295");
@@ -391,60 +370,50 @@ public class Nado extends NadoApi {
     }
 
     /**
-     * @method
-     * @name nado#cancelOrder
      * @description cancels an open order
      * @see https://docs.nado.xyz/developer-resources/api/gateway/executes/cancel-orders
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
      * @param {string} [params.requiredUnfilledAmount] cancel only if the order's absolute remaining unfilled amount matches this amount, exchange-specific raw x18 alias params.required_unfilled_amount
      * @param {int} [params.id] client-provided request id, returned by the exchange in the response
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> orders = (List<Object>) (Object) ((this.cancelOrders(new ArrayList<String>(Arrays.asList(id)), symbol, parameters)).join());
-        Map<String, Object> canceled = this.safeDict(orders, 0L, (Map<String, Object>) null);
-        return canceled;
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> orders = (List<Object>) (Object) ((this.cancelOrders(new ArrayList<String>(Arrays.asList(id)), symbol, params)).join());
+        Map<String, Object> canceled = this.safeDict(orders, 0L, null);
+        return new Order(canceled);
     }
 
     /**
-     * @method
-     * @name nado#cancelAllOrders
      * @description cancel all open orders
      * @see https://docs.nado.xyz/developer-resources/api/gateway/executes/cancel-product-orders
      * @param {string} [symbol] unified market symbol, when undefined all orders for all products are canceled
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
      * @param {int} [params.id] client-provided request id, returned by the exchange in the response
      * @param {boolean} [params.trigger] set to true if you would like to fetch portfolio margin account trigger or conditional orders
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", null);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stop", "trigger")));
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", null);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("stop", "trigger")));
         Map<String, Object> request = (this.cancelAllOrdersRequest(symbol, paramsOmitted)).join();
         Map<String, Object> response = (this.executeOrderRequest(request, java.util.Objects.equals(trigger, true))).join();
         // Same response as cancelOrders, with request_type "execute_cancel_product_orders".
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> cancelledOrders = (List<Object>) (Object) (this.safeList(data, "cancelled_orders", new ArrayList<Object>()));
+        List<Object> cancelledOrders = this.safeList(data, "cancelled_orders", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (cancelledOrders).size()); i++) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -455,26 +424,22 @@ public class Nado extends NadoApi {
     }
 
     /**
-     * @method
-     * @ignore
-     * @name nado#cancelAllOrdersRequest
      * @description build and sign the cancel_product_orders execute payload
      * @param {string} [symbol] unified market symbol, when undefined all orders for all products are canceled
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the request payload for the cancel_product_orders execute
      */
-    public CompletableFuture<Map<String, Object>> cancelAllOrdersRequest(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersRequestCore(symbol, parameters));
+    public CompletableFuture<Map<String, Object>> cancelAllOrdersRequest(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersRequestCore(symbol, params));
     }
 
-    private Map<String, Object> cancelAllOrdersRequestCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> cancelAllOrdersRequestCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<Object> productIds = new ArrayList<Object>();
         if (((symbol) != null)) {
             Map<String, Object> market = this.market(symbol);
             (productIds).add(this.parseToInt(((market) == null ? null : (market).get("id"))));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "cancelAllOrders", "subaccount", "default");
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "cancelAllOrders", "subaccount", "default");
         String subaccount = _arr0.first();
         Map<String, Object> paramsSubaccount = _arr0.second();
         String sender = this.createSubaccount(this.walletAddress, subaccount);
@@ -507,33 +472,28 @@ public class Nado extends NadoApi {
     }
 
     /**
-     * @method
-     * @name nado#cancelOrders
      * @description cancel multiple orders
      * @see https://docs.nado.xyz/developer-resources/api/gateway/executes/cancel-orders
      * @param {string[]} ids order ids
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
      * @param {string} [params.requiredUnfilledAmount] cancel only if the order's absolute remaining unfilled amount matches this amount, exchange-specific raw x18 alias params.required_unfilled_amount
      * @param {int} [params.id] client-provided request id, returned by the exchange in the response
      * @param {boolean} [params.trigger] set to true if you would like to fetch portfolio margin account trigger or conditional orders
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelOrders() requires a symbol argument"));
         }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", null);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stop", "trigger")));
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", null);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("stop", "trigger")));
         Map<String, Object> request = (this.cancelOrdersRequest(ids, symbol, paramsOmitted)).join();
         Map<String, Object> response = (this.executeOrderRequest(request, java.util.Objects.equals(trigger, true))).join();
         // trigger
@@ -568,7 +528,7 @@ public class Nado extends NadoApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> cancelledOrders = (List<Object>) (Object) (this.safeList(data, "cancelled_orders", new ArrayList<Object>()));
+        List<Object> cancelledOrders = this.safeList(data, "cancelled_orders", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (cancelledOrders).size()); i++) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -579,24 +539,19 @@ public class Nado extends NadoApi {
     }
 
     /**
-     * @method
-     * @ignore
-     * @name nado#cancelOrdersRequest
      * @description build and sign the cancel_orders execute payload
      * @param {string[]} ids order ids
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the request payload for the cancel_orders execute
      */
-    public CompletableFuture<Map<String, Object>> cancelOrdersRequest(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersRequestCore(ids, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> cancelOrdersRequest(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersRequestCore(ids, symbol, params));
     }
 
-    private Map<String, Object> cancelOrdersRequestCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> cancelOrdersRequestCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> market = this.market(symbol);
         Long productId = this.parseToInt(((market) == null ? null : (market).get("id")));
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "cancelOrders", "subaccount", "default");
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "cancelOrders", "subaccount", "default");
         String subaccount = _arr0.first();
         Map<String, Object> paramsSubaccount = _arr0.second();
         String sender = this.createSubaccount(this.walletAddress, subaccount);
@@ -641,21 +596,15 @@ public class Nado extends NadoApi {
     }
 
     /**
-     * @method
-     * @name nado#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://docs.nado.xyz/developer-resources/api/gateway/queries/order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrder() requires a symbol argument"));
         }
@@ -665,7 +614,7 @@ public class Nado extends NadoApi {
         request.put("type", "order");
         request.put("product_id", this.parseToInt(((market) == null ? null : (market).get("id"))));
         request.put("digest", id);
-        Map<String, Object> response = (this.gatewayPublicGetQuery(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.gatewayPublicGetQuery(this.extend(request, params))).join();
         //
         //     {
         //         "status": "success",
@@ -686,36 +635,30 @@ public class Nado extends NadoApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseOrder(data, market);
+        return new Order(this.parseOrder(data, market));
     }
 
     /**
-     * @method
-     * @name nado#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://docs.nado.xyz/developer-resources/api/archive-indexer/orders
      * @see https://docs.nado.xyz/developer-resources/api/trigger/queries/list-trigger-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve, max 500
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] set to true if you would like to fetch portfolio margin account trigger or conditional orders
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         List<Object> productIds = new ArrayList<Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (productIds).add(this.parseToInt(((market) == null ? null : (market).get("id"))));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "fetchOrders", "subaccount", "default");
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "fetchOrders", "subaccount", "default");
         String subaccount = _arr0.first();
         Map<String, Object> paramsSubaccount = _arr0.second();
         String sender = this.createSubaccount(this.walletAddress, subaccount);
@@ -773,35 +716,29 @@ public class Nado extends NadoApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> orders = (List<Object>) (Object) (this.safeList(data, "orders", new ArrayList<Object>()));
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        List<Object> orders = this.safeList(data, "orders", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name nado#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://docs.nado.xyz/developer-resources/api/gateway/queries/orders
      * @see https://docs.nado.xyz/developer-resources/api/trigger/queries/list-trigger-orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
      * @param {boolean} [params.trigger] whether the order is a trigger order
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.walletAddress) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOpenOrders() requires walletAddress"));
         }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "fetchOpenOrders", "subaccount", "default");
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "fetchOpenOrders", "subaccount", "default");
         String subaccount = _arr0.first();
         Map<String, Object> paramsSubaccount = _arr0.second();
         String sender = this.createSubaccount(this.walletAddress, subaccount);
@@ -809,7 +746,7 @@ public class Nado extends NadoApi {
         if (java.util.Objects.equals(trigger, true)) {
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("status_types", new ArrayList<String>(Arrays.asList("waiting_price", "waiting_dependency")));
-            return (this.fetchOrders(symbol, since, limit, this.extend(paramsSubaccount, _m1))).join();
+            return BaseExchange.toArray((this.fetchOrders(symbol, since, limit, this.extend(paramsSubaccount, _m1))).join(), Order.class, Order::new);
         }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOpenOrders() requires a symbol argument"));
@@ -848,42 +785,36 @@ public class Nado extends NadoApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> orders = (List<Object>) (Object) (this.safeList(data, "orders", new ArrayList<Object>()));
+        List<Object> orders = this.safeList(data, "orders", new ArrayList<Object>());
         Map<String, Object> _m2 = new HashMap<String, Object>();
         _m2.put("status", "open");
-        return this.parseOrders(orders, market, since, limit, _m2);
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, _m2), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name nado#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://docs.nado.xyz/developer-resources/api/archive-indexer/orders
      * @see https://docs.nado.xyz/developer-resources/api/trigger/queries/list-trigger-orders
-     * @param {string} [symbol] unified market symbol of the market orders were made in
      * @param {int} [since] timestamp in ms of the earliest order
-     * @param {int} [limit] the maximum number of orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
      * @param {int} [params.until] timestamp in ms of the latest order to fetch
      * @param {boolean} [params.trigger] whether the order is a trigger order
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.walletAddress) == null)) {
             throw new ArgumentsRequired((this.id + " fetchClosedOrders() requires walletAddress"));
         }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "fetchClosedOrders", "subaccount", "default");
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "fetchClosedOrders", "subaccount", "default");
         String subaccount = _arr0.first();
         Map<String, Object> paramsSubaccount = _arr0.second();
         String sender = this.createSubaccount(this.walletAddress, subaccount);
@@ -891,7 +822,7 @@ public class Nado extends NadoApi {
         if (java.util.Objects.equals(trigger, true)) {
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("status_types", new ArrayList<String>(Arrays.asList("triggered", "triggering", "twap_executing", "twap_completed")));
-            return (this.fetchOrders(symbol, since, limit, this.extend(paramsSubaccount, _m1))).join();
+            return BaseExchange.toArray((this.fetchOrders(symbol, since, limit, this.extend(paramsSubaccount, _m1))).join(), Order.class, Order::new);
         }
         Map<String, Object> ordersRequest = new HashMap<String, Object>();
         ordersRequest.put("subaccounts", new ArrayList<String>(Arrays.asList(sender)));
@@ -927,7 +858,7 @@ public class Nado extends NadoApi {
         //     }
         //
         List<Object> closedOrders = new ArrayList<Object>();
-        List<Object> orders = (List<Object>) (Object) (this.safeList(response, "orders", new ArrayList<Object>()));
+        List<Object> orders = this.safeList(response, "orders", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
             Map<String, Object> order = (Map<String, Object>) (((orders) == null || (i) < 0 || (i) >= (orders).size() ? null : (orders).get(i)));
             if (Boolean.TRUE.equals(this.isArchiveOrderClosed(order))) {
@@ -936,83 +867,67 @@ public class Nado extends NadoApi {
                 (closedOrders).add(this.extend(_m3, order));
             }
         }
-        return this.parseOrders(closedOrders, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(closedOrders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name nado#fetchCanceledOrders
      * @description fetches information on multiple canceled trigger orders made by the user, the exchange keeps canceled-order history for trigger orders only
      * @see https://docs.nado.xyz/developer-resources/api/trigger/queries/list-trigger-orders
      * @param {string} symbol unified market symbol of the market the orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve, max 500
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("trigger", true);
         _m0.put("status_types", new ArrayList<String>(Arrays.asList("cancelled", "internal_error")));
-        return (this.fetchOrders(symbol, since, limit, this.extend(parameters, _m0))).join();
+        return (this.fetchOrders(symbol, since, limit, this.extend(params, _m0))).join();
     }
 
     /**
-     * @method
-     * @name nado#fetchCanceledAndClosedOrders
      * @description fetches information on multiple canceled and closed trigger orders made by the user, the exchange keeps canceled-order history for trigger orders only
      * @see https://docs.nado.xyz/developer-resources/api/trigger/queries/list-trigger-orders
      * @param {string} symbol unified market symbol of the market the orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve, max 500
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("trigger", true);
         _m0.put("status_types", new ArrayList<String>(Arrays.asList("cancelled", "internal_error", "triggered", "triggering", "twap_executing", "twap_completed")));
-        return (this.fetchOrders(symbol, since, limit, this.extend(parameters, _m0))).join();
+        return (this.fetchOrders(symbol, since, limit, this.extend(params, _m0))).join();
     }
 
     /**
-     * @method
-     * @name nado#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://docs.nado.xyz/developer-resources/api/archive-indexer/matches
-     * @param {string} [symbol] unified market symbol
      * @param {int} [since] timestamp in ms of the earliest trade
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
      * @param {int} [params.until] timestamp in ms of the latest trade to fetch
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.walletAddress) == null)) {
             throw new ArgumentsRequired((this.id + " fetchMyTrades() requires walletAddress"));
         }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "fetchMyTrades", "subaccount", "default");
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "fetchMyTrades", "subaccount", "default");
         String subaccount = _arr0.first();
         Map<String, Object> paramsSubaccount = _arr0.second();
         Map<String, Object> matchesRequest = new HashMap<String, Object>();
@@ -1057,8 +972,8 @@ public class Nado extends NadoApi {
         //         ]
         //     }
         //
-        List<Object> matches = (List<Object>) (Object) (this.safeList(response, "matches", new ArrayList<Object>()));
-        List<Object> txs = (List<Object>) (Object) (this.safeList(response, "txs", new ArrayList<Object>()));
+        List<Object> matches = this.safeList(response, "matches", new ArrayList<Object>());
+        List<Object> txs = this.safeList(response, "txs", new ArrayList<Object>());
         Map<String, Object> txsBySubmission = this.indexBy(txs, "submission_idx");
         List<Object> trades = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (matches).size()); i++) {
@@ -1067,29 +982,25 @@ public class Nado extends NadoApi {
             Map<String, Object> tx = this.safeDict(txsBySubmission, submissionIdx, new HashMap<String, Object>());
             (trades).add(this.extend(tx, match));
         }
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name nado#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://docs.nado.xyz/developer-resources/api/gateway/queries/subaccount-info
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.walletAddress) == null)) {
             throw new ArgumentsRequired((this.id + " fetchBalance() requires walletAddress"));
         }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "fetchBalance", "subaccount", "default");
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "fetchBalance", "subaccount", "default");
         String subaccount = _arr0.first();
         Map<String, Object> paramsSubaccount = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1116,68 +1027,54 @@ public class Nado extends NadoApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseBalance(data);
+        return new Balances(this.parseBalance(data));
     }
 
     /**
-     * @method
-     * @name nado#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://docs.nado.xyz/developer-resources/api/archive-indexer/events
-     * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
      * @param {int} [params.until] timestamp in ms of the latest deposit to fetch
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/#/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.queryTransactionsByEventType("deposit_collateral", "deposit", "fetchDeposits", code, since, limit, parameters)).join();
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.queryTransactionsByEventType("deposit_collateral", "deposit", "fetchDeposits", code, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name nado#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://docs.nado.xyz/developer-resources/api/archive-indexer/events
-     * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
      * @param {int} [params.until] timestamp in ms of the latest withdrawal to fetch
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/#/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.queryTransactionsByEventType("withdraw_collateral", "withdrawal", "fetchWithdrawals", code, since, limit, parameters)).join();
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.queryTransactionsByEventType("withdraw_collateral", "withdrawal", "fetchWithdrawals", code, since, limit, params)).join();
     }
 
-    public CompletableFuture<List<Transaction>> queryTransactionsByEventType(String eventType, String transactionType, String methodName, String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.queryTransactionsByEventTypeCore(eventType, transactionType, methodName, code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> queryTransactionsByEventType(String eventType, String transactionType, String methodName, String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.queryTransactionsByEventTypeCore(eventType, transactionType, methodName, code, since, limit, params));
     }
 
-    private Object queryTransactionsByEventTypeCore(String eventType, String transactionType, String methodName, String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> queryTransactionsByEventTypeCore(String eventType, String transactionType, String methodName, String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.walletAddress) == null)) {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires walletAddress"));
         }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, methodName, "subaccount", "default");
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, methodName, "subaccount", "default");
         String subaccount = _arr0.first();
         Map<String, Object> paramsSubaccount = _arr0.second();
         Map<String, Object> limitRequest = new HashMap<String, Object>();
@@ -1230,8 +1127,8 @@ public class Nado extends NadoApi {
         //         ]
         //     }
         //
-        List<Object> events = (List<Object>) (Object) (this.safeList(response, "events", new ArrayList<Object>()));
-        List<Object> txs = (List<Object>) (Object) (this.safeList(response, "txs", new ArrayList<Object>()));
+        List<Object> events = this.safeList(response, "events", new ArrayList<Object>());
+        List<Object> txs = this.safeList(response, "txs", new ArrayList<Object>());
         List<Object> transactions = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (events).size()); i++) {
             Map<String, Object> event = (Map<String, Object>) (((events) == null || (i) < 0 || (i) >= (events).size() ? null : (events).get(i)));
@@ -1249,31 +1146,26 @@ public class Nado extends NadoApi {
             (transaction).put("transaction_type", transactionType);
             (transactions).add(this.parseTransaction(transaction, currency));
         }
-        return this.filterByCurrencySinceLimit(transactions, code, since, limit, false);
+        return BaseExchange.toArray(this.filterByCurrencySinceLimit(transactions, code, since, limit, false), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name nado#fetchPositions
      * @description fetch all open positions
      * @see https://docs.nado.xyz/developer-resources/api/gateway/queries/subaccount-info
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
-     * @returns {Position[]} a list of [position structures]{@link https://docs.ccxt.com/#/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.walletAddress) == null)) {
             throw new ArgumentsRequired((this.id + " fetchPositions() requires walletAddress"));
         }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "fetchPositions", "subaccount", "default");
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "fetchPositions", "subaccount", "default");
         String subaccount = _arr0.first();
         Map<String, Object> paramsSubaccount = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1308,8 +1200,8 @@ public class Nado extends NadoApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> positions = (List<Object>) (Object) (this.safeList(data, "perp_balances", new ArrayList<Object>()));
-        List<Object> products = (List<Object>) (Object) (this.safeList(data, "perp_products", new ArrayList<Object>()));
+        List<Object> positions = this.safeList(data, "perp_balances", new ArrayList<Object>());
+        List<Object> products = this.safeList(data, "perp_products", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (positions).size()); i++) {
             Map<String, Object> position = (Map<String, Object>) (((positions) == null || (i) < 0 || (i) >= (positions).size() ? null : (positions).get(i)));
@@ -1329,28 +1221,25 @@ public class Nado extends NadoApi {
             }
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("product", product);
-            (result).add(this.parsePosition(this.extend(_m1, position), (Map<String, Object>) null));
+            (result).add(this.parsePosition(this.extend(_m1, position), null));
         }
-        return this.filterByArrayPositions(result, "symbol", symbolsNormalized);
+        return BaseExchange.toArray(this.filterByArrayPositions(result, "symbol", symbolsNormalized), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name nado#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
      * @see https://docs.nado.xyz/developer-resources/api/gateway/edge#control-messages
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Long fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "time");
-        Map<String, Object> response = (this.gatewayPublicGetEdgeQuery(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.gatewayPublicGetEdgeQuery(this.extend(request, params))).join();
         //
         //     {
         //         "status": "success",
@@ -1363,22 +1252,18 @@ public class Nado extends NadoApi {
     }
 
     /**
-     * @method
-     * @name nado#fetchStatus
      * @description the latest known information on the availability of the exchange API
      * @see https://docs.nado.xyz/developer-resources/api/gateway/queries/status
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "status");
-        Map<String, Object> response = (this.gatewayPublicGetQuery(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.gatewayPublicGetQuery(this.extend(request, params))).join();
         //
         //     {
         //         "status": "success",
@@ -1394,32 +1279,28 @@ public class Nado extends NadoApi {
         _m0.put("eta", null);
         _m0.put("url", null);
         _m0.put("info", response);
-        return _m0;
+        return new Status(_m0);
     }
 
     /**
-     * @method
-     * @name nado#fetchMarkets
      * @description retrieves data on all markets for nado
      * @see https://docs.nado.xyz/developer-resources/api/gateway/queries/symbols
      * @see https://docs.nado.xyz/developer-resources/api/v2/pairs
      * @see https://docs.nado.xyz/developer-resources/api/v2/assets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        CompletableFuture<?> symbolsRequest = (CompletableFuture<?>) (Object) (this.gatewayPublicGetSymbols(parameters));
-        CompletableFuture<?> pairsRequest = (CompletableFuture<?>) (Object) (this.gatewayV2PublicGetPairs(parameters));
-        CompletableFuture<?> assetsRequest = (CompletableFuture<?>) (Object) (this.gatewayV2PublicGetAssets(parameters));
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        CompletableFuture<?> symbolsRequest = (CompletableFuture<?>) (Object) (this.gatewayPublicGetSymbols(params));
+        CompletableFuture<?> pairsRequest = (CompletableFuture<?>) (Object) (this.gatewayV2PublicGetPairs(params));
+        CompletableFuture<?> assetsRequest = (CompletableFuture<?>) (Object) (this.gatewayV2PublicGetAssets(params));
         List<Object> responses = (CompletableFuture.allOf(symbolsRequest, pairsRequest, assetsRequest).thenApply(_v0 -> (List<Object>) new ArrayList<Object>(Arrays.asList((symbolsRequest).join(), (pairsRequest).join(), (assetsRequest).join())))).join();
-        List<Object> symbols = (List<Object>) (Object) (this.safeList(responses, 0L, new ArrayList<Object>()));
-        List<Object> pairs = (List<Object>) (Object) (this.safeList(responses, 1L, new ArrayList<Object>()));
-        List<Object> assets = (List<Object>) (Object) (this.safeList(responses, 2L, new ArrayList<Object>()));
+        List<Object> symbols = this.safeList(responses, 0L, new ArrayList<Object>());
+        List<Object> pairs = this.safeList(responses, 1L, new ArrayList<Object>());
+        List<Object> assets = this.safeList(responses, 2L, new ArrayList<Object>());
         // product_id is a JSON number: JS object keys are always strings but a Python
         // dict keeps int keys, so indexBy would never match the safeString lookups below
         Map<String, Object> pairsById = new HashMap<String, Object>();
@@ -1446,7 +1327,7 @@ public class Nado extends NadoApi {
             if (((assetCode) == null)) {
                 continue;
             }
-            Map<String, Object> previous = this.safeDict(assetsByCode, assetCode, (Map<String, Object>) null);
+            Map<String, Object> previous = this.safeDict(assetsByCode, assetCode, null);
             if (((previous) == null)) {
                 (assetsByCode).put(assetCode, rawAsset2);
             } else {
@@ -1483,7 +1364,7 @@ public class Nado extends NadoApi {
                 continue;
             }
             Map<String, Object> baseAsset = this.safeDict(assetsByCode, base, asset);
-            Map<String, Object> quoteAsset = this.safeDict(assetsByCode, quote, (Map<String, Object>) null);
+            Map<String, Object> quoteAsset = this.safeDict(assetsByCode, quote, null);
             String baseId = this.safeString(baseAsset, "product_id", rawBaseId);
             String quoteId = this.safeString(quoteAsset, "product_id", rawQuoteId);
             String settleId = ((Boolean.TRUE.equals(contract)) ? (quoteId) : (null));
@@ -1564,22 +1445,19 @@ public class Nado extends NadoApi {
     }
 
     /**
-     * @method
-     * @name nado#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://docs.nado.xyz/developer-resources/api/v2/assets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> response = (this.gatewayV2PublicGetAssets(parameters)).join();
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> response = (this.gatewayV2PublicGetAssets(params)).join();
         Map<String, Object> result = new HashMap<String, Object>();
-        List<Object> assets = (List<Object>) (Object) (this.toArray(response));
+        List<Object> assets = this.toArray(response);
         for (int i = 0; i < (int) ((long) (assets).size()); i++) {
             Map<String, Object> currency = this.safeDict(assets, i, new HashMap<String, Object>());
             Map<String, Object> parsed = this.parseCurrency(currency);
@@ -1587,7 +1465,7 @@ public class Nado extends NadoApi {
             if (((code) == null)) {
                 continue;
             }
-            Map<String, Object> previous = this.safeDict(result, code, (Map<String, Object>) null);
+            Map<String, Object> previous = this.safeDict(result, code, null);
             Boolean canDeposit = this.safeBool(currency, "can_deposit", false);
             Boolean canWithdraw = this.safeBool(currency, "can_withdraw", false);
             if (((previous) == null)) {
@@ -1604,23 +1482,19 @@ public class Nado extends NadoApi {
     }
 
     /**
-     * @method
-     * @name nado#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://docs.nado.xyz/developer-resources/api/v2/tickers
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.archiveV2PublicGetTickers(parameters)).join();
+        Map<String, Object> response = (this.archiveV2PublicGetTickers(params)).join();
         //
         //     {
         //         "BTC-PERP_USDT0": {
@@ -1635,59 +1509,49 @@ public class Nado extends NadoApi {
         //         }
         //     }
         //
-        List<Object> tickers = (List<Object>) (Object) (this.toArray(response));
-        return this.parseTickers(tickers, symbolsNormalized, new HashMap<String, Object>());
+        List<Object> tickers = this.toArray(response);
+        return new Tickers(this.parseTickers(tickers, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name nado#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://docs.nado.xyz/developer-resources/api/v2/tickers
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
-        Map<String, Object> tickers = (this.fetchTickers(new ArrayList<String>(Arrays.asList(symbolValue)), parameters)).join();
-        Map<String, Object> ticker = this.safeDict(tickers, symbolValue, (Map<String, Object>) null);
+        Map<String, Object> tickers = (this.fetchTickers(new ArrayList<String>(Arrays.asList(symbolValue)), params)).join();
+        Map<String, Object> ticker = this.safeDict(tickers, symbolValue, null);
         if (((ticker) == null)) {
             throw new BadSymbol(((this.id + " fetchTicker() ticker not found for ") + symbolValue));
         }
-        return ticker;
+        return new Ticker(ticker);
     }
 
     /**
-     * @method
-     * @name nado#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://docs.nado.xyz/developer-resources/api/v2/contracts
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.edge] whether to retrieve volume and open interest metrics for all chains, defaults to true
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
             throw new BadSymbol((this.id + " fetchFundingRate() supports swap contracts only"));
         }
         String tickerId = this.safeString(((market) == null ? null : (market).get("info")), "ticker_id");
-        Map<String, Object> response = (this.archiveV2PublicGetContracts(parameters)).join();
+        Map<String, Object> response = (this.archiveV2PublicGetContracts(params)).join();
         //
         //     {
         //         "BTC-PERP_USDT0": {
@@ -1712,27 +1576,22 @@ public class Nado extends NadoApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, tickerId, new HashMap<String, Object>());
-        return this.parseFundingRate(data, market);
+        return new FundingRate(this.parseFundingRate(data, market));
     }
 
     /**
-     * @method
-     * @name nado#fetchFundingHistory
      * @description fetch the history of funding payments paid and received on this account
      * @see https://docs.nado.xyz/developer-resources/api/archive-indexer/interest-and-funding-payments
-     * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch funding history for
      * @param {int} [limit] the maximum number of funding history structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
-     * @returns {object[]} a list of [funding history structures]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingHistory> fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchFundingHistory() requires a symbol argument"));
         }
@@ -1744,7 +1603,7 @@ public class Nado extends NadoApi {
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
             throw new BadSymbol((this.id + " fetchFundingHistory() supports swap contracts only"));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "fetchFundingHistory", "subaccount", "default");
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "fetchFundingHistory", "subaccount", "default");
         String subaccount = _arr0.first();
         Map<String, Object> paramsSubaccount = _arr0.second();
         Map<String, Object> fundingRequest = new HashMap<String, Object>();
@@ -1774,34 +1633,30 @@ public class Nado extends NadoApi {
         //         "next_idx": "1314805"
         //     }
         //
-        List<Object> fundingPayments = (List<Object>) (Object) (this.safeList(response, "funding_payments", new ArrayList<Object>()));
+        List<Object> fundingPayments = this.safeList(response, "funding_payments", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (fundingPayments).size()); i++) {
             (result).add(this.parseFundingHistory((Map<String, Object>) (((fundingPayments) == null || (i) < 0 || (i) >= (fundingPayments).size() ? null : (fundingPayments).get(i))), market));
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(result, "timestamp"));
-        return this.filterBySymbolSinceLimit(sorted, symbol, since, limit, false);
+        List<Object> sorted = this.sortBy(result, "timestamp");
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(sorted, symbol, since, limit, false), FundingHistory.class, FundingHistory::new);
     }
 
     /**
-     * @method
-     * @name nado#fetchFundingRates
      * @description fetch the funding rate for multiple markets
      * @see https://docs.nado.xyz/developer-resources/api/v2/contracts
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.edge] whether to retrieve volume and open interest metrics for all chains, defaults to true
      * @returns {object} a dictionary of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         List<String> symbolsNormalized = this.marketSymbols(symbols, "swap", true, false, false);
-        Map<String, Object> response = (this.archiveV2PublicGetContracts(parameters)).join();
+        Map<String, Object> response = (this.archiveV2PublicGetContracts(params)).join();
         //
         //     {
         //         "BTC-PERP_USDT0": {
@@ -1831,32 +1686,29 @@ public class Nado extends NadoApi {
             String ticker = ((tickers) == null || (i) < 0 || (i) >= (tickers).size() ? null : (tickers).get(i));
             (rates).add(this.safeDict(response, ticker, new HashMap<String, Object>()));
         }
-        return this.parseFundingRates(rates, symbolsNormalized);
+        return new FundingRates(this.parseFundingRates(rates, symbolsNormalized));
     }
 
     /**
-     * @method
-     * @name nado#fetchOpenInterest
      * @description retrieves the open interest of a contract trading pair
      * @see https://docs.nado.xyz/developer-resources/api/v2/contracts
      * @param {string} symbol unified CCXT market symbol
      * @param {object} [params] exchange specific parameters
      * @param {boolean} [params.edge] whether to retrieve volume and open interest metrics for all chains, defaults to true
-     * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, parameters)).thenApply(OpenInterest::new);
+    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, params));
     }
 
-    private Object fetchOpenInterestCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterest fetchOpenInterestCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
             throw new BadSymbol((this.id + " fetchOpenInterest() supports swap contracts only"));
         }
         String tickerId = this.safeString(((market) == null ? null : (market).get("info")), "ticker_id");
-        Map<String, Object> response = (this.archiveV2PublicGetContracts(parameters)).join();
+        Map<String, Object> response = (this.archiveV2PublicGetContracts(params)).join();
         //
         //     {
         //         "BTC-PERP_USDT0": {
@@ -1881,28 +1733,25 @@ public class Nado extends NadoApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, tickerId, new HashMap<String, Object>());
-        return this.parseOpenInterest(data, market);
+        return new OpenInterest(this.parseOpenInterest(data, market));
     }
 
     /**
-     * @method
-     * @name nado#fetchOpenInterests
      * @description retrieves the open interests of some currencies
      * @see https://docs.nado.xyz/developer-resources/api/v2/contracts
      * @param {string[]} [symbols] unified CCXT market symbols
      * @param {object} [params] exchange specific parameters
      * @param {boolean} [params.edge] whether to retrieve volume and open interest metrics for all chains, defaults to true
-     * @returns {object} a dictionary of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterests> fetchOpenInterests(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestsCore(symbols, parameters)).thenApply(OpenInterests::new);
+    public CompletableFuture<OpenInterests> fetchOpenInterests(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestsCore(symbols, params));
     }
 
-    private Object fetchOpenInterestsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterests fetchOpenInterestsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         List<String> symbolsNormalized = this.marketSymbols(symbols, "swap", true, false, false);
-        Map<String, Object> response = (this.archiveV2PublicGetContracts(parameters)).join();
+        Map<String, Object> response = (this.archiveV2PublicGetContracts(params)).join();
         //
         //     {
         //         "BTC-PERP_USDT0": {
@@ -1932,25 +1781,19 @@ public class Nado extends NadoApi {
             String ticker = ((tickers) == null || (i) < 0 || (i) >= (tickers).size() ? null : (tickers).get(i));
             (interests).add(this.safeDict(response, ticker, new HashMap<String, Object>()));
         }
-        return this.parseOpenInterests(interests, symbolsNormalized);
+        return new OpenInterests(this.parseOpenInterests(interests, symbolsNormalized));
     }
 
     /**
-     * @method
-     * @name nado#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.nado.xyz/developer-resources/api/v2/orderbook
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         String tickerId = this.safeString(((market) == null ? null : (market).get("info")), "ticker_id");
@@ -1958,7 +1801,7 @@ public class Nado extends NadoApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("ticker_id", tickerId);
         request.put("depth", depth);
-        Map<String, Object> response = (this.gatewayV2PublicGetOrderbook(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.gatewayV2PublicGetOrderbook(this.extend(request, params))).join();
         //
         //     {
         //         "product_id": 1,
@@ -1975,27 +1818,20 @@ public class Nado extends NadoApi {
         //     }
         //
         Long timestamp = this.safeInteger(response, "timestamp");
-        return this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), timestamp, null, null, null, null, null);
+        return new OrderBook(this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), timestamp, null, null, null, null, null));
     }
 
     /**
-     * @method
-     * @name nado#fetchTrades
      * @description get the list of the most recent trades for a particular symbol
      * @see https://docs.nado.xyz/developer-resources/api/v2/trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.max_trade_id] max trade id to include in the result for pagination
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         String tickerId = this.safeString(((market) == null ? null : (market).get("info")), "ticker_id");
@@ -2004,7 +1840,7 @@ public class Nado extends NadoApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 500L));
         }
-        List<Object> response = (this.archiveV2PublicGetTrades(this.extend(request, parameters))).join();
+        List<Object> response = (this.archiveV2PublicGetTrades(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -2019,33 +1855,27 @@ public class Nado extends NadoApi {
         //         }
         //     ]
         //
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name nado#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://docs.nado.xyz/developer-resources/api/archive-indexer/candlesticks
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch, max 500
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
-        Long until = this.safeInteger(parameters, "until");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "until");
+        Long until = this.safeInteger(params, "until");
+        Map<String, Object> paramsOmitted = this.omit(params, "until");
         Map<String, Object> candlesticks = new HashMap<String, Object>();
         candlesticks.put("product_id", this.parseToInt(((market) == null ? null : (market).get("id"))));
         candlesticks.put("granularity", this.safeInteger(this.timeframes, timeframe, this.parseTimeframe(timeframe)));
@@ -2075,8 +1905,8 @@ public class Nado extends NadoApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "candlesticks", new ArrayList<Object>()));
-        return this.parseOHLCVs(data, market, timeframe, since, limit, false);
+        List<Object> data = this.safeList(response, "candlesticks", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(data, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -2129,7 +1959,7 @@ public class Nado extends NadoApi {
         String marketId = this.safeString(trade, "product_id");
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         Long timestamp = this.safeTimestamp(trade, "timestamp");
-        Map<String, Object> rawOrder = this.safeDict(trade, "order", (Map<String, Object>) null);
+        Map<String, Object> rawOrder = this.safeDict(trade, "order", null);
         Boolean isArchiveMatch = ((rawOrder) != null);
         Map<String, Object> order = (((((rawOrder) == null))) ? (new HashMap<String, Object>()) : (rawOrder));
         String amountString = this.safeString(trade, "base_filled");
@@ -2167,7 +1997,7 @@ public class Nado extends NadoApi {
         } else {
             feeCost = this.parseNumber(feeString);
         }
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCost) != null)) {
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("cost", feeCost);
@@ -2394,15 +2224,15 @@ public class Nado extends NadoApi {
         //
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
-        List<Object> balances = (List<Object>) (Object) (this.safeList(response, "spot_balances", new ArrayList<Object>()));
+        List<Object> balances = this.safeList(response, "spot_balances", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (balances).size()); i++) {
-            Map<String, Object> rawBalance = this.safeDict(balances, i, (Map<String, Object>) null);
+            Map<String, Object> rawBalance = this.safeDict(balances, i, null);
             String currencyId = this.safeString(rawBalance, "product_id");
             String code = this.safeCurrencyCode(currencyId, null);
             if (java.util.Objects.equals(code, "0")) {
                 code = "USDT0";
             } else if (java.util.Objects.equals(code, currencyId)) {
-                Map<String, Object> market = this.safeMarket(currencyId, (Map<String, Object>) null, null, "spot");
+                Map<String, Object> market = this.safeMarket(currencyId, null, null, "spot");
                 if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
                     code = this.safeString(market, "base", code);
                 }
@@ -2644,11 +2474,11 @@ public class Nado extends NadoApi {
         Double remaining = null;
         Double cost = null;
         String average = null;
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         Long lastTradeTimestamp = null;
         Long lastUpdateTimestamp = null;
         String status = null;
-        Map<String, Object> marketResolved = (Map<String, Object>) null;
+        Map<String, Object> marketResolved = null;
         String cancelOrderDigest = this.safeString(order, "digest");
         String archiveFilled = this.safeString(order, "base_filled");
         if (((archiveFilled) != null)) {
@@ -2723,9 +2553,9 @@ public class Nado extends NadoApi {
                 side = ((Precise.stringLt(amountString3, "0")) ? ("sell") : ("buy"));
                 amount = ((this.parseX18(Precise.stringAbs(amountString3))) instanceof Number _n9 ? Double.valueOf(_n9.doubleValue()) : null);
             }
-            Map<String, Object> triggerStatus = this.safeDict(order, "status", (Map<String, Object>) null);
+            Map<String, Object> triggerStatus = this.safeDict(order, "status", null);
             if (((triggerStatus) != null)) {
-                Map<String, Object> triggered = this.safeDict(triggerStatus, "triggered", (Map<String, Object>) null);
+                Map<String, Object> triggered = this.safeDict(triggerStatus, "triggered", null);
                 if (((triggered) != null)) {
                     status = "closed";
                 } else {
@@ -2800,14 +2630,14 @@ public class Nado extends NadoApi {
         return Precise.stringAdd(highBits, this.numberToString(entropy));
     }
 
-    public String createOrderAppendix(Boolean isTriggerOrder, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public String createOrderAppendix(Boolean isTriggerOrder, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // | value   | builder | builder fee rate | reserved | trigger | reduce only | order type | isolated | version |
         // | 64 bits | 16 bits | 10 bits          | 24 bits  | 2 bits  | 1 bit       | 2 bits     | 1 bit    | 8 bits  |
         // | 127..64 | 63..48  | 47..38           | 37..14   | 13..12  | 11          | 10..9      | 8        | 7..0    |
-        Boolean reduceOnly = this.safeBool(parameters, "reduceOnly", false);
-        Boolean postOnly = this.isPostOnly(false, false, parameters);
-        String timeInForce = this.safeStringUpper(parameters, "timeInForce");
+        Boolean reduceOnly = this.safeBool(params, "reduceOnly", false);
+        Boolean postOnly = this.isPostOnly(false, false, params);
+        String timeInForce = this.safeStringUpper(params, "timeInForce");
         Long orderType = 0L;
         if (java.util.Objects.equals(timeInForce, "IOC")) {
             orderType = 1L;
@@ -2855,17 +2685,17 @@ public class Nado extends NadoApi {
         return (("0x" + address) + this.padHex(encoded, 24L, false));
     }
 
-    public CompletableFuture<Map<String, Object>> queryContracts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.queryContractsCore(parameters));
+    public CompletableFuture<Map<String, Object>> queryContracts(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.queryContractsCore(params));
     }
 
-    private Map<String, Object> queryContractsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> gatewayContracts = this.safeDict(this.options, "gatewayContracts", (Map<String, Object>) null);
+    private Map<String, Object> queryContractsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> gatewayContracts = this.safeDict(this.options, "gatewayContracts", null);
         if (((gatewayContracts) == null)) {
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("type", "contracts");
-            Map<String, Object> response = (this.gatewayPublicGetQuery(this.extend(request, parameters))).join();
+            Map<String, Object> response = (this.gatewayPublicGetQuery(this.extend(request, params))).join();
             (this.options).put("gatewayContracts", this.safeDict(response, "data", new HashMap<String, Object>()));
         }
         return this.safeDict(this.options, "gatewayContracts", new HashMap<String, Object>());
@@ -3019,13 +2849,13 @@ public class Nado extends NadoApi {
         return marketId;
     }
 
-    public Object calculateRateLimiterCost(List<String> api, String method, String path, Object parameters, Map<String, Object> config) {
+    public Object calculateRateLimiterCost(List<String> api, String method, String path, Object params, Map<String, Object> config) {
         if (config == null) { config = new HashMap<String, Object>(); }
         // the gateway weighs a query by its 'type' param, the archive by the query key of the
         // body, and every archive weight grows with the number of rows requested
         if (((config) != null && (config).containsKey("byType"))) {
             Map<String, Object> byType = (Map<String, Object>) (((config) == null ? null : (config).get("byType")));
-            String queryType = this.safeString(parameters, "type");
+            String queryType = this.safeString(params, "type");
             if (((queryType) != null)) {
                 Long typeCost = this.safeInteger(byType, queryType);
                 if (((typeCost) != null)) {
@@ -3033,21 +2863,21 @@ public class Nado extends NadoApi {
                 }
             }
         }
-        Map<String, Object> byQuery = this.safeDict(config, "byQuery", (Map<String, Object>) null);
+        Map<String, Object> byQuery = this.safeDict(config, "byQuery", null);
         if (((byQuery) != null)) {
             List<String> queryNames = new ArrayList<String>((byQuery).keySet());
             for (int i = 0; i < (int) ((long) (queryNames).size()); i++) {
                 String queryName = ((queryNames) == null || (i) < 0 || (i) >= (queryNames).size() ? null : (queryNames).get(i));
-                if (((Object) (parameters) instanceof Map<?, ?> _map0 && _map0.containsKey(queryName))) {
-                    List<Object> weights = (List<Object>) (Object) (this.safeList(byQuery, queryName, new ArrayList<Object>()));
+                if (((Object) (params) instanceof Map<?, ?> _map0 && _map0.containsKey(queryName))) {
+                    List<Object> weights = this.safeList(byQuery, queryName, new ArrayList<Object>());
                     Long baseWeight = this.safeInteger(weights, 0L, 2L);
                     Long rowsPerWeight = this.safeInteger(weights, 1L);
                     if ((((((rowsPerWeight) == null))) || ((((rowsPerWeight) != null && ((rowsPerWeight).longValue() <= (0L))))))) {
                         return baseWeight;
                     }
-                    Map<String, Object> query = this.safeDict(parameters, queryName, new HashMap<String, Object>());
+                    Map<String, Object> query = this.safeDict(params, queryName, new HashMap<String, Object>());
                     Long rows = this.safeInteger(query, "limit", 100L);
-                    Map<String, Object> nestedLimit = this.safeDict(query, "limit", (Map<String, Object>) null);
+                    Map<String, Object> nestedLimit = this.safeDict(query, "limit", null);
                     if (((nestedLimit) != null)) {
                         rows = this.safeInteger(nestedLimit, "raw", 100L);
                     }
@@ -3055,7 +2885,7 @@ public class Nado extends NadoApi {
                 }
             }
         }
-        List<Object> byRows = (List<Object>) (Object) (this.safeList(config, "byRows", (List<Object>) null));
+        List<Object> byRows = this.safeList(config, "byRows", null);
         if (((byRows) != null)) {
             // distinct local names: the C# emitter rejects a name already used in a sibling block
             Long rowsBaseWeight = this.safeInteger(byRows, 0L, 2L);
@@ -3063,17 +2893,17 @@ public class Nado extends NadoApi {
             if (((rowsDivisor) != null && ((rowsDivisor).longValue() <= (0L)))) {
                 return rowsBaseWeight;
             }
-            Long rowCount = this.safeInteger(parameters, "limit", 100L);
+            Long rowCount = this.safeInteger(params, "limit", 100L);
             return this.sum(rowsBaseWeight, this.parseToInt((java.util.Objects.requireNonNullElse(rowCount, 0L).doubleValue() / java.util.Objects.requireNonNullElse(rowsDivisor, 0L).doubleValue())));
         }
         Double cost = this.safeFloat(config, "cost");
         return (((((cost) == null))) ? (Double.valueOf(1L)) : (cost));
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
-        if (api == null) { api = (List<String>) (Object) (new ArrayList<Object>()); }
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
+        if (api == null) { api = new ArrayList<String>(); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String requestBody = null;
         String endpoint = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String baseApiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), endpoint);
@@ -3082,10 +2912,10 @@ public class Nado extends NadoApi {
         }
         String pathSuffix = "";
         if (!java.util.Objects.equals(path, "")) {
-            pathSuffix = ("/" + this.implodeParams(path, parameters));
+            pathSuffix = ("/" + this.implodeParams(path, params));
         }
         String url = (baseApiUrl + pathSuffix);
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
         Map<String, Object> headersValue = new HashMap<String, Object>();
         if ((((java.util.Objects.equals(endpoint, "gateway"))) || ((java.util.Objects.equals(endpoint, "archive"))))) {
             (headersValue).put("Accept-Encoding", "gzip, br, deflate");

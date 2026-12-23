@@ -652,9 +652,7 @@ public partial class kraken : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple3 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple3.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple3.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 720);
@@ -1797,9 +1795,7 @@ public partial class kraken : Exchange
             request["timeinforce"] = timeInForce;
         }
         bool isMarket = ((type == "market"));
-        IList<object> _tuple4 = this.handlePostOnly(isMarket, false, paramsOmitted2);
-        bool? postOnly = ((bool?)_tuple4[0]);
-        IDictionary<string, object> paramsPostOnly = ((IDictionary<string, object>)_tuple4[1]);
+        (bool? postOnly, IDictionary<string, object> paramsPostOnly) = this.handlePostOnly(isMarket, false, paramsOmitted2);
         if ((postOnly == true))
         {
             string extendedPostFlags = "post";
@@ -1862,9 +1858,7 @@ public partial class kraken : Exchange
         }
         bool isMarket = ((type == "market"));
         bool? postOnly = null;
-        IList<object> _tuple5 = this.handlePostOnly(isMarket, false, paramsOmitted);
-        postOnly = ((bool?)_tuple5[0]);
-        paramsOmitted = ((IDictionary<string, object>)_tuple5[1]);
+        (postOnly, paramsOmitted) = this.handlePostOnly(isMarket, false, paramsOmitted);
         if ((postOnly == true))
         {
             request["post_only"] = "true";
@@ -2482,9 +2476,7 @@ public partial class kraken : Exchange
             request["cl_ord_id"] = clientOrderId;
             paramsOmitted = this.omit(paramsOmitted, "clientOrderId");
         }
-        IList<object> _tuple6 = this.handleUntilOption("end", request, paramsOmitted);
-        request = ((IDictionary<string, object>)_tuple6[0]);
-        paramsOmitted = ((IDictionary<string, object>)_tuple6[1]);
+        (request, paramsOmitted) = this.handleUntilOption("end", request, paramsOmitted);
         Dictionary<string, object> response = await this.privatePostClosedOrders(this.extend(request, paramsOmitted));
         //
         //     {
@@ -2761,9 +2753,7 @@ public partial class kraken : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple7 = this.handleOptionBoolAndParams(parameters, "fetchWithdrawals", "paginate", false);
-        bool? paginate = _tuple7.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple7.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchWithdrawals", "paginate", false);
         if ((paginate == true))
         {
             paramsPaginate["cursor"] = true;
@@ -3020,9 +3010,9 @@ public partial class kraken : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> tagAndParams = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)tagAndParams[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)tagAndParams[1]);
+        (string?, IDictionary<string, object>) tagAndParams = this.handleParamString(parameters, "tag");
+        string tagWithdrawTag = tagAndParams.Item1;
+        IDictionary<string, object> paramsWithdrawTag = tagAndParams.Item2;
         if ((paramsWithdrawTag != null && paramsWithdrawTag.ContainsKey("key")))
         {
             await this.loadMarkets();

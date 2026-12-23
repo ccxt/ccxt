@@ -3388,7 +3388,7 @@ class interactivebrokers extends Exchange {
             $result = mb_substr($result, 1);
         }
         if (str_ends_with($result, '%')) {
-            $result = mb_substr($result, 0, strlen($result) - 1);
+            $result = mb_substr($result, 0, mb_strlen($result) - 1);
         }
         $multiplier = null;
         if (str_ends_with($result, 'K')) {
@@ -3399,7 +3399,7 @@ class interactivebrokers extends Exchange {
             $multiplier = '1000000000';
         }
         if ($multiplier !== null) {
-            return Precise::string_mul(mb_substr($result, 0, strlen($result) - 1), $multiplier);
+            return Precise::string_mul(mb_substr($result, 0, mb_strlen($result) - 1), $multiplier);
         }
         if ($result === '') {
             return null;

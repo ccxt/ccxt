@@ -19,7 +19,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     public Foxbit() {
@@ -35,9 +34,6 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#watchPublic
      * @description subscribes to a public channel of one market
      * @param {string} channel the channel name, with the interval suffix when the channel has one
      * @param {object} market the market of the subscription
@@ -64,24 +60,19 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @method
-     * @name foxbit#watchTicker
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://docs.foxbit.com.br/ws/v3/#tag/ticker
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure](https://docs.ccxt.com/#/?id=ticker-structure)
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         String messageHash = ("ticker:" + ((market) == null ? null : (market).get("symbol")));
-        return (Map<String, Object>) (Object) ((this.watchPublic("ticker", market, messageHash, parameters, (Map<String, Object>) null)).join());
+        return new Ticker((Map<String, Object>) (Object) ((this.watchPublic("ticker", market, messageHash, params, null)).join()));
     }
 
     public void handleTicker(Client client, Map<String, Object> message) {
@@ -133,31 +124,24 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @method
-     * @name foxbit#watchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://docs.foxbit.com.br/ws/v3/#tag/trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures](https://docs.ccxt.com/#/?id=public-trades)
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         String messageHash = ("trades:" + ((market) == null ? null : (market).get("symbol")));
-        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.watchPublic("trades", market, messageHash, parameters, (Map<String, Object>) null)).join());
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.watchPublic("trades", market, messageHash, params, null)).join());
         Long finalLimit = limit;
         if (this.newUpdates) {
             finalLimit = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, ((market) == null ? null : (market).get("symbol")), limit);
         }
-        return this.filterBySinceLimit(trades, since, finalLimit, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, finalLimit, "timestamp", true), Trade.class, Trade::new);
     }
 
     public void handleTrades(Client client, Map<String, Object> message) {
@@ -170,7 +154,7 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
             (this.trades).put(symbol, new ArrayCache(java.util.Objects.requireNonNullElse(limit, 0L).intValue()));
         }
         io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) (((this.trades) == null ? null : (this.trades).get(symbol)));
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Map<String, Object> trade = this.parseWsTrade((Map<String, Object>) (((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i))), market);
             (stored).append(trade);
@@ -179,7 +163,7 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     public Trade parseWsTrade(Map<String, Object> trade, Map<String, Object> market) {
-        Map<String, Object> order = this.safeDict(trade, "order", (Map<String, Object>) null);
+        Map<String, Object> order = this.safeDict(trade, "order", null);
         if (((order) != null)) {
             String marketId = this.safeString(order, "market_symbol");
             Map<String, Object> tradeMarket = this.safeMarket(marketId, market, null, null);
@@ -222,27 +206,22 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @method
-     * @name foxbit#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data, a snapshot that is not ready is asked again options.watchOrderBook.emptySnapshotRetries times and then taken as an empty book, a snapshot the update stream does not back (after a restart of the sequence, or far ahead of the buffered updates) is asked again up to untrustedSnapshotRetries times, and a gap no snapshot fits is resynced up to resyncRetries times, before the watch rejects with InvalidNonce
      * @see https://docs.foxbit.com.br/ws/v3/#tag/orderbook
-     * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] not used by foxbit watchOrderBook, the book keeps the snapshot levels and the updates at any depth, so levels below the snapshot depth may be incomplete
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.interval] the update interval of the orderbook channel in milliseconds, one of 100, 250, 500 or 1000, default is 100
-     * @returns {object} an [order book structure](https://docs.ccxt.com/#/?id=order-book-structure)
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> options = this.safeDict(this.options, "watchOrderBook", new HashMap<String, Object>());
         Long defaultInterval = this.safeInteger(options, "interval", 100L);
-        Long interval = this.safeInteger(parameters, "interval", defaultInterval);
+        Long interval = this.safeInteger(params, "interval", defaultInterval);
         if (!(this.inArray(interval, new ArrayList<Object>(Arrays.asList(100L, 250L, 500L, 1000L))))) {
             throw new BadRequest((this.id + " watchOrderBook() interval must be one of 100, 250, 500 or 1000"));
         }
@@ -254,7 +233,7 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
             Client client = this.client(url);
             subscriptions = client.subscriptions;
         }
-        Map<String, Object> active = this.safeDict(subscriptions, messageHash, (Map<String, Object>) null);
+        Map<String, Object> active = this.safeDict(subscriptions, messageHash, null);
         String activeChannel = this.safeString(active, "channel");
         if ((((((activeChannel) != null))) && ((!java.util.Objects.equals(activeChannel, channel))))) {
             throw new BadRequest((((((this.id + " watchOrderBook() is already subscribed to ") + activeChannel) + " for ") + ((market) == null ? null : (market).get("symbol"))) + ", one interval per market on a connection"));
@@ -267,11 +246,11 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
         }
         Map<String, Object> _m2 = new HashMap<String, Object>();
         _m2.put("snapshot", true);
-        Map<String, Object> extra = this.extend(this.omit(parameters, "interval"), _m2);
+        Map<String, Object> extra = this.extend(this.omit(params, "interval"), _m2);
         Map<String, Object> subscription = new HashMap<String, Object>();
         subscription.put("channel", channel);
         Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.watchPublic(channel, market, messageHash, extra, subscription)).join());
-        return ((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit();
+        return new OrderBook(((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit());
     }
 
     public void handleOrderBook(Client client, Map<String, Object> message) {
@@ -320,26 +299,22 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#handleOrderBookSnapshot
      * @description applies an orderbook snapshot and the updates buffered before it, or asks again for a snapshot that is empty or that the buffered stream cannot back after an epoch reset
      * @param {object} client the public websocket client
      * @param {object} orderbook the stored orderbook
      * @param {object} data the snapshot
-     * @param {string} symbol unified market symbol
      * @param {object} requestParams the channel and the market of the orderbook subscription
      * @param {object[]} cached the updates buffered before the snapshot, past options.watchOrderBook.maxBufferedUpdates the oldest ones are dropped and the gap they leave asks for a new snapshot
      */
     public void handleOrderBookSnapshot(Client client, io.github.ccxt.ws.WsOrderBook orderbook, Map<String, Object> data, String symbol, Map<String, Object> requestParams, List<Object> cached) {
         String messageHash = ("orderbook:" + symbol);
-        Map<String, Object> subscription = this.safeDict(client.subscriptions, messageHash, (Map<String, Object>) null);
+        Map<String, Object> subscription = this.safeDict(client.subscriptions, messageHash, null);
         Long emptySnapshots = this.safeInteger(subscription, "emptySnapshots", 0L);
         Long untrustedSnapshots = this.safeInteger(subscription, "untrustedSnapshots", 0L);
         Long deadEpochNonce = this.safeInteger(subscription, "deadEpochNonce");
         Long sequenceId = this.safeInteger(data, "sequence_id");
-        List<Object> snapshotBids = (List<Object>) (Object) (this.safeList(data, "bids", new ArrayList<Object>()));
-        List<Object> snapshotAsks = (List<Object>) (Object) (this.safeList(data, "asks", new ArrayList<Object>()));
+        List<Object> snapshotBids = this.safeList(data, "bids", new ArrayList<Object>());
+        List<Object> snapshotAsks = this.safeList(data, "asks", new ArrayList<Object>());
         Long bidsLength = Long.valueOf((long) (snapshotBids).size());
         Long asksLength = Long.valueOf((long) (snapshotAsks).size());
         Boolean notReady = (((((java.util.Objects.equals(sequenceId, 0L))) && ((java.util.Objects.equals(bidsLength, 0L))))) && ((java.util.Objects.equals(asksLength, 0L))));
@@ -400,7 +375,7 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
         (orderbook).reset(snapshot);
         (orderbook).put("cache", new ArrayList<Object>());
         List<Object> leftover = new ArrayList<Object>();
-        Map<String, Object> resyncSeed = (Map<String, Object>) null;
+        Map<String, Object> resyncSeed = null;
         Boolean synced = true;
         for (int i2 = 0; i2 < java.util.Objects.requireNonNullElse(pendingLength, 0L).intValue(); i2++) {
             Map<String, Object> update = this.safeDict(pending, i2, new HashMap<String, Object>());
@@ -411,7 +386,7 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
                 Boolean covered = (((((lastSequenceId) == null))) || ((((lastSequenceId) != null && (nonce) != null && ((lastSequenceId).longValue() <= (nonce).longValue())))));
                 Boolean inverted = (((((((firstSequenceId) != null))) && ((((lastSequenceId) != null))))) && ((((lastSequenceId) != null && (firstSequenceId) != null && ((lastSequenceId).longValue() < (firstSequenceId).longValue())))));
                 if (Boolean.TRUE.equals(inverted)) {
-                    this.resyncOrderBook(client, orderbook, requestParams, (Map<String, Object>) null, true);
+                    this.resyncOrderBook(client, orderbook, requestParams, null, true);
                     synced = false;
                 } else if (Boolean.TRUE.equals(covered)) {
                     synced = true;
@@ -427,7 +402,7 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
             }
         }
         if (Boolean.TRUE.equals(synced)) {
-            Map<String, Object> syncedSubscription = this.safeDict(client.subscriptions, messageHash, (Map<String, Object>) null);
+            Map<String, Object> syncedSubscription = this.safeDict(client.subscriptions, messageHash, null);
             if (((syncedSubscription) != null)) {
                 (syncedSubscription).put("resyncs", 0L);
                 (client.subscriptions).put(messageHash, syncedSubscription);
@@ -447,9 +422,6 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#orderBookUpdatesSinceRestart
      * @description copies the buffered updates from the last window of a new epoch on, which starts again from sequence 1, dropping the ones before it
      * @param {object[]} updates the buffered orderbook updates
      * @returns {object[]} a new list with the updates from the last epoch reset on
@@ -472,9 +444,6 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#isOrderBookSnapshotTrusted
      * @description after an epoch reset the exchange can still serve the book of the previous epoch, so a snapshot is only trusted when the buffered stream backs it
      * @param {int} sequenceId the sequence id of the snapshot
      * @param {object[]} pending the updates buffered since the epoch reset
@@ -501,9 +470,6 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#scheduleOrderBookRetry
      * @description asks for a new orderbook snapshot after a backoff of attempt times options.watchOrderBook.emptySnapshotRetryDelay, capped at emptySnapshotRetries times it
      * @param {object} client the public websocket client
      * @param {object} requestParams the channel and the market of the orderbook subscription
@@ -531,9 +497,6 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#dropOrderBook
      * @description gives up on an orderbook that cannot be synced: rejects the watch, forgets the subscription and empties the book, so that the next watch subscribes again
      * @param {object} client the public websocket client
      * @param {object} orderbook the stored orderbook
@@ -549,9 +512,6 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#resyncOrderBook
      * @description resets the orderbook and asks for a new snapshot on the same connection, at once the first time and then with the snapshot retry backoff until a snapshot is applied
      * @param {object} client the public websocket client
      * @param {object} orderbook the stored orderbook
@@ -562,7 +522,7 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     public void resyncOrderBook(Client client, io.github.ccxt.ws.WsOrderBook orderbook, Map<String, Object> requestParams, Map<String, Object> seed, Boolean epochReset) {
         String symbol = this.safeSymbol(this.safeString(requestParams, "market_symbol"), null, null, null);
         String messageHash = ("orderbook:" + symbol);
-        Map<String, Object> subscription = this.safeDict(client.subscriptions, messageHash, (Map<String, Object>) null);
+        Map<String, Object> subscription = this.safeDict(client.subscriptions, messageHash, null);
         Long resyncs = 0L;
         if (((subscription) != null)) {
             Long nonce = this.safeInteger(orderbook, "nonce");
@@ -604,14 +564,14 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
             return false;
         }
         if ((((((((firstSequenceId) != null))) && ((((lastSequenceId) != null))))) && ((((lastSequenceId) != null && (firstSequenceId) != null && ((lastSequenceId).longValue() < (firstSequenceId).longValue())))))) {
-            this.resyncOrderBook(client, orderbook, requestParams, (Map<String, Object>) null, true);
+            this.resyncOrderBook(client, orderbook, requestParams, null, true);
             return false;
         }
         if (((lastSequenceId) == null)) {
             return true;
         }
         String messageHash = ("orderbook:" + this.safeSymbol(this.safeString(requestParams, "market_symbol"), null, null, null));
-        Map<String, Object> subscription = this.safeDict(client.subscriptions, messageHash, (Map<String, Object>) null);
+        Map<String, Object> subscription = this.safeDict(client.subscriptions, messageHash, null);
         Long staleUpdates = this.safeInteger(subscription, "staleUpdates", 0L);
         if (((lastSequenceId) != null && (nonce) != null && ((lastSequenceId).longValue() <= (nonce).longValue()))) {
             Map<String, Object> bookOptions = this.safeDict(this.options, "watchOrderBook", new HashMap<String, Object>());
@@ -624,7 +584,7 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
             }
             long _cl1 = ((java.util.Objects.requireNonNullElse(staleUpdates, 0L).longValue() + 1L));
             if (((maxStaleUpdates) != null && ((_cl1) >= (maxStaleUpdates).longValue()))) {
-                this.resyncOrderBook(client, orderbook, requestParams, (Map<String, Object>) null, true);
+                this.resyncOrderBook(client, orderbook, requestParams, null, true);
                 return false;
             }
             if (((subscription) != null)) {
@@ -646,16 +606,13 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#applyOrderBookUpdate
      * @description applies the levels of an orderbook update and moves the book to its last sequence id
      * @param {object} orderbook the stored orderbook
      * @param {object} delta the orderbook update
      */
     public void applyOrderBookUpdate(io.github.ccxt.ws.WsOrderBook orderbook, Map<String, Object> delta) {
-        this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks"))), (List<Object>) (Object) (this.safeList(delta, "asks", new ArrayList<Object>())));
-        this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids"))), (List<Object>) (Object) (this.safeList(delta, "bids", new ArrayList<Object>())));
+        this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks"))), this.safeList(delta, "asks", new ArrayList<Object>()));
+        this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids"))), this.safeList(delta, "bids", new ArrayList<Object>()));
         (orderbook).put("nonce", this.safeInteger(delta, "last_sequence_id"));
         Long timestamp = this.safeInteger(delta, "ts");
         (orderbook).put("timestamp", timestamp);
@@ -675,9 +632,6 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#retryOrderBookSnapshot
      * @description asks again for an orderbook snapshot after the backoff of an empty or untrusted snapshot or of a repeated resync, unless the book synced in the meantime
      * @param {string} url the url of the public websocket connection
      * @param {object} requestParams the channel and the market of the orderbook subscription
@@ -694,7 +648,7 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
         }
         Client client = this.client(url);
         String messageHash = this.messageHashFromParams(requestParams);
-        Map<String, Object> subscription = this.safeDict(client.subscriptions, messageHash, (Map<String, Object>) null);
+        Map<String, Object> subscription = this.safeDict(client.subscriptions, messageHash, null);
         if (!java.util.Objects.equals(this.safeString(subscription, "retryId"), retryId)) {
             return false;
         }
@@ -710,9 +664,6 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#resubscribeOrderBook
      * @description asks for a new orderbook snapshot on the same connection, through the rate limiter, after the sequence ids broke
      * @param {object} client the public websocket client
      * @param {object} requestParams the channel and the market of the orderbook subscription
@@ -727,7 +678,7 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
         if (((messageHash) == null)) {
             return false;
         }
-        Map<String, Object> subscription = this.safeDict(client.subscriptions, messageHash, (Map<String, Object>) null);
+        Map<String, Object> subscription = this.safeDict(client.subscriptions, messageHash, null);
         (client.subscriptions).remove(messageHash);
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("snapshot", true);
@@ -745,24 +696,17 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @method
-     * @name foxbit#watchOHLCV
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market, the channel only sends closed candles, right after each interval ends
      * @see https://docs.foxbit.com.br/ws/v3/#tag/candle
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> options = this.safeDict(this.options, "watchOHLCV", new HashMap<String, Object>());
@@ -772,12 +716,12 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
             throw new BadRequest((((this.id + " watchOHLCV() does not support the ") + timeframe) + " timeframe"));
         }
         String messageHash = ((("ohlcv:" + ((market) == null ? null : (market).get("symbol"))) + ":") + timeframe);
-        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) ((this.watchPublic(("candle-" + interval), market, messageHash, parameters, (Map<String, Object>) null)).join());
+        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) ((this.watchPublic(("candle-" + interval), market, messageHash, params, null)).join());
         Long finalLimit = limit;
         if (this.newUpdates) {
             finalLimit = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, ((market) == null ? null : (market).get("symbol")), limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, finalLimit, 0L, true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, finalLimit, 0L, true), OHLCV.class, OHLCV::new);
     }
 
     public void handleOHLCV(Client client, Map<String, Object> message) {
@@ -803,7 +747,7 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
             this.ohlcvs = (Map<String, Map<String, Object>>) (Object) (ohlcvsBySymbol);
         }
         io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp stored = (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) (((symbolOhlcvs) == null ? null : (symbolOhlcvs).get(timeframe)));
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             List<Object> candle = this.parseWsOHLCV(((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i)), market);
             (stored).append(candle);
@@ -816,20 +760,16 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#authenticate
      * @description logs in the private websocket connection with a signed message
      * @see https://docs.foxbit.com.br/ws/v3/#tag/authentication
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the login confirmation sent by the exchange
      */
-    public CompletableFuture<Map<String, Object>> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
+    public CompletableFuture<Map<String, Object>> authenticate(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(params));
     }
 
-    private Map<String, Object> authenticateCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> authenticateCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("private") : null));
         Client client = this.client(url);
@@ -845,7 +785,7 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("type", "login");
             request.put("params", new ArrayList<Object>(Arrays.asList(login)));
-            this.<Object>watch(url, messageHash, this.extend(parameters, request), messageHash, null);
+            this.<Object>watch(url, messageHash, this.extend(params, request), messageHash, null);
         }
         return (Map<String, Object>) (Object) ((future).getFuture().join());
     }
@@ -883,21 +823,17 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#watchPrivate
      * @description logs in and subscribes to one type of the accounts channel
      * @param {string} type one of BALANCE, ORDER or TRADE
      * @param {string} messageHash the message hash the subscription resolves
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the resolved value of the subscription
      */
-    public CompletableFuture<Object> watchPrivate(String type, String messageHash, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(type, messageHash, parameters));
+    public CompletableFuture<Object> watchPrivate(String type, String messageHash, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(type, messageHash, params));
     }
 
-    private Object watchPrivateCore(String type, String messageHash, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object watchPrivateCore(String type, String messageHash, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("private") : null));
         Map<String, Object> entry = new HashMap<String, Object>();
@@ -906,23 +842,19 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "subscribe");
         request.put("params", new ArrayList<Object>(Arrays.asList(entry)));
-        return (this.<Object>watch(url, messageHash, this.extend(parameters, request), ("accounts:" + type), null)).join();
+        return (this.<Object>watch(url, messageHash, this.extend(params, request), ("accounts:" + type), null)).join();
     }
 
     /**
-     * @method
-     * @name foxbit#watchBalance
      * @description watch balance and get the amount of funds available for trading or funds locked in orders, each update carries one currency, so the first call returns the REST balance unless options.watchBalance.fetchBalanceSnapshot is false, or unless options.watchBalance.awaitBalanceSnapshot is false and an update arrives first, then holding only the currencies updated so far
      * @see https://docs.foxbit.com.br/ws/v3/#tag/accountEvents
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
      */
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(params));
     }
 
-    private Object watchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances watchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         (this.authenticate(new HashMap<String, Object>())).join();
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("private") : null));
@@ -934,13 +866,10 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
             (this.options).put("balanceSnapshotId", this.sum(this.safeInteger(this.options, "balanceSnapshotId", 0L), 1L));
             (client.subscriptions).put("fetchBalanceSnapshot", false);
         }
-        return (Map<String, Object>) (Object) ((this.watchPrivate("BALANCE", "balance", parameters)).join());
+        return new Balances((Map<String, Object>) (Object) ((this.watchPrivate("BALANCE", "balance", params)).join()));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#loadBalanceSnapshot
      * @description fetches the REST balance for the private connection and merges the updates received meanwhile over it
      * @param {object} client the private websocket client
      * @param {int} snapshotId the id of the balance subscription that asked for it, an answer of a previous one is discarded
@@ -1002,22 +931,15 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @method
-     * @name foxbit#watchOrders
      * @description watches information on multiple orders made by the user, an order rejected before it was saved carries no id and is not returned
      * @see https://docs.foxbit.com.br/ws/v3/#tag/accountEvents
-     * @param {string} [symbol] unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         String messageHash = "orders";
         String unifiedSymbol = null;
@@ -1026,17 +948,17 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
             unifiedSymbol = (String) (((market) == null ? null : (market).get("symbol")));
             messageHash = ((messageHash + ":") + unifiedSymbol);
         }
-        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById orders = (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.watchPrivate("ORDER", messageHash, parameters)).join());
+        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById orders = (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.watchPrivate("ORDER", messageHash, params)).join());
         Long finalLimit = limit;
         if (this.newUpdates) {
             finalLimit = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, unifiedSymbol, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, unifiedSymbol, since, finalLimit, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, unifiedSymbol, since, finalLimit, true), Order.class, Order::new);
     }
 
     public void handleOrder(Client client, Map<String, Object> message) {
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
-        Map<String, Object> order = this.parseWsOrder(data, (Map<String, Object>) null);
+        Map<String, Object> order = this.parseWsOrder(data, null);
         String id = this.safeString(order, "id");
         if (((id) == null)) {
             return;
@@ -1048,7 +970,7 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
         io.github.ccxt.ws.ArrayCache cachedOrders = (io.github.ccxt.ws.ArrayCache) (this.orders);
         String symbol = this.safeString(order, "symbol", "");
         Map<String, Object> ordersBySymbol = this.safeDict(((cachedOrders) == null ? null : (cachedOrders).hashmap), symbol, new HashMap<String, Object>());
-        Map<String, Object> previous = this.safeDict(ordersBySymbol, id, (Map<String, Object>) null);
+        Map<String, Object> previous = this.safeDict(ordersBySymbol, id, null);
         if (((previous) != null)) {
             Boolean previousFinal = this.isFinalOrderEvent(this.safeDict(previous, "info", new HashMap<String, Object>()));
             Boolean currentFinal = this.isFinalOrderEvent(data);
@@ -1100,9 +1022,6 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#isFinalOrderEvent
      * @description tells if an order event closes the order, a REJECTED state only does when the exchange rejected the order, since unknown states also arrive as REJECTED
      * @param {object} orderData the order event of the accounts channel
      * @returns {boolean} true if no later event can change the state of the order
@@ -1171,22 +1090,16 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @method
-     * @name foxbit#watchMyTrades
      * @description watches information on multiple trades made by the user
      * @see https://docs.foxbit.com.br/ws/v3/#tag/accountEvents
      * @param {string} [symbol] unified market symbol of the market trades were made in
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trade structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
      */
-    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         String messageHash = "myTrades";
         String unifiedSymbol = null;
@@ -1195,12 +1108,12 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
             unifiedSymbol = (String) (((market) == null ? null : (market).get("symbol")));
             messageHash = ((messageHash + ":") + unifiedSymbol);
         }
-        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById trades = (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.watchPrivate("TRADE", messageHash, parameters)).join());
+        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById trades = (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.watchPrivate("TRADE", messageHash, params)).join());
         Long finalLimit = limit;
         if (this.newUpdates) {
             finalLimit = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, unifiedSymbol, limit);
         }
-        return this.filterBySymbolSinceLimit(trades, unifiedSymbol, since, finalLimit, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(trades, unifiedSymbol, since, finalLimit, true), Trade.class, Trade::new);
     }
 
     public void handleMyTrade(Client client, Map<String, Object> message) {
@@ -1210,7 +1123,7 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
             this.myTrades = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
         }
         io.github.ccxt.ws.ArrayCache cachedTrades = (io.github.ccxt.ws.ArrayCache) (this.myTrades);
-        Map<String, Object> trade = this.parseWsTrade(data, (Map<String, Object>) null);
+        Map<String, Object> trade = this.parseWsTrade(data, null);
         (cachedTrades).append(trade);
         (client).resolve(cachedTrades, "myTrades");
         (client).resolve(cachedTrades, ("myTrades:" + this.safeString(trade, "symbol", "")));
@@ -1247,9 +1160,6 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#errorFeedback
      * @description describes an error frame for an exception from its event, routing params, code and message, leaving out the frame the client sent, which the exchange echoes back in input
      * @param {object} message the error frame
      * @param {string} [errorMessage] the error message of the frame
@@ -1276,9 +1186,6 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#forgetSubscription
      * @description drops a subscription and its confirmation, so that the next watch subscribes again
      * @param {object} client the websocket client
      * @param {string} subscribeHash the subscribe hash of the subscription
@@ -1349,9 +1256,6 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#subscribeHashFromParams
      * @description the key of the subscription on the client, shared by the account-wide and the symbol-scoped watches of a private type
      * @param {object} requestParams the params of an incoming message
      * @param {string} messageHash the message hash of the subscription
@@ -1366,9 +1270,6 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#subscribeHashFromMessageHash
      * @description the key of the subscription on the client that resolves a message hash
      * @param {string} messageHash the message hash of a watch
      * @returns {string} the subscribe hash of the subscription
@@ -1388,9 +1289,6 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name foxbit#messageHashFromParams
      * @description rebuilds the message hash of a subscription from the params the exchange echoes back
      * @param {object} requestParams the params of an incoming message
      * @returns {string|undefined} the message hash of the subscription

@@ -590,9 +590,7 @@ public partial class nado : ccxt.nado
             }
             productId = this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null));
         }
-        (string?, IDictionary<string, object>) _tuple6 = this.handleOptionStringAndParams(parameters, "watchOrders", "subaccount", "default");
-        string subaccount = _tuple6.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple6.Item2;
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(parameters, "watchOrders", "subaccount", "default");
         string sender = this.createSubaccount(this.walletAddress, subaccount);
         Dictionary<string, object> stream = new Dictionary<string, object>() { { "type", "order_update" }, { "subaccount", sender }, { "product_id", productId } };
         ccxt.pro.ArrayCache orders = await this.watchPrivate("order_update", stream, messageHash, paramsSubaccount);
@@ -633,9 +631,7 @@ public partial class nado : ccxt.nado
             }
             productId = this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null));
         }
-        (string?, IDictionary<string, object>) _tuple7 = this.handleOptionStringAndParams(parameters, "unWatchOrders", "subaccount", "default");
-        string subaccount = _tuple7.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple7.Item2;
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(parameters, "unWatchOrders", "subaccount", "default");
         string sender = this.createSubaccount(this.walletAddress, subaccount);
         Dictionary<string, object> stream = new Dictionary<string, object>() { { "type", "order_update" }, { "subaccount", sender }, { "product_id", productId } };
         return await this.unWatchPrivate(stream, messageHash, paramsSubaccount);
@@ -675,9 +671,7 @@ public partial class nado : ccxt.nado
             }
             productId = this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null));
         }
-        (string?, IDictionary<string, object>) _tuple8 = this.handleOptionStringAndParams(parameters, "watchMyTrades", "subaccount", "default");
-        string subaccount = _tuple8.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple8.Item2;
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(parameters, "watchMyTrades", "subaccount", "default");
         string sender = this.createSubaccount(this.walletAddress, subaccount);
         Dictionary<string, object> stream = new Dictionary<string, object>() { { "type", "fill" }, { "subaccount", sender }, { "product_id", productId } };
         ccxt.pro.ArrayCache trades = await this.watchPrivate("fill", stream, messageHash, paramsSubaccount);
@@ -718,9 +712,7 @@ public partial class nado : ccxt.nado
             }
             productId = this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null));
         }
-        (string?, IDictionary<string, object>) _tuple9 = this.handleOptionStringAndParams(parameters, "unWatchMyTrades", "subaccount", "default");
-        string subaccount = _tuple9.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple9.Item2;
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(parameters, "unWatchMyTrades", "subaccount", "default");
         string sender = this.createSubaccount(this.walletAddress, subaccount);
         Dictionary<string, object> stream = new Dictionary<string, object>() { { "type", "fill" }, { "subaccount", sender }, { "product_id", productId } };
         return await this.unWatchPrivate(stream, messageHash, paramsSubaccount);
@@ -762,9 +754,7 @@ public partial class nado : ccxt.nado
                 productId = this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null));
             }
         }
-        (string?, IDictionary<string, object>) _tuple10 = this.handleOptionStringAndParams(parameters, "watchPositions", "subaccount", "default");
-        string subaccount = _tuple10.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple10.Item2;
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(parameters, "watchPositions", "subaccount", "default");
         string sender = this.createSubaccount(this.walletAddress, subaccount);
         Dictionary<string, object> stream = new Dictionary<string, object>() { { "type", "position_change" }, { "subaccount", sender }, { "product_id", productId } };
         ccxt.pro.ArrayCache positions = await this.watchPrivate("position_change", stream, messageHash, paramsSubaccount);
@@ -808,9 +798,7 @@ public partial class nado : ccxt.nado
                 productId = this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null));
             }
         }
-        (string?, IDictionary<string, object>) _tuple11 = this.handleOptionStringAndParams(parameters, "unWatchPositions", "subaccount", "default");
-        string subaccount = _tuple11.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple11.Item2;
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(parameters, "unWatchPositions", "subaccount", "default");
         string sender = this.createSubaccount(this.walletAddress, subaccount);
         Dictionary<string, object> stream = new Dictionary<string, object>() { { "type", "position_change" }, { "subaccount", sender }, { "product_id", productId } };
         return await this.unWatchPrivate(stream, messageHash, paramsSubaccount);
@@ -1056,7 +1044,7 @@ public partial class nado : ccxt.nado
         // the v2 gateway dispatches requests concurrently, so responses arrive
         // in completion order, not send order — every execute carries a unique
         // request id and its response is correlated by the echoed id
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item12) == true ? _item12 : null)?.TryGetValue("gateway", out var _item13) == true ? _item13 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item6) == true ? _item6 : null)?.TryGetValue("gateway", out var _item7) == true ? _item7 : null));
         string messageHash = ("execute:" + requestIdString);
         return await this.watch<Dictionary<string, object>>(url, messageHash, request, messageHash);
     }
@@ -1064,7 +1052,7 @@ public partial class nado : ccxt.nado
     public async virtual Task<T> watchPublic<T>(string streamType, IDictionary<string, object> market, string messageHash, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item14) == true ? _item14 : null)?.TryGetValue("subscriptions", out var _item15) == true ? _item15 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item8) == true ? _item8 : null)?.TryGetValue("subscriptions", out var _item9) == true ? _item9 : null));
         Dictionary<string, object> stream = new Dictionary<string, object>() { { "type", streamType } };
         if ((this.safeString(market, "id") != null))
         {
@@ -1086,7 +1074,7 @@ public partial class nado : ccxt.nado
     public async virtual Task<ccxt.pro.ArrayCache> watchPrivate(string streamType, IDictionary<string, object> stream, string messageHash, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item16) == true ? _item16 : null)?.TryGetValue("subscriptions", out var _item17) == true ? _item17 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item10) == true ? _item10 : null)?.TryGetValue("subscriptions", out var _item11) == true ? _item11 : null));
         WebSocketClient client = this.client(url);
         IDictionary<string, object> clientSubscription = this.safeDict(client.subscriptions, messageHash);
         if ((clientSubscription != null))
@@ -1105,7 +1093,7 @@ public partial class nado : ccxt.nado
     public async virtual Task<bool> unWatchPrivate(IDictionary<string, object> stream, string messageHash, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item18) == true ? _item18 : null)?.TryGetValue("subscriptions", out var _item19) == true ? _item19 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item12) == true ? _item12 : null)?.TryGetValue("subscriptions", out var _item13) == true ? _item13 : null));
         Int64 id = this.requestId();
         string unsubscribeHash = ("unsubscribe:" + messageHash);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "unsubscribe" }, { "stream", this.deepExtend(stream, parameters) }, { "id", id } };
@@ -1119,7 +1107,7 @@ public partial class nado : ccxt.nado
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item20) == true ? _item20 : null)?.TryGetValue("subscriptions", out var _item21) == true ? _item21 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item14) == true ? _item14 : null)?.TryGetValue("subscriptions", out var _item15) == true ? _item15 : null));
         WebSocketClient client = this.client(url);
         string messageHash = "authenticated";
         IDictionary<string, object> subscriptions = client.subscriptions;
@@ -1132,12 +1120,8 @@ public partial class nado : ccxt.nado
             }
             return (subscriptions != null && messageHash != null && subscriptions.ContainsKey(messageHash) ? subscriptions[messageHash] : null);
         }
-        (Int64?, object) _tuple22 = this.handleOptionIntegerAndParams(parameters, "authenticate", "recvWindow", 5000);
-        Int64? recvWindow = _tuple22.Item1;
-        IDictionary<string, object> paramsRecvWindow = ((IDictionary<string, object>)_tuple22.Item2);
-        (string?, IDictionary<string, object>) _tuple23 = this.handleOptionStringAndParams(paramsRecvWindow, "authenticate", "subaccount", "default");
-        string subaccount = _tuple23.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple23.Item2;
+        (Int64? recvWindow, IDictionary<string, object> paramsRecvWindow) = this.handleOptionIntegerAndParams(parameters, "authenticate", "recvWindow", 5000);
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(paramsRecvWindow, "authenticate", "subaccount", "default");
         Int64 id = this.requestId();
         string sender = this.createSubaccount(this.walletAddress, subaccount);
         Int64 expiration = this.sum(this.milliseconds(), recvWindow);
@@ -1177,7 +1161,7 @@ public partial class nado : ccxt.nado
     public async virtual Task<T> watchPublicMultiple<T>(string streamType, IList<object> markets, IList<object> messageHashes, IList<object> subscriptionParams, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item24) == true ? _item24 : null)?.TryGetValue("subscriptions", out var _item25) == true ? _item25 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item16) == true ? _item16 : null)?.TryGetValue("subscriptions", out var _item17) == true ? _item17 : null));
         WebSocketClient client = this.client(url);
         for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
@@ -1205,7 +1189,7 @@ public partial class nado : ccxt.nado
     public async virtual Task<bool> unWatchPublic(string streamType, IDictionary<string, object> market, string messageHash, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item26) == true ? _item26 : null)?.TryGetValue("subscriptions", out var _item27) == true ? _item27 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item18) == true ? _item18 : null)?.TryGetValue("subscriptions", out var _item19) == true ? _item19 : null));
         Int64 id = this.requestId();
         Dictionary<string, object> request = this.createPublicSubscriptionRequest("unsubscribe", streamType, market, id, parameters);
         Dictionary<string, object> subscription = new Dictionary<string, object>() { { "id", id }, { "messageHash", messageHash } };
@@ -1218,7 +1202,7 @@ public partial class nado : ccxt.nado
     public async virtual Task<bool> unWatchPublicMultiple(string streamType, IList<object> markets, IList<object> messageHashes, IList<object> subscriptionParams, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item28) == true ? _item28 : null)?.TryGetValue("subscriptions", out var _item29) == true ? _item29 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item20) == true ? _item20 : null)?.TryGetValue("subscriptions", out var _item21) == true ? _item21 : null));
         WebSocketClient client = this.client(url);
         for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
@@ -1246,7 +1230,7 @@ public partial class nado : ccxt.nado
         // on a string, breaking every ws parser with a TypeError
         if (((value).Length > 13L))
         {
-            return this.parseToInt(((value != null && (((int)((value).Length - 6L))) is var _se30) ? value.Substring(0, Math.Max(Math.Min((_se30 < 0 ? value.Length + _se30 : _se30), value.Length), 0)) : null));
+            return this.parseToInt(((value != null && (((int)((value).Length - 6L))) is var _se22) ? value.Substring(0, Math.Max(Math.Min((_se22 < 0 ? value.Length + _se22 : _se22), value.Length), 0)) : null));
         }
         return this.safeInteger(message, key);
     }
@@ -1349,7 +1333,7 @@ public partial class nado : ccxt.nado
         ccxt.pro.ArrayCache trades = this.myTrades;
         trades.append(ccxt.BaseExchange.FromTrade(trade));
         client.resolve(trades, "myTrades");
-        client.resolve(trades, ("myTrades:" + (trade.symbol is { Length: > 0 } _text31 ? _text31 : "")));
+        client.resolve(trades, ("myTrades:" + (trade.symbol is { Length: > 0 } _text23 ? _text23 : "")));
     }
 
     public virtual void handleOHLCV(WebSocketClient client, IDictionary<string, object> message)
@@ -1376,14 +1360,14 @@ public partial class nado : ccxt.nado
         {
             return;
         }
-        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key33 && this.ohlcvs?.TryGetValue(_key33, out var _item32) == true ? _item32 : new Dictionary<string, object>() {});
+        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key25 && this.ohlcvs?.TryGetValue(_key25, out var _item24) == true ? _item24 : new Dictionary<string, object>() {});
         if (!(((symbolOhlcvs != null && timeframe != null && symbolOhlcvs.ContainsKey(timeframe)))))
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-            this.ohlcvs[symbol] = ((symbol) is string _key35 && this.ohlcvs?.TryGetValue(_key35, out var _item34) == true ? _item34 : new Dictionary<string, object>() {});
-            ((symbol) is string _key37 && this.ohlcvs?.TryGetValue(_key37, out var _item36) == true ? _item36 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+            this.ohlcvs[symbol] = ((symbol) is string _key27 && this.ohlcvs?.TryGetValue(_key27, out var _item26) == true ? _item26 : new Dictionary<string, object>() {});
+            ((symbol) is string _key29 && this.ohlcvs?.TryGetValue(_key29, out var _item28) == true ? _item28 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
         }
-        ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key41 && ((symbol) is string _key39 && this.ohlcvs?.TryGetValue(_key39, out var _item38) == true ? _item38 : null)?.TryGetValue(_key41, out var _item40) == true && _item40 is ccxt.pro.ArrayCacheByTimestamp _found42 ? _found42 : null);
+        ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key33 && ((symbol) is string _key31 && this.ohlcvs?.TryGetValue(_key31, out var _item30) == true ? _item30 : null)?.TryGetValue(_key33, out var _item32) == true && _item32 is ccxt.pro.ArrayCacheByTimestamp _found34 ? _found34 : null);
         IList<object> parsed = this.parseOHLCV(message, market);
         stored.append(parsed);
         string messageHash = ((("ohlcv:" + timeframe) + ":") + symbol);
@@ -1450,7 +1434,7 @@ public partial class nado : ccxt.nado
         ccxt.pro.ArrayCache orders = this.orders;
         orders.append(ccxt.BaseExchange.FromOrder(order));
         client.resolve(orders, "orders");
-        client.resolve(orders, ("orders:" + (order.symbol is { Length: > 0 } _text43 ? _text43 : "")));
+        client.resolve(orders, ("orders:" + (order.symbol is { Length: > 0 } _text35 ? _text35 : "")));
     }
 
     public virtual Dictionary<string, object> parseWsPosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
@@ -1805,9 +1789,9 @@ public partial class nado : ccxt.nado
             {
                 if ((this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol)))
                 {
-                    if ((((symbol) is string _key45 && this.ohlcvs?.TryGetValue(_key45, out var _item44) == true ? _item44 : null) is { } _map46 && (timeframe) is string _key47 && _map46.ContainsKey(_key47)))
+                    if ((((symbol) is string _key37 && this.ohlcvs?.TryGetValue(_key37, out var _item36) == true ? _item36 : null) is { } _map38 && (timeframe) is string _key39 && _map38.ContainsKey(_key39)))
                     {
-                        ((symbol) is string _key49 && this.ohlcvs?.TryGetValue(_key49, out var _item48) == true ? _item48 : null).Remove(timeframe);
+                        ((symbol) is string _key41 && this.ohlcvs?.TryGetValue(_key41, out var _item40) == true ? _item40 : null).Remove(timeframe);
                     }
                 }
             }
@@ -1864,7 +1848,7 @@ public partial class nado : ccxt.nado
 
     public override object ping(WebSocketClient client)
     {
-        string gatewayUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item50) == true ? _item50 : null)?.TryGetValue("gateway", out var _item51) == true ? _item51 : null));
+        string gatewayUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item42) == true ? _item42 : null)?.TryGetValue("gateway", out var _item43) == true ? _item43 : null));
         if ((client.url == gatewayUrl))
         {
             // the v2 gateway is kept alive with protocol-level ping frames,

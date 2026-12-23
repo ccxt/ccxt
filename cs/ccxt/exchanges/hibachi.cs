@@ -475,7 +475,6 @@ public partial class hibachi : Exchange
             string priceInternal = Precise.stringDiv(Precise.stringDiv(Precise.stringMul(Precise.stringMul(priceStr, priceFactor), ("1e" + this.safeString(info, "settlementDecimals", ""))), underlying), one, 0);
             string price16 = this.intToBase16(this.parseToInt(priceInternal));
             string pricePadded = (price16).PadLeft(16, ("0")[0]);
-            // @ts-expect-error
             encodedPrice = this.base16ToBinary(pricePadded);
         }
         byte[] message = this.binaryConcat(encodedNonce, encodedMarketId, encodedQuantity, encodedSide, encodedPrice, encodedFeeRate);
@@ -1145,9 +1144,7 @@ public partial class hibachi : Exchange
         {
             request["startTime"] = since;
         }
-        (Int64?, object) _tuple2 = this.handleOptionIntegerAndParams(parameters, "fetchOrdersByStatus", "until");
-        Int64? until = _tuple2.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple2.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(parameters, "fetchOrdersByStatus", "until");
         if ((until != null))
         {
             request["endTime"] = until;
@@ -1254,9 +1251,7 @@ public partial class hibachi : Exchange
         {
             request["fromMs"] = since;
         }
-        (Int64?, object) _tuple3 = this.handleOptionIntegerAndParams(parameters, "fetchOHLCV", "until");
-        Int64? until = _tuple3.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple3.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(parameters, "fetchOHLCV", "until");
         if ((until != null))
         {
             request["toMs"] = until;
@@ -1792,9 +1787,7 @@ public partial class hibachi : Exchange
         {
             request["limit"] = limit;
         }
-        (Int64?, object) _tuple4 = this.handleOptionIntegerAndParams(parameters, "fetchMySettlementHistory", "until");
-        Int64? until = _tuple4.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple4.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(parameters, "fetchMySettlementHistory", "until");
         if ((until != null))
         {
             request["endTime"] = this.parseToInt((((double)(until ?? 0L)) / 1000.0));
@@ -1895,13 +1888,14 @@ public partial class hibachi : Exchange
         //     "markPrice": "3514.288858",
         //     "spotPrice": "3514.715000",
         //     "symbol": "ETH/USDT-P",
+        //     "timestampMs": 1712707190000,
         //     "tradePrice": "2372.746570"
         // }
         //
         IDictionary<string, object> funding = this.safeDict(response, "fundingRateEstimation", new Dictionary<string, object>() {});
-        Int64 timestamp = this.milliseconds();
+        Int64? timestamp = this.safeInteger(response, "timestampMs");
         Int64? nextFundingTimestamp = this.safeIntegerProduct(funding, "nextFundingTimestamp", 1000);
-        return new ccxt.FundingRate(new Dictionary<string, object>() { { "info", funding }, { "symbol", (market != null && market.ContainsKey("symbol") ? market["symbol"] : null) }, { "markPrice", null }, { "indexPrice", null }, { "interestRate", this.parseNumber("0") }, { "estimatedSettlePrice", null }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "fundingRate", this.safeNumber(funding, "estimatedFundingRate") }, { "fundingTimestamp", nextFundingTimestamp }, { "fundingDatetime", this.iso8601(nextFundingTimestamp) }, { "nextFundingRate", null }, { "nextFundingTimestamp", null }, { "nextFundingDatetime", null }, { "previousFundingRate", null }, { "previousFundingTimestamp", null }, { "previousFundingDatetime", null }, { "interval", "8h" } });
+        return new ccxt.FundingRate(new Dictionary<string, object>() { { "info", response }, { "symbol", (market != null && market.ContainsKey("symbol") ? market["symbol"] : null) }, { "markPrice", this.safeNumber(response, "markPrice") }, { "indexPrice", this.safeNumber(response, "spotPrice") }, { "interestRate", this.parseNumber("0") }, { "estimatedSettlePrice", null }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "fundingRate", this.safeNumber(funding, "estimatedFundingRate") }, { "fundingTimestamp", nextFundingTimestamp }, { "fundingDatetime", this.iso8601(nextFundingTimestamp) }, { "nextFundingRate", null }, { "nextFundingTimestamp", null }, { "nextFundingDatetime", null }, { "previousFundingRate", null }, { "previousFundingTimestamp", null }, { "previousFundingDatetime", null }, { "interval", "1h" } });
     }
 
     /**

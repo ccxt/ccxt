@@ -749,9 +749,7 @@ public partial class binance : PredictionExchange
     public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple1 = this.handleOptionStringAndParams(parameters, "fetchBalance", "type", "SPOT");
-        string type = _tuple1.Item1;
-        IDictionary<string, object> paramsType = _tuple1.Item2;
+        (string type, IDictionary<string, object> paramsType) = this.handleOptionStringAndParams(parameters, "fetchBalance", "type", "SPOT");
         Dictionary<string, object> response = await this.sapiPrivateGetBalancePaymentOptions(paramsType);
         //
         // {
@@ -875,12 +873,8 @@ public partial class binance : PredictionExchange
         parameters ??= new Dictionary<string, object>();
         bool? paginate = false;
         IDictionary<string, object> paramsPaginate = new Dictionary<string, object>() {};
-        (bool?, IDictionary<string, object>) _tuple2 = this.handleOptionBoolAndParams(parameters, "fetchOpenOrders", "paginate", false);
-        paginate = _tuple2.Item1;
-        paramsPaginate = _tuple2.Item2;
-        (Int64?, object) _tuple3 = this.handleOptionIntegerAndParams(paramsPaginate, "fetchOpenOrders", "maxEntriesPerRequest", 100);
-        Int64? maxEntriesPerRequest = _tuple3.Item1;
-        IDictionary<string, object> paramsMaxEntriesPerRequest = ((IDictionary<string, object>)_tuple3.Item2);
+        (paginate, paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOpenOrders", "paginate", false);
+        (Int64? maxEntriesPerRequest, IDictionary<string, object> paramsMaxEntriesPerRequest) = this.handleOptionIntegerAndParams(paramsPaginate, "fetchOpenOrders", "maxEntriesPerRequest", 100);
         string pageKey = "ccxtPageKey";
         if ((paginate == true))
         {
@@ -968,12 +962,8 @@ public partial class binance : PredictionExchange
         parameters ??= new Dictionary<string, object>();
         bool? paginate = false;
         IDictionary<string, object> paramsPaginate = new Dictionary<string, object>() {};
-        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
-        paginate = _tuple4.Item1;
-        paramsPaginate = _tuple4.Item2;
-        (Int64?, object) _tuple5 = this.handleOptionIntegerAndParams(paramsPaginate, "fetchOrders", "maxEntriesPerRequest", 100);
-        Int64? maxEntriesPerRequest = _tuple5.Item1;
-        IDictionary<string, object> paramsMaxEntriesPerRequest = ((IDictionary<string, object>)_tuple5.Item2);
+        (paginate, paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
+        (Int64? maxEntriesPerRequest, IDictionary<string, object> paramsMaxEntriesPerRequest) = this.handleOptionIntegerAndParams(paramsPaginate, "fetchOrders", "maxEntriesPerRequest", 100);
         string pageKey = "ccxtPageKey";
         if ((paginate == true))
         {
@@ -1137,7 +1127,7 @@ public partial class binance : PredictionExchange
         for (int i = 0; i < ((int)positionsLength); i++)
         {
             ccxt.PredictionPosition position = positions[i];
-            string positionOutcome = (position.outcome is { Length: > 0 } _text6 ? _text6 : null);
+            string positionOutcome = (position.outcome is { Length: > 0 } _text1 ? _text1 : null);
             if ((((positionOutcome != null)) && ((requestedOutcomeSymbols != null && positionOutcome != null && requestedOutcomeSymbols.ContainsKey(positionOutcome)))))
             {
                 filtered.Add(position);
@@ -1228,12 +1218,8 @@ public partial class binance : PredictionExchange
         parameters ??= new Dictionary<string, object>();
         bool? paginate = false;
         IDictionary<string, object> paramsPaginate = new Dictionary<string, object>() {};
-        (bool?, IDictionary<string, object>) _tuple7 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        paginate = _tuple7.Item1;
-        paramsPaginate = _tuple7.Item2;
-        (Int64?, object) _tuple8 = this.handleOptionIntegerAndParams(paramsPaginate, "fetchMyTrades", "maxEntriesPerRequest", 100);
-        Int64? maxEntriesPerRequest = _tuple8.Item1;
-        IDictionary<string, object> paramsMaxEntriesPerRequest = ((IDictionary<string, object>)_tuple8.Item2);
+        (paginate, paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        (Int64? maxEntriesPerRequest, IDictionary<string, object> paramsMaxEntriesPerRequest) = this.handleOptionIntegerAndParams(paramsPaginate, "fetchMyTrades", "maxEntriesPerRequest", 100);
         string pageKey = "ccxtPageKey";
         if ((paginate == true))
         {
@@ -1729,7 +1715,7 @@ public partial class binance : PredictionExchange
         string baseUrl = this.safeString(this.urlsApi, apiGroup, "");
         if ((baseUrl == ""))
         {
-            baseUrl = ((string)(this.urlsApi?.TryGetValue("sapi", out var _item9) == true ? _item9 : null));
+            baseUrl = ((string)(this.urlsApi?.TryGetValue("sapi", out var _item2) == true ? _item2 : null));
         }
         string url = ((baseUrl + "/") + this.implodeParams(path, parameters));
         Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));

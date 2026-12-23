@@ -66,7 +66,7 @@ func (this *Bitfinex) SubscribeAsync(channel string, symbol string, optionalArgs
 	go this.subscribeBody(ch, channel, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bitfinex) subscribeBody(ch chan ccxt.AsyncResult[any], channel string, symbol string, optionalArgs ...any) any {
+func (this *Bitfinex) subscribeBody(ch chan ccxt.AsyncResult[any], channel string, symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -113,7 +113,6 @@ func (this *Bitfinex) subscribeBody(ch chan ccxt.AsyncResult[any], channel strin
 		}
 	}
 	ch <- ccxt.AsyncResult[any]{Value: result}
-	return nil
 }
 
 func (this *Bitfinex) UnSubscribeAsync(channel string, topic string, symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
@@ -121,7 +120,7 @@ func (this *Bitfinex) UnSubscribeAsync(channel string, topic string, symbol stri
 	go this.unSubscribeBody(ch, channel, topic, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bitfinex) unSubscribeBody(ch chan ccxt.AsyncResult[bool], channel string, topic string, symbol string, optionalArgs ...any) any {
+func (this *Bitfinex) unSubscribeBody(ch chan ccxt.AsyncResult[bool], channel string, topic string, symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -139,7 +138,7 @@ func (this *Bitfinex) unSubscribeBody(ch chan ccxt.AsyncResult[bool], channel st
 	var subMessageHash string = channel + ":" + *marketId
 	var messageHash string = "unsubscribe:" + channel + ":" + *marketId
 	var unSubTopic string = "unsubscribe" + ":" + topic + ":" + symbol
-	var channelId *string = this.SafeString(client.SubscriptionsSnapshot(), unSubTopic, "")
+	var channelId *string = ccxt.SubscriptionString(client, unSubTopic, "")
 	var request map[string]any = map[string]any{
 		"event":  "unsubscribe",
 		"chanId": channelId,
@@ -158,7 +157,6 @@ func (this *Bitfinex) unSubscribeBody(ch chan ccxt.AsyncResult[bool], channel st
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
-	return nil
 }
 
 func (this *Bitfinex) SubscribePrivateAsync(messageHash string) <-chan ccxt.AsyncResult[any] {
@@ -166,7 +164,7 @@ func (this *Bitfinex) SubscribePrivateAsync(messageHash string) <-chan ccxt.Asyn
 	go this.subscribePrivateBody(ch, messageHash)
 	return ch
 }
-func (this *Bitfinex) subscribePrivateBody(ch chan ccxt.AsyncResult[any], messageHash string) any {
+func (this *Bitfinex) subscribePrivateBody(ch chan ccxt.AsyncResult[any], messageHash string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if ccxt.SafeMapIsNil(this.Markets) {
@@ -185,7 +183,6 @@ func (this *Bitfinex) subscribePrivateBody(ch chan ccxt.AsyncResult[any], messag
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r2.Value}
-	return nil
 }
 
 /**
@@ -204,7 +201,7 @@ func (this *Bitfinex) WatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan
 	go this.watchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bitfinex) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Bitfinex) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -242,7 +239,6 @@ func (this *Bitfinex) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], sym
 		limitResolved = ohlcv.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(ohlcv, since, limitResolved, 0, true))}
-	return nil
 }
 
 /**
@@ -259,7 +255,7 @@ func (this *Bitfinex) UnWatchOHLCVAsync(symbol string, optionalArgs ...any) <-ch
 	go this.unWatchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bitfinex) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Bitfinex) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -281,7 +277,7 @@ func (this *Bitfinex) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol st
 	var url string = v1
 	var client ccxt.ClientInterface = this.Client(url)
 	var subId string = "unsubscribe:trade:" + *interval + ":" + *marketId // trade here because we use the key
-	var channelId *string = this.SafeString(client.SubscriptionsSnapshot(), subId, "")
+	var channelId *string = ccxt.SubscriptionString(client, subId, "")
 	var request map[string]any = map[string]any{
 		"event":  "unsubscribe",
 		"chanId": channelId,
@@ -300,7 +296,6 @@ func (this *Bitfinex) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol st
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
-	return nil
 }
 
 func (this *Bitfinex) HandleOHLCV(client ccxt.ClientInterface, message []any, subscription map[string]any) {
@@ -424,7 +419,7 @@ func (this *Bitfinex) WatchTradesAsync(symbol string, optionalArgs ...any) <-cha
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bitfinex) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Bitfinex) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -441,7 +436,6 @@ func (this *Bitfinex) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sy
 		limitResolved = trades.GetLimit(symbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -457,7 +451,7 @@ func (this *Bitfinex) UnWatchTradesAsync(symbol string, optionalArgs ...any) <-c
 	go this.unWatchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bitfinex) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Bitfinex) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -466,7 +460,6 @@ func (this *Bitfinex) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol s
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -484,7 +477,7 @@ func (this *Bitfinex) WatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncR
 	go this.watchMyTradesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bitfinex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) any {
+func (this *Bitfinex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -513,7 +506,6 @@ func (this *Bitfinex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], 
 		limitResolved = trades.GetLimit(symbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySymbolSinceLimit(trades, symbol, since, limitResolved, true))}
-	return nil
 }
 
 /**
@@ -529,7 +521,7 @@ func (this *Bitfinex) WatchTickerAsync(symbol string, optionalArgs ...any) <-cha
 	go this.watchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bitfinex) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *Bitfinex) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -539,7 +531,6 @@ func (this *Bitfinex) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], sym
 	}
 	v1, _ := r.Value.(map[string]any)
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(v1)}
-	return nil
 }
 
 /**
@@ -555,7 +546,7 @@ func (this *Bitfinex) UnWatchTickerAsync(symbol string, optionalArgs ...any) <-c
 	go this.unWatchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bitfinex) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Bitfinex) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -564,7 +555,6 @@ func (this *Bitfinex) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol s
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
-	return nil
 }
 
 func (this *Bitfinex) HandleMyTrade(client ccxt.ClientInterface, message []any, optionalArgs ...any) {
@@ -934,7 +924,7 @@ func (this *Bitfinex) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bitfinex) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Bitfinex) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -953,7 +943,7 @@ func (this *Bitfinex) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBook
 		"freq": freq,
 	}
 	if limit != nil {
-		request["len"] = limit // string, number of price points, '25', '100', default = '25'
+		request["len"] = *limit // string, number of price points, '25', '100', default = '25'
 	}
 	r := <-this.SubscribeAsync("book", symbol, this.DeepExtend(request, params))
 	if r.Err != nil {
@@ -962,7 +952,6 @@ func (this *Bitfinex) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBook
 	v2, _ := r.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v2
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 func (this *Bitfinex) HandleOrderBook(client ccxt.ClientInterface, message []any, subscription map[string]any) {
@@ -1248,7 +1237,7 @@ func (this *Bitfinex) WatchBalanceAsync(optionalArgs ...any) <-chan ccxt.AsyncRe
 	go this.watchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bitfinex) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) any {
+func (this *Bitfinex) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1266,7 +1255,6 @@ func (this *Bitfinex) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], 
 	}
 	v1, _ := r1.Value.(map[string]any)
 	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(v1)}
-	return nil
 }
 
 func (this *Bitfinex) HandleBalance(client ccxt.ClientInterface, message []any, subscription map[string]any) {
@@ -1413,9 +1401,13 @@ func (this *Bitfinex) ParseWsBalance(balance []any) map[string]any {
 	var availableBalance *string = this.SafeString(balance, 4)
 	var account map[string]any = this.Account()
 	if availableBalance != nil {
-		account["free"] = availableBalance
+		account["free"] = *availableBalance
 	}
-	account["total"] = totalBalance
+	if totalBalance != nil {
+		account["total"] = *totalBalance
+	} else {
+		account["total"] = nil
+	}
 	return account
 }
 
@@ -1441,7 +1433,7 @@ func (this *Bitfinex) HandleUnsubscriptionStatus(client ccxt.ClientInterface, me
 	//
 	var channelId *string = this.SafeString(message, "chanId", "")
 	var unSubChannel string = "unsubscribe:" + *channelId
-	var subMessageHash *string = this.SafeString(client.SubscriptionsSnapshot(), unSubChannel, "")
+	var subMessageHash *string = ccxt.SubscriptionString(client, unSubChannel, "")
 	var subscription map[string]any = client.SubscriptionDict("unsubscribe:" + *subMessageHash)
 	client.SubscriptionDel(unSubChannel)
 	var messageHashes []string = this.SafeStringList(subscription, []any{"messageHashes"})
@@ -1509,7 +1501,7 @@ func (this *Bitfinex) AuthenticateAsync(optionalArgs ...any) <-chan ccxt.AsyncRe
 	go this.authenticateBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bitfinex) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalArgs ...any) any {
+func (this *Bitfinex) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1517,7 +1509,7 @@ func (this *Bitfinex) authenticateBody(ch chan ccxt.AsyncResult[*string], option
 	var client ccxt.ClientInterface = this.Client(url)
 	var messageHash string = "authenticated"
 	var future *ccxt.Future = client.ReusableFuture(messageHash)
-	if this.SafeBool(client.SubscriptionsSnapshot(), messageHash) == nil {
+	if ccxt.SubscriptionBool(client, messageHash) == nil {
 		// the auth nonce shares the increasing-nonce requirement (and the counter) with REST requests signed by the same key
 		var nonce int64 = this.IncrementingNonce()
 		var payload string = "AUTH" + strconv.FormatInt(nonce, 10)
@@ -1538,7 +1530,6 @@ func (this *Bitfinex) authenticateBody(ch chan ccxt.AsyncResult[*string], option
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](r.Value)}
-	return nil
 }
 
 func (this *Bitfinex) HandleAuthenticationMessage(client ccxt.ClientInterface, message map[string]any) {
@@ -1573,7 +1564,7 @@ func (this *Bitfinex) WatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bitfinex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Bitfinex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1602,7 +1593,6 @@ func (this *Bitfinex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], op
 		limitResolved = orders.GetLimit(symbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySymbolSinceLimit(orders, symbol, since, limitResolved, true))}
-	return nil
 }
 
 func (this *Bitfinex) HandleOrders(client ccxt.ClientInterface, message []any, subscription map[string]any) {

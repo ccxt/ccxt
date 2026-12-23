@@ -77,7 +77,7 @@ export default class blofin extends Exchange {
                 'fetchFundingRateHistory': true,
                 'fetchFundingRates': false,
                 'fetchGreeks': false,
-                'fetchIndexOHLCV': false,
+                'fetchIndexOHLCV': true,
                 'fetchIsolatedBorrowRate': false,
                 'fetchIsolatedBorrowRates': false,
                 'fetchL3OrderBook': false,
@@ -90,7 +90,7 @@ export default class blofin extends Exchange {
                 'fetchMarginModes': false,
                 'fetchMarketLeverageTiers': true,
                 'fetchMarkets': true,
-                'fetchMarkOHLCV': false,
+                'fetchMarkOHLCV': true,
                 'fetchMySettlementHistory': false,
                 'fetchMyTrades': true,
                 'fetchOHLCV': true,
@@ -1071,12 +1071,15 @@ export default class blofin extends Exchange {
      * @name blofin#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://blofin.com/docs#get-candlesticks
+     * @see https://docs.blofin.com/index.html#get-mark-price-candlesticks
+     * @see https://docs.blofin.com/index.html#get-index-candlesticks
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {string} [params.price] "mark" or "index" for mark price and index price candles
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
@@ -1085,9 +1088,7 @@ export default class blofin extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        let paginate = false;
-        let query: Dict = {};
-        [ paginate, query ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
+        const [ paginate, query ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
         if (paginate) {
             return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, since, limit, timeframe, query, 100) as OHLCV[];
         }
@@ -1105,10 +1106,20 @@ export default class blofin extends Exchange {
         const until = this.safeInteger (query, 'until');
         if (until !== undefined) {
             request['after'] = until;
-            query = this.omit (query, 'until');
         }
-        const response = await this.publicGetMarketCandles (this.extend (request, query));
-        const data = this.safeList (response, 'data', []) as List;
+        const price = this.safeString (query, 'price');
+        const requestParams = this.extend (request, this.omit (query, [ 'until', 'price' ]));
+        let data: List = [];
+        if (price === 'mark') {
+            const markResponse = await this.publicGetMarketMarkPriceCandles (requestParams);
+            data = this.safeList (markResponse, 'data', []);
+        } else if (price === 'index') {
+            const indexResponse = await this.publicGetMarketIndexCandles (requestParams);
+            data = this.safeList (indexResponse, 'data', []);
+        } else {
+            const response = await this.publicGetMarketCandles (requestParams);
+            data = this.safeList (response, 'data', []);
+        }
         return this.parseOHLCVs (data, market, timeframe, since, limitResolved);
     }
 
@@ -3474,6 +3485,7 @@ export default class blofin extends Exchange {
         const request: Dict = {
             'instId': market['id'],
             'marginMode': marginMode,
+            'brokerId': this.safeString (this.options, 'brokerId', 'ec6dd3a7dd982d0b'),
         };
         if (clientOrderId !== undefined) {
             request['clientOrderId'] = clientOrderId;

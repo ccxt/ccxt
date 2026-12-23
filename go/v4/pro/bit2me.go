@@ -68,7 +68,7 @@ func (this *Bit2me) SubscribePublicAsync(name string, symbol string, messageHash
 	go this.subscribePublicBody(ch, name, symbol, messageHash, optionalArgs...)
 	return ch
 }
-func (this *Bit2me) subscribePublicBody(ch chan ccxt.AsyncResult[any], name string, symbol string, messageHash string, optionalArgs ...any) any {
+func (this *Bit2me) subscribePublicBody(ch chan ccxt.AsyncResult[any], name string, symbol string, messageHash string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -90,7 +90,6 @@ func (this *Bit2me) subscribePublicBody(ch chan ccxt.AsyncResult[any], name stri
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -108,7 +107,7 @@ func (this *Bit2me) SubscribePrivateAsync(name string, messageHash string, optio
 	go this.subscribePrivateBody(ch, name, messageHash, optionalArgs...)
 	return ch
 }
-func (this *Bit2me) subscribePrivateBody(ch chan ccxt.AsyncResult[any], name string, messageHash string, optionalArgs ...any) any {
+func (this *Bit2me) subscribePrivateBody(ch chan ccxt.AsyncResult[any], name string, messageHash string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -132,7 +131,6 @@ func (this *Bit2me) subscribePrivateBody(ch chan ccxt.AsyncResult[any], name str
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r2.Value}
-	return nil
 }
 
 /**
@@ -150,7 +148,7 @@ func (this *Bit2me) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-ch
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bit2me) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Bit2me) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -168,7 +166,6 @@ func (this *Bit2me) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookIn
 	v2, _ := r1.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v2
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 func (this *Bit2me) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {
@@ -195,7 +192,11 @@ func (this *Bit2me) HandleOrderBook(client ccxt.ClientInterface, message map[str
 	var symbol string = *this.SafeString(market, "symbol", "")
 	var timestamp *int64 = this.SafeInteger(data, "nonce")
 	var snapshot map[string]any = this.ParseOrderBook(data, symbol, timestamp, "bids", "asks", 0, 1)
-	snapshot["nonce"] = timestamp
+	if timestamp != nil {
+		snapshot["nonce"] = *timestamp
+	} else {
+		snapshot["nonce"] = nil
+	}
 	if !(this.Orderbooks.Get(symbol) != nil) {
 		this.Orderbooks.Store(symbol, this.OrderBook(map[string]any{}))
 	}
@@ -220,7 +221,7 @@ func (this *Bit2me) WatchTradesAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bit2me) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Bit2me) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -244,7 +245,6 @@ func (this *Bit2me) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symb
 		finalLimit = trades.GetLimit(market["symbol"], limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, finalLimit, "timestamp", true))}
-	return nil
 }
 
 func (this *Bit2me) HandleTrades(client ccxt.ClientInterface, message map[string]any) {
@@ -371,7 +371,7 @@ func (this *Bit2me) WatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResul
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bit2me) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Bit2me) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -402,7 +402,6 @@ func (this *Bit2me) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opti
 		finalLimit = orders.GetLimit(unifiedSymbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySymbolSinceLimit(orders, unifiedSymbol, since, finalLimit, true))}
-	return nil
 }
 
 func (this *Bit2me) HandleOrder(client ccxt.ClientInterface, message map[string]any) {
@@ -526,7 +525,7 @@ func (this *Bit2me) WatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.watchMyTradesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bit2me) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) any {
+func (this *Bit2me) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -557,7 +556,6 @@ func (this *Bit2me) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], op
 		finalLimit = trades.GetLimit(unifiedSymbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySymbolSinceLimit(trades, unifiedSymbol, since, finalLimit, true))}
-	return nil
 }
 
 func (this *Bit2me) HandleMyTrade(client ccxt.ClientInterface, message map[string]any) {
@@ -609,7 +607,7 @@ func (this *Bit2me) WatchBalanceAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.watchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bit2me) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) any {
+func (this *Bit2me) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -619,7 +617,6 @@ func (this *Bit2me) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 	}
 	v1, _ := r.Value.(map[string]any)
 	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(v1)}
-	return nil
 }
 
 func (this *Bit2me) HandleBalance(client ccxt.ClientInterface, message map[string]any) {
@@ -665,7 +662,7 @@ func (this *Bit2me) CreateOrderWsAsync(symbol string, typeVar string, side strin
 	go this.createOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Bit2me) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Bit2me) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var price *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -688,8 +685,16 @@ func (this *Bit2me) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symb
 	var clientOrderId *string = this.SafeString(restRequest, "clientOrderId")
 	var request map[string]any = this.OmitDict(restRequest, "orderType")
 	request["event"] = "add-order"
-	request["type"] = orderType
-	request["clientOrderId"] = clientOrderId
+	if orderType != nil {
+		request["type"] = *orderType
+	} else {
+		request["type"] = nil
+	}
+	if clientOrderId != nil {
+		request["clientOrderId"] = *clientOrderId
+	} else {
+		request["clientOrderId"] = nil
+	}
 	// the response carries no request id, it is matched by the client order id, and an error only by the symbol
 	dict1, _ := ccxt.SafeMapGet(this.Options, "pendingWsOrders").(map[string]any)
 	if dict1 == nil {
@@ -705,7 +710,6 @@ func (this *Bit2me) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symb
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: ccxt.OrderFromMap(r2.Value)}
-	return nil
 }
 
 /**
@@ -789,7 +793,7 @@ func (this *Bit2me) CancelOrderWsAsync(id string, optionalArgs ...any) <-chan cc
 	go this.cancelOrderWsBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Bit2me) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id string, optionalArgs ...any) any {
+func (this *Bit2me) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -812,7 +816,6 @@ func (this *Bit2me) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id s
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: ccxt.OrderFromMap(r2.Value)}
-	return nil
 }
 
 func (this *Bit2me) HandleCancelOrder(client ccxt.ClientInterface, message map[string]any) {
@@ -854,7 +857,7 @@ func (this *Bit2me) CancelOrdersWsAsync(ids []string, optionalArgs ...any) <-cha
 	go this.cancelOrdersWsBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Bit2me) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], ids []string, optionalArgs ...any) any {
+func (this *Bit2me) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], ids []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -877,7 +880,6 @@ func (this *Bit2me) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], i
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(r2.Value)}
-	return nil
 }
 
 func (this *Bit2me) HandleCancelOrders(client ccxt.ClientInterface, message map[string]any) {
@@ -939,7 +941,7 @@ func (this *Bit2me) CancelAllOrdersWsAsync(optionalArgs ...any) <-chan ccxt.Asyn
 	go this.cancelAllOrdersWsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bit2me) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Bit2me) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -967,7 +969,6 @@ func (this *Bit2me) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order]
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(r2.Value)}
-	return nil
 }
 
 func (this *Bit2me) HandleCancelAllOrders(client ccxt.ClientInterface, message map[string]any) {
@@ -1010,7 +1011,7 @@ func (this *Bit2me) AuthenticateAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.authenticateBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bit2me) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalArgs ...any) any {
+func (this *Bit2me) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1019,7 +1020,7 @@ func (this *Bit2me) authenticateBody(ch chan ccxt.AsyncResult[*string], optional
 	var client ccxt.ClientInterface = this.Client(url)
 	var messageHash string = "authenticated"
 	var future *ccxt.Future = client.ReusableFuture(messageHash)
-	if this.SafeBool(client.SubscriptionsSnapshot(), messageHash) == nil {
+	if ccxt.SubscriptionBool(client, messageHash) == nil {
 		// the token is valid for one minute, it is only used to open the session
 		r := <-this.PrivatePostV1SigninApikey(params)
 		if r.Err != nil {
@@ -1041,7 +1042,6 @@ func (this *Bit2me) authenticateBody(ch chan ccxt.AsyncResult[*string], optional
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](r1.Value)}
-	return nil
 }
 
 func (this *Bit2me) HandleAuthenticate(client ccxt.ClientInterface, message map[string]any) {

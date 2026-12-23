@@ -188,6 +188,9 @@ function testYmd() {
     const testMs = nowMs - nowMs + 1750123456789; // 17 June 2025, typed like a clock reading
     const value = exchange.ymd(testMs, '_');
     assert(value === '2025_06_17');
+    // the last millisecond of the day still belongs to that day
+    const endOfDayMs = nowMs - nowMs + 1750204799999; // 2025-06-17T23:59:59.999Z
+    assert(exchange.ymd(endOfDayMs, '_') === '2025_06_17');
 }
 function testYmdhms() {
     const exchange = new ccxt.Exchange({
@@ -196,7 +199,9 @@ function testYmdhms() {
     const nowMs = exchange.milliseconds();
     const testMs = nowMs - nowMs + 1750123456789; // 17 June 2025, typed like a clock reading
     const value = exchange.ymdhms(testMs, '_');
-    assert(value === '2025-06-17_01:24:16' || value === '2025-06-17_01:24:17'); // todo: php/py rounds up to 17
+    assert(value === '2025-06-17_01:24:16'); // milliseconds are truncated, not rounded
+    const endOfDayMs = nowMs - nowMs + 1750204799999; // 2025-06-17T23:59:59.999Z
+    assert(exchange.ymdhms(endOfDayMs) === '2025-06-17 23:59:59');
 }
 function testDatetime() {
     testIso8601();

@@ -610,9 +610,7 @@ public partial class sxbet : PredictionExchange
         {
             throw new BadRequest((this.id + " approve() could not resolve the base token address from /metadata/obv3"));
         }
-        (string?, IDictionary<string, object>) _tuple2 = this.handleOptionStringAndParams2(parameters, "approve", "spender", "transferToProxySpender", executorAddress);
-        string spender = _tuple2.Item1;
-        IDictionary<string, object> paramsSpender = _tuple2.Item2;
+        (string spender, IDictionary<string, object> paramsSpender) = this.handleOptionStringAndParams2(parameters, "approve", "spender", "transferToProxySpender", executorAddress);
         if ((spender == null))
         {
             throw new BadRequest((this.id + " approve() could not resolve the transfer-to-proxy executor from /metadata/obv3 - pass params.spender"));
@@ -727,9 +725,7 @@ public partial class sxbet : PredictionExchange
         {
             defaultTif = "GTC";
         }
-        (string?, IDictionary<string, object>) _tuple3 = this.handleOptionStringAndParams(parameters, "createOrder", "timeInForce", defaultTif);
-        string timeInForce = _tuple3.Item1;
-        IDictionary<string, object> paramsTimeInForce = _tuple3.Item2;
+        (string timeInForce, IDictionary<string, object> paramsTimeInForce) = this.handleOptionStringAndParams(parameters, "createOrder", "timeInForce", defaultTif);
         // an explicit IOC/FOK on a 'limit' order is honored verbatim - the venue executes exactly
         // that time-in-force. only GTC on a 'market' order is refused: it would silently rest,
         // contradicting the immediate-fill semantics the type promises
@@ -2580,7 +2576,7 @@ public partial class sxbet : PredictionExchange
         {
             throw new AuthenticationError((((this.id + " ") + path) + " is a private endpoint and requires the apiKey credential (the x-sx-api-key header)"));
         }
-        string baseUrl = ((string)(this.urlsApi?.TryGetValue("sxbet", out var _item4) == true ? _item4 : null));
+        string baseUrl = ((string)(this.urlsApi?.TryGetValue("sxbet", out var _item2) == true ? _item2 : null));
         string groupUrl = this.safeString(this.urlsApi, apiGroup);
         if ((groupUrl != null))
         {

@@ -90,7 +90,7 @@ impl Kucoinfutures {
 
     pub async fn fetch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("futuresPublicGetAllTickers")); __m };
             let mut extendedRequest: Dict = self.extend_t(Value::Map(request), &[&(params)]);
@@ -103,7 +103,7 @@ impl Kucoinfutures {
         let mut amount: f64 = amount;
         let mut fromAccount: String = fromAccount.to_string();
         let mut toAccount: String = toAccount.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -123,7 +123,7 @@ impl Kucoinfutures {
             let mut query: Dict = self.extend_t(Value::Map(request), &[&(params)]);
             let mut response: Dict = <Dict as EndpointBody>::from_body((if transferOut { { let __a0 = Value::Dict(query); IntoRaw::into_raw(self.parent.futures_private_post_transfer_out(&[&__a0]).await) } } else { { let __a0 = Value::Dict(query); IntoRaw::into_raw(self.parent.futures_private_post_transfer_in(&[&__a0]).await) } })).unwrap_or_default();
             let mut data: Dict = self.safe_dict_k_t(&(response), "data");
-            return Value::Dict({ let __arg_1: Dict = (crate::exchange::DerivedExchange::parse_transfer(&self.parent, Some(&(data)), Some(&(currency)))).unwrap_or_default(); let __arg_2: Dict = { let mut __m = IndexMap::new(); __m.insert("amount".to_string(), Value::from(self.parse_number(&(amountToPrecision), &[]).as_f64())); __m.insert("fromAccount".to_string(), Value::from(fromAccount)); __m.insert("toAccount".to_string(), Value::from(toAccount)); Arc::new(__m) }; self.extend_t(__arg_1, &[&(__arg_2)]) });
+            return Value::Dict({ let __arg_1: Dict = (crate::exchange::DerivedExchange::parse_transfer(&self.parent, Some(&(data)), Some(&(currency)))).unwrap_or_default(); let __arg_2: Dict = { let mut __m = IndexMap::new(); __m.insert("amount".to_string(), Value::from(self.parse_number_f64(&(amountToPrecision)))); __m.insert("fromAccount".to_string(), Value::from(fromAccount)); __m.insert("toAccount".to_string(), Value::from(toAccount)); Arc::new(__m) }; self.extend_t(__arg_1, &[&(__arg_2)]) });
         }).await?))
     }
 

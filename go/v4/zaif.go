@@ -311,7 +311,7 @@ func (this *Zaif) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]Ma
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Zaif) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Zaif) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -342,7 +342,6 @@ func (this *Zaif) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 	//     ]
 	//
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(markets))}
-	return nil
 }
 
 func (this *Zaif) ParseMarket(market any) map[string]any {
@@ -430,8 +429,16 @@ func (this *Zaif) ParseBalance(response map[string]any) map[string]any {
 		var code *string = this.SafeCurrencyCode(&currencyId)
 		var balance *string = this.SafeString(funds, currencyId)
 		var account map[string]any = this.Account()
-		account["free"] = balance
-		account["total"] = balance
+		if balance != nil {
+			account["free"] = *balance
+		} else {
+			account["free"] = nil
+		}
+		if balance != nil {
+			account["total"] = *balance
+		} else {
+			account["total"] = nil
+		}
 		if deposit != nil {
 			_, ok2 := deposit[currencyId]
 			if ok2 {
@@ -459,7 +466,7 @@ func (this *Zaif) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[Bala
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Zaif) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *Zaif) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -475,7 +482,6 @@ func (this *Zaif) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs .
 	}
 	var response map[string]any = r1.Value
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalance(response))}
-	return nil
 }
 
 /**
@@ -493,7 +499,7 @@ func (this *Zaif) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-chan
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Zaif) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Zaif) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -513,7 +519,6 @@ func (this *Zaif) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol stri
 	}
 	var response map[string]any = r1.Value
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(response, market["symbol"]))}
-	return nil
 }
 
 func (this *Zaif) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
@@ -572,7 +577,7 @@ func (this *Zaif) FetchTickerAsync(symbol string, optionalArgs ...any) <-chan As
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Zaif) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Zaif) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -603,7 +608,6 @@ func (this *Zaif) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, op
 	// }
 	//
 	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(ticker, market)}
-	return nil
 }
 
 func (this *Zaif) ParseTrade(trade any, optionalArgs ...any) Trade {
@@ -668,7 +672,7 @@ func (this *Zaif) FetchTradesAsync(symbol string, since *int64, limit *int64, pa
 	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Zaif) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
+func (this *Zaif) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -713,7 +717,6 @@ func (this *Zaif) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, s
 		}
 	}
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
-	return nil
 }
 
 /**
@@ -734,7 +737,7 @@ func (this *Zaif) CreateOrderAsync(symbol string, typeVar string, side string, a
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Zaif) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Zaif) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -775,7 +778,6 @@ func (this *Zaif) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 		"info": response,
 		"id":   this.NumberToString(data["order_id"]),
 	}, market)}
-	return nil
 }
 
 /**
@@ -793,7 +795,7 @@ func (this *Zaif) CancelOrderAsync(id string, optionalArgs ...any) <-chan AsyncR
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Zaif) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Zaif) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -824,7 +826,6 @@ func (this *Zaif) cancelOrderBody(ch chan AsyncResult[Order], id string, optiona
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(data)}
-	return nil
 }
 
 func (this *Zaif) ParseOrder(order map[string]any, optionalArgs ...any) Order {
@@ -907,7 +908,7 @@ func (this *Zaif) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int6
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Zaif) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Zaif) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -935,7 +936,6 @@ func (this *Zaif) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(this.AddKeyInArrayItems(data, "id"), market, since, limit))}
-	return nil
 }
 
 /**
@@ -954,7 +954,7 @@ func (this *Zaif) FetchClosedOrdersAsync(symbol *string, since *int64, limit *in
 	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Zaif) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Zaif) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -988,7 +988,6 @@ func (this *Zaif) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *st
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(this.AddKeyInArrayItems(data, "id"), market, since, limit))}
-	return nil
 }
 
 /**
@@ -1008,7 +1007,7 @@ func (this *Zaif) WithdrawAsync(code string, amount float64, address string, opt
 	go this.withdrawBody(ch, code, amount, address, optionalArgs...)
 	return ch
 }
-func (this *Zaif) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) any {
+func (this *Zaif) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1030,7 +1029,11 @@ func (this *Zaif) withdrawBody(ch chan AsyncResult[Transaction], code string, am
 		"address":  address,
 	}
 	if tagWithdrawTag != nil {
-		request["message"] = tagWithdrawTag
+		if tagWithdrawTag != nil {
+			request["message"] = *tagWithdrawTag
+		} else {
+			request["message"] = nil
+		}
 	}
 	r1 := <-this.PrivatePostWithdraw(this.Extend(request, paramsWithdrawTag))
 	if r1.Err != nil {
@@ -1058,7 +1061,6 @@ func (this *Zaif) withdrawBody(ch chan AsyncResult[Transaction], code string, am
 		returnData = map[string]any{}
 	}
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(returnData, currency)}
-	return nil
 }
 
 func (this *Zaif) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {

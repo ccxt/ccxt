@@ -76,16 +76,14 @@ public partial class bit2me : Exchange
     public async override Task<IDictionary<string, object>> fetchCurrencies(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchCurrencies", "includeTestnet", false);
-        bool? includeTestnet = _tuple1.Item1;
-        IDictionary<string, object> query = _tuple1.Item2;
+        (bool? includeTestnet, IDictionary<string, object> query) = this.handleOptionBoolAndParams(parameters, "fetchCurrencies", "includeTestnet", false);
         string includeTestnetValue = ((((includeTestnet == true))) ? "true" : "false");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "includeTestnet", includeTestnetValue } };
-        Task<Dictionary<string, object>> _pt2 = this.publicGetV2CurrencyAssets(this.extend(request, query));
-        Task<List<object>> _pt3 = this.publicGetV1WalletSettingsAssets(query);
-        List<Task> promises = new List<Task>() { _pt2, _pt3 };
+        Task<Dictionary<string, object>> _pt1 = this.publicGetV2CurrencyAssets(this.extend(request, query));
+        Task<List<object>> _pt2 = this.publicGetV1WalletSettingsAssets(query);
+        List<Task> promises = new List<Task>() { _pt1, _pt2 };
         await Task.WhenAll(promises);
-        List<object> responses = new List<object>() { _pt2.Result, _pt3.Result };
+        List<object> responses = new List<object>() { _pt1.Result, _pt2.Result };
         //
         // assets
         //
@@ -405,10 +403,10 @@ public partial class bit2me : Exchange
     * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v1/trading/candle/get
     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
     * @param {string} timeframe the length of time each candle represents
-    * @param {int} [since] timestamp in ms of the earliest candle to fetch
+    * @param {int} [since] inclusive lower timestamp in ms
     * @param {int} [limit] the maximum amount of candles to fetch, default 1000, max 1000
     * @param {object} [params] extra parameters specific to the exchange API endpoint
-    * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+    * @param {int} [params.until] exclusive upper timestamp in ms
     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
     * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
     */
@@ -418,39 +416,41 @@ public partial class bit2me : Exchange
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         Dictionary<string, object> market = this.market(symbol);
-        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple4.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple4.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         Int64 maxLimit = 1000L;
+        Int64 duration = (this.parseTimeframe(timeframe) * 1000L);
         if ((paginate == true))
         {
-            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit);
+            Int64? firstCandle = since;
+            if ((since != null))
+            {
+                // Start the first page at a candle boundary so later pages do not overlap an unaligned first page.
+                firstCandle = (this.parseToInt(Math.Ceiling((((double)(since ?? 0L)) / ((double)duration)))) * duration);
+            }
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, firstCandle, limit, timeframe, paramsPaginate, maxLimit);
         }
         Int64 requestLimit = ((((limit == null))) ? maxLimit : Math.Min((limit ?? 0L), maxLimit));
-        IList<object> _tuple5 = this.handleParamInteger(paramsPaginate, "until");
-        Int64? until = ((Int64?)_tuple5[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple5[1]);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleParamInteger(paramsPaginate, "until");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "interval", this.safeString(this.timeframes, timeframe, timeframe) }, { "limit", requestLimit } };
+        Int64? window = (requestLimit * duration);
+        // Send both bounds because Bit2Me can return candles outside the requested window when endTime is omitted.
+        // Bit2Me excludes startTime, while CCXT includes the lower bound.
         if ((since != null))
         {
-            request["startTime"] = since;
+            request["startTime"] = Math.Max(1L, ((since ?? 0L) - 1L));
+            request["endTime"] = ((((until == null))) ? this.sum(since, window) : until);
+        }
+        else if ((until != null))
+        {
+            Int64? endTime = this.parseToInt(until);
+            request["startTime"] = (((endTime ?? 0L) - (window ?? 0L)) - 1L);
+            request["endTime"] = endTime;
         }
         else
         {
-            // the endpoint returns the oldest candles first, so request a window that covers `limit` candles
-            Int64? duration = (this.parseTimeframe(timeframe) * 1000L);
-            if ((until != null))
-            {
-                request["startTime"] = ((until ?? 0L) - (requestLimit * (duration ?? 0L)));
-            }
-            else
-            {
-                request["startTime"] = (this.milliseconds() - (requestLimit * (duration ?? 0L)));
-            }
-        }
-        if ((until != null))
-        {
-            request["endTime"] = until;
+            Int64 now = this.milliseconds();
+            request["startTime"] = ((now - (window ?? 0L)) - 1L);
+            request["endTime"] = now;
         }
         List<object> response = await this.publicGetV1TradingCandle(this.extend(request, paramsUntil));
         //
@@ -630,9 +630,7 @@ public partial class bit2me : Exchange
         }
         IDictionary<string, object> query = this.omit(parameters, new List<object>() { "triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "stopLimitPrice", "cost", "clientOrderId" });
         bool? postOnly = false;
-        IList<object> _tuple6 = this.handlePostOnly(isMarketOrder, false, query);
-        postOnly = ((bool?)_tuple6[0]);
-        query = ((IDictionary<string, object>)_tuple6[1]);
+        (postOnly, query) = this.handlePostOnly(isMarketOrder, false, query);
         string timeInForce = this.safeStringUpper(query, "timeInForce");
         query = this.omit(query, "timeInForce");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "side", side }, { "orderType", type } };
@@ -894,9 +892,7 @@ public partial class bit2me : Exchange
         {
             request["limit"] = Math.Min((limit ?? 0L), 100L);
         }
-        IList<object> _tuple7 = this.handleParamInteger(parameters, "until");
-        Int64? until = ((Int64?)_tuple7[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple7[1]);
+        (Int64? until, IDictionary<string, object> query) = this.handleParamInteger(parameters, "until");
         // startTime and endTime must always be sent together
         if ((((since != null)) || ((until != null))))
         {
@@ -1098,9 +1094,7 @@ public partial class bit2me : Exchange
         {
             request["limit"] = Math.Min((limit ?? 0L), 50L);
         }
-        IList<object> _tuple8 = this.handleParamInteger(parameters, "until");
-        Int64? until = ((Int64?)_tuple8[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple8[1]);
+        (Int64? until, IDictionary<string, object> query) = this.handleParamInteger(parameters, "until");
         // startTime and endTime must always be sent together
         if ((((since != null)) || ((until != null))))
         {
@@ -1278,9 +1272,7 @@ public partial class bit2me : Exchange
         {
             request["limit"] = Math.Min((limit ?? 0L), 100L);
         }
-        IList<object> _tuple9 = this.handleParamInteger(parameters, "until");
-        Int64? until = ((Int64?)_tuple9[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple9[1]);
+        (Int64? until, IDictionary<string, object> query) = this.handleParamInteger(parameters, "until");
         if ((until != null))
         {
             request["to"] = this.iso8601(until);

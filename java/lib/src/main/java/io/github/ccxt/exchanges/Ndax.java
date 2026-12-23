@@ -25,7 +25,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Ndax extends NdaxApi {
     public Ndax() {
@@ -41,20 +40,16 @@ public class Ndax extends NdaxApi {
     }
 
     /**
-     * @method
-     * @name ndax#fetchStatus
      * @description the latest known information on the availability of the exchange API
      * @see https://apidoc.ndax.io/#ping
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetPing(parameters)).join();
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetPing(params)).join();
         //
         //     {
         //         "msg":"PONG"
@@ -68,30 +63,27 @@ public class Ndax extends NdaxApi {
         _m0.put("eta", null);
         _m0.put("url", null);
         _m0.put("info", response);
-        return _m0;
+        return new Status(_m0);
     }
 
     /**
-     * @method
-     * @name ndax#signIn
      * @description sign in, must be called prior to using other authenticated methods
      * @see https://apidoc.ndax.io/#authenticate2fa
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns response from exchange
      */
-    public CompletableFuture<Object> signIn(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.signInCore(parameters));
+    public CompletableFuture<Object> signIn(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.signInCore(params));
     }
 
-    private Object signInCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> signInCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         if (((((this.login) == null)) || (((this.password) == null)))) {
             throw new AuthenticationError((this.id + " signIn() requires exchange.login, exchange.password"));
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("grant_type", "client_credentials");
-        Map<String, Object> response = (this.publicGetAuthenticate(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetAuthenticate(this.extend(request, params))).join();
         //
         //     {
         //         "Authenticated":true,
@@ -115,7 +107,7 @@ public class Ndax extends NdaxApi {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("Code", this.totp(this.twofa));
             request = _m0;
-            Map<String, Object> responseInner = (this.publicGetAuthenticate2FA(this.extend(request, parameters))).join();
+            Map<String, Object> responseInner = (this.publicGetAuthenticate2FA(this.extend(request, params))).join();
             //
             //     {
             //         "Authenticated": true,
@@ -131,23 +123,20 @@ public class Ndax extends NdaxApi {
     }
 
     /**
-     * @method
-     * @name ndax#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://apidoc.ndax.io/#getproducts
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("omsId", omsId);
-        List<Object> response = (this.publicGetGetProducts(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetGetProducts(this.extend(request, params))).join();
         //
         //    [
         //        {
@@ -209,23 +198,19 @@ public class Ndax extends NdaxApi {
     }
 
     /**
-     * @method
-     * @name ndax#fetchMarkets
      * @description retrieves data on all markets for ndax
      * @see https://apidoc.ndax.io/#getinstruments
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("omsId", omsId);
-        List<Object> response = (this.publicGetGetInstruments(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetGetInstruments(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -345,7 +330,7 @@ public class Ndax extends NdaxApi {
         if (priceKey == null) { priceKey = 6L; }
         if (amountKey == null) { amountKey = 8L; }
         if (countOrIdKey == null) { countOrIdKey = 2L; }
-        Long nonce = this.safeInteger(this.safeList(orderbook, 0L, (List<Object>) null), 0L);
+        Long nonce = this.safeInteger(this.safeList(orderbook, 0L, null), 0L);
         Long latestTimestamp = this.safeInteger(new ArrayList<Object>(Arrays.asList(timestamp)), 0L);
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("symbol", symbol);
@@ -357,7 +342,7 @@ public class Ndax extends NdaxApi {
         List<Object> bids = new ArrayList<Object>();
         List<Object> asks = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) ((List<?>) (orderbook)).size()); i++) {
-            List<Object> level = (List<Object>) (Object) (this.safeList(orderbook, i, (List<Object>) null));
+            List<Object> level = this.safeList(orderbook, i, null);
             Long newTimestamp = this.safeInteger(level, 2L);
             if ((((((newTimestamp) != null))) && (((((((latestTimestamp) == null))) || ((((newTimestamp) != null && (latestTimestamp) != null && ((newTimestamp).longValue() > (latestTimestamp).longValue()))))))))) {
                 latestTimestamp = newTimestamp;
@@ -384,21 +369,15 @@ public class Ndax extends NdaxApi {
     }
 
     /**
-     * @method
-     * @name ndax#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://apidoc.ndax.io/#getl2snapshot
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -409,7 +388,7 @@ public class Ndax extends NdaxApi {
         request.put("omsId", omsId);
         request.put("InstrumentId", ((market) == null ? null : (market).get("id")));
         request.put("Depth", limitValue);
-        List<Object> response = (this.publicGetGetL2Snapshot(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetGetL2Snapshot(this.extend(request, params))).join();
         //
         //     [
         //         [
@@ -432,7 +411,7 @@ public class Ndax extends NdaxApi {
         //         [97244115,0,1607456142964,0,19069.32,1,19069.99,8,0.141604,1],
         //     ]
         //
-        return this.parseOrderBook(response, symbol, null, "bids", "asks", 6L, 8L, 2L);
+        return new OrderBook(this.parseOrderBook(response, symbol, null, "bids", "asks", 6L, 8L, 2L));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -520,25 +499,21 @@ public class Ndax extends NdaxApi {
     }
 
     /**
-     * @method
-     * @name ndax#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://apidoc.ndax.io/#cmc-summary
      * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        List<Object> response = (this.publicGetSummary(parameters)).join();
+        List<Object> response = (this.publicGetSummary(params)).join();
         //
         //     [
         //         {
@@ -554,24 +529,19 @@ public class Ndax extends NdaxApi {
         //         }
         //     ]
         //
-        return this.filterByArrayTickers(this.parseTickers(response, null, new HashMap<String, Object>()), "symbol", symbolsNormalized);
+        return new Tickers(this.filterByArrayTickers(this.parseTickers(response, null, new HashMap<String, Object>()), "symbol", symbolsNormalized));
     }
 
     /**
-     * @method
-     * @name ndax#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://apidoc.ndax.io/#getlevel1
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -580,7 +550,7 @@ public class Ndax extends NdaxApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("omsId", omsId);
         request.put("InstrumentId", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetGetLevel1(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetGetLevel1(this.extend(request, params))).join();
         //
         //     {
         //         "OMSId":1,
@@ -611,7 +581,7 @@ public class Ndax extends NdaxApi {
         //         "Rolling24HrPxChangePercent":0,
         //     }
         //
-        return this.parseTicker(response, market);
+        return new Ticker(this.parseTicker(response, market));
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -632,24 +602,17 @@ public class Ndax extends NdaxApi {
     }
 
     /**
-     * @method
-     * @name ndax#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://apidoc.ndax.io/#gettickerhistory
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -676,7 +639,7 @@ public class Ndax extends NdaxApi {
                 (request).put("ToDate", this.ymdhms(toMs));
             }
         }
-        List<Object> response = (this.publicGetGetTickerHistory(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetGetTickerHistory(this.extend(request, params))).join();
         //
         //     [
         //         [1607299260000,19069.32,19069.32,19069.32,19069.32,0,19069.31,19069.32,8,1607299200000],
@@ -684,7 +647,7 @@ public class Ndax extends NdaxApi {
         //         [1607299380000,19069.32,19069.32,19069.32,19069.32,0,19069.31,19069.32,8,1607299320000],
         //     ]
         //
-        return this.parseOHLCVs(response, market, timeframe, since, limit, false);
+        return BaseExchange.toArray(this.parseOHLCVs(response, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -859,22 +822,13 @@ public class Ndax extends NdaxApi {
         return this.safeTrade(_m1, market);
     }
 
-    /**
-     * @method
-     * @name ndax#fetchTrades
-     * @description get the list of most recent trades for a particular symbol
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
-     */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    /** @description get the list of most recent trades for a particular symbol */
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -886,7 +840,7 @@ public class Ndax extends NdaxApi {
         if (((limit) != null)) {
             (request).put("Count", limit);
         }
-        List<Object> response = (this.publicGetGetLastTrades(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetGetLastTrades(this.extend(request, params))).join();
         //
         //     [
         //         [6913253,8,0.03340802,19116.08,2543425077,2543425482,1606935922416,0,1,0,0],
@@ -894,23 +848,20 @@ public class Ndax extends NdaxApi {
         //         [6913255,8,0.000006,19107.81,2543430495,2543430793,1606935933881,2,0,0,0],
         //     ]
         //
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name ndax#fetchAccounts
      * @description fetch all the accounts associated with a profile
      * @see https://apidoc.ndax.io/#getuseraccounts
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/?id=account-structure} indexed by the account type
      */
-    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Account ? (Account) _el : new Account(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(params));
     }
 
-    private Object fetchAccountsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Account> fetchAccountsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if ((((((this.login) == null))) || ((java.util.Objects.equals(this.login, ""))))) {
             throw new AuthenticationError((this.id + " fetchAccounts() requires exchange.login email credential"));
         }
@@ -920,7 +871,7 @@ public class Ndax extends NdaxApi {
         request.put("omsId", omsId);
         request.put("UserId", this.uid);
         request.put("UserName", this.login);
-        List<Object> response = (this.privateGetGetUserAccounts(this.extend(request, parameters))).join();
+        List<Object> response = (this.privateGetGetUserAccounts(this.extend(request, params))).join();
         //
         //     [ 449 ] // comma-separated list of account ids
         //
@@ -934,7 +885,7 @@ public class Ndax extends NdaxApi {
             _m0.put("info", accountId);
             (result).add(_m0);
         }
-        return result;
+        return BaseExchange.toArray(result, Account.class, Account::new);
     }
 
     public Balances parseBalanceList(List<Object> response) {
@@ -943,7 +894,7 @@ public class Ndax extends NdaxApi {
         result.put("timestamp", null);
         result.put("datetime", null);
         for (int i = 0; i < (int) ((long) (response).size()); i++) {
-            Map<String, Object> balance = this.safeDict(response, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(response, i, null);
             String currencyId = this.safeString(balance, "ProductId");
             if ((((((((currencyId) != null))) && ((((this.currencies_by_id) != null))))) && ((((this.currencies_by_id) != null && (this.currencies_by_id).containsKey(currencyId)))))) {
                 String code = this.safeCurrencyCode(currencyId, null);
@@ -959,27 +910,23 @@ public class Ndax extends NdaxApi {
     }
 
     /**
-     * @method
-     * @name ndax#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://apidoc.ndax.io/#getaccountpositions
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadAccounts(false, new HashMap<String, Object>())).join();
-        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, (Map<String, Object>) null), "id")));
-        Long accountId = this.safeInteger2(parameters, "accountId", "AccountId", defaultAccountId);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
+        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, null), "id")));
+        Long accountId = this.safeInteger2(params, "accountId", "AccountId", defaultAccountId);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("omsId", omsId);
         request.put("AccountId", accountId);
@@ -1015,7 +962,7 @@ public class Ndax extends NdaxApi {
         //         },
         //     ]
         //
-        return this.parseBalanceList(response);
+        return new Balances(this.parseBalanceList(response));
     }
 
     public String parseLedgerEntryType(String type) {
@@ -1094,30 +1041,26 @@ public class Ndax extends NdaxApi {
     }
 
     /**
-     * @method
-     * @name ndax#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
      * @see https://apidoc.ndax.io/#getaccounttransactions
      * @param {string} [code] unified currency code, default is undefined
      * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
      * @param {int} [limit] max number of ledger entries to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadAccounts(false, new HashMap<String, Object>())).join();
-        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, (Map<String, Object>) null), "id")));
-        Long accountId = this.safeInteger2(parameters, "accountId", "AccountId", defaultAccountId);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
+        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, null), "id")));
+        Long accountId = this.safeInteger2(params, "accountId", "AccountId", defaultAccountId);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("omsId", omsId);
         request.put("AccountId", accountId);
@@ -1143,11 +1086,11 @@ public class Ndax extends NdaxApi {
         //         },
         //     ]
         //
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
-        return this.parseLedger(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseLedger(response, currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
     }
 
     public String parseOrderStatus(String status) {
@@ -1260,36 +1203,31 @@ public class Ndax extends NdaxApi {
     }
 
     /**
-     * @method
-     * @name ndax#createOrder
      * @description create a trade order
      * @see https://apidoc.ndax.io/#sendorder
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.triggerPrice] the price at which a trigger order would be triggered
      * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadAccounts(false, new HashMap<String, Object>())).join();
-        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, (Map<String, Object>) null), "id")));
-        Long accountId = this.safeInteger2(parameters, "accountId", "AccountId", defaultAccountId);
-        Long clientOrderId = this.safeInteger2(parameters, "ClientOrderId", "clientOrderId");
+        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, null), "id")));
+        Long accountId = this.safeInteger2(params, "accountId", "AccountId", defaultAccountId);
+        Long clientOrderId = this.safeInteger2(params, "ClientOrderId", "clientOrderId");
         Long orderType = this.safeInteger(((this.options) == null ? null : (this.options).get("orderTypes")), this.capitalize(type));
-        String triggerPrice = this.safeString(parameters, "triggerPrice");
+        String triggerPrice = this.safeString(params, "triggerPrice");
         if (((triggerPrice) != null)) {
             if (java.util.Objects.equals(type, "market")) {
                 orderType = 3L;
@@ -1297,7 +1235,7 @@ public class Ndax extends NdaxApi {
                 orderType = 4L;
             }
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("accountId", "AccountId", "clientOrderId", "ClientOrderId", "triggerPrice")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("accountId", "AccountId", "clientOrderId", "ClientOrderId", "triggerPrice")));
         Map<String, Object> market = this.market(symbol);
         Long orderSide = Long.valueOf((((java.util.Objects.equals(side, "buy"))) ? (0L) : (1L)));
         String amountString = this.amountToPrecision(symbol, amount);
@@ -1329,38 +1267,32 @@ public class Ndax extends NdaxApi {
         //         "OrderId": 2543565231
         //     }
         //
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name ndax#editOrder
      * @description cancels an open order and places a new order
      * @see https://apidoc.ndax.io/#cancelreplaceorder
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} [amount] how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadAccounts(false, new HashMap<String, Object>())).join();
-        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, (Map<String, Object>) null), "id")));
-        Long accountId = this.safeInteger2(parameters, "accountId", "AccountId", defaultAccountId);
-        Long clientOrderId = this.safeInteger2(parameters, "ClientOrderId", "clientOrderId");
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("accountId", "AccountId", "clientOrderId", "ClientOrderId")));
+        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, null), "id")));
+        Long accountId = this.safeInteger2(params, "accountId", "AccountId", defaultAccountId);
+        Long clientOrderId = this.safeInteger2(params, "ClientOrderId", "clientOrderId");
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("accountId", "AccountId", "clientOrderId", "ClientOrderId")));
         Map<String, Object> market = this.market(symbol);
         Long orderSide = Long.valueOf((((java.util.Objects.equals(side, "buy"))) ? (0L) : (1L)));
         String amountString = this.amountToPrecision(symbol, amount);
@@ -1392,38 +1324,31 @@ public class Ndax extends NdaxApi {
         //         "origClOrdId": 91011,
         //     }
         //
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name ndax#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://apidoc.ndax.io/#gettradeshistory
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadAccounts(false, new HashMap<String, Object>())).join();
-        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, (Map<String, Object>) null), "id")));
-        Long accountId = this.safeInteger2(parameters, "accountId", "AccountId", defaultAccountId);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
+        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, null), "id")));
+        Long accountId = this.safeInteger2(params, "accountId", "AccountId", defaultAccountId);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("omsId", omsId);
         request.put("AccountId", accountId);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("InstrumentId", ((market) == null ? null : (market).get("id")));
@@ -1478,32 +1403,28 @@ public class Ndax extends NdaxApi {
         //         }
         //     ]
         //
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name ndax#cancelAllOrders
      * @description cancel all open orders
      * @see https://apidoc.ndax.io/#cancelallorders
      * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadAccounts(false, new HashMap<String, Object>())).join();
-        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, (Map<String, Object>) null), "id")));
-        Long accountId = this.safeInteger2(parameters, "accountId", "AccountId", defaultAccountId);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
+        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, null), "id")));
+        Long accountId = this.safeInteger2(params, "accountId", "AccountId", defaultAccountId);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("omsId", omsId);
         request.put("AccountId", accountId);
@@ -1526,22 +1447,16 @@ public class Ndax extends NdaxApi {
     }
 
     /**
-     * @method
-     * @name ndax#cancelOrder
      * @description cancels an open order
      * @see https://apidoc.ndax.io/#cancelorder
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -1550,53 +1465,47 @@ public class Ndax extends NdaxApi {
         // const defaultAccountId = this.safeInteger2 (this.options, 'accountId', 'AccountId', this.parseToInt (this.safeString (this.safeDict (this.accounts, 0), 'id')));
         // const accountId = this.safeInteger2 (params, 'accountId', 'AccountId', defaultAccountId);
         // params = this.omit (params, [ 'accountId', 'AccountId' ]);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("omsId", omsId);
-        Long clientOrderId = this.safeInteger2(parameters, "clientOrderId", "ClOrderId");
+        Long clientOrderId = this.safeInteger2(params, "clientOrderId", "ClOrderId");
         if (((clientOrderId) != null)) {
             (request).put("ClOrderId", clientOrderId);
         } else {
             (request).put("OrderId", this.parseToInt(id));
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId", "ClOrderId")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("clientOrderId", "ClOrderId")));
         Map<String, Object> response = (this.privatePostCancelOrder(this.extend(request, paramsOmitted))).join();
         Map<String, Object> order = this.parseOrder(response, market);
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("id", id);
         _m0.put("clientOrderId", clientOrderId);
-        return this.extend(order, _m0);
+        return new Order(this.extend(order, _m0));
     }
 
     /**
-     * @method
-     * @name ndax#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://apidoc.ndax.io/#getopenorders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadAccounts(false, new HashMap<String, Object>())).join();
-        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, (Map<String, Object>) null), "id")));
-        Long accountId = this.safeInteger2(parameters, "accountId", "AccountId", defaultAccountId);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
-        Map<String, Object> market = (Map<String, Object>) null;
+        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, null), "id")));
+        Long accountId = this.safeInteger2(params, "accountId", "AccountId", defaultAccountId);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -1654,38 +1563,31 @@ public class Ndax extends NdaxApi {
         //         }
         //     ]
         //
-        return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name ndax#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://apidoc.ndax.io/#getorderhistory
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadAccounts(false, new HashMap<String, Object>())).join();
-        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, (Map<String, Object>) null), "id")));
-        Long accountId = this.safeInteger2(parameters, "accountId", "AccountId", defaultAccountId);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
+        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, null), "id")));
+        Long accountId = this.safeInteger2(params, "accountId", "AccountId", defaultAccountId);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("omsId", omsId);
         request.put("AccountId", accountId);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("InstrumentId", ((market) == null ? null : (market).get("id")));
@@ -1747,34 +1649,28 @@ public class Ndax extends NdaxApi {
         //         },
         //     ]
         //
-        return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name ndax#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://apidoc.ndax.io/#getorderstatus
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadAccounts(false, new HashMap<String, Object>())).join();
-        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, (Map<String, Object>) null), "id")));
-        Long accountId = this.safeInteger2(parameters, "accountId", "AccountId", defaultAccountId);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
-        Map<String, Object> market = (Map<String, Object>) null;
+        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, null), "id")));
+        Long accountId = this.safeInteger2(params, "accountId", "AccountId", defaultAccountId);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -1831,27 +1727,19 @@ public class Ndax extends NdaxApi {
         //         "OMSId":1
         //     }
         //
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name ndax#fetchOrderTrades
      * @description fetch all the trades made from a single order
      * @see https://apidoc.ndax.io/#getorderhistorybyorderid
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, params));
     }
 
-    private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -1860,14 +1748,14 @@ public class Ndax extends NdaxApi {
         // const defaultAccountId = this.safeInteger2 (this.options, 'accountId', 'AccountId', this.parseToInt (this.safeString (this.safeDict (this.accounts, 0), 'id')));
         // const accountId = this.safeInteger2 (params, 'accountId', 'AccountId', defaultAccountId);
         // params = this.omit (params, [ 'accountId', 'AccountId' ]);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("OMSId", this.parseToInt(omsId));
         request.put("OrderId", this.parseToInt(id));
-        List<Object> response = (this.privatePostGetOrderHistoryByOrderId(this.extend(request, parameters))).join();
+        List<Object> response = (this.privatePostGetOrderHistoryByOrderId(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -1919,32 +1807,25 @@ public class Ndax extends NdaxApi {
         //     ]
         //
         Map<String, Object> grouped = this.groupBy(response, "ChangeReason");
-        List<Object> trades = (List<Object>) (Object) (this.safeList(grouped, "Trade", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        List<Object> trades = this.safeList(grouped, "Trade", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
-    /**
-     * @method
-     * @name ndax#fetchDepositAddress
-     * @description fetch the deposit address for a currency associated with this account
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
-     */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    /** @description fetch the deposit address for a currency associated with this account */
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadAccounts(false, new HashMap<String, Object>())).join();
-        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, (Map<String, Object>) null), "id")));
-        Long accountId = this.safeInteger2(parameters, "accountId", "AccountId", defaultAccountId);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
+        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, null), "id")));
+        Long accountId = this.safeInteger2(params, "accountId", "AccountId", defaultAccountId);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("omsId", omsId);
@@ -1964,7 +1845,7 @@ public class Ndax extends NdaxApi {
         //         "DepositInfo":"[\"0x8A27564b5c30b91C93B1591821642420F323a210\"]"
         //     }
         //
-        return this.parseDepositAddress(response, currency);
+        return new DepositAddress(this.parseDepositAddress(response, currency));
     }
 
     public Map<String, Object> parseDepositAddress(Map<String, Object> depositAddress, Map<String, Object> currency) {
@@ -2004,50 +1885,40 @@ public class Ndax extends NdaxApi {
     }
 
     /**
-     * @method
-     * @name ndax#createDepositAddress
      * @description create a currency deposit address
      * @param {string} code unified currency code of the currency for the deposit address
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, params));
     }
 
-    private Object createDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress createDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("GenerateNewKey", true);
-        return (this.fetchDepositAddress(code, this.extend(request, parameters))).join();
+        return new DepositAddress((this.fetchDepositAddress(code, this.extend(request, params))).join());
     }
 
     /**
-     * @method
-     * @name ndax#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://apidoc.ndax.io/#getdeposits
-     * @param {string} code unified currency code
      * @param {int} [since] not used by ndax fetchDeposits
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadAccounts(false, new HashMap<String, Object>())).join();
-        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, (Map<String, Object>) null), "id")));
-        Long accountId = this.safeInteger2(parameters, "accountId", "AccountId", defaultAccountId);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, null), "id")));
+        Long accountId = this.safeInteger2(params, "accountId", "AccountId", defaultAccountId);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
@@ -2083,7 +1954,7 @@ public class Ndax extends NdaxApi {
         //        ...
         //    ]"
         //
-        return this.parseDepositsResponse(response, currency, since, limit);
+        return BaseExchange.toArray(this.parseDepositsResponse(response, currency, since, limit), Transaction.class, Transaction::new);
     }
 
     public List<Object> parseDepositsResponse(Object response, Map<String, Object> currency, Long since, Long limit) {
@@ -2094,31 +1965,24 @@ public class Ndax extends NdaxApi {
     }
 
     /**
-     * @method
-     * @name ndax#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://apidoc.ndax.io/#getwithdraws
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadAccounts(false, new HashMap<String, Object>())).join();
-        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, (Map<String, Object>) null), "id")));
-        Long accountId = this.safeInteger2(parameters, "accountId", "AccountId", defaultAccountId);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, null), "id")));
+        Long accountId = this.safeInteger2(params, "accountId", "AccountId", defaultAccountId);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
@@ -2150,7 +2014,7 @@ public class Ndax extends NdaxApi {
         //         },
         //     ]
         //
-        return this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     public String parseTransactionStatusByType(String status, String type) {
@@ -2308,24 +2172,19 @@ public class Ndax extends NdaxApi {
     }
 
     /**
-     * @method
-     * @name ndax#withdraw
      * @description make a withdrawal
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String tagWithdrawTag = this.safeString(parameters, "tag");
-        Map<String, Object> paramsWithdrawTag = this.omit(parameters, "tag");
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String tagWithdrawTag = this.safeString(params, "tag");
+        Map<String, Object> paramsWithdrawTag = this.omit(params, "tag");
         // this method required login, password and twofa key
         String sessionToken = this.safeString(this.options, "sessionToken");
         if (((sessionToken) == null)) {
@@ -2340,7 +2199,7 @@ public class Ndax extends NdaxApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadAccounts(false, new HashMap<String, Object>())).join();
-        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, (Map<String, Object>) null), "id")));
+        Long defaultAccountId = this.safeInteger2(this.options, "accountId", "AccountId", this.parseToInt(this.safeString(this.safeDict(this.accounts, 0L, null), "id")));
         Long accountId = this.safeInteger2(paramsWithdrawTag, "accountId", "AccountId", defaultAccountId);
         Map<String, Object> paramsOmitted = this.omit(paramsWithdrawTag, new ArrayList<String>(Arrays.asList("accountId", "AccountId")));
         Map<String, Object> currency = this.currency(code);
@@ -2361,8 +2220,8 @@ public class Ndax extends NdaxApi {
         //         ]
         //     }
         //
-        List<Object> templateTypes = (List<Object>) (Object) (this.safeList(withdrawTemplateTypesResponse, "TemplateTypes", new ArrayList<Object>()));
-        Map<String, Object> firstTemplateType = this.safeDict(templateTypes, 0L, (Map<String, Object>) null);
+        List<Object> templateTypes = this.safeList(withdrawTemplateTypesResponse, "TemplateTypes", new ArrayList<Object>());
+        Map<String, Object> firstTemplateType = this.safeDict(templateTypes, 0L, null);
         if (((firstTemplateType) == null)) {
             throw new ExchangeError(((this.id + " withdraw() could not find a withdraw template type for ") + ((currency) == null ? null : (currency).get("code"))));
         }
@@ -2404,26 +2263,26 @@ public class Ndax extends NdaxApi {
         withdrawRequest.put("TFaCode", this.totp(this.twofa));
         withdrawRequest.put("Payload", this.json(withdrawPayload));
         Map<String, Object> response = (this.privatePostCreateWithdrawTicket(this.deepExtend(withdrawRequest, paramsOmitted))).join();
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
     public Long nonce() {
         return this.milliseconds();
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String bodySigned = null;
-        Map<String, Object> headersSigned = (Map<String, Object>) null;
+        Map<String, Object> headersSigned = null;
         String apiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((apiUrl) == null)) {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
-        String url = ((apiUrl + "/") + this.implodeParams(path, parameters));
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
+        String url = ((apiUrl + "/") + this.implodeParams(path, params));
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
         if (java.util.Objects.equals(apiName, "public")) {
             if (java.util.Objects.equals(path, "Authenticate")) {
                 String auth = ((this.login + ":") + this.password);

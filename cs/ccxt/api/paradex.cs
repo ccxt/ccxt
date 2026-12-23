@@ -7,7 +7,7 @@
 
 namespace ccxt;
 
-public partial class paradex : Exchange
+public partial class paradex : StarknetExchange
 {
     public paradex (object args = null): base(args) {}
 
