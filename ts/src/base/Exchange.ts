@@ -3367,7 +3367,9 @@ export class BaseExchange {
 
     marketsCacheFilePath (): string {
         const sandboxFlag = this.isSandboxModeEnabled ? '_sandbox' : '';
-        return this.getTempDir () + 'ccxt_cache_' + this.id + '_markets_currencies' + sandboxFlag + '-json.ccxtfile';
+        const tempDir = this.getTempDir ();
+        const dirPath = (tempDir !== undefined) ? tempDir : '';
+        return dirPath + '/ccxt_cache_' + this.id + '_markets_currencies' + sandboxFlag + '-json.ccxtfile';
     }
 
     marketsCacheRead (): [NullableDict, NullableDict] {
@@ -3381,9 +3383,11 @@ export class BaseExchange {
                     const values = JSON.parse (content);
                     const saveTimestamp = this.safeInteger (values, 'saveTimestamp');
                     if (saveTimestamp !== undefined) {
-                        const expirationMs = this.parseToInt (this.marketsCacheMinutes * 60000);
                         // if not expired
-                        if (this.milliseconds () < this.sum (saveTimestamp, expirationMs)) {
+                        const expirationMs = this.parseToInt (this.marketsCacheMinutes * 60000);
+                        const sumValue = this.sum (saveTimestamp, expirationMs);
+                        const compareToValue: int = (sumValue !== undefined) ? sumValue : 0;
+                        if (this.milliseconds () < compareToValue) {
                             const markets = this.safeList (values, 'markets');
                             const currencies = this.safeDict (values, 'currencies');
                             return [ markets, currencies ];
