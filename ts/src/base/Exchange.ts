@@ -3373,7 +3373,13 @@ export class BaseExchange {
         if (this.valueIsDefined (this.apiKey)) {
             apiKeyHash = '+auth';
         }
-        return tempDir + 'ccxt-cache-' + this.id + '-markets-currencies' + sandboxFlag + '-' + apiKeyHash + '.ccxtfile';
+        const fetchMarketsOptions = this.safeDict (this.options, 'fetchMarkets', {});
+        const marketTypes = this.safeDict2 (fetchMarketsOptions, 'marketTypes', 'types', {});
+        let marketTypesString: string = this.json (marketTypes);
+        marketTypesString = marketTypesString.replace ('{', '_');
+        marketTypesString = marketTypesString.replace ('}', '_');
+        marketTypesString = marketTypesString.replaceAll ('"', '_');
+        return tempDir + 'ccxt-cache-' + this.id + '-markets-currencies' + sandboxFlag + apiKeyHash + '-' + marketTypesString + '.ccxtfile';
     }
 
     marketsCacheRead (): [NullableList, NullableDict] {
