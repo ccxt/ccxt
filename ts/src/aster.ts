@@ -1226,7 +1226,7 @@ export default class aster extends Exchange {
         //         "price": "644.100",
         //         "qty": "0.08",
         //         "quoteQty": "51.528",      // present in PERP
-        //         "baseQty": "4.95049505",   // present in SPOT
+        //         "baseQty": "4.95049505",   // present in SPOT, it is qty / price and not a cost
         //         "time": 1749784506633,
         //         "isBuyerMaker": true
         //     }
@@ -1276,7 +1276,7 @@ export default class aster extends Exchange {
         const currencyCode = this.safeCurrencyCode (currencyId);
         const amountString = this.safeString2 (trade, 'qty', 'q');
         const priceString = this.safeString2 (trade, 'price', 'p');
-        const costString = this.safeString2 (trade, 'quoteQty', 'baseQty');
+        const costString = this.safeString (trade, 'quoteQty'); // not in public SPOT trades, safeTrade derives the cost for them
         const timestamp = this.safeInteger2 (trade, 'time', 'T');
         let side = this.safeStringLower (trade, 'side');
         const isMaker = this.safeBool (trade, 'maker');

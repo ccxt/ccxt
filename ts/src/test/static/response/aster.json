@@ -842,6 +842,53 @@
                         "fees": []
                     }
                 ]
+            },
+            {
+                "description": "spot fetchTrades, cost is price * amount and not baseQty",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT",
+                    null,
+                    1
+                ],
+                "httpResponse": [
+                    {
+                        "id": 4601729,
+                        "price": "47360.00",
+                        "qty": "0.00711",
+                        "baseQty": "0.00000015",
+                        "time": 1798020814050,
+                        "isBuyerMaker": false
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "id": "4601729",
+                        "info": {
+                            "id": 4601729,
+                            "price": "47360.00",
+                            "qty": "0.00711",
+                            "baseQty": "0.00000015",
+                            "time": 1798020814050,
+                            "isBuyerMaker": false
+                        },
+                        "timestamp": 1798020814050,
+                        "datetime": "2026-12-23T10:13:34.050Z",
+                        "symbol": "BTC/USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 47360,
+                        "amount": 0.00711,
+                        "cost": 336.7296,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
             }
         ],
         "fetchMyTrades": [
