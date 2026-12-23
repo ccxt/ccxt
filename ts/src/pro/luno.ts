@@ -61,7 +61,7 @@ export default class luno extends lunoRest {
         const marketId = this.safeString (market, 'id', '');
         const subscriptionHash = '/stream/' + marketId;
         const subscription: Dict = { 'symbol': symbolValue };
-        const wsUrl = this.safeString (this.urls['api'], 'ws');
+        const wsUrl: Str = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchTrades() has no websocket url');
         }
@@ -80,7 +80,7 @@ export default class luno extends lunoRest {
         return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: Dict, subscription: Dict) {
+    handleTrades (client: Client, message: Dict, subscription: Dict): void {
         //
         //     {
         //         "sequence": "110980825",
@@ -103,20 +103,18 @@ export default class luno extends lunoRest {
         }
         const symbol: string = this.safeString (subscription, 'symbol', '');
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'trades:' + symbolValue;
-        let stored = this.safeValue (this.trades, symbolValue);
-        if (stored === undefined) {
+        if (!(symbolValue in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbolValue] = stored;
+            this.trades[symbolValue] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbolValue];
         for (let i = 0; i < rawTrades.length; i++) {
             const rawTrade = rawTrades[i];
             const trade = this.parseTrade (rawTrade, market);
             stored.append (trade);
         }
-        this.trades[symbolValue] = stored;
         client.resolve (stored, messageHash);
     }
 
@@ -172,7 +170,7 @@ export default class luno extends lunoRest {
         const marketId = this.safeString (market, 'id', '');
         const subscriptionHash = '/stream/' + marketId;
         const subscription: Dict = { 'symbol': symbolValue };
-        const wsUrl = this.safeString (this.urls['api'], 'ws');
+        const wsUrl: Str = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchOrderBook() has no websocket url');
         }
@@ -187,7 +185,7 @@ export default class luno extends lunoRest {
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict, subscription: Dict) {
+    handleOrderBook (client: Client, message: Dict, subscription: Dict): void {
         //
         //     {
         //         "sequence": "24352",
@@ -229,7 +227,7 @@ export default class luno extends lunoRest {
         const orderbook = this.orderbooks[symbol];
         const asks = this.safeList (message, 'asks');
         if (asks === undefined) {
-            const inSequence = this.isOrderBookDeltaInSequence (client, message, symbol);
+            const inSequence = this.handleOrderBookSequence (client, message, symbol, orderbook);
             if (!inSequence) {
                 return;
             }
@@ -260,26 +258,26 @@ export default class luno extends lunoRest {
         };
     }
 
-    override parseOrderBookBidsAsks (bidasks: any, priceKey: IndexType = 'price', amountKey: IndexType = 'volume', thirdKey: IndexType = 2) {
-        const bidasksValue: any = this.toArray (bidasks);
-        const result: any[] = [];
+    override parseOrderBookBidsAsks (bidasks: Dict | List, priceKey: IndexType = 'price', amountKey: IndexType = 'volume', thirdKey: IndexType = 2): List[] {
+        const bidasksValue: List = this.toArray (bidasks);
+        const result: List[] = [];
         for (let i = 0; i < bidasksValue.length; i++) {
             result.push (this.customParseBidAsk (bidasksValue[i], priceKey, amountKey, thirdKey));
         }
         return result;
     }
 
-    customParseBidAsk (bidask: any, priceKey: IndexType = 'price', amountKey: IndexType = 'volume', thirdKey: IndexType = 2): List {
+    customParseBidAsk (bidask: Dict | List, priceKey: IndexType = 'price', amountKey: IndexType = 'volume', thirdKey: IndexType = 2): List {
         const price = this.safeNumber (bidask, priceKey);
         const amount = this.safeNumber (bidask, amountKey);
-        const result = [ price, amount ];
+        const result: List = [ price, amount ];
         if (thirdKey !== undefined) {
-            result.push (this.safeString (bidask, thirdKey) as any);
+            result.push (this.safeString (bidask, thirdKey));
         }
         return result;
     }
 
-    override handleBookDelta (orderbook: WsOrderBook, message: any) {
+    override handleBookDelta (orderbook: WsOrderBook, message: unknown): void {
         //
         //  create
         //     {
@@ -371,11 +369,12 @@ export default class luno extends lunoRest {
      * @returns {boolean} true if the order was found in this side, false otherwise
      */
     reduceOrderVolume (orderSide: OrderBookSide, orderId: string, tradedAmount: string): boolean {
-        const sideLength = orderSide.length;
-        for (let i = 0; i < sideLength; i++) {
-            const order = orderSide[i];
+        let searching = true;
+        for (let i = 0; searching; i++) {
+            const order = this.safeList (orderSide, i);
+            searching = (order !== undefined);
             const entryId = this.safeString (order, 2);
-            if (entryId === orderId) {
+            if (searching && (entryId === orderId)) {
                 const price = this.safeNumber (order, 0);
                 const currentAmount = this.safeString (order, 1);
                 const remainingAmount = Precise.stringSub (currentAmount, tradedAmount);
@@ -394,15 +393,15 @@ export default class luno extends lunoRest {
     /**
      * @ignore
      * @method
-     * @name luno#isOrderBookDeltaInSequence
+     * @name luno#handleOrderBookSequence
      * @description checks the sequence number of an orderbook delta frame against the stored book, and on a gap tears the connection down so that the next watch call resubscribes and receives a fresh snapshot
      * @param {object} client the websocket client the frame arrived on
      * @param {object} message the delta frame
      * @param {string} symbol unified market symbol of the book
+     * @param {object} orderbook the stored book for this symbol
      * @returns {boolean} true if the delta can be applied to the stored book, false if it must be discarded
      */
-    isOrderBookDeltaInSequence (client: Client, message: Dict, symbol: string): boolean {
-        const orderbook = this.orderbooks[symbol];
+    handleOrderBookSequence (client: Client, message: Dict, symbol: string, orderbook: WsOrderBook): boolean {
         const storedNonce = this.safeInteger (orderbook, 'nonce');
         if (storedNonce === undefined) {
             // no snapshot was received yet, deltas cannot be applied to an
@@ -433,7 +432,7 @@ export default class luno extends lunoRest {
             // deltas until the fresh snapshot resets the book in place
             orderbook['nonce'] = undefined;
             const market = this.market (symbol);
-            const symbolValue = this.safeString (market, 'symbol', '');
+            const symbolValue = market['symbol'];
             const marketId = this.safeString (market, 'id', '');
             const subscriptionHash = '/stream/' + marketId;
             if (subscriptionHash in client.subscriptions) {
@@ -447,16 +446,17 @@ export default class luno extends lunoRest {
         return true;
     }
 
-    override handleMessage (client: Client, message: Dict) {
-        const subscriptions = Object.values (client.subscriptions);
-        const subscriptionsLength = subscriptions.length;
-        if (subscriptionsLength === 0) {
-            // the subscription was dropped after a sequence gap, ignore the
-            // frames still arriving until the client resubscribes
-            return;
+    override handleMessage (client: Client, message: Dict): void {
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const subscriptions = Object.values (subscriptionsByHash);
+        // After a sequence gap, ignore frames until the stream has a subscription again.
+        for (let i = 0; i < subscriptions.length; i++) {
+            const subscription = this.safeDict (subscriptions, i);
+            if (subscription !== undefined) {
+                this.handleOrderBook (client, message, subscription);
+                this.handleTrades (client, message, subscription);
+                return;
+            }
         }
-        const subscription: Dict = this.safeDict (subscriptions, 0, {});
-        this.handleOrderBook (client, message, subscription);
-        this.handleTrades (client, message, subscription);
     }
 }

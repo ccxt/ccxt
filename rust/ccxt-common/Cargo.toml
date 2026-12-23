@@ -1,6 +1,6 @@
 [package]
 name = "ccxt-common"
-version = "4.5.97"
+version = "4.5.98"
 edition = "2021"
 description = "CCXT: CryptoCurrency eXchange Trading Library (Rust) – core engine runtime"
 license = "MIT"
@@ -22,7 +22,8 @@ engine = []
 [dependencies]
 reqwest = { version = "0.12", features = ["rustls-tls", "socks", "gzip"], default-features = false }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "net", "io-util"] }
-serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+serde = "1"
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "raw_value"] }
 hmac = "0.12"
 sha2 = "0.10"
 sha1 = "0.10"

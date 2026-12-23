@@ -9,6 +9,7 @@
 
 pub mod error;
 pub mod value;
+mod json_decoder;
 pub mod types;
 pub mod params;
 pub mod exchange;
@@ -20,6 +21,7 @@ pub mod exchange_stubs;
 pub mod order_router;
 pub mod order_router_selftest;
 
+pub mod base;
 pub mod exchange_generated;
 pub mod prediction_exchange;
 pub mod prediction_exchange_generated;
@@ -32,6 +34,12 @@ pub use error::{ExchangeError, CaughtError};
 pub use params::{Config, Params};
 pub use value::{Value, safe_string};
 pub use exchange::{Exchange, TypedExchange, ExchangeVisitor};
+pub use base::exchanges::{
+    DydxExchange, DydxExchangeBase,
+    MexcExchange, MexcExchangeBase,
+    StarknetExchange, StarknetExchangeBase,
+    ZklinkExchange, ZklinkExchangeBase,
+};
 pub use order_router::{OrderRouter, RouterVenue, RouterResult};
 pub use serde_json;
 

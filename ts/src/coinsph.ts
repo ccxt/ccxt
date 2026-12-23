@@ -3,7 +3,7 @@ import Exchange from './abstract/coinsph.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest, BadResponse, BadSymbol, DuplicateOrderId, ExchangeError, ExchangeNotAvailable, InvalidAddress, InvalidOrder, InsufficientFunds, NotSupported, OrderImmediatelyFillable, OrderNotFound, PermissionDenied, RateLimitExceeded } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
-import type { Balances, Currency, CurrencyInterface, Currencies, Dict, Fee, Int, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, int, DepositAddress, Status, Endpoint, NullableDict, Bool } from './base/types.js';
+import type { BalanceAccount, Balances, Currency, CurrencyInterface, Currencies, Dict, Fee, Int, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, int, DepositAddress, Status, Endpoint, NullableDict, Bool } from './base/types.js';
 
 /**
  * @class coinsph
@@ -660,11 +660,12 @@ export default class coinsph extends Exchange {
                 };
             }
         }
+        const currencyType = isFiat ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure ({
             'id': id,
             'name': this.safeString (rawCurrency, 'name'),
             'code': code,
-            'type': isFiat ? 'fiat' : 'crypto',
+            'type': currencyType,
             'precision': this.parseNumber (this.parsePrecision (this.safeString (rawCurrency, 'transferPrecision'))),
             'info': rawCurrency,
             'active': undefined,
@@ -677,7 +678,7 @@ export default class coinsph extends Exchange {
         });
     }
 
-    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict, config: Dict = {}) {
+    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict, config: Dict = {}): Num {
         const hasSymbolParam = (this.safeString (params, 'symbol') !== undefined);
         const hasSymbolsParam = ('symbols' in params);
         const limit = this.safeInteger (params, 'limit');
@@ -706,7 +707,7 @@ export default class coinsph extends Exchange {
                 }
             }
         }
-        return this.safeValue (config, 'cost', 1);
+        return this.safeNumber (config, 'cost', 1);
     }
 
     /**
@@ -911,16 +912,9 @@ export default class coinsph extends Exchange {
             request['symbols'] = ids;
         }
         const defaultMethod = 'publicGetOpenapiQuoteV1Ticker24hr';
-        const options = this.safeDict (this.options, 'fetchTickers', {});
+        const options: Dict = this.options['fetchTickers'];
         const method = this.safeString (options, 'method', defaultMethod);
-        let tickers: Dict | List = [];
-        if (method === 'publicGetOpenapiQuoteV1TickerPrice') {
-            tickers = await this.publicGetOpenapiQuoteV1TickerPrice (this.extend (request, params));
-        } else if (method === 'publicGetOpenapiQuoteV1TickerBookTicker') {
-            tickers = await this.publicGetOpenapiQuoteV1TickerBookTicker (this.extend (request, params));
-        } else {
-            tickers = await this.publicGetOpenapiQuoteV1Ticker24hr (this.extend (request, params));
-        }
+        const tickers: Dict | List = await this.fetchTickerByMethod (method, this.extend (request, params));
         return this.parseTickers (tickers, symbols, params);
     }
 
@@ -944,17 +938,19 @@ export default class coinsph extends Exchange {
             'symbol': market['id'],
         };
         const defaultMethod = 'publicGetOpenapiQuoteV1Ticker24hr';
-        const options = this.safeDict (this.options, 'fetchTicker', {});
+        const options: Dict = this.options['fetchTicker'];
         const method = this.safeString (options, 'method', defaultMethod);
-        let ticker: Dict = {};
-        if (method === 'publicGetOpenapiQuoteV1TickerPrice') {
-            ticker = await this.publicGetOpenapiQuoteV1TickerPrice (this.extend (request, params));
-        } else if (method === 'publicGetOpenapiQuoteV1TickerBookTicker') {
-            ticker = await this.publicGetOpenapiQuoteV1TickerBookTicker (this.extend (request, params));
-        } else {
-            ticker = await this.publicGetOpenapiQuoteV1Ticker24hr (this.extend (request, params));
-        }
+        const ticker: Dict | List = await this.fetchTickerByMethod (method, this.extend (request, params));
         return this.parseTicker (this.extend ({}, ticker), market);
+    }
+
+    async fetchTickerByMethod (method: string, request: Dict): Promise<Dict | List> {
+        if (method === 'publicGetOpenapiQuoteV1TickerPrice') {
+            return await this.publicGetOpenapiQuoteV1TickerPrice (request);
+        } else if (method === 'publicGetOpenapiQuoteV1TickerBookTicker') {
+            return await this.publicGetOpenapiQuoteV1TickerBookTicker (request);
+        }
+        return await this.publicGetOpenapiQuoteV1Ticker24hr (request);
     }
 
     override parseTicker (ticker: Dict, market: Market = undefined): Ticker {
@@ -1140,7 +1136,7 @@ export default class coinsph extends Exchange {
         return this.parseOHLCVs (ohlcvs, market, timeframe, since, limitResolved);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         return [
             this.safeInteger (ohlcv, 0),
             this.safeNumber (ohlcv, 1),
@@ -1384,7 +1380,7 @@ export default class coinsph extends Exchange {
             const balance = this.safeDict (balances, i);
             const currencyId = this.safeString (balance, 'asset');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (balance, 'free');
             account['used'] = this.safeString (balance, 'locked');
             if (code !== undefined) {
@@ -1427,7 +1423,7 @@ export default class coinsph extends Exchange {
             'type': orderType,
             'side': orderSide,
         };
-        const options = this.safeDict (this.options, 'createOrder', {});
+        const options: Dict = this.options['createOrder'];
         const newOrderRespTypes = this.safeDict (options, 'newOrderRespType', {});
         let newOrderRespType = 'FULL';
         // if limit order
@@ -1477,12 +1473,8 @@ export default class coinsph extends Exchange {
         }
         request['newOrderRespType'] = newOrderRespType;
         const paramsRequest: Dict = this.omit (paramsQuote, 'price', 'stopPrice', 'triggerPrice', 'quantity', 'quoteOrderQty');
-        let response: NullableDict = undefined;
-        if (testOrder) {
-            response = await this.privatePostOpenapiV1OrderTest (this.extend (request, paramsRequest));
-        } else {
-            response = await this.privatePostOpenapiV1Order (this.extend (request, paramsRequest));
-        }
+        const orderRequest: Dict = this.extend (request, paramsRequest);
+        const response: Dict = testOrder ? await this.privatePostOpenapiV1OrderTest (orderRequest) : await this.privatePostOpenapiV1Order (orderRequest);
         //
         //     {
         //         "symbol": "ETHUSDT",
@@ -1935,7 +1927,7 @@ export default class coinsph extends Exchange {
      */
     override async withdraw (code: string, amount: number, address: string, params: Dict = {}): Promise<Transaction> {
         const [ tag, paramsWithdrawTag ] = this.handleParamString (params, 'tag');
-        const options = this.safeDict (this.options, 'withdraw');
+        const options: Dict = this.options['withdraw'];
         const warning = this.safeBool (options, 'warning', true);
         if (warning) {
             throw new InvalidAddress (this.id + " withdraw() makes a withdrawals only to coins_ph account, add .options['withdraw']['warning'] = false to make a withdrawal to your coins_ph account");
@@ -2128,15 +2120,14 @@ export default class coinsph extends Exchange {
         // todo: this is in progress
         const id = this.safeString (transaction, 'id');
         const address = this.safeString (transaction, 'address');
-        let tag = this.safeString (transaction, 'addressTag');
+        let tag: Str = this.safeString (transaction, 'addressTag');
         if (tag !== undefined) {
             if (tag.length < 1) {
                 tag = undefined;
             }
         }
         const txid = this.safeString (transaction, 'txId');
-        const currencyId = this.safeString (transaction, 'coin');
-        const code = this.safeCurrencyCode (currencyId, currency);
+        const code = this.safeCurrencyCode (this.safeString (transaction, 'coin'), currency);
         let timestamp: Int = undefined;
         timestamp = this.safeInteger2 (transaction, 'insertTime', 'applyTime');
         let type: Str = undefined;
@@ -2272,7 +2263,7 @@ export default class coinsph extends Exchange {
         }
     }
 
-    parseArrayParam (array: any, key: string): string {
+    parseArrayParam (array: List, key: string): string {
         let stringifiedArray = this.json (array);
         stringifiedArray = stringifiedArray.replace ('[', '%5B');
         stringifiedArray = stringifiedArray.replace (']', '%5D');
@@ -2307,14 +2298,14 @@ export default class coinsph extends Exchange {
             };
             return { 'url': url, 'method': method, 'body': undefined, 'headers': signedHeaders };
         }
-        const encodedQuery = this.urlEncodeQuery (query);
+        const encodedQuery: string = this.urlEncodeQuery (query);
         if (encodedQuery.length !== 0) {
             url = apiUrl + '/' + endpoint + '?' + encodedQuery;
         }
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }

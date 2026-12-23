@@ -78,9 +78,7 @@ class modetrade extends modetrade$1["default"] {
         return newValue;
     }
     async watchPublic(messageHash, message) {
-        const apiUrls = this.safeDict(this.urls, 'api', {});
-        const wsUrls = this.safeDict(apiUrls, 'ws', {});
-        const wsUrl = this.safeString(wsUrls, 'public');
+        const wsUrl = this.urls['api']['ws']['public'];
         if (wsUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' watchPublic() has no public websocket url');
         }
@@ -350,7 +348,7 @@ class modetrade extends modetrade$1["default"] {
         const result = [];
         for (let i = 0; i < data.length; i++) {
             const ticker = this.parseWsBidAsk(this.extend(data[i], { 'ts': timestamp }));
-            const symbol = this.safeString(ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 this.tickers[symbol] = ticker;
             }
@@ -447,16 +445,16 @@ class modetrade extends modetrade$1["default"] {
             this.safeNumber(data, 'close'),
             this.safeNumber(data, 'volume'),
         ];
-        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-        let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
-        if (stored === undefined) {
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            stored = new Cache.ArrayCacheByTimestamp(limit);
-            this.ohlcvs[symbol][timeframe] = stored;
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new Cache.ArrayCacheByTimestamp(limit);
         }
-        const ohlcvCache = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
-        ohlcvCache.append(parsed);
-        client.resolve(ohlcvCache, topic);
+        const current = this.safeDict(this.ohlcvs, symbol, {});
+        const stored = current[timeframe];
+        stored.append(parsed);
+        client.resolve(stored, topic);
     }
     /**
      * @method
@@ -486,7 +484,7 @@ class modetrade extends modetrade$1["default"] {
         if (this.newUpdates) {
             limitResolved = trades.getLimit(market['symbol'], limit);
         }
-        return this.filterBySymbolSinceLimit(trades, this.safeString(market, 'symbol'), since, limitResolved, true);
+        return this.filterBySymbolSinceLimit(trades, market['symbol'], since, limitResolved, true);
     }
     handleTrade(client, message) {
         //
@@ -604,8 +602,7 @@ class modetrade extends modetrade$1["default"] {
         const success = this.safeBool(message, 'success', false);
         if (success) {
             // client.resolve (message, messageHash);
-            const future = this.safeValue(client.futures, 'authenticated');
-            future.resolve(true);
+            client.reusableFuture(messageHash).resolve(true);
         }
         else {
             const error = new errors.AuthenticationError(this.json(message));
@@ -618,9 +615,7 @@ class modetrade extends modetrade$1["default"] {
     }
     async authenticate(params = {}) {
         this.checkRequiredCredentials();
-        const apiUrls = this.safeDict(this.urls, 'api', {});
-        const wsUrls = this.safeDict(apiUrls, 'ws', {});
-        const wsUrl = this.safeString(wsUrls, 'private');
+        const wsUrl = this.urls['api']['ws']['private'];
         if (wsUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' authenticate() has no private websocket url');
         }
@@ -629,7 +624,7 @@ class modetrade extends modetrade$1["default"] {
         const messageHash = 'authenticated';
         const event = 'auth';
         const future = client.reusableFuture(messageHash);
-        const authenticated = this.safeValue(client.subscriptions, messageHash);
+        const authenticated = this.safeBool(client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const ts = this.nonce().toString();
             let secret = this.secret;
@@ -653,9 +648,7 @@ class modetrade extends modetrade$1["default"] {
     }
     async watchPrivate(messageHash, message, params = {}) {
         await this.authenticate(params);
-        const apiUrls = this.safeDict(this.urls, 'api', {});
-        const wsUrls = this.safeDict(apiUrls, 'ws', {});
-        const wsUrl = this.safeString(wsUrls, 'private');
+        const wsUrl = this.urls['api']['ws']['private'];
         if (wsUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' watchPrivate() has no private websocket url');
         }
@@ -669,9 +662,7 @@ class modetrade extends modetrade$1["default"] {
     }
     async watchPrivateMultiple(messageHashes, message, params = {}) {
         await this.authenticate(params);
-        const apiUrls = this.safeDict(this.urls, 'api', {});
-        const wsUrls = this.safeDict(apiUrls, 'ws', {});
-        const wsUrl = this.safeString(wsUrls, 'private');
+        const wsUrl = this.urls['api']['ws']['private'];
         if (wsUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' watchPrivateMultiple() has no private websocket url');
         }
@@ -710,8 +701,8 @@ class modetrade extends modetrade$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
-            messageHash = topic + ':' + this.safeString(market, 'symbol', '');
+            symbolResolved = market['symbol'];
+            messageHash = topic + ':' + market['symbol'];
         }
         const request = {
             'event': 'subscribe',
@@ -752,8 +743,8 @@ class modetrade extends modetrade$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
-            messageHash = 'myTrades' + ':' + this.safeString(market, 'symbol', '');
+            symbolResolved = market['symbol'];
+            messageHash = 'myTrades' + ':' + market['symbol'];
         }
         const request = {
             'event': 'subscribe',
@@ -945,8 +936,8 @@ class modetrade extends modetrade$1["default"] {
     }
     handleOrder(client, message, topic) {
         const parsed = this.parseWsOrder(message);
-        const symbol = this.safeString(parsed, 'symbol');
-        const orderId = this.safeString(parsed, 'id');
+        const symbol = parsed['symbol'];
+        const orderId = parsed['id'];
         if (symbol !== undefined) {
             if (this.orders === undefined) {
                 const limit = this.safeInteger(this.options, 'ordersLimit', 1000);
@@ -956,7 +947,7 @@ class modetrade extends modetrade$1["default"] {
             const orders = this.safeDict(cachedOrders.hashmap, symbol, {});
             const order = (orderId === undefined) ? undefined : this.safeDict(orders, orderId);
             if (order !== undefined) {
-                const fee = this.safeValue(order, 'fee');
+                const fee = this.safeDict(order, 'fee');
                 if (fee !== undefined) {
                     parsed['fee'] = fee;
                 }
@@ -1015,8 +1006,10 @@ class modetrade extends modetrade$1["default"] {
         }
         trades.append(trade);
         client.resolve(trades, messageHash);
-        const symbolSpecificMessageHash = messageHash + ':' + symbol;
-        client.resolve(trades, symbolSpecificMessageHash);
+        if (symbol !== undefined) {
+            const symbolSpecificMessageHash = messageHash + ':' + symbol;
+            client.resolve(trades, symbolSpecificMessageHash);
+        }
     }
     /**
      * @method
@@ -1044,9 +1037,7 @@ class modetrade extends modetrade$1["default"] {
         else {
             messageHashes.push('positions');
         }
-        const apiUrls = this.safeDict(this.urls, 'api', {});
-        const wsUrls = this.safeDict(apiUrls, 'ws', {});
-        const wsUrl = this.safeString(wsUrls, 'private');
+        const wsUrl = this.urls['api']['ws']['private'];
         if (wsUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' watchPositions() has no private websocket url');
         }
@@ -1094,9 +1085,8 @@ class modetrade extends modetrade$1["default"] {
             }
         }
         // don't remove the future from the .futures cache
-        const future = this.safeValue(client.futures, messageHash);
-        if (future !== undefined) {
-            future.resolve(cache);
+        if (messageHash in client.futures) {
+            client.reusableFuture(messageHash).resolve(cache);
             client.resolve(cache, 'positions');
         }
     }
@@ -1149,7 +1139,7 @@ class modetrade extends modetrade$1["default"] {
             cache.append(position);
             const marketSymbol = this.safeString(market, 'symbol', '');
             const messageHash = 'positions::' + marketSymbol;
-            client.resolve(position, messageHash);
+            client.resolve([position], messageHash);
         }
         client.resolve(newPositions, 'positions');
     }
@@ -1352,41 +1342,24 @@ class modetrade extends modetrade$1["default"] {
             'balance': this.handleBalance,
             'bbos': this.handleBidAsk,
         };
-        const event = this.safeString(message, 'event');
-        let method = (event === undefined) ? undefined : this.safeValue(methods, event);
-        if (method !== undefined) {
-            method.call(this, client, message);
-            return;
+        let name = this.safeString(message, 'event', '');
+        if (!(name in methods)) {
+            name = this.safeString(message, 'topic', '');
         }
-        const topic = this.safeString(message, 'topic');
-        if (topic !== undefined) {
-            method = this.safeValue(methods, topic);
-            if (method !== undefined) {
-                method.call(this, client, message);
+        if (!(name in methods)) {
+            const splitTopic = name.split('@');
+            const splitLength = splitTopic.length;
+            if (splitLength !== 2) {
                 return;
             }
-            const splitTopic = topic.split('@');
-            const splitLength = splitTopic.length;
-            if (splitLength === 2) {
-                const name = this.safeString(splitTopic, 1);
-                if (name === undefined) {
-                    return;
-                }
-                method = this.safeValue(methods, name);
-                if (method !== undefined) {
-                    method.call(this, client, message);
-                    return;
-                }
-                const splitName = name.split('_');
-                const splitNameLength = splitTopic.length;
-                if (splitNameLength === 2) {
-                    const splitNameFirst = this.safeString(splitName, 0);
-                    method = (splitNameFirst === undefined) ? undefined : this.safeValue(methods, splitNameFirst);
-                    if (method !== undefined) {
-                        method.call(this, client, message);
-                    }
-                }
+            name = this.safeString(splitTopic, 1, '');
+            if (!(name in methods)) {
+                name = this.safeString(name.split('_'), 0, '');
             }
+        }
+        if (name in methods) {
+            const method = methods[name];
+            method.call(this, client, message);
         }
     }
     ping(client) {

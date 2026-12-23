@@ -7,86 +7,63 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestWatchOHLCVAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testWatchOHLCVBody(ch, exchange, skippedProperties, symbol)
-	return ch
-}
-func testWatchOHLCVBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "watchOHLCV"
-	var now int64 = exchange.Milliseconds()
-	var ends int64 = now + 15000
-	var timeframeKeys []string = nil
-	if exchange.GetTimeframes() != nil {
-		timeframeKeys = make([]string, 0, len(exchange.GetTimeframes()))
-		for objectKey := range exchange.GetTimeframes() {
-			timeframeKeys = append(timeframeKeys, objectKey)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "watchOHLCV"
+		now := exchange.Milliseconds()
+		ends := now + int64(15000)
+		keys1 := []string{}
+		for key := range exchange.GetTimeframes() {
+			keys1 = append(keys1, key)
 		}
-	}
-	Assert((len(timeframeKeys) > 0), exchange.GetId()+" "+method+" - no timeframes found")
-	// prefer 1m timeframe if available, otherwise return the first one
-	var chosenTimeframeKey string = "1m"
-	if !exchange.InArray(chosenTimeframeKey, timeframeKeys) {
-		chosenTimeframeKey = timeframeKeys[0]
-	}
-	var limit int = 10
-	var duration int64 = exchange.ParseTimeframe(chosenTimeframeKey)
-	var since int64 = (exchange.Milliseconds() - (duration * int64(limit) * 1000)) - 1000
-	var maxIdleTime int = 5000
-	var idle bool = false
-	for (now < ends) && !idle {
-		var response []any = nil
-		var success bool = true
-		var startTime int64 = exchange.Milliseconds()
-
-		{
-			func() (ret_ any) {
+		timeframeKeys := keys1
+		Assert(len(timeframeKeys) > 0, exchange.GetId()+" "+method+" - no timeframes found")
+		chosenTimeframeKey := "1m"
+		if !exchange.InArray(chosenTimeframeKey, timeframeKeys) {
+			chosenTimeframeKey = timeframeKeys[0]
+		}
+		limit := 10
+		duration := exchange.ParseTimeframe(chosenTimeframeKey)
+		since := (exchange.Milliseconds() - ((duration * int64(limit)) * int64(1000))) - int64(1000)
+		maxIdleTime := 5000
+		idle := false
+		for (now < ends) && !idle {
+			var response []any
+			success := true
+			startTime := exchange.Milliseconds()
+			func() {
 				defer func() {
 					if e := recover(); e != nil {
-						if e == "break" {
-							return
+						typed2, _ := e.(*ccxt.Error)
+						if !IsTemporaryFailure(typed2) {
+							panic(e)
 						}
-						ret_ = func() any {
-							// catch block:
-							eErr, _ := e.(*ccxt.Error)
-							if !IsTemporaryFailure(eErr) {
-								panic(e)
-							}
-							success = false
-							return nil
-						}()
+						success = false
 					}
 				}()
-				// try block:
-
-				r := <-exchange.(ccxt.IWatchOHLCV).WatchOHLCVAsync(symbol, chosenTimeframeKey, since, limit)
-				if r.Err != nil {
-					panic(r.Err)
+				outcome3 := <-exchange.(ccxt.IWatchOHLCV).WatchOHLCVAsync(symbol, chosenTimeframeKey, since, limit)
+				if outcome3.Err != nil {
+					panic(outcome3.Err)
 				}
-				if r.Value == nil {
-					response = nil
-				} else {
-					response = ccxt.OHLCVsToList(r.Value)
-				}
+				response = ccxt.OHLCVsToList(outcome3.Value)
 				if response == nil {
 					panic(Error(exchange.GetId() + " watch returned undefined response"))
 				}
-				return nil
 			}()
-
-		}
-		now = exchange.Milliseconds()
-		if (success) && (response != nil) {
-			AssertNonEmtpyArray(exchange, skippedProperties, method, response, symbol)
-			for i := 0; i < len(response); i++ {
-				TestOHLCV(exchange, skippedProperties, method, exchange.SafeList(response, i, []any{}), symbol, now)
+			now = exchange.Milliseconds()
+			if success && (response != nil) {
+				AssertNonEmtpyArray(exchange, skippedProperties, method, response, symbol)
+				for i := 0; i < len(response); i++ {
+					TestOHLCV(exchange, skippedProperties, method, exchange.SafeList(response, i, []any{}), symbol, now)
+				}
+				if (now - startTime) > int64(maxIdleTime) {
+					idle = true
+				}
 			}
-			if (now - startTime) > int64(maxIdleTime) {
-				idle = true
-			}
 		}
-	}
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
+	return ch
 }

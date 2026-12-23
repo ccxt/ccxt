@@ -2,31 +2,42 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testOHLCV(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut symbol: Value, mut now: Value) {
-    let format: Value = Value::from(vec![Value::Int(1638230400000), exchange.parse_number(Value::Str("0.123".into()), &[]), exchange.parse_number(Value::Str("0.125".into()), &[]), exchange.parse_number(Value::Str("0.121".into()), &[]), exchange.parse_number(Value::Str("0.122".into()), &[]), exchange.parse_number(Value::Str("123.456".into()), &[])]);
-    let emptyNotAllowedFor: Value = Value::from(vec![Value::Int(0), Value::Int(1), Value::Int(2), Value::Int(3), Value::Int(4), Value::Int(5)]);
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format, emptyNotAllowedFor]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), now, Value::Int(0)]);
-    let logText: Value = crate::tests_support::shared::log_template(exchange.clone(), method.clone(), entry.clone());
-    //
-    assert!(Value::Int(entry.len() as i64).as_f64().unwrap_or(f64::NAN) >= Value::Int(6).as_f64().unwrap_or(f64::NAN));
-    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("roundTimestamp"))) {
-        crate::tests_support::shared::assert_round_minute_timestamp(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Int(0)]);
+pub fn testOHLCV(exchange: &Value, skippedProperties: Option<&Dict>, method: &str, entry: Option<&List>, symbol: Option<&str>, now: i64) {
+    let format = Arc::new(vec![Value::Int(1638230400000i64), exchange.parse_number("0.123", &[]), exchange.parse_number("0.125", &[]), exchange.parse_number("0.121", &[]), exchange.parse_number("0.122", &[]), exchange.parse_number("123.456", &[])]);
+    let emptyNotAllowedFor = Arc::new(vec![Value::Int(0i64), Value::Int(1i64), Value::Int(2i64), Value::Int(3i64), Value::Int(4i64), Value::Int(5i64)]);
+    shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Arr(format), Value::Arr(emptyNotAllowedFor)]);
+    shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Int(now), Value::Int(0i64)]);
+    let logText = shared::log_template(exchange, Value::from(method), entry.map_or(Value::Null, Value::from));
+    assert!(((entry.map_or(0, |a| a.len()) as i64) >= 6i64));
+    if !(skippedProperties.is_some_and(|d| d.contains_key("roundTimestamp"))) {
+        shared::assert_round_minute_timestamp(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Int(0i64)]);
     }
-    let high: Option<String> = exchange.safe_string_opt(&entry, Value::Int(2), &[]);
-    let low: Option<String> = exchange.safe_string_opt(&entry, Value::Int(3), &[]);
-    if (matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareOHLCV"))) {
+    let high = exchange.safe_string_opt(entry.map(|a| a.as_slice()).unwrap_or(&[]), 2i64, &[]);
+    let low = exchange.safe_string_opt(entry.map(|a| a.as_slice()).unwrap_or(&[]), 3i64, &[]);
+    if skippedProperties.is_some_and(|d| d.contains_key("compareOHLCV")) {
         return;
     }
-    crate::tests_support::shared::assert_less_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("1".into()), Value::from(high.as_deref()).clone()]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("1".into()), Value::from(low.as_deref()).clone()]);
-    crate::tests_support::shared::assert_less_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("4".into()), high.map(Value::from).unwrap_or(Value::Null).clone()]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method, entry, Value::Str("4".into()), low.map(Value::from).unwrap_or(Value::Null).clone()]);
-    assert!((symbol == Value::Null) || (matches!(&symbol, Value::Str(_)))); // todo: check with standard symbol check
+    shared::assert_less_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Str("1".into()), Value::from(&high)]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Str("1".into()), Value::from(&low)]);
+    shared::assert_less_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Str("4".into()), Value::from(high)]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Str("4".into()), Value::from(low)]);
+    assert!((symbol.is_none() || symbol.is_some()));
 }

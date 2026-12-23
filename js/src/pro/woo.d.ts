@@ -1,12 +1,13 @@
 import wooRest from '../woo.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Balances, Position, Dict, FundingRate, Market, int } from '../base/types.js';
+import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Balances, Position, Dict, List, FundingRate, Market, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class woo extends wooRest {
     describe(): Dict;
     requestId(url: string): int;
-    watchPublic(messageHash: string, message: Dict): Promise<any>;
-    unwatchPublic(subHash: string, symbol: Str, topic: string, params?: Dict): Promise<any>;
+    watchPublic(messageHash: string, message: Dict): Promise<unknown>;
+    unwatchPublic(subHash: string, symbol: Str, topic: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name woo#watchOrderBook
@@ -30,13 +31,13 @@ export default class woo extends wooRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<unknown>;
     handleOrderBook(client: Client, message: Dict): void;
     handleOrderBookSubscription(client: Client, message: Dict, subscription: Dict): void;
     fetchOrderBookSnapshot(client: Client, message: Dict, subscription: Dict): Promise<void>;
     handleOrderBookMessage(client: Client, message: Dict, orderbook: WsOrderBook): WsOrderBook;
-    handleDelta(bookside: any, delta: any): void;
-    handleDeltas(bookside: any, deltas: any[]): void;
+    handleDelta(bookside: OrderBookSide, delta: Dict | List): void;
+    handleDeltas(bookside: OrderBookSide, deltas: List): void;
     /**
      * @method
      * @name woo#watchTicker
@@ -54,7 +55,7 @@ export default class woo extends wooRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchTicker(symbol: string, params?: Dict): Promise<any>;
+    unWatchTicker(symbol: string, params?: Dict): Promise<unknown>;
     parseWsTicker(ticker: Dict, market?: Market): Ticker;
     handleTicker(client: Client, message: Dict): Dict;
     /**
@@ -76,7 +77,7 @@ export default class woo extends wooRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchTickers(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchTickers(symbols?: Strings, params?: Dict): Promise<unknown>;
     handleTickers(client: Client, message: Dict): void;
     /**
      * @method
@@ -97,7 +98,7 @@ export default class woo extends wooRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchBidsAsks(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchBidsAsks(symbols?: Strings, params?: Dict): Promise<unknown>;
     handleBidAsk(client: Client, message: Dict): void;
     parseWsBidAsk(ticker: Dict, market?: Market): Ticker;
     /**
@@ -124,7 +125,7 @@ export default class woo extends wooRest {
      * @param {object} [params.timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<unknown>;
     handleOHLCV(client: Client, message: Dict): void;
     /**
      * @method
@@ -147,13 +148,13 @@ export default class woo extends wooRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     handleTrade(client: Client, message: Dict): void;
     parseWsTrade(trade: Dict, market?: Market): Trade;
     checkRequiredUid(error?: boolean): boolean;
-    authenticate(params?: Dict): Promise<any>;
-    watchPrivate(messageHash: string, message: Dict, params?: Dict): Promise<any>;
-    watchPrivateMultiple(messageHashes: string[], message: Dict, params?: Dict): Promise<any>;
+    authenticate(params?: Dict): Promise<boolean>;
+    watchPrivate(messageHash: string, message: Dict, params?: Dict): Promise<unknown>;
+    watchPrivateMultiple(messageHashes: string[], message: Dict, params?: Dict): Promise<Position[]>;
     /**
      * @method
      * @name woo#watchOrders
@@ -198,7 +199,7 @@ export default class woo extends wooRest {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
     watchPositions(symbols?: Strings, since?: Int, limit?: Int, params?: Dict): Promise<Position[]>;
-    setPositionsCache(client: Client, type: any, symbols?: Strings): void;
+    setPositionsCache(client: Client, type: Strings, symbols?: Strings): void;
     loadPositionsSnapshot(client: Client, messageHash: string): Promise<void>;
     handlePositions(client: Client, message: Dict): void;
     /**

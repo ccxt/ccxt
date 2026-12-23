@@ -7,43 +7,20 @@ public partial class binancecoinm : binance
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() {
-            { "id", "binancecoinm" },
-            { "name", "Binance COIN-M" },
-            { "urls", new Dictionary<string, object>() {
-                { "logo", "https://github.com/user-attachments/assets/387cfc4e-5f33-48cd-8f5c-cd4854dabf0c" },
-                { "doc", new List<object>() {"https://binance-docs.github.io/apidocs/delivery/en/", "https://binance-docs.github.io/apidocs/spot/en", "https://developers.binance.com/en"} },
-            } },
-            { "has", new Dictionary<string, object>() {
-                { "CORS", null },
-                { "spot", false },
-                { "margin", false },
-                { "swap", true },
-                { "future", true },
-                { "option", null },
-                { "createStopMarketOrder", true },
-            } },
-            { "options", new Dictionary<string, object>() {
-                { "fetchMarkets", new Dictionary<string, object>() {
-                    { "types", new List<object>() {"inverse"} },
-                } },
-                { "defaultSubType", "inverse" },
-                { "leverageBrackets", null },
-            } },
-        });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "binancecoinm" }, { "name", "Binance COIN-M" }, { "urls", new Dictionary<string, object>() { { "logo", "https://github.com/user-attachments/assets/387cfc4e-5f33-48cd-8f5c-cd4854dabf0c" }, { "doc", new List<object>() { "https://binance-docs.github.io/apidocs/delivery/en/", "https://binance-docs.github.io/apidocs/spot/en", "https://developers.binance.com/en" } } } }, { "has", new Dictionary<string, object>() { { "CORS", null }, { "spot", false }, { "margin", false }, { "swap", true }, { "future", true }, { "option", null }, { "createStopMarketOrder", true } } }, { "options", new Dictionary<string, object>() { { "fetchMarkets", new Dictionary<string, object>() { { "types", new List<object>() { "inverse" } } } }, { "defaultSubType", "inverse" }, { "leverageBrackets", null } } } });
     }
 
-    public async virtual Task<ccxt.TransferEntry> TransferIn(string code, object amount, IDictionary<string, object>? parameters = null)
+    public async virtual Task<ccxt.TransferEntry> TransferIn(string code, double amount, IDictionary<string, object> parameters = null)
     {
+        parameters ??= new Dictionary<string, object>();
         // transfer from spot wallet to coinm futures wallet
-        parameters ??= new Dictionary<string, object>();
-        return new ccxt.TransferEntry(await this.futuresTransfer(code, amount, 3, parameters));
+        return new ccxt.TransferEntry(await this.futuresTransfer(code, amount, 3L, parameters));
     }
 
-    public async virtual Task<ccxt.TransferEntry> TransferOut(string code, double amount, IDictionary<string, object>? parameters = null)
+    public async virtual Task<ccxt.TransferEntry> TransferOut(string code, double amount, IDictionary<string, object> parameters = null)
     {
-        // transfer from coinm futures wallet to spot wallet
         parameters ??= new Dictionary<string, object>();
-        return new ccxt.TransferEntry(await this.futuresTransfer(code, amount, 4, parameters));
+        // transfer from coinm futures wallet to spot wallet
+        return new ccxt.TransferEntry(await this.futuresTransfer(code, amount, 4L, parameters));
     }
 }

@@ -22,11 +22,8 @@ import (
 	"sync"
 	"time"
 
-	starkfelt "github.com/NethermindEth/juno/core/felt"
-	pb "github.com/ccxt/ccxt/go/v4/protoc"
+	"github.com/ccxt/ccxt/go/v4/base/exchanges"
 	"golang.org/x/net/proxy"
-	"google.golang.org/protobuf/encoding/protojson"
-	"google.golang.org/protobuf/proto"
 )
 
 type BaseExchange struct {
@@ -626,7 +623,7 @@ func (this *BaseExchange) Log(args ...any) {
 }
 
 func (this *BaseExchange) ConvertToBigInt(data any) *string {
-	bigValue := parseStarknetBigInt(data)
+	bigValue := exchanges.ParseStarknetBigInt(data)
 	if bigValue == nil {
 		return nil
 	}
@@ -827,9 +824,9 @@ func (r *dhDerReader) readInt() string {
 
 // ModPow returns (base ^ exponent) mod modulus; arguments may be *big.Int, integers, decimal or 0x-prefixed hex strings, result is a decimal string (same form as ConvertToBigInt)
 func (this *BaseExchange) ModPow(base any, exponent any, modulus any) any {
-	b := parseStarknetBigInt(base)
-	e := parseStarknetBigInt(exponent)
-	m := parseStarknetBigInt(modulus)
+	b := exchanges.ParseStarknetBigInt(base)
+	e := exchanges.ParseStarknetBigInt(exponent)
+	m := exchanges.ParseStarknetBigInt(modulus)
 	if b == nil || e == nil || m == nil || m.Sign() == 0 {
 		panic(ExchangeError(this.Id + " modPow() invalid arguments"))
 	}
@@ -838,7 +835,7 @@ func (this *BaseExchange) ModPow(base any, exponent any, modulus any) any {
 
 // BigToBytes returns big-endian two's complement bytes, same as java's BigInteger.toByteArray () expected by IBKR
 func (this *BaseExchange) BigToBytes(value any) []byte {
-	v := parseStarknetBigInt(value)
+	v := exchanges.ParseStarknetBigInt(value)
 	if v == nil {
 		panic(ExchangeError(this.Id + " bigToBytes() invalid value"))
 	}
@@ -1788,167 +1785,6 @@ func (this *BaseExchange) Unique(obj any) []any {
 	return uniqueList
 }
 
-func (this *BaseExchange) RetrieveStarkAccount(sig any, account any, hash any) any {
-	return nil // to do
-}
-
-func (this *BaseExchange) StarknetEncodeStructuredData(a any, b any, c any, d any) any {
-	return nil // to do
-}
-
-func (this *BaseExchange) StarknetSign(a any, b any) any {
-	return nil // to do
-}
-
-func (this *BaseExchange) ExtendedStarknetSign(a any, b any) any {
-	msgHash := parseStarknetBigInt(a)
-	privateKey := parseStarknetBigInt(b)
-	if msgHash == nil || privateKey == nil {
-		panic(AuthenticationError(this.Id + " extendedStarknetSign() invalid msgHash or privateKey"))
-	}
-	r, s, err := starknetSign(msgHash, privateKey)
-	if err != nil {
-		panic(AuthenticationError(this.Id + " extendedStarknetSign() failed: " + err.Error()))
-	}
-	return this.Json([]any{r.String(), s.String()})
-}
-
-func (this *BaseExchange) ExtendedStarknetGetSelectorFromName(a string) string {
-	return starknetGetSelectorFromName(a).String()
-}
-
-func (this *BaseExchange) ExtendedStarknetComputePoseidonHashOnElements(values []any) string {
-	if values == nil {
-		panic(ExchangeError(this.Id + " extendedStarknetComputePoseidonHashOnElements() requires an array"))
-	}
-	felts := make([]*starkfelt.Felt, 0, len(values))
-	for _, value := range values {
-		bigValue := parseStarknetBigInt(value)
-		if bigValue == nil {
-			panic(ExchangeError(this.Id + " extendedStarknetComputePoseidonHashOnElements() invalid felt value"))
-		}
-		felts = append(felts, new(starkfelt.Felt).SetBigInt(bigValue))
-	}
-	hash := starknetPoseidonArray(felts...)
-	return hash.BigInt(new(big.Int)).String()
-}
-
-func parseStarknetBigInt(value any) *big.Int {
-	switch v := derefScalar(value).(type) {
-	case nil:
-		return nil
-	case *big.Int:
-		return new(big.Int).Set(v)
-	case big.Int:
-		return new(big.Int).Set(&v)
-	case string:
-		text := strings.TrimSpace(v)
-		if text == "" {
-			return nil
-		}
-		base := 10
-		if strings.HasPrefix(text, "0x") || strings.HasPrefix(text, "0X") {
-			base = 16
-			text = text[2:]
-		}
-		result := new(big.Int)
-		if _, ok := result.SetString(text, base); ok {
-			return result
-		}
-	case int:
-		return big.NewInt(int64(v))
-	case int8:
-		return big.NewInt(int64(v))
-	case int16:
-		return big.NewInt(int64(v))
-	case int32:
-		return big.NewInt(int64(v))
-	case int64:
-		return big.NewInt(v)
-	case uint:
-		return new(big.Int).SetUint64(uint64(v))
-	case uint8:
-		return new(big.Int).SetUint64(uint64(v))
-	case uint16:
-		return new(big.Int).SetUint64(uint64(v))
-	case uint32:
-		return new(big.Int).SetUint64(uint64(v))
-	case uint64:
-		return new(big.Int).SetUint64(v)
-	case float32:
-		return big.NewInt(int64(v))
-	case float64:
-		return big.NewInt(int64(v))
-	}
-	return nil
-}
-
-func (this *BaseExchange) GetZKContractSignatureObjAsync(seed any, params any) <-chan AsyncResult[string] {
-	ch := make(chan AsyncResult[string])
-
-	go func() {
-		defer close(ch)
-		defer ReturnPanicError(ch)
-
-		ch <- AsyncResult[string]{Err: Exception("Apex currently does not support create order in Go language")}
-	}()
-	return ch
-}
-
-func (this *BaseExchange) GetZKTransferSignatureObjAsync(seed any, params any) <-chan AsyncResult[string] {
-	ch := make(chan AsyncResult[string])
-
-	go func() {
-		defer close(ch)
-		defer ReturnPanicError(ch)
-
-		ch <- AsyncResult[string]{Err: Exception("Apex currently does not support transfer asset in Go language")}
-	}()
-	return ch
-}
-
-func (this *BaseExchange) LoadDydxProtosAsync() <-chan AsyncResult[bool] {
-	ch := make(chan AsyncResult[bool])
-
-	go func() {
-		defer close(ch)
-		defer ReturnPanicError(ch)
-
-		ch <- AsyncResult[bool]{Err: Exception("Dydx currently does not support transfer asset in Go language")}
-	}()
-	return ch
-}
-
-func (this *BaseExchange) ToDydxLong(numStr any) any {
-	return nil
-}
-
-func (this *BaseExchange) RetrieveDydxCredentials(entropy any) any {
-	return nil
-}
-
-func (this *BaseExchange) EncodeDydxTxForSimulation(
-	message any,
-	memo any,
-	sequence any,
-	publicKey any) any {
-	return nil
-}
-
-func (this *BaseExchange) EncodeDydxTxForSigning(
-	message any,
-	memo any,
-	chainId any,
-	account any,
-	authenticators any,
-	fee any) (string, map[string]any) {
-	return "", nil
-}
-
-func (this *BaseExchange) EncodeDydxTxRaw(signDoc any, signature any) any {
-	return nil
-}
-
 func (this *BaseExchange) ExtendExchangeOptions(options2 any) {
 	options := options2.(map[string]any)
 	SafeMapReplace(this.Options, this.Extend(SafeMapToMap(this.Options), options))
@@ -2063,6 +1899,41 @@ func (this *BaseExchange) CallEndpointAsync(endpointName string, args ...any) <-
 	return this.callEndpointAsync(endpointName, args...)
 }
 
+// SendWsMessageAsync waits for the write without registering a subscription or waiting for a reply.
+func (this *BaseExchange) SendWsMessageAsync(url any, message map[string]any) <-chan AsyncResult[any] {
+	ch := make(chan AsyncResult[any], 1)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		client := this.Client(url)
+		if client == nil {
+			ch <- AsyncResult[any]{Err: NetworkError(this.Id + " could not create a WebSocket client")}
+			return
+		}
+		connected, err := client.ConnectWithBackoff(func() int {
+			return this.CalculateWsBackoffDelay(client.GetUrl())
+		})
+		if err == nil {
+			err = (<-connected.Await()).Err
+		}
+		if err == nil && this.EnableRateLimit && client.Throttle != nil {
+			options := SafeValue(this.Options, "ws", map[string]any{})
+			cost := SafeValue(options, "cost", 1)
+			switch throttle := client.Throttle.(type) {
+			case *Throttler:
+				<-throttle.Throttle(cost)
+			case func(any) error:
+				err = throttle(cost)
+			}
+		}
+		if err == nil {
+			err = (<-client.SendAsync(message)).Err
+		}
+		ch <- AsyncResult[any]{Err: err}
+	}()
+	return ch
+}
+
 // returns a future (implemented as a channel) that will be resolved by client.Resolve(data, messageHash)
 //
 // Signature in the generated code varies (2-5 parameters), therefore the variadic form is used and parsed internally
@@ -2075,17 +1946,13 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 	url := GetArgString(args, 0, "")
 	messageHash := GetArgString(args, 1, "")
 	var message any
-	var subscribeHash any
+	subscribeHash := GetArgString(args, 3, messageHash)
 	var subscription any
 
 	if len(args) >= 3 {
 		message = args[2]
 	}
-	if len(args) >= 4 {
-		subscribeHash = GetArg(args, 3, nil)
-	} else {
-		subscribeHash = messageHash
-	}
+
 	if len(args) >= 5 {
 		subscription = args[4]
 	}
@@ -2102,25 +1969,21 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 	//                                 |               |
 	//                             subscribe -----→ receive
 	//
-	if subscribeHash == nil {
+	if len(args) < 4 || derefScalar(args[3]) == nil {
 		// the client store hands back the pending consumer channel, nil when none
 		if pending := client.AwaitExistingFuture(messageHash); pending != nil {
 			return pending
 		}
 	}
-	future := client.NewFuture(messageHash)
 	// read and write subscription, this is done before connecting the client
 	// to avoid race conditions when other parts of the code read or write to the client.subscriptions
 	var subValue any = true
 	if subscription != nil {
 		subValue = subscription
 	}
-	// atomically register the subscription; alreadySubscribed is true if it existed before
-	existing, alreadySubscribed := client.SubscriptionLoadOrStore(subscribeHash.(string), subValue)
-	var clientSubscription any
-	if alreadySubscribed {
-		clientSubscription = existing
-	}
+	// Frame handlers can start routing as soon as the pending future is visible.
+	_, alreadySubscribed := client.SubscriptionLoadOrStore(subscribeHash, subValue)
+	future := client.NewFuture(messageHash)
 	// we intentionally do not use await here to avoid unhandled exceptions
 	// the policy is to make sure that 100% of promises are resolved or rejected
 	// either with a call to client.resolve or client.reject with
@@ -2131,17 +1994,19 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 		return this.CalculateWsBackoffDelay(url)
 	})
 	if err != nil {
-		client.SubscriptionDel(subscribeHash.(string))
+		if !alreadySubscribed {
+			client.SubscriptionDel(subscribeHash)
+		}
 		future.Reject(err)
 		return future.Await()
 	}
 	// the following is executed only if the catch-clause does not
 	// catch any connection-level exceptions from the client
 	// (connection established successfully)
-	if clientSubscription == nil {
+	if !alreadySubscribed {
 		go func() {
 			if err := (<-connected.Await()).Err; err != nil {
-				client.SubscriptionDel(subscribeHash.(string))
+				client.SubscriptionDel(subscribeHash)
 				future.Reject(err)
 				return
 			}
@@ -2161,7 +2026,7 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 				}
 				if err := (<-client.SendAsync(message)).Err; err != nil {
 					client.OnError(err)
-					client.SubscriptionDel(subscribeHash.(string))
+					client.SubscriptionDel(subscribeHash)
 				}
 			}
 		}()
@@ -2399,11 +2264,6 @@ func (this *BaseExchange) WatchMultiple(args ...any) <-chan AsyncResult[any] {
 	//                                 |               |
 	//                             subscribe -----→ receive
 	//
-	futures := make([]*Future, len(messageHashes))
-	for i, messageHash := range messageHashes {
-		futures[i] = client.NewFuture(messageHash)
-	}
-	future := FutureRace(futures)
 	// read and write subscription, this is done before connecting the client
 	// to avoid race conditions when other parts of the code read or write to the client.subscriptions
 	missingSubscriptions := []string{}
@@ -2417,6 +2277,11 @@ func (this *BaseExchange) WatchMultiple(args ...any) <-chan AsyncResult[any] {
 			missingSubscriptions = append(missingSubscriptions, hashStr)
 		}
 	}
+	futures := make([]*Future, len(messageHashes))
+	for i, messageHash := range messageHashes {
+		futures[i] = client.NewFuture(messageHash)
+	}
+	future := FutureRace(futures)
 	// we intentionally do not use await here to avoid unhandled exceptions
 	// the policy is to make sure that 100% of promises are resolved or rejected
 	// either with a call to client.resolve or client.reject with
@@ -2740,17 +2605,6 @@ func (this *BaseExchange) IsBinaryMessage(message any) bool {
 		return true
 	}
 	return false
-}
-
-func (this *BaseExchange) DecodeProtoMsg(message any) map[string]any {
-	var msg pb.PushDataV3ApiWrapper
-	if err := proto.Unmarshal(message.([]byte), &msg); err != nil {
-		panic(fmt.Sprintf("failed to unmarshal proto message: %v", err))
-	}
-	jsonBytes, _ := protojson.Marshal(&msg)
-	var v map[string]any
-	_ = json.Unmarshal(jsonBytes, &v)
-	return v
 }
 
 func (this *BaseExchange) Uuid5(namespace any, name any) string {

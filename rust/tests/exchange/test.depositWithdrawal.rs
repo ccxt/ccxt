@@ -2,54 +2,38 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testDepositWithdrawal(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut requestedCode: Value, mut now: Value) {
-    let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("info".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("id".to_string(), Value::Str("1234".into()));
-            m.insert("txid".to_string(), Value::Str("0x1345FEG45EAEF7".into()));
-            m.insert("timestamp".to_string(), Value::Int(1502962946216));
-            m.insert("datetime".to_string(), Value::Str("2017-08-17 12:42:48.000".into()));
-            m.insert("network".to_string(), Value::Str("ERC20".into()));
-            m.insert("address".to_string(), Value::Str("0xEFE3487358AEF352345345".into()));
-            m.insert("addressTo".to_string(), Value::Str("0xEFE3487358AEF352345123".into()));
-            m.insert("addressFrom".to_string(), Value::Str("0xEFE3487358AEF352345456".into()));
-            m.insert("tag".to_string(), Value::Str("smth".into()));
-            m.insert("tagTo".to_string(), Value::Str("smth".into()));
-            m.insert("tagFrom".to_string(), Value::Str("smth".into()));
-            m.insert("type".to_string(), Value::Str("deposit".into()));
-            m.insert("amount".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("currency".to_string(), Value::Str("USDT".into()));
-            m.insert("status".to_string(), Value::Str("ok".into()));
-            m.insert("updated".to_string(), Value::Int(1502962946233));
-            m.insert("fee".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-        m
-    });
-    let emptyAllowedFor: Value = Value::from(vec![Value::Str("address".into()), Value::Str("addressTo".into()), Value::Str("addressFrom".into()), Value::Str("tag".into()), Value::Str("tagTo".into()), Value::Str("tagFrom".into())]); // below we still do assertion for to/from
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), emptyAllowedFor.clone()]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), now]);
-    crate::tests_support::shared::assert_currency_code(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), entry.as_map().and_then(|__m| __m.get("currency")).cloned().unwrap_or(Value::Null).clone(), requestedCode.clone()]);
-    crate::tests_support::shared::assert_unified_network_code(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), exchange.safe_string(&entry, Value::Str("network".into()), &[]).clone()]);
-    //
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("status".into()), Value::from(vec![Value::Str("ok".into()), Value::Str("pending".into()), Value::Str("failed".into()), Value::Str("rejected".into()), Value::Str("canceled".into())])]);
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("type".into()), Value::from(vec![Value::Str("deposit".into()), Value::Str("withdrawal".into())])]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("amount".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_fee_structure(exchange.clone(), &[skippedProperties.clone(), method, entry.clone(), Value::Str("fee".into())]);
-    if (entry.as_map().and_then(|__m| __m.get("type")).cloned().unwrap_or(Value::Null).as_str() == Some("deposit")) {
-        crate::tests_support::shared::assert_type(exchange.clone(), &[skippedProperties.clone(), entry.clone(), Value::Str("addressFrom".into()), format.clone()]);
-    }  else {
-        crate::tests_support::shared::assert_type(exchange.clone(), &[skippedProperties.clone(), entry, Value::Str("addressTo".into()), format]);
+pub fn testDepositWithdrawal(exchange: &Value, skippedProperties: Option<&Dict>, method: &str, entry: Option<&Dict>, requestedCode: Option<&str>, now: i64) {
+    let format = Arc::new(IndexMap::from([("info".to_string(), Value::Map(IndexMap::new())), ("id".to_string(), Value::Str("1234".into())), ("txid".to_string(), Value::Str("0x1345FEG45EAEF7".into())), ("timestamp".to_string(), Value::Int(1502962946216i64)), ("datetime".to_string(), Value::Str("2017-08-17 12:42:48.000".into())), ("network".to_string(), Value::Str("ERC20".into())), ("address".to_string(), Value::Str("0xEFE3487358AEF352345345".into())), ("addressTo".to_string(), Value::Str("0xEFE3487358AEF352345123".into())), ("addressFrom".to_string(), Value::Str("0xEFE3487358AEF352345456".into())), ("tag".to_string(), Value::Str("smth".into())), ("tagTo".to_string(), Value::Str("smth".into())), ("tagFrom".to_string(), Value::Str("smth".into())), ("type".to_string(), Value::Str("deposit".into())), ("amount".to_string(), exchange.parse_number("1.234", &[])), ("currency".to_string(), Value::Str("USDT".into())), ("status".to_string(), Value::Str("ok".into())), ("updated".to_string(), Value::Int(1502962946233i64)), ("fee".to_string(), Value::Map(IndexMap::new()))]));
+    let emptyAllowedFor = Arc::new(vec![Value::Str("address".into()), Value::Str("addressTo".into()), Value::Str("addressFrom".into()), Value::Str("tag".into()), Value::Str("tagTo".into()), Value::Str("tagFrom".into())]);
+    shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::from(&format), Value::Arr(emptyAllowedFor)]);
+    shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Int(now)]);
+    shared::assert_currency_code(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), entry.key_read("currency"), Value::from(requestedCode)]);
+    shared::assert_unified_network_code(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::from(exchange.safe_string_opt(entry, "network", &[]))]);
+    shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("status".into()), Value::Array(vec![Value::Str("ok".into()), Value::Str("pending".into()), Value::Str("failed".into()), Value::Str("rejected".into()), Value::Str("canceled".into())])]);
+    shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("type".into()), Value::Array(vec![Value::Str("deposit".into()), Value::Str("withdrawal".into())])]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("amount".into()), Value::Str("0".into())]);
+    shared::assert_fee_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("fee".into())]);
+    if (entry.key_read("type") == Value::Str("deposit".into())) {
+        shared::assert_type(exchange, &[Value::from(skippedProperties), Value::from(entry), Value::Str("addressFrom".into()), Value::Dict(format)]);
+    } else {
+        shared::assert_type(exchange, &[Value::from(skippedProperties), Value::from(entry), Value::Str("addressTo".into()), Value::Dict(format)]);
     }
 }

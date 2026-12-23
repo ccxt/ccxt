@@ -6,8 +6,7 @@ import "github.com/ccxt/ccxt/go/v4"
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 func TestLedgerEntry(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, requestedCode any, now any) {
-	entryMap, _ := entry.(map[string]any)
-	var format map[string]any = map[string]any{
+	format := map[string]any{
 		"info":             map[string]any{},
 		"id":               "x1234",
 		"currency":         "BTC",
@@ -24,14 +23,13 @@ func TestLedgerEntry(exchange ccxt.ICoreExchange, skippedProperties map[string]a
 		"datetime":         "2021-11-30T00:00:00.000Z",
 		"type":             "deposit",
 	}
-	var emptyAllowedFor []any = []any{"referenceId", "referenceAccount", "id"}
+	emptyAllowedFor := []string{"referenceId", "referenceAccount", "id"}
 	AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor, false)
 	AssertTimestampAndDatetime(exchange, skippedProperties, method, entry, now, "timestamp", true)
-	AssertCurrencyCode(exchange, skippedProperties, method, entry, entryMap["currency"], requestedCode, true)
-	//
+	typed1, _ := entry.(map[string]any)
+	AssertCurrencyCode(exchange, skippedProperties, method, entry, typed1["currency"], requestedCode, true)
 	AssertInArray(exchange, skippedProperties, method, entry, "direction", []any{"in", "out"}, true)
 	AssertInArray(exchange, skippedProperties, method, entry, "type", []any{"trade", "transaction", "margin", "cashback", "referral", "transfer", "fee"}, true)
-	// AssertInArray (exchange, skippedProperties, method, entry, 'account', ['spot', 'swap', .. ]); // todo
 	AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", "0", true)
 	AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "before", "0", true)
 	AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "after", "0", true)

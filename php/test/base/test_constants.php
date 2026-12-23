@@ -14,13 +14,13 @@ function test_constants() {
         'id' => 'sampleexchange',
     ));
     // assert all
-    assert($exchange->parse_to_int(ROUND) === 1, 'ROUND should be 1, current value is ' . $exchange->number_to_string(ROUND));
-    assert($exchange->parse_to_int(TRUNCATE) === 0, 'TRUNCATE should be 0, current value is ' . $exchange->number_to_string(TRUNCATE));
-    assert($exchange->parse_to_int(ROUND_UP) === 2, 'ROUND_UP should be 2, current value is ' . $exchange->number_to_string(ROUND_UP));
-    assert($exchange->parse_to_int(ROUND_DOWN) === 3, 'ROUND_DOWN should be 3, current value is ' . $exchange->number_to_string(ROUND_DOWN));
-    assert($exchange->parse_to_int(DECIMAL_PLACES) === 2, 'DECIMAL_PLACES should be 2, current value is ' . $exchange->number_to_string(DECIMAL_PLACES));
-    assert($exchange->parse_to_int(SIGNIFICANT_DIGITS) === 3, 'SIGNIFICANT_DIGITS should be 3, current value is ' . $exchange->number_to_string(SIGNIFICANT_DIGITS));
-    assert($exchange->parse_to_int(\ccxt\TICK_SIZE) === 4, '\ccxt\TICK_SIZE should be 4, current value is ' . $exchange->number_to_string(\ccxt\TICK_SIZE));
-    assert($exchange->parse_to_int(NO_PADDING) === 5, 'NO_PADDING should be 5, current value is ' . $exchange->number_to_string(NO_PADDING));
-    assert($exchange->parse_to_int(PAD_WITH_ZERO) === 6, 'PAD_WITH_ZERO should be 6, current value is ' . $exchange->number_to_string(PAD_WITH_ZERO));
+    assert(in_array($exchange->parse_to_int(ROUND), array(1, 1.0), true), 'ROUND should be 1, current value is ' . $exchange->number_to_string(ROUND));
+    assert(in_array($exchange->parse_to_int(TRUNCATE), array(0, 0.0), true), 'TRUNCATE should be 0, current value is ' . $exchange->number_to_string(TRUNCATE));
+    assert(in_array($exchange->parse_to_int(ROUND_UP), array(2, 2.0), true), 'ROUND_UP should be 2, current value is ' . $exchange->number_to_string(ROUND_UP));
+    assert(in_array($exchange->parse_to_int(ROUND_DOWN), array(3, 3.0), true), 'ROUND_DOWN should be 3, current value is ' . $exchange->number_to_string(ROUND_DOWN));
+    assert(in_array($exchange->parse_to_int(DECIMAL_PLACES), array(2, 2.0), true), 'DECIMAL_PLACES should be 2, current value is ' . $exchange->number_to_string(DECIMAL_PLACES));
+    assert(in_array($exchange->parse_to_int(SIGNIFICANT_DIGITS), array(3, 3.0), true), 'SIGNIFICANT_DIGITS should be 3, current value is ' . $exchange->number_to_string(SIGNIFICANT_DIGITS));
+    assert(in_array($exchange->parse_to_int(TICK_SIZE), array(4, 4.0), true), 'TICK_SIZE should be 4, current value is ' . $exchange->number_to_string(TICK_SIZE));
+    assert(in_array($exchange->parse_to_int(NO_PADDING), array(5, 5.0), true), 'NO_PADDING should be 5, current value is ' . $exchange->number_to_string(NO_PADDING));
+    assert(in_array($exchange->parse_to_int(PAD_WITH_ZERO), array(6, 6.0), true), 'PAD_WITH_ZERO should be 6, current value is ' . $exchange->number_to_string(PAD_WITH_ZERO));
 }

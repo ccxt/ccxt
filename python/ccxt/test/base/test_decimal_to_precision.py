@@ -13,13 +13,11 @@ sys.path.append(root)
 # -*- coding: utf-8 -*-
 
 from ccxt.base.decimal_to_precision import DECIMAL_PLACES  # noqa E402
-from ccxt.base.decimal_to_precision import TICK_SIZE  # noqa E402
-from ccxt.base.decimal_to_precision import NO_PADDING  # noqa E402
-from ccxt.base.decimal_to_precision import TRUNCATE  # noqa E402
+from ccxt.base.decimal_to_precision import PAD_WITH_ZERO  # noqa E402
 from ccxt.base.decimal_to_precision import ROUND  # noqa E402
 from ccxt.base.decimal_to_precision import SIGNIFICANT_DIGITS  # noqa E402
-from ccxt.base.decimal_to_precision import PAD_WITH_ZERO  # noqa E402
-from ccxt.base.decimal_to_precision import decimal_to_precision  # noqa E402
+from ccxt.base.decimal_to_precision import TICK_SIZE  # noqa E402
+from ccxt.base.decimal_to_precision import TRUNCATE  # noqa E402
 import ccxt.async_support as ccxt  # noqa: F402
 
 def test_decimal_to_precision():
@@ -35,9 +33,9 @@ def test_decimal_to_precision():
     assert exchange.decimal_to_precision('12.3456', TRUNCATE, 2, DECIMAL_PLACES) == '12.34'
     assert exchange.decimal_to_precision('12.3456', TRUNCATE, 1, DECIMAL_PLACES) == '12.3'
     assert exchange.decimal_to_precision('12.3456', TRUNCATE, 0, DECIMAL_PLACES) == '12'
-    # ['12.3456',    TRUNCATE,  -1, DECIMAL_PLACES,  '10'],   # not yet supported
-    # ['123.456',    TRUNCATE,  -2, DECIMAL_PLACES,  '120'],  # not yet supported
-    # ['123.456',    TRUNCATE,  -3, DECIMAL_PLACES,  '100'],  # not yet supported
+    # ['12.3456',    TRUNCATE,  -1, DECIMAL_PLACES,  '10'],   // not yet supported
+    # ['123.456',    TRUNCATE,  -2, DECIMAL_PLACES,  '120'],  // not yet supported
+    # ['123.456',    TRUNCATE,  -3, DECIMAL_PLACES,  '100'],  // not yet supported
     assert exchange.decimal_to_precision('0.0000001', TRUNCATE, 8, DECIMAL_PLACES) == '0.0000001'
     assert exchange.decimal_to_precision('0.00000001', TRUNCATE, 8, DECIMAL_PLACES) == '0.00000001'
     assert exchange.decimal_to_precision('0.000000000', TRUNCATE, 9, DECIMAL_PLACES, PAD_WITH_ZERO) == '0.000000000'
@@ -91,9 +89,9 @@ def test_decimal_to_precision():
     # ['9.999',     ROUND,   2, DECIMAL_PLACES, PAD_WITH_ZERO,  '10.00'],
     # ['99.999',    ROUND,   2, DECIMAL_PLACES, PAD_WITH_ZERO,  '100.00'],
     # ['-99.999',    ROUND,   2, DECIMAL_PLACES, PAD_WITH_ZERO, '-100.00'],
-    # ['12.3456',    ROUND,  -1, DECIMAL_PLACES,    NO_PADDING,  '10'],  # not yet supported
-    # ['123.456',    ROUND,  -1, DECIMAL_PLACES,    NO_PADDING,  '120'],  # not yet supported
-    # ['123.456',    ROUND,  -2, DECIMAL_PLACES,    NO_PADDING,  '100'],  # not yet supported
+    # ['12.3456',    ROUND,  -1, DECIMAL_PLACES,    NO_PADDING,  '10'],  // not yet supported
+    # ['123.456',    ROUND,  -1, DECIMAL_PLACES,    NO_PADDING,  '120'],  // not yet supported
+    # ['123.456',    ROUND,  -2, DECIMAL_PLACES,    NO_PADDING,  '100'],  // not yet supported
     # a problematic case in PHP
     assert exchange.decimal_to_precision('10000', ROUND, 6, DECIMAL_PLACES) == '10000'
     assert exchange.decimal_to_precision('0.00003186', ROUND, 8, DECIMAL_PLACES) == '0.00003186'
@@ -143,11 +141,20 @@ def test_decimal_to_precision():
     assert exchange.decimal_to_precision('1114.5', ROUND, 4, SIGNIFICANT_DIGITS) == '1115'
     assert exchange.decimal_to_precision('1114.5', ROUND, 5, SIGNIFICANT_DIGITS) == '1114.5'
     assert exchange.decimal_to_precision('1115.5', ROUND, 5, SIGNIFICANT_DIGITS) == '1115.5'
+    # the minus sign is not a significant digit
+    assert exchange.decimal_to_precision('-1114.5', ROUND, 3, SIGNIFICANT_DIGITS) == '-1110'
+    assert exchange.decimal_to_precision('-1115.5', ROUND, 3, SIGNIFICANT_DIGITS) == '-1120'
+    assert exchange.decimal_to_precision('-5596000', ROUND, 1, SIGNIFICANT_DIGITS) == '-6000000'
+    # a tie rounds away from zero
+    assert exchange.decimal_to_precision('1250', ROUND, 2, SIGNIFICANT_DIGITS) == '1300'
+    assert exchange.decimal_to_precision('-1250', ROUND, 2, SIGNIFICANT_DIGITS) == '-1300'
     # ----------------------------------------------------------------------------
     # Round To Tick Size
     assert exchange.decimal_to_precision('0.000123456700', ROUND, 0.00012, TICK_SIZE) == '0.00012'
     assert exchange.decimal_to_precision('0.0001234567', ROUND, 0.00013, TICK_SIZE) == '0.00013'
     assert exchange.decimal_to_precision('0.0001234567', TRUNCATE, 0.00013, TICK_SIZE) == '0'
+    assert exchange.decimal_to_precision('-0.0001234567', TRUNCATE, 0.00013, TICK_SIZE) == '0'
+    assert exchange.decimal_to_precision('-35.5', TRUNCATE, 100, TICK_SIZE) == '0'
     assert exchange.decimal_to_precision('101.000123456700', ROUND, 100, TICK_SIZE) == '100'
     assert exchange.decimal_to_precision('0.000123456700', ROUND, 100, TICK_SIZE) == '0'
     assert exchange.decimal_to_precision('165', TRUNCATE, 110, TICK_SIZE) == '110'
@@ -283,6 +290,9 @@ def test_decimal_to_precision():
     assert exchange.decimal_to_precision('10000001', TRUNCATE, 1, SIGNIFICANT_DIGITS) == '10000000'
     assert exchange.decimal_to_precision('19999999', TRUNCATE, 1, SIGNIFICANT_DIGITS) == '10000000'
     assert exchange.decimal_to_precision('19999999', ROUND, 1, SIGNIFICANT_DIGITS) == '20000000'
+    # Avoid rounding the input to 100 before counting its integer digits.
+    assert exchange.decimal_to_precision('99.9999999999999999999999999999', ROUND, 1, SIGNIFICANT_DIGITS) == '100'
+    assert exchange.decimal_to_precision('-99.9999999999999999999999999999', ROUND, 1, SIGNIFICANT_DIGITS) == '-100'
     # Precision with PAD_WITH_ZERO edge cases
     assert exchange.decimal_to_precision('1', TRUNCATE, 0, DECIMAL_PLACES, PAD_WITH_ZERO) == '1'
     assert exchange.decimal_to_precision('1.0', TRUNCATE, 0, DECIMAL_PLACES, PAD_WITH_ZERO) == '1'

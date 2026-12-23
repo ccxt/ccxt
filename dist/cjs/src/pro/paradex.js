@@ -80,7 +80,7 @@ class paradex extends paradex$1["default"] {
         });
     }
     getWsUrl() {
-        const url = this.safeString(this.urls['api'], 'ws', '');
+        const url = this.urls['api']['ws'];
         if (!this.safeBool(this.options, 'sbe', true)) {
             return url;
         }
@@ -193,13 +193,14 @@ class paradex extends paradex$1["default"] {
             return await this.watchMultiple(url, messageHashes, undefined, channels);
         }
         const index = missing[0];
-        const request = this.subscribeRequest(channels[index]);
+        const lastChannel = this.safeString(channels, index, '');
+        const request = this.subscribeRequest(lastChannel);
         // a failed subscribe rejects the watchers of its own channel only
         const subscription = {
             'id': request['id'],
-            'messageHashes': [messageHashes[index]],
+            'messageHashes': [this.safeString(messageHashes, index, '')],
         };
-        return await this.watchMultiple(url, messageHashes, this.deepExtend(request, params), [channels[index]], subscription);
+        return await this.watchMultiple(url, messageHashes, this.deepExtend(request, params), [lastChannel], subscription);
     }
     /**
      * @ignore
@@ -325,7 +326,7 @@ class paradex extends paradex$1["default"] {
      */
     async unsubscribeChannelAt(url, topic, channel, subMessageHashes, symbols, index, params = {}) {
         const symbol = this.safeString(symbols, index);
-        const hashes = [subMessageHashes[index]];
+        const hashes = [this.safeString(subMessageHashes, index, '')];
         const channelSymbols = [];
         if (symbol !== undefined) {
             channelSymbols.push(symbol);
@@ -357,7 +358,8 @@ class paradex extends paradex$1["default"] {
             return undefined;
         }
         const client = this.client(url);
-        const keys = Object.keys(client.subscriptions);
+        const subscriptionsByHash = client.subscriptions;
+        const keys = Object.keys(subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const unsubHash = keys[i];
             if (unsubHash.indexOf('unsubscribe:') !== 0) {
@@ -398,7 +400,7 @@ class paradex extends paradex$1["default"] {
         const client = this.client(url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture('authenticated');
-        const authenticated = this.safeValue(client.subscriptions, messageHash);
+        const authenticated = this.safeDict(client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const token = await this.authenticateRest();
             const requestId = this.requestId();
@@ -426,8 +428,8 @@ class paradex extends paradex$1["default"] {
         //     }
         //
         // the future stays resolved, so later private watches on this connection skip the auth request
-        const future = this.safeValue(client.futures, 'authenticated');
-        if (future !== undefined) {
+        if ('authenticated' in client.futures) {
+            const future = client.futures['authenticated'];
             future.resolve(true);
         }
     }
@@ -484,7 +486,8 @@ class paradex extends paradex$1["default"] {
         //         "result": { "channel": "markets_summary", "remove": [ "ETH-USD-PERP" ] }
         //     }
         //
-        const keys = Object.keys(client.subscriptions);
+        const subscriptionsByHash = client.subscriptions;
+        const keys = Object.keys(subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const unsubHash = keys[i];
             if (unsubHash.indexOf('unsubscribe:') !== 0) {
@@ -652,12 +655,17 @@ class paradex extends paradex$1["default"] {
         const channel = 'trades.' + marketId;
         const messageHash = 'liquidations:' + market['symbol'];
         const url = this.getWsUrl();
-        const liquidations = await this.subscribeChannels(url, [messageHash], [channel], params);
+        const cache = await this.subscribeChannels(url, [messageHash], [channel], params);
         let limitResolved = limit;
         if (this.newUpdates) {
-            limitResolved = liquidations.getLimit(market['symbol'], limit);
+            limitResolved = cache.getLimit(market['symbol'], limit);
         }
-        return this.filterBySinceLimit(liquidations, since, limitResolved, 'timestamp', true);
+        const filtered = this.filterBySinceLimit(cache, since, limitResolved, 'timestamp', true);
+        const result = [];
+        for (let i = 0; i < filtered.length; i++) {
+            result.push(this.safeDict(filtered, i, {}));
+        }
+        return result;
     }
     parseWsLiquidation(liquidation, market = undefined) {
         //
@@ -712,13 +720,12 @@ class paradex extends paradex$1["default"] {
         const params = this.safeDict(message, 'params', {});
         const data = this.safeDict(params, 'data', {});
         const parsedTrade = this.parseTrade(data);
-        const symbol = this.safeString(parsedTrade, 'symbol');
+        const symbol = this.safeString(parsedTrade, 'symbol', '');
         const messageHash = this.safeString(params, 'channel');
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
-            stored = new Cache.ArrayCache(this.safeInteger(this.options, 'tradesLimit', 1000));
-            this.trades[symbol] = stored;
+        if (!(symbol in this.trades)) {
+            this.trades[symbol] = new Cache.ArrayCache(this.safeInteger(this.options, 'tradesLimit', 1000));
         }
+        const stored = this.trades[symbol];
         stored.append(parsedTrade);
         client.resolve(stored, messageHash);
         if (this.safeString(data, 'trade_type') === 'LIQUIDATION') {
@@ -726,12 +733,11 @@ class paradex extends paradex$1["default"] {
             // is typed as a single cache in some languages and initialized as a map in others
             const liquidation = this.parseWsLiquidation(data);
             const caches = this.safeDict(this.options, 'liquidationsBySymbol', {});
-            let liquidations = this.safeValue(caches, symbol);
-            if (liquidations === undefined) {
-                liquidations = new Cache.ArrayCache(this.safeInteger(this.options, 'liquidationsLimit', 1000));
-                caches[symbol] = liquidations;
+            if (!(symbol in caches)) {
+                caches[symbol] = new Cache.ArrayCache(this.safeInteger(this.options, 'liquidationsLimit', 1000));
                 this.options['liquidationsBySymbol'] = caches;
             }
+            const liquidations = caches[symbol];
             liquidations.append(liquidation);
             if (symbol !== undefined) {
                 client.resolve(liquidations, 'liquidations:' + symbol);
@@ -954,11 +960,11 @@ class paradex extends paradex$1["default"] {
         }
         if (this.safeString(data, 'update_type') === 'd') {
             const deltasChannel = this.getOrderBookChannel(this.safeString(data, 'market', ''), true);
-            const stored = this.safeValue(this.orderbooks, symbol);
             // a delta applies only to the book of the deltas feed
-            if ((stored === undefined) || !(deltasChannel in client.subscriptions)) {
+            if (!(symbol in this.orderbooks) || !(deltasChannel in client.subscriptions)) {
                 return;
             }
+            const stored = this.orderbooks[symbol];
             const storedNonce = this.safeInteger(stored, 'nonce');
             // no book to apply it to: before the first snapshot, and between a resync and its snapshot
             if ((storedNonce === undefined) || (nonce === undefined) || (nonce <= storedNonce)) {
@@ -1061,18 +1067,15 @@ class paradex extends paradex$1["default"] {
             await this.loadMarkets();
         }
         const symbolsNormalized = this.marketSymbols(symbols);
-        let symbolsLength = 0;
-        if (symbolsNormalized !== undefined) {
-            symbolsLength = symbolsNormalized.length;
-        }
+        const tickerSymbols = (symbolsNormalized === undefined) ? [] : symbolsNormalized;
+        const symbolsLength = tickerSymbols.length;
         const channel = 'markets_summary';
         const messageHashes = [];
-        let newTicker = undefined;
         if (symbolsLength > 0) {
             for (let i = 0; i < symbolsLength; i++) {
-                messageHashes.push(channel + '.' + symbolsNormalized[i]);
+                messageHashes.push(channel + '.' + tickerSymbols[i]);
             }
-            newTicker = await this.subscribeMarketsSummary(symbolsNormalized, messageHashes, params);
+            return this.getWatchedTickers(await this.subscribeMarketsSummary(tickerSymbols, messageHashes, params), symbolsNormalized);
         }
         else {
             // every listed market, options included
@@ -1082,7 +1085,8 @@ class paradex extends paradex$1["default"] {
             const client = this.client(url);
             if (scopedHash in client.subscriptions) {
                 // a scoped subscription keeps its filter through a plain subscribe, it is unsubscribed first
-                const subscribeHashes = Object.keys(client.subscriptions);
+                const subscriptionsByHash = client.subscriptions;
+                const subscribeHashes = Object.keys(subscriptionsByHash);
                 for (let i = 0; i < subscribeHashes.length; i++) {
                     const subscribeHash = this.safeString(subscribeHashes, i, '');
                     if ((subscribeHash === scopedHash) || (subscribeHash.indexOf(channel + '.') === 0)) {
@@ -1097,8 +1101,10 @@ class paradex extends paradex$1["default"] {
                 'id': request['id'],
                 'messageHashes': [channel],
             };
-            newTicker = await this.watch(url, channel, this.deepExtend(request, params), channel, subscription);
+            return this.getWatchedTickers(await this.watch(url, channel, this.deepExtend(request, params), channel, subscription), symbolsNormalized);
         }
+    }
+    getWatchedTickers(newTicker, symbolsNormalized) {
         if (this.newUpdates) {
             const result = {};
             const newTickerSymbol = this.safeString(newTicker, 'symbol');
@@ -1135,10 +1141,8 @@ class paradex extends paradex$1["default"] {
             await this.loadMarkets();
         }
         const symbolsNormalized = this.marketSymbols(symbols);
-        let symbolsLength = 0;
-        if (symbolsNormalized !== undefined) {
-            symbolsLength = symbolsNormalized.length;
-        }
+        const tickerSymbols = (symbolsNormalized === undefined) ? [] : symbolsNormalized;
+        const symbolsLength = tickerSymbols.length;
         const channel = 'markets_summary';
         const scopedHash = channel + ':scoped';
         const url = this.getWsUrl();
@@ -1148,7 +1152,7 @@ class paradex extends paradex$1["default"] {
         const subscribeHashes = [];
         const subMessageHashes = [];
         for (let i = 0; i < symbolsLength; i++) {
-            const symbol = symbolsNormalized[i];
+            const symbol = tickerSymbols[i];
             const market = this.market(symbol);
             const marketId = this.safeString(market, 'id', '');
             marketIds.push(marketId);
@@ -1156,7 +1160,6 @@ class paradex extends paradex$1["default"] {
             subscribeHashes.push(channel + '.' + marketId);
             subMessageHashes.push(channel + '.' + symbol);
         }
-        const tickerSymbols = (symbolsNormalized === undefined) ? [] : symbolsNormalized;
         if ((symbolsLength > 0) && (channel in client.subscriptions)) {
             // the all-markets subscription has no market filter to remove these from, their watchers are ended here
             for (let i = 0; i < subMessageHashes.length; i++) {
@@ -1169,7 +1172,8 @@ class paradex extends paradex$1["default"] {
         }
         // the markets left in the scoped subscription once these are removed
         let othersRemain = false;
-        const keys = Object.keys(client.subscriptions);
+        const subscriptionsByHash = client.subscriptions;
+        const keys = Object.keys(subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const key = this.safeString(keys, i, '');
             if ((key.indexOf(channel + '.') === 0) && !this.inArray(key, subscribeHashes)) {
@@ -1324,7 +1328,7 @@ class paradex extends paradex$1["default"] {
         const channels = [];
         const messageHashes = [];
         if ((symbolsNormalized !== undefined) && (symbolsLength > 0)) {
-            for (let i = 0; i < symbolsLength; i++) {
+            for (let i = 0; i < symbolsNormalized.length; i++) {
                 const market = this.market(symbolsNormalized[i]);
                 const marketId = this.safeString(market, 'id', '');
                 channels.push('bbo.' + marketId);
@@ -1366,7 +1370,7 @@ class paradex extends paradex$1["default"] {
         const subMessageHashes = [];
         const bidAskSymbols = [];
         if ((symbolsNormalized !== undefined) && (symbolsLength > 0)) {
-            for (let i = 0; i < symbolsLength; i++) {
+            for (let i = 0; i < symbolsNormalized.length; i++) {
                 const market = this.market(symbolsNormalized[i]);
                 const marketId = this.safeString(market, 'id', '');
                 channels.push('bbo.' + marketId);
@@ -1402,7 +1406,7 @@ class paradex extends paradex$1["default"] {
         const params = this.safeDict(message, 'params', {});
         const data = this.safeDict(params, 'data', {});
         const bidAsk = this.parseWsBidAsk(data);
-        const symbol = this.safeString(bidAsk, 'symbol');
+        const symbol = bidAsk['symbol'];
         this.bidsasks[symbol] = bidAsk;
         if (symbol !== undefined) {
             client.resolve(bidAsk, 'bidask:' + symbol);
@@ -1444,7 +1448,7 @@ class paradex extends paradex$1["default"] {
         let messageHash = 'orders';
         let channel = 'orders.ALL';
         const symbolResolved = (symbol !== undefined) ? this.symbol(symbol) : symbol;
-        if (symbol !== undefined) {
+        if (symbolResolved !== undefined) {
             const market = this.market(symbol);
             const marketId = this.safeString(market, 'id', '');
             channel = 'orders.' + marketId;
@@ -1494,7 +1498,7 @@ class paradex extends paradex$1["default"] {
         const params = this.safeDict(message, 'params', {});
         const data = this.safeDict(params, 'data', {});
         const parsed = this.parseOrder(data);
-        const symbol = this.safeString(parsed, 'symbol');
+        const symbol = parsed['symbol'];
         if (this.orders === undefined) {
             const limit = this.safeInteger(this.options, 'ordersLimit', 1000);
             this.orders = new Cache.ArrayCacheBySymbolById(limit);
@@ -1526,7 +1530,7 @@ class paradex extends paradex$1["default"] {
         let messageHash = 'myTrades';
         let channel = 'fills.ALL';
         const symbolResolved = (symbol !== undefined) ? this.symbol(symbol) : symbol;
-        if (symbol !== undefined) {
+        if (symbolResolved !== undefined) {
             const market = this.market(symbol);
             const marketId = this.safeString(market, 'id', '');
             channel = 'fills.' + marketId;
@@ -1573,7 +1577,7 @@ class paradex extends paradex$1["default"] {
         const params = this.safeDict(message, 'params', {});
         const data = this.safeDict(params, 'data', {});
         const trade = this.parseTrade(data);
-        const symbol = this.safeString(trade, 'symbol');
+        const symbol = trade['symbol'];
         if (this.myTrades === undefined) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
             this.myTrades = new Cache.ArrayCacheBySymbolById(limit);
@@ -1616,7 +1620,7 @@ class paradex extends paradex$1["default"] {
         }
         else {
             if (symbolsNormalized !== undefined) {
-                for (let i = 0; i < symbolsLength; i++) {
+                for (let i = 0; i < symbolsNormalized.length; i++) {
                     messageHashes.push(channel + ':' + symbolsNormalized[i]);
                 }
             }
@@ -1933,12 +1937,16 @@ class paradex extends paradex$1["default"] {
         const data = this.safeDict(params, 'data', {});
         const fundingRate = this.parseFundingRateWs(data);
         const symbol = this.safeString(fundingRate, 'symbol');
-        this.fundingRates[symbol] = fundingRate;
+        if (symbol !== undefined) {
+            this.fundingRates[symbol] = fundingRate;
+        }
         // watchFundingRates waits on the bare channel without symbols and on funding_data.<symbol> with them,
         // watchFundingRate on fundingRate:<symbol>, the per-market and all-markets channels carry the same frame
         client.resolve(fundingRate, 'funding_data');
-        client.resolve(fundingRate, 'funding_data.' + symbol);
-        client.resolve(fundingRate, 'fundingRate:' + symbol);
+        if (symbol !== undefined) {
+            client.resolve(fundingRate, 'funding_data.' + symbol);
+            client.resolve(fundingRate, 'fundingRate:' + symbol);
+        }
     }
     parseFundingRateWs(contract, market = undefined) {
         //
@@ -1992,7 +2000,7 @@ class paradex extends paradex$1["default"] {
         // Returns an empty map (no params) for frames that carry nothing to route: heartbeats, binary acks,
         // template ids this decoder does not know (the schema says to skip them), and malformed frames.
         //
-        const frameHex = this.binaryToBase16(message);
+        const frameHex = this.binaryToBase16(message).toString();
         const frameLength = this.parseToInt(frameHex.length / 2);
         if (frameLength < 8) {
             return {};
@@ -2000,7 +2008,8 @@ class paradex extends paradex$1["default"] {
         const blockLength = this.parseToInt(this.sbeReadUint(frameHex, 0, 2));
         const templateId = this.parseToInt(this.sbeReadUint(frameHex, 2, 2));
         const schemaId = this.parseToInt(this.sbeReadUint(frameHex, 4, 2));
-        if ((schemaId !== 1) || (frameLength < this.sum(blockLength, 8))) {
+        const minimumFrameLength = blockLength + 8;
+        if ((schemaId !== 1) || (frameLength < minimumFrameLength)) {
             return {};
         }
         let channel = undefined;
@@ -2268,11 +2277,12 @@ class paradex extends paradex$1["default"] {
             return undefined;
         }
         const isSnapshot = (pkgType === 0);
+        const updateType = (isSnapshot) ? 's' : 'd';
         const result = {
             'seq_no': this.sbeReadInt64(frameHex, 16),
             'market': this.safeString(strings, 0),
             'last_updated_at': this.sbeReadTimestamp(frameHex, 8),
-            'update_type': (isSnapshot) ? 's' : 'd',
+            'update_type': updateType,
             'inserts': [],
             // a delta does not tell an insert from an update, a removal is a size of 0 among them
             'updates': [],
@@ -2597,7 +2607,8 @@ class paradex extends paradex$1["default"] {
             const requestId = this.safeString(message, 'id');
             let handled = false;
             if (requestId !== undefined) {
-                const subscribeHashes = Object.keys(client.subscriptions);
+                const subscriptionsByHash = client.subscriptions;
+                const subscribeHashes = Object.keys(subscriptionsByHash);
                 for (let i = 0; i < subscribeHashes.length; i++) {
                     const subscribeHash = subscribeHashes[i];
                     const subscription = this.safeDict(client.subscriptions, subscribeHash);
@@ -2686,8 +2697,8 @@ class paradex extends paradex$1["default"] {
                 'positions': this.handlePositions,
                 'account': this.handleBalance,
             };
-            const method = this.safeValue(methods, name);
-            if (method !== undefined) {
+            if ((name !== undefined) && (name in methods)) {
+                const method = methods[name];
                 method.call(this, client, message);
             }
         }

@@ -168,7 +168,7 @@ func testPosition(exchange *ccxt.Binance) {
 	// parsed := exchange.ParsePositions(content) // binance has multiple parsers :/
 	parsedPositions := []any{}
 	for _, item := range content {
-		parsed := exchange.ParsePositionRisk(item)
+		parsed := exchange.ParsePositionRisk(item.(map[string]any))
 		parsedPositions = append(parsedPositions, parsed)
 	}
 	typed := ccxt.NewPositionArray(parsedPositions)

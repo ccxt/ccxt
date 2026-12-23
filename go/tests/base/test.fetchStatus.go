@@ -7,24 +7,18 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchStatusAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchStatusBody(ch, exchange, skippedProperties)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchStatus"
+		outcome1 := <-exchange.(ccxt.IFetchStatus).FetchStatusAsync()
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
+		}
+		status := ccxt.StructResultMap(outcome1.Value, ccxt.StatusToMap)
+		TestStatus(exchange, skippedProperties, method, status, exchange.Milliseconds())
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
 	return ch
-}
-func testFetchStatusBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchStatus"
-
-	r := <-exchange.(ccxt.IFetchStatus).FetchStatusAsync()
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var status any = nil
-	if !ccxt.StructAbsent(r.Value) {
-		status = ccxt.StructBox(r.Value, ccxt.StatusToMap)
-	}
-	TestStatus(exchange, skippedProperties, method, status, exchange.Milliseconds())
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
 }

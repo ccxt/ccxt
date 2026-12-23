@@ -44,16 +44,8 @@ public partial class BaseExchange
         return (LighterSigner.Signer)signer;
     }
 
-    // every path hands back the 3-element list the generated lighter destructuring reads
-    // by index, so the signature names the box the value already has
-    private List<object> formatSignedLighterTx(LighterSigner.Signer.SignedTx signedTx)
-    {
-        List<object> res = new List<object>() { };
-        ((IList<object>)res).Add(signedTx.TxType);
-        ((IList<object>)res).Add(signedTx.TxInfo);
-        ((IList<object>)res).Add(signedTx.MessageToSign);
-        return res;
-    }
+    // Preserve the public list API while generated callers use the typed signing result.
+    private static List<object> formatSignedLighterTx((byte, string, string?) tx) => new List<object> { tx.Item1, tx.Item2, tx.Item3 };
 
     public (byte, string, string?) lighterSignCreateGroupedOrders(object signer, IDictionary<string, object> request)
     {
@@ -128,7 +120,10 @@ public partial class BaseExchange
         return (signedTx.TxType, signedTx.TxInfo, signedTx.MessageToSign);
     }
 
-    public List<object> lighterSignWithdraw(object signer, IDictionary<string, object> request)
+    public List<object> lighterSignWithdraw(object signer, IDictionary<string, object> request) =>
+        formatSignedLighterTx(lighterSignWithdrawTyped(signer, request));
+
+    internal (byte, string, string?) lighterSignWithdrawTyped(object signer, IDictionary<string, object> request)
     {
         LighterSigner.Signer.SignedTx signedTx = ((LighterSigner.Signer)signer).SignWithdraw(
             Convert.ToInt32((request != null && request.ContainsKey("asset_index") ? request["asset_index"] : null)),
@@ -139,10 +134,13 @@ public partial class BaseExchange
             Convert.ToInt32((request != null && request.ContainsKey("api_key_index") ? request["api_key_index"] : null)),
             Convert.ToInt64((request != null && request.ContainsKey("account_index") ? request["account_index"] : null))
         );
-        return this.formatSignedLighterTx(signedTx);
+        return (signedTx.TxType, signedTx.TxInfo, signedTx.MessageToSign);
     }
 
-    public List<object> lighterSignCreateSubAccount(object signer, IDictionary<string, object> request)
+    public List<object> lighterSignCreateSubAccount(object signer, IDictionary<string, object> request) =>
+        formatSignedLighterTx(lighterSignCreateSubAccountTyped(signer, request));
+
+    internal (byte, string, string?) lighterSignCreateSubAccountTyped(object signer, IDictionary<string, object> request)
     {
         LighterSigner.Signer.SignedTx signedTx = ((LighterSigner.Signer)signer).SignCreateSubAccount(
             0x1, // skip nonce
@@ -150,7 +148,7 @@ public partial class BaseExchange
             Convert.ToInt32((request != null && request.ContainsKey("api_key_index") ? request["api_key_index"] : null)),
             Convert.ToInt64((request != null && request.ContainsKey("account_index") ? request["account_index"] : null))
         );
-        return this.formatSignedLighterTx(signedTx);
+        return (signedTx.TxType, signedTx.TxInfo, signedTx.MessageToSign);
     }
 
     public (byte, string, string?) lighterSignCancelAllOrders(object signer, IDictionary<string, object> request)
@@ -167,7 +165,10 @@ public partial class BaseExchange
         return (signedTx.TxType, signedTx.TxInfo, signedTx.MessageToSign);
     }
 
-    public List<object> lighterSignModifyOrder(object signer, IDictionary<string, object> request)
+    public List<object> lighterSignModifyOrder(object signer, IDictionary<string, object> request) =>
+        formatSignedLighterTx(lighterSignModifyOrderTyped(signer, request));
+
+    internal (byte, string, string?) lighterSignModifyOrderTyped(object signer, IDictionary<string, object> request)
     {
         LighterSigner.Signer.SignedTx signedTx = ((LighterSigner.Signer)signer).SignModifyOrder(
             Convert.ToInt32((request != null && request.ContainsKey("market_index") ? request["market_index"] : null)),
@@ -186,10 +187,13 @@ public partial class BaseExchange
             Convert.ToInt32((request != null && request.ContainsKey("api_key_index") ? request["api_key_index"] : null)),
             Convert.ToInt64((request != null && request.ContainsKey("account_index") ? request["account_index"] : null))
         );
-        return this.formatSignedLighterTx(signedTx);
+        return (signedTx.TxType, signedTx.TxInfo, signedTx.MessageToSign);
     }
 
-    public List<object> lighterSignTransfer(object signer, IDictionary<string, object> request)
+    public List<object> lighterSignTransfer(object signer, IDictionary<string, object> request) =>
+        formatSignedLighterTx(lighterSignTransferTyped(signer, request));
+
+    internal (byte, string, string?) lighterSignTransferTyped(object signer, IDictionary<string, object> request)
     {
         LighterSigner.Signer.SignedTx signedTx = ((LighterSigner.Signer)signer).SignTransfer(
             Convert.ToInt32((request != null && request.ContainsKey("to_account_index") ? request["to_account_index"] : null)),
@@ -204,10 +208,13 @@ public partial class BaseExchange
             Convert.ToInt32((request != null && request.ContainsKey("api_key_index") ? request["api_key_index"] : null)),
             Convert.ToInt64((request != null && request.ContainsKey("account_index") ? request["account_index"] : null))
         );
-        return this.formatSignedLighterTx(signedTx);
+        return (signedTx.TxType, signedTx.TxInfo, signedTx.MessageToSign);
     }
 
-    public List<object> lighterSignUpdateLeverage(object signer, IDictionary<string, object> request)
+    public List<object> lighterSignUpdateLeverage(object signer, IDictionary<string, object> request) =>
+        formatSignedLighterTx(lighterSignUpdateLeverageTyped(signer, request));
+
+    internal (byte, string, string?) lighterSignUpdateLeverageTyped(object signer, IDictionary<string, object> request)
     {
         LighterSigner.Signer.SignedTx signedTx = ((LighterSigner.Signer)signer).SignUpdateLeverage(
             Convert.ToInt32((request != null && request.ContainsKey("market_index") ? request["market_index"] : null)),
@@ -218,7 +225,7 @@ public partial class BaseExchange
             Convert.ToInt32((request != null && request.ContainsKey("api_key_index") ? request["api_key_index"] : null)),
             Convert.ToInt64((request != null && request.ContainsKey("account_index") ? request["account_index"] : null))
         );
-        return this.formatSignedLighterTx(signedTx);
+        return (signedTx.TxType, signedTx.TxInfo, signedTx.MessageToSign);
     }
 
     public string lighterCreateAuthToken(object signer, IDictionary<string, object> request)
@@ -231,7 +238,10 @@ public partial class BaseExchange
         return authToken;
     }
 
-    public List<object> lighterSignUpdateMargin(object signer, IDictionary<string, object> request)
+    public List<object> lighterSignUpdateMargin(object signer, IDictionary<string, object> request) =>
+        formatSignedLighterTx(lighterSignUpdateMarginTyped(signer, request));
+
+    internal (byte, string, string?) lighterSignUpdateMarginTyped(object signer, IDictionary<string, object> request)
     {
         LighterSigner.Signer.SignedTx signedTx = ((LighterSigner.Signer)signer).SignUpdateMargin(
             Convert.ToInt32((request != null && request.ContainsKey("market_index") ? request["market_index"] : null)),
@@ -242,7 +252,7 @@ public partial class BaseExchange
             Convert.ToInt32((request != null && request.ContainsKey("api_key_index") ? request["api_key_index"] : null)),
             Convert.ToInt64((request != null && request.ContainsKey("account_index") ? request["account_index"] : null))
         );
-        return this.formatSignedLighterTx(signedTx);
+        return (signedTx.TxType, signedTx.TxInfo, signedTx.MessageToSign);
     }
 
     public (byte, string, string?) lighterSignApproveIntegrator(object signer, IDictionary<string, object> request)
@@ -260,7 +270,6 @@ public partial class BaseExchange
         return (signedTx.TxType, signedTx.TxInfo, signedTx.MessageToSign);
     }
 
-    // same shape as formatSignedLighterTx: { privateKey, publicKey } list, every path a list
     public List<string> lighterGenerateApiKey(object signer)
     {
         var (PrivateKey, PublicKey) = ((LighterSigner.Signer)signer).GenerateAPIKey();

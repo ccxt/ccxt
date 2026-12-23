@@ -1,5 +1,6 @@
 import xtRest from '../xt.js';
-import { Balances, Dict, NullableDict, FundingRate, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade } from '../base/types.js';
+import { ArrayCache, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
+import { Balances, Dict, NullableDict, FundingRate, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 export default class xt extends xtRest {
@@ -14,8 +15,8 @@ export default class xt extends xtRest {
      * @returns {string} listen key / access token
      */
     getListenKey(isContract: boolean): Promise<Str>;
-    getCacheIndex(orderbook: NullableDict, cache: any[]): number;
-    handleBookDelta(orderbook: WsOrderBook, delta: any): void;
+    getCacheIndex(orderbook: NullableDict, cache: List): number;
+    handleBookDelta(orderbook: WsOrderBook, delta: Dict | List): void;
     /**
      * @ignore
      * @method
@@ -30,7 +31,15 @@ export default class xt extends xtRest {
      * @param {object} params extra parameters specific to the xt api
      * @returns {object} data from the websocket stream
      */
-    subscribe(name: string, access: string, methodName: string, market?: Market, symbols?: Strings, params?: Dict): Promise<any>;
+    subscribe(name: string, api: string, methodName: 'watchTicker', market?: Market, symbols?: Strings, params?: Dict): Promise<Ticker>;
+    subscribe(name: string, api: string, methodName: 'watchTickers', market?: Market, symbols?: Strings, params?: Dict): Promise<Tickers>;
+    subscribe(name: string, api: string, methodName: 'watchOHLCV', market?: Market, symbols?: Strings, params?: Dict): Promise<ArrayCacheByTimestamp>;
+    subscribe(name: string, api: string, methodName: 'watchTrades' | 'watchOrders' | 'watchMyTrades', market?: Market, symbols?: Strings, params?: Dict): Promise<ArrayCache>;
+    subscribe(name: string, api: string, methodName: 'watchOrderBook', market?: Market, symbols?: Strings, params?: Dict): Promise<WsOrderBook>;
+    subscribe(name: string, api: string, methodName: 'watchBalance', market?: Market, symbols?: Strings, params?: Dict): Promise<Balances>;
+    subscribe(name: string, api: string, methodName: 'watchPositions', market?: Market, symbols?: Strings, params?: Dict): Promise<Position[]>;
+    subscribe(name: string, api: string, methodName: 'watchFundingRate', market?: Market, symbols?: Strings, params?: Dict): Promise<FundingRate>;
+    subscribe(name: string, api: string, methodName: string, market?: Market, symbols?: Strings, params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -48,7 +57,7 @@ export default class xt extends xtRest {
      * @param {object} subscriptionParams extra parameters specific to the subscription
      * @returns {object} data from the websocket stream
      */
-    unSubscribe(messageHash: string, name: string, access: string, methodName: string, topic: string, market?: Market, symbols?: Strings, params?: Dict, subscriptionParams?: {}): Promise<any>;
+    unSubscribe(messageHash: string, name: string, access: string, methodName: string, topic: string, market?: Market, symbols?: Strings, params?: Dict, subscriptionParams?: Dict): Promise<unknown>;
     /**
      * @method
      * @name xt#watchTicker
@@ -72,7 +81,7 @@ export default class xt extends xtRest {
      * @param {string} [params.method] 'agg_ticker' (contract only) or 'ticker', default = 'ticker' - the endpoint that will be streamed
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure}
      */
-    unWatchTicker(symbol: string, params?: Dict): Promise<any>;
+    unWatchTicker(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name xt#watchTickers
@@ -96,7 +105,7 @@ export default class xt extends xtRest {
      * @param {string} [params.method] 'agg_tickers' (contract only) or 'tickers', default = 'tickers' - the endpoint that will be streamed
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure}
      */
-    unWatchTickers(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchTickers(symbols?: Strings, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name xt#watchOHLCV
@@ -122,7 +131,7 @@ export default class xt extends xtRest {
      * @param {object} params extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name xt#watchTrades
@@ -146,7 +155,7 @@ export default class xt extends xtRest {
      * @param {object} params extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/en/latest/manual.html?#public-trades}
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name xt#watchOrderBook
@@ -175,7 +184,7 @@ export default class xt extends xtRest {
      * @param {int} [params.levels] 5, 10, 20, or 50
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-book-structure} indexed by market symbols
      */
-    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name xt#watchOrders
@@ -243,7 +252,7 @@ export default class xt extends xtRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/en/latest/manual.html#funding-rate-structure}
      */
-    unWatchFundingRate(symbol: string, params?: Dict): Promise<FundingRate>;
+    unWatchFundingRate(symbol: string, params?: Dict): Promise<unknown>;
     handleFundingRate(client: Client, message: Dict): Dict;
     setPositionsCache(client: Client): void;
     loadPositionsSnapshot(client: Client, messageHash: string): Promise<void>;

@@ -5,7 +5,7 @@ import Exchange from './abstract/luno.js';
 import { ExchangeError, ArgumentsRequired, AuthenticationError, PermissionDenied, AccountNotEnabled, BadRequest, BadSymbol, OperationRejected, ManualInteractionNeeded, InsufficientFunds, InvalidAddress, InvalidOrder, OrderNotFound, DuplicateOrderId, RateLimitExceeded, ExchangeNotAvailable, OnMaintenance, RequestTimeout, NullResponse } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Dictionary, Balances, Currency, Currencies, Fee, Int, Market, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, OHLCV, Num, Account, TradingFeeInterface, Dict, int, LedgerEntry, DepositAddress, NullableDict, List, DepositWithdrawFee, Endpoint, Bool } from './base/types.js';
+import type { Dictionary, BalanceAccount, Balances, Currency, Currencies, Fee, Int, Market, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, OHLCV, Num, Account, TradingFeeInterface, Dict, int, LedgerEntry, DepositAddress, NullableDict, List, DepositWithdrawFee, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -714,7 +714,7 @@ export default class luno extends Exchange {
                     'total': Precise.stringAdd (this.safeString (result[code], 'total'), balanceUnconfirmed),
                 });
             } else if (code !== undefined) {
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['used'] = reservedUnconfirmed;
                 account['total'] = balanceUnconfirmed;
                 result[code] = account;
@@ -768,12 +768,8 @@ export default class luno extends Exchange {
         const request: Dict = {
             'pair': market['id'],
         };
-        let response: NullableDict = undefined;
-        if (limit !== undefined && limit <= 100) {
-            response = await this.publicGetOrderbookTop (this.extend (request, params));
-        } else {
-            response = await this.publicGetOrderbook (this.extend (request, params));
-        }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = (limit !== undefined && limit <= 100) ? await this.publicGetOrderbookTop (query) : await this.publicGetOrderbook (query);
         const timestamp = this.safeInteger (response, 'timestamp');
         return this.parseOrderBook (response, market['symbol'], timestamp, 'bids', 'asks', 'price', 'volume');
     }
@@ -1188,9 +1184,12 @@ export default class luno extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {
-            'duration': this.safeValue (this.timeframes, timeframe, timeframe),
+            'duration': timeframe,
             'pair': market['id'],
         };
+        if (this.safeString (this.timeframes, timeframe) !== undefined) {
+            request['duration'] = this.timeframes[timeframe];
+        }
         if (since !== undefined) {
             request['since'] = this.parseToInt (since);
         } else {
@@ -1218,7 +1217,7 @@ export default class luno extends Exchange {
         return this.parseOHLCVs (ohlcvs, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         // {
         //     "timestamp": 1664055240000,
         //     "open": "19612.65",
@@ -1345,11 +1344,10 @@ export default class luno extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const precisionSymbol: string = this.safeString (market, 'symbol', '');
+        const precisionSymbol: string = market['symbol'];
         const request: Dict = {
             'pair': market['id'],
         };
-        let response: NullableDict = undefined;
         this.checkRequiredArgument ('createOrder', side, 'side');
         if (type === 'market') {
             request['type'] = side.toUpperCase ();
@@ -1359,13 +1357,13 @@ export default class luno extends Exchange {
             } else {
                 request['base_volume'] = this.amountToPrecision (precisionSymbol, amount);
             }
-            response = await this.privatePostMarketorder (this.extend (request, params));
         } else {
             request['volume'] = this.amountToPrecision (precisionSymbol, amount);
             request['price'] = this.priceToPrecision (precisionSymbol, price);
             request['type'] = (side === 'buy') ? 'BID' : 'ASK';
-            response = await this.privatePostPostorder (this.extend (request, params));
         }
+        const query: Dict = this.extend (request, params);
+        const response: NullableDict = (type === 'market') ? await this.privatePostMarketorder (query) : await this.privatePostPostorder (query);
         if (response === undefined) {
             throw new NullResponse (this.id + ' createOrder() returned empty response');
         }
@@ -1404,7 +1402,7 @@ export default class luno extends Exchange {
         });
     }
 
-    async fetchLedgerByEntries (code: Str = undefined, entry: any = undefined, limit: Int = undefined, params: Dict = {}): Promise<LedgerEntry[]> {
+    async fetchLedgerByEntries (code: Str = undefined, entry: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<LedgerEntry[]> {
         // by default without entry number or limit number, return most recent entry
         const entryValue = (entry === undefined) ? -1 : entry;
         const limitValue = (limit === undefined) ? 1 : limit;
@@ -1735,7 +1733,7 @@ export default class luno extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': headersResolved };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }

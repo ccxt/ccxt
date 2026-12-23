@@ -34,59 +34,61 @@ function example() {
             'walletAddress' => 'MY_WALLET_ADDRESS',
             'privateKey' => 'MY_PRIVATE_KEY',
         ));
-        \React\Async\await($exchange->load_markets());
+        Async\await($exchange->load_markets());
         $symbol = 'SOL/USDC:USDC';
         $amount = 0.2;
-        $ticker = \React\Async\await($exchange->fetch_ticker($symbol));
+        $ticker = Async\await($exchange->fetch_ticker($symbol));
         $last = $ticker['last'];
         $priority_fee = 10000; // 1 basis point
         try {
             // a market order is sent as IOC, the price is only used to compute the max slippage price
-            $market_order = \React\Async\await($exchange->create_order($symbol, 'market', 'buy', $amount, $last, array(
+            $market_order = Async\await($exchange->create_order($symbol, 'market', 'buy', $amount, $last, array(
                 'priorityFee' => $priority_fee,
             )));
             var_dump($market_order);
             // an IOC limit order
-            $ioc_order = \React\Async\await($exchange->create_order($symbol, 'limit', 'sell', $amount, $last * 0.99, array(
+            $ioc_order = Async\await($exchange->create_order($symbol, 'limit', 'sell', $amount, $last * 0.99, array(
                 'timeInForce' => 'IOC',
                 'reduceOnly' => true,
                 'priorityFee' => $priority_fee,
             )));
             var_dump($ioc_order);
             // a post-only order, the fee is charged when the order is placed
-            $post_only_order = \React\Async\await($exchange->create_order($symbol, 'limit', 'buy', $amount, $last * 0.95, array(
+            $post_only_order = Async\await($exchange->create_order($symbol, 'limit', 'buy', $amount, $last * 0.95, array(
                 'postOnly' => true,
                 'priorityFee' => $priority_fee,
             )));
             var_dump($post_only_order);
             // one fee for a whole batch, every order must be of the same kind
-            $orders = \React\Async\await($exchange->create_orders([array(
-    'symbol' => $symbol,
-    'type' => 'limit',
-    'side' => 'buy',
-    'amount' => $amount,
-    'price' => $last * 0.94,
-    'params' => array(
-        'postOnly' => true,
-    ),
-), array(
-    'symbol' => $symbol,
-    'type' => 'limit',
-    'side' => 'buy',
-    'amount' => $amount,
-    'price' => $last * 0.93,
-    'params' => array(
-        'postOnly' => true,
-    ),
-)], array(
+            $orders = Async\await($exchange->create_orders(array(
+                array(
+                    'symbol' => $symbol,
+                    'type' => 'limit',
+                    'side' => 'buy',
+                    'amount' => $amount,
+                    'price' => $last * 0.94,
+                    'params' => array(
+                        'postOnly' => true,
+                    ),
+                ),
+                array(
+                    'symbol' => $symbol,
+                    'type' => 'limit',
+                    'side' => 'buy',
+                    'amount' => $amount,
+                    'price' => $last * 0.93,
+                    'params' => array(
+                        'postOnly' => true,
+                    ),
+                ),
+            ), array(
                 'priorityFee' => $priority_fee,
             )));
             var_dump($orders);
-        } catch(Exception $e) {
+        } catch (Exception $e) {
             var_dump(((string) $e));
         }
     }) ();
 }
 
-
-\React\Async\await(example());
+Async\await(example());

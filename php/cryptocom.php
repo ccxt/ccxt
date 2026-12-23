@@ -13,9 +13,9 @@ class cryptocom extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'cryptocom',
             'name' => 'Crypto.com',
-            'countries' => array( 'MT' ),
+            'countries' => array('MT'),
             'version' => 'v2',
-            'rateLimit' => 10, // 100 requests per second
+            'rateLimit' => 10,
             'certified' => true,
             'pro' => true,
             'has' => array(
@@ -153,175 +153,449 @@ class cryptocom extends Exchange {
                 'base' => array(
                     'public' => array(
                         'get' => array(
-                            'v1/public/get-announcements' => array( 'cost' => 1 ), // no description of rate limit
+                            'v1/public/get-announcements' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                 ),
                 'v1' => array(
                     'public' => array(
                         'get' => array(
-                            'public/auth' => array( 'cost' => 10 / 3 ),
-                            'public/get-instruments' => array( 'cost' => 10 / 3 ),
-                            'public/get-book' => array( 'cost' => 1 ),
-                            'public/get-candlestick' => array( 'cost' => 1 ),
-                            'public/get-trades' => array( 'cost' => 1 ),
-                            'public/get-tickers' => array( 'cost' => 1 ),
-                            'public/get-valuations' => array( 'cost' => 1 ),
-                            'public/get-expired-settlement-price' => array( 'cost' => 10 / 3 ),
-                            'public/get-insurance' => array( 'cost' => 1 ),
-                            'public/get-announcements' => array( 'cost' => 1 ),
-                            'public/get-risk-parameters' => array( 'cost' => 1 ),
+                            'public/auth' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'public/get-instruments' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'public/get-book' => array(
+                                'cost' => 1,
+                            ),
+                            'public/get-candlestick' => array(
+                                'cost' => 1,
+                            ),
+                            'public/get-trades' => array(
+                                'cost' => 1,
+                            ),
+                            'public/get-tickers' => array(
+                                'cost' => 1,
+                            ),
+                            'public/get-valuations' => array(
+                                'cost' => 1,
+                            ),
+                            'public/get-expired-settlement-price' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'public/get-insurance' => array(
+                                'cost' => 1,
+                            ),
+                            'public/get-announcements' => array(
+                                'cost' => 1,
+                            ),
+                            'public/get-risk-parameters' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'post' => array(
-                            'public/staking/get-conversion-rate' => array( 'cost' => 2 ),
+                            'public/staking/get-conversion-rate' => array(
+                                'cost' => 2,
+                            ),
                         ),
                     ),
                     'private' => array(
                         'post' => array(
-                            'private/set-cancel-on-disconnect' => array( 'cost' => 10 / 3 ),
-                            'private/get-cancel-on-disconnect' => array( 'cost' => 10 / 3 ),
-                            'private/user-balance' => array( 'cost' => 10 / 3 ),
-                            'private/user-balance-history' => array( 'cost' => 10 / 3 ),
-                            'private/get-positions' => array( 'cost' => 10 / 3 ),
-                            'private/create-order' => array( 'cost' => 2 / 3 ),
-                            'private/amend-order' => array( 'cost' => 4 / 3 ), // no description of rate limit
-                            'private/create-order-list' => array( 'cost' => 10 / 3 ),
-                            'private/cancel-order' => array( 'cost' => 2 / 3 ),
-                            'private/cancel-order-list' => array( 'cost' => 10 / 3 ),
-                            'private/cancel-all-orders' => array( 'cost' => 2 / 3 ),
-                            'private/close-position' => array( 'cost' => 10 / 3 ),
-                            'private/get-order-history' => array( 'cost' => 100 ),
-                            'private/get-open-orders' => array( 'cost' => 10 / 3 ),
-                            'private/get-order-detail' => array( 'cost' => 1 / 3 ),
-                            'private/get-trades' => array( 'cost' => 100 ),
-                            'private/change-account-leverage' => array( 'cost' => 10 / 3 ),
-                            'private/get-transactions' => array( 'cost' => 10 / 3 ),
-                            'private/create-subaccount-transfer' => array( 'cost' => 10 / 3 ),
-                            'private/get-subaccount-balances' => array( 'cost' => 10 / 3 ),
-                            'private/get-order-list' => array( 'cost' => 10 / 3 ),
-                            'private/create-withdrawal' => array( 'cost' => 10 / 3 ),
-                            'private/get-currency-networks' => array( 'cost' => 10 / 3 ),
-                            'private/get-deposit-address' => array( 'cost' => 10 / 3 ),
-                            'private/get-accounts' => array( 'cost' => 10 / 3 ),
-                            'private/get-withdrawal-history' => array( 'cost' => 10 / 3 ),
-                            'private/get-deposit-history' => array( 'cost' => 10 / 3 ),
-                            'private/get-fee-rate' => array( 'cost' => 2 ),
-                            'private/get-instrument-fee-rate' => array( 'cost' => 2 ),
-                            'private/get-fee-credit-balances' => array( 'cost' => 10 / 3 ),
-                            'private/fiat/fiat-deposit-info' => array( 'cost' => 10 / 3 ),
-                            'private/fiat/fiat-deposit-history' => array( 'cost' => 10 / 3 ),
-                            'private/fiat/fiat-withdraw-history' => array( 'cost' => 10 / 3 ),
-                            'private/fiat/fiat-create-withdraw' => array( 'cost' => 10 / 3 ),
-                            'private/fiat/fiat-transaction-quota' => array( 'cost' => 10 / 3 ),
-                            'private/fiat/fiat-transaction-limit' => array( 'cost' => 10 / 3 ),
-                            'private/fiat/fiat-get-bank-accounts' => array( 'cost' => 10 / 3 ),
-                            'private/staking/stake' => array( 'cost' => 2 ),
-                            'private/staking/unstake' => array( 'cost' => 2 ),
-                            'private/staking/get-staking-position' => array( 'cost' => 2 ),
-                            'private/staking/get-staking-instruments' => array( 'cost' => 2 ),
-                            'private/staking/get-open-stake' => array( 'cost' => 2 ),
-                            'private/staking/get-stake-history' => array( 'cost' => 2 ),
-                            'private/staking/get-reward-history' => array( 'cost' => 2 ),
-                            'private/staking/convert' => array( 'cost' => 2 ),
-                            'private/staking/get-open-convert' => array( 'cost' => 2 ),
-                            'private/staking/get-convert-history' => array( 'cost' => 2 ),
-                            'private/create-isolated-margin-transfer' => array( 'cost' => 10 / 3 ),
-                            'private/change-isolated-margin-leverage' => array( 'cost' => 10 / 3 ),
-                            'private/bot/create-trading-bot' => array( 'cost' => 10 / 3 ),
-                            'private/bot/update-trading-bot' => array( 'cost' => 10 / 3 ),
-                            'private/bot/terminate-trading-bot' => array( 'cost' => 10 / 3 ),
-                            'private/bot/pause-trading-bot' => array( 'cost' => 10 / 3 ),
-                            'private/bot/resume-trading-bot' => array( 'cost' => 10 / 3 ),
-                            'private/bot/get-trading-bots' => array( 'cost' => 10 / 3 ),
-                            'private/bot/get-trading-bot-executions' => array( 'cost' => 10 / 3 ),
+                            'private/set-cancel-on-disconnect' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-cancel-on-disconnect' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/user-balance' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/user-balance-history' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-positions' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/create-order' => array(
+                                'cost' => 2 / 3,
+                            ),
+                            'private/amend-order' => array(
+                                'cost' => 4 / 3,
+                            ),
+                            'private/create-order-list' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/cancel-order' => array(
+                                'cost' => 2 / 3,
+                            ),
+                            'private/cancel-order-list' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/cancel-all-orders' => array(
+                                'cost' => 2 / 3,
+                            ),
+                            'private/close-position' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-order-history' => array(
+                                'cost' => 100,
+                            ),
+                            'private/get-open-orders' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-order-detail' => array(
+                                'cost' => 1 / 3,
+                            ),
+                            'private/get-trades' => array(
+                                'cost' => 100,
+                            ),
+                            'private/change-account-leverage' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-transactions' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/create-subaccount-transfer' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-subaccount-balances' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-order-list' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/create-withdrawal' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-currency-networks' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-deposit-address' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-accounts' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-withdrawal-history' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-deposit-history' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-fee-rate' => array(
+                                'cost' => 2,
+                            ),
+                            'private/get-instrument-fee-rate' => array(
+                                'cost' => 2,
+                            ),
+                            'private/get-fee-credit-balances' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/fiat/fiat-deposit-info' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/fiat/fiat-deposit-history' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/fiat/fiat-withdraw-history' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/fiat/fiat-create-withdraw' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/fiat/fiat-transaction-quota' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/fiat/fiat-transaction-limit' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/fiat/fiat-get-bank-accounts' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/staking/stake' => array(
+                                'cost' => 2,
+                            ),
+                            'private/staking/unstake' => array(
+                                'cost' => 2,
+                            ),
+                            'private/staking/get-staking-position' => array(
+                                'cost' => 2,
+                            ),
+                            'private/staking/get-staking-instruments' => array(
+                                'cost' => 2,
+                            ),
+                            'private/staking/get-open-stake' => array(
+                                'cost' => 2,
+                            ),
+                            'private/staking/get-stake-history' => array(
+                                'cost' => 2,
+                            ),
+                            'private/staking/get-reward-history' => array(
+                                'cost' => 2,
+                            ),
+                            'private/staking/convert' => array(
+                                'cost' => 2,
+                            ),
+                            'private/staking/get-open-convert' => array(
+                                'cost' => 2,
+                            ),
+                            'private/staking/get-convert-history' => array(
+                                'cost' => 2,
+                            ),
+                            'private/create-isolated-margin-transfer' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/change-isolated-margin-leverage' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/bot/create-trading-bot' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/bot/update-trading-bot' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/bot/terminate-trading-bot' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/bot/pause-trading-bot' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/bot/resume-trading-bot' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/bot/get-trading-bots' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/bot/get-trading-bot-executions' => array(
+                                'cost' => 10 / 3,
+                            ),
                         ),
                     ),
                 ),
                 'v2' => array(
                     'public' => array(
                         'get' => array(
-                            'public/auth' => array( 'cost' => 1 ),
-                            'public/get-instruments' => array( 'cost' => 1 ),
-                            'public/get-book' => array( 'cost' => 1 ),
-                            'public/get-candlestick' => array( 'cost' => 1 ),
-                            'public/get-ticker' => array( 'cost' => 1 ),
-                            'public/get-trades' => array( 'cost' => 1 ),
-                            'public/margin/get-transfer-currencies' => array( 'cost' => 1 ),
-                            'public/margin/get-load-currenices' => array( 'cost' => 1 ),
-                            'public/respond-heartbeat' => array( 'cost' => 1 ),
+                            'public/auth' => array(
+                                'cost' => 1,
+                            ),
+                            'public/get-instruments' => array(
+                                'cost' => 1,
+                            ),
+                            'public/get-book' => array(
+                                'cost' => 1,
+                            ),
+                            'public/get-candlestick' => array(
+                                'cost' => 1,
+                            ),
+                            'public/get-ticker' => array(
+                                'cost' => 1,
+                            ),
+                            'public/get-trades' => array(
+                                'cost' => 1,
+                            ),
+                            'public/margin/get-transfer-currencies' => array(
+                                'cost' => 1,
+                            ),
+                            'public/margin/get-load-currenices' => array(
+                                'cost' => 1,
+                            ),
+                            'public/respond-heartbeat' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'private' => array(
                         'post' => array(
-                            'private/set-cancel-on-disconnect' => array( 'cost' => 10 / 3 ),
-                            'private/get-cancel-on-disconnect' => array( 'cost' => 10 / 3 ),
-                            'private/create-withdrawal' => array( 'cost' => 10 / 3 ),
-                            'private/get-withdrawal-history' => array( 'cost' => 10 / 3 ),
-                            'private/get-currency-networks' => array( 'cost' => 10 / 3 ),
-                            'private/get-deposit-history' => array( 'cost' => 10 / 3 ),
-                            'private/get-deposit-address' => array( 'cost' => 10 / 3 ),
-                            'private/export/create-export-request' => array( 'cost' => 10 / 3 ),
-                            'private/export/get-export-requests' => array( 'cost' => 10 / 3 ),
-                            'private/export/download-export-output' => array( 'cost' => 10 / 3 ),
-                            'private/get-account-summary' => array( 'cost' => 10 / 3 ),
-                            'private/create-order' => array( 'cost' => 2 / 3 ),
-                            'private/cancel-order' => array( 'cost' => 2 / 3 ),
-                            'private/cancel-all-orders' => array( 'cost' => 2 / 3 ),
-                            'private/create-order-list' => array( 'cost' => 10 / 3 ),
-                            'private/get-order-history' => array( 'cost' => 10 / 3 ),
-                            'private/get-open-orders' => array( 'cost' => 10 / 3 ),
-                            'private/get-order-detail' => array( 'cost' => 1 / 3 ),
-                            'private/get-trades' => array( 'cost' => 100 ),
-                            'private/get-accounts' => array( 'cost' => 10 / 3 ),
-                            'private/get-subaccount-balances' => array( 'cost' => 10 / 3 ),
-                            'private/create-subaccount-transfer' => array( 'cost' => 10 / 3 ),
-                            'private/otc/get-otc-user' => array( 'cost' => 10 / 3 ),
-                            'private/otc/get-instruments' => array( 'cost' => 10 / 3 ),
-                            'private/otc/request-quote' => array( 'cost' => 100 ),
-                            'private/otc/accept-quote' => array( 'cost' => 100 ),
-                            'private/otc/get-quote-history' => array( 'cost' => 10 / 3 ),
-                            'private/otc/get-trade-history' => array( 'cost' => 10 / 3 ),
-                            'private/otc/create-order' => array( 'cost' => 10 / 3 ),
+                            'private/set-cancel-on-disconnect' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-cancel-on-disconnect' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/create-withdrawal' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-withdrawal-history' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-currency-networks' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-deposit-history' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-deposit-address' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/export/create-export-request' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/export/get-export-requests' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/export/download-export-output' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-account-summary' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/create-order' => array(
+                                'cost' => 2 / 3,
+                            ),
+                            'private/cancel-order' => array(
+                                'cost' => 2 / 3,
+                            ),
+                            'private/cancel-all-orders' => array(
+                                'cost' => 2 / 3,
+                            ),
+                            'private/create-order-list' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-order-history' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-open-orders' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-order-detail' => array(
+                                'cost' => 1 / 3,
+                            ),
+                            'private/get-trades' => array(
+                                'cost' => 100,
+                            ),
+                            'private/get-accounts' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-subaccount-balances' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/create-subaccount-transfer' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/otc/get-otc-user' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/otc/get-instruments' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/otc/request-quote' => array(
+                                'cost' => 100,
+                            ),
+                            'private/otc/accept-quote' => array(
+                                'cost' => 100,
+                            ),
+                            'private/otc/get-quote-history' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/otc/get-trade-history' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/otc/create-order' => array(
+                                'cost' => 10 / 3,
+                            ),
                         ),
                     ),
                 ),
                 'derivatives' => array(
                     'public' => array(
                         'get' => array(
-                            'public/auth' => array( 'cost' => 10 / 3 ),
-                            'public/get-instruments' => array( 'cost' => 10 / 3 ),
-                            'public/get-book' => array( 'cost' => 1 ),
-                            'public/get-candlestick' => array( 'cost' => 1 ),
-                            'public/get-trades' => array( 'cost' => 1 ),
-                            'public/get-tickers' => array( 'cost' => 1 ),
-                            'public/get-valuations' => array( 'cost' => 1 ),
-                            'public/get-expired-settlement-price' => array( 'cost' => 10 / 3 ),
-                            'public/get-insurance' => array( 'cost' => 1 ),
+                            'public/auth' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'public/get-instruments' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'public/get-book' => array(
+                                'cost' => 1,
+                            ),
+                            'public/get-candlestick' => array(
+                                'cost' => 1,
+                            ),
+                            'public/get-trades' => array(
+                                'cost' => 1,
+                            ),
+                            'public/get-tickers' => array(
+                                'cost' => 1,
+                            ),
+                            'public/get-valuations' => array(
+                                'cost' => 1,
+                            ),
+                            'public/get-expired-settlement-price' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'public/get-insurance' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'private' => array(
                         'post' => array(
-                            'private/set-cancel-on-disconnect' => array( 'cost' => 10 / 3 ),
-                            'private/get-cancel-on-disconnect' => array( 'cost' => 10 / 3 ),
-                            'private/user-balance' => array( 'cost' => 10 / 3 ),
-                            'private/user-balance-history' => array( 'cost' => 10 / 3 ),
-                            'private/get-positions' => array( 'cost' => 10 / 3 ),
-                            'private/create-order' => array( 'cost' => 2 / 3 ),
-                            'private/create-order-list' => array( 'cost' => 10 / 3 ),
-                            'private/cancel-order' => array( 'cost' => 2 / 3 ),
-                            'private/cancel-order-list' => array( 'cost' => 10 / 3 ),
-                            'private/cancel-all-orders' => array( 'cost' => 2 / 3 ),
-                            'private/close-position' => array( 'cost' => 10 / 3 ),
-                            'private/convert-collateral' => array( 'cost' => 10 / 3 ),
-                            'private/get-order-history' => array( 'cost' => 100 ),
-                            'private/get-open-orders' => array( 'cost' => 10 / 3 ),
-                            'private/get-order-detail' => array( 'cost' => 1 / 3 ),
-                            'private/get-trades' => array( 'cost' => 100 ),
-                            'private/change-account-leverage' => array( 'cost' => 10 / 3 ),
-                            'private/get-transactions' => array( 'cost' => 10 / 3 ),
-                            'private/create-subaccount-transfer' => array( 'cost' => 10 / 3 ),
-                            'private/get-subaccount-balances' => array( 'cost' => 10 / 3 ),
-                            'private/get-order-list' => array( 'cost' => 10 / 3 ),
+                            'private/set-cancel-on-disconnect' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-cancel-on-disconnect' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/user-balance' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/user-balance-history' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-positions' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/create-order' => array(
+                                'cost' => 2 / 3,
+                            ),
+                            'private/create-order-list' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/cancel-order' => array(
+                                'cost' => 2 / 3,
+                            ),
+                            'private/cancel-order-list' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/cancel-all-orders' => array(
+                                'cost' => 2 / 3,
+                            ),
+                            'private/close-position' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/convert-collateral' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-order-history' => array(
+                                'cost' => 100,
+                            ),
+                            'private/get-open-orders' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-order-detail' => array(
+                                'cost' => 1 / 3,
+                            ),
+                            'private/get-trades' => array(
+                                'cost' => 100,
+                            ),
+                            'private/change-account-leverage' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-transactions' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/create-subaccount-transfer' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-subaccount-balances' => array(
+                                'cost' => 10 / 3,
+                            ),
+                            'private/get-order-list' => array(
+                                'cost' => 10 / 3,
+                            ),
                         ),
                     ),
                 ),
@@ -332,30 +606,30 @@ class cryptocom extends Exchange {
                     'taker' => $this->parse_number('0.005'),
                     'tiers' => array(
                         'maker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.0025') ),
-                            array( $this->parse_number('10000'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('50000'), $this->parse_number('0.0015') ),
-                            array( $this->parse_number('250000'), $this->parse_number('0.001') ),
-                            array( $this->parse_number('500000'), $this->parse_number('0.0008') ),
-                            array( $this->parse_number('2500000'), $this->parse_number('0.00065') ),
-                            array( $this->parse_number('10000000'), $this->parse_number('0') ),
-                            array( $this->parse_number('25000000'), $this->parse_number('0') ),
-                            array( $this->parse_number('100000000'), $this->parse_number('0') ),
-                            array( $this->parse_number('250000000'), $this->parse_number('0') ),
-                            array( $this->parse_number('500000000'), $this->parse_number('0') ),
+                            array($this->parse_number('0'), $this->parse_number('0.0025')),
+                            array($this->parse_number('10000'), $this->parse_number('0.002')),
+                            array($this->parse_number('50000'), $this->parse_number('0.0015')),
+                            array($this->parse_number('250000'), $this->parse_number('0.001')),
+                            array($this->parse_number('500000'), $this->parse_number('0.0008')),
+                            array($this->parse_number('2500000'), $this->parse_number('0.00065')),
+                            array($this->parse_number('10000000'), $this->parse_number('0')),
+                            array($this->parse_number('25000000'), $this->parse_number('0')),
+                            array($this->parse_number('100000000'), $this->parse_number('0')),
+                            array($this->parse_number('250000000'), $this->parse_number('0')),
+                            array($this->parse_number('500000000'), $this->parse_number('0')),
                         ),
                         'taker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.005') ),
-                            array( $this->parse_number('10000'), $this->parse_number('0.004') ),
-                            array( $this->parse_number('50000'), $this->parse_number('0.0025') ),
-                            array( $this->parse_number('250000'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('500000'), $this->parse_number('0.0018') ),
-                            array( $this->parse_number('2500000'), $this->parse_number('0.001') ),
-                            array( $this->parse_number('10000000'), $this->parse_number('0.0005') ),
-                            array( $this->parse_number('25000000'), $this->parse_number('0.0004') ),
-                            array( $this->parse_number('100000000'), $this->parse_number('0.00035') ),
-                            array( $this->parse_number('250000000'), $this->parse_number('0.00031') ),
-                            array( $this->parse_number('500000000'), $this->parse_number('0.00025') ),
+                            array($this->parse_number('0'), $this->parse_number('0.005')),
+                            array($this->parse_number('10000'), $this->parse_number('0.004')),
+                            array($this->parse_number('50000'), $this->parse_number('0.0025')),
+                            array($this->parse_number('250000'), $this->parse_number('0.002')),
+                            array($this->parse_number('500000'), $this->parse_number('0.0018')),
+                            array($this->parse_number('2500000'), $this->parse_number('0.001')),
+                            array($this->parse_number('10000000'), $this->parse_number('0.0005')),
+                            array($this->parse_number('25000000'), $this->parse_number('0.0004')),
+                            array($this->parse_number('100000000'), $this->parse_number('0.00035')),
+                            array($this->parse_number('250000000'), $this->parse_number('0.00031')),
+                            array($this->parse_number('500000000'), $this->parse_number('0.00025')),
                         ),
                     ),
                 ),
@@ -401,7 +675,7 @@ class cryptocom extends Exchange {
                             'GTD' => false,
                         ),
                         'hedged' => false,
-                        'selfTradePrevention' => true, // todo: implement
+                        'selfTradePrevention' => true,
                         'trailing' => false,
                         'iceberg' => false,
                         'leverage' => false,
@@ -484,13 +758,13 @@ class cryptocom extends Exchange {
             'precisionMode' => TICK_SIZE,
             'exceptions' => array(
                 'exact' => array(
-                    '213' => '\\ccxt\\InvalidOrder', // { "id" : 1778510838168, "method" : "private/create-order", "code" : 213, "message" : "Invalid quantity format" }
+                    '213' => '\\ccxt\\InvalidOrder',
                     '219' => '\\ccxt\\InvalidOrder',
-                    '306' => '\\ccxt\\InsufficientFunds', // { "id" : 1753xxx, "method" : "private/amend-order", "code" : 306, "message" : "INSUFFICIENT_AVAILABLE_BALANCE", "result" : { "client_oid" : "1753xxx", "order_id" : "6530xxx" } }
-                    '314' => '\\ccxt\\InvalidOrder', // { "id" : 1700xxx, "method" : "private/create-order", "code" : 314, "message" : "EXCEEDS_MAX_ORDER_SIZE", "result" : { "client_oid" : "1700xxx", "order_id" : "6530xxx" } }
-                    '315' => '\\ccxt\\InvalidOrder', // { "id" : 1769xxx, "method" : "private/create-order", "code" : 315, "message" : "FAR_AWAY_LIMIT_PRICE", "result" : { "client_oid" : "1769xxx", "order_id" : "6530xxx" } }
-                    '325' => '\\ccxt\\InvalidOrder', // { "id" : 1741xxx, "method" : "private/create-order", "code" : 325, "message" : "EXCEED_DAILY_VOL_LIMIT", "result" : { "client_oid" : "1741xxx", "order_id" : "6530xxx" } }
-                    '415' => '\\ccxt\\InvalidOrder', // { "id" : 1741xxx, "method" : "private/create-order", "code" : 415, "message" : "BELOW_MIN_ORDER_SIZE", "result" : { "client_oid" : "1741xxx", "order_id" : "6530xxx" } }
+                    '306' => '\\ccxt\\InsufficientFunds',
+                    '314' => '\\ccxt\\InvalidOrder',
+                    '315' => '\\ccxt\\InvalidOrder',
+                    '325' => '\\ccxt\\InvalidOrder',
+                    '415' => '\\ccxt\\InvalidOrder',
                     '10001' => '\\ccxt\\ExchangeError',
                     '10002' => '\\ccxt\\PermissionDenied',
                     '10003' => '\\ccxt\\PermissionDenied',
@@ -502,7 +776,7 @@ class cryptocom extends Exchange {
                     '10009' => '\\ccxt\\BadRequest',
                     '20001' => '\\ccxt\\BadRequest',
                     '20002' => '\\ccxt\\InsufficientFunds',
-                    '20005' => '\\ccxt\\AccountNotEnabled', // {"id":"123xxx","method":"private/margin/xxx","code":"20005","message":"ACCOUNT_NOT_FOUND"}
+                    '20005' => '\\ccxt\\AccountNotEnabled',
                     '30003' => '\\ccxt\\BadSymbol',
                     '30004' => '\\ccxt\\BadRequest',
                     '30005' => '\\ccxt\\BadRequest',
@@ -526,19 +800,19 @@ class cryptocom extends Exchange {
                     '40006' => '\\ccxt\\BadRequest',
                     '40007' => '\\ccxt\\BadRequest',
                     '40101' => '\\ccxt\\AuthenticationError',
-                    '40102' => '\\ccxt\\InvalidNonce', // Nonce value differs by more than 60 seconds from server
-                    '40103' => '\\ccxt\\AuthenticationError', // IP address not whitelisted
-                    '40104' => '\\ccxt\\AuthenticationError', // Disallowed based on user tier
-                    '40107' => '\\ccxt\\BadRequest', // Session subscription limit has been exceeded
+                    '40102' => '\\ccxt\\InvalidNonce',
+                    '40103' => '\\ccxt\\AuthenticationError',
+                    '40104' => '\\ccxt\\AuthenticationError',
+                    '40107' => '\\ccxt\\BadRequest',
                     '40401' => '\\ccxt\\OrderNotFound',
                     '40801' => '\\ccxt\\RequestTimeout',
                     '42901' => '\\ccxt\\RateLimitExceeded',
-                    '43005' => '\\ccxt\\InvalidOrder', // Rejected POST_ONLY create-order request (normally happened when exec_inst contains POST_ONLY but time_in_force is NOT GOOD_TILL_CANCEL)
-                    '43003' => '\\ccxt\\InvalidOrder', // FOK order has not been filled and cancelled
-                    '43004' => '\\ccxt\\InvalidOrder', // IOC order has not been filled and cancelled
-                    '43012' => '\\ccxt\\BadRequest', // Canceled due to Self Trade Prevention
+                    '43005' => '\\ccxt\\InvalidOrder',
+                    '43003' => '\\ccxt\\InvalidOrder',
+                    '43004' => '\\ccxt\\InvalidOrder',
+                    '43012' => '\\ccxt\\BadRequest',
                     '50001' => '\\ccxt\\ExchangeError',
-                    '9010001' => '\\ccxt\\OnMaintenance', // {"code":9010001,"message":"SYSTEM_MAINTENANCE","details":"Crypto.com Exchange is currently under maintenance. Please refer to https://status.crypto.com for more details."}
+                    '9010001' => '\\ccxt\\OnMaintenance',
                 ),
                 'broad' => array(),
             ),
@@ -563,9 +837,16 @@ class cryptocom extends Exchange {
             // sub-accounts can't access this endpoint
             return array();
         }
-        $response = array();
+        $response = $this->request_currency_networks($paramsSkipFetchCurrencies);
+        $resultData = $this->safe_dict($response, 'result', array());
+        $currencyMap = $this->safe_dict($resultData, 'currency_map', array());
+        $enhancedArray = $this->add_key_in_array_items($currencyMap, '_coin_id');
+        return $this->parse_currencies($enhancedArray);
+    }
+
+    public function request_currency_networks($params = array()): array {
         try {
-            $response = $this->v1PrivatePostPrivateGetCurrencyNetworks($paramsSkipFetchCurrencies);
+            return $this->v1PrivatePostPrivateGetCurrencyNetworks($params);
         } catch (Exception $e) {
             $erString = $this->exception_message($e);
             if (mb_strpos($erString, 'SYS_ERROR') !== false) {
@@ -574,55 +855,7 @@ class cryptocom extends Exchange {
                 return array();
             }
             throw $e;
-            // do nothing
-            // sub-accounts can't access this endpoint
         }
-        //
-        //    {
-        //        "id": "1747502328559",
-        //        "method": "private/get-currency-networks",
-        //        "code": "0",
-        //        "result": {
-        //            "update_time": "1747502281000",
-        //            "currency_map": {
-        //                "USDT": {
-        //                    "full_name": "Tether USD",
-        //                    "default_network": "ETH",
-        //                    "network_list": [
-        //                        {
-        //                            "network_id": "ETH",
-        //                            "withdrawal_fee": "10.00000000",
-        //                            "withdraw_enabled": true,
-        //                            "min_withdrawal_amount": "20.0",
-        //                            "deposit_enabled": true,
-        //                            "confirmation_required": "32"
-        //                        },
-        //                        {
-        //                            "network_id": "CRONOS",
-        //                            "withdrawal_fee": "0.18000000",
-        //                            "withdraw_enabled": true,
-        //                            "min_withdrawal_amount": "0.35",
-        //                            "deposit_enabled": true,
-        //                            "confirmation_required": "15"
-        //                        },
-        //                        {
-        //                            "network_id": "SOL",
-        //                            "withdrawal_fee": "5.31000000",
-        //                            "withdraw_enabled": true,
-        //                            "min_withdrawal_amount": "10.62",
-        //                            "deposit_enabled": true,
-        //                            "confirmation_required": "1"
-        //                        }
-        //                    ]
-        //                }
-        //            }
-        //        }
-        //    }
-        //
-        $resultData = $this->safe_dict($response, 'result', array());
-        $currencyMap = $this->safe_dict($resultData, 'currency_map', array());
-        $enhancedArray = $this->add_key_in_array_items($currencyMap, '_coin_id');
-        return $this->parse_currencies($enhancedArray);
     }
 
     public function parse_currency(array $currency): array {
@@ -669,19 +902,18 @@ class cryptocom extends Exchange {
                     'max' => null,
                 ),
             ),
-            'type' => 'crypto', // only crypto now
+            'type' => 'crypto',
             'networks' => $networks,
         ));
     }
 
     public function fetch_markets($params = array()): array {
         /**
-         *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-instruments
          *
-         * retrieves $data on all markets for cryptocom
+         * retrieves data on all markets for cryptocom
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market $data
+         * @return {array[]} an array of objects representing market data
          */
         $response = $this->v1PublicGetPublicGetInstruments($params);
         //
@@ -873,14 +1105,14 @@ class cryptocom extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-tickers
          * @see https://exchange-docs.crypto.com/derivatives/index.html#public-get-tickers
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all $market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -929,36 +1161,35 @@ class cryptocom extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
+         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-tickers
          *
-         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-$tickers
-         *
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-         * @param {string} $symbol unified $symbol of the market to fetch the $ticker for
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $symbolValue = $this->symbol($symbol);
-        $tickers = $this->fetch_tickers(array( $symbolValue ), $params);
+        $tickers = $this->fetch_tickers(array($symbolValue), $params);
         $ticker = $this->safe_dict($tickers, $symbolValue);
         return $ticker;
     }
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on multiple $orders made by the user
+         * fetches information on multiple orders made by the user
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-order-history
          *
-         * @param {string} $symbol unified $market $symbol of the $market the $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for, max date range is one day
+         * @param {string} $symbol unified market symbol of the market the orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for, max date range is one day
          * @param {int} [$limit] the maximum number of order structures to retrieve, default 100 max 100
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms for the ending date filter, default is the current time
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] timestamp in ms for the ending date filter, default is the current time
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -980,7 +1211,7 @@ class cryptocom extends Exchange {
             $request['limit'] = $limit;
         }
         $until = $this->safe_integer($paramsPaginate, 'until');
-        $paramsOmitted = $this->omit($paramsPaginate, array( 'until' ));
+        $paramsOmitted = $this->omit($paramsPaginate, array('until'));
         if ($until !== null) {
             $request['end_time'] = $until;
         }
@@ -1031,17 +1262,17 @@ class cryptocom extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get a list of the most recent $trades for a particular $symbol
+         * get a list of the most recent trades for a particular symbol
          *
-         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-$trades
+         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch, maximum date range is one day
-         * @param {int} [$limit] the maximum number of $trades to fetch
+         * @param {int} [$limit] the maximum number of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms for the ending date filter, default is the current time
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @param {int} [$params.until] timestamp in ms for the ending date filter, default is the current time
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1061,7 +1292,7 @@ class cryptocom extends Exchange {
             $request['count'] = $limit;
         }
         $until = $this->safe_integer($paramsPaginate, 'until');
-        $paramsOmitted = $this->omit($paramsPaginate, array( 'until' ));
+        $paramsOmitted = $this->omit($paramsPaginate, array('until'));
         if ($until !== null) {
             $request['end_ts'] = $until;
         }
@@ -1093,17 +1324,17 @@ class cryptocom extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-candlestick
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms for the ending date filter, default is the current time
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {int} [$params.until] timestamp in ms for the ending date filter, default is the current time
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1128,12 +1359,12 @@ class cryptocom extends Exchange {
         $now = $this->microseconds();
         $duration = $this->parse_timeframe($timeframe);
         $until = $this->safe_integer($paramsPaginate, 'until', $now);
-        $paramsOmitted = $this->omit($paramsPaginate, array( 'until' ));
+        $paramsOmitted = $this->omit($paramsPaginate, array('until'));
         if ($since !== null) {
             $request['start_ts'] = $since - $duration * 1000;
             if ($limit !== null) {
                 $countLimit = $this->parse_to_int(min($limit, 300));
-                $request['end_ts'] = $this->sum($since, $duration * $countLimit * 1000);
+                $request['end_ts'] = ($since + ($duration * $countLimit * 1000));
             } else {
                 $request['end_ts'] = $until;
             }
@@ -1169,14 +1400,14 @@ class cryptocom extends Exchange {
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other $data
+         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-book
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the number of order book entries to return, max 50
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1218,7 +1449,9 @@ class cryptocom extends Exchange {
         $responseResult = $this->safe_dict($response, 'result', array());
         $data = $this->safe_list($responseResult, 'data', array());
         $positionBalances = $this->safe_list($this->safe_dict($data, 0), 'position_balances', array());
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         for ($i = 0; $i < count($positionBalances); $i++) {
             $balance = $this->safe_dict($positionBalances, $i);
             $currencyId = $this->safe_string($balance, 'instrument_name');
@@ -1240,7 +1473,7 @@ class cryptocom extends Exchange {
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-user-balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1294,14 +1527,14 @@ class cryptocom extends Exchange {
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         * fetches information on an $order made by the user
+         * fetches information on an order made by the user
          *
-         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-$order-detail
+         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-order-detail
          *
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $symbol of the $market the $order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1385,10 +1618,10 @@ class cryptocom extends Exchange {
         }
         $postOnly = $this->safe_bool($paramsValue, 'postOnly', false);
         if (($postOnly) || ($timeInForce === 'PO')) {
-            $request['exec_inst'] = array( 'POST_ONLY' );
+            $request['exec_inst'] = array('POST_ONLY');
             $request['time_in_force'] = 'GOOD_TILL_CANCEL';
         }
-        $triggerPrice = $this->safe_string_n($paramsValue, array( 'stopPrice', 'triggerPrice', 'ref_price' ));
+        $triggerPrice = $this->safe_string_n($paramsValue, array('stopPrice', 'triggerPrice', 'ref_price'));
         $stopLossPrice = $this->safe_number($paramsValue, 'stopLossPrice');
         $takeProfitPrice = $this->safe_number($paramsValue, 'takeProfitPrice');
         $isTrigger = ($triggerPrice !== null);
@@ -1404,27 +1637,21 @@ class cryptocom extends Exchange {
                     } else {
                         $request['type'] = 'STOP_LIMIT';
                     }
+                } elseif (Precise::string_lt($priceString, $triggerPrice)) {
+                    $request['type'] = 'STOP_LIMIT';
                 } else {
-                    if (Precise::string_lt($priceString, $triggerPrice)) {
-                        $request['type'] = 'STOP_LIMIT';
-                    } else {
-                        $request['type'] = 'TAKE_PROFIT_LIMIT';
-                    }
+                    $request['type'] = 'TAKE_PROFIT_LIMIT';
                 }
+            } elseif ($side === 'buy') {
+                if (Precise::string_lt($priceString, $triggerPrice)) {
+                    $request['type'] = 'TAKE_PROFIT';
+                } else {
+                    $request['type'] = 'STOP_LOSS';
+                }
+            } elseif (Precise::string_lt($priceString, $triggerPrice)) {
+                $request['type'] = 'STOP_LOSS';
             } else {
-                if ($side === 'buy') {
-                    if (Precise::string_lt($priceString, $triggerPrice)) {
-                        $request['type'] = 'TAKE_PROFIT';
-                    } else {
-                        $request['type'] = 'STOP_LOSS';
-                    }
-                } else {
-                    if (Precise::string_lt($priceString, $triggerPrice)) {
-                        $request['type'] = 'STOP_LOSS';
-                    } else {
-                        $request['type'] = 'TAKE_PROFIT';
-                    }
-                }
+                $request['type'] = 'TAKE_PROFIT';
             }
         } elseif ($isStopLossTrigger) {
             if (($uppercaseType === 'LIMIT') || ($uppercaseType === 'STOP_LIMIT')) {
@@ -1443,7 +1670,15 @@ class cryptocom extends Exchange {
         } else {
             $request['type'] = $uppercaseType;
         }
-        $paramsOmitted = $this->omit($paramsValue, array( 'postOnly', 'clientOrderId', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice' ));
+        $paramsOmitted = $this->omit($paramsValue, array(
+            'postOnly',
+            'clientOrderId',
+            'timeInForce',
+            'stopPrice',
+            'triggerPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+        ));
         return $this->extend($request, $paramsOmitted);
     }
 
@@ -1453,18 +1688,18 @@ class cryptocom extends Exchange {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-create-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market', 'limit', 'stop_loss', 'stop_limit', 'take_profit', 'take_profit_limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->timeInForce] 'GTC', 'IOC', 'FOK' or 'PO'
-         * @param {string} [$params->ref_price_type] 'MARK_PRICE', 'INDEX_PRICE', 'LAST_PRICE' which trigger $price $type to use, default is MARK_PRICE
-         * @param {float} [$params->triggerPrice] $price to trigger a trigger order
-         * @param {float} [$params->stopLossPrice] $price to trigger a stop-loss trigger order
-         * @param {float} [$params->takeProfitPrice] $price to trigger a take-profit trigger order
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {string} [$params.timeInForce] 'GTC', 'IOC', 'FOK' or 'PO'
+         * @param {string} [$params.ref_price_type] 'MARK_PRICE', 'INDEX_PRICE', 'LAST_PRICE' which trigger price type to use, default is MARK_PRICE
+         * @param {float} [$params.triggerPrice] price to trigger a trigger order
+         * @param {float} [$params.stopLossPrice] price to trigger a stop-loss trigger order
+         * @param {float} [$params.takeProfitPrice] price to trigger a take-profit trigger order
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1489,14 +1724,14 @@ class cryptocom extends Exchange {
 
     public function create_orders(array $orders, $params = array()): array {
         /**
-         * create a list of trade $orders
+         * create a list of trade orders
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-create-order-list-list
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-create-order-list-oco
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely symbol, $type, $side, $amount, $price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1515,7 +1750,7 @@ class cryptocom extends Exchange {
         }
         $contigency = $this->safe_string($params, 'contingency_type', 'LIST');
         $request = array(
-            'contingency_type' => $contigency, // or OCO
+            'contingency_type' => $contigency,
             'order_list' => $ordersRequests,
         );
         $response = $this->v1PrivatePostPrivateCreateOrderList($this->extend($request, $params));
@@ -1560,13 +1795,21 @@ class cryptocom extends Exchange {
         //       } ]
         //   }
         //
-        $result = $this->safe_value($response, 'result', array());
+        $ordersList = $this->safe_list($response, 'result');
+        if ($ordersList !== null) {
+            return $this->parse_orders($ordersList);
+        }
+        $result = $this->safe_dict($response, 'result', array());
         $listId = $this->safe_string($result, 'list_id');
         if ($listId !== null) {
-            $ocoOrders = array( array( 'order_id' => $listId ) );
+            $ocoOrders = array(
+                array(
+                    'order_id' => $listId,
+                ),
+            );
             return $this->parse_orders($ocoOrders);
         }
-        return $this->parse_orders($result);
+        return $this->parse_orders($this->add_key_in_array_items($result, 'id'));
     }
 
     public function create_advanced_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
@@ -1584,7 +1827,7 @@ class cryptocom extends Exchange {
         $uppercaseType = strtoupper($type);
         $request = array(
             'instrument_name' => $market['id'],
-            'side' => strtoupper($side),
+            'side' => strtoupper(($side)),
         );
         if (($uppercaseType === 'LIMIT') || ($uppercaseType === 'STOP_LIMIT') || ($uppercaseType === 'TAKE_PROFIT_LIMIT')) {
             $request['price'] = $this->price_to_precision($symbol, $price);
@@ -1605,10 +1848,10 @@ class cryptocom extends Exchange {
         }
         $postOnly = $this->safe_bool($params, 'postOnly', false);
         if (($postOnly) || ($timeInForce === 'PO')) {
-            $request['exec_inst'] = array( 'POST_ONLY' );
+            $request['exec_inst'] = array('POST_ONLY');
             $request['time_in_force'] = 'GOOD_TILL_CANCEL';
         }
-        $triggerPrice = $this->safe_string_n($params, array( 'stopPrice', 'triggerPrice', 'ref_price' ));
+        $triggerPrice = $this->safe_string_n($params, array('stopPrice', 'triggerPrice', 'ref_price'));
         $stopLossPrice = $this->safe_number($params, 'stopLossPrice');
         $takeProfitPrice = $this->safe_number($params, 'takeProfitPrice');
         $isTrigger = ($triggerPrice !== null);
@@ -1623,27 +1866,21 @@ class cryptocom extends Exchange {
                     } else {
                         $request['type'] = 'STOP_LIMIT';
                     }
+                } elseif (Precise::string_lt($priceString, $triggerPrice)) {
+                    $request['type'] = 'STOP_LIMIT';
                 } else {
-                    if (Precise::string_lt($priceString, $triggerPrice)) {
-                        $request['type'] = 'STOP_LIMIT';
-                    } else {
-                        $request['type'] = 'TAKE_PROFIT_LIMIT';
-                    }
+                    $request['type'] = 'TAKE_PROFIT_LIMIT';
                 }
+            } elseif ($side === 'buy') {
+                if (Precise::string_lt($priceString, $triggerPrice)) {
+                    $request['type'] = 'TAKE_PROFIT';
+                } else {
+                    $request['type'] = 'STOP_LOSS';
+                }
+            } elseif (Precise::string_lt($priceString, $triggerPrice)) {
+                $request['type'] = 'STOP_LOSS';
             } else {
-                if ($side === 'buy') {
-                    if (Precise::string_lt($priceString, $triggerPrice)) {
-                        $request['type'] = 'TAKE_PROFIT';
-                    } else {
-                        $request['type'] = 'STOP_LOSS';
-                    }
-                } else {
-                    if (Precise::string_lt($priceString, $triggerPrice)) {
-                        $request['type'] = 'STOP_LOSS';
-                    } else {
-                        $request['type'] = 'TAKE_PROFIT';
-                    }
-                }
+                $request['type'] = 'TAKE_PROFIT';
             }
         } elseif ($isStopLossTrigger) {
             if (($uppercaseType === 'LIMIT') || ($uppercaseType === 'STOP_LIMIT')) {
@@ -1686,7 +1923,15 @@ class cryptocom extends Exchange {
         } else {
             $request['quantity'] = $this->amount_to_precision($symbol, $amount);
         }
-        $paramsOmitted = $this->omit($paramsMarketBuy, array( 'postOnly', 'clientOrderId', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice' ));
+        $paramsOmitted = $this->omit($paramsMarketBuy, array(
+            'postOnly',
+            'clientOrderId',
+            'timeInForce',
+            'stopPrice',
+            'triggerPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+        ));
         return $this->extend($request, $paramsOmitted);
     }
 
@@ -1696,15 +1941,15 @@ class cryptocom extends Exchange {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-amend-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified market $symbol of the order to edit
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol of the order to edit
          * @param {string} [$type] not used by cryptocom editOrder
          * @param {string} [$side] not used by cryptocom editOrder
          * @param {float} $amount (mandatory) how much of the currency you want to trade in units of the base currency
-         * @param {float} $price (mandatory) the $price for the order, in units of the quote currency, ignored in market orders
+         * @param {float} $price (mandatory) the price for the order, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] the original client order $id of the order to edit, required if $id is not provided
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] the original client order id of the order to edit, required if id is not provided
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1727,7 +1972,7 @@ class cryptocom extends Exchange {
                 $request['orig_client_oid'] = $originalClientOrderId;
             }
         }
-        $paramsOmitted = ($id === null) ? $this->omit($params, array( 'orig_client_oid', 'clientOrderId' )) : $params;
+        $paramsOmitted = ($id === null) ? $this->omit($params, array('orig_client_oid', 'clientOrderId')) : $params;
         if (($amount === null) || ($price === null)) {
             throw new ArgumentsRequired($this->id . ' editOrder() requires both amount and price arguments. If you do not want to change the amount or price, you should pass the original values');
         }
@@ -1742,9 +1987,9 @@ class cryptocom extends Exchange {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-cancel-all-orders
          *
-         * @param {string} [$symbol] unified $market $symbol of the orders to cancel
+         * @param {string} [$symbol] unified market symbol of the orders to cancel
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} Returns exchange raw messagearray(@link https://docs.ccxt.com/?id=order-structure)
+         * @return {array} Returns exchange raw message{@link https://docs.ccxt.com/?id=order-structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1756,7 +2001,11 @@ class cryptocom extends Exchange {
             $request['instrument_name'] = $market['id'];
         }
         $response = $this->v1PrivatePostPrivateCancelAllOrders($this->extend($request, $params));
-        return array( $this->safe_order(array( 'info' => $response )) );
+        return array(
+            $this->safe_order(array(
+                'info' => $response,
+            )),
+        );
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -1765,10 +2014,10 @@ class cryptocom extends Exchange {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-cancel-order
          *
-         * @param {string} $id the order $id of the order to cancel
-         * @param {string} [$symbol] unified $symbol of the $market the order was made in
+         * @param {string} $id the order id of the order to cancel
+         * @param {string} [$symbol] unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1801,12 +2050,12 @@ class cryptocom extends Exchange {
         /**
          * cancel multiple orders
          *
-         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-cancel-$order-list-list
+         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-cancel-order-list-list
          *
-         * @param {string[]} $ids $order $ids
-         * @param {string} $symbol unified $market $symbol
+         * @param {string[]} $ids order ids
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an list of ~@link https://docs.ccxt.com/?$id=$order-structure $order structures~
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrders() requires a symbol argument');
@@ -1835,13 +2084,13 @@ class cryptocom extends Exchange {
 
     public function cancel_orders_for_symbols(array $orders, $params = array()): array {
         /**
-         * cancel multiple $orders for multiple symbols
+         * cancel multiple orders for multiple symbols
          *
-         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-cancel-$order-list-list
+         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-cancel-order-list-list
          *
-         * @param {CancellationRequest[]} $orders each $order should contain the parameters required by cancelOrder namely $id and $symbol, example [array("id" => "a", "symbol" => "BTC/USDT"), array("id" => "b", "symbol" => "ETH/USDT")]
+         * @param {CancellationRequest[]} $orders each order should contain the parameters required by cancelOrder namely id and symbol, example [{"id": "a", "symbol": "BTC/USDT"}, {"id": "b", "symbol": "ETH/USDT"}]
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an list of ~@link https://docs.ccxt.com/?$id=$order-structure $order structures~
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1854,7 +2103,7 @@ class cryptocom extends Exchange {
             $market = $this->market($symbol);
             $orderItem = array(
                 'instrument_name' => $market['id'],
-                'order_id' => (string) $id,
+                'order_id' => ((string) ($id)),
             );
             $orderRequests[] = $orderItem;
         }
@@ -1869,15 +2118,15 @@ class cryptocom extends Exchange {
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all unfilled currently open $orders
+         * fetch all unfilled currently open orders
          *
-         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-open-$orders
+         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-open-orders
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch open $orders for
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1933,17 +2182,17 @@ class cryptocom extends Exchange {
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all $trades made by the user
+         * fetch all trades made by the user
          *
-         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-$trades
+         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-trades
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for, maximum date range is one day
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for, maximum date range is one day
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms for the ending date filter, default is the current time
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {int} [$params.until] timestamp in ms for the ending date filter, default is the current time
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1965,7 +2214,7 @@ class cryptocom extends Exchange {
             $request['limit'] = $limit;
         }
         $until = $this->safe_integer($paramsPaginate, 'until');
-        $paramsOmitted = $this->omit($paramsPaginate, array( 'until' ));
+        $paramsOmitted = $this->omit($paramsPaginate, array('until'));
         if ($until !== null) {
             $request['end_time'] = $until;
         }
@@ -2011,9 +2260,9 @@ class cryptocom extends Exchange {
             $rawTag = $addressParts[1];
             $splitted = explode('=', $rawTag);
             $tag = $this->safe_string($splitted, 1);
-            return array( $address, $tag );
+            return array($address, $tag);
         }
-        return array( $addressString, null );
+        return array($addressString, null);
     }
 
     public function withdraw(string $code, float $amount, string $address, $params = array()): array {
@@ -2022,12 +2271,12 @@ class cryptocom extends Exchange {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-create-withdrawal
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -2071,13 +2320,13 @@ class cryptocom extends Exchange {
 
     public function fetch_deposit_addresses_by_network(string $code, $params = array()): array {
         /**
-         * fetch a dictionary of $addresses for a $currency, indexed by $network
+         * fetch a dictionary of addresses for a currency, indexed by network
          *
-         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-deposit-$address
+         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-deposit-address
          *
-         * @param {string} $code unified $currency $code of the $currency for the deposit $address
+         * @param {string} $code unified currency code of the currency for the deposit address
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$address-structure $address structures~ indexed by the $network
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=address-structure address structures} indexed by the network
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2141,12 +2390,12 @@ class cryptocom extends Exchange {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-deposit-address
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         $networkParam = $this->safe_string_upper($params, 'network');
-        $paramsOmitted = $this->omit($params, array( 'network' ));
+        $paramsOmitted = $this->omit($params, array('network'));
         $depositAddressesRaw = $this->fetch_deposit_addresses_by_network($code, $paramsOmitted);
         $depositAddresses = $depositAddressesRaw;
         if ($networkParam !== null) {
@@ -2156,7 +2405,7 @@ class cryptocom extends Exchange {
             }
         }
         $addressesCopy = $this->extend(array(), $depositAddresses);
-        $keys = is_array($addressesCopy) ? array_keys($addressesCopy) : array();
+        $keys = (is_array($addressesCopy) ? array_keys($addressesCopy) : array());
         return $this->safe_dict($depositAddresses, $this->safe_string($keys, 0));
     }
 
@@ -2166,12 +2415,12 @@ class cryptocom extends Exchange {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-deposit-history
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms for the ending date filter, default is the current time
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] timestamp in ms for the ending date filter, default is the current time
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2190,7 +2439,7 @@ class cryptocom extends Exchange {
             $request['page_size'] = $limit;
         }
         $until = $this->safe_integer($params, 'until');
-        $paramsOmitted = $this->omit($params, array( 'until' ));
+        $paramsOmitted = $this->omit($params, array('until'));
         if ($until !== null) {
             $request['end_ts'] = $until;
         }
@@ -2228,12 +2477,12 @@ class cryptocom extends Exchange {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-withdrawal-history
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms for the ending date filter, default is the current time
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] timestamp in ms for the ending date filter, default is the current time
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2252,7 +2501,7 @@ class cryptocom extends Exchange {
             $request['page_size'] = $limit;
         }
         $until = $this->safe_integer($params, 'until');
-        $paramsOmitted = $this->omit($params, array( 'until' ));
+        $paramsOmitted = $this->omit($params, array('until'));
         if ($until !== null) {
             $request['end_ts'] = $until;
         }
@@ -2323,15 +2572,24 @@ class cryptocom extends Exchange {
         $marketId = $this->safe_string($ticker, 'i');
         $marketResolved = $this->safe_market($marketId, $market, '_');
         $last = $this->safe_string($ticker, 'a');
+        $symbol = $marketResolved['symbol'];
+        $datetime = $this->iso8601($timestamp);
+        $high = $this->safe_number($ticker, 'h');
+        $low = $this->safe_number($ticker, 'l');
+        $bid = $this->safe_number($ticker, 'b');
+        $ask = $this->safe_number($ticker, 'k');
+        $percentage = Precise::string_mul($this->safe_string($ticker, 'c'), '100');
+        $baseVolume = $this->safe_string($ticker, 'v');
+        $quoteVolume = ($marketResolved['quote'] === 'USD') ? $this->safe_string($ticker, 'vv') : null;
         return $this->safe_ticker(array(
-            'symbol' => $marketResolved['symbol'],
+            'symbol' => $symbol,
             'timestamp' => $timestamp,
-            'datetime' => $this->iso8601($timestamp),
-            'high' => $this->safe_number($ticker, 'h'),
-            'low' => $this->safe_number($ticker, 'l'),
-            'bid' => $this->safe_number($ticker, 'b'),
+            'datetime' => $datetime,
+            'high' => $high,
+            'low' => $low,
+            'bid' => $bid,
             'bidVolume' => null,
-            'ask' => $this->safe_number($ticker, 'k'),
+            'ask' => $ask,
             'askVolume' => null,
             'vwap' => null,
             'open' => null,
@@ -2339,10 +2597,10 @@ class cryptocom extends Exchange {
             'last' => $last,
             'previousClose' => null,
             'change' => null,
-            'percentage' => $this->safe_string($ticker, 'c'),
+            'percentage' => $percentage,
             'average' => null,
-            'baseVolume' => $this->safe_string($ticker, 'v'),
-            'quoteVolume' => ($marketResolved['quote'] === 'USD') ? $this->safe_string($ticker, 'vv') : null,
+            'baseVolume' => $baseVolume,
+            'quoteVolume' => $quoteVolume,
             'info' => $ticker,
         ), $marketResolved);
     }
@@ -2436,7 +2694,7 @@ class cryptocom extends Exchange {
             'REJECTED' => 'rejected',
             'EXPIRED' => 'expired',
         );
-        return $this->safe_string($statuses, $status, $status);
+        return $this->safe_string($statuses, ($status), $status);
     }
 
     public function parse_time_in_force(?string $timeInForce): ?string {
@@ -2445,7 +2703,7 @@ class cryptocom extends Exchange {
             'IMMEDIATE_OR_CANCEL' => 'IOC',
             'FILL_OR_KILL' => 'FOK',
         );
-        return $this->safe_string($timeInForces, $timeInForce, $timeInForce);
+        return $this->safe_string($timeInForces, ($timeInForce), $timeInForce);
     }
 
     public function parse_order(array $order, ?array $market = null): array {
@@ -2617,7 +2875,7 @@ class cryptocom extends Exchange {
         $type = null;
         $rawStatus = $this->safe_string($transaction, 'status');
         $status = null;
-        if (is_array($transaction) && array_key_exists('client_wid' ?? '', $transaction)) {
+        if (is_array($transaction) && array_key_exists('client_wid', $transaction)) {
             $type = 'withdrawal';
             $status = $this->parse_withdrawal_status($rawStatus);
         } else {
@@ -2632,7 +2890,10 @@ class cryptocom extends Exchange {
         $feeCost = $this->safe_number($transaction, 'fee');
         $fee = null;
         if ($feeCost !== null) {
-            $fee = array( 'currency' => $code, 'cost' => $feeCost );
+            $fee = array(
+                'currency' => $code,
+                'cost' => $feeCost,
+            );
         }
         return array(
             'info' => $transaction,
@@ -2661,9 +2922,10 @@ class cryptocom extends Exchange {
     public function custom_handle_margin_mode_and_params(string $methodName, $params = array()): array {
         /**
          * @ignore
-         * $marginMode specified by $params["marginMode"], $this->options["marginMode"], $this->options["defaultMarginMode"], $params["margin"] = true or $this->options["defaultType"] = 'margin'
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Array} the $marginMode in lowercase
+         * @method
+         * @description marginMode specified by params["marginMode"], this.options["marginMode"], this.options["defaultMarginMode"], params["margin"] = true or this.options["defaultType"] = 'margin'
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {Array} the marginMode in lowercase
          */
         $defaultType = $this->safe_string($this->options, 'defaultType');
         $isMargin = $this->safe_bool($params, 'margin', false);
@@ -2675,15 +2937,13 @@ class cryptocom extends Exchange {
             if ($marginMode !== 'cross') {
                 throw new NotSupported($this->id . ' only cross margin is supported');
             }
-        } else {
-            if (($defaultType === 'margin') || ($isMargin)) {
-                $marginMode = 'cross';
-            }
+        } elseif (($defaultType === 'margin') || ($isMargin)) {
+            $marginMode = 'cross';
         }
-        return array( $marginMode, $paramsMarginMode );
+        return array($marginMode, $paramsMarginMode);
     }
 
-    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): mixed {
+    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): array {
         //
         //    {
         //        "full_name": "Alchemix",
@@ -2715,8 +2975,14 @@ class cryptocom extends Exchange {
                 $networkCode = $this->network_id_to_code($networkId, $currencyCode);
                 if ($networkCode !== null) {
                     $networks[$networkCode] = array(
-                        'deposit' => array( 'fee' => null, 'percentage' => null ),
-                        'withdraw' => array( 'fee' => $this->safe_number($networkInfo, 'withdrawal_fee'), 'percentage' => false ),
+                        'deposit' => array(
+                            'fee' => null,
+                            'percentage' => null,
+                        ),
+                        'withdraw' => array(
+                            'fee' => $this->safe_number($networkInfo, 'withdrawal_fee'),
+                            'percentage' => false,
+                        ),
                     );
                 }
                 if ($networkListLength === 1) {
@@ -2743,9 +3009,9 @@ class cryptocom extends Exchange {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-currency-networks
          *
-         * @param {string[]|null} $codes list of unified currency $codes
+         * @param {string[]|undefined} $codes list of unified currency codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2762,12 +3028,12 @@ class cryptocom extends Exchange {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-transactions
          *
-         * @param {string} [$code] unified $currency $code
-         * @param {int} [$since] timestamp in ms of the earliest $ledger entry
-         * @param {int} [$limit] max number of $ledger entries to return
+         * @param {string} [$code] unified currency code
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry
+         * @param {int} [$limit] max number of ledger entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms for the ending date filter, default is the current time
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ledger-entry-structure $ledger structure~
+         * @param {int} [$params.until] timestamp in ms for the ending date filter, default is the current time
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2784,7 +3050,7 @@ class cryptocom extends Exchange {
             $request['limit'] = $limit;
         }
         $until = $this->safe_integer($params, 'until');
-        $paramsOmitted = $this->omit($params, array( 'until' ));
+        $paramsOmitted = $this->omit($params, array('until'));
         if ($until !== null) {
             $request['end_time'] = $until;
         }
@@ -2902,17 +3168,17 @@ class cryptocom extends Exchange {
             'AUTO_CONVERSION' => 'conversion',
             'MANUAL_CONVERSION' => 'conversion',
         );
-        return $this->safe_string($ledgerType, $type, $type);
+        return $this->safe_string($ledgerType, ($type), $type);
     }
 
     public function fetch_accounts($params = array()): array {
         /**
-         * fetch all the $accounts associated with a profile
+         * fetch all the accounts associated with a profile
          *
-         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-$accounts
+         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-accounts
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=account-structure account structures~ indexed by the account type
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=account-structure account structures} indexed by the account type
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2996,12 +3262,12 @@ class cryptocom extends Exchange {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-expired-settlement-price
          *
-         * @param {string} $symbol unified $market $symbol of the settlement history
+         * @param {string} $symbol unified market symbol of the settlement history
          * @param {int} [$since] timestamp in ms
          * @param {int} [$limit] number of records
-         * @param {array} [$params] exchange specific $params
-         * @param {int} [$params->type] 'future', 'option'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=settlement-history-structure settlement history objects~
+         * @param {array} [$params] exchange specific params
+         * @param {int} [$params.type] 'future', 'option'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=settlement-history-structure settlement history objects}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3013,7 +3279,7 @@ class cryptocom extends Exchange {
         $type = null;
         $paramsMarketType = null;
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchSettlementHistory', $market, $params);
-        $this->check_required_argument('fetchSettlementHistory', $type, 'type', array( 'future', 'option', 'WARRANT', 'FUTURE' ));
+        $this->check_required_argument('fetchSettlementHistory', $type, 'type', array('future', 'option', 'WARRANT', 'FUTURE'));
         if ($type === 'option') {
             $type = 'WARRANT';
         }
@@ -3084,21 +3350,21 @@ class cryptocom extends Exchange {
         return $result;
     }
 
-    public function fetch_funding_rate(string $symbol, $params = array()) {
+    public function fetch_funding_rate(string $symbol, $params = array()): array {
         /**
          * fetches historical funding rates
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-valuations
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadSymbol($this->id . ' fetchFundingRate() supports swap contracts only');
         }
         $request = array(
@@ -3139,7 +3405,7 @@ class cryptocom extends Exchange {
         $timestamp = $this->safe_integer($contract, 't');
         $fundingTimestamp = null;
         if ($timestamp !== null) {
-            $fundingTimestamp = $this->parse_to_int((int) ceil($timestamp / 3600000)) * 3600000; // end of the next hour
+            $fundingTimestamp = $this->parse_to_int(((int) ceil($timestamp / 3600000))) * 3600000; // end of the next hour
         }
         return array(
             'info' => $contract,
@@ -3165,17 +3431,17 @@ class cryptocom extends Exchange {
 
     public function fetch_funding_rate_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical funding $rates
+         * fetches historical funding rates
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-valuations
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
-         * @param {int} [$since] $timestamp in ms of the earliest funding rate to fetch
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
+         * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
          * @param {int} [$limit] the maximum amount of [funding rate structures] to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] $timestamp in ms for the ending date filter, default is the current time
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @param {int} [$params.until] timestamp in ms for the ending date filter, default is the current time
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
@@ -3188,7 +3454,7 @@ class cryptocom extends Exchange {
             return $this->fetch_paginated_call_dynamic('fetchFundingRateHistory', $symbol, $since, $limit, $paramsPaginate, 1000);
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadSymbol($this->id . ' fetchFundingRateHistory() supports swap contracts only');
         }
         $request = array(
@@ -3202,7 +3468,7 @@ class cryptocom extends Exchange {
             $request['count'] = $limit;
         }
         $until = $this->safe_integer($paramsPaginate, 'until');
-        $paramsOmitted = $this->omit($paramsPaginate, array( 'until' ));
+        $paramsOmitted = $this->omit($paramsPaginate, array('until'));
         if ($until !== null) {
             $request['end_ts'] = $until;
         }
@@ -3239,18 +3505,18 @@ class cryptocom extends Exchange {
             );
         }
         $sorted = $this->sort_by($rates, 'timestamp');
-        return $this->filter_by_symbol_since_limit($sorted, $this->safe_string($market, 'symbol'), $since, $limit);
+        return $this->filter_by_symbol_since_limit($sorted, $market['symbol'], $since, $limit);
     }
 
     public function fetch_position(string $symbol, $params = array()): array {
         /**
-         * fetch $data on a single open contract trade position
+         * fetch data on a single open contract trade position
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-positions
          *
-         * @param {string} $symbol unified $market $symbol of the $market the position is held in
+         * @param {string} $symbol unified market symbol of the market the position is held in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3289,13 +3555,13 @@ class cryptocom extends Exchange {
 
     public function fetch_positions(?array $symbols = null, $params = array()): array {
         /**
-         * fetch all open $positions
+         * fetch all open positions
          *
-         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-$positions
+         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-positions
          *
-         * @param {string[]|null} $symbols list of unified $market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=$position-structure $position structure~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3366,14 +3632,16 @@ class cryptocom extends Exchange {
         $symbol = $this->safe_symbol($marketId, $marketResolved, null, 'contract');
         $timestamp = $this->safe_integer($position, 'update_timestamp_ms');
         $amount = $this->safe_string($position, 'quantity');
+        $datetime = $this->iso8601($timestamp);
+        $side = Precise::string_gt($amount, '0') ? 'long' : 'short';
         return $this->safe_position(array(
             'info' => $position,
             'id' => null,
             'symbol' => $symbol,
             'timestamp' => $timestamp,
-            'datetime' => $this->iso8601($timestamp),
+            'datetime' => $datetime,
             'hedged' => null,
-            'side' => Precise::string_gt($amount, '0') ? 'long' : 'short',
+            'side' => $side,
             'contracts' => $this->parse_number(Precise::string_abs($amount)),
             'contractSize' => $marketResolved['contractSize'],
             'entryPrice' => null,
@@ -3403,7 +3671,7 @@ class cryptocom extends Exchange {
         $maxLevel = 3;
         $depth = $this->parse_to_int($level);
         $returnString = '';
-        if (gettype($object) === 'string') {
+        if (is_string($object)) {
             // only an empty string item reaches here, the caller's loop appends the others
             return $returnString;
         }
@@ -3412,13 +3680,13 @@ class cryptocom extends Exchange {
             return $returnString;
         }
         $objectDict = $this->extend(array(), $object);
-        $objectKeys = is_array($objectDict) ? array_keys($objectDict) : array();
+        $objectKeys = (is_array($objectDict) ? array_keys($objectDict) : array());
         $paramsKeys = $this->sort($objectKeys);
         for ($i = 0; $i < count($paramsKeys); $i++) {
             $key = $this->safe_string($paramsKeys, $i, '');
             $returnString .= $key;
-            $value = $objectDict[$key];
-            if ((gettype($value) === 'array' && array_keys($value) === array_keys(array_keys($value)))) {
+            $value = $this->safe_list($objectDict, $key);
+            if ($value !== null) {
                 for ($j = 0; $j < count($value); $j++) {
                     $itemString = $this->safe_string($value, $j, '');
                     if ($itemString !== '') {
@@ -3430,13 +3698,13 @@ class cryptocom extends Exchange {
             } else {
                 $valueString = $this->safe_string($objectDict, $key);
                 if ($valueString !== null) {
-                    if ($valueString === 'null') {
+                    if ($valueString === 'undefined') {
                         $returnString .= 'null';
                     } else {
                         $returnString .= $valueString;
                     }
                 } else {
-                    $jsonValue = $this->json($value);
+                    $jsonValue = $this->json($objectDict[$key]);
                     if ($jsonValue !== '""') {
                         $returnString .= $jsonValue;
                     }
@@ -3448,24 +3716,24 @@ class cryptocom extends Exchange {
 
     public function close_position(string $symbol, ?string $side = null, $params = array()): array {
         /**
-         * closes open positions for a $market
+         * closes open positions for a market
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-close-position
          *
-         * @param {string} $symbol Unified CCXT $market $symbol
+         * @param {string} $symbol Unified CCXT market symbol
          * @param {string} [$side] not used by cryptocom.closePositions
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {string} [$params->type] LIMIT or MARKET
-         * @param {number} [$params->price] for limit orders only
-         * @return {array[]} ~@link https://docs.ccxt.com/?id=position-structure A list of position structures~
+         * @param {string} [$params.type] LIMIT or MARKET
+         * @param {number} [$params.price] for limit orders only
+         * @return {array[]} {@link https://docs.ccxt.com/?id=position-structure A list of position structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $precisionSymbol = $this->safe_string($market, 'symbol', '');
+        $precisionSymbol = $market['symbol'];
         $request = array(
             'instrument_name' => $market['id'],
             'type' => 'MARKET',
@@ -3496,13 +3764,13 @@ class cryptocom extends Exchange {
 
     public function fetch_trading_fee(string $symbol, $params = array()): array {
         /**
-         * fetch the trading fees for a $market
+         * fetch the trading fees for a market
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-instrument-fee-rate
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3533,12 +3801,11 @@ class cryptocom extends Exchange {
 
     public function fetch_trading_fees($params = array()): array {
         /**
-         *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-fee-rate
          *
          * fetch the trading fees for multiple markets
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by market symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3579,7 +3846,7 @@ class cryptocom extends Exchange {
         for ($i = 0; $i < count($this->symbols); $i++) {
             $symbol = $this->safe_string($this->symbols, $i, '');
             $market = $this->market($symbol);
-            $isSwap = $this->safe_bool($market, 'swap', false);
+            $isSwap = $market['swap'];
             $takerFeeKey = 'effective_spot_taker_rate_bps';
             if ($isSwap) {
                 $takerFeeKey = 'effective_deriv_taker_rate_bps';
@@ -3640,7 +3907,7 @@ class cryptocom extends Exchange {
             $this->check_required_credentials();
             $nonce = $this->number_to_string($this->nonce());
             $requestParams = $this->extend(array(), $params);
-            $paramsKeys = is_array($requestParams) ? array_keys($requestParams) : array();
+            $paramsKeys = (is_array($requestParams) ? array_keys($requestParams) : array());
             $strSortKey = $this->params_to_string($requestParams, 0);
             $payload = $path . $nonce . $this->apiKey . $strSortKey . $nonce;
             $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256');
@@ -3668,7 +3935,12 @@ class cryptocom extends Exchange {
                 'Content-Type' => 'application/json',
             );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {

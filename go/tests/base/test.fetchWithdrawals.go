@@ -7,29 +7,23 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchWithdrawalsAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, code string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchWithdrawalsBody(ch, exchange, skippedProperties, code)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchWithdrawals"
+		outcome1 := <-exchange.FetchWithdrawalsAsync(code)
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
+		}
+		transactions := ccxt.TransactionsToList(outcome1.Value)
+		AssertNonEmtpyArray(exchange, skippedProperties, method, transactions, code)
+		now := exchange.Milliseconds()
+		for i := 0; i < len(transactions); i++ {
+			TestDepositWithdrawal(exchange, skippedProperties, method, transactions[i], code, now)
+		}
+		AssertTimestampOrder(exchange, method, code, transactions, true)
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
 	return ch
-}
-func testFetchWithdrawalsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, code string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchWithdrawals"
-
-	r := <-exchange.FetchWithdrawalsAsync(code)
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var transactions []any = nil
-	if r.Value != nil {
-		transactions = ccxt.TransactionsToList(r.Value)
-	}
-	AssertNonEmtpyArray(exchange, skippedProperties, method, transactions, code)
-	var now int64 = exchange.Milliseconds()
-	for i := 0; i < len(transactions); i++ {
-		TestDepositWithdrawal(exchange, skippedProperties, method, transactions[i], code, now)
-	}
-	AssertTimestampOrder(exchange, method, code, transactions, true)
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
 }

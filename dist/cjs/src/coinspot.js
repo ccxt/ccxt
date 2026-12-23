@@ -292,10 +292,9 @@ class coinspot extends coinspot$1["default"] {
     }
     parseBalance(response) {
         const result = { 'info': response };
-        const balances = this.safeValue2(response, 'balance', 'balances');
-        if (Array.isArray(balances)) {
-            const rows = this.safeList2(response, 'balance', 'balances', []);
-            const numRows = rows.length;
+        const rows = this.safeListN(response, ['balance', 'balances'], []);
+        const numRows = rows.length;
+        if (numRows > 0) {
             for (let i = 0; i < numRows; i++) {
                 const currencies = this.safeDict(rows, i, {});
                 const currencyIdsList = Object.keys(currencies);
@@ -312,13 +311,13 @@ class coinspot extends coinspot$1["default"] {
             }
         }
         else {
-            const balancesDict = this.safeDict2(response, 'balance', 'balances', {});
+            const balancesDict = this.safeDictN(response, ['balance', 'balances'], {});
             const currencyIdsMap = Object.keys(balancesDict);
             for (let i = 0; i < currencyIdsMap.length; i++) {
                 const currencyId = currencyIdsMap[i];
                 const code = this.safeCurrencyCode(currencyId);
                 const account = this.account();
-                account['total'] = this.safeString(balances, currencyId);
+                account['total'] = this.safeString(balancesDict, currencyId);
                 if (code !== undefined) {
                     result[code] = account;
                 }
@@ -339,13 +338,6 @@ class coinspot extends coinspot$1["default"] {
             await this.loadMarkets();
         }
         const method = this.safeString(this.options, 'fetchBalance', 'privatePostMyBalances');
-        let response = undefined;
-        if ((method === 'private_post_ro_my_balances') || (method === 'privatePostRoMyBalances')) {
-            response = await this.privatePostRoMyBalances(params);
-        }
-        else {
-            response = await this.privatePostMyBalances(params);
-        }
         //
         // read-write api keys
         //
@@ -362,6 +354,11 @@ class coinspot extends coinspot$1["default"] {
         //         ]
         //     }
         //
+        if ((method === 'private_post_ro_my_balances') || (method === 'privatePostRoMyBalances')) {
+            const readOnly = await this.privatePostRoMyBalances(params);
+            return this.parseBalance(readOnly);
+        }
+        const response = await this.privatePostMyBalances(params);
         return this.parseBalance(response);
     }
     /**
@@ -490,7 +487,7 @@ class coinspot extends coinspot$1["default"] {
         for (let i = 0; i < ids.length; i++) {
             const id = ids[i];
             const market = this.safeMarket(id);
-            if (this.safeBool(market, 'spot', false)) {
+            if (market['spot']) {
                 const symbol = this.safeString(market, 'symbol', '');
                 result[symbol] = this.parseTicker(this.safeDict(prices, id, {}), market);
             }
@@ -580,11 +577,15 @@ class coinspot extends coinspot$1["default"] {
         // }
         const buyTrades = this.safeList(response, 'buyorders', []);
         for (let i = 0; i < buyTrades.length; i++) {
-            buyTrades[i]['side'] = 'buy';
+            const buyTrade = buyTrades[i];
+            buyTrade['side'] = 'buy';
+            buyTrades[i] = buyTrade;
         }
         const sellTrades = this.safeList(response, 'sellorders', []);
         for (let i = 0; i < sellTrades.length; i++) {
-            sellTrades[i]['side'] = 'sell';
+            const sellTrade = sellTrades[i];
+            sellTrade['side'] = 'sell';
+            sellTrades[i] = sellTrade;
         }
         const trades = this.arrayConcat(buyTrades, sellTrades);
         return this.parseTrades(trades, market, since, limit);
@@ -687,22 +688,18 @@ class coinspot extends coinspot$1["default"] {
             'amount': amount,
             'rate': price,
         };
-        let response;
-        if (sideUpper === 'BUY') {
-            response = await this.privatePostMyBuy(this.extend(request, params));
-        }
-        else if (sideUpper === 'SELL') {
-            response = await this.privatePostMySell(this.extend(request, params));
-        }
-        else {
-            throw new errors.NotSupported(this.id + ' createOrder only support buy/sell side');
-        }
         //
         // status - ok, error
         //
-        return this.safeOrder({
-            'info': response,
-        });
+        if (sideUpper === 'BUY') {
+            const buyResponse = await this.privatePostMyBuy(this.extend(request, params));
+            return this.safeOrder({ 'info': buyResponse });
+        }
+        else if (sideUpper === 'SELL') {
+            const sellResponse = await this.privatePostMySell(this.extend(request, params));
+            return this.safeOrder({ 'info': sellResponse });
+        }
+        throw new errors.NotSupported(this.id + ' createOrder only support buy/sell side');
     }
     /**
      * @method
@@ -724,19 +721,15 @@ class coinspot extends coinspot$1["default"] {
         const request = {
             'id': id,
         };
-        let response;
-        if (side === 'buy') {
-            response = await this.privatePostMyBuyCancel(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.privatePostMySellCancel(this.extend(request, paramsOmitted));
-        }
         //
         // status - ok, error
         //
-        return this.safeOrder({
-            'info': response,
-        });
+        if (side === 'buy') {
+            const buyResponse = await this.privatePostMyBuyCancel(this.extend(request, paramsOmitted));
+            return this.safeOrder({ 'info': buyResponse });
+        }
+        const sellResponse = await this.privatePostMySellCancel(this.extend(request, paramsOmitted));
+        return this.safeOrder({ 'info': sellResponse });
     }
     handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {

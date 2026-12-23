@@ -42,7 +42,7 @@ function test_merge_balance_account() {
     $result = $exchange->extend($exchange->merge_balance_account($result, 'USDT', $usdt_account));
     assert($exchange->safe_string($result['USDT'], 'free') === '5');
     assert($exchange->safe_string($result['USDT'], 'used') === null);
-    $keys = is_array($result) ? array_keys($result) : array();
+    $keys = (is_array($result) ? array_keys($result) : array());
     assert(count($keys) === 2);
     // the merged dict is a regular safeBalance input. safeBalance parses to a number,
     // and each port spells that number differently (JS "3", PHP "3.0"), so assert on

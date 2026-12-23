@@ -20,16 +20,20 @@ def test_index_by():
         'id': 'sampleexchange',
     })
     # Test 1: Basic list of dicts with string key
-    input1 = [{
-    'id': 'a',
-    'val': 1,
-}, {
-    'id': 'b',
-    'val': 2,
-}, {
-    'id': 'c',
-    'val': 3,
-}]
+    input1 = [
+        {
+            'id': 'a',
+            'val': 1,
+        },
+        {
+            'id': 'b',
+            'val': 2,
+        },
+        {
+            'id': 'c',
+            'val': 3,
+        },
+    ]
     expected1 = {
         'a': {
             'id': 'a',
@@ -47,13 +51,17 @@ def test_index_by():
     result1 = exchange.index_by(input1, 'id')
     test_shared_methods.assert_deep_equal(exchange, None, 'testIndexBy', result1, expected1)
     # Test 2: Skip elements with None/undefined values
-    input2 = [{
-    'id': 'a',
-    'val': 1,
-}, {
-    'id': 'b',
-    'val': 3,
-}]
+    input2 = [
+        {
+            'id': 'a',
+            'val': 1,
+        },
+        # { 'id': undefined, 'val': 2 }, // todo : misbehaves in some langs
+        {
+            'id': 'b',
+            'val': 3,
+        },
+    ]
     expected2 = {
         'a': {
             'id': 'a',
@@ -67,15 +75,19 @@ def test_index_by():
     result2 = exchange.index_by(input2, 'id')
     test_shared_methods.assert_deep_equal(exchange, None, 'testIndexBy', result2, expected2)
     # Test 3: Skip elements missing the key
-    input3 = [{
-    'id': 'a',
-    'val': 1,
-}, {
-    'val': 2,
-}, {
-    'id': 'b',
-    'val': 3,
-}]
+    input3 = [
+        {
+            'id': 'a',
+            'val': 1,
+        },
+        {
+            'val': 2,
+        },
+        {
+            'id': 'b',
+            'val': 3,
+        },
+    ]
     expected3 = {
         'a': {
             'id': 'a',
@@ -94,16 +106,20 @@ def test_index_by():
     result4 = exchange.index_by(input4, 'id')
     test_shared_methods.assert_deep_equal(exchange, None, 'testIndexBy', result4, expected4)
     # Test 5: Duplicate keys (last one wins)
-    input5 = [{
-    'id': 'a',
-    'val': 1,
-}, {
-    'id': 'a',
-    'val': 2,
-}, {
-    'id': 'a',
-    'val': 3,
-}]
+    input5 = [
+        {
+            'id': 'a',
+            'val': 1,
+        },
+        {
+            'id': 'a',
+            'val': 2,
+        },
+        {
+            'id': 'a',
+            'val': 3,
+        },
+    ]
     expected5 = {
         'a': {
             'id': 'a',
@@ -113,16 +129,20 @@ def test_index_by():
     result5 = exchange.index_by(input5, 'id')
     test_shared_methods.assert_deep_equal(exchange, None, 'testIndexBy', result5, expected5)
     # Test 6: Numeric key values
-    input6 = [{
-    'code': 1,
-    'name': 'one',
-}, {
-    'code': 2,
-    'name': 'two',
-}, {
-    'code': 3,
-    'name': 'three',
-}]
+    input6 = [
+        {
+            'code': 1,
+            'name': 'one',
+        },
+        {
+            'code': 2,
+            'name': 'two',
+        },
+        {
+            'code': 3,
+            'name': 'three',
+        },
+    ]
     expected6 = {
         '1': {
             'code': 1,
@@ -140,7 +160,11 @@ def test_index_by():
     result6 = exchange.index_by(input6, 'code')
     test_shared_methods.assert_deep_equal(exchange, None, 'testIndexBy', result6, expected6)
     # Test 7: List of arrays with integer key
-    input7 = [['a', 1], ['b', 2], ['c', 3]]
+    input7 = [
+        ['a', 1],
+        ['b', 2],
+        ['c', 3],
+    ]
     expected7 = {
         'a': ['a', 1],
         'b': ['b', 2],
@@ -149,10 +173,12 @@ def test_index_by():
     result7 = exchange.index_by(input7, 0)
     test_shared_methods.assert_deep_equal(exchange, None, 'testIndexBy', result7, expected7)
     # Test 8: Single element
-    input8 = [{
-    'id': 'only',
-    'val': 42,
-}]
+    input8 = [
+        {
+            'id': 'only',
+            'val': 42,
+        },
+    ]
     expected8 = {
         'only': {
             'id': 'only',

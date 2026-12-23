@@ -381,11 +381,15 @@ public class WsClient {
             URI uri = new URI(this.url);
             String scheme = uri.getScheme();
             String host = uri.getHost();
-            int port = uri.getPort();
-            if (port == -1) {
-                port = "wss".equalsIgnoreCase(scheme) ? 443 : 80;
-            }
             boolean ssl = "wss".equalsIgnoreCase(scheme);
+            int port;
+            if (uri.getPort() != -1) {
+                port = uri.getPort();
+            } else if (ssl) {
+                port = 443;
+            } else {
+                port = 80;
+            }
 
             final SslContext sslCtx;
             if (ssl) {
@@ -424,7 +428,6 @@ public class WsClient {
                     requestHeaders, 65536 * 100);
 
             final WsClientHandler handler = new WsClientHandler(handshaker, this);
-            final int finalPort = port;
 
             // Dual-stack via NioSocketChannel + JDK resolver (no preferIPv4Stack; no HE delay API).
 
@@ -454,7 +457,7 @@ public class WsClient {
 
                             // SSL
                             if (sslCtx != null) {
-                                pipeline.addLast(sslCtx.newHandler(ch.alloc(), host, finalPort));
+                                pipeline.addLast(sslCtx.newHandler(ch.alloc(), host, port));
                             }
 
                             // HTTP codec for WebSocket handshake

@@ -4,16 +4,16 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
-from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 import hashlib
+from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import ChecksumError
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import UnsubscribeError
 from ccxt.base.precise import Precise
 
@@ -90,19 +90,19 @@ class bitget(ccxt.async_support.bitget):
             'exceptions': {
                 'ws': {
                     'exact': {
-                        '30001': BadRequest,  # {"event":"error","code":30001,"msg":"instType:sp,channel:candleundefined,instId:BTCUSDT doesn't exist"}
-                        '30002': AuthenticationError,  # illegal request
-                        '30003': BadRequest,  # invalid op
-                        '30004': AuthenticationError,  # requires login
-                        '30005': AuthenticationError,  # login failed
-                        '30006': RateLimitExceeded,  # too many requests
-                        '30007': RateLimitExceeded,  # request over limit,connection close
-                        '30011': AuthenticationError,  # invalid ACCESS_KEY
-                        '30012': AuthenticationError,  # invalid ACCESS_PASSPHRASE
-                        '30013': AuthenticationError,  # invalid ACCESS_TIMESTAMP
-                        '30014': BadRequest,  # Request timestamp expired
-                        '30015': AuthenticationError,  # { event: 'error', code: 30015, msg: 'Invalid sign' }
-                        '30016': BadRequest,  # { event: 'error', code: 30016, msg: 'Param error' }
+                        '30001': BadRequest,
+                        '30002': AuthenticationError,
+                        '30003': BadRequest,
+                        '30004': AuthenticationError,
+                        '30005': AuthenticationError,
+                        '30006': RateLimitExceeded,
+                        '30007': RateLimitExceeded,
+                        '30011': AuthenticationError,
+                        '30012': AuthenticationError,
+                        '30013': AuthenticationError,
+                        '30014': BadRequest,
+                        '30015': AuthenticationError,
+                        '30016': BadRequest,
                     },
                     'broad': {},
                 },
@@ -110,11 +110,11 @@ class bitget(ccxt.async_support.bitget):
         })
 
     def get_inst_type(self, methodName: Str, market: Market, uta: bool = False, params: dict = {}) -> list:
-        useProductType = (market is None) or (self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False))
+        useProductType = (market is None) or (market['swap']) or (market['future'])
         instTypeDefault = 'SPOT'
         paramsProductType = params
         if useProductType:
-            instTypeDefault, paramsProductType = self.handleProductTypeAndParams(market, params)
+            instTypeDefault, paramsProductType = self.handle_product_type_and_params(market, params)
         instTypeOption, paramsInstType = self.handle_option_string_and_params(paramsProductType, methodName, 'instType', instTypeDefault)
         if uta and (instTypeOption is not None):
             instTypeLower = instTypeOption.lower()
@@ -131,13 +131,13 @@ class bitget(ccxt.async_support.bitget):
 
         :param str symbol: unified symbol of the market to watch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         messageHash = 'ticker:' + symbolValue
         uta, paramsUta = self.handle_option_bool_and_params(params, 'watchTicker', 'uta', False)
         instType, paramsValue = self.get_inst_type('watchTicker', market, uta, paramsUta)
@@ -177,7 +177,7 @@ class bitget(ccxt.async_support.bitget):
 
         :param str[] symbols: unified symbol of the market to watch the tickers for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
         if self.markets is None:
@@ -272,7 +272,7 @@ class bitget(ccxt.async_support.bitget):
         #
         self.handle_bid_ask(client, message)
         ticker = self.parse_ws_ticker(message)
-        symbol = self.safe_string(ticker, 'symbol')
+        symbol = ticker['symbol']
         if symbol is not None:
             self.tickers[symbol] = ticker
         messageHash = 'ticker:' + self.safe_string(ticker, 'symbol', '')
@@ -420,7 +420,7 @@ class bitget(ccxt.async_support.bitget):
 
         :param str[] symbols: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
         if self.markets is None:
@@ -459,7 +459,7 @@ class bitget(ccxt.async_support.bitget):
 
     def handle_bid_ask(self, client: Client, message: dict):
         ticker = self.parse_ws_bid_ask(message)
-        symbol = self.safe_string(ticker, 'symbol')
+        symbol = ticker['symbol']
         if symbol is not None:
             self.bidsasks[symbol] = ticker
         messageHash = 'bidask:' + self.safe_string(ticker, 'symbol', '')
@@ -502,14 +502,14 @@ class bitget(ccxt.async_support.bitget):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
-        timeframes = self.safe_dict(self.options, 'timeframes')
+        symbolValue = market['symbol']
+        timeframes = self.options['timeframes']
         interval = self.safe_string(timeframes, timeframe)
         messageHash = None
         uta, paramsUta = self.handle_option_bool_and_params(params, 'watchOHLCV', 'uta', False)
@@ -520,7 +520,9 @@ class bitget(ccxt.async_support.bitget):
         instType, paramsInstType = self.get_inst_type('watchOHLCV', market, isStockOrUta, paramsStock)
         paramsRequest = paramsInstType
         if isStockOrUta:
-            paramsRequest = self.extend(paramsInstType, {'uta': True})
+            paramsRequest = self.extend(paramsInstType, {
+                'uta': True,
+            })
         args = {
             'instType': instType,
         }
@@ -551,12 +553,12 @@ class bitget(ccxt.async_support.bitget):
         :param str symbol: unified symbol of the market to unwatch the ohlcv for
         :param str [timeframe]: the period for the ratio, default is 1 minute
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if self.markets is None:
             await self.load_markets()
-        timeframes = self.safe_dict(self.options, 'timeframes')
+        timeframes = self.options['timeframes']
         interval = self.safe_string(timeframes, timeframe)
         channel = ''
         market = self.market(symbol)
@@ -570,7 +572,10 @@ class bitget(ccxt.async_support.bitget):
         instType, paramsInstType = self.get_inst_type('watchOHLCV', market, isStockOrUta, paramsStock)
         paramsRequest = paramsInstType
         if isStockOrUta:
-            paramsRequest = self.extend(paramsInstType, {'uta': True, 'interval': interval})
+            paramsRequest = self.extend(paramsInstType, {
+                'uta': True,
+                'interval': interval,
+            })
         args = {
             'instType': instType,
         }
@@ -654,7 +659,6 @@ class bitget(ccxt.async_support.bitget):
         marketId = self.safe_string_2(arg, 'instId', 'symbol')
         market = self.safe_market(marketId, None, None, marketType)
         symbol = self.safe_string(market, 'symbol', '')
-        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
         channel = self.safe_string_2(arg, 'channel', 'topic', '')
         interval = self.safe_string(arg, 'interval')
         isUta = None
@@ -663,15 +667,16 @@ class bitget(ccxt.async_support.bitget):
             interval = channel.replace('candle', '')
         else:
             isUta = True
-        timeframes = self.safe_dict(self.options, 'timeframes')
+        timeframes = self.options['timeframes']
         timeframe = self.find_timeframe(interval, timeframes)
         if timeframe is None:
             return
-        stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
-        if stored is None:
+        symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+        if not (timeframe in symbolOhlcvs):
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-            stored = ArrayCacheByTimestamp(limit)
-            self.ohlcvs[symbol][timeframe] = stored
+            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+            self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
+        stored = self.ohlcvs[symbol][timeframe]
         data = self.safe_list(message, 'data', [])
         for i in range(0, len(data)):
             parsed = self.parse_ws_ohlcv(data[i], market)
@@ -683,7 +688,7 @@ class bitget(ccxt.async_support.bitget):
             messageHash = 'candles:' + timeframe + ':' + symbol
         client.resolve(stored, messageHash)
 
-    def parse_ws_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ws_ohlcv(self, ohlcv: dict | list, market: Market = None) -> list:
         #
         #     [
         #         "1701871620000",  // timestamp
@@ -718,18 +723,11 @@ class bitget(ccxt.async_support.bitget):
         low = self.safe_number_2(ohlcv, 'low', 3)
         close = self.safe_number_2(ohlcv, 'close', 4)
         volume = self.safe_number_2(ohlcv, 'volume', volumeIndex)
-        return [
-            timestamp,
-            open,
-            high,
-            low,
-            close,
-            volume,
-        ]
+        return [timestamp, open, high, low, close, volume]
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://www.bitget.com/api-doc/spot/websocket/public/Depth-Channel
         https://www.bitget.com/api-doc/contract/websocket/public/Order-Book-Channel
@@ -738,7 +736,7 @@ class bitget(ccxt.async_support.bitget):
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
         return await self.watch_order_book_for_symbols([symbol], limit, params)
@@ -754,7 +752,7 @@ class bitget(ccxt.async_support.bitget):
         :param str symbol: unified symbol of the market to fetch the order book for
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.limit]: orderbook limit, default is None
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if self.markets is None:
@@ -767,7 +765,9 @@ class bitget(ccxt.async_support.bitget):
         isStockOrUta = (isStockSpot or uta)
         paramsRequest = paramsUta
         if isStockOrUta:
-            paramsRequest = self.extend(paramsUta, {'uta': True})
+            paramsRequest = self.extend(paramsUta, {
+                'uta': True,
+            })
         channel = 'books'
         limit = self.safe_integer(paramsRequest, 'limit')
         isFixedDepth = (limit == 1) or (limit == 5) or (limit == 15) or (limit == 50)
@@ -782,14 +782,16 @@ class bitget(ccxt.async_support.bitget):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        marketSymbol = self.safe_string(market, 'symbol', '')
+        marketSymbol = market['symbol']
         messageHash = 'unsubscribe:' + messageHashTopic + ':' + marketSymbol
         uta, paramsUta = self.handle_option_bool_and_params(params, methodName, 'uta', False)
         privateChannel, paramsPrivateChannel = self.handle_option_bool_and_params(paramsUta, methodName, 'privateChannel', False)
         instType, paramsInstType = self.get_inst_type(methodName, market, uta, paramsPrivateChannel)
         paramsRequest = paramsInstType
         if uta:
-            paramsRequest = self.omit(self.extend(paramsInstType, {'uta': True}), 'interval')
+            paramsRequest = self.omit(self.extend(paramsInstType, {
+                'uta': True,
+            }), 'interval')
         args = {
             'instType': instType,
         }
@@ -807,7 +809,7 @@ class bitget(ccxt.async_support.bitget):
 
     async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://www.bitget.com/api-doc/spot/websocket/public/Depth-Channel
         https://www.bitget.com/api-doc/contract/websocket/public/Order-Book-Channel
@@ -816,7 +818,7 @@ class bitget(ccxt.async_support.bitget):
         :param str[] symbols: unified array of symbols
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if self.markets is None:
@@ -931,18 +933,20 @@ class bitget(ccxt.async_support.bitget):
         timestamp = self.safe_integer(rawOrderBook, 'ts')
         incrementalBook = ((channel == 'books') or (channel == 'books50'))
         if incrementalBook:
-            # storedOrderBook = this.safeValue (this.orderbooks, symbol);
             if not (symbol in self.orderbooks):
                 # const ob = this.orderBook ({});
-                ob = self.counted_order_book({})
-                ob['symbol'] = symbol
+                ob = self.counted_order_book({
+                    'symbol': symbol,
+                })
                 self.orderbooks[symbol] = ob
             storedOrderBook = self.orderbooks[symbol]
             action = self.safe_string(message, 'action')
             isSnapshot = (action == 'snapshot')  # snapshot does not have a checksum
             if isSnapshot:
                 # a snapshot replaces the book, e.g. after a reconnect, levels absent from it must not survive
-                storedOrderBook.reset({'symbol': symbol})
+                storedOrderBook.reset({
+                    'symbol': symbol,
+                })
             asks = self.safe_list_2(rawOrderBook, 'asks', 'a', [])
             bids = self.safe_list_2(rawOrderBook, 'bids', 'b', [])
             self.handle_deltas(storedOrderBook['asks'], asks)
@@ -961,13 +965,13 @@ class bitget(ccxt.async_support.bitget):
                 payloadArray = []
                 for i in range(0, 25):
                     if i < bidsLength:
-                        bidLevel = storedBids[i]
-                        bidParts = bidLevel[2]
+                        bidLevel = self.safe_list(storedBids, i)
+                        bidParts = self.safe_list(bidLevel, 2)
                         payloadArray.append(self.safe_string(bidParts, 0, ''))
                         payloadArray.append(self.safe_string(bidParts, 1, ''))
                     if i < asksLength:
-                        askLevel = storedAsks[i]
-                        askParts = askLevel[2]
+                        askLevel = self.safe_list(storedAsks, i)
+                        askParts = self.safe_list(askLevel, 2)
                         payloadArray.append(self.safe_string(askParts, 0, ''))
                         payloadArray.append(self.safe_string(askParts, 1, ''))
                 payload = ':'.join(payloadArray)
@@ -1001,14 +1005,14 @@ class bitget(ccxt.async_support.bitget):
         error = ChecksumError(self.id + ' ' + checksumMessage)
         client.reject(error, messageHash)
 
-    def handle_delta(self, bookside: object, delta: object):
+    def handle_delta(self, bookside: object, delta: list):
         bidAsk = self.parse_order_book_bid_ask(delta, 0, 1)
         # we store the string representations in the orderbook for checksum calculation
         # this simplifies the code for generating checksums as we do not need to do any complex number transformations
         bidAsk.append(delta)
         bookside.storeArray(bidAsk)
 
-    def handle_deltas(self, bookside: object, deltas: list[object]):
+    def handle_deltas(self, bookside: object, deltas: list):
         for i in range(0, len(deltas)):
             self.handle_delta(bookside, deltas[i])
 
@@ -1024,7 +1028,7 @@ class bitget(ccxt.async_support.bitget):
         :param int [since]: timestamp in ms of the earliest trade to fetch
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
         return await self.watch_trades_for_symbols([symbol], since, limit, params)
@@ -1041,7 +1045,7 @@ class bitget(ccxt.async_support.bitget):
         :param int [since]: timestamp in ms of the earliest trade to fetch
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
         symbolsLength = len(symbols)
@@ -1077,7 +1081,9 @@ class bitget(ccxt.async_support.bitget):
             messageHashes.append('trade:' + symbol)
         paramsRequest = paramsCursor
         if uta:
-            paramsRequest = self.extend(paramsCursor, {'uta': True})
+            paramsRequest = self.extend(paramsCursor, {
+                'uta': True,
+            })
         trades = await self.watch_public_multiple(uta, messageHashes, topics, paramsRequest)
         first = self.safe_dict(trades, 0)
         tradeSymbol = self.safe_string(first, 'symbol')
@@ -1102,7 +1108,7 @@ class bitget(ccxt.async_support.bitget):
 
         :param str symbol: unified symbol of the market to unwatch the trades for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns any: status of the unwatch request
         """
         values = self.handle_option_bool_and_params(params, 'watchTrades', 'uta', False)
@@ -1155,17 +1161,16 @@ class bitget(ccxt.async_support.bitget):
         marketId = self.safe_string_2(arg, 'instId', 'symbol')
         market = self.safe_market(marketId, None, None, marketType)
         symbol = self.safe_string(market, 'symbol', '')
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbol] = ArrayCache(limit)
+        stored = self.trades[symbol]
         data = self.safe_list(message, 'data', [])
         length = len(data)
         # fix chronological order by reversing
         for i in range(0, length):
             index = length - i - 1
-            rawTrade = data[index]
+            rawTrade = self.safe_dict(data, index, {})
             parsed = self.parse_ws_trade(rawTrade, market)
             stored.append(parsed)
         messageHash = 'trade:' + symbol
@@ -1318,7 +1323,7 @@ class bitget(ccxt.async_support.bitget):
         :param int [limit]: the maximum number of positions to retrieve
         :param dict params: extra parameters specific to the exchange API endpoint
         :param str [params.instType]: one of 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES', default is 'USDT-FUTURES'
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict[]: a list of `position structure <https://docs.ccxt.com/en/latest/manual.html#position-structure>`
         """
         if self.markets is None:
@@ -1350,7 +1355,9 @@ class bitget(ccxt.async_support.bitget):
         args[topicOrChannel] = channel
         paramsRequest = paramsInstType
         if uta:
-            paramsRequest = self.extend(paramsInstType, {'uta': True})
+            paramsRequest = self.extend(paramsInstType, {
+                'uta': True,
+            })
         if not uta:
             args['instId'] = 'default'
         newPositions = await self.watch_private(uta, messageHash, subscriptionHash, args, paramsRequest)
@@ -1578,7 +1585,7 @@ class bitget(ccxt.async_support.bitget):
         :param str [params.marginMode]: 'isolated' or 'cross' for watching spot margin orders]
         :param str [params.type]: 'spot', 'swap'
         :param str [params.subType]: 'linear', 'inverse'
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -1593,9 +1600,9 @@ class bitget(ccxt.async_support.bitget):
         symbolResolved = symbol
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
-            marketId = self.safe_string(market, 'id')
-            marketSymbol = self.safe_string(market, 'symbol', '')
+            symbolResolved = market['symbol']
+            marketId = market['id']
+            marketSymbol = market['symbol']
             messageHash = messageHash + ':' + marketSymbol
         uta, paramsUta = self.handle_option_bool_and_params(paramsTrigger, 'watchOrders', 'uta', False)
         productType = self.safe_string(paramsUta, 'productType')
@@ -1651,7 +1658,9 @@ class bitget(ccxt.async_support.bitget):
         args[topicOrChannel] = channel
         paramsRequest = paramsMarginMode
         if uta:
-            paramsRequest = self.extend(paramsMarginMode, {'uta': True})
+            paramsRequest = self.extend(paramsMarginMode, {
+                'uta': True,
+            })
         if not uta:
             args['instId'] = instId
         orders = await self.watch_private(uta, messageHash, subscriptionHashInst, args, paramsRequest)
@@ -1784,7 +1793,7 @@ class bitget(ccxt.async_support.bitget):
             market = self.safe_market(marketId, None, None, marketType)
             parsed = self.parse_ws_order(order, market)
             stored.append(parsed)
-            symbol = self.safe_string(parsed, 'symbol')
+            symbol = parsed['symbol']
             if symbol is not None:
                 marketSymbols[symbol] = True
         keys = list(marketSymbols.keys())
@@ -2017,10 +2026,8 @@ class bitget(ccxt.async_support.bitget):
                         cost = newSizeValue
                     else:
                         totalAmount = newSizeValue
-                        # we don't have cost for market-sell order
                 else:
                     totalAmount = self.safe_string_2(order, 'newSize', 'qty')
-                    # we don't have cost for limit order
         else:
             # baseVolume and fillNotionalUsd describe the incoming fill only, so filled is the cumulative accBaseVolume
             # and cost is priceAvg * cumulative filled, quote-denominated for linear and inverse alike (same as quoteVolume in REST parseOrder);
@@ -2084,7 +2091,7 @@ class bitget(ccxt.async_support.bitget):
         :param int [since]: the earliest time in ms to fetch trades for
         :param int [limit]: the maximum number of trades structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         if self.markets is None:
@@ -2094,8 +2101,8 @@ class bitget(ccxt.async_support.bitget):
         symbolResolved = symbol
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
-            symbolValue = self.safe_string(market, 'symbol', '')
+            symbolResolved = market['symbol']
+            symbolValue = market['symbol']
             messageHash = messageHash + ':' + symbolValue
         type, paramsMarketType = self.handle_market_type_and_params('watchMyTrades', market, params)
         uta, paramsUta = self.handle_option_bool_and_params(paramsMarketType, 'watchMyTrades', 'uta', False)
@@ -2117,7 +2124,9 @@ class bitget(ccxt.async_support.bitget):
         args[topicOrChannel] = 'fill'
         paramsRequest = paramsInstType
         if uta:
-            paramsRequest = self.extend(paramsInstType, {'uta': True})
+            paramsRequest = self.extend(paramsInstType, {
+                'uta': True,
+            })
         if not uta:
             args['instId'] = 'default'
         trades = await self.watch_private(uta, messageHash, subscriptionHash, args, paramsRequest)
@@ -2276,10 +2285,10 @@ class bitget(ccxt.async_support.bitget):
         https://www.bitget.com/api-doc/uta/websocket/private/Account-Channel
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: spot or contract if not provided self.options['defaultType'] is used
+        :param str [params.type]: spot or contract if not provided this.options['defaultType'] is used
         :param str [params.instType]: one of 'SPOT', 'MARGIN', 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES'
         :param str [params.marginMode]: 'isolated' or 'cross' for watching spot margin balances
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :param boolean [params.stock]: set to True for tokenized stock balances, defaults to False
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
@@ -2314,7 +2323,9 @@ class bitget(ccxt.async_support.bitget):
         args[topicOrChannel] = channel
         paramsRequest = paramsInstType
         if isStockOrUta:
-            paramsRequest = self.extend(paramsInstType, {'uta': True})
+            paramsRequest = self.extend(paramsInstType, {
+                'uta': True,
+            })
         if not isStockOrUta:
             args['coin'] = 'default'
         instTypeLower = self.safe_string_lower(args, 'instType', '')
@@ -2411,7 +2422,7 @@ class bitget(ccxt.async_support.bitget):
         #     }
         #
         arg = self.safe_dict(message, 'arg', {})
-        instType = self.safe_string_lower(arg, 'instType')
+        instType = self.safe_string_lower(arg, 'instType', '')
         data = self.safe_list(message, 'data', [])
         for i in range(0, len(data)):
             rawBalance = data[i]
@@ -2458,16 +2469,14 @@ class bitget(ccxt.async_support.bitget):
         messageHash = 'balance:' + instType
         client.resolve(self.balance, messageHash)
 
-    async def watch_public(self, uta: bool, messageHash: str, args: dict, params: dict = {}):
-        url = self.urls['api']['ws']['utaPublic'] if (uta is True) else self.urls['api']['ws']['public']
+    async def watch_public(self, uta: bool, messageHash: str, args: dict, params: dict = {}) -> object:
+        urlKey = 'utaPublic' if (uta is True) else 'public'
+        url = self.safe_string(self.urls['api']['ws'], urlKey, '')
         sandboxMode = self.safe_bool_2(self.options, 'sandboxMode', 'sandbox', False)
         if sandboxMode:
             instType = self.safe_string(args, 'instType')
             if (instType != 'SCOIN-FUTURES') and (instType != 'SUSDT-FUTURES') and (instType != 'SUSDC-FUTURES'):
-                if uta is True:
-                    url = self.urls['api']['demo']['utaPublic']
-                else:
-                    url = self.urls['api']['demo']['public']
+                url = self.safe_string(self.urls['api']['demo'], urlKey, '')
         request = {
             'op': 'subscribe',
             'args': [args],
@@ -2475,7 +2484,7 @@ class bitget(ccxt.async_support.bitget):
         message = self.extend(request, params)
         return await self.watch(url, messageHash, message, messageHash)
 
-    async def un_watch_public(self, uta: bool, messageHash: str, args: dict, params: dict = {}):
+    async def un_watch_public(self, uta: bool, messageHash: str, args: dict, params: dict = {}) -> object:
         url = self.urls['api']['ws']['utaPublic'] if (uta is True) else self.urls['api']['ws']['public']
         sandboxMode = self.safe_bool_2(self.options, 'sandboxMode', 'sandbox', False)
         if sandboxMode:
@@ -2492,7 +2501,7 @@ class bitget(ccxt.async_support.bitget):
         message = self.extend(request, params)
         return await self.watch(url, messageHash, message, messageHash)
 
-    async def un_watch_private(self, uta: bool, messageHash: object, args: object, params: dict = {}):
+    async def un_watch_private(self, uta: bool, messageHash: str, args: dict, params: dict = {}) -> object:
         isUta = (uta is True)
         url = self.urls['api']['ws']['utaPrivate'] if isUta else self.urls['api']['ws']['private']
         sandboxMode = self.safe_bool_2(self.options, 'sandboxMode', 'sandbox', False)
@@ -2503,7 +2512,9 @@ class bitget(ccxt.async_support.bitget):
                     url = self.urls['api']['demo']['utaPrivate']
                 else:
                     url = self.urls['api']['demo']['private']
-        await self.authenticate({'url': url})
+        await self.authenticate({
+            'url': url,
+        })
         request = {
             'op': 'unsubscribe',
             'args': [args],
@@ -2511,7 +2522,7 @@ class bitget(ccxt.async_support.bitget):
         message = self.extend(request, params)
         return await self.watch(url, messageHash, message, messageHash)
 
-    async def watch_public_multiple(self, uta: bool, messageHashes: list[str], argsArray: list[object], params: dict = {}):
+    async def watch_public_multiple(self, uta: bool, messageHashes: list[str], argsArray: list[dict], params: dict = {}) -> object:
         url = self.urls['api']['ws']['utaPublic'] if (uta is True) else self.urls['api']['ws']['public']
         sandboxMode = self.safe_bool_2(self.options, 'sandboxMode', 'sandbox', False)
         if sandboxMode:
@@ -2526,14 +2537,13 @@ class bitget(ccxt.async_support.bitget):
         message = self.extend(request, params)
         return await self.watch_multiple(url, messageHashes, message, messageHashes)
 
-    async def authenticate(self, params: dict = {}):
+    async def authenticate(self, params: dict = {}) -> bool:
         self.check_required_credentials()
         url = self.safe_string(params, 'url', '')
         client = self.client(url)
         messageHash = 'authenticated'
         future = client.reusableFuture(messageHash)
-        authenticated = self.safe_value(client.subscriptions, messageHash)
-        if authenticated is None:
+        if self.safe_bool(client.subscriptions, messageHash) is None:
             timestamp = str(self.seconds())
             auth = timestamp + 'GET' + '/user/verify'
             signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256, 'base64')
@@ -2553,7 +2563,7 @@ class bitget(ccxt.async_support.bitget):
             self.watch(url, messageHash, message, messageHash)
         return await future
 
-    async def watch_private(self, uta: bool, messageHash: str, subscriptionHash: str, args: dict, params: dict = {}):
+    async def watch_private(self, uta: bool, messageHash: str, subscriptionHash: str, args: dict, params: dict = {}) -> object:
         url = self.urls['api']['ws']['utaPrivate'] if (uta is True) else self.urls['api']['ws']['private']
         sandboxMode = self.safe_bool_2(self.options, 'sandboxMode', 'sandbox', False)
         if sandboxMode:
@@ -2563,7 +2573,9 @@ class bitget(ccxt.async_support.bitget):
                     url = self.urls['api']['demo']['utaPrivate']
                 else:
                     url = self.urls['api']['demo']['private']
-        await self.authenticate({'url': url})
+        await self.authenticate({
+            'url': url,
+        })
         request = {
             'op': 'subscribe',
             'args': [args],
@@ -2576,7 +2588,7 @@ class bitget(ccxt.async_support.bitget):
         #  { event: "login", code: 0 }
         #
         messageHash = 'authenticated'
-        future = self.safe_value(client.futures, messageHash)
+        future = client.futures[messageHash]
         future.resolve(True)
 
     def handle_error_message(self, client: Client, message: dict) -> bool:
@@ -2725,8 +2737,8 @@ class bitget(ccxt.async_support.bitget):
         }
         arg = self.safe_dict(message, 'arg', {})
         topic = self.safe_string_2(arg, 'channel', 'topic', '')
-        method = self.safe_value(methods, topic)
-        if method is not None:
+        if topic in methods:
+            method = methods[topic]
             method(client, message)
         if topic.find('candle') >= 0:
             self.handle_ohlcv(client, message)
@@ -2736,7 +2748,7 @@ class bitget(ccxt.async_support.bitget):
     def ping(self, client: Client) -> str:
         return 'ping'
 
-    def handle_pong(self, client: Client, message: object):
+    def handle_pong(self, client: Client, message: str | dict):
         client.lastPong = self.milliseconds()
 
     def handle_subscription_status(self, client: Client, message: dict) -> dict:
@@ -2849,7 +2861,7 @@ class bitget(ccxt.async_support.bitget):
             interval = channel.replace('candle', '')
         else:
             isUta = True
-        timeframes = self.safe_dict(self.options, 'timeframes')
+        timeframes = self.options['timeframes']
         timeframe = self.find_timeframe(interval, timeframes)
         market = self.safe_market(instId, None, None, type)
         symbol = self.safe_string(market, 'symbol', '')
