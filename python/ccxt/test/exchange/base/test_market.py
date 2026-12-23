@@ -75,13 +75,18 @@ def test_market(exchange, skipped_properties, method, market):
     # temporary: only test QUANTO markets where that prop exists (todo: add in type later)
     if 'quanto' in market:
         format['quanto'] = False  # whether the market is QUANTO or not
+    # Only validate these optional fields when the exchange supplies them.
+    if 'cfd' in market:
+        format['cfd'] = False
+    if 'product' in market:
+        format['product'] = 'crypto'
     # define locals
     spot = market['spot']
     contract = market['contract']
     swap = market['swap']
     future = market['future']
     option = market['option']
-    cfd = exchange.safe_bool(market, 'cfd')  # todo mandatory
+    cfd = exchange.safe_bool(market, 'cfd')  # todo: mandatory
     is_cfd = (cfd is not None) and cfd
     index = exchange.safe_bool(market, 'index')  # todo: unify
     is_index = (index is not None) and index
@@ -157,14 +162,14 @@ def test_market(exchange, skipped_properties, method, market):
     valid_sub_types = ['linear', 'inverse', 'quanto', None]
     test_shared_methods.assert_in_array(exchange, skipped_properties, method, market, 'subType', valid_sub_types)
     # check if 'type' is consistent
-    checked_types = ['spot', 'swap', 'future', 'option']  # todo: cfd
+    checked_types = ['spot', 'swap', 'cfd', 'future', 'option']
     for i in range(0, len(checked_types)):
         type = checked_types[i]
-        if (market)[type] is True:
+        if exchange.safe_bool(market, type, False):
             assert type == market['type'], 'market.type (' + market['type'] + ') not equal to "' + type + '"' + log_text
     # check if 'subType' is consistent
     if (swap is True) or (future is True):
-        checked_sub_types = ['linear', 'inverse']
+        checked_sub_types = ['linear', 'inverse']  # todo: quanto
         for i in range(0, len(checked_sub_types)):
             sub_type = checked_sub_types[i]
             if (market)[sub_type] is True:
@@ -210,13 +215,13 @@ def test_market(exchange, skipped_properties, method, market):
         assert contract_size is None, '"contractSize" must be undefined when "contract" is false' + log_text
         # settle should be undefined
         assert (market['settle'] is None) and (market['settleId'] is None), '"settle" must be undefined when "contract" is false' + log_text
-    # future, swap and option should be mutually exclusive
-    if market['future'] is True:
-        assert (market['swap'] is not True) and (market['option'] is not True) and (not is_index), 'market swap and option must be false when "future" is true' + log_text
-    elif market['swap'] is True:
-        assert (future is not True) and (option is not True), 'market future and option must be false when "swap" is true' + log_text
-    elif market['option'] is True:
-        assert (future is not True) and (swap is not True), 'market future and swap must be false when "option" is true' + log_text
+    # future, swap, option and cfd should be mutually exclusive
+    if future:
+        assert not swap and not option and not is_index and not is_cfd, 'market swap, option, index and cfd must be false when "future" is true' + log_text
+    elif swap:
+        assert not future and not option and not is_cfd, 'market future, option and cfd must be false when "swap" is true' + log_text
+    elif option:
+        assert not future and not swap and not is_cfd, 'market future, swap and cfd must be false when "option" is true' + log_text
     # check specific fields for options & futures
     if (option is True) or (future is True):
         # future or option markets need 'expiry' and 'expiryDatetime'
@@ -240,6 +245,7 @@ def test_market(exchange, skipped_properties, method, market):
     elif spot is True:
         # otherwise, expiry needs to be undefined
         assert (market['expiry'] is None) and (market['expiryDatetime'] is None), '"expiry" and "expiryDatetime" must be undefined when it is not future|option market' + log_text
+    # todo: check for cfd & swap, there should be no expiry unless skipped
     # check precisions
     precision_keys = list(market['precision'].keys())
     precision_keys_len = len(precision_keys)

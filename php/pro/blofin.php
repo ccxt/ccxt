@@ -841,6 +841,9 @@ class blofin extends \ccxt\async\blofin {
                 $client->resolve(array($position), $channelName . ':' . $this->safe_string($position, 'symbol', ''));
             }
         }
+        if ($channelName !== null) {
+            $client->resolve($newPositions, $channelName);
+        }
     }
 
     public function watch_funding_rate(string $symbol, $params = array()): PromiseInterface {

@@ -133,9 +133,7 @@ func (this *Kraken) Describe() map[string]any {
 	})
 }
 
-func (this *Kraken) OrderRequestWs(method string, symbol string, typeVar string, request map[string]any, orderParams map[string]any, amount *float64, optionalArgs ...any) (map[string]any, map[string]any) {
-	var price *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
+func (this *Kraken) BuildOrderParamsWs(method string, symbol string, typeVar string, orderParams map[string]any, price *float64, params map[string]any) map[string]any {
 	var isLimitOrder bool = strings.HasSuffix(typeVar, "limit") // supporting limit, stop-loss-limit, take-profit-limit, etc
 	if isLimitOrder {
 		if price == nil {
@@ -316,18 +314,11 @@ func (this *Kraken) OrderRequestWs(method string, symbol string, typeVar string,
 			}
 		}
 	}
-	var isCreateOrder bool = (method == "createOrderWs")
-	var paramsCreate map[string]any = paramsPostOnly
-	if isCreateOrder {
-		paramsCreate = this.OmitDict(paramsPostOnly, []string{"reduceOnly", "timeInForce"})
+	var exchangeParams map[string]any = this.OmitDict(paramsPostOnly, []string{"clientOrderId", "cost", "postOnly", "reduceOnly", "timeInForce", "stopLossPrice", "takeProfitPrice", "offset", "trailingAmount", "trailingPercent", "trailingLimitAmount", "trailingLimitPercent"})
+	if (isPresetStopLoss) || (isPresetTakeProfit) {
+		exchangeParams = this.OmitDict(exchangeParams, []string{"stopLoss", "takeProfit"})
 	}
-	var paramsPreset map[string]any = paramsCreate
-	if (isCreateOrder) && ((isPresetStopLoss) || (isPresetTakeProfit)) {
-		paramsPreset = this.OmitDict(paramsCreate, []string{"stopLoss", "takeProfit"})
-	}
-	var paramsOmitted map[string]any = this.OmitDict(paramsPreset, []string{"clientOrderId", "cost", "offset", "stopLossPrice", "takeProfitPrice", "trailingAmount", "trailingPercent", "trailingLimitAmount", "trailingLimitPercent"})
-	request["params"] = orderParams
-	return request, paramsOmitted
+	return this.DeepExtend(orderParams, exchangeParams)
 }
 
 /**
@@ -377,11 +368,10 @@ func (this *Kraken) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symb
 	}
 	var request map[string]any = map[string]any{
 		"method": "add_order",
-		"params": orderParams,
+		"params": this.BuildOrderParamsWs("createOrderWs", symbol, typeVar, orderParams, price, params),
 		"req_id": requestId,
 	}
-	requestValue, paramsValue := this.OrderRequestWs("createOrderWs", symbol, typeVar, request, orderParams, &amount, price, params)
-	r2 := <-this.Watch(url, messageHash, this.Extend(requestValue, paramsValue), messageHash)
+	r2 := <-this.Watch(url, messageHash, request, messageHash)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -470,11 +460,10 @@ func (this *Kraken) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id str
 	}
 	var request map[string]any = map[string]any{
 		"method": "amend_order",
-		"params": orderParams,
+		"params": this.BuildOrderParamsWs("editOrderWs", symbol, typeVar, orderParams, price, params),
 		"req_id": requestId,
 	}
-	requestValue, paramsValue := this.OrderRequestWs("editOrderWs", symbol, typeVar, request, orderParams, amount, price, params)
-	r2 := <-this.Watch(url, messageHash, this.Extend(requestValue, paramsValue), messageHash)
+	r2 := <-this.Watch(url, messageHash, request, messageHash)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}

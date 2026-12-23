@@ -2,7 +2,7 @@
 
 Object.defineProperty(exports, '__esModule', { value: true });
 
-var MexcExchange = require('../base/MexcExchange.js');
+var MexcExchange = require('../base/exchanges/MexcExchange.js');
 
 // ----------------------------------------------------------------------------
 class Exchange extends MexcExchange.MexcExchange {

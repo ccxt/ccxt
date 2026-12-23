@@ -11,9 +11,8 @@ public partial class kraken : ccxt.kraken
         return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "has", new Dictionary<string, object>() { { "ws", true }, { "watchBalance", true }, { "watchMyTrades", true }, { "watchOHLCV", true }, { "watchOrderBook", true }, { "watchOrderBookForSymbols", true }, { "watchOrders", true }, { "watchTicker", true }, { "watchTickers", true }, { "watchBidsAsks", true }, { "watchTrades", true }, { "watchTradesForSymbols", true }, { "unWatchOHLCV", true }, { "unWatchTrades", true }, { "unWatchTradesForSymbols", true }, { "createOrderWs", true }, { "editOrderWs", true }, { "cancelOrderWs", true }, { "cancelOrdersWs", true }, { "cancelAllOrdersWs", true } } }, { "urls", new Dictionary<string, object>() { { "api", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "public", "wss://ws.kraken.com" }, { "private", "wss://ws-auth.kraken.com" }, { "privateV2", "wss://ws-auth.kraken.com/v2" }, { "publicV2", "wss://ws.kraken.com/v2" }, { "beta", "wss://beta-ws.kraken.com" }, { "beta-private", "wss://beta-ws-auth.kraken.com" } } } } } } }, { "options", new Dictionary<string, object>() { { "tradesLimit", 1000 }, { "OHLCVLimit", 1000 }, { "ordersLimit", 1000 }, { "symbolsByOrderId", new Dictionary<string, object>() {} }, { "watchOrderBook", new Dictionary<string, object>() { { "checksum", false } } } } }, { "streaming", new Dictionary<string, object>() { { "ping", this.ping }, { "keepAlive", 6000 } } }, { "exceptions", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() { { "Event(s) not found", typeof(BadRequest) } } }, { "broad", new Dictionary<string, object>() { { "Already subscribed", typeof(BadRequest) }, { "Currency pair not in ISO 4217-A3 format", typeof(BadSymbol) }, { "Currency pair not supported", typeof(BadSymbol) }, { "Malformed request", typeof(BadRequest) }, { "Pair field must be an array", typeof(BadRequest) }, { "Pair field unsupported for this subscription type", typeof(BadRequest) }, { "Pair(s) not found", typeof(BadSymbol) }, { "Subscription book depth must be an integer", typeof(BadRequest) }, { "Subscription depth not supported", typeof(BadRequest) }, { "Subscription field must be an object", typeof(BadRequest) }, { "Subscription name invalid", typeof(BadRequest) }, { "Subscription object unsupported field", typeof(BadRequest) }, { "Subscription ohlc interval must be an integer", typeof(BadRequest) }, { "Subscription ohlc interval not supported", typeof(BadRequest) }, { "Subscription ohlc requires interval", typeof(BadRequest) }, { "EAccount:Invalid permissions", typeof(PermissionDenied) }, { "EAuth:Account temporary disabled", typeof(AccountSuspended) }, { "EAuth:Account unconfirmed", typeof(AuthenticationError) }, { "EAuth:Rate limit exceeded", typeof(RateLimitExceeded) }, { "EAuth:Too many requests", typeof(RateLimitExceeded) }, { "EDatabase: Internal error (to be deprecated)", typeof(ExchangeError) }, { "EGeneral:Internal error[:<code>]", typeof(ExchangeError) }, { "EGeneral:Invalid arguments", typeof(BadRequest) }, { "EOrder:Cannot open opposing position", typeof(InvalidOrder) }, { "EOrder:Cannot open position", typeof(InvalidOrder) }, { "EOrder:Insufficient funds (insufficient user funds)", typeof(InsufficientFunds) }, { "EOrder:Insufficient margin (exchange does not have sufficient funds to allow margin trading)", typeof(InsufficientFunds) }, { "EOrder:Invalid price", typeof(InvalidOrder) }, { "EOrder:Margin allowance exceeded", typeof(InvalidOrder) }, { "EOrder:Margin level too low", typeof(InvalidOrder) }, { "EOrder:Margin position size exceeded (client would exceed the maximum position size for this pair)", typeof(InvalidOrder) }, { "EOrder:Order minimum not met (volume too low)", typeof(InvalidOrder) }, { "EOrder:Orders limit exceeded", typeof(InvalidOrder) }, { "EOrder:Positions limit exceeded", typeof(InvalidOrder) }, { "EOrder:Rate limit exceeded", typeof(RateLimitExceeded) }, { "EOrder:Scheduled orders limit exceeded", typeof(InvalidOrder) }, { "EOrder:Unknown position", typeof(OrderNotFound) }, { "EOrder:Unknown order", typeof(OrderNotFound) }, { "EOrder:Invalid order", typeof(InvalidOrder) }, { "EService:Deadline elapsed", typeof(ExchangeNotAvailable) }, { "EService:Market in cancel_only mode", typeof(NotSupported) }, { "EService:Market in limit_only mode", typeof(NotSupported) }, { "EService:Market in post_only mode", typeof(NotSupported) }, { "EService:Unavailable", typeof(ExchangeNotAvailable) }, { "ETrade:Invalid request", typeof(BadRequest) }, { "ESession:Invalid session", typeof(AuthenticationError) } } } } } } } });
     }
 
-    public virtual (IDictionary<string, object>, IDictionary<string, object>) orderRequestWs(string method, string symbol, string type, IDictionary<string, object> request, IDictionary<string, object> orderParams, double? amount, double? price = null, IDictionary<string, object> parameters = null)
+    public virtual Dictionary<string, object> buildOrderParamsWs(string method, string symbol, string type, IDictionary<string, object> orderParams, double? price, IDictionary<string, object> parameters)
     {
-        parameters ??= new Dictionary<string, object>();
         bool isLimitOrder = (type).EndsWith("limit");
         if (isLimitOrder)
         {
@@ -234,20 +233,12 @@ public partial class kraken : ccxt.kraken
                 }
             }
         }
-        bool isCreateOrder = ((method == "createOrderWs"));
-        IDictionary<string, object> paramsCreate = paramsPostOnly;
-        if (isCreateOrder)
+        Dictionary<string, object> exchangeParams = this.omit(paramsPostOnly, new List<object>() { "clientOrderId", "cost", "postOnly", "reduceOnly", "timeInForce", "stopLossPrice", "takeProfitPrice", "offset", "trailingAmount", "trailingPercent", "trailingLimitAmount", "trailingLimitPercent" });
+        if ((isPresetStopLoss || isPresetTakeProfit))
         {
-            paramsCreate = this.omit(paramsPostOnly, new List<object>() { "reduceOnly", "timeInForce" });
+            exchangeParams = this.omit(exchangeParams, new List<object>() { "stopLoss", "takeProfit" });
         }
-        IDictionary<string, object> paramsPreset = paramsCreate;
-        if ((isCreateOrder && ((isPresetStopLoss || isPresetTakeProfit))))
-        {
-            paramsPreset = this.omit(paramsCreate, new List<object>() { "stopLoss", "takeProfit" });
-        }
-        Dictionary<string, object> paramsOmitted = this.omit(paramsPreset, new List<object>() { "clientOrderId", "cost", "offset", "stopLossPrice", "takeProfitPrice", "trailingAmount", "trailingPercent", "trailingLimitAmount", "trailingLimitPercent" });
-        request["params"] = orderParams;
-        return (request, paramsOmitted);
+        return this.deepExtend(orderParams, exchangeParams);
     }
 
     /**
@@ -273,9 +264,8 @@ public partial class kraken : ccxt.kraken
         Int64 requestId = this.requestId();
         string messageHash = this.numberToString(requestId);
         Dictionary<string, object> orderParams = new Dictionary<string, object>() { { "order_type", type }, { "side", side }, { "order_qty", this.parseToNumeric(this.amountToPrecision(symbol, amount)) }, { "symbol", (market != null && market.ContainsKey("symbol") ? market["symbol"] : null) }, { "token", token } };
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "add_order" }, { "params", orderParams }, { "req_id", requestId } };
-        (IDictionary<string, object> requestValue, IDictionary<string, object> paramsValue) = this.orderRequestWs("createOrderWs", symbol, type, request, orderParams, amount, price, parameters);
-        return ccxt.BaseExchange.ToOrder(await this.watch<object>(url, messageHash, this.extend(requestValue, paramsValue), messageHash));
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "add_order" }, { "params", this.buildOrderParamsWs("createOrderWs", symbol, type, orderParams, price, parameters) }, { "req_id", requestId } };
+        return ccxt.BaseExchange.ToOrder(await this.watch<object>(url, messageHash, request, messageHash));
     }
 
     public virtual void handleCreateEditOrder(WebSocketClient client, IDictionary<string, object> message)
@@ -335,9 +325,8 @@ public partial class kraken : ccxt.kraken
         Int64 requestId = this.requestId();
         string messageHash = this.numberToString(requestId);
         Dictionary<string, object> orderParams = new Dictionary<string, object>() { { "order_id", id }, { "order_qty", this.parseToNumeric(this.amountToPrecision(symbol, amount)) }, { "token", token } };
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "amend_order" }, { "params", orderParams }, { "req_id", requestId } };
-        (IDictionary<string, object> requestValue, IDictionary<string, object> paramsValue) = this.orderRequestWs("editOrderWs", symbol, type, request, orderParams, amount, price, parameters);
-        return ccxt.BaseExchange.ToOrder(await this.watch<object>(url, messageHash, this.extend(requestValue, paramsValue), messageHash));
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "amend_order" }, { "params", this.buildOrderParamsWs("editOrderWs", symbol, type, orderParams, price, parameters) }, { "req_id", requestId } };
+        return ccxt.BaseExchange.ToOrder(await this.watch<object>(url, messageHash, request, messageHash));
     }
 
     /**

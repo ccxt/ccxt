@@ -663,6 +663,12 @@ func (this *Hollaex) ParseCurrency(rawCurrency any) map[string]any {
 		var networkId string = networkIds[j]
 		networkEntry, _ := rawNetworks[networkId].(map[string]any)
 		var networkCode *string = this.NetworkIdToCode(networkId, code)
+		// tokens can pay the withdrawal fee in the network coin (link on eth pays eth)
+		var networkFee *float64 = nil
+		cmpl6 := this.SafeString(networkEntry, "symbol")
+		if (cmpl6 == nil && id == nil) || (cmpl6 != nil && id != nil && *cmpl6 == *id) {
+			networkFee = this.SafeNumber(networkEntry, "value")
+		}
 		if networkCode != nil {
 			networks[*networkCode] = map[string]any{
 				"id":        networkId,
@@ -670,7 +676,7 @@ func (this *Hollaex) ParseCurrency(rawCurrency any) map[string]any {
 				"active":    this.SafeBool(networkEntry, "active"),
 				"deposit":   nil,
 				"withdraw":  nil,
-				"fee":       this.SafeNumber(networkEntry, "value"),
+				"fee":       networkFee,
 				"precision": nil,
 				"limits": map[string]any{
 					"withdraw": map[string]any{
@@ -2645,7 +2651,11 @@ func (this *Hollaex) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[s
 				panic(ArgumentsRequired(this.Id + " requires a networkCode argument"))
 			}
 			var networkCodeUpper string = strings.ToUpper(*networkCode) // default to the upper case network code
-			var withdrawalFee *float64 = this.SafeNumber(value, "value")
+			var withdrawalFee *float64 = nil
+			cmpr3 := this.SafeString(fee, "symbol")
+			if (currencyId == nil && cmpr3 == nil) || (currencyId != nil && cmpr3 != nil && *currencyId == *cmpr3) {
+				withdrawalFee = this.SafeNumber(value, "value")
+			}
 			networks[networkCodeUpper] = map[string]any{
 				"deposit":  nil,
 				"withdraw": withdrawalFee,

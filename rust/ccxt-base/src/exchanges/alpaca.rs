@@ -423,23 +423,24 @@ impl Alpaca {
             let (__d0_3, __d1_4) = self.handle_option_integer_and_params(paramsPaginate, Value::from("fetchOHLCV"), Value::from("paginationCalls"), &[Value::from(10i64)]);
             let mut paginationCalls: Option<i64> = __d0_3;
             let mut queryPagination: Dict = __d1_4;
-            let mut request: Dict = { let mut __m = IndexMap::new(); __m.insert("symbols".to_string(), Value::from(marketId)); __m.insert("loc".to_string(), Value::from(loc)); Arc::new(__m) };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbols".to_string(), Value::from(marketId)); __m.insert("loc".to_string(), Value::from(loc)); __m };
             let mut query: Dict = self.omit_t(queryPagination, &["loc", "method"], &[]);
             let mut ohlcvs: Option<List> = None;
             if (((method).as_str()) == ("marketPublicGetV1beta3CryptoLocBars")) {
                 if (limit).is_some() {
-                    { let __key = ("limit").to_string(); let __item = Value::from(limit); Arc::make_mut(&mut request).insert(__key, __item); }
+                    { let __key = ("limit").to_string(); let __item = Value::from(limit); request.insert(__key, __item); }
                 }
                 if (since).is_some() {
-                    { let __key = ("start").to_string(); let __item = self.iso8601(&(since)); Arc::make_mut(&mut request).insert(__key, __item); }
+                    { let __key = ("start").to_string(); let __item = self.iso8601(&(since)); request.insert(__key, __item); }
                 }
                 let until: Option<i64> = self.safe_integer_k_i64(&(query), "until");
                 if (until).is_some() {
                     query = self.omit_t(query, &["until"], &[]);
-                    { let __key = ("end").to_string(); let __item = self.iso8601(&(until)); Arc::make_mut(&mut request).insert(__key, __item); }
+                    { let __key = ("end").to_string(); let __item = self.iso8601(&(until)); request.insert(__key, __item); }
                 }
-                { let __key = ("timeframe").to_string(); let __item = Value::from({ self.safe_string_opt(&(self.timeframes), &(timeframe), &[&(timeframe)]).unwrap_or_default() }); Arc::make_mut(&mut request).insert(__key, __item); }
-                let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(&(request), &[&(query)])); self.call_method_owned_as::<crate::value::Dict>("market_public_get_v1beta3_crypto_loc_bars", __a0).await }).unwrap_or_default();
+                { let __key = ("timeframe").to_string(); let __item = Value::from({ self.safe_string_opt(&(self.timeframes), &(timeframe), &[&(timeframe)]).unwrap_or_default() }); request.insert(__key, __item); }
+                let mut barsRequest: Dict = self.extend_t(Value::Map(request), &[&(query)]);
+                let mut response: Dict = ({ let __a0 = Value::from(&(barsRequest)); self.call_method_owned_as::<crate::value::Dict>("market_public_get_v1beta3_crypto_loc_bars", __a0).await }).unwrap_or_default();
                 //
                 //    {
                 //        "bars": {
@@ -484,8 +485,8 @@ impl Alpaca {
                             if (((pageToken).is_none()) || ((((limit).is_some()) && (matches!((Some(ohlcvsLength), limit), (Some(__a), Some(__b)) if __a >= __b))))) {
                                 break;
                             }
-                            { let __key = ("page_token").to_string(); let __item = Value::from((pageToken).as_deref()); Arc::make_mut(&mut request).insert(__key, __item); }
-                            response = ({ let __a0 = Value::Dict(self.extend_t(&(request), &[&(query)])); self.call_method_owned_as::<crate::value::Dict>("market_public_get_v1beta3_crypto_loc_bars", __a0).await }).unwrap_or_default();
+                            { let __key = ("page_token").to_string(); let __item = Value::from((pageToken).as_deref()); Arc::make_mut(&mut barsRequest).insert(__key, __item); }
+                            response = ({ let __a0 = Value::from(&(barsRequest)); self.call_method_owned_as::<crate::value::Dict>("market_public_get_v1beta3_crypto_loc_bars", __a0).await }).unwrap_or_default();
                             bars = self.safe_dict_k_t(&(response), "bars");
                             let mut page: List = self.safe_list_t(&(bars), marketId);
                             let pageLength: i64 = ((page).len() as i64);
@@ -498,7 +499,7 @@ impl Alpaca {
                     }
                 }
             } else if (((method).as_str()) == ("marketPublicGetV1beta3CryptoLocLatestBars")) {
-                let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(request, &[&(query)])); self.call_method_owned_as::<crate::value::Dict>("market_public_get_v1beta3_crypto_loc_latest_bars", __a0).await }).unwrap_or_default();
+                let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(query)])); self.call_method_owned_as::<crate::value::Dict>("market_public_get_v1beta3_crypto_loc_latest_bars", __a0).await }).unwrap_or_default();
                 //
                 //    {
                 //        "bars": {

@@ -51,8 +51,27 @@ mod tests;
 use test_helpers::{getCliArgValue, getCliPositionalArg};
 use tests::TestMainClass;
 
-#[tokio::main]
-async fn main() -> ExitCode {
+// Windows gives the main thread a 1 MiB stack (Linux: 8 MiB), which the binance and bitget
+// static tests overflow, so the runner drives its future on a thread with the Linux size.
+const RUNNER_STACK_BYTES: usize = 8 * 1024 * 1024;
+
+fn main() -> ExitCode {
+    std::thread::Builder::new()
+        .name("main".into())
+        .stack_size(RUNNER_STACK_BYTES)
+        .spawn(|| {
+            tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .build()
+                .expect("tokio runtime")
+                .block_on(run())
+        })
+        .expect("spawn the test runner thread")
+        .join()
+        .unwrap_or(ExitCode::from(101)) // the panic is already printed; 101 = Rust's panic exit code
+}
+
+async fn run() -> ExitCode {
     // Install the heavy-field live-lookup callback in the ccxt crate so
     // `exchange.markets` / `.markets_by_id` reads on the test snapshot
     // resolve straight off the cached Core instead of deep-cloning the

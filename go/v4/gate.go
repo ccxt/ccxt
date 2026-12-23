@@ -34,6 +34,8 @@ func (this *Gate) Describe() map[string]any {
 			"www":  "https://gate.com",
 			"api": map[string]any{
 				"public": map[string]any{
+					"stock":        "https://api.gateio.ws/api/v4",
+					"crossex":      "https://api.gateio.ws/api/v4",
 					"wallet":       "https://api.gateio.ws/api/v4",
 					"futures":      "https://api.gateio.ws/api/v4",
 					"margin":       "https://api.gateio.ws/api/v4",
@@ -45,6 +47,8 @@ func (this *Gate) Describe() map[string]any {
 				},
 				"private": map[string]any{
 					"withdrawals": "https://api.gateio.ws/api/v4",
+					"stock":       "https://api.gateio.ws/api/v4",
+					"crossex":     "https://api.gateio.ws/api/v4",
 					"wallet":      "https://api.gateio.ws/api/v4",
 					"futures":     "https://api.gateio.ws/api/v4",
 					"margin":      "https://api.gateio.ws/api/v4",
@@ -117,10 +121,13 @@ func (this *Gate) Describe() map[string]any {
 			"createTakeProfitOrder":          true,
 			"createTriggerOrder":             true,
 			"editOrder":                      true,
+			"editOrders":                     true,
 			"fetchBalance":                   true,
 			"fetchBorrowInterest":            true,
 			"fetchBorrowRateHistories":       false,
 			"fetchBorrowRateHistory":         false,
+			"fetchCanceledAndClosedOrders":   true,
+			"fetchCanceledOrders":            true,
 			"fetchClosedOrders":              true,
 			"fetchCrossBorrowRate":           false,
 			"fetchCrossBorrowRates":          false,
@@ -194,6 +201,41 @@ func (this *Gate) Describe() map[string]any {
 		"api": map[string]any{
 			"public": map[string]any{
 				// all public endpoints 200r/10s per endpoint
+				"stock": map[string]any{
+					"get": map[string]any{
+						"symbols": map[string]any{
+							"cost": 4,
+						},
+						"symbols/detail": map[string]any{
+							"cost": 4,
+						},
+						"market/{symbol}/orderbook": map[string]any{
+							"cost": 4,
+						},
+						"exchanges": map[string]any{
+							"cost": 4,
+						},
+						"fee-rate": map[string]any{
+							"cost": 4,
+						},
+					},
+				},
+				"crossex": map[string]any{
+					"get": map[string]any{
+						"rule/symbols": map[string]any{
+							"cost": 1,
+						},
+						"rule/open_capacity": map[string]any{
+							"cost": 1,
+						},
+						"rule/risk_limits": map[string]any{
+							"cost": 1,
+						},
+						"transfers/coin": map[string]any{
+							"cost": 1,
+						},
+					},
+				},
 				"wallet": map[string]any{
 					"get": map[string]any{
 						"currency_chains": map[string]any{
@@ -449,6 +491,206 @@ func (this *Gate) Describe() map[string]any {
 			},
 			"private": map[string]any{
 				// private endpoints default is 150r/10s per endpoint
+				"stock": map[string]any{
+					"get": map[string]any{
+						"users/assets": map[string]any{
+							"cost": 4,
+						},
+						"orders": map[string]any{
+							"cost": 4,
+						},
+						"orders/history": map[string]any{
+							"cost": 4,
+						},
+						"orders/deals": map[string]any{
+							"cost": 4,
+						},
+						"positions": map[string]any{
+							"cost": 4,
+						},
+						"transactions": map[string]any{
+							"cost": 4,
+						},
+						"users/balance-records": map[string]any{
+							"cost": 4,
+						},
+					},
+					"post": map[string]any{
+						"orders": map[string]any{
+							"cost": 4,
+						},
+						"positions/close": map[string]any{
+							"cost": 4,
+						},
+						"transactions": map[string]any{
+							"cost": 4,
+						},
+					},
+					"put": map[string]any{
+						"users/margin-feature": map[string]any{
+							"cost": 4,
+						},
+						"orders/{order_id}": map[string]any{
+							"cost": 4,
+						},
+					},
+					"delete": map[string]any{
+						"orders": map[string]any{
+							"cost": 4,
+						},
+						"orders/{order_id}": map[string]any{
+							"cost": 4,
+						},
+					},
+				},
+				"crossex": map[string]any{
+					"get": map[string]any{
+						"transfers": map[string]any{
+							"cost": 1,
+						},
+						"orders/{order_id}": map[string]any{
+							"cost": 1,
+						},
+						"accounts": map[string]any{
+							"cost": 1,
+						},
+						"positions/leverage": map[string]any{
+							"cost": 1,
+						},
+						"margin_positions/leverage": map[string]any{
+							"cost": 1,
+						},
+						"positions/margin_mode": map[string]any{
+							"cost": 1,
+						},
+						"interest_rate": map[string]any{
+							"cost": 1,
+						},
+						"fee": map[string]any{
+							"cost": 1,
+						},
+						"positions": map[string]any{
+							"cost": 1,
+						},
+						"security_positions": map[string]any{
+							"cost": 1,
+						},
+						"margin_positions": map[string]any{
+							"cost": 1,
+						},
+						"adl_rank": map[string]any{
+							"cost": 1,
+						},
+						"open_orders": map[string]any{
+							"cost": 1,
+						},
+						"history_orders": map[string]any{
+							"cost": 1,
+						},
+						"history_positions": map[string]any{
+							"cost": 1,
+						},
+						"history_margin_positions": map[string]any{
+							"cost": 1,
+						},
+						"history_margin_interests": map[string]any{
+							"cost": 1,
+						},
+						"history_trades": map[string]any{
+							"cost": 1,
+						},
+						"account_book": map[string]any{
+							"cost": 1,
+						},
+						"coin_discount_rate": map[string]any{
+							"cost": 1,
+						},
+						"market/tickers": map[string]any{
+							"cost": 20,
+						},
+						"market/funding_info": map[string]any{
+							"cost": 20,
+						},
+						"prediction/rule/symbols": map[string]any{
+							"cost": 1,
+						},
+						"fund_accounts": map[string]any{
+							"cost": 1,
+						},
+						"fund_account_book": map[string]any{
+							"cost": 1,
+						},
+						"prediction/orders/{order_id}": map[string]any{
+							"cost": 1,
+						},
+						"prediction/open_orders": map[string]any{
+							"cost": 1,
+						},
+						"prediction/history_orders": map[string]any{
+							"cost": 1,
+						},
+						"prediction/history_trades": map[string]any{
+							"cost": 1,
+						},
+						"prediction/positions": map[string]any{
+							"cost": 1,
+						},
+						"prediction/history_positions": map[string]any{
+							"cost": 1,
+						},
+					},
+					"post": map[string]any{
+						"transfers": map[string]any{
+							"cost": 20,
+						},
+						"orders": map[string]any{
+							"cost": 2,
+						},
+						"batch_cancel_orders": map[string]any{
+							"cost": 2,
+						},
+						"convert/quote": map[string]any{
+							"cost": 20,
+						},
+						"convert/orders": map[string]any{
+							"cost": 20,
+						},
+						"positions/leverage": map[string]any{
+							"cost": 2,
+						},
+						"margin_positions/leverage": map[string]any{
+							"cost": 2,
+						},
+						"position": map[string]any{
+							"cost": 20,
+						},
+						"positions/margin_mode": map[string]any{
+							"cost": 2,
+						},
+						"positions/margin": map[string]any{
+							"cost": 2,
+						},
+						"prediction/orders": map[string]any{
+							"cost": 2,
+						},
+					},
+					"put": map[string]any{
+						"orders/{order_id}": map[string]any{
+							"cost": 2,
+						},
+						"accounts": map[string]any{
+							"cost": 12,
+						},
+					},
+					"delete": map[string]any{
+						"orders/{order_id}": map[string]any{
+							"cost": 2,
+						},
+						"prediction/orders/{order_id}": map[string]any{
+							"cost": 2,
+						},
+					},
+				},
 				"withdrawals": map[string]any{
 					"post": map[string]any{
 						"withdrawals": map[string]any{
@@ -1052,6 +1294,9 @@ func (this *Gate) Describe() map[string]any {
 						"{settle}/orders/{order_id}": map[string]any{
 							"cost": 1,
 						},
+						"{settle}/price_orders/amend/{order_id}": map[string]any{
+							"cost": 1,
+						},
 						"{settle}/price_orders/{order_id}": map[string]any{
 							"cost": 1,
 						},
@@ -1494,6 +1739,9 @@ func (this *Gate) Describe() map[string]any {
 						"order/list": map[string]any{
 							"cost": 1,
 						},
+						"stable_coin/order/detail": map[string]any{
+							"cost": 1,
+						},
 						"stable_coin/order/list": map[string]any{
 							"cost": 1,
 						},
@@ -1575,6 +1823,8 @@ func (this *Gate) Describe() map[string]any {
 			"HIT":     "HITCHAIN",
 			"MM":      "MILLION",
 			"MPH":     "MORPHER",
+			"NANO":    "XNO",
+			"XNO":     "XNOETH",
 			"POINT":   "GATEPOINT",
 			"RAI":     "RAIREFLEXINDEX",
 			"SBTC":    "SUPERBITCOIN",
@@ -1846,103 +2096,104 @@ func (this *Gate) Describe() map[string]any {
 		// https://www.gate.com/docs/developers/apiv4/en/#label-list
 		"exceptions": map[string]any{
 			"exact": map[string]any{
-				"INVALID_PARAM_VALUE":            BadRequest,
-				"INVALID_PROTOCOL":               BadRequest,
-				"INVALID_ARGUMENT":               BadRequest,
-				"INVALID_REQUEST_BODY":           BadRequest,
-				"MISSING_REQUIRED_PARAM":         ArgumentsRequired,
-				"BAD_REQUEST":                    BadRequest,
-				"INVALID_CONTENT_TYPE":           BadRequest,
-				"NOT_ACCEPTABLE":                 BadRequest,
-				"METHOD_NOT_ALLOWED":             BadRequest,
-				"NOT_FOUND":                      ExchangeError,
-				"AUTHENTICATION_FAILED":          AuthenticationError,
-				"INVALID_CREDENTIALS":            AuthenticationError,
-				"INVALID_KEY":                    AuthenticationError,
-				"IP_FORBIDDEN":                   AuthenticationError,
-				"READ_ONLY":                      PermissionDenied,
-				"INVALID_SIGNATURE":              AuthenticationError,
-				"MISSING_REQUIRED_HEADER":        AuthenticationError,
-				"REQUEST_EXPIRED":                AuthenticationError,
-				"ACCOUNT_LOCKED":                 AccountSuspended,
-				"FORBIDDEN":                      PermissionDenied,
-				"SUB_ACCOUNT_NOT_FOUND":          ExchangeError,
-				"SUB_ACCOUNT_LOCKED":             AccountSuspended,
-				"MARGIN_BALANCE_EXCEPTION":       ExchangeError,
-				"MARGIN_TRANSFER_FAILED":         ExchangeError,
-				"TOO_MUCH_FUTURES_AVAILABLE":     ExchangeError,
-				"FUTURES_BALANCE_NOT_ENOUGH":     InsufficientFunds,
-				"ACCOUNT_EXCEPTION":              ExchangeError,
-				"SUB_ACCOUNT_TRANSFER_FAILED":    ExchangeError,
-				"ADDRESS_NOT_USED":               ExchangeError,
-				"TOO_FAST":                       RateLimitExceeded,
-				"WITHDRAWAL_OVER_LIMIT":          ExchangeError,
-				"API_WITHDRAW_DISABLED":          ExchangeNotAvailable,
-				"INVALID_WITHDRAW_ID":            ExchangeError,
-				"INVALID_WITHDRAW_CANCEL_STATUS": ExchangeError,
-				"INVALID_PRECISION":              InvalidOrder,
-				"INVALID_CURRENCY":               BadSymbol,
-				"INVALID_CURRENCY_PAIR":          BadSymbol,
-				"POC_FILL_IMMEDIATELY":           OrderImmediatelyFillable,
-				"ORDER_NOT_FOUND":                OrderNotFound,
-				"CLIENT_ID_NOT_FOUND":            OrderNotFound,
-				"ORDER_CLOSED":                   InvalidOrder,
-				"ORDER_CANCELLED":                InvalidOrder,
-				"QUANTITY_NOT_ENOUGH":            InvalidOrder,
-				"BALANCE_NOT_ENOUGH":             InsufficientFunds,
-				"MARGIN_NOT_SUPPORTED":           InvalidOrder,
-				"MARGIN_BALANCE_NOT_ENOUGH":      InsufficientFunds,
-				"AMOUNT_TOO_LITTLE":              InvalidOrder,
-				"AMOUNT_TOO_MUCH":                InvalidOrder,
-				"REPEATED_CREATION":              InvalidOrder,
-				"LOAN_NOT_FOUND":                 OrderNotFound,
-				"LOAN_RECORD_NOT_FOUND":          OrderNotFound,
-				"NO_MATCHED_LOAN":                ExchangeError,
-				"NOT_MERGEABLE":                  ExchangeError,
-				"REPAY_TOO_MUCH":                 ExchangeError,
-				"TOO_MANY_CURRENCY_PAIRS":        InvalidOrder,
-				"TOO_MANY_ORDERS":                InvalidOrder,
-				"TOO_MANY_REQUESTS":              RateLimitExceeded,
-				"MIXED_ACCOUNT_TYPE":             InvalidOrder,
-				"AUTO_BORROW_TOO_MUCH":           ExchangeError,
-				"TRADE_RESTRICTED":               InsufficientFunds,
-				"USER_NOT_FOUND":                 AccountNotEnabled,
-				"CONTRACT_NO_COUNTER":            ExchangeError,
-				"CONTRACT_NOT_FOUND":             BadSymbol,
-				"RISK_LIMIT_EXCEEDED":            ExchangeError,
-				"INSUFFICIENT_AVAILABLE":         InsufficientFunds,
-				"LIQUIDATE_IMMEDIATELY":          InvalidOrder,
-				"LEVERAGE_TOO_HIGH":              InvalidOrder,
-				"LEVERAGE_TOO_LOW":               InvalidOrder,
-				"ORDER_NOT_OWNED":                ExchangeError,
-				"ORDER_FINISHED":                 ExchangeError,
-				"POSITION_CROSS_MARGIN":          ExchangeError,
-				"POSITION_IN_LIQUIDATION":        ExchangeError,
-				"POSITION_IN_CLOSE":              ExchangeError,
-				"POSITION_EMPTY":                 InvalidOrder,
-				"REMOVE_TOO_MUCH":                ExchangeError,
-				"RISK_LIMIT_NOT_MULTIPLE":        ExchangeError,
-				"RISK_LIMIT_TOO_HIGH":            ExchangeError,
-				"RISK_LIMIT_TOO_lOW":             ExchangeError,
-				"PRICE_TOO_DEVIATED":             InvalidOrder,
-				"SIZE_TOO_LARGE":                 InvalidOrder,
-				"SIZE_TOO_SMALL":                 InvalidOrder,
-				"PRICE_OVER_LIQUIDATION":         InvalidOrder,
-				"PRICE_OVER_BANKRUPT":            InvalidOrder,
-				"ORDER_POC_IMMEDIATE":            OrderImmediatelyFillable,
-				"INCREASE_POSITION":              InvalidOrder,
-				"CONTRACT_IN_DELISTING":          ExchangeError,
-				"INTERNAL":                       ExchangeNotAvailable,
-				"SERVER_ERROR":                   ExchangeNotAvailable,
-				"TOO_BUSY":                       ExchangeNotAvailable,
-				"CROSS_ACCOUNT_NOT_FOUND":        ExchangeError,
-				"RISK_LIMIT_TOO_LOW":             BadRequest,
-				"AUTO_TRIGGER_PRICE_LESS_LAST":   InvalidOrder,
-				"AUTO_TRIGGER_PRICE_GREATE_LAST": InvalidOrder,
-				"POSITION_HOLDING":               BadRequest,
-				"USER_LOAN_EXCEEDED":             BadRequest,
-				"NO_CHANGE":                      InvalidOrder,
-				"PRICE_THRESHOLD_EXCEEDED":       InvalidOrder,
+				"INVALID_PARAM_VALUE":                BadRequest,
+				"INVALID_PROTOCOL":                   BadRequest,
+				"INVALID_ARGUMENT":                   BadRequest,
+				"INVALID_REQUEST_BODY":               BadRequest,
+				"MISSING_REQUIRED_PARAM":             ArgumentsRequired,
+				"BAD_REQUEST":                        BadRequest,
+				"INVALID_CONTENT_TYPE":               BadRequest,
+				"NOT_ACCEPTABLE":                     BadRequest,
+				"METHOD_NOT_ALLOWED":                 BadRequest,
+				"NOT_FOUND":                          ExchangeError,
+				"AUTHENTICATION_FAILED":              AuthenticationError,
+				"INVALID_CREDENTIALS":                AuthenticationError,
+				"INVALID_KEY":                        AuthenticationError,
+				"IP_FORBIDDEN":                       AuthenticationError,
+				"READ_ONLY":                          PermissionDenied,
+				"INVALID_SIGNATURE":                  AuthenticationError,
+				"MISSING_REQUIRED_HEADER":            AuthenticationError,
+				"REQUEST_EXPIRED":                    AuthenticationError,
+				"ACCOUNT_LOCKED":                     AccountSuspended,
+				"FORBIDDEN":                          PermissionDenied,
+				"SUB_ACCOUNT_NOT_FOUND":              ExchangeError,
+				"SUB_ACCOUNT_LOCKED":                 AccountSuspended,
+				"MARGIN_BALANCE_EXCEPTION":           ExchangeError,
+				"MARGIN_TRANSFER_FAILED":             ExchangeError,
+				"TOO_MUCH_FUTURES_AVAILABLE":         ExchangeError,
+				"FUTURES_BALANCE_NOT_ENOUGH":         InsufficientFunds,
+				"ACCOUNT_EXCEPTION":                  ExchangeError,
+				"SUB_ACCOUNT_TRANSFER_FAILED":        ExchangeError,
+				"ADDRESS_NOT_USED":                   ExchangeError,
+				"TOO_FAST":                           RateLimitExceeded,
+				"WITHDRAWAL_OVER_LIMIT":              ExchangeError,
+				"API_WITHDRAW_DISABLED":              ExchangeNotAvailable,
+				"INVALID_WITHDRAW_ID":                ExchangeError,
+				"INVALID_WITHDRAW_CANCEL_STATUS":     ExchangeError,
+				"INVALID_PRECISION":                  InvalidOrder,
+				"INVALID_CURRENCY":                   BadSymbol,
+				"INVALID_CURRENCY_PAIR":              BadSymbol,
+				"POC_FILL_IMMEDIATELY":               OrderImmediatelyFillable,
+				"ORDER_NOT_FOUND":                    OrderNotFound,
+				"CLIENT_ID_NOT_FOUND":                OrderNotFound,
+				"ORDER_CLOSED":                       InvalidOrder,
+				"ORDER_CANCELLED":                    InvalidOrder,
+				"QUANTITY_NOT_ENOUGH":                InvalidOrder,
+				"BALANCE_NOT_ENOUGH":                 InsufficientFunds,
+				"MARGIN_NOT_SUPPORTED":               InvalidOrder,
+				"MARGIN_BALANCE_NOT_ENOUGH":          InsufficientFunds,
+				"AMOUNT_TOO_LITTLE":                  InvalidOrder,
+				"AMOUNT_TOO_MUCH":                    InvalidOrder,
+				"REPEATED_CREATION":                  InvalidOrder,
+				"LOAN_NOT_FOUND":                     OrderNotFound,
+				"LOAN_RECORD_NOT_FOUND":              OrderNotFound,
+				"NO_MATCHED_LOAN":                    ExchangeError,
+				"NOT_MERGEABLE":                      ExchangeError,
+				"REPAY_TOO_MUCH":                     ExchangeError,
+				"TOO_MANY_CURRENCY_PAIRS":            InvalidOrder,
+				"TOO_MANY_ORDERS":                    InvalidOrder,
+				"TOO_MANY_REQUESTS":                  RateLimitExceeded,
+				"MIXED_ACCOUNT_TYPE":                 InvalidOrder,
+				"AUTO_BORROW_TOO_MUCH":               ExchangeError,
+				"TRADE_RESTRICTED":                   InsufficientFunds,
+				"USER_NOT_FOUND":                     AccountNotEnabled,
+				"CONTRACT_NO_COUNTER":                ExchangeError,
+				"CONTRACT_NOT_FOUND":                 BadSymbol,
+				"RISK_LIMIT_EXCEEDED":                ExchangeError,
+				"INSUFFICIENT_AVAILABLE":             InsufficientFunds,
+				"LIQUIDATE_IMMEDIATELY":              InvalidOrder,
+				"LEVERAGE_TOO_HIGH":                  InvalidOrder,
+				"LEVERAGE_TOO_LOW":                   InvalidOrder,
+				"ORDER_NOT_OWNED":                    ExchangeError,
+				"ORDER_FINISHED":                     ExchangeError,
+				"POSITION_CROSS_MARGIN":              ExchangeError,
+				"POSITION_IN_LIQUIDATION":            ExchangeError,
+				"POSITION_IN_CLOSE":                  ExchangeError,
+				"POSITION_EMPTY":                     InvalidOrder,
+				"REMOVE_TOO_MUCH":                    ExchangeError,
+				"RISK_LIMIT_NOT_MULTIPLE":            ExchangeError,
+				"RISK_LIMIT_TOO_HIGH":                ExchangeError,
+				"RISK_LIMIT_TOO_lOW":                 ExchangeError,
+				"PRICE_TOO_DEVIATED":                 InvalidOrder,
+				"SIZE_TOO_LARGE":                     InvalidOrder,
+				"SIZE_TOO_SMALL":                     InvalidOrder,
+				"PRICE_OVER_LIQUIDATION":             InvalidOrder,
+				"PRICE_OVER_BANKRUPT":                InvalidOrder,
+				"ORDER_POC_IMMEDIATE":                OrderImmediatelyFillable,
+				"INCREASE_POSITION":                  InvalidOrder,
+				"CONTRACT_IN_DELISTING":              ExchangeError,
+				"INTERNAL":                           ExchangeNotAvailable,
+				"SERVER_ERROR":                       ExchangeNotAvailable,
+				"TOO_BUSY":                           ExchangeNotAvailable,
+				"CROSS_ACCOUNT_NOT_FOUND":            ExchangeError,
+				"RISK_LIMIT_TOO_LOW":                 BadRequest,
+				"APIOrderNotSupportUpdateTouchOrder": NotSupported,
+				"AUTO_TRIGGER_PRICE_LESS_LAST":       InvalidOrder,
+				"AUTO_TRIGGER_PRICE_GREATE_LAST":     InvalidOrder,
+				"POSITION_HOLDING":                   BadRequest,
+				"USER_LOAN_EXCEEDED":                 BadRequest,
+				"NO_CHANGE":                          InvalidOrder,
+				"PRICE_THRESHOLD_EXCEEDED":           InvalidOrder,
 			},
 			"broad": map[string]any{
 				"Your order size": InvalidOrder,
@@ -2163,13 +2414,19 @@ func (this *Gate) SafeMarket(optionalArgs ...any) map[string]any {
 /**
  * @method
  * @name gate#fetchMarkets
- * @description retrieves data on all markets for gate
+ * @description retrieves Gate markets, with exchange-qualified symbols such as AAPL.US/USD for native stocks
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @see https://www.gate.com/docs/developers/apiv4/#query-all-supported-currency-pairs                                       // spot
  * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-supported-currency-pairs-supported-in-margin-trading         // margin
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts                                           // swap
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts-2                                         // future
  * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-contracts-for-specified-underlying-and-expiration-date       // option
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {boolean} [params.stock] load only native stocks and ETFs, or include 'stock' in options.fetchMarkets.types for mixed markets
+ * @param {string} [params.exchange] stock exchange code us, hk, jp or kr
+ * @param {string} [params.symbols] comma-separated stock symbols
+ * @param {int} [params.page] fetch a single stock page instead of all pages
+ * @param {int} [params.page_size] stock page size, maximum 500
  * @returns {object[]} an array of objects representing market data
  */
 func (this *Gate) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]MarketInterface] {
@@ -2187,10 +2444,19 @@ func (this *Gate) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 			panic(r.Err)
 		}
 	}
-	if this.CheckRequiredCredentials(false) {
-		r1 := <-this.LoadUnifiedStatusAsync()
+	stock, query := this.HandleOptionBoolAndParams(params, "fetchMarkets", "stock", false)
+	if stock {
+		r1 := <-this.FetchStockMarketsAsync(query)
 		if r1.Err != nil {
 			panic(r1.Err)
+		}
+		ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(r1.Value)}
+		return
+	}
+	if this.CheckRequiredCredentials(false) {
+		r2 := <-this.LoadUnifiedStatusAsync()
+		if r2.Err != nil {
+			panic(r2.Err)
 		}
 	}
 	var rawPromises []<-chan AsyncResult[[]MarketInterface] = []<-chan AsyncResult[[]MarketInterface]{}
@@ -2204,27 +2470,149 @@ func (this *Gate) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 	for i := int64(0); i < int64(len(types)); i++ {
 		var marketType *string = this.SafeString(types, i)
 		if marketType != nil && *marketType == "spot" {
-			// if (!sandboxMode) {
-			// gate doesn't have a sandbox for spot markets
-			rawPromises = append(rawPromises, this.FetchSpotMarketsAsync(params))
+			rawPromises = append(rawPromises, this.FetchSpotMarketsAsync(query))
 		} else if marketType != nil && *marketType == "swap" {
-			rawPromises = append(rawPromises, this.FetchSwapMarketsAsync(params))
+			rawPromises = append(rawPromises, this.FetchSwapMarketsAsync(query))
 		} else if marketType != nil && *marketType == "future" {
-			rawPromises = append(rawPromises, this.FetchFutureMarketsAsync(params))
+			rawPromises = append(rawPromises, this.FetchFutureMarketsAsync(query))
 		} else if marketType != nil && *marketType == "option" {
-			rawPromises = append(rawPromises, this.FetchOptionMarketsAsync(params))
+			rawPromises = append(rawPromises, this.FetchOptionMarketsAsync(query))
 		}
 	}
-	r2 := <-PromiseAllTyped[[]MarketInterface, AsyncResult[[]MarketInterface]](rawPromises...)
-	if r2.Err != nil {
-		panic(r2.Err)
+	r3 := <-PromiseAllTyped[[]MarketInterface, AsyncResult[[]MarketInterface]](rawPromises...)
+	if r3.Err != nil {
+		panic(r3.Err)
 	}
-	var results [][]MarketInterface = r2.Value
+	var results [][]any = StructListsToLists(r3.Value, MarketInterfaceToMap)
 	joined3 := slices.Concat(results...)
 	if joined3 == nil {
-		joined3 = []MarketInterface{}
+		joined3 = []any{}
 	}
-	ch <- AsyncResult[[]MarketInterface]{Value: joined3}
+	var markets []any = joined3
+	if this.InArray("stock", types) {
+		r4 := <-this.FetchStockMarketsAsync(query)
+		if r4.Err != nil {
+			panic(r4.Err)
+		}
+		var stockMarkets []any = r4.Value
+		ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ArrayConcat(markets, stockMarkets))}
+		return
+	}
+	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(markets)}
+}
+
+/**
+ * @ignore
+ * @description load stock and ETF listings with share increments and order limits
+ */
+func (this *Gate) FetchStockMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]any] {
+	ch := make(chan AsyncResult[[]any], 1)
+	go this.fetchStockMarketsBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Gate) fetchStockMarketsBody(ch chan AsyncResult[[]any], optionalArgs ...any) {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	var requestedPage *int64 = this.SafeInteger(params, "page")
+	var page float64 = float64(*this.SafeInteger(params, "page", 1))
+	var result []any = []any{}
+	for true {
+		var request map[string]any = map[string]any{
+			"page_size": 500,
+			"page":      page,
+		}
+		r := <-this.PublicStockGetSymbolsDetail(this.Extend(request, params))
+		if r.Err != nil {
+			panic(r.Err)
+		}
+		var response map[string]any = r.Value
+		data, _ := response["data"].(map[string]any)
+		rows, _ := data["list"].([]any)
+		for i := int64(0); i < int64(len(rows)); i++ {
+			item, _ := rows[i].(map[string]any)
+			if item == nil {
+				item = map[string]any{}
+			}
+			var marketId *string = this.SafeString(item, "symbol")
+			var base *string = this.GateStockBase(item)
+			var quote *string = this.SafeString(item, "quote_currency")
+			if (base == nil) || (quote == nil) {
+				continue
+			}
+			var mode *int64 = this.SafeInteger(item, "trade_mode")
+			var active bool = ((mode != nil && *mode == 1) || (mode != nil && *mode == 2)) || (mode != nil && *mode == 4)
+			var step *string = this.SafeString(item, "step_order_volume", this.ParsePrecision(this.SafeString(item, "volume_precision")))
+			var marginMode int64 = *this.SafeInteger(item, "margin_mode", 0)
+			result = append(result, this.SafeMarketStructure(map[string]any{
+				"id":        marketId,
+				"symbol":    *base + "/" + *quote,
+				"base":      base,
+				"baseId":    base,
+				"quote":     quote,
+				"quoteId":   quote,
+				"type":      "spot",
+				"spot":      true,
+				"stock":     true,
+				"tokenized": false,
+				"product":   this.SafeStringLower(item, "asset_type", "stock"),
+				"margin":    marginMode != 0,
+				"active":    active,
+				"precision": map[string]any{
+					"price":  this.ParseNumber(this.ParsePrecision(this.SafeString(item, "price_precision"))),
+					"amount": this.ParseNumber(step),
+				},
+				"limits": map[string]any{
+					"amount": map[string]any{
+						"min": this.SafeNumber(item, "min_order_volume"),
+						"max": this.SafeNumber(item, "max_order_volume"),
+					},
+					"cost": map[string]any{
+						"min": this.SafeNumber(item, "min_order_amount"),
+						"max": nil,
+					},
+					"price": map[string]any{
+						"min": nil,
+						"max": nil,
+					},
+					"leverage": map[string]any{
+						"min": nil,
+						"max": nil,
+					},
+				},
+				"info": item,
+			}))
+		}
+		var totalPages int64 = *this.SafeInteger(data, "total_page", 1)
+		var count int64 = int64(len(rows))
+		if ((requestedPage != nil) || (page >= float64(totalPages))) || (count == 0) {
+			break
+		}
+		page++
+	}
+	ch <- AsyncResult[[]any]{Value: result}
+}
+
+/**
+ * @ignore
+ * @description qualify stock tickers by exchange to keep BTC.US/USD distinct from BTC/USD
+ */
+func (this *Gate) GateStockBase(item map[string]any) *string {
+	var ticker *string = this.SafeString(item, "symbol")
+	var exchangeCode *string = this.SafeStringUpper(item, "exchange")
+	if (ticker == nil) || (exchangeCode == nil) {
+		return nil
+	}
+	var ptr1 string = *ticker + "." + *exchangeCode
+	return &ptr1
+}
+
+/**
+ * @ignore
+ * @description only native shares use the stock API, tokens and perpetuals keep their own endpoints
+ */
+func (this *Gate) IsGateStock(market map[string]any) bool {
+	return ((*this.SafeBool(market, "stock", false)) && (*this.SafeBool(market, "spot", false))) && (!(*this.SafeBool(market, "tokenized", false)))
 }
 
 func (this *Gate) FetchSpotMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]MarketInterface] {
@@ -2302,6 +2690,7 @@ func (this *Gate) fetchSpotMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 	//         }
 	//     ]
 	//
+	currencies, _ := SafeMapGet(this.Options, "cachedCurrencies").(map[string]any)
 	var result []any = []any{}
 	for i := int64(0); i < int64(len(spotMarkets)); i++ {
 		spotMarket, _ := spotMarkets[i].(map[string]any)
@@ -2322,6 +2711,13 @@ func (this *Gate) fetchSpotMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 		if (base == nil) || (quote == nil) {
 			continue
 		}
+		var currency map[string]any
+		if base != nil {
+			currency, _ = currencies[*base].(map[string]any)
+		}
+		currencyInfo, _ := currency["info"].(map[string]any)
+		dict1, _ := currencyInfo["tokenized_security_info"].(map[string]any)
+		var tokenized bool = dict1 != nil
 		var takerPercent *string = this.SafeString(market, "fee")
 		var makerPercent *string = this.SafeString(market, "maker_fee_rate", takerPercent)
 		var amountPrecision *float64 = this.ParseNumber(this.ParsePrecision(this.SafeString(market, "amount_precision")))
@@ -2330,33 +2726,35 @@ func (this *Gate) fetchSpotMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 		var leverage *float64 = this.SafeNumber(market, "leverage")
 		var margin bool = leverage != nil
 		var buyStart *int64 = this.SafeIntegerProduct(spotMarket, "buy_start", 1000) // buy_start is the trading start time, while sell_start is offline orders start time
-		var tern1 *int64
+		var tern2 *int64
 		if buyStart == nil || *buyStart != 0 {
-			tern1 = buyStart
+			tern2 = buyStart
 		} else {
-			tern1 = nil
+			tern2 = nil
 		}
-		var createdTs *int64 = tern1
+		var createdTs *int64 = tern2
 		var active bool = (tradeStatus != nil && *tradeStatus == "tradable") || ((margin) && (marginStatus == 1))
 		result = append(result, map[string]any{
-			"id":       id,
-			"symbol":   *base + "/" + *quote,
-			"base":     base,
-			"quote":    quote,
-			"settle":   nil,
-			"baseId":   baseId,
-			"quoteId":  quoteId,
-			"settleId": nil,
-			"type":     "spot",
-			"spot":     true,
-			"margin":   margin,
-			"swap":     false,
-			"future":   false,
-			"option":   false,
-			"active":   active,
-			"contract": false,
-			"linear":   nil,
-			"inverse":  nil,
+			"id":        id,
+			"symbol":    *base + "/" + *quote,
+			"base":      base,
+			"quote":     quote,
+			"settle":    nil,
+			"baseId":    baseId,
+			"quoteId":   quoteId,
+			"settleId":  nil,
+			"type":      "spot",
+			"stock":     tokenized,
+			"tokenized": tokenized,
+			"spot":      true,
+			"margin":    margin,
+			"swap":      false,
+			"future":    false,
+			"option":    false,
+			"active":    active,
+			"contract":  false,
+			"linear":    nil,
+			"inverse":   nil,
 			// fee is in %, so divide by 100
 			"taker":          this.ParseNumber(Precise.StringDiv(takerPercent, "100")),
 			"maker":          this.ParseNumber(Precise.StringDiv(makerPercent, "100")),
@@ -2622,6 +3020,7 @@ func (this *Gate) ParseContractMarket(market map[string]any, settleId *string) m
 		amountPrecision = minAmount
 	}
 	var active bool = (status != nil && *status == "trading")
+	cmp2 := this.SafeString(market, "contract_type")
 	return map[string]any{
 		"id":             id,
 		"symbol":         symbol,
@@ -2632,6 +3031,7 @@ func (this *Gate) ParseContractMarket(market map[string]any, settleId *string) m
 		"quoteId":        quoteId,
 		"settleId":       settleId,
 		"type":           marketType,
+		"stock":          (cmp2 != nil && *cmp2 == "stocks"),
 		"spot":           false,
 		"margin":         false,
 		"swap":           swap,
@@ -4065,6 +4465,7 @@ func (this *Gate) ParseFundingHistory(info map[string]any, optionalArgs ...any) 
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information-2
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-contract-order-book
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} symbol unified symbol of the market to fetch the order book for
  * @param {int} [limit] the maximum amount of order book entries to return
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -4095,6 +4496,9 @@ func (this *Gate) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol stri
 	//         'with_id': true, // return order book ID
 	//     };
 	//
+	if this.IsGateStock(market) {
+		panic(NotSupported(this.Id + " stock quotes have no sizes, use fetchTicker() for bid and ask prices"))
+	}
 	request, query := this.PrepareRequest(market, market["type"], params)
 	if limit != nil {
 		// gateeu returns an empty book for a spot limit above 100
@@ -4265,6 +4669,7 @@ func (this *Gate) requestOrderBookBody(ch chan AsyncResult[map[string]any], mark
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} symbol unified symbol of the market to fetch the ticker for
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
@@ -4285,12 +4690,51 @@ func (this *Gate) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, op
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
-	request, query := this.PrepareRequest(market, nil, params)
-	r1 := <-this.RequestTickersAsync(market, request, query)
-	if r1.Err != nil {
-		panic(r1.Err)
+	if this.IsGateStock(market) {
+		r1 := <-this.PublicStockGetMarketSymbolOrderbook(this.Extend(this.OmitDict(params, "stock"), map[string]any{
+			"symbol": market["id"],
+		}))
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		var stockResponse map[string]any = r1.Value
+		data, _ := stockResponse["data"].(map[string]any)
+		if data == nil {
+			data = map[string]any{}
+		}
+		rows1, _ := data["bids"].([]any)
+		if rows1 == nil {
+			rows1 = []any{}
+		}
+		var bid map[string]any
+		if 0 < len(rows1) {
+			bid, _ = rows1[0].(map[string]any)
+		}
+		rows2, _ := data["asks"].([]any)
+		if rows2 == nil {
+			rows2 = []any{}
+		}
+		var ask map[string]any
+		if 0 < len(rows2) {
+			ask, _ = rows2[0].(map[string]any)
+		}
+		var timestamp *int64 = this.SafeInteger(stockResponse, "timestamp")
+		ch <- AsyncResult[Ticker]{Value: this.SafeTicker(map[string]any{
+			"symbol":    symbol,
+			"timestamp": timestamp,
+			"datetime":  this.Iso8601(timestamp),
+			"bid":       this.SafeNumber(bid, "p"),
+			"ask":       this.SafeNumber(ask, "p"),
+			"info":      data,
+		}, market)}
+		return
 	}
-	var response []any = r1.Value
+	request, query := this.PrepareRequest(market, nil, params)
+	r2 := <-this.RequestTickersAsync(market, request, query)
+	if r2.Err != nil {
+		panic(r2.Err)
+	}
+	var response []any = r2.Value
 	var ticker map[string]any = nil
 	if *this.SafeBool(market, "option", false) {
 		var optionMarketId *string = this.SafeString(market, "id")
@@ -4303,11 +4747,11 @@ func (this *Gate) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, op
 			}
 		}
 	} else {
-		var dict1 map[string]any
+		var dict3 map[string]any
 		if 0 < len(response) {
-			dict1, _ = response[0].(map[string]any)
+			dict3, _ = response[0].(map[string]any)
 		}
-		ticker = dict1
+		ticker = dict3
 	}
 	if ticker == nil {
 		panic(NullResponse(this.Id + " fetchTicker() returned empty response"))
@@ -4495,8 +4939,10 @@ func (this *Gate) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {boolean} [params.stock] fetch stock quotes for the specified symbols
  * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
  */
 func (this *Gate) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Ticker] {
@@ -4521,29 +4967,45 @@ func (this *Gate) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optio
 	if first != nil {
 		market = this.Market(first)
 	}
+	if (this.IsGateStock(market)) || (*this.SafeBool(params, "stock", false)) {
+		if symbolsNormalized == nil {
+			panic(ArgumentsRequired(this.Id + " fetchTickers() requires symbols for stock markets"))
+		}
+		var tickers map[string]any = map[string]any{}
+		for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
+			var stockSymbol *string = this.SafeString(symbolsNormalized, i)
+			r1 := <-this.FetchTickerAsync(*stockSymbol, this.OmitDict(params, "stock"))
+			if r1.Err != nil {
+				panic(r1.Err)
+			}
+			tickers[*stockSymbol] = TickerToMap(r1.Value)
+		}
+		ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(tickers)}
+		return
+	}
 	typeVar, query := this.HandleMarketTypeAndParams("fetchTickers", market, params)
 	request, requestParams := this.PrepareRequest(nil, typeVar, query)
 	request["timezone"] = "utc0" // default to utc
 	if (typeVar != nil && *typeVar == "spot") || (typeVar != nil && *typeVar == "margin") {
-		r1 := <-this.PublicSpotGetTickers(this.Extend(request, requestParams))
-		if r1.Err != nil {
-			panic(r1.Err)
-		}
-		ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(r1.Value, symbolsNormalized))}
-		return
-	} else if typeVar != nil && *typeVar == "swap" {
-		r2 := <-this.PublicFuturesGetSettleTickers(this.Extend(request, requestParams))
+		r2 := <-this.PublicSpotGetTickers(this.Extend(request, requestParams))
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
 		ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(r2.Value, symbolsNormalized))}
 		return
-	} else if typeVar != nil && *typeVar == "future" {
-		r3 := <-this.PublicDeliveryGetSettleTickers(this.Extend(request, requestParams))
+	} else if typeVar != nil && *typeVar == "swap" {
+		r3 := <-this.PublicFuturesGetSettleTickers(this.Extend(request, requestParams))
 		if r3.Err != nil {
 			panic(r3.Err)
 		}
 		ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(r3.Value, symbolsNormalized))}
+		return
+	} else if typeVar != nil && *typeVar == "future" {
+		r4 := <-this.PublicDeliveryGetSettleTickers(this.Extend(request, requestParams))
+		if r4.Err != nil {
+			panic(r4.Err)
+		}
+		ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(r4.Value, symbolsNormalized))}
 		return
 	} else if typeVar != nil && *typeVar == "option" {
 		if symbolsNormalized == nil {
@@ -4552,11 +5014,11 @@ func (this *Gate) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optio
 		var marketId *string = this.SafeString(market, "id")
 		var optionParts []string = strings.Split(*marketId, "-")
 		request["underlying"] = this.SafeString(optionParts, 0)
-		r4 := <-this.PublicOptionsGetTickers(this.Extend(request, requestParams))
-		if r4.Err != nil {
-			panic(r4.Err)
+		r5 := <-this.PublicOptionsGetTickers(this.Extend(request, requestParams))
+		if r5.Err != nil {
+			panic(r5.Err)
 		}
-		ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(r4.Value, symbolsNormalized))}
+		ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(r5.Value, symbolsNormalized))}
 		return
 	}
 	panic(NotSupported(this.Id + " fetchTickers() not support this market type, provide symbols or set params[\"defaultType\"] to one from spot/margin/swap/future/option"))
@@ -4584,12 +5046,14 @@ func (this *Gate) ParseBalanceHelper(entry map[string]any) map[string]any {
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-futures-account
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-futures-account-2
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-account-information
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {object} [params] exchange specific parameters
  * @param {string} [params.type] spot, margin, swap or future, if not provided this.options['defaultType'] is used
  * @param {string} [params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - default="usdt" for swap and "btc" for future
  * @param {string} [params.marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used
  * @param {string} [params.symbol] margin only - unified ccxt symbol
  * @param {boolean} [params.unifiedAccount] default false, set to true for fetching the unified account balance
+ * @param {boolean} [params.stock] query the stock account
  * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
  */
 func (this *Gate) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[Balances] {
@@ -4607,9 +5071,29 @@ func (this *Gate) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs .
 			panic(r.Err)
 		}
 	}
-	r1 := <-this.LoadUnifiedStatusAsync()
-	if r1.Err != nil {
-		panic(r1.Err)
+	stock, stockParams := this.HandleOptionBoolAndParams(params, "fetchBalance", "stock", false)
+	if stock {
+		r1 := <-this.PrivateStockGetUsersAssets(stockParams)
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		var assets map[string]any = r1.Value
+		stockData, _ := assets["data"].(map[string]any)
+		var stockBalance map[string]any = map[string]any{
+			"info":      assets,
+			"timestamp": this.SafeInteger(assets, "timestamp"),
+			"USDT": map[string]any{
+				"total": this.SafeString(stockData, "balance"),
+				"free":  this.SafeString(stockData, "available"),
+				"debt":  this.SafeString(stockData, "loan_amount"),
+			},
+		}
+		ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.SafeBalance(stockBalance))}
+		return
+	}
+	r2 := <-this.LoadUnifiedStatusAsync()
+	if r2.Err != nil {
+		panic(r2.Err)
 	}
 	var symbol *string = this.SafeString(params, "symbol")
 	var paramsOmitted map[string]any = this.OmitDict(params, "symbol")
@@ -4626,62 +5110,62 @@ func (this *Gate) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs .
 	var infoBox map[string]any = map[string]any{}
 	var data []any = []any{}
 	if isUnifiedAccount {
-		r2 := <-this.PrivateUnifiedGetAccounts(this.Extend(request, paramsUnifiedAccount))
-		if r2.Err != nil {
-			panic(r2.Err)
+		r3 := <-this.PrivateUnifiedGetAccounts(this.Extend(request, paramsUnifiedAccount))
+		if r3.Err != nil {
+			panic(r3.Err)
 		}
-		infoBox["dict"] = r2.Value
+		infoBox["dict"] = r3.Value
 	} else if typeVar != nil && *typeVar == "spot" {
 		if marginMode != nil && *marginMode == "spot" {
-			r3 := <-this.PrivateSpotGetAccounts(this.Extend(request, requestQuery))
-			if r3.Err != nil {
-				panic(r3.Err)
-			}
-			var accounts []any = r3.Value
-			data = accounts
-		} else if marginMode != nil && *marginMode == "margin" {
-			r4 := <-this.PrivateMarginGetAccounts(this.Extend(request, requestQuery))
+			r4 := <-this.PrivateSpotGetAccounts(this.Extend(request, requestQuery))
 			if r4.Err != nil {
 				panic(r4.Err)
 			}
-			var marginAccounts []any = r4.Value
-			data = marginAccounts
-		} else if marginMode != nil && *marginMode == "cross_margin" {
-			r5 := <-this.PrivateMarginGetCrossAccounts(this.Extend(request, requestQuery))
+			var accounts []any = r4.Value
+			data = accounts
+		} else if marginMode != nil && *marginMode == "margin" {
+			r5 := <-this.PrivateMarginGetAccounts(this.Extend(request, requestQuery))
 			if r5.Err != nil {
 				panic(r5.Err)
 			}
-			infoBox["dict"] = r5.Value
+			var marginAccounts []any = r5.Value
+			data = marginAccounts
+		} else if marginMode != nil && *marginMode == "cross_margin" {
+			r6 := <-this.PrivateMarginGetCrossAccounts(this.Extend(request, requestQuery))
+			if r6.Err != nil {
+				panic(r6.Err)
+			}
+			infoBox["dict"] = r6.Value
 		} else {
 			panic(NotSupported(this.Id + " fetchBalance() not support this marginMode"))
 		}
 	} else if typeVar != nil && *typeVar == "funding" {
-		r6 := <-this.PrivateMarginGetFundingAccounts(this.Extend(request, requestQuery))
-		if r6.Err != nil {
-			panic(r6.Err)
-		}
-		var fundingAccounts []any = r6.Value
-		data = fundingAccounts
-	} else if typeVar != nil && *typeVar == "swap" {
-		r7 := <-this.PrivateFuturesGetSettleAccounts(this.Extend(request, requestQuery))
+		r7 := <-this.PrivateMarginGetFundingAccounts(this.Extend(request, requestQuery))
 		if r7.Err != nil {
 			panic(r7.Err)
 		}
-		var swapAccount map[string]any = r7.Value
-		data = []any{swapAccount}
-	} else if typeVar != nil && *typeVar == "future" {
-		r8 := <-this.PrivateDeliveryGetSettleAccounts(this.Extend(request, requestQuery))
+		var fundingAccounts []any = r7.Value
+		data = fundingAccounts
+	} else if typeVar != nil && *typeVar == "swap" {
+		r8 := <-this.PrivateFuturesGetSettleAccounts(this.Extend(request, requestQuery))
 		if r8.Err != nil {
 			panic(r8.Err)
 		}
-		var futureAccount map[string]any = r8.Value
-		data = []any{futureAccount}
-	} else if typeVar != nil && *typeVar == "option" {
-		r9 := <-this.PrivateOptionsGetAccounts(this.Extend(request, requestQuery))
+		var swapAccount map[string]any = r8.Value
+		data = []any{swapAccount}
+	} else if typeVar != nil && *typeVar == "future" {
+		r9 := <-this.PrivateDeliveryGetSettleAccounts(this.Extend(request, requestQuery))
 		if r9.Err != nil {
 			panic(r9.Err)
 		}
-		var optionAccount map[string]any = r9.Value
+		var futureAccount map[string]any = r9.Value
+		data = []any{futureAccount}
+	} else if typeVar != nil && *typeVar == "option" {
+		r10 := <-this.PrivateOptionsGetAccounts(this.Extend(request, requestQuery))
+		if r10.Err != nil {
+			panic(r10.Err)
+		}
+		var optionAccount map[string]any = r10.Value
 		data = []any{optionAccount}
 	} else {
 		panic(NotSupported(this.Id + " fetchBalance() not support this market type"))
@@ -4973,6 +5457,9 @@ func (this *Gate) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, ti
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
+	if this.IsGateStock(market) {
+		panic(NotSupported(this.Id + " fetchOHLCV() is not supported for stock markets"))
+	}
 	paginate, paramsPaginate := this.HandleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false)
 	if paginate {
 		r1 := <-this.FetchPaginatedCallDeterministicAsync("fetchOHLCV", symbol, since, limit, timeframe, paramsPaginate, 1000)
@@ -5245,6 +5732,7 @@ func (this *Gate) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {int} [params.until] timestamp in ms of the latest trade to fetch
  * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+ * @param {string} [params.timeUnit] set to 'microsecond' for additional futures trade timestamps in info.create_time_us
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
  */
 func (this *Gate) FetchTradesAsync(symbol string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
@@ -5274,6 +5762,9 @@ func (this *Gate) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, s
 		return
 	}
 	var market map[string]any = this.Market(&symbol)
+	if this.IsGateStock(market) {
+		panic(NotSupported(this.Id + " fetchTrades() is not supported for stock markets"))
+	}
 	//
 	// spot
 	//
@@ -5386,6 +5877,7 @@ func (this *Gate) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, s
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} id order id
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch trades for
@@ -5404,6 +5896,7 @@ func (this *Gate) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string, 
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
+	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " fetchOrderTrades() requires a symbol argument"))
 	}
@@ -5432,13 +5925,65 @@ func (this *Gate) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string, 
 	//          }
 	//      ]
 	//
-	r1 := <-this.FetchMyTradesAsync(symbol, since, limit, map[string]any{
+	var market map[string]any = this.Market(symbol)
+	if this.IsGateStock(market) {
+		if since != nil {
+			panic(NotSupported(this.Id + " stock fills have no timestamps, use params.page instead of since"))
+		}
+		var request map[string]any = map[string]any{
+			"order_id": id,
+		}
+		if limit != nil {
+			request["page_size"] = min(*limit, 100)
+		}
+		r1 := <-this.PrivateStockGetOrdersDeals(this.Extend(this.OmitDict(params, "stock"), request))
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		var response map[string]any = r1.Value
+		data, _ := response["data"].(map[string]any)
+		rows, _ := data["list"].([]any)
+		var result []any = []any{}
+		for i := int64(0); i < int64(len(rows)); i++ {
+			deal, _ := rows[i].(map[string]any)
+			if deal == nil {
+				deal = map[string]any{}
+			}
+			var side *int64 = this.SafeInteger(deal, "side")
+			var tern1 string
+			if side != nil && *side == 2 {
+				tern1 = "buy"
+			} else {
+				tern1 = "sell"
+			}
+			var tradeSide string = tern1
+			var trade map[string]any = TradeToMap(this.SafeTrade(map[string]any{
+				"id":           this.SafeString2(deal, "deal_id", "id"),
+				"order":        this.SafeString(deal, "order_id", id),
+				"symbol":       symbol,
+				"side":         tradeSide,
+				"takerOrMaker": this.SafeString(deal, "role"),
+				"price":        this.SafeString(deal, "price"),
+				"amount":       this.SafeString(deal, "quantity"),
+				"cost":         this.SafeString(deal, "value"),
+				"fee": map[string]any{
+					"currency": market["quote"],
+					"cost":     this.SafeNumber(deal, "fee"),
+				},
+				"info": deal,
+			}, market))
+			result = append(result, trade)
+		}
+		ch <- AsyncResult[[]Trade]{Value: TradesFromList(result)}
+		return
+	}
+	r2 := <-this.FetchMyTradesAsync(symbol, since, limit, map[string]any{
 		"order_id": id,
 	})
-	if r1.Err != nil {
-		panic(r1.Err)
+	if r2.Err != nil {
+		panic(r2.Err)
 	}
-	ch <- AsyncResult[[]Trade]{Value: r1.Value}
+	ch <- AsyncResult[[]Trade]{Value: r2.Value}
 }
 
 /**
@@ -5449,6 +5994,7 @@ func (this *Gate) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string, 
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch trades for
  * @param {int} [limit] the maximum number of trades structures to retrieve
@@ -5464,6 +6010,7 @@ func (this *Gate) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string, 
  * @param {int} [params.count_total] *contract only* whether to return total number matched, default to 0(no return)
  * @param {bool} [params.unifiedAccount] set to true for fetching trades in a unified account
  * @param {bool} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+ * @param {string} [params.timeUnit] set to 'microsecond' for additional futures trade timestamps in info.create_time_us
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
 func (this *Gate) FetchMyTradesAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
@@ -5487,6 +6034,9 @@ func (this *Gate) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
+	if (symbol == nil) && (*this.SafeBool(params, "stock", false)) {
+		panic(ArgumentsRequired(this.Id + " fetchMyTrades() requires a symbol and order_id for stocks"))
+	}
 	paginate, paramsPaginate := this.HandleOptionBoolAndParams(params, "fetchMyTrades", "paginate", false)
 	if paginate {
 		r2 := <-this.FetchPaginatedCallDynamicAsync("fetchMyTrades", symbol, since, limit, paramsPaginate, nil, true)
@@ -5502,6 +6052,18 @@ func (this *Gate) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string
 	var market map[string]any = nil
 	if symbol != nil {
 		market = this.Market(symbol)
+	}
+	if this.IsGateStock(market) {
+		var orderId *string = this.SafeString2(paramsPaginate, "order_id", "order")
+		if orderId == nil {
+			panic(ArgumentsRequired(this.Id + " fetchMyTrades() requires params.order_id for stocks"))
+		}
+		r3 := <-this.FetchOrderTradesAsync(*orderId, symbol, since, limit, this.OmitDict(paramsPaginate, []string{"order_id", "order"}))
+		if r3.Err != nil {
+			panic(r3.Err)
+		}
+		ch <- AsyncResult[[]Trade]{Value: r3.Value}
+		return
 	}
 	var until *int64 = this.SafeInteger(paramsPaginate, "until")
 	var paramsOmitted map[string]any = this.OmitDict(paramsPaginate, []string{"until"})
@@ -5603,32 +6165,32 @@ func (this *Gate) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string
 	//     ]
 	//
 	if (typeVar != nil && *typeVar == "spot") || (typeVar != nil && *typeVar == "margin") {
-		r3 := <-this.PrivateSpotGetMyTrades(this.Extend(request, query))
-		if r3.Err != nil {
-			panic(r3.Err)
-		}
-		ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(r3.Value, market, since, limit))}
-		return
-	} else if typeVar != nil && *typeVar == "swap" {
-		r4 := <-this.PrivateFuturesGetSettleMyTradesTimerange(this.Extend(request, query))
+		r4 := <-this.PrivateSpotGetMyTrades(this.Extend(request, query))
 		if r4.Err != nil {
 			panic(r4.Err)
 		}
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(r4.Value, market, since, limit))}
 		return
-	} else if typeVar != nil && *typeVar == "future" {
-		r5 := <-this.PrivateDeliveryGetSettleMyTrades(this.Extend(request, query))
+	} else if typeVar != nil && *typeVar == "swap" {
+		r5 := <-this.PrivateFuturesGetSettleMyTradesTimerange(this.Extend(request, query))
 		if r5.Err != nil {
 			panic(r5.Err)
 		}
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(r5.Value, market, since, limit))}
 		return
-	} else if typeVar != nil && *typeVar == "option" {
-		r6 := <-this.PrivateOptionsGetMyTrades(this.Extend(request, query))
+	} else if typeVar != nil && *typeVar == "future" {
+		r6 := <-this.PrivateDeliveryGetSettleMyTrades(this.Extend(request, query))
 		if r6.Err != nil {
 			panic(r6.Err)
 		}
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(r6.Value, market, since, limit))}
+		return
+	} else if typeVar != nil && *typeVar == "option" {
+		r7 := <-this.PrivateOptionsGetMyTrades(this.Extend(request, query))
+		if r7.Err != nil {
+			panic(r7.Err)
+		}
+		ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(r7.Value, market, since, limit))}
 		return
 	}
 	panic(NotSupported(this.Id + " fetchMyTrades() not support this market type."))
@@ -6165,10 +6727,11 @@ func (this *Gate) ParseTransaction(transaction map[string]any, optionalArgs ...a
  * @see https://www.gate.com/docs/developers/apiv4/en/#place-futures-order-2
  * @see https://www.gate.com/docs/developers/apiv4/en/#create-price-triggered-order-3
  * @see https://www.gate.com/docs/developers/apiv4/en/#create-an-options-order
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} symbol Unified CCXT market symbol
  * @param {string} type 'limit' or 'market' *"market" is contract only*
  * @param {string} side 'buy' or 'sell'
- * @param {float} amount the amount of currency to trade
+ * @param {float} amount the amount of currency to trade, specified in shares for stock orders
  * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
  * @param {object} [params]  extra parameters specific to the exchange API endpoint
  * @param {float} [params.triggerPrice] The price at which a trigger order is triggered at
@@ -6188,6 +6751,7 @@ func (this *Gate) ParseTransaction(transaction map[string]any, optionalArgs ...a
  * @param {float} [params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
  * @param {bool} [params.unifiedAccount] set to true for creating an order in the unified account
  * @param {string} [params.clientOrderId] the clientOrderId of the order
+ * @param {bool} [params.trigger] require a trigger price for this order
  * @returns {object|undefined} [An order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Gate) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -6211,15 +6775,23 @@ func (this *Gate) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 		panic(r1.Err)
 	}
 	var market map[string]any = this.Market(&symbol)
-	var trigger *bool = this.SafeBool(params, "trigger")
-	var triggerPrice *float64 = this.SafeNumber2(params, "triggerPrice", "stopPrice")
-	var stopLossPrice *float64 = this.SafeNumber(params, "stopLossPrice", triggerPrice)
-	var takeProfitPrice *string = this.SafeString(params, "takeProfitPrice")
-	var isStopLossOrder bool = stopLossPrice != nil
-	var isTakeProfitOrder bool = takeProfitPrice != nil
-	var isTpsl bool = (isStopLossOrder) || (isTakeProfitOrder)
-	var nonTriggerOrder bool = (!(isTpsl)) && (trigger == nil)
+	if this.IsGateStock(market) {
+		var request map[string]any = this.StockOrderRequest(symbol, typeVar, side, amount, price, params)
+		r2 := <-this.PrivateStockPostOrders(request)
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		var response map[string]any = r2.Value
+		data, _ := response["data"].(map[string]any)
+		if data == nil {
+			data = map[string]any{}
+		}
+		ch <- AsyncResult[Order]{Value: OrderFromMap(this.ParseStockOrder(this.Extend(request, data), market))}
+		return
+	}
 	var orderRequest map[string]any = this.CreateOrderRequest(&symbol, &typeVar, &side, &amount, price, params)
+	_, ok1 := orderRequest["trigger"]
+	var nonTriggerOrder bool = !(ok1)
 	// const response = await this[method] (this.deepExtend (request, params));
 	//
 	// spot
@@ -6286,62 +6858,251 @@ func (this *Gate) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 	//
 	if (*this.SafeBool(market, "spot", false)) || (*this.SafeBool(market, "margin", false)) {
 		if nonTriggerOrder {
-			r2 := <-this.PrivateSpotPostOrders(orderRequest)
-			if r2.Err != nil {
-				panic(r2.Err)
+			r3 := <-this.PrivateSpotPostOrders(orderRequest)
+			if r3.Err != nil {
+				panic(r3.Err)
 			}
-			var spotOrder map[string]any = r2.Value
+			var spotOrder map[string]any = r3.Value
 			ch <- AsyncResult[Order]{Value: this.ParseOrder(spotOrder, market)}
 			return
 		}
-		r3 := <-this.PrivateSpotPostPriceOrders(orderRequest)
-		if r3.Err != nil {
-			panic(r3.Err)
+		r4 := <-this.PrivateSpotPostPriceOrders(orderRequest)
+		if r4.Err != nil {
+			panic(r4.Err)
 		}
-		var spotTrigger map[string]any = r3.Value
+		var spotTrigger map[string]any = r4.Value
 		ch <- AsyncResult[Order]{Value: this.ParseOrder(spotTrigger, market)}
 		return
 	} else if *this.SafeBool(market, "swap", false) {
 		if nonTriggerOrder {
-			r4 := <-this.PrivateFuturesPostSettleOrders(orderRequest)
-			if r4.Err != nil {
-				panic(r4.Err)
+			r5 := <-this.PrivateFuturesPostSettleOrders(orderRequest)
+			if r5.Err != nil {
+				panic(r5.Err)
 			}
-			var swapOrder map[string]any = r4.Value
+			var swapOrder map[string]any = r5.Value
 			ch <- AsyncResult[Order]{Value: this.ParseOrder(swapOrder, market)}
 			return
 		}
-		r5 := <-this.PrivateFuturesPostSettlePriceOrders(orderRequest)
-		if r5.Err != nil {
-			panic(r5.Err)
+		r6 := <-this.PrivateFuturesPostSettlePriceOrders(orderRequest)
+		if r6.Err != nil {
+			panic(r6.Err)
 		}
-		var swapTrigger map[string]any = r5.Value
+		var swapTrigger map[string]any = r6.Value
 		ch <- AsyncResult[Order]{Value: this.ParseOrder(swapTrigger, market)}
 		return
 	} else if *this.SafeBool(market, "future", false) {
 		if nonTriggerOrder {
-			r6 := <-this.PrivateDeliveryPostSettleOrders(orderRequest)
-			if r6.Err != nil {
-				panic(r6.Err)
+			r7 := <-this.PrivateDeliveryPostSettleOrders(orderRequest)
+			if r7.Err != nil {
+				panic(r7.Err)
 			}
-			var futureOrder map[string]any = r6.Value
+			var futureOrder map[string]any = r7.Value
 			ch <- AsyncResult[Order]{Value: this.ParseOrder(futureOrder, market)}
 			return
 		}
-		r7 := <-this.PrivateDeliveryPostSettlePriceOrders(orderRequest)
-		if r7.Err != nil {
-			panic(r7.Err)
+		r8 := <-this.PrivateDeliveryPostSettlePriceOrders(orderRequest)
+		if r8.Err != nil {
+			panic(r8.Err)
 		}
-		var futureTrigger map[string]any = r7.Value
+		var futureTrigger map[string]any = r8.Value
 		ch <- AsyncResult[Order]{Value: this.ParseOrder(futureTrigger, market)}
 		return
 	}
-	r8 := <-this.PrivateOptionsPostOrders(orderRequest)
-	if r8.Err != nil {
-		panic(r8.Err)
+	r9 := <-this.PrivateOptionsPostOrders(orderRequest)
+	if r9.Err != nil {
+		panic(r9.Err)
 	}
-	var optionOrder map[string]any = r8.Value
+	var optionOrder map[string]any = r9.Value
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(optionOrder, market)}
+}
+
+/**
+ * @ignore
+ * @description build a day order in shares for the Gate stock account
+ */
+func (this *Gate) StockOrderRequest(symbol string, typeVar string, side string, amount float64, price *float64, orderParams map[string]any) map[string]any {
+	_, ok1 := orderParams["cost"]
+	cond3 := (ok1)
+	if !cond3 {
+		_, ok2 := orderParams["quoteOrderQty"]
+		cond3 = (ok2)
+	}
+	if cond3 {
+		panic(NotSupported(this.Id + " stock orders require a share quantity"))
+	}
+	_, ok4 := orderParams["stopLoss"]
+	cond6 := (ok4)
+	if !cond6 {
+		_, ok5 := orderParams["takeProfit"]
+		cond6 = (ok5)
+	}
+	cond8 := cond6
+	if !cond8 {
+		_, ok7 := orderParams["trailing"]
+		cond8 = (ok7)
+	}
+	if cond8 {
+		panic(NotSupported(this.Id + " stock orders do not support attached or trailing orders"))
+	}
+	var trigger *bool = this.SafeBool2(orderParams, "trigger", "stop", false)
+	var triggerPrice *string = this.SafeStringN(orderParams, []any{"triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "trailingPercent", "trailingAmount"})
+	if (((trigger != nil && *trigger) || (triggerPrice != nil)) || (*this.SafeBool(orderParams, "postOnly", false))) || (*this.SafeBool(orderParams, "reduceOnly", false)) {
+		panic(NotSupported(this.Id + " stock orders do not support trigger, post-only or reduce-only instructions"))
+	}
+	var tif *string = this.SafeStringLower2(orderParams, "timeInForce", "time_in_force", "day")
+	if (tif == nil || *tif != "day") || ((typeVar != "market") && (typeVar != "limit")) {
+		panic(InvalidOrder(this.Id + " stocks support only day market or limit orders"))
+	}
+	if (side != "buy") && (side != "sell") {
+		panic(InvalidOrder(this.Id + " stock orders require a buy or sell side"))
+	}
+	var tern9 int64
+	if side == "buy" {
+		tern9 = 2
+	} else {
+		tern9 = 1
+	}
+	var orderSide int64 = tern9
+	var tern10 string
+	if typeVar == "limit" {
+		tern10 = "all"
+	} else {
+		tern10 = "regular"
+	}
+	var session string = tern10
+	var request map[string]any = map[string]any{
+		"symbol":          this.MarketId(&symbol),
+		"volume":          this.AmountToPrecision(&symbol, amount),
+		"side":            orderSide,
+		"price_type":      typeVar,
+		"trading_session": session,
+		"time_in_force":   "day",
+	}
+	if typeVar == "limit" {
+		if price == nil {
+			panic(ArgumentsRequired(this.Id + " createOrder() requires a price for stock limit orders"))
+		}
+		request["price"] = this.PriceToPrecision(&symbol, price)
+	}
+	var clientOrderId *string = this.SafeString2(orderParams, "clientOrderId", "client_order_id")
+	if clientOrderId != nil {
+		request["client_order_id"] = *clientOrderId
+	}
+	return request
+}
+
+/**
+ * @ignore
+ * @description normalize Gate stock acknowledgements and orders
+ */
+func (this *Gate) ParseStockOrder(order map[string]any, market map[string]any) map[string]any {
+	var statuses map[string]any = map[string]any{
+		"1": "open",
+		"2": "open",
+		"3": "closed",
+		"4": "canceled",
+		"5": "rejected",
+		"6": "open",
+		"7": "open",
+		"8": "open",
+	}
+	var sides map[string]any = map[string]any{
+		"1": "sell",
+		"2": "buy",
+	}
+	var timestamp *int64 = this.SafeTimestamp(order, "time_setup")
+	var base *string = this.GateStockBase(order)
+	var quote *string = this.SafeString(order, "quote_currency")
+	var symbol *string = this.SafeString(market, "symbol")
+	if (base != nil) && (quote != nil) {
+		var ptr1 string = *base + "/" + *quote
+		symbol = &ptr1
+	}
+	var commission *float64 = this.SafeNumber(order, "commission")
+	var fee map[string]any = nil
+	if commission != nil {
+		fee = map[string]any{
+			"cost":     commission,
+			"currency": quote,
+		}
+	}
+	return OrderToMap(this.SafeOrder(map[string]any{
+		"id":                  this.SafeString2(order, "order_id", "id"),
+		"clientOrderId":       this.SafeString(order, "client_order_id"),
+		"symbol":              symbol,
+		"side":                this.SafeString(sides, this.SafeString(order, "side")),
+		"status":              this.SafeString(statuses, this.SafeString(order, "status")),
+		"type":                this.SafeString(order, "price_type"),
+		"timeInForce":         this.SafeStringUpper(order, "time_in_force"),
+		"timestamp":           timestamp,
+		"datetime":            this.Iso8601(timestamp),
+		"lastUpdateTimestamp": this.SafeTimestamp2(order, "time_update", "time_done"),
+		"price":               this.SafeString(order, "price"),
+		"average":             this.SafeString(order, "avg_fill_price"),
+		"amount":              this.SafeString(order, "volume"),
+		"filled":              this.SafeString(order, "fill_volume"),
+		"fee":                 fee,
+		"info":                order,
+	}, market))
+}
+
+/**
+ * @ignore
+ * @description fetch open or historical orders for the stock account
+ */
+func (this *Gate) FetchStockOrdersAsync(market map[string]any, openOnly bool, since *int64, limit *int64, orderParams map[string]any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
+	go this.fetchStockOrdersBody(ch, market, openOnly, since, limit, orderParams)
+	return ch
+}
+func (this *Gate) fetchStockOrdersBody(ch chan AsyncResult[[]Order], market map[string]any, openOnly bool, since *int64, limit *int64, orderParams map[string]any) {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var request map[string]any = map[string]any{}
+	var symbol *string = this.SafeString(market, "symbol")
+	if market != nil {
+		request["symbol"] = market["id"]
+	}
+	if !(openOnly) {
+		if since != nil {
+			request["begin_time"] = int64(*since / 1000)
+		}
+		var until *int64 = this.SafeInteger(orderParams, "until")
+		if until != nil {
+			request["end_time"] = int64(*until / 1000)
+		}
+		if limit != nil {
+			request["page_size"] = min(*limit, 500)
+		}
+	}
+	var query map[string]any = this.OmitDict(orderParams, []string{"stock", "until", "type"})
+	var extendedRequest map[string]any = this.Extend(request, query)
+	var tern1 map[string]any
+	if openOnly {
+		r := <-this.PrivateStockGetOrders(extendedRequest)
+		if r.Err != nil {
+			panic(r.Err)
+		}
+		tern1 = r.Value
+	} else {
+		r1 := <-this.PrivateStockGetOrdersHistory(extendedRequest)
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		tern1 = r1.Value
+	}
+	var response map[string]any = tern1
+	data, _ := response["data"].(map[string]any)
+	rows, _ := data["list"].([]any)
+	var orders []any = []any{}
+	for i := int64(0); i < int64(len(rows)); i++ {
+		dict2, _ := rows[i].(map[string]any)
+		if dict2 == nil {
+			dict2 = map[string]any{}
+		}
+		orders = append(orders, this.ParseStockOrder(dict2, market))
+	}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(this.SortBy(orders, "timestamp"), symbol, since, limit, false))}
 }
 
 func (this *Gate) CreateOrdersRequest(orders []map[string]any, optionalArgs ...any) []any {
@@ -6358,6 +7119,9 @@ func (this *Gate) CreateOrdersRequest(orders []map[string]any, optionalArgs ...a
 	for i := int64(0); i < int64(len(orders)); i++ {
 		rawOrder := orders[i]
 		var marketId *string = this.SafeString(rawOrder, "symbol")
+		if this.IsGateStock(this.Market(marketId)) {
+			panic(NotSupported(this.Id + " createOrders() is not supported for stock markets"))
+		}
 		orderSymbols = append(orderSymbols, *marketId)
 		var typeVar *string = this.SafeString(rawOrder, "type")
 		var side *string = this.SafeString(rawOrder, "side")
@@ -6368,8 +7132,8 @@ func (this *Gate) CreateOrdersRequest(orders []map[string]any, optionalArgs ...a
 			orderParams = map[string]any{}
 		}
 		var extendedParams map[string]any = this.Extend(orderParams, params) // the request does not accept extra params since it's a list, so we're extending each order with the common params
-		var triggerValue *string = this.SafeStringN(orderParams, []any{"triggerPrice", "stopPrice", "takeProfitPrice", "stopLossPrice"})
-		if triggerValue != nil {
+		var triggerValue *string = this.SafeStringN(extendedParams, []any{"triggerPrice", "stopPrice", "takeProfitPrice", "stopLossPrice"})
+		if (triggerValue != nil) || (*this.SafeBool(extendedParams, "trigger", false)) {
 			panic(NotSupported(this.Id + " createOrders() does not support advanced order properties (stopPrice, takeProfitPrice, stopLossPrice)"))
 		}
 		extendedParams["textIsRequired"] = true // the exchange requires a text parameter for each order here
@@ -6466,7 +7230,7 @@ func (this *Gate) CreateOrderRequest(symbol *string, typeVar *string, side *stri
 	}
 	var market map[string]any = this.Market(symbol)
 	var contract bool = *this.SafeBool(market, "contract", false)
-	var trigger *bool = this.SafeBool(params, "trigger")
+	var trigger *bool = this.SafeBool(params, "trigger", false)
 	var triggerPrice *float64 = this.SafeNumber2(params, "triggerPrice", "stopPrice")
 	var stopLossPrice *float64 = this.SafeNumber(params, "stopLossPrice", triggerPrice)
 	var takeProfitPrice *float64 = this.SafeNumber(params, "takeProfitPrice")
@@ -6488,7 +7252,14 @@ func (this *Gate) CreateOrderRequest(symbol *string, typeVar *string, side *stri
 	// this is because the other params will get extended into the request
 	var clientOrderIdRaw *string = this.SafeString2(paramsPostOnly, "text", "clientOrderId")
 	var clientOrderId *string = clientOrderIdRaw
-	var query map[string]any = this.OmitDict(paramsPostOnly, []string{"stopPrice", "triggerPrice", "stopLossPrice", "takeProfitPrice", "reduceOnly", "timeInForce", "postOnly", "clientOrderId"})
+	if clientOrderIdRaw != nil {
+		var ptr2 string = this.GateClientOrderId(*clientOrderIdRaw)
+		clientOrderId = &ptr2
+	}
+	var query map[string]any = this.OmitDict(paramsPostOnly, []string{"stopPrice", "triggerPrice", "stopLossPrice", "takeProfitPrice", "reduceOnly", "timeInForce", "postOnly", "clientOrderId", "text", "trigger", "textIsRequired"})
+	if (trigger != nil && *trigger) && (!(isTpsl)) {
+		panic(ArgumentsRequired(this.Id + " createOrder() requires triggerPrice, stopLossPrice or takeProfitPrice for trigger orders"))
+	}
 	var isLimitOrder bool = (typeVar != nil && *typeVar == "limit")
 	var isMarketOrder bool = (typeVar != nil && *typeVar == "market")
 	if (isLimitOrder) && (price == nil) {
@@ -6507,8 +7278,8 @@ func (this *Gate) CreateOrderRequest(symbol *string, typeVar *string, side *stri
 	var priceResolved *float64 = price
 	var zeroPrice bool = (isMarketOrder) && (contract)
 	if zeroPrice {
-		f2 := float64(0)
-		priceResolved = &f2
+		f3 := float64(0)
+		priceResolved = &f3
 	}
 	var contractAmount int64 = 0
 	var signedAmount *string = nil
@@ -6519,31 +7290,30 @@ func (this *Gate) CreateOrderRequest(symbol *string, typeVar *string, side *stri
 			signedAmount = this.GetGateFuturesSignedAmount(symbol, side, amount)
 			useGateFuturesDecimalSize = this.IsGateFuturesContractWithDecimalSize(market)
 			if !(useGateFuturesDecimalSize) {
-				var iv3 int64 = math.MinInt64
+				var iv4 int64 = math.MinInt64
 				if text := signedAmount; text != nil {
 					if n, err := strconv.ParseInt(*text, 10, 64); err == nil {
-						iv3 = n
+						iv4 = n
 					}
 				}
-				contractAmount = iv3
+				contractAmount = iv4
 			}
 		}
 	}
-	var tern5 *float64
+	var tern6 *float64
 	if contract {
-		f4 := float64(contractAmount)
-		tern5 = &f4
+		f5 := float64(contractAmount)
+		tern6 = &f5
 	} else {
-		tern5 = amount
+		tern6 = amount
 	}
-	var amountResolved *float64 = tern5
+	var amountResolved *float64 = tern6
 	var sizeRequest any = amountResolved
 	if useGateFuturesDecimalSize {
 		sizeRequest = signedAmount
 	}
 	var request map[string]any = map[string]any{}
-	var nonTriggerOrder bool = (!(isTpsl)) && (trigger == nil)
-	if nonTriggerOrder {
+	if !(isTpsl) {
 		if contract {
 			// contract order
 			request = map[string]any{
@@ -6556,14 +7326,14 @@ func (this *Gate) CreateOrderRequest(symbol *string, typeVar *string, side *stri
 			if isMarketOrder {
 				request["price"] = "0" // set to 0 for market orders
 			} else {
-				var tern7 *string
+				var tern8 *string
 				if zeroPrice {
-					var ptr6 string = "0"
-					tern7 = &ptr6
+					var ptr7 string = "0"
+					tern8 = &ptr7
 				} else {
-					tern7 = this.PriceToPrecision(symbol, priceResolved)
+					tern8 = this.PriceToPrecision(symbol, priceResolved)
 				}
-				request["price"] = tern7
+				request["price"] = tern8
 			}
 			if reduceOnly != nil {
 				request["reduce_only"] = *reduceOnly
@@ -6577,8 +7347,8 @@ func (this *Gate) CreateOrderRequest(symbol *string, typeVar *string, side *stri
 			}
 		} else {
 			var marginMode *string = nil
-			var ptr8 bool = false
-			marginMode, query = this.GetMarginMode(&ptr8, query)
+			var ptr9 bool = false
+			marginMode, query = this.GetMarginMode(&ptr9, query)
 			// spot order
 			request = map[string]any{
 				// 'text': clientOrderId, // 't-abcdef1234567890',
@@ -6626,27 +7396,13 @@ func (this *Gate) CreateOrderRequest(symbol *string, typeVar *string, side *stri
 				}
 			}
 		}
-		var textIsRequired *bool = this.SafeBool(query, "textIsRequired", false)
-		if clientOrderIdRaw != nil {
-			// user-defined, must follow the rules if not empty
-			//     prefixed with t-
-			//     no longer than 28 bytes without t- prefix
-			//     can only include 0-9, A-Z, a-z, underscores (_), hyphens (-) or dots (.)
-			if int64(len(*clientOrderIdRaw)) > 28 {
-				panic(BadRequest(this.Id + " createOrder () clientOrderId or text param must be up to 28 characters"))
-			}
-			query = this.OmitDict(query, "textIsRequired")
-			if !(strings.HasPrefix(*clientOrderIdRaw, "t")) {
-				var ptr9 string = "t-" + *clientOrderIdRaw
-				clientOrderId = &ptr9
-			}
+		if clientOrderId != nil {
 			if clientOrderId != nil {
 				request["text"] = *clientOrderId
 			} else {
 				request["text"] = nil
 			}
-		} else if textIsRequired != nil && *textIsRequired {
-			// batchOrders requires text in the request
+		} else if *this.SafeBool(paramsPostOnly, "textIsRequired", false) {
 			request["text"] = "t-" + this.Uuid16()
 		}
 	} else {
@@ -6704,43 +7460,41 @@ func (this *Gate) CreateOrderRequest(symbol *string, typeVar *string, side *stri
 				"initial": initial,
 				"settle":  market["settleId"],
 			}
-			if trigger == nil {
-				var rule *int64 = nil
-				var triggerOrderPrice *string = nil
-				if isStopLossOrder {
-					// we let trigger orders be aliases for stopLoss orders because
-					// gateio doesn't accept conventional trigger orders for spot markets
-					var tern12 int64
-					if side != nil && *side == "buy" {
-						tern12 = 1
-					} else {
-						tern12 = 2
-					}
-					var ptr13 int64 = tern12
-					rule = &ptr13
-					triggerOrderPrice = this.PriceToPrecision(symbol, stopLossPrice)
-				} else if isTakeProfitOrder {
-					var tern14 int64
-					if side != nil && *side == "buy" {
-						tern14 = 2
-					} else {
-						tern14 = 1
-					}
-					var ptr15 int64 = tern14
-					rule = &ptr15
-					triggerOrderPrice = this.PriceToPrecision(symbol, takeProfitPrice)
+			var rule *int64 = nil
+			var triggerOrderPrice *string = nil
+			if isStopLossOrder {
+				// we let trigger orders be aliases for stopLoss orders because
+				// gateio doesn't accept conventional trigger orders for spot markets
+				var tern12 int64
+				if side != nil && *side == "buy" {
+					tern12 = 1
+				} else {
+					tern12 = 2
 				}
-				var priceType int64 = *this.SafeInteger(query, "price_type", 0)
-				if (priceType < 0) || (priceType > 2) {
-					panic(BadRequest(this.Id + " createOrder () price_type should be 0 latest deal price, 1 mark price, 2 index price"))
+				var ptr13 int64 = tern12
+				rule = &ptr13
+				triggerOrderPrice = this.PriceToPrecision(symbol, stopLossPrice)
+			} else if isTakeProfitOrder {
+				var tern14 int64
+				if side != nil && *side == "buy" {
+					tern14 = 2
+				} else {
+					tern14 = 1
 				}
-				query = this.OmitDict(query, []string{"price_type"})
-				request["trigger"] = map[string]any{
-					// 'strategy_type': 0, // 0 = by price, 1 = by price gap, only 0 is supported currently
-					"price_type": priceType,
-					"price":      this.PriceToPrecision(symbol, triggerOrderPrice),
-					"rule":       rule,
-				}
+				var ptr15 int64 = tern14
+				rule = &ptr15
+				triggerOrderPrice = this.PriceToPrecision(symbol, takeProfitPrice)
+			}
+			var priceType int64 = *this.SafeInteger(query, "price_type", 0)
+			if (priceType < 0) || (priceType > 2) {
+				panic(BadRequest(this.Id + " createOrder () price_type should be 0 latest deal price, 1 mark price, 2 index price"))
+			}
+			query = this.OmitDict(query, []string{"price_type"})
+			request["trigger"] = map[string]any{
+				// 'strategy_type': 0, // 0 = by price, 1 = by price gap, only 0 is supported currently
+				"price_type": priceType,
+				"price":      this.PriceToPrecision(symbol, triggerOrderPrice),
+				"rule":       rule,
 			}
 		} else {
 			// spot conditional order
@@ -6764,48 +7518,46 @@ func (this *Gate) CreateOrderRequest(symbol *string, typeVar *string, side *stri
 				},
 				"market": market["id"],
 			}
-			if trigger == nil {
-				var defaultExpiration *int64 = this.SafeInteger(options, "expiration")
-				var expiration *int64 = this.SafeInteger(query, "expiration", defaultExpiration)
-				var rule *string = nil
-				var triggerOrderPrice *string = nil
-				if isStopLossOrder {
-					// we let trigger orders be aliases for stopLoss orders because
-					// gateio doesn't accept conventional trigger orders for spot markets
-					var tern19 string
-					if side != nil && *side == "buy" {
-						tern19 = ">="
-					} else {
-						tern19 = "<="
-					}
-					var ptr20 string = tern19
-					rule = &ptr20
-					triggerOrderPrice = this.PriceToPrecision(symbol, stopLossPrice)
-				} else if isTakeProfitOrder {
-					var tern21 string
-					if side != nil && *side == "buy" {
-						tern21 = "<="
-					} else {
-						tern21 = ">="
-					}
-					var ptr22 string = tern21
-					rule = &ptr22
-					triggerOrderPrice = this.PriceToPrecision(symbol, takeProfitPrice)
+			var defaultExpiration *int64 = this.SafeInteger(options, "expiration")
+			var expiration *int64 = this.SafeInteger(query, "expiration", defaultExpiration)
+			var rule *string = nil
+			var triggerOrderPrice *string = nil
+			if isStopLossOrder {
+				// we let trigger orders be aliases for stopLoss orders because
+				// gateio doesn't accept conventional trigger orders for spot markets
+				var tern19 string
+				if side != nil && *side == "buy" {
+					tern19 = ">="
+				} else {
+					tern19 = "<="
 				}
-				var triggerRequest map[string]any = map[string]any{
-					"price":      this.PriceToPrecision(symbol, triggerOrderPrice),
-					"rule":       rule,
-					"expiration": expiration,
+				var ptr20 string = tern19
+				rule = &ptr20
+				triggerOrderPrice = this.PriceToPrecision(symbol, stopLossPrice)
+			} else if isTakeProfitOrder {
+				var tern21 string
+				if side != nil && *side == "buy" {
+					tern21 = "<="
+				} else {
+					tern21 = ">="
 				}
-				if clientOrderId != nil {
-					if clientOrderId != nil {
-						triggerRequest["text"] = *clientOrderId
-					} else {
-						triggerRequest["text"] = nil
-					}
-				}
-				request["trigger"] = triggerRequest
+				var ptr22 string = tern21
+				rule = &ptr22
+				triggerOrderPrice = this.PriceToPrecision(symbol, takeProfitPrice)
 			}
+			var triggerRequest map[string]any = map[string]any{
+				"price":      this.PriceToPrecision(symbol, triggerOrderPrice),
+				"rule":       rule,
+				"expiration": expiration,
+			}
+			if clientOrderId != nil {
+				if clientOrderId != nil {
+					triggerRequest["text"] = *clientOrderId
+				} else {
+					triggerRequest["text"] = nil
+				}
+			}
+			request["trigger"] = triggerRequest
 		}
 	}
 	return this.Extend(request, query)
@@ -6842,6 +7594,9 @@ func (this *Gate) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order], s
 		panic(r1.Err)
 	}
 	var market map[string]any = this.Market(&symbol)
+	if this.IsGateStock(market) {
+		panic(NotSupported(this.Id + " stock market buys require a share quantity"))
+	}
 	if !(*this.SafeBool(market, "spot", false)) {
 		panic(NotSupported(this.Id + " createMarketBuyOrderWithCost() supports spot orders only"))
 	}
@@ -6860,6 +7615,9 @@ func (this *Gate) EditOrderRequest(id string, symbol *string, typeVar string, si
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 1, nil)
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	var market map[string]any = this.Market(symbol)
+	if (!(*this.SafeBool(market, "spot", false))) && (!(*this.SafeBool(market, "swap", false))) {
+		panic(NotSupported(this.Id + " editOrder() only supports spot and swap markets"))
+	}
 	marketType, paramsMarketType := this.HandleMarketTypeAndParams("editOrder", market, params)
 	var accountParsed *string = nil
 	if marketType != nil {
@@ -6915,9 +7673,10 @@ func (this *Gate) EditOrderRequest(id string, symbol *string, typeVar string, si
 /**
  * @method
  * @name gate#editOrder
- * @description edit a trade order, gate currently only supports the modification of the price or amount fields
+ * @description edit a spot or perpetual order
  * @see https://www.gate.com/docs/developers/apiv4/en/#amend-single-order
  * @see https://www.gate.com/docs/developers/apiv4/en/#amend-single-order-2
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} id order id
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {string} type 'market' or 'limit'
@@ -6925,6 +7684,8 @@ func (this *Gate) EditOrderRequest(id string, symbol *string, typeVar string, si
  * @param {float} amount how much of the currency you want to trade in units of the base currency
  * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {bool} [params.trigger] amend a pending perpetual take-profit or stop-loss order
+ * @param {float} [params.triggerPrice] new trigger price for a perpetual trigger order
  * @param {bool} [params.unifiedAccount] set to true for editing an order in a unified account
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
@@ -6950,7 +7711,57 @@ func (this *Gate) editOrderBody(ch chan AsyncResult[Order], id string, symbol st
 		panic(r1.Err)
 	}
 	var market map[string]any = this.Market(&symbol)
-	var extendedRequest map[string]any = this.EditOrderRequest(id, &symbol, typeVar, side, amount, price, params)
+	if this.IsGateStock(market) {
+		if ((typeVar != "limit") || (amount == nil)) || (price == nil) {
+			panic(ArgumentsRequired(this.Id + " editOrder() requires a limit order, amount and price for stocks"))
+		}
+		var request map[string]any = this.StockOrderRequest(symbol, typeVar, side, *amount, price, params)
+		var update map[string]any = map[string]any{
+			"order_id": id,
+			"volume":   request["volume"],
+			"price":    request["price"],
+		}
+		r2 := <-this.PrivateStockPutOrdersOrderId(update)
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		var response map[string]any = r2.Value
+		data, _ := response["data"].(map[string]any)
+		if data == nil {
+			data = map[string]any{}
+		}
+		ch <- AsyncResult[Order]{Value: OrderFromMap(this.ParseStockOrder(this.Extend(request, data), market))}
+		return
+	}
+	var triggerPrice *float64 = this.SafeNumber2(params, "triggerPrice", "trigger_price")
+	var trigger *bool = this.SafeBool2(params, "trigger", "stop", false)
+	var query map[string]any = this.OmitDict(params, []string{"trigger", "stop", "triggerPrice", "trigger_price"})
+	var extendedRequest map[string]any = this.EditOrderRequest(id, &symbol, typeVar, side, amount, price, query)
+	if (trigger != nil && *trigger) || (triggerPrice != nil) {
+		if !(*this.SafeBool(market, "swap", false)) {
+			panic(NotSupported(this.Id + " editOrder() only supports trigger orders on swap markets"))
+		}
+		var triggerRequest map[string]any = this.OmitDict(extendedRequest, []string{"currency_pair", "account"})
+		if triggerPrice != nil {
+			triggerRequest["trigger_price"] = this.PriceToPrecision(&symbol, triggerPrice)
+		}
+		if (this.IsGateFuturesContractWithDecimalSize(market)) && (amount != nil) {
+			triggerRequest["amount"] = this.SafeString(triggerRequest, "size")
+			triggerRequest = this.OmitDict(triggerRequest, "size")
+		}
+		r3 := <-this.PrivateFuturesPutSettlePriceOrdersAmendOrderId(triggerRequest)
+		if r3.Err != nil {
+			panic(r3.Err)
+		}
+		var response any = r3.Value
+		// Gate also returns the trigger order id directly on testnet.
+		v1, _ := this.SafeDict([]any{response}, 0, map[string]any{
+			"id": response,
+		}).(map[string]any)
+		var triggerOrder map[string]any = v1
+		ch <- AsyncResult[Order]{Value: this.ParseOrder(triggerOrder, market)}
+		return
+	}
 	//
 	//     {
 	//         "id": "243233276443",
@@ -6983,41 +7794,173 @@ func (this *Gate) editOrderBody(ch chan AsyncResult[Order], id string, symbol st
 	//     }
 	//
 	if *this.SafeBool(market, "spot", false) {
-		r2 := <-this.PrivateSpotPatchOrdersOrderId(extendedRequest)
-		if r2.Err != nil {
-			panic(r2.Err)
+		r4 := <-this.PrivateSpotPatchOrdersOrderId(extendedRequest)
+		if r4.Err != nil {
+			panic(r4.Err)
 		}
-		var spotOrder map[string]any = r2.Value
+		var spotOrder map[string]any = r4.Value
 		ch <- AsyncResult[Order]{Value: this.ParseOrder(spotOrder, market)}
 		return
 	}
-	r3 := <-this.PrivateFuturesPutSettleOrdersOrderId(extendedRequest)
-	if r3.Err != nil {
-		panic(r3.Err)
+	r5 := <-this.PrivateFuturesPutSettleOrdersOrderId(extendedRequest)
+	if r5.Err != nil {
+		panic(r5.Err)
 	}
-	var swapOrder map[string]any = r3.Value
+	var swapOrder map[string]any = r5.Value
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(swapOrder, market)}
+}
+
+/**
+ * @method
+ * @name gate#editOrders
+ * @description amend up to five spot orders or ten perpetual orders with the same settlement currency
+ * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+ * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+ * @param {object[]} orders orders with id, symbol, type, side, amount or price and optional params
+ * @param {object} [params] extra parameters applied to each order
+ * @returns {object[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+ */
+func (this *Gate) EditOrdersAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
+	go this.editOrdersBody(ch, orders, optionalArgs...)
+	return ch
+}
+func (this *Gate) editOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	var ordersLength int64 = int64(len(orders))
+	if ordersLength == 0 {
+		panic(ArgumentsRequired(this.Id + " editOrders() requires at least one order"))
+	}
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	r1 := <-this.LoadUnifiedStatusAsync()
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var firstMarket map[string]any = this.Market(this.SafeString(orders[0], "symbol"))
+	var spot *bool = this.SafeBool(firstMarket, "spot")
+	var settle *string = this.SafeString(firstMarket, "settleId")
+	var tern1 int64
+	if spot != nil && *spot {
+		tern1 = 5
+	} else {
+		tern1 = 10
+	}
+	var maxOrders int64 = tern1
+	if ordersLength > maxOrders {
+		panic(BadRequest(this.Id + " editOrders() accepts at most " + strconv.FormatInt(maxOrders, 10) + " orders"))
+	}
+	var requests []any = []any{}
+	if !(spot != nil && *spot) {
+		requests = append(requests, map[string]any{
+			"settle": settle,
+		})
+	}
+	for i := int64(0); i < int64(len(orders)); i++ {
+		order := orders[i]
+		var symbol *string = this.SafeString(order, "symbol")
+		var market map[string]any = this.Market(symbol)
+		if this.IsGateStock(market) {
+			panic(NotSupported(this.Id + " editOrders() is not supported for stock markets"))
+		}
+		cmpl2 := this.SafeBool(market, "spot")
+		cond4 := ((cmpl2 == nil) != (spot == nil) || (cmpl2 != nil && spot != nil && *cmpl2 != *spot))
+		if !cond4 {
+			cmpl3 := this.SafeString(market, "settleId")
+			cond4 = ((cmpl3 == nil) != (settle == nil) || (cmpl3 != nil && settle != nil && *cmpl3 != *settle))
+		}
+		if cond4 {
+			panic(BadRequest(this.Id + " editOrders() requires the same market type and settlement currency"))
+		}
+		var id *string = this.SafeString(order, "id")
+		if id == nil {
+			panic(ArgumentsRequired(this.Id + " editOrders() requires an id for each order"))
+		}
+		dict5, _ := order["params"].(map[string]any)
+		if dict5 == nil {
+			dict5 = map[string]any{}
+		}
+		var orderParams map[string]any = this.Extend(params, dict5)
+		var trigger *bool = this.SafeBool2(orderParams, "trigger", "stop", false)
+		if (trigger != nil && *trigger) || (this.SafeString2(orderParams, "triggerPrice", "trigger_price") != nil) {
+			panic(NotSupported(this.Id + " editOrders() does not support trigger orders"))
+		}
+		var amount *float64 = this.SafeNumber(order, "amount")
+		var price *float64 = this.SafeNumber(order, "price")
+		if ((spot != nil && *spot) && (amount != nil)) && (price != nil) {
+			panic(BadRequest(this.Id + " editOrders() can only change one of amount or price per spot order"))
+		}
+		var orderType *string = this.SafeString(order, "type")
+		var side *string = this.SafeString(order, "side")
+		var request map[string]any = this.EditOrderRequest(*id, symbol, *orderType, *side, amount, price, this.OmitDict(orderParams, []string{"trigger", "stop"}))
+		if spot != nil && *spot {
+			requests = append(requests, request)
+		} else {
+			var item map[string]any = this.OmitDict(request, []string{"settle", "currency_pair", "account"})
+			if amount != nil {
+				item["size"] = this.SafeString(request, "size")
+			}
+			requests = append(requests, item)
+		}
+	}
+	var tern6 []any
+	if spot != nil && *spot {
+		r2 := <-this.PrivateSpotPostAmendBatchOrders(requests)
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		tern6 = r2.Value
+	} else {
+		r3 := <-this.PrivateFuturesPostSettleBatchAmendOrders(requests)
+		if r3.Err != nil {
+			panic(r3.Err)
+		}
+		tern6 = r3.Value
+	}
+	var response []any = tern6
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseGateBatchOrders(response, false))}
 }
 
 func (this *Gate) ParseOrderStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
-		"open":       "open",
-		"_new":       "open",
-		"filled":     "closed",
-		"cancelled":  "canceled",
-		"liquidated": "closed",
-		"ioc":        "canceled",
-		"failed":     "canceled",
-		"expired":    "canceled",
-		"finished":   "closed",
-		"finish":     "closed",
-		"succeeded":  "closed",
+		"open":                    "open",
+		"_new":                    "open",
+		"filled":                  "closed",
+		"cancelled":               "canceled",
+		"liquidated":              "canceled",
+		"liquidate_cancelled":     "canceled",
+		"depth_not_enough":        "canceled",
+		"trader_not_enough":       "canceled",
+		"price_protect_cancelled": "canceled",
+		"small":                   "rejected",
+		"poc":                     "rejected",
+		"fok":                     "canceled",
+		"stp":                     "canceled",
+		"auto_deleveraged":        "closed",
+		"reduce_only":             "canceled",
+		"position_closed":         "canceled",
+		"reduce_out":              "canceled",
+		"ioc":                     "canceled",
+		"failed":                  "canceled",
+		"expired":                 "canceled",
+		"finished":                "closed",
+		"finish":                  "closed",
+		"succeeded":               "closed",
 	}
 	return this.SafeString(statuses, status, status)
 }
 
 func (this *Gate) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
+	if this.IsGateStock(market) {
+		return OrderFromMap(this.ParseStockOrder(order, market))
+	}
 	//
 	// SPOT
 	// createOrder/cancelOrder/fetchOrder/editOrder
@@ -7275,7 +8218,14 @@ func (this *Gate) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 		var ptr6 string = tern5
 		side = &ptr6
 	}
-	var rawStatus *string = this.SafeStringN(order, []any{"finish_as", "status", "open"})
+	var finishAs *string = this.SafeString(order, "finish_as")
+	var tern7 *string
+	if ((finishAs == nil) || (finishAs != nil && *finishAs == "unknown")) || (finishAs != nil && *finishAs == "") {
+		tern7 = this.SafeString(order, "status")
+	} else {
+		tern7 = finishAs
+	}
+	var rawStatus *string = tern7
 	var timestampStr *string = this.SafeString(order, "create_time_ms")
 	if timestampStr == nil {
 		timestampStr = this.SafeString2(order, "create_time", "ctime")
@@ -7349,24 +8299,24 @@ func (this *Gate) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	var timestamp *int64 = nil
 	var lastTradeTimestamp *int64 = nil
 	if timestampStr != nil {
-		var ptr7 int64 = this.ParseToInt(timestampStr)
-		timestamp = &ptr7
+		var ptr8 int64 = this.ParseToInt(timestampStr)
+		timestamp = &ptr8
 	}
 	if lastTradeTimestampStr != nil {
-		var ptr8 int64 = this.ParseToInt(lastTradeTimestampStr)
-		lastTradeTimestamp = &ptr8
+		var ptr9 int64 = this.ParseToInt(lastTradeTimestampStr)
+		lastTradeTimestamp = &ptr9
 	}
 	initial, _ := order["initial"].(map[string]any)
 	var reduceOnlyInitial *bool = this.SafeBool(initial, "is_reduce_only")
 	var reduceOnly *bool = this.SafeBool(order, "is_reduce_only", reduceOnlyInitial)
 	var clientOrderId *string = this.SafeString(order, "text")
 	if clientOrderId == nil {
-		_, ok9 := order["initial"]
-		if ok9 {
+		_, ok10 := order["initial"]
+		if ok10 {
 			clientOrderId = this.SafeString(initial, "text")
 		} else {
-			_, ok11 := order["trigger"]
-			if ok11 {
+			_, ok12 := order["trigger"]
+			if ok12 {
 				triggerOrder, _ := order["trigger"].(map[string]any)
 				clientOrderId = this.SafeString(triggerOrder, "text")
 			}
@@ -7376,24 +8326,24 @@ func (this *Gate) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	var datetime *string = this.Iso8601(timestamp)
 	var absoluteAmount *string = Precise.StringAbs(amount)
 	var absoluteCost *string = Precise.StringAbs(cost)
-	var tern13 map[string]any
+	var tern14 map[string]any
 	if multipleFeeCurrencies {
-		tern13 = nil
+		tern14 = nil
 	} else {
-		var dict12 map[string]any
+		var dict13 map[string]any
 		if 0 < len(fees) {
-			dict12, _ = fees[0].(map[string]any)
+			dict13, _ = fees[0].(map[string]any)
 		}
-		tern13 = dict12
+		tern14 = dict13
 	}
-	var feeValue map[string]any = tern13
-	var tern14 []any
+	var feeValue map[string]any = tern14
+	var tern15 []any
 	if multipleFeeCurrencies {
-		tern14 = fees
+		tern15 = fees
 	} else {
-		tern14 = []any{}
+		tern15 = []any{}
 	}
-	var feesValue []any = tern14
+	var feesValue []any = tern15
 	return this.SafeOrder(map[string]any{
 		"id":                 orderId,
 		"clientOrderId":      clientOrderId,
@@ -7421,6 +8371,50 @@ func (this *Gate) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	}, market)
 }
 
+/**
+ * @ignore
+ * @description normalize the Gate text field for order creation and lookup
+ */
+func (this *Gate) GateClientOrderId(clientOrderId string) string {
+	var tern1 string
+	if strings.HasPrefix(clientOrderId, "t-") {
+		tern1 = clientOrderId
+	} else {
+		tern1 = ("t-" + clientOrderId)
+	}
+	var text string = tern1
+	var textLength int64 = int64(len(text))
+	if textLength > 30 {
+		panic(BadRequest(this.Id + " clientOrderId must be at most 28 bytes excluding the t- prefix"))
+	}
+	var allowed string = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-."
+	for i := int64(2); i < textLength; i++ {
+		sliceLen3 := int64(len(text))
+		var sliceStart2 int64 = i
+		if sliceStart2 < 0 {
+			sliceStart2 = sliceLen3 + sliceStart2
+		}
+		if sliceStart2 < 0 {
+			sliceStart2 = 0
+		} else if sliceStart2 > sliceLen3 {
+			sliceStart2 = sliceLen3
+		}
+		var sliceEnd4 int64 = i + 1
+		if sliceEnd4 < 0 {
+			sliceEnd4 = sliceLen3 + sliceEnd4
+		}
+		if sliceEnd4 < sliceStart2 {
+			sliceEnd4 = sliceStart2
+		} else if sliceEnd4 > sliceLen3 {
+			sliceEnd4 = sliceLen3
+		}
+		if int64(strings.Index(allowed, text[sliceStart2:sliceEnd4])) < 0 {
+			panic(BadRequest(this.Id + " clientOrderId can only contain ASCII letters, digits, underscores, hyphens and dots"))
+		}
+	}
+	return text
+}
+
 func (this *Gate) FetchOrderRequest(id string, optionalArgs ...any) (map[string]any, map[string]any) {
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -7433,11 +8427,7 @@ func (this *Gate) FetchOrderRequest(id string, optionalArgs ...any) (map[string]
 	var clientOrderIdRaw *string = this.SafeString2(paramsOmitted, "text", "clientOrderId")
 	var orderId string = id
 	if clientOrderIdRaw != nil {
-		if !(strings.HasPrefix(*clientOrderIdRaw, "t")) {
-			orderId = "t-" + *clientOrderIdRaw
-		} else {
-			orderId = *clientOrderIdRaw
-		}
+		orderId = this.GateClientOrderId(*clientOrderIdRaw)
 	}
 	var tern1 map[string]any
 	if clientOrderIdRaw != nil {
@@ -7473,6 +8463,7 @@ func (this *Gate) FetchOrderRequest(id string, optionalArgs ...any) (map[string]
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-3
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-auto-order-details-3
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-4
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} id Order id
  * @param {string} symbol Unified market symbol, *required for spot and margin*
  * @param {object} [params] Parameters specified by the exchange api
@@ -7481,6 +8472,7 @@ func (this *Gate) FetchOrderRequest(id string, optionalArgs ...any) (map[string]
  * @param {string} [params.type] 'spot', 'swap', or 'future', if not provided this.options['defaultMarginMode'] is used
  * @param {string} [params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - market settle currency is used if symbol !== undefined, default="usdt" for swap and "btc" for future
  * @param {bool} [params.unifiedAccount] set to true for fetching a unified account order
+ * @param {boolean} [params.stock] select the stock account when no symbol is supplied
  * @returns An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Gate) FetchOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -7507,68 +8499,97 @@ func (this *Gate) fetchOrderBody(ch chan AsyncResult[Order], id string, optional
 	if symbol != nil {
 		market = this.Market(symbol)
 	}
-	slot1, _ := this.HandleMarketTypeAndParams("fetchOrder", market, params)
-	var typeVar *string = slot1
+	if (this.IsGateStock(market)) || ((symbol == nil) && (*this.SafeBool(params, "stock", false))) {
+		r2 := <-this.FetchStockOrdersAsync(market, false, nil, nil, this.Extend(params, map[string]any{
+			"order_ids": id,
+		}))
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		var history []Order = r2.Value
+		var found map[string]any = this.IndexBy(OrdersToList(history), "id")
+		_, ok1 := found[id]
+		if ok1 {
+			v2, _ := found[id].(map[string]any)
+			ch <- AsyncResult[Order]{Value: OrderFromMap(v2)}
+			return
+		}
+		r3 := <-this.FetchStockOrdersAsync(market, true, nil, nil, params)
+		if r3.Err != nil {
+			panic(r3.Err)
+		}
+		var pending []Order = r3.Value
+		var openOrders map[string]any = this.IndexBy(OrdersToList(pending), "id")
+		_, ok3 := openOrders[id]
+		if ok3 {
+			v4, _ := openOrders[id].(map[string]any)
+			ch <- AsyncResult[Order]{Value: OrderFromMap(v4)}
+			return
+		}
+		panic(OrderNotFound(this.Id + " fetchOrder() stock order not found " + id))
+	}
+	slot5, _ := this.HandleMarketTypeAndParams("fetchOrder", market, params)
+	var typeVar *string = slot5
 	var trigger *bool = this.SafeBoolN(params, []any{"trigger", "is_stop_order", "stop"}, false)
 	request, requestParams := this.FetchOrderRequest(id, symbol, params)
 	var orderRequest map[string]any = this.Extend(request, requestParams)
 	if (typeVar != nil && *typeVar == "spot") || (typeVar != nil && *typeVar == "margin") {
 		if trigger != nil && *trigger {
-			r2 := <-this.PrivateSpotGetPriceOrdersOrderId(orderRequest)
-			if r2.Err != nil {
-				panic(r2.Err)
+			r4 := <-this.PrivateSpotGetPriceOrdersOrderId(orderRequest)
+			if r4.Err != nil {
+				panic(r4.Err)
 			}
-			var spotTrigger map[string]any = r2.Value
+			var spotTrigger map[string]any = r4.Value
 			ch <- AsyncResult[Order]{Value: this.ParseOrder(spotTrigger, market)}
 			return
 		}
-		r3 := <-this.PrivateSpotGetOrdersOrderId(orderRequest)
-		if r3.Err != nil {
-			panic(r3.Err)
+		r5 := <-this.PrivateSpotGetOrdersOrderId(orderRequest)
+		if r5.Err != nil {
+			panic(r5.Err)
 		}
-		var spotOrder map[string]any = r3.Value
+		var spotOrder map[string]any = r5.Value
 		ch <- AsyncResult[Order]{Value: this.ParseOrder(spotOrder, market)}
 		return
 	} else if typeVar != nil && *typeVar == "swap" {
 		if trigger != nil && *trigger {
-			r4 := <-this.PrivateFuturesGetSettlePriceOrdersOrderId(orderRequest)
-			if r4.Err != nil {
-				panic(r4.Err)
+			r6 := <-this.PrivateFuturesGetSettlePriceOrdersOrderId(orderRequest)
+			if r6.Err != nil {
+				panic(r6.Err)
 			}
-			var swapTrigger map[string]any = r4.Value
+			var swapTrigger map[string]any = r6.Value
 			ch <- AsyncResult[Order]{Value: this.ParseOrder(swapTrigger, market)}
 			return
 		}
-		r5 := <-this.PrivateFuturesGetSettleOrdersOrderId(orderRequest)
-		if r5.Err != nil {
-			panic(r5.Err)
+		r7 := <-this.PrivateFuturesGetSettleOrdersOrderId(orderRequest)
+		if r7.Err != nil {
+			panic(r7.Err)
 		}
-		var swapOrder map[string]any = r5.Value
+		var swapOrder map[string]any = r7.Value
 		ch <- AsyncResult[Order]{Value: this.ParseOrder(swapOrder, market)}
 		return
 	} else if typeVar != nil && *typeVar == "future" {
 		if trigger != nil && *trigger {
-			r6 := <-this.PrivateDeliveryGetSettlePriceOrdersOrderId(orderRequest)
-			if r6.Err != nil {
-				panic(r6.Err)
+			r8 := <-this.PrivateDeliveryGetSettlePriceOrdersOrderId(orderRequest)
+			if r8.Err != nil {
+				panic(r8.Err)
 			}
-			var futureTrigger map[string]any = r6.Value
+			var futureTrigger map[string]any = r8.Value
 			ch <- AsyncResult[Order]{Value: this.ParseOrder(futureTrigger, market)}
 			return
 		}
-		r7 := <-this.PrivateDeliveryGetSettleOrdersOrderId(orderRequest)
-		if r7.Err != nil {
-			panic(r7.Err)
+		r9 := <-this.PrivateDeliveryGetSettleOrdersOrderId(orderRequest)
+		if r9.Err != nil {
+			panic(r9.Err)
 		}
-		var futureOrder map[string]any = r7.Value
+		var futureOrder map[string]any = r9.Value
 		ch <- AsyncResult[Order]{Value: this.ParseOrder(futureOrder, market)}
 		return
 	} else if typeVar != nil && *typeVar == "option" {
-		r8 := <-this.PrivateOptionsGetOrdersOrderId(orderRequest)
-		if r8.Err != nil {
-			panic(r8.Err)
+		r10 := <-this.PrivateOptionsGetOrdersOrderId(orderRequest)
+		if r10.Err != nil {
+			panic(r10.Err)
 		}
-		var optionOrder map[string]any = r8.Value
+		var optionOrder map[string]any = r10.Value
 		ch <- AsyncResult[Order]{Value: this.ParseOrder(optionOrder, market)}
 		return
 	}
@@ -7580,6 +8601,7 @@ func (this *Gate) fetchOrderBody(ch chan AsyncResult[Order], id string, optional
  * @name gate#fetchOpenOrders
  * @description fetch all unfilled currently open orders
  * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-open-orders
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch open orders for
  * @param {int} [limit] the maximum number of  open orders structures to retrieve
@@ -7588,6 +8610,7 @@ func (this *Gate) fetchOrderBody(ch chan AsyncResult[Order], id string, optional
  * @param {string} [params.type] spot, margin, swap or future, if not provided this.options['defaultType'] is used
  * @param {string} [params.marginMode] 'cross' or 'isolated' - marginMode for type='margin', if not provided this.options['defaultMarginMode'] is used
  * @param {bool} [params.unifiedAccount] set to true for fetching unified account orders
+ * @param {boolean} [params.stock] query the stock account when no symbol is supplied
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Gate) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
@@ -7611,7 +8634,7 @@ func (this *Gate) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
 /**
  * @method
  * @name gate#fetchClosedOrders
- * @description fetches information on multiple closed orders made by the user
+ * @description fetch Gate's finished history, including canceled and partially filled orders
  * @see https://www.gate.com/en-eu/docs/developers/apiv4/#list-orders
  * @see https://www.gate.com/en-eu/docs/developers/apiv4/#retrieve-running-auto-order-list
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-order-list
@@ -7620,6 +8643,7 @@ func (this *Gate) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-auto-order-list-2
  * @see https://www.gate.com/docs/developers/apiv4/en/#list-options-orders
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-order-list-by-time-range
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -7630,6 +8654,7 @@ func (this *Gate) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
  * @param {boolean} [params.historical] *swap only* true for using historical endpoint
  * @param {bool} [params.unifiedAccount] set to true for fetching unified account orders
  * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+ * @param {boolean} [params.stock] query the stock account when no symbol is supplied
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Gate) FetchClosedOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
@@ -7643,6 +8668,101 @@ func (this *Gate) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *st
 	if params == nil {
 		params = map[string]any{}
 	}
+	r := <-this.FetchFinishedOrdersAsync("fetchClosedOrders", symbol, since, limit, params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- AsyncResult[[]Order]{Value: r.Value}
+}
+
+/**
+ * @method
+ * @name gate#fetchCanceledAndClosedOrders
+ * @description fetch filled and canceled orders together
+ * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+ * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
+ * @param {string} [symbol] unified market symbol
+ * @param {int} [since] earliest order timestamp in milliseconds
+ * @param {int} [limit] maximum number of finished orders to search
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {bool} [params.trigger] fetch trigger orders
+ * @param {int} [params.until] latest order timestamp in milliseconds
+ * @param {bool} [params.historical] use perpetual order history by time range
+ * @param {bool} [params.paginate] paginate results
+ * @param {boolean} [params.stock] query the stock account when no symbol is supplied
+ * @returns {object[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+ */
+func (this *Gate) FetchCanceledAndClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
+	go this.fetchCanceledAndClosedOrdersBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Gate) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
+	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
+	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
+	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
+	r := <-this.FetchFinishedOrdersAsync("fetchCanceledAndClosedOrders", symbol, since, limit, params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- AsyncResult[[]Order]{Value: r.Value}
+}
+
+/**
+ * @method
+ * @name gate#fetchCanceledOrders
+ * @description fetch canceled orders from Gate's finished order history
+ * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+ * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
+ * @param {string} [symbol] unified market symbol
+ * @param {int} [since] earliest order timestamp in milliseconds
+ * @param {int} [limit] maximum number of finished orders to search
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {bool} [params.trigger] fetch trigger orders
+ * @param {int} [params.until] latest order timestamp in milliseconds
+ * @param {bool} [params.historical] use perpetual order history by time range
+ * @param {bool} [params.paginate] paginate results
+ * @param {boolean} [params.stock] query the stock account when no symbol is supplied
+ * @returns {object[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+ */
+func (this *Gate) FetchCanceledOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
+	go this.fetchCanceledOrdersBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Gate) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
+	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
+	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
+	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
+	r := <-this.FetchFinishedOrdersAsync("fetchCanceledOrders", symbol, since, limit, params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	var orders []Order = r.Value
+	var canceled []any = this.FilterBy(OrdersToList(orders), "status", "canceled")
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterByLimit(canceled, limit, "timestamp", since != nil))}
+}
+
+/**
+ * @ignore
+ * @description Gate lists filled and canceled orders together
+ */
+func (this *Gate) FetchFinishedOrdersAsync(method string, symbol *string, since *int64, limit *int64, orderParams map[string]any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
+	go this.fetchFinishedOrdersBody(ch, method, symbol, since, limit, orderParams)
+	return ch
+}
+func (this *Gate) fetchFinishedOrdersBody(ch chan AsyncResult[[]Order], method string, symbol *string, since *int64, limit *int64, orderParams map[string]any) {
+	defer close(ch)
+	defer ReturnPanicError(ch)
 	if SafeMapIsNil(this.Markets) {
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -7653,10 +8773,20 @@ func (this *Gate) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *st
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	paginate, paramsPaginate := this.HandleOptionBoolAndParams(params, "fetchClosedOrders", "paginate", false)
+	paginate, paramsPaginate := this.HandleOptionBoolAndParams(orderParams, method, "paginate", false)
 	if paginate {
-		// see https://github.com/ccxt/ccxt/issues/22825
-		r2 := <-this.FetchPaginatedCallDynamicAsync("fetchClosedOrders", symbol, since, limit, paramsPaginate, nil, true)
+		// Advance on every finished order, even when a page contains no cancellations.
+		var pageParams map[string]any = this.Extend(paramsPaginate, map[string]any{
+			"paginate": false,
+		})
+		var tern1 *int64
+		if method == "fetchCanceledOrders" {
+			tern1 = nil
+		} else {
+			tern1 = limit
+		}
+		var historyLimit *int64 = tern1
+		r2 := <-this.FetchPaginatedCallDynamicAsync("fetchCanceledAndClosedOrders", symbol, since, historyLimit, pageParams, nil, true)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
@@ -7668,17 +8798,18 @@ func (this *Gate) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *st
 	if symbol != nil {
 		market = this.Market(symbol)
 	}
-	var tern1 any
+	var tern2 any
 	if market != nil {
-		tern1 = market["symbol"]
+		tern2 = market["symbol"]
 	} else {
-		tern1 = symbol
+		tern2 = symbol
 	}
-	var symbolResolved *string = this.ForceString(tern1)
-	slot2, _ := this.HandleMarketTypeAndParams("fetchClosedOrders", market, paramsPaginate)
-	var typeVar *string = slot2
-	useHistorical, paramsHistorical := this.HandleOptionBoolAndParams(paramsPaginate, "fetchClosedOrders", "historical", false)
-	if (!(useHistorical)) && (((since == nil) && (until == nil)) || (typeVar == nil || *typeVar != "swap")) {
+	var symbolResolved *string = this.ForceString(tern2)
+	slot3, _ := this.HandleMarketTypeAndParams(method, market, paramsPaginate)
+	var typeVar *string = slot3
+	useHistorical, paramsHistorical := this.HandleOptionBoolAndParams(paramsPaginate, method, "historical", false)
+	var trigger *bool = this.SafeBool2(paramsHistorical, "trigger", "stop", false)
+	if ((trigger != nil && *trigger) || (typeVar == nil || *typeVar != "swap")) || (((!(useHistorical)) && (since == nil)) && (until == nil)) {
 		r3 := <-this.FetchOrdersByStatusAsync("finished", symbolResolved, since, limit, paramsHistorical)
 		if r3.Err != nil {
 			panic(r3.Err)
@@ -7793,6 +8924,14 @@ func (this *Gate) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status s
 	if symbol != nil {
 		market = this.Market(symbol)
 	}
+	if (this.IsGateStock(market)) || ((symbol == nil) && (*this.SafeBool(params, "stock", false))) {
+		r2 := <-this.FetchStockOrdersAsync(market, status == "open", since, limit, params)
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		ch <- AsyncResult[[]Order]{Value: r2.Value}
+		return
+	}
 	var tern1 *string
 	if market != nil {
 		tern1 = this.SafeString(market, "symbol")
@@ -7806,11 +8945,11 @@ func (this *Gate) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status s
 	var typeVar *string = slot2
 	// don't omit here, omits done in prepareOrdersByStatusRequest
 	request, requestParams := this.PrepareOrdersByStatusRequest(&status, symbolResolved, since, limit, params)
-	r2 := <-this.RequestOrdersByStatusAsync(*typeVar, status, trigger, this.Extend(request, requestParams))
-	if r2.Err != nil {
-		panic(r2.Err)
+	r3 := <-this.RequestOrdersByStatusAsync(*typeVar, status, trigger, this.Extend(request, requestParams))
+	if r3.Err != nil {
+		panic(r3.Err)
 	}
-	var result []any = r2.Value
+	var result []any = r3.Value
 	var orders []any = this.ParseOrders(result, market, since, limit)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(orders, symbolResolved, since, limit, false))}
 }
@@ -8054,11 +9193,13 @@ func (this *Gate) requestOrdersByStatusBody(ch chan AsyncResult[[]any], typeVar 
  * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-3
  * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-auto-order-3
  * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-4
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} id Order id
  * @param {string} symbol Unified market symbol
  * @param {object} [params] Parameters specified by the exchange api
  * @param {bool} [params.trigger] True if the order to be cancelled is a trigger order
  * @param {bool} [params.unifiedAccount] set to true for canceling unified account orders
+ * @param {boolean} [params.stock] select the stock account when no symbol is supplied
  * @returns An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Gate) CancelOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -8085,21 +9226,40 @@ func (this *Gate) cancelOrderBody(ch chan AsyncResult[Order], id string, optiona
 	if symbol != nil {
 		market = this.Market(symbol)
 	}
+	if (this.IsGateStock(market)) || ((symbol == nil) && (*this.SafeBool(params, "stock", false))) {
+		b1 := this.SafeBool2(params, "trigger", "stop", false)
+		if b1 != nil && *b1 {
+			panic(NotSupported(this.Id + " cancelOrder() does not support stock trigger orders"))
+		}
+		r2 := <-this.PrivateStockDeleteOrdersOrderId(map[string]any{
+			"order_id": id,
+		})
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		var response map[string]any = r2.Value
+		ch <- AsyncResult[Order]{Value: this.SafeOrder(map[string]any{
+			"id":     id,
+			"symbol": symbol,
+			"info":   response,
+		}, market)}
+		return
+	}
 	var trigger *bool = this.SafeBoolN(params, []any{"is_stop_order", "stop", "trigger"}, false)
 	var paramsOmitted map[string]any = this.OmitDict(params, []string{"is_stop_order", "stop", "trigger"})
 	typeVar, query := this.HandleMarketTypeAndParams("cancelOrder", market, paramsOmitted)
-	var tern5 []any
+	var tern6 []any
 	if (typeVar != nil && *typeVar == "spot") || (typeVar != nil && *typeVar == "margin") {
-		slot1, slot2 := this.SpotOrderPrepareRequest(market, trigger != nil && *trigger, query)
-		tern5 = []any{slot1, slot2}
+		slot2, slot3 := this.SpotOrderPrepareRequest(market, trigger != nil && *trigger, query)
+		tern6 = []any{slot2, slot3}
 	} else {
-		slot3, slot4 := this.PrepareRequest(market, typeVar, query)
-		tern5 = []any{slot3, slot4}
+		slot4, slot5 := this.PrepareRequest(market, typeVar, query)
+		tern6 = []any{slot4, slot5}
 	}
-	v6, _ := tern5[0].(map[string]any)
-	var baseRequest map[string]any = v6
-	v7, _ := tern5[1].(map[string]any)
-	var requestParams map[string]any = v7
+	v7, _ := tern6[0].(map[string]any)
+	var baseRequest map[string]any = v7
+	v8, _ := tern6[1].(map[string]any)
+	var requestParams map[string]any = v8
 	var request map[string]any = baseRequest
 	request["order_id"] = id
 	//
@@ -8186,61 +9346,61 @@ func (this *Gate) cancelOrderBody(ch chan AsyncResult[Order], id string, optiona
 	var orderRequest map[string]any = this.Extend(request, requestParams)
 	if (typeVar != nil && *typeVar == "spot") || (typeVar != nil && *typeVar == "margin") {
 		if trigger != nil && *trigger {
-			r2 := <-this.PrivateSpotDeletePriceOrdersOrderId(orderRequest)
-			if r2.Err != nil {
-				panic(r2.Err)
+			r3 := <-this.PrivateSpotDeletePriceOrdersOrderId(orderRequest)
+			if r3.Err != nil {
+				panic(r3.Err)
 			}
-			var spotTrigger map[string]any = r2.Value
+			var spotTrigger map[string]any = r3.Value
 			ch <- AsyncResult[Order]{Value: this.ParseOrder(spotTrigger, market)}
 			return
 		}
-		r3 := <-this.PrivateSpotDeleteOrdersOrderId(orderRequest)
-		if r3.Err != nil {
-			panic(r3.Err)
+		r4 := <-this.PrivateSpotDeleteOrdersOrderId(orderRequest)
+		if r4.Err != nil {
+			panic(r4.Err)
 		}
-		var spotOrder map[string]any = r3.Value
+		var spotOrder map[string]any = r4.Value
 		ch <- AsyncResult[Order]{Value: this.ParseOrder(spotOrder, market)}
 		return
 	} else if typeVar != nil && *typeVar == "swap" {
 		if trigger != nil && *trigger {
-			r4 := <-this.PrivateFuturesDeleteSettlePriceOrdersOrderId(orderRequest)
-			if r4.Err != nil {
-				panic(r4.Err)
+			r5 := <-this.PrivateFuturesDeleteSettlePriceOrdersOrderId(orderRequest)
+			if r5.Err != nil {
+				panic(r5.Err)
 			}
-			var swapTrigger map[string]any = r4.Value
+			var swapTrigger map[string]any = r5.Value
 			ch <- AsyncResult[Order]{Value: this.ParseOrder(swapTrigger, market)}
 			return
 		}
-		r5 := <-this.PrivateFuturesDeleteSettleOrdersOrderId(orderRequest)
-		if r5.Err != nil {
-			panic(r5.Err)
+		r6 := <-this.PrivateFuturesDeleteSettleOrdersOrderId(orderRequest)
+		if r6.Err != nil {
+			panic(r6.Err)
 		}
-		var swapOrder map[string]any = r5.Value
+		var swapOrder map[string]any = r6.Value
 		ch <- AsyncResult[Order]{Value: this.ParseOrder(swapOrder, market)}
 		return
 	} else if typeVar != nil && *typeVar == "future" {
 		if trigger != nil && *trigger {
-			r6 := <-this.PrivateDeliveryDeleteSettlePriceOrdersOrderId(orderRequest)
-			if r6.Err != nil {
-				panic(r6.Err)
+			r7 := <-this.PrivateDeliveryDeleteSettlePriceOrdersOrderId(orderRequest)
+			if r7.Err != nil {
+				panic(r7.Err)
 			}
-			var futureTrigger map[string]any = r6.Value
+			var futureTrigger map[string]any = r7.Value
 			ch <- AsyncResult[Order]{Value: this.ParseOrder(futureTrigger, market)}
 			return
 		}
-		r7 := <-this.PrivateDeliveryDeleteSettleOrdersOrderId(orderRequest)
-		if r7.Err != nil {
-			panic(r7.Err)
-		}
-		var futureOrder map[string]any = r7.Value
-		ch <- AsyncResult[Order]{Value: this.ParseOrder(futureOrder, market)}
-		return
-	} else if typeVar != nil && *typeVar == "option" {
-		r8 := <-this.PrivateOptionsDeleteOrdersOrderId(orderRequest)
+		r8 := <-this.PrivateDeliveryDeleteSettleOrdersOrderId(orderRequest)
 		if r8.Err != nil {
 			panic(r8.Err)
 		}
-		var optionOrder map[string]any = r8.Value
+		var futureOrder map[string]any = r8.Value
+		ch <- AsyncResult[Order]{Value: this.ParseOrder(futureOrder, market)}
+		return
+	} else if typeVar != nil && *typeVar == "option" {
+		r9 := <-this.PrivateOptionsDeleteOrdersOrderId(orderRequest)
+		if r9.Err != nil {
+			panic(r9.Err)
+		}
+		var optionOrder map[string]any = r9.Value
 		ch <- AsyncResult[Order]{Value: this.ParseOrder(optionOrder, market)}
 		return
 	}
@@ -8283,15 +9443,21 @@ func (this *Gate) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, o
 	if symbol != nil {
 		market = this.Market(symbol)
 	}
+	if (this.IsGateStock(market)) || ((symbol == nil) && (*this.SafeBool(params, "stock", false))) {
+		panic(NotSupported(this.Id + " cancelOrders() does not support stocks, use cancelOrder() for each order"))
+	}
 	var defaultSettle *string = nil
 	if market == nil {
 		var ptr1 string = "usdt"
 		defaultSettle = &ptr1
 	} else {
-		defaultSettle = this.SafeString(market, "settle")
+		defaultSettle = this.SafeString(market, "settleId")
 	}
 	var settle *string = this.SafeStringLower(params, "settle", defaultSettle)
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("cancelOrders", market, params)
+	if (typeVar == nil || *typeVar != "spot") && (typeVar == nil || *typeVar != "swap") {
+		panic(NotSupported(this.Id + " cancelOrders() only supports spot and swap markets"))
+	}
 	var isSpot bool = (typeVar != nil && *typeVar == "spot")
 	if (isSpot) && (symbol == nil) {
 		panic(ArgumentsRequired(this.Id + " cancelOrders requires a symbol argument for spot markets"))
@@ -8326,7 +9492,7 @@ func (this *Gate) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, o
 		panic(r3.Err)
 	}
 	var response []any = r3.Value
-	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(response))}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseGateBatchOrders(response, true))}
 }
 
 /**
@@ -8363,6 +9529,9 @@ func (this *Gate) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]Order], order
 		order := orders[i]
 		var symbol *string = this.SafeString(order, "symbol")
 		var market map[string]any = this.Market(symbol)
+		if this.IsGateStock(market) {
+			panic(NotSupported(this.Id + " cancelOrdersForSymbols() does not support stocks"))
+		}
 		if !(*this.SafeBool(market, "spot", false)) {
 			panic(NotSupported(this.Id + " cancelOrdersForSymbols() supports only spot markets"))
 		}
@@ -8386,7 +9555,27 @@ func (this *Gate) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]Order], order
 	//     }
 	// ]
 	//
-	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(response))}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseGateBatchOrders(response, true))}
+}
+
+/**
+ * @ignore
+ * @description preserve batch result order and normalize successful cancellation acknowledgements
+ */
+func (this *Gate) ParseGateBatchOrders(response []any, canceled bool) []any {
+	var orders []any = []any{}
+	for i := int64(0); i < int64(len(response)); i++ {
+		item, _ := response[i].(map[string]any)
+		if item == nil {
+			item = map[string]any{}
+		}
+		var order map[string]any = OrderToMap(this.ParseOrder(item))
+		if (canceled) && (*this.SafeBool(item, "succeeded", false)) {
+			order["status"] = "canceled"
+		}
+		orders = append(orders, order)
+	}
+	return orders
 }
 
 /**
@@ -8400,9 +9589,11 @@ func (this *Gate) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]Order], order
  * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-2
  * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-auto-orders-3
  * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-3
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {bool} [params.unifiedAccount] set to true for canceling unified account orders
+ * @param {boolean} [params.stock] cancel all orders in the stock account when no symbol is supplied
  * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Gate) CancelAllOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
@@ -8428,6 +9619,22 @@ func (this *Gate) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 	var market map[string]any = nil
 	if symbol != nil {
 		market = this.Market(symbol)
+	}
+	if this.IsGateStock(market) {
+		// Gate's stock bulk cancel endpoint cannot be scoped to one symbol.
+		panic(NotSupported(this.Id + " cancelAllOrders() cannot cancel stocks by symbol"))
+	}
+	if (symbol == nil) && (*this.SafeBool(params, "stock", false)) {
+		var filters map[string]any = this.OmitDict(params, "stock")
+		if int64(len(filters)) > 0 {
+			panic(NotSupported(this.Id + " stock order cancellation cannot be filtered"))
+		}
+		r2 := <-this.PrivateStockDeleteOrders()
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		ch <- AsyncResult[[]Order]{Value: []Order{}}
+		return
 	}
 	var trigger *bool = this.SafeBool2(params, "stop", "trigger")
 	var paramsOmitted map[string]any = this.OmitDict(params, []string{"stop", "trigger"})
@@ -8475,55 +9682,55 @@ func (this *Gate) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 	var orderRequest map[string]any = this.Extend(request, requestParams)
 	if (typeVar != nil && *typeVar == "spot") || (typeVar != nil && *typeVar == "margin") {
 		if trigger != nil && *trigger {
-			r2 := <-this.PrivateSpotDeletePriceOrders(orderRequest)
-			if r2.Err != nil {
-				panic(r2.Err)
+			r3 := <-this.PrivateSpotDeletePriceOrders(orderRequest)
+			if r3.Err != nil {
+				panic(r3.Err)
 			}
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r2.Value, market))}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r3.Value, market))}
 			return
 		}
-		r3 := <-this.PrivateSpotDeleteOrders(orderRequest)
-		if r3.Err != nil {
-			panic(r3.Err)
+		r4 := <-this.PrivateSpotDeleteOrders(orderRequest)
+		if r4.Err != nil {
+			panic(r4.Err)
 		}
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r3.Value, market))}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r4.Value, market))}
 		return
 	} else if typeVar != nil && *typeVar == "swap" {
 		if trigger != nil && *trigger {
-			r4 := <-this.PrivateFuturesDeleteSettlePriceOrders(orderRequest)
-			if r4.Err != nil {
-				panic(r4.Err)
+			r5 := <-this.PrivateFuturesDeleteSettlePriceOrders(orderRequest)
+			if r5.Err != nil {
+				panic(r5.Err)
 			}
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r4.Value, market))}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r5.Value, market))}
 			return
 		}
-		r5 := <-this.PrivateFuturesDeleteSettleOrders(orderRequest)
-		if r5.Err != nil {
-			panic(r5.Err)
+		r6 := <-this.PrivateFuturesDeleteSettleOrders(orderRequest)
+		if r6.Err != nil {
+			panic(r6.Err)
 		}
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r5.Value, market))}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r6.Value, market))}
 		return
 	} else if typeVar != nil && *typeVar == "future" {
 		if trigger != nil && *trigger {
-			r6 := <-this.PrivateDeliveryDeleteSettlePriceOrders(orderRequest)
-			if r6.Err != nil {
-				panic(r6.Err)
+			r7 := <-this.PrivateDeliveryDeleteSettlePriceOrders(orderRequest)
+			if r7.Err != nil {
+				panic(r7.Err)
 			}
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r6.Value, market))}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r7.Value, market))}
 			return
 		}
-		r7 := <-this.PrivateDeliveryDeleteSettleOrders(orderRequest)
-		if r7.Err != nil {
-			panic(r7.Err)
-		}
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r7.Value, market))}
-		return
-	} else if typeVar != nil && *typeVar == "option" {
-		r8 := <-this.PrivateOptionsDeleteOrders(orderRequest)
+		r8 := <-this.PrivateDeliveryDeleteSettleOrders(orderRequest)
 		if r8.Err != nil {
 			panic(r8.Err)
 		}
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r8.Value, market))}
+		return
+	} else if typeVar != nil && *typeVar == "option" {
+		r9 := <-this.PrivateOptionsDeleteOrders(orderRequest)
+		if r9.Err != nil {
+			panic(r9.Err)
+		}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r9.Value, market))}
 		return
 	}
 	panic(NotSupported(this.Id + " cancelAllOrders() not support this market type"))
@@ -8907,6 +10114,7 @@ func (this *Gate) ParsePosition(position map[string]any, optionalArgs ...any) Po
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information-2
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-specified-contract-position
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} symbol unified market symbol of the market the position is held in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
@@ -8927,6 +10135,19 @@ func (this *Gate) fetchPositionBody(ch chan AsyncResult[Position], symbol string
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
+	if this.IsGateStock(market) {
+		r1 := <-this.FetchPositionsAsync([]string{symbol}, params)
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		var holdings []Position = r1.Value
+		var count int64 = int64(len(holdings))
+		if count == 0 {
+			panic(NullResponse(this.Id + " fetchPosition() no stock holding for " + symbol))
+		}
+		ch <- AsyncResult[Position]{Value: holdings[0]}
+		return
+	}
 	if !(*this.SafeBool(market, "contract", false)) {
 		panic(BadRequest(this.Id + " fetchPosition() supports contract markets only"))
 	}
@@ -8989,31 +10210,31 @@ func (this *Gate) fetchPositionBody(ch chan AsyncResult[Position], symbol string
 	//     }
 	//
 	if *this.SafeBool(market, "swap", false) {
-		r1 := <-this.PrivateFuturesGetSettlePositionsContract(extendedRequest)
-		if r1.Err != nil {
-			panic(r1.Err)
+		r2 := <-this.PrivateFuturesGetSettlePositionsContract(extendedRequest)
+		if r2.Err != nil {
+			panic(r2.Err)
 		}
-		var swapPosition map[string]any = r1.Value
+		var swapPosition map[string]any = r2.Value
 		if swapPosition != nil {
 			ch <- AsyncResult[Position]{Value: this.ParsePosition(swapPosition, market)}
 			return
 		}
 	} else if *this.SafeBool(market, "future", false) {
-		r2 := <-this.PrivateDeliveryGetSettlePositionsContract(extendedRequest)
-		if r2.Err != nil {
-			panic(r2.Err)
+		r3 := <-this.PrivateDeliveryGetSettlePositionsContract(extendedRequest)
+		if r3.Err != nil {
+			panic(r3.Err)
 		}
-		var futurePosition map[string]any = r2.Value
+		var futurePosition map[string]any = r3.Value
 		if futurePosition != nil {
 			ch <- AsyncResult[Position]{Value: this.ParsePosition(futurePosition, market)}
 			return
 		}
 	} else if market["type"] == "option" {
-		r3 := <-this.PrivateOptionsGetPositionsContract(extendedRequest)
-		if r3.Err != nil {
-			panic(r3.Err)
+		r4 := <-this.PrivateOptionsGetPositionsContract(extendedRequest)
+		if r4.Err != nil {
+			panic(r4.Err)
 		}
-		var optionPosition map[string]any = r3.Value
+		var optionPosition map[string]any = r4.Value
 		if optionPosition != nil {
 			ch <- AsyncResult[Position]{Value: this.ParsePosition(optionPosition, market)}
 			return
@@ -9029,10 +10250,12 @@ func (this *Gate) fetchPositionBody(ch chan AsyncResult[Position], symbol string
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list-2
  * @see https://www.gate.com/docs/developers/apiv4/en/#list-user-s-positions-of-specified-underlying
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string[]|undefined} symbols Not used by gate, but parsed internally by CCXT
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - default="usdt" for swap and "btc" for future
  * @param {string} [params.type] swap, future or option, if not provided this.options['defaultType'] is used
+ * @param {boolean} [params.stock] query the stock account
  * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
  */
 func (this *Gate) FetchPositionsAsync(optionalArgs ...any) <-chan AsyncResult[[]Position] {
@@ -9059,6 +10282,59 @@ func (this *Gate) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalAr
 			var ptr1 string = symbolsNormalized[0]
 			market = this.Market(&ptr1)
 		}
+	}
+	if (this.IsGateStock(market)) || ((market == nil) && (*this.SafeBool(params, "stock", false))) {
+		var stockRequest map[string]any = this.OmitDict(params, "stock")
+		if symbolsNormalized != nil {
+			var count int64 = int64(len(symbolsNormalized))
+			if (count == 1) && (market != nil) {
+				stockRequest["symbol"] = market["id"]
+			}
+		}
+		r1 := <-this.PrivateStockGetPositions(stockRequest)
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		var holdings map[string]any = r1.Value
+		stockData, _ := holdings["data"].(map[string]any)
+		rows, _ := stockData["list"].([]any)
+		var positions []any = []any{}
+		for i := int64(0); i < int64(len(rows)); i++ {
+			row, _ := rows[i].(map[string]any)
+			if row == nil {
+				row = map[string]any{}
+			}
+			var base *string = this.GateStockBase(row)
+			var quote *string = this.SafeString(row, "quote_currency")
+			if (base == nil) || (quote == nil) {
+				continue
+			}
+			var stockSymbol string = *base + "/" + *quote
+			if (symbolsNormalized != nil) && (!(this.InArray(stockSymbol, symbolsNormalized))) {
+				continue
+			}
+			var volume *string = this.SafeString(row, "volume")
+			var tern2 string
+			if Precise.StringLt(volume, "0") {
+				tern2 = "short"
+			} else {
+				tern2 = "long"
+			}
+			var side string = tern2
+			positions = append(positions, PositionToMap(this.SafePosition(map[string]any{
+				"symbol":        stockSymbol,
+				"timestamp":     this.SafeInteger(holdings, "timestamp"),
+				"side":          side,
+				"contracts":     this.ParseNumber(Precise.StringAbs(volume)),
+				"contractSize":  1,
+				"entryPrice":    this.SafeNumber(row, "avg_cost_price"),
+				"markPrice":     this.SafeNumber(row, "last_price"),
+				"unrealizedPnl": this.SafeNumber(row, "position_pnl"),
+				"info":          row,
+			})))
+		}
+		ch <- AsyncResult[[]Position]{Value: PositionsFromList(positions)}
+		return
 	}
 	marketType, paramsMarketType := this.HandleMarketTypeAndParams("fetchPositions", market, params)
 	var typeVar string = *marketType
@@ -9135,48 +10411,48 @@ func (this *Gate) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalAr
 	//     ]
 	//
 	if typeVar == "swap" {
-		r1 := <-this.PrivateFuturesGetSettlePositions(this.Extend(request, query))
-		if r1.Err != nil {
-			panic(r1.Err)
-		}
-		var swapPositions []any = r1.Value
-		var tern2 []any
-		if swapPositions == nil {
-			tern2 = []any{}
-		} else {
-			tern2 = swapPositions
-		}
-		var rows []any = tern2
-		ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.ParsePositions(rows, symbolsNormalized))}
-		return
-	} else if typeVar == "future" {
-		r2 := <-this.PrivateDeliveryGetSettlePositions(this.Extend(request, query))
+		r2 := <-this.PrivateFuturesGetSettlePositions(this.Extend(request, query))
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var futurePositions []any = r2.Value
+		var swapPositions []any = r2.Value
 		var tern3 []any
-		if futurePositions == nil {
+		if swapPositions == nil {
 			tern3 = []any{}
 		} else {
-			tern3 = futurePositions
+			tern3 = swapPositions
 		}
 		var rows []any = tern3
 		ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.ParsePositions(rows, symbolsNormalized))}
 		return
-	} else if typeVar == "option" {
-		r3 := <-this.PrivateOptionsGetPositions(this.Extend(request, query))
+	} else if typeVar == "future" {
+		r3 := <-this.PrivateDeliveryGetSettlePositions(this.Extend(request, query))
 		if r3.Err != nil {
 			panic(r3.Err)
 		}
-		var optionPositions []any = r3.Value
+		var futurePositions []any = r3.Value
 		var tern4 []any
-		if optionPositions == nil {
+		if futurePositions == nil {
 			tern4 = []any{}
 		} else {
-			tern4 = optionPositions
+			tern4 = futurePositions
 		}
 		var rows []any = tern4
+		ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.ParsePositions(rows, symbolsNormalized))}
+		return
+	} else if typeVar == "option" {
+		r4 := <-this.PrivateOptionsGetPositions(this.Extend(request, query))
+		if r4.Err != nil {
+			panic(r4.Err)
+		}
+		var optionPositions []any = r4.Value
+		var tern5 []any
+		if optionPositions == nil {
+			tern5 = []any{}
+		} else {
+			tern5 = optionPositions
+		}
+		var rows []any = tern5
 		ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.ParsePositions(rows, symbolsNormalized))}
 		return
 	}
@@ -9863,6 +11139,51 @@ func (this *Gate) Nonce() int64 {
 	return this.Milliseconds() - *timeDifference
 }
 
+/**
+ * @ignore
+ * @description Gate requires unquoted int64 ids that can exceed JavaScript's safe integer range
+ */
+func (this *Gate) GateAmendmentJson(request map[string]any) string {
+	var orderId *string = this.SafeString(request, "order_id", "")
+	var digits string = "0123456789"
+	if (orderId != nil && *orderId == "") || (strings.HasPrefix(*orderId, "0")) {
+		panic(InvalidOrder(this.Id + " requires a positive numeric order id"))
+	}
+	for i := int64(0); i < int64(len(*orderId)); i++ {
+		sliceLen2 := int64(len(*orderId))
+		var sliceStart1 int64 = i
+		if sliceStart1 < 0 {
+			sliceStart1 = sliceLen2 + sliceStart1
+		}
+		if sliceStart1 < 0 {
+			sliceStart1 = 0
+		} else if sliceStart1 > sliceLen2 {
+			sliceStart1 = sliceLen2
+		}
+		var sliceEnd3 int64 = i + 1
+		if sliceEnd3 < 0 {
+			sliceEnd3 = sliceLen2 + sliceEnd3
+		}
+		if sliceEnd3 < sliceStart1 {
+			sliceEnd3 = sliceStart1
+		} else if sliceEnd3 > sliceLen2 {
+			sliceEnd3 = sliceLen2
+		}
+		if int64(strings.Index(digits, (*orderId)[sliceStart1:sliceEnd3])) < 0 {
+			panic(InvalidOrder(this.Id + " requires a numeric order id"))
+		}
+	}
+	var fields string = this.Json(this.OmitDict(request, "order_id"))
+	var tern4 string
+	if fields == "{}" {
+		tern4 = "}"
+	} else {
+		tern4 = ("," + fields[min(1, len(fields)):])
+	}
+	var suffix string = tern4
+	return "{\"order_id\":" + *orderId + suffix
+}
+
 func (this *Gate) Sign(path string, optionalArgs ...any) map[string]any {
 	var api []string = GetArgStringSlice(optionalArgs, 0, []string{})
 	var method string = GetArgString(optionalArgs, 1, "GET")
@@ -9870,26 +11191,36 @@ func (this *Gate) Sign(path string, optionalArgs ...any) map[string]any {
 	var authentication string = api[0] // public, private
 	var typeVar string = api[1]        // spot, margin, future, delivery
 	var query any = this.Omit(params, this.ExtractParams(path))
+	rows1, _ := (params).([]any)
+	cond4 := false
+	if !(rows1 != nil) {
+		m2, _ := params.(map[string]any)
+		_, ok3 := m2["stock"]
+		cond4 = (ok3)
+	}
+	if cond4 {
+		query = this.Omit(query, "stock")
+	}
 	var pathImploded string = ""
 	var bodyJson *string = nil
 	var signedHeaders map[string]any = nil
 	var containsSettle bool = int64(strings.Index(path, "settle")) > -(1)
-	if (containsSettle) && (strings.HasSuffix(path, "batch_cancel_orders")) {
+	if (containsSettle) && ((strings.HasSuffix(path, "batch_cancel_orders")) || (strings.HasSuffix(path, "batch_amend_orders"))) {
 		// special case where we need to extract the settle from the path
-		// but the body is an array of strings
-		v1, _ := this.SafeDict(params, 0).(map[string]any)
-		var settle map[string]any = v1
+		// keep the settlement currency out of the batch body
+		v5, _ := this.SafeDict(params, 0).(map[string]any)
+		var settle map[string]any = v5
 		pathImploded = this.ImplodeParams(path, settle)
 		// remove the first element from params
 		query = this.ArraySlice(params, 1)
 	} else {
-		rows3, _ := (params).([]any)
-		if rows3 != nil {
+		rows7, _ := (params).([]any)
+		if rows7 != nil {
 			// endpoints like createOrders use an array instead of an object
 			// so we infer the settle from one of the elements
 			// they have to be all the same so relying on the first one is fine
-			v4, _ := this.SafeDict(params, 0, map[string]any{}).(map[string]any)
-			var first map[string]any = v4
+			v8, _ := this.SafeDict(params, 0, map[string]any{}).(map[string]any)
+			var first map[string]any = v8
 			pathImploded = this.ImplodeParams(path, first)
 		} else {
 			pathImploded = this.ImplodeParams(path, params)
@@ -9907,10 +11238,17 @@ func (this *Gate) Sign(path string, optionalArgs ...any) map[string]any {
 	if baseUrl == nil {
 		panic(NotSupported(this.Id + " does not have a testnet for the " + typeVar + " market type."))
 	}
+	var timeUnit *string = nil
+	if (typeVar == "futures") && (((path == "{settle}/trades") || (path == "{settle}/my_trades")) || (path == "{settle}/my_trades_timerange")) {
+		timeUnit = this.SafeString(query, "timeUnit")
+		if timeUnit != nil {
+			query = this.Omit(query, "timeUnit")
+		}
+	}
 	var url string = *baseUrl + entirePath
 	if authentication == "public" {
-		m5, _ := query.(map[string]any)
-		if int64(len(m5)) > 0 {
+		m9, _ := query.(map[string]any)
+		if int64(len(m9)) > 0 {
 			url += "?" + this.Urlencode(query)
 		}
 	} else {
@@ -9925,8 +11263,8 @@ func (this *Gate) Sign(path string, optionalArgs ...any) map[string]any {
 			requiresURLEncoding = (isDual) || (int64(strings.Index(*secondPart, "positions")) >= 0)
 		}
 		if (((method == "GET") || (method == "DELETE")) || (requiresURLEncoding)) || (method == "PATCH") {
-			m6, _ := query.(map[string]any)
-			if int64(len(m6)) > 0 {
+			m10, _ := query.(map[string]any)
+			if int64(len(m10)) > 0 {
 				// https://github.com/ccxt/ccxt/issues/27663
 				// sort explicitly (true) so the signed order matches the url order in Go,
 				// where map iteration is not ordered (keysort's order is otherwise lost)
@@ -9939,12 +11277,12 @@ func (this *Gate) Sign(path string, optionalArgs ...any) map[string]any {
 				url += "?" + queryString
 			}
 			if method == "PATCH" {
-				var ptr7 string = this.Json(query)
-				bodyJson = &ptr7
+				var ptr11 string = this.Json(query)
+				bodyJson = &ptr11
 			}
 		} else {
-			object8, _ := query.(map[string]any)
-			urlQueryParams, _ := object8["query"].(map[string]any)
+			object12, _ := query.(map[string]any)
+			urlQueryParams, _ := object12["query"].(map[string]any)
 			if urlQueryParams == nil {
 				urlQueryParams = map[string]any{}
 			}
@@ -9953,16 +11291,36 @@ func (this *Gate) Sign(path string, optionalArgs ...any) map[string]any {
 				url += "?" + queryString
 			}
 			query = this.Omit(query, "query")
-			var ptr9 string = this.Json(query)
-			bodyJson = &ptr9
+			if strings.HasSuffix(path, "batch_amend_orders") {
+				var amendments []any = this.ArraySlice(query, 0)
+				var items []string = []string{}
+				for i := int64(0); i < int64(len(amendments)); i++ {
+					dict13, _ := amendments[i].(map[string]any)
+					if dict13 == nil {
+						dict13 = map[string]any{}
+					}
+					items = append(items, this.GateAmendmentJson(dict13))
+				}
+				var ptr14 string = "[" + strings.Join(items, ",") + "]"
+				bodyJson = &ptr14
+			} else if strings.HasSuffix(path, "price_orders/amend/{order_id}") {
+				m15, _ := query.(map[string]any)
+				m15["order_id"] = this.SafeString(params, "order_id")
+				v16, _ := query.(map[string]any)
+				var ptr17 string = this.GateAmendmentJson(v16)
+				bodyJson = &ptr17
+			} else {
+				var ptr18 string = this.Json(query)
+				bodyJson = &ptr18
+			}
 		}
-		var tern10 string
+		var tern19 string
 		if bodyJson == nil {
-			tern10 = ""
+			tern19 = ""
 		} else {
-			tern10 = *bodyJson
+			tern19 = *bodyJson
 		}
-		var bodyPayload string = tern10
+		var bodyPayload string = tern19
 		var bodySignature string = this.HashString(this.Encode(bodyPayload), Sha512, "hex")
 		var nonce int64 = this.Nonce()
 		var timestamp int64 = int64(nonce / 1000)
@@ -9985,6 +11343,13 @@ func (this *Gate) Sign(path string, optionalArgs ...any) map[string]any {
 			headersResolved = map[string]any{}
 		}
 		headersResolved["X-Gate-Size-Decimal"] = "1"
+		if timeUnit != nil {
+			if timeUnit != nil {
+				headersResolved["timeUnit"] = *timeUnit
+			} else {
+				headersResolved["timeUnit"] = nil
+			}
+		}
 	}
 	var bodyResolved *string = bodyJson
 	return map[string]any{
@@ -11935,7 +13300,7 @@ func (this *Gate) HandleErrors(code int64, reason string, url string, method str
 	//    {"user_id":10406147,"id":"id","succeeded":false,"message":"INVALID_PROTOCOL","label":"INVALID_PROTOCOL"}
 	//
 	var label *string = this.SafeString(response, "label")
-	if label != nil {
+	if (label != nil) && (*label != "") {
 		var feedback string = this.Id + " " + body
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, label, feedback)
 		panic(ExchangeError(feedback))
@@ -11980,13 +13345,19 @@ func (this *Gate) FetchTime(params ...any) (int64, error) {
 /**
  * @method
  * @name gate#fetchMarkets
- * @description retrieves data on all markets for gate
+ * @description retrieves Gate markets, with exchange-qualified symbols such as AAPL.US/USD for native stocks
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @see https://www.gate.com/docs/developers/apiv4/#query-all-supported-currency-pairs                                       // spot
  * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-supported-currency-pairs-supported-in-margin-trading         // margin
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts                                           // swap
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts-2                                         // future
  * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-contracts-for-specified-underlying-and-expiration-date       // option
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {boolean} [params.stock] load only native stocks and ETFs, or include 'stock' in options.fetchMarkets.types for mixed markets
+ * @param {string} [params.exchange] stock exchange code us, hk, jp or kr
+ * @param {string} [params.symbols] comma-separated stock symbols
+ * @param {int} [params.page] fetch a single stock page instead of all pages
+ * @param {int} [params.page_size] stock page size, maximum 500
  * @returns {object[]} an array of objects representing market data
  */
 func (this *Gate) FetchMarkets(params ...any) ([]MarketInterface, error) {
@@ -11995,6 +13366,19 @@ func (this *Gate) FetchMarkets(params ...any) ([]MarketInterface, error) {
 		return nil, r.Err
 	}
 	var res []MarketInterface = r.Value
+	return res, nil
+}
+
+/**
+ * @ignore
+ * @description load stock and ETF listings with share increments and order limits
+ */
+func (this *Gate) FetchStockMarkets(params ...any) ([]MarketInterface, error) {
+	r := <-this.FetchStockMarketsAsync(params...)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	var res []MarketInterface = NewMarketInterfaceArray(r.Value)
 	return res, nil
 }
 func (this *Gate) FetchSpotMarkets(params ...any) ([]MarketInterface, error) {
@@ -12291,6 +13675,7 @@ func (this *Gate) FetchFundingHistory(options ...FetchFundingHistoryOptions) ([]
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information-2
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-contract-order-book
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} symbol unified symbol of the market to fetch the order book for
  * @param {int} [limit] the maximum amount of order book entries to return
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -12319,6 +13704,7 @@ func (this *Gate) FetchOrderBook(symbol string, options ...FetchOrderBookOptions
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} symbol unified symbol of the market to fetch the ticker for
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
@@ -12346,8 +13732,10 @@ func (this *Gate) FetchTicker(symbol string, options ...FetchTickerOptions) (Tic
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {boolean} [params.stock] fetch stock quotes for the specified symbols
  * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
  */
 func (this *Gate) FetchTickers(options ...FetchTickersOptions) (Tickers, error) {
@@ -12375,12 +13763,14 @@ func (this *Gate) FetchTickers(options ...FetchTickersOptions) (Tickers, error) 
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-futures-account
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-futures-account-2
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-account-information
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {object} [params] exchange specific parameters
  * @param {string} [params.type] spot, margin, swap or future, if not provided this.options['defaultType'] is used
  * @param {string} [params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - default="usdt" for swap and "btc" for future
  * @param {string} [params.marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used
  * @param {string} [params.symbol] margin only - unified ccxt symbol
  * @param {boolean} [params.unifiedAccount] default false, set to true for fetching the unified account balance
+ * @param {boolean} [params.stock] query the stock account
  * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
  */
 func (this *Gate) FetchBalance(params ...any) (Balances, error) {
@@ -12485,6 +13875,7 @@ func (this *Gate) FetchFundingRateHistory(options ...FetchFundingRateHistoryOpti
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {int} [params.until] timestamp in ms of the latest trade to fetch
  * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+ * @param {string} [params.timeUnit] set to 'microsecond' for additional futures trade timestamps in info.create_time_us
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
  */
 func (this *Gate) FetchTrades(symbol string, options ...FetchTradesOptions) ([]Trade, error) {
@@ -12514,6 +13905,7 @@ func (this *Gate) FetchTrades(symbol string, options ...FetchTradesOptions) ([]T
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} id order id
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch trades for
@@ -12544,6 +13936,7 @@ func (this *Gate) FetchOrderTrades(id string, options ...FetchOrderTradesOptions
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch trades for
  * @param {int} [limit] the maximum number of trades structures to retrieve
@@ -12559,6 +13952,7 @@ func (this *Gate) FetchOrderTrades(id string, options ...FetchOrderTradesOptions
  * @param {int} [params.count_total] *contract only* whether to return total number matched, default to 0(no return)
  * @param {bool} [params.unifiedAccount] set to true for fetching trades in a unified account
  * @param {bool} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+ * @param {string} [params.timeUnit] set to 'microsecond' for additional futures trade timestamps in info.create_time_us
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
 func (this *Gate) FetchMyTrades(options ...FetchMyTradesOptions) ([]Trade, error) {
@@ -12674,10 +14068,11 @@ func (this *Gate) Withdraw(code string, amount float64, address string, options 
  * @see https://www.gate.com/docs/developers/apiv4/en/#place-futures-order-2
  * @see https://www.gate.com/docs/developers/apiv4/en/#create-price-triggered-order-3
  * @see https://www.gate.com/docs/developers/apiv4/en/#create-an-options-order
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} symbol Unified CCXT market symbol
  * @param {string} type 'limit' or 'market' *"market" is contract only*
  * @param {string} side 'buy' or 'sell'
- * @param {float} amount the amount of currency to trade
+ * @param {float} amount the amount of currency to trade, specified in shares for stock orders
  * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
  * @param {object} [params]  extra parameters specific to the exchange API endpoint
  * @param {float} [params.triggerPrice] The price at which a trigger order is triggered at
@@ -12697,6 +14092,7 @@ func (this *Gate) Withdraw(code string, amount float64, address string, options 
  * @param {float} [params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
  * @param {bool} [params.unifiedAccount] set to true for creating an order in the unified account
  * @param {string} [params.clientOrderId] the clientOrderId of the order
+ * @param {bool} [params.trigger] require a trigger price for this order
  * @returns {object|undefined} [An order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Gate) CreateOrder(symbol string, typeVar string, side string, amount float64, options ...CreateOrderOptions) (Order, error) {
@@ -12711,6 +14107,19 @@ func (this *Gate) CreateOrder(symbol string, typeVar string, side string, amount
 		return Order{}, r.Err
 	}
 	var res Order = r.Value
+	return res, nil
+}
+
+/**
+ * @ignore
+ * @description fetch open or historical orders for the stock account
+ */
+func (this *Gate) FetchStockOrders(market map[string]any, openOnly bool, since *int64, limit *int64, orderParams map[string]any) ([]Order, error) {
+	r := <-this.FetchStockOrdersAsync(market, openOnly, since, limit, orderParams)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -12768,9 +14177,10 @@ func (this *Gate) CreateMarketBuyOrderWithCost(symbol string, cost float64, opti
 /**
  * @method
  * @name gate#editOrder
- * @description edit a trade order, gate currently only supports the modification of the price or amount fields
+ * @description edit a spot or perpetual order
  * @see https://www.gate.com/docs/developers/apiv4/en/#amend-single-order
  * @see https://www.gate.com/docs/developers/apiv4/en/#amend-single-order-2
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} id order id
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {string} type 'market' or 'limit'
@@ -12778,6 +14188,8 @@ func (this *Gate) CreateMarketBuyOrderWithCost(symbol string, cost float64, opti
  * @param {float} amount how much of the currency you want to trade in units of the base currency
  * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {bool} [params.trigger] amend a pending perpetual take-profit or stop-loss order
+ * @param {float} [params.triggerPrice] new trigger price for a perpetual trigger order
  * @param {bool} [params.unifiedAccount] set to true for editing an order in a unified account
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
@@ -12798,6 +14210,31 @@ func (this *Gate) EditOrder(id string, symbol string, typeVar string, side strin
 
 /**
  * @method
+ * @name gate#editOrders
+ * @description amend up to five spot orders or ten perpetual orders with the same settlement currency
+ * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+ * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+ * @param {object[]} orders orders with id, symbol, type, side, amount or price and optional params
+ * @param {object} [params] extra parameters applied to each order
+ * @returns {object[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+ */
+func (this *Gate) EditOrders(orders []OrderRequest, options ...EditOrdersOptions) ([]Order, error) {
+
+	opts := EditOrdersOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.EditOrdersAsync(ConvertOrderRequestListToMapRows(orders), opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	var res []Order = r.Value
+	return res, nil
+}
+
+/**
+ * @method
  * @name gate#fetchOrder
  * @description Retrieves information on an order
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details
@@ -12807,6 +14244,7 @@ func (this *Gate) EditOrder(id string, symbol string, typeVar string, side strin
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-3
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-auto-order-details-3
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-4
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} id Order id
  * @param {string} symbol Unified market symbol, *required for spot and margin*
  * @param {object} [params] Parameters specified by the exchange api
@@ -12815,6 +14253,7 @@ func (this *Gate) EditOrder(id string, symbol string, typeVar string, side strin
  * @param {string} [params.type] 'spot', 'swap', or 'future', if not provided this.options['defaultMarginMode'] is used
  * @param {string} [params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - market settle currency is used if symbol !== undefined, default="usdt" for swap and "btc" for future
  * @param {bool} [params.unifiedAccount] set to true for fetching a unified account order
+ * @param {boolean} [params.stock] select the stock account when no symbol is supplied
  * @returns An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Gate) FetchOrder(id string, options ...FetchOrderOptions) (Order, error) {
@@ -12837,6 +14276,7 @@ func (this *Gate) FetchOrder(id string, options ...FetchOrderOptions) (Order, er
  * @name gate#fetchOpenOrders
  * @description fetch all unfilled currently open orders
  * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-open-orders
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch open orders for
  * @param {int} [limit] the maximum number of  open orders structures to retrieve
@@ -12845,6 +14285,7 @@ func (this *Gate) FetchOrder(id string, options ...FetchOrderOptions) (Order, er
  * @param {string} [params.type] spot, margin, swap or future, if not provided this.options['defaultType'] is used
  * @param {string} [params.marginMode] 'cross' or 'isolated' - marginMode for type='margin', if not provided this.options['defaultMarginMode'] is used
  * @param {bool} [params.unifiedAccount] set to true for fetching unified account orders
+ * @param {boolean} [params.stock] query the stock account when no symbol is supplied
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Gate) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Order, error) {
@@ -12869,7 +14310,7 @@ func (this *Gate) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Order, e
 /**
  * @method
  * @name gate#fetchClosedOrders
- * @description fetches information on multiple closed orders made by the user
+ * @description fetch Gate's finished history, including canceled and partially filled orders
  * @see https://www.gate.com/en-eu/docs/developers/apiv4/#list-orders
  * @see https://www.gate.com/en-eu/docs/developers/apiv4/#retrieve-running-auto-order-list
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-order-list
@@ -12878,6 +14319,7 @@ func (this *Gate) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Order, e
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-auto-order-list-2
  * @see https://www.gate.com/docs/developers/apiv4/en/#list-options-orders
  * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-order-list-by-time-range
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -12888,6 +14330,7 @@ func (this *Gate) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Order, e
  * @param {boolean} [params.historical] *swap only* true for using historical endpoint
  * @param {bool} [params.unifiedAccount] set to true for fetching unified account orders
  * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+ * @param {boolean} [params.stock] query the stock account when no symbol is supplied
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Gate) FetchClosedOrders(options ...FetchClosedOrdersOptions) ([]Order, error) {
@@ -12902,6 +14345,85 @@ func (this *Gate) FetchClosedOrders(options ...FetchClosedOrdersOptions) ([]Orde
 		paramsArg = *opts.Params
 	}
 	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	var res []Order = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name gate#fetchCanceledAndClosedOrders
+ * @description fetch filled and canceled orders together
+ * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+ * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
+ * @param {string} [symbol] unified market symbol
+ * @param {int} [since] earliest order timestamp in milliseconds
+ * @param {int} [limit] maximum number of finished orders to search
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {bool} [params.trigger] fetch trigger orders
+ * @param {int} [params.until] latest order timestamp in milliseconds
+ * @param {bool} [params.historical] use perpetual order history by time range
+ * @param {bool} [params.paginate] paginate results
+ * @param {boolean} [params.stock] query the stock account when no symbol is supplied
+ * @returns {object[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+ */
+func (this *Gate) FetchCanceledAndClosedOrders(options ...FetchCanceledAndClosedOrdersOptions) ([]Order, error) {
+
+	opts := FetchCanceledAndClosedOrdersOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.FetchCanceledAndClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	var res []Order = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name gate#fetchCanceledOrders
+ * @description fetch canceled orders from Gate's finished order history
+ * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+ * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
+ * @param {string} [symbol] unified market symbol
+ * @param {int} [since] earliest order timestamp in milliseconds
+ * @param {int} [limit] maximum number of finished orders to search
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {bool} [params.trigger] fetch trigger orders
+ * @param {int} [params.until] latest order timestamp in milliseconds
+ * @param {bool} [params.historical] use perpetual order history by time range
+ * @param {bool} [params.paginate] paginate results
+ * @param {boolean} [params.stock] query the stock account when no symbol is supplied
+ * @returns {object[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+ */
+func (this *Gate) FetchCanceledOrders(options ...FetchCanceledOrdersOptions) ([]Order, error) {
+
+	opts := FetchCanceledOrdersOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.FetchCanceledOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	var res []Order = r.Value
+	return res, nil
+}
+
+/**
+ * @ignore
+ * @description Gate lists filled and canceled orders together
+ */
+func (this *Gate) FetchFinishedOrders(method string, symbol *string, since *int64, limit *int64, orderParams map[string]any) ([]Order, error) {
+	r := <-this.FetchFinishedOrdersAsync(method, symbol, since, limit, orderParams)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -12934,11 +14456,13 @@ func (this *Gate) FetchOrdersByStatus(status string, options ...FetchOrdersBySta
  * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-3
  * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-auto-order-3
  * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-4
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} id Order id
  * @param {string} symbol Unified market symbol
  * @param {object} [params] Parameters specified by the exchange api
  * @param {bool} [params.trigger] True if the order to be cancelled is a trigger order
  * @param {bool} [params.unifiedAccount] set to true for canceling unified account orders
+ * @param {boolean} [params.stock] select the stock account when no symbol is supplied
  * @returns An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Gate) CancelOrder(id string, options ...CancelOrderOptions) (Order, error) {
@@ -13020,9 +14544,11 @@ func (this *Gate) CancelOrdersForSymbols(orders []CancellationRequest, options .
  * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-2
  * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-auto-orders-3
  * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-3
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {bool} [params.unifiedAccount] set to true for canceling unified account orders
+ * @param {boolean} [params.stock] cancel all orders in the stock account when no symbol is supplied
  * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Gate) CancelAllOrders(options ...CancelAllOrdersOptions) ([]Order, error) {
@@ -13101,6 +14627,7 @@ func (this *Gate) SetLeverage(leverage int64, options ...SetLeverageOptions) (ma
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information-2
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-specified-contract-position
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string} symbol unified market symbol of the market the position is held in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
@@ -13127,10 +14654,12 @@ func (this *Gate) FetchPosition(symbol string, options ...FetchPositionOptions) 
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list
  * @see https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list-2
  * @see https://www.gate.com/docs/developers/apiv4/en/#list-user-s-positions-of-specified-underlying
+ * @see https://www.gate.com/docs/developers/apiv4/en/stock/
  * @param {string[]|undefined} symbols Not used by gate, but parsed internally by CCXT
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - default="usdt" for swap and "btc" for future
  * @param {string} [params.type] swap, future or option, if not provided this.options['defaultType'] is used
+ * @param {boolean} [params.stock] query the stock account
  * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
  */
 func (this *Gate) FetchPositions(options ...FetchPositionsOptions) ([]Position, error) {

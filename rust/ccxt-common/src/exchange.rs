@@ -1718,15 +1718,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     // on the *same* socket via join is a known limitation — each drive loop
     // pulls from the shared frame queue.)
 
-    /// Shared drive loop for `watch` / `watch_multiple`.
-    fn ws_run<T: crate::pro::ws_client::Settled>(
-        &mut self,
-        url: String,
-        hashes: Vec<String>,
-        message: Value,
-        subscribe_hashes: Vec<String>,
-        subscription: Value,
-    ) -> impl ::std::future::Future<Output = T> + Send { async move {
+    fn ws_connect(&mut self, url: &str) -> impl ::std::future::Future<Output = Arc<crate::pro::ws_client::ClientState>> + Send { async move {
         let __ws_proxy = [&self.wsProxy, &self.ws_proxy, &self.wssProxy]
             .iter()
             .find_map(|v| v.as_str().filter(|s| !s.is_empty()).map(str::to_owned));
@@ -1742,10 +1734,38 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
             }).collect(),
             _ => Vec::new(),
         };
-        let client = match crate::pro::ws_client::ensure_client_with_options(&url, &__ws_headers, __ws_proxy, __decompress_binary, self.validates_server_ssl()).await {
+        match crate::pro::ws_client::ensure_client_with_options(url, &__ws_headers, __ws_proxy, __decompress_binary, self.validates_server_ssl()).await {
             Ok(c) => c,
             Err(e) => panic!("{}", e),
-        };
+        }
+    } }
+
+    fn send_ws_message<'a>(
+        &mut self, url: impl Into<Option<&'a str>>, message: impl Into<Value>,
+    ) -> impl ::std::future::Future<Output = ()> + Send {
+        let url = url.into().expect("sendWsMessage requires a url").to_owned();
+        let payload = serde_json::Value::from(&message.into()).to_string();
+        async move {
+            let client = self.ws_connect(&url).await;
+            if let Value::Dict(m) = &mut self.clients {
+                Arc::make_mut(m).insert(url.clone(), crate::pro::ws_client::client_value(&url));
+            }
+            if !client.send_text_and_wait(payload).await {
+                panic!("[NetworkError] ws {url} send failed");
+            }
+        }
+    }
+
+    /// Shared drive loop for `watch` / `watch_multiple`.
+    fn ws_run<T: crate::pro::ws_client::Settled>(
+        &mut self,
+        url: String,
+        hashes: Vec<String>,
+        message: Value,
+        subscribe_hashes: Vec<String>,
+        subscription: Value,
+    ) -> impl ::std::future::Future<Output = T> + Send { async move {
+        let client = self.ws_connect(&url).await;
         if std::env::var("CCXT_WS_DEBUG").is_ok() {
             eprintln!("[wswait] {:?}", hashes);
         }

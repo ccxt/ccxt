@@ -16,7 +16,7 @@ export default [
         // node:zlib and fflate expose their named exports directly on module.exports,
         // so no _interopNamespace wrapper is needed — this keeps the generated
         // dist/cjs/src/base/ws/Client.js free of the interop helper. Everything else
-        // keeps the legacy interop (true, matching the previous default behaviour) (e.g. protobufjs/minimal.js needs `.default`).
+        // keeps the legacy interop (true, matching the previous default behaviour).
         interop: (id) => (id === 'node:zlib' || id === 'fflate' ? 'esModule' : true),
       }
     ],
@@ -38,8 +38,8 @@ export default [
       if ( warning.message.indexOf('is implicitly using "default" export mode') > -1 ) return;
       next( warning );
     },
-    // `external` matches exact specifiers only, so imports like
-    // `@noble/curves/ed25519.js` or `protobufjs/minimal.js` would slip through.
+    // `external` matches exact specifiers only, so subpath imports like
+    // `@noble/curves/ed25519.js` would slip through.
     // Use a function that matches by package prefix instead.
     external: (id) => {
       const externals = [
@@ -58,8 +58,6 @@ export default [
         'socks-proxy-agent',
         'http-proxy-agent',
         'https-proxy-agent',
-        // protobuf is used by the dydx-v4 static dependency
-        'protobufjs',
         // transitive dependency of ws
         'debug',
       ];

@@ -102,6 +102,21 @@ export const JAVA_WS_SIDE_CLASSES = new Set([
     'OrderBookSide', 'Asks', 'Bids', 'IndexedAsks', 'IndexedBids', 'CountedAsks', 'CountedBids',
 ]);
 
+/** Hand-written Java base classes (shared tiers + exchange-specific subclasses under io.github.ccxt.base.exchanges). */
+export const JAVA_BASE_CLASSES = new Set([
+    'BaseExchange',
+    'Exchange',
+    'PredictionExchange',
+    'DydxExchange',
+    'MexcExchange',
+    'StarknetExchange',
+    'ZklinkExchange',
+]);
+
+export function isJavaBaseClass(name: string | undefined): boolean {
+    return name !== undefined && JAVA_BASE_CLASSES.has(name);
+}
+
 /**
  * Exact Java parameter & return types for overridden sync methods on BaseExchange.
  * Ensures generated subclasses always satisfy Java's invariant override rules.

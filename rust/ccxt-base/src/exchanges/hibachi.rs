@@ -597,16 +597,15 @@ impl Hibachi {
         let mut feeRateInternal16: String = self.int_to_base16(&(self.parse_to_int(&(feeRateInternal))), &[]);
         let mut feeRatePadded: String = { let __s = feeRateInternal16; let __n = (16i64).max(0) as usize; let __p: &str = "0"; let __len = __s.chars().count(); if __len >= __n || __p.is_empty() { __s } else { let __need = __n - __len; let mut __out: String = __p.chars().cycle().take(__need).collect(); __out.push_str(&__s); __out } };
         let mut encodedFeeRate: Bytes = self.base16_to_binary(Value::from(feeRatePadded), &[]);
-        let mut encodedPrice: Value = Value::from(self.binary_concat(Value::Null, &[]));
+        let mut encodedPrice: Bytes = self.binary_concat(Value::Null, &[]);
         if ((type_var) == Some("limit")) {
             let mut priceStr: Option<String> = { let __ba0 = self.safe_string_k_opt(market, "symbol", &[]); self.price_to_precision(__ba0.as_deref(), &(price)) };
             let mut priceInternal: Option<String> = (if let Value::Str(__s) = Precise::stringDivPrec(&((if let Value::Str(__s) = Precise::stringDiv(&((if let Value::Str(__s) = Precise::stringMul(&((if let Value::Str(__s) = Precise::stringMul(&(priceStr), &(priceFactor)) { Some(__s.into_owned()) } else { None })), &(format!("{}{}", "1e", self.safe_string_k_opt(&(info), "settlementDecimals", &[]).unwrap_or_default()))) { Some(__s.into_owned()) } else { None })), &(underlying)) { Some(__s.into_owned()) } else { None })), &(one), &(Value::from(0i64))) { Some(__s.into_owned()) } else { None });
             let mut price16: String = self.int_to_base16(&(self.parse_to_int(&(priceInternal))), &[]);
             let mut pricePadded: String = { let __s = price16; let __n = (16i64).max(0) as usize; let __p: &str = "0"; let __len = __s.chars().count(); if __len >= __n || __p.is_empty() { __s } else { let __need = __n - __len; let mut __out: String = __p.chars().cycle().take(__need).collect(); __out.push_str(&__s); __out } };
-            // @ts-expect-error
-            encodedPrice = Value::from(self.base16_to_binary(Value::from(pricePadded), &[]));
+            encodedPrice = self.base16_to_binary(Value::from(pricePadded), &[]);
         }
-        let mut message: Bytes = self.binary_concat(encodedNonce, &[Value::from(encodedMarketId), Value::from(encodedQuantity), Value::from(encodedSide), encodedPrice, Value::from(encodedFeeRate)]);
+        let mut message: Bytes = self.binary_concat(encodedNonce, &[Value::from(encodedMarketId), Value::from(encodedQuantity), Value::from(encodedSide), Value::from(encodedPrice), Value::from(encodedFeeRate)]);
         return message;
     }
 

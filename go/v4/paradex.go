@@ -6,7 +6,7 @@ package ccxt
 import "strings"
 
 type Paradex struct {
-	Exchange
+	StarknetExchange
 }
 
 func newParadex() *Paradex {

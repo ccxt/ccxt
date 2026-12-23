@@ -170,6 +170,10 @@ public class Krakenfutures extends KrakenfuturesApi {
                     symbol = ((((((base + "/") + quote) + ":") + settle) + "-") + this.yymmdd(expiry));
                 }
             }
+            // tradeable stays true on contracts that already stopped trading
+            Boolean suspended = this.safeBool(market, "suspended", false);
+            Boolean expired = this.safeBool(market, "isExpired", false);
+            Boolean active = (((((java.util.Objects.equals(this.safeBool(market, "tradeable", null), true))) && ((!(Boolean.TRUE.equals(suspended)))))) && ((!(Boolean.TRUE.equals(expired)))));
             Map<String, Object> _m8 = new HashMap<String, Object>();
             _m8.put("id", id);
             _m8.put("symbol", symbol);
@@ -186,7 +190,7 @@ public class Krakenfutures extends KrakenfuturesApi {
             _m8.put("future", future);
             _m8.put("option", false);
             _m8.put("index", index);
-            _m8.put("active", this.safeBool(market, "tradeable", null));
+            _m8.put("active", active);
             _m8.put("contract", contract);
             _m8.put("linear", linear);
             _m8.put("inverse", inverse);

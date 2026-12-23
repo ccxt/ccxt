@@ -2990,7 +2990,11 @@ class binance(ccxt.async_support.binance):
                 })
                 # hoisted out of the delay call: the transpilers garble an inline
                 # dict literal nested inside a delay argument
-                delayParams = paramsOmitted
+                # carry the resolved type: keepAliveListenKey falls back to defaultType
+                # ('spot') otherwise, looks up the wrong options bucket and never renews
+                delayParams = self.extend(paramsOmitted, {
+                    'type': type,
+                })
                 if isStock:
                     delayParams = self.extend(paramsOmitted, {
                         'type': 'stock',
@@ -2998,6 +3002,7 @@ class binance(ccxt.async_support.binance):
                     })
                 elif isPortfolioMargin:
                     delayParams = self.extend(paramsOmitted, {
+                        'type': type,
                         'portfolioMargin': True,
                     })
                 self.delay(listenKeyRefreshRate, self.keep_alive_listen_key, delayParams)
@@ -3098,14 +3103,17 @@ class binance(ccxt.async_support.binance):
         if isStock:
             refreshRateKey = 'stockListenKeyRefreshRate'
         listenKeyRefreshRate = self.safe_integer(self.options, refreshRateKey, 1200000)
-        delayParams = paramsOmitted
+        # params had type omitted above - restore it so the next cycle routes back here
+        delayParams = self.extend(paramsOmitted, {
+            'type': type,
+        })
         if isStock:
-            # params had type omitted above - restore it so the next cycle routes back here
             delayParams = self.extend(paramsOmitted, {
                 'type': 'stock',
             })
         elif isPortfolioMargin:
             delayParams = self.extend(paramsOmitted, {
+                'type': type,
                 'portfolioMargin': True,
             })
         for i in range(0, len(clients)):

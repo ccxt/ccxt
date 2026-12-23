@@ -6,7 +6,7 @@ namespace ccxt\async\abstract;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 
-abstract class paradex extends \ccxt\async\Exchange {
+abstract class paradex extends \ccxt\async\base\exchanges\StarknetExchange {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
