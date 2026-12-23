@@ -669,7 +669,22 @@ public partial class BaseExchange
                 this.connected.TrySetException(connectionError);
             }
             this.reset(error);
-            this.onErrorCallback?.Invoke(this, error);
+            // the callback is the exchange's virtual onError (and any override of
+            // it). the futures already carry the error, so a throw here must not
+            // reach the transport loops: PingLoop's keepalive timeout would skip
+            // its Close(), and nothing awaits the loops to observe it anyway.
+            // see https://github.com/ccxt/ccxt/issues/29412
+            try
+            {
+                this.onErrorCallback?.Invoke(this, error);
+            }
+            catch (Exception callbackError)
+            {
+                if (this.verbose)
+                {
+                    Console.WriteLine($"onError callback error: {callbackError}");
+                }
+            }
         }
 
         public void onOpen()
@@ -680,10 +695,7 @@ public partial class BaseExchange
             // Awaiters can resume inline in SetResult: publish the ready state first.
             this.connected.SetResult(true);
             // this.clearConnectionTimeout();
-            Task.Run(async () =>
-            {
-                PingLoop();
-            });
+            _ = Task.Run(this.PingLoop);
         }
 
         public Task connect(int backoffDelay = 0)
@@ -725,7 +737,10 @@ public partial class BaseExchange
             }
         }
 
-        public async void PingLoop()
+        // a Task, not async void: an exception that still got past the catch
+        // below would fault this task instead of being rethrown on the thread
+        // pool, where it terminates the host process (ccxt/ccxt#29412)
+        public async Task PingLoop()
         {
             try
             {
@@ -991,7 +1006,10 @@ public partial class BaseExchange
 
         private async Task Receiving(ClientWebSocket webSocket)
         {
-            var buffer = new byte[10485760]; // 10MB, check best size later
+            // one frame chunk at a time: a message of any size is put together in `memory` below, so the
+            // buffer only needs to be big enough to keep the number of reads low (a 10MB one per connection
+            // cost 10MB of memory for every socket an instance keeps open)
+            var buffer = new byte[64 * 1024];
             try
             {
                 while (webSocket.State == WebSocketState.Open)
@@ -1020,7 +1038,6 @@ public partial class BaseExchange
                     else if (result.MessageType == WebSocketMessageType.Binary)
                     {
 
-                        var msgBinary = buffer.Take(result.Count).ToArray();
                         // Use memory.ToArray() to get the FULL message (all frames), not just the last chunk
                         var msgBinaryMemory = memory.ToArray();
                         // Handle binary message
@@ -1033,13 +1050,13 @@ public partial class BaseExchange
                         if (!this.decompressBinary)
                         {
                             this.markAlive(); // this arm bypasses TryHandleMessage, raw-binary frames are liveness too
-                            this.dispatchMessage(msgBinary);
+                            this.dispatchMessage(msgBinaryMemory);
                             continue;
                         }
 
-                        if (this.LooksLikeRawDeflate(msgBinary))
+                        if (this.LooksLikeRawDeflate(msgBinaryMemory))
                         {
-                            string decompressedString = System.Text.Encoding.UTF8.GetString(msgBinary);
+                            string decompressedString = System.Text.Encoding.UTF8.GetString(msgBinaryMemory);
                             if (this.verbose)
                             {
                                 Console.WriteLine($"On raw binary message decompressed {decompressedString}");
@@ -1068,7 +1085,7 @@ public partial class BaseExchange
                         }
 
                         // assume GZip (magic bytes: 0x1F 0x8B)
-                        // use msgBinaryMemory (full reassembled message) not msgBinary (last chunk only)
+                        // use msgBinaryMemory: the full reassembled message, not only its last chunk
                         bool isGZip = msgBinaryMemory.Length > 1 && msgBinaryMemory[0] == 0x1F && msgBinaryMemory[1] == 0x8B;
 
                         if (isGZip)

@@ -744,12 +744,18 @@ function startWsRecording (exchange, methodName: string, args: any[], cliOptions
         return;
     }
     wsRecording.active = true;
-    const origHandleMessage = exchange.handleMessage.bind (exchange);
-    exchange.handleMessage = (client, message) => {
-        // roundtrip so the saved frame is a plain json value with nulls kept
-        wsRecording.frames.push ({ 'url': client.url, 'message': JSON.parse (jsonStringify (message)) });
-        return origHandleMessage (client, message);
-    };
+    // Older ccxt releases route all frames through handleMessage.
+    for (const handlerName of [ 'handleMessage', 'handleListMessage', 'handleTextMessage' ]) {
+        if (typeof exchange[handlerName] !== 'function') {
+            continue;
+        }
+        const origHandler = exchange[handlerName].bind (exchange);
+        exchange[handlerName] = (client, message) => {
+            // roundtrip so the saved frame is a plain json value with nulls kept
+            wsRecording.frames.push ({ 'url': client.url, 'message': JSON.parse (jsonStringify (message)) });
+            return origHandler (client, message);
+        };
+    }
     // wrap every client's send so the outgoing frames (subscribe requests
     // etc) are captured too — saved as the entry's 'sentMessages'
     const origClientFn = exchange.client.bind (exchange);

@@ -2,7 +2,7 @@
 //  ---------------------------------------------------------------------------
 
 import hashkeyRest from '../hashkey.js';
-import { AuthenticationError, ExchangeError } from '../base/errors.js';
+import { AuthenticationError, ExchangeError, NetworkError } from '../base/errors.js';
 import type { List, BalanceAccount, Balances, Dict, Dictionary, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, MarketInterface, NullableDict, NullableList } from '../base/types.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import Client from '../base/ws/Client.js';
@@ -24,6 +24,10 @@ export default class hashkey extends hashkeyRest {
                 'watchTrades': true,
                 'watchTradesForSymbols': false,
                 'watchPositions': false,
+                'unWatchOHLCV': true,
+                'unWatchOrderBook': true,
+                'unWatchTicker': true,
+                'unWatchTrades': true,
             },
             'urls': {
                 'api': {
@@ -66,6 +70,50 @@ export default class hashkey extends hashkeyRest {
         };
         const url: string = this.urls['api']['ws']['public'];
         return await this.watch (url, messageHash, this.deepExtend (request, params), messageHash);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name hashkey#unSubscribePublic
+     * @description sends a cancel request for a public topic and drops the subscription and its cache
+     * @param {object} market the market to unsubscribe from
+     * @param {string} topic exchange topic name the subscription was opened with
+     * @param {string} subHash the messageHash the watch method subscribed with
+     * @param {object} subscription the cache to clean, see cleanCache
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true
+     */
+    async unSubscribePublic (market: MarketInterface, topic: string, subHash: string, subscription: Dict, params: Dict = {}): Promise<boolean> {
+        const url: string = this.urls['api']['ws']['public'];
+        const client = this.client (url);
+        const isSubscribed = (subHash in client.subscriptions);
+        const request: Dict = {
+            'symbol': market['id'],
+            'topic': topic,
+            'event': 'cancel',
+        };
+        const message: Dict = this.deepExtend (request, params);
+        try {
+            if (isSubscribed) {
+                // Queue behind any subscribe still waiting for the connection or throttle.
+                await this.sendWsMessage (url, message);
+            } else {
+                // Best effort only: do not open a new connection just to cancel.
+                await client.send (message);
+            }
+        } catch (e) {
+            if (isSubscribed) {
+                throw new NetworkError (this.id + ' could not unsubscribe ' + subHash);
+            }
+        }
+        // HashKey does not acknowledge cancels. Clean up after the write, but do not
+        // remove a new watch started during a best-effort cancel.
+        if (isSubscribed || !(subHash in client.subscriptions)) {
+            this.cleanCache (subscription);
+            this.cleanUnsubscription (client, subHash, 'unsubscribe:' + subHash);
+        }
+        return true;
     }
 
     async watchPrivate (messageHash: string): Promise<ArrayCache> {
@@ -112,6 +160,32 @@ export default class hashkey extends hashkeyRest {
         return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
+    /**
+     * @method
+     * @name hashkey#unWatchOHLCV
+     * @description stops watching candlesticks for a market and timeframe
+     * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+     * @param {string} symbol unified symbol of the market to unwatch OHLCV data for
+     * @param {string} timeframe the length of time each candle represents
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true
+     */
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<boolean> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (symbol);
+        const symbolValue: string = market['symbol'];
+        const interval = this.safeString (this.timeframes, timeframe, timeframe);
+        const topic = 'kline_' + interval;
+        const subHash = 'ohlcv:' + symbolValue + ':' + timeframe;
+        const subscription: Dict = {
+            'topic': 'ohlcv',
+            'symbolsAndTimeframes': [ [ symbolValue, timeframe ] ],
+        };
+        return await this.unSubscribePublic (market, topic, subHash, subscription, params);
+    }
+
     handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
@@ -148,6 +222,11 @@ export default class hashkey extends hashkeyRest {
         if (timeframe === undefined) {
             return;
         }
+        const messageHash = 'ohlcv:' + symbol + ':' + timeframe;
+        if (!(messageHash in client.subscriptions)) {
+            // Ignore candles still in flight after cancellation.
+            return;
+        }
         const ohlcvsBySymbol: Dictionary<Dictionary<ArrayCacheByTimestamp>> = this.ohlcvs;
         const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (ohlcvsBySymbol, symbol, {});
         if (!(timeframe in symbolOhlcvs)) {
@@ -163,7 +242,6 @@ export default class hashkey extends hashkeyRest {
             const parsed = this.parseWsOHLCV (candle, market);
             stored.append (parsed);
         }
-        const messageHash = 'ohlcv:' + symbol + ':' + timeframe;
         client.resolve (stored, messageHash);
     }
 
@@ -211,6 +289,29 @@ export default class hashkey extends hashkeyRest {
         return await this.wathPublic (market, topic, messageHash, params);
     }
 
+    /**
+     * @method
+     * @name hashkey#unWatchTicker
+     * @description stops watching the ticker for a market
+     * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+     * @param {string} symbol unified symbol of the market to unwatch the ticker for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true
+     */
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<boolean> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (symbol);
+        const symbolValue: string = market['symbol'];
+        const subHash = 'ticker:' + symbolValue;
+        const subscription: Dict = {
+            'topic': 'ticker',
+            'symbols': [ symbolValue ],
+        };
+        return await this.unSubscribePublic (market, 'realtimes', subHash, subscription, params);
+    }
+
     handleTicker (client: Client, message: Dict): void {
         //
         //     {
@@ -244,6 +345,10 @@ export default class hashkey extends hashkeyRest {
         const ticker = this.parseTicker (this.safeDict (data, 0, {}));
         const symbol = this.safeString (ticker, 'symbol', '');
         const messageHash = 'ticker:' + symbol;
+        if (!(messageHash in client.subscriptions)) {
+            // a ticker hashkey pushed before it processed an unWatchTicker, which it does not acknowledge
+            return;
+        }
         this.tickers[(symbol as string)] = ticker;
         client.resolve (ticker, messageHash);
     }
@@ -276,6 +381,29 @@ export default class hashkey extends hashkeyRest {
         return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
+    /**
+     * @method
+     * @name hashkey#unWatchTrades
+     * @description stops watching trades for a market
+     * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+     * @param {string} symbol unified market symbol of the market trades were made in
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true
+     */
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<boolean> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (symbol);
+        const symbolValue: string = market['symbol'];
+        const subHash = 'trades:' + symbolValue;
+        const subscription: Dict = {
+            'topic': 'trades',
+            'symbols': [ symbolValue ],
+        };
+        return await this.unSubscribePublic (market, 'trade', subHash, subscription, params);
+    }
+
     handleTrades (client: Client, message: Dict): void {
         //
         //     {
@@ -304,6 +432,11 @@ export default class hashkey extends hashkeyRest {
         const marketId = this.safeString (message, 'symbol');
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
+        const messageHash = 'trades:' + symbol;
+        if (!(messageHash in client.subscriptions)) {
+            // Ignore trades still in flight after cancellation.
+            return;
+        }
         const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
         if (!(symbol in tradesBySymbol)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
@@ -320,7 +453,6 @@ export default class hashkey extends hashkeyRest {
                 stored.append (parsed);
             }
         }
-        const messageHash = 'trades' + ':' + symbol;
         client.resolve (stored, messageHash);
     }
 
@@ -344,6 +476,29 @@ export default class hashkey extends hashkeyRest {
         const messageHash = 'orderbook:' + symbolValue;
         const orderbook: WsOrderBook = await this.wathPublic (market, topic, messageHash, params);
         return orderbook.limit ();
+    }
+
+    /**
+     * @method
+     * @name hashkey#unWatchOrderBook
+     * @description stops watching the order book for a market
+     * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+     * @param {string} symbol unified symbol of the market to unwatch the order book for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true
+     */
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<boolean> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (symbol);
+        const symbolValue: string = market['symbol'];
+        const subHash = 'orderbook:' + symbolValue;
+        const subscription: Dict = {
+            'topic': 'orderbook',
+            'symbols': [ symbolValue ],
+        };
+        return await this.unSubscribePublic (market, 'depth', subHash, subscription, params);
     }
 
     handleOrderBook (client: Client, message: Dict): void {
@@ -379,6 +534,10 @@ export default class hashkey extends hashkeyRest {
         const marketId = this.safeString (message, 'symbol');
         const symbol = this.safeSymbol (marketId);
         const messageHash = 'orderbook:' + symbol;
+        if (!(messageHash in client.subscriptions)) {
+            // Ignore snapshots still in flight after cancellation.
+            return;
+        }
         const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
         if (!(symbol in orderbooks)) {
             orderbooks[symbol] = this.orderBook ({});
