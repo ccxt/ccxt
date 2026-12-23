@@ -3368,7 +3368,8 @@ export class BaseExchange {
     marketsCacheFilePath (): string {
         const sandboxFlag = this.isSandboxModeEnabled ? '_sandbox' : '';
         const tempDir = this.getTempDir ();
-        return tempDir + '/ccxt_cache_' + this.id + '_markets_currencies' + sandboxFlag + '-json.ccxtfile';
+        // getTempDir () already ends with the platform separator
+        return tempDir + 'ccxt_cache_' + this.id + '_markets_currencies' + sandboxFlag + '-json.ccxtfile';
     }
 
     marketsCacheRead (): [NullableList, NullableDict] {
@@ -3378,21 +3379,26 @@ export class BaseExchange {
         if (Precise.stringGt (cacheMinutesString, '0')) {
             const cacheFilePath = this.marketsCacheFilePath ();
             if (this.existsFile (cacheFilePath)) {
-                const content = this.readFile (cacheFilePath);
+                const content = this.readFile (cacheFilePath) as string;
                 if (content !== undefined && content !== '' && content !== '{}') {
-                    // @ts-expect-error
-                    const values = JSON.parse (content);
-                    const saveTimestamp = this.safeInteger (values, 'saveTimestamp');
-                    if (saveTimestamp !== undefined) {
-                        // if not expired
-                        const expirationMs = this.parseToInt (Precise.stringMul (cacheMinutesString, '60000'));
-                        const sumValue = this.sum (saveTimestamp, expirationMs);
-                        const compareToValue: int = (sumValue !== undefined) ? sumValue : 0;
-                        if (this.milliseconds () < compareToValue) {
-                            const markets = this.safeList (values, 'markets');
-                            const currencies = this.safeDict (values, 'currencies');
-                            return [ markets, currencies ];
+                    // parseJson returns undefined on malformed/truncated content, so a broken cache file is a cache miss
+                    try {
+                        const values = JSON.parse (content);
+                        const saveTimestamp = this.safeInteger (values, 'saveTimestamp');
+                        if (saveTimestamp !== undefined) {
+                            // if not expired
+                            const expirationMs = this.parseToInt (Precise.stringMul (cacheMinutesString, '60000'));
+                            const sumValue = this.sum (saveTimestamp, expirationMs);
+                            const compareToValue: int = (sumValue !== undefined) ? sumValue : 0;
+                            if (this.milliseconds () < compareToValue) {
+                                const markets = this.safeList (values, 'markets');
+                                const currencies = this.safeDict (values, 'currencies');
+                                return [ markets, currencies ];
+                            }
                         }
+                    } catch (e) {
+                        // ignore JSON parse errors and treat as cache miss
+                        return [ undefined, undefined ];
                     }
                 }
             }
