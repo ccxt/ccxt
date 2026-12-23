@@ -1833,6 +1833,8 @@ class gate(Exchange, ImplicitAPI):
                 'HIT': 'HITCHAIN',
                 'MM': 'MILLION',
                 'MPH': 'MORPHER',
+                'NANO': 'XNO',
+                'XNO': 'XNOETH',
                 'POINT': 'GATEPOINT',
                 'RAI': 'RAIREFLEXINDEX',
                 'SBTC': 'SUPERBITCOIN',

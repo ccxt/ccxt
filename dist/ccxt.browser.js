@@ -363850,6 +363850,8 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
                 'HIT': 'HITCHAIN',
                 'MM': 'MILLION',
                 'MPH': 'MORPHER',
+                'NANO': 'XNO',
+                'XNO': 'XNOETH',
                 'POINT': 'GATEPOINT',
                 'RAI': 'RAIREFLEXINDEX',
                 'SBTC': 'SUPERBITCOIN',
