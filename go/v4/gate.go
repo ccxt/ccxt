@@ -1823,6 +1823,8 @@ func (this *Gate) Describe() map[string]any {
 			"HIT":     "HITCHAIN",
 			"MM":      "MILLION",
 			"MPH":     "MORPHER",
+			"NANO":    "XNO",
+			"XNO":     "XNOETH",
 			"POINT":   "GATEPOINT",
 			"RAI":     "RAIREFLEXINDEX",
 			"SBTC":    "SUPERBITCOIN",
