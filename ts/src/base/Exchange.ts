@@ -3384,11 +3384,12 @@ export class BaseExchange {
                 marketTypesString = this.json (marketTypesList);
             }
         }
-        marketTypesString = marketTypesString.replace ('{', '_');
-        marketTypesString = marketTypesString.replace ('}', '_');
-        marketTypesString = marketTypesString.replace ('[', '_');
-        marketTypesString = marketTypesString.replace (']', '_');
+        marketTypesString = marketTypesString.replaceAll ('{', '_');
+        marketTypesString = marketTypesString.replaceAll ('}', '_');
+        marketTypesString = marketTypesString.replaceAll ('[', '_');
+        marketTypesString = marketTypesString.replaceAll (']', '_');
         marketTypesString = marketTypesString.replaceAll ('"', '_');
+        marketTypesString = marketTypesString.replaceAll ('/', '_');
         return tempDir + 'ccxt-cache-' + this.id + '-markets-currencies' + sandboxFlag + apiKeyHash + '-' + marketTypesString + '.ccxtfile';
     }
 
