@@ -204,7 +204,7 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     public Object timeout = 10000; // default timeout 10s
-    public init marketsCacheMinutes  = 0;
+    public int marketsCacheMinutes = 0;
     // If you have these constants elsewhere, remove these placeholders.
     // HTTP
     public HttpClient httpClient;                         // no default (like C#)

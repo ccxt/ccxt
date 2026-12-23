@@ -3383,7 +3383,8 @@ export class BaseExchange {
                     const saveTimestamp = this.safeInteger (values, 'saveTimestamp');
                     if (saveTimestamp !== undefined) {
                         // if not expired
-                        const expirationMs = this.parseToInt (this.marketsCacheMinutes * 60000);
+                        const cacheMinutesString = this.numberToString (this.marketsCacheMinutes);
+                        const expirationMs = this.parseToInt (Precise.stringMul (cacheMinutesString, '60000'));
                         const sumValue = this.sum (saveTimestamp, expirationMs);
                         const compareToValue: int = (sumValue !== undefined) ? sumValue : 0;
                         if (this.milliseconds () < compareToValue) {
