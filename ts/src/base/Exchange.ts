@@ -3372,7 +3372,7 @@ export class BaseExchange {
         return dirPath + '/ccxt_cache_' + this.id + '_markets_currencies' + sandboxFlag + '-json.ccxtfile';
     }
 
-    marketsCacheRead (): [NullableDict, NullableDict] {
+    marketsCacheRead (): [NullableList, NullableDict] {
         // only write if user has enabled caching
         if (this.marketsCacheMinutes > 0) {
             const cacheFilePath = this.marketsCacheFilePath ();

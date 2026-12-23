@@ -1013,8 +1013,8 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     // ------------------------------------------------------------------------
-    // file io (read-only in java, same whitelist as the other ports):
-    // only files with whitelisted extensions (.ccxtfile, .pem) can be accessed
+    // file io (same whitelist as the other ports):
+    // only files with whitelisted extensions (.ccxtfile, .pem, .wasm) can be accessed
 
     public String getTempDir() {
         String tmp = java.nio.file.Paths.get(System.getProperty("java.io.tmpdir")).toAbsolutePath().normalize().toString();
@@ -1043,6 +1043,26 @@ public class BaseExchange implements SharedExchangeSurface {
             return new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(resolved)), StandardCharsets.UTF_8);
         } catch (java.io.IOException e) {
             throw new IllegalArgumentException("File not found: " + filePath, e);
+        }
+    }
+
+    public boolean writeFile(Object filePath, Object data) {
+        String resolved = this.ensureWhitelistedFile(filePath);
+        try {
+            java.nio.file.Files.write(java.nio.file.Paths.get(resolved), String.valueOf(data).getBytes(StandardCharsets.UTF_8));
+            return true;
+        } catch (java.io.IOException e) {
+            // silent fail, same as the other ports
+            return false;
+        }
+    }
+
+    public boolean existsFile(Object filePath) {
+        String resolved = this.ensureWhitelistedFile(filePath);
+        try {
+            return java.nio.file.Files.exists(java.nio.file.Paths.get(resolved));
+        } catch (SecurityException e) {
+            return false;
         }
     }
 
