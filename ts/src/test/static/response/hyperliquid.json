@@ -729,12 +729,12 @@
                         "cost": 24.24257,
                         "fee": {
                             "currency": "USDC",
-                            "cost": 0.01532
+                            "cost": 0.012896
                         },
                         "fees": [
                             {
                                 "currency": "USDC",
-                                "cost": 0.01532
+                                "cost": 0.012896
                             }
                         ]
                     }
