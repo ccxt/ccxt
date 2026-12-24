@@ -202,6 +202,102 @@
                         }
                     ]
                 ]
+            },
+            {
+                "description": "usdc perpetual trades come on the trade_p channel, the trade one is refused as an invalid argument; frames from a live connection",
+                "input": [
+                    "ETH/USDC:USDC"
+                ],
+                "url": "wss://ws.phemex.com",
+                "messages": [
+                    {
+                        "error": null,
+                        "id": 1,
+                        "result": {
+                            "status": "success"
+                        }
+                    },
+                    {
+                        "dts": 1798110099675117600,
+                        "mts": 1798110091214459400,
+                        "sequence": 13912057595,
+                        "symbol": "ETHUSDC",
+                        "trades_p": [
+                            [
+                                1798110091204837600,
+                                "Sell",
+                                "1562.63",
+                                "0.6"
+                            ],
+                            [
+                                1798110085504148700,
+                                "Buy",
+                                "1562.65",
+                                "0.55"
+                            ]
+                        ],
+                        "type": "snapshot"
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "trade_p.subscribe",
+                        "id": 1,
+                        "params": [
+                            "ETHUSDC"
+                        ]
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": [
+                            1798110085504148700,
+                            "Buy",
+                            "1562.65",
+                            "0.55"
+                        ],
+                        "id": null,
+                        "symbol": "ETH/USDC:USDC",
+                        "timestamp": 1798110085504,
+                        "datetime": "2026-12-24T11:01:25.504Z",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 1562.65,
+                        "amount": 0.55,
+                        "cost": 0,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "info": [
+                            1798110091204837600,
+                            "Sell",
+                            "1562.63",
+                            "0.6"
+                        ],
+                        "id": null,
+                        "symbol": "ETH/USDC:USDC",
+                        "timestamp": 1798110091204,
+                        "datetime": "2026-12-24T11:01:31.204Z",
+                        "order": null,
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 1562.63,
+                        "amount": 0.6,
+                        "cost": 0,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
             }
         ],
         "watchOrderBook": [
@@ -491,6 +587,120 @@
                     "nonce": 40389360005,
                     "symbol": "BTC/USDT"
                 }
+            },
+            {
+                "description": "usdc perpetual order book comes on the orderbook_p channel, the orderbook one is refused as an invalid argument; frames from a live connection",
+                "input": [
+                    "ETH/USDC:USDC"
+                ],
+                "url": "wss://ws.phemex.com",
+                "messages": [
+                    {
+                        "error": null,
+                        "id": 1,
+                        "result": {
+                            "status": "success"
+                        }
+                    },
+                    {
+                        "depth": 30,
+                        "dts": 1798110099676105000,
+                        "mts": 1798110099258027800,
+                        "orderbook_p": {
+                            "asks": [
+                                [
+                                    "1561.57",
+                                    "13.87"
+                                ],
+                                [
+                                    "1561.63",
+                                    "39.43"
+                                ],
+                                [
+                                    "1561.7",
+                                    "13.45"
+                                ],
+                                [
+                                    "1561.8",
+                                    "13.45"
+                                ]
+                            ],
+                            "bids": [
+                                [
+                                    "1561.4",
+                                    "0.81"
+                                ],
+                                [
+                                    "1561.33",
+                                    "13.09"
+                                ],
+                                [
+                                    "1561.31",
+                                    "61.58"
+                                ],
+                                [
+                                    "1561.27",
+                                    "11.11"
+                                ]
+                            ]
+                        },
+                        "sequence": 13912700036,
+                        "symbol": "ETHUSDC",
+                        "timestamp": 1798110099230001400,
+                        "type": "snapshot"
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "orderbook_p.subscribe",
+                        "id": 1,
+                        "params": [
+                            "ETHUSDC"
+                        ]
+                    }
+                ],
+                "parsedResponse": {
+                    "bids": [
+                        [
+                            1561.4,
+                            0.81
+                        ],
+                        [
+                            1561.33,
+                            13.09
+                        ],
+                        [
+                            1561.31,
+                            61.58
+                        ],
+                        [
+                            1561.27,
+                            11.11
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            1561.57,
+                            13.87
+                        ],
+                        [
+                            1561.63,
+                            39.43
+                        ],
+                        [
+                            1561.7,
+                            13.45
+                        ],
+                        [
+                            1561.8,
+                            13.45
+                        ]
+                    ],
+                    "timestamp": 1798110099230,
+                    "datetime": "2026-12-24T11:01:39.230Z",
+                    "nonce": 13912700036,
+                    "symbol": "ETH/USDC:USDC"
+                }
             }
         ],
         "unWatchTrades": [
@@ -541,6 +751,32 @@
                         "id": 1,
                         "params": [
                             "BTCUSDT"
+                        ]
+                    }
+                ],
+                "parsedResponse": true
+            },
+            {
+                "description": "usdc perpetual trades unsubscribe on the trade_p channel",
+                "input": [
+                    "ETH/USDC:USDC"
+                ],
+                "url": "wss://ws.phemex.com",
+                "messages": [
+                    {
+                        "error": null,
+                        "id": 1,
+                        "result": {
+                            "status": "success"
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "trade_p.unsubscribe",
+                        "id": 1,
+                        "params": [
+                            "ETHUSDC"
                         ]
                     }
                 ],
@@ -603,6 +839,151 @@
                     }
                 ],
                 "parsedResponse": true
+            },
+            {
+                "description": "usdc perpetual 1m candles unsubscribe on the kline_p channel",
+                "input": [
+                    "ETH/USDC:USDC",
+                    "1m"
+                ],
+                "url": "wss://ws.phemex.com",
+                "messages": [
+                    {
+                        "error": null,
+                        "id": 1,
+                        "result": {
+                            "status": "success"
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "kline_p.unsubscribe",
+                        "id": 1,
+                        "params": [
+                            "ETHUSDC",
+                            60
+                        ]
+                    }
+                ],
+                "parsedResponse": true
+            }
+        ],
+        "watchOHLCV": [
+            {
+                "description": "usdc perpetual candles come on the kline_p channel, the kline one is accepted and stays silent; frames from a live connection",
+                "input": [
+                    "ETH/USDC:USDC",
+                    "1m"
+                ],
+                "url": "wss://ws.phemex.com",
+                "messages": [
+                    {
+                        "error": null,
+                        "id": 1,
+                        "result": {
+                            "status": "success"
+                        }
+                    },
+                    {
+                        "dts": 1798110099669373400,
+                        "kline_p": [
+                            [
+                                1798110060,
+                                60,
+                                "1562.91",
+                                "1562.54",
+                                "1562.65",
+                                "1561.79",
+                                "1562.63",
+                                "10.1",
+                                "15775.7685"
+                            ],
+                            [
+                                1798110000,
+                                60,
+                                "1565.38",
+                                "1565.26",
+                                "1565.26",
+                                "1562.04",
+                                "1562.91",
+                                "15.42",
+                                "24098.6703"
+                            ],
+                            [
+                                1798109940,
+                                60,
+                                "1565.9",
+                                "1565.91",
+                                "1566.32",
+                                "1565.38",
+                                "1565.38",
+                                "3.81",
+                                "5965.6126"
+                            ]
+                        ],
+                        "mts": 1798110091214459400,
+                        "sequence": 13912698622,
+                        "symbol": "ETHUSDC",
+                        "type": "snapshot"
+                    },
+                    {
+                        "dts": 1798110091215478000,
+                        "kline_p": [
+                            [
+                                1798110060,
+                                60,
+                                "1562.91",
+                                "1562.54",
+                                "1562.65",
+                                "1561.79",
+                                "1562.63",
+                                "10.1",
+                                "15775.7685"
+                            ]
+                        ],
+                        "mts": 1798110091214459400,
+                        "sequence": 13912698622,
+                        "symbol": "ETHUSDC",
+                        "type": "incremental"
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "kline_p.subscribe",
+                        "id": 1,
+                        "params": [
+                            "ETHUSDC",
+                            60
+                        ]
+                    }
+                ],
+                "parsedResponse": [
+                    [
+                        1798109940000,
+                        1565.91,
+                        1566.32,
+                        1565.38,
+                        1565.38,
+                        3.81
+                    ],
+                    [
+                        1798110000000,
+                        1565.26,
+                        1565.26,
+                        1562.04,
+                        1562.91,
+                        15.42
+                    ],
+                    [
+                        1798110060000,
+                        1562.54,
+                        1562.65,
+                        1561.79,
+                        1562.63,
+                        10.1
+                    ]
+                ]
             }
         ]
     }
