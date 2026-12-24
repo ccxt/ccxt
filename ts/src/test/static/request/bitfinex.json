@@ -278,6 +278,17 @@
         ],
         "fetchOHLCV": [
             {
+                "description": "swap weekly ohlcv: 1W begins on Monday",
+                "method": "fetchOHLCV",
+                "url": "https://api-pub.bitfinex.com/v2/candles/trade:1W:tBTCF0:USTF0/hist?sort=1&start=1796601600000&limit=2",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1w",
+                    1796601600000,
+                    2
+                ]
+            },
+            {
                 "description": "Spot fetch OHLCV with timeframe and since arguments",
                 "method": "fetchOHLCV",
                 "url": "https://api-pub.bitfinex.com/v2/candles/trade:1m:tBTCUST/hist?sort=1&start=1552298700000&limit=100",
