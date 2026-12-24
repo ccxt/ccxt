@@ -5380,7 +5380,12 @@ public class Hyperliquid extends HyperliquidApi {
         if (((coin) != null)) {
             marketId = this.coinToMarketId(coin);
         }
-        Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
+        Map<String, Object> marketResolved = this.safeMarket(marketId, null, null, null);
+        if (((marketId) == null)) {
+            marketResolved = this.safeMarket(null, market, null, null);
+        } else if ((((((this.markets) != null))) && ((((this.markets) != null && (this.markets).containsKey(marketId)))))) {
+            marketResolved = this.market(marketId);
+        }
         String amount = this.safeString(delta, "usdc");
         String code = this.safeString(marketResolved, "settle", "USDC");
         Double rate = this.safeNumber(delta, "fundingRate", null);
