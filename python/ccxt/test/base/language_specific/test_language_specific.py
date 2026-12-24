@@ -15,6 +15,7 @@ sys.path.append(root)
 
 from ccxt.test.base.test_deep_extend import test_deep_extend # noqa E402
 from ccxt.test.base.language_specific.test_close_session_leak import test_close_session_leak  # noqa E402  # hand-written python-only
+from ccxt.test.base.language_specific.test_load_markets_cancellation import test_load_markets_cancellation  # noqa E402  # hand-written python-only
 from ccxt.test.base.language_specific.test_precise_instance import test_precise_instance  # noqa E402  # hand-written python-only
 from ccxt.test.base.language_specific.test_sort_by_fallback import test_sort_by_fallback  # noqa E402  # hand-written python-only
 from ccxt.test.base.language_specific.test_sort_by_fallback import test_sort_by_2_fallback  # noqa E402  # hand-written python-only
@@ -28,3 +29,4 @@ async def test_language_specific():
     test_sort_by_2_fallback()
     test_extend_slow_path()
     await test_close_session_leak()
+    await test_load_markets_cancellation()

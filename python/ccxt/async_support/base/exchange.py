@@ -87,6 +87,7 @@ class BaseExchange(SyncExchange):
         self.throttler = None
         super(BaseExchange, self).__init__(config)
         self.markets_loading = None
+        self.markets_loading_callers = 0
         self.reloading_markets = False
 
     async def load_lighter_library(self, path, chainId, privateKey, apiKeyIndex, accountIndex, createClient):
@@ -374,18 +375,23 @@ class BaseExchange(SyncExchange):
             coroutine = self.load_markets_helper(reload, params)
             # coroutines can only be awaited once so we wrap it in a task
             self.markets_loading = asyncio.ensure_future(coroutine)
+            self.markets_loading_callers = 0
+        markets_loading = self.markets_loading
+        self.markets_loading_callers += 1
         try:
-            result = await self.markets_loading
-        except asyncio.CancelledError as e:  # CancelledError is a base exception so we need to catch it explicitly
-            self.reloading_markets = False
-            self.markets_loading = None
-            raise e
-        except Exception as e:
-            self.reloading_markets = False
-            self.markets_loading = None
-            raise e
-        self.reloading_markets = False
-        return result
+            # the task is shared, without the shield cancelling one caller cancels all of them
+            return await asyncio.shield(markets_loading)
+        finally:
+            if self.markets_loading is markets_loading:
+                self.markets_loading_callers -= 1
+                if not markets_loading.done() and self.markets_loading_callers == 0:
+                    markets_loading.cancel()
+                    self.markets_loading = None
+                    self.reloading_markets = False
+                elif markets_loading.done():
+                    self.reloading_markets = False
+                    if markets_loading.cancelled() or markets_loading.exception() is not None:
+                        self.markets_loading = None
 
     async def fetch_markets(self, params={}):
         # markets are returned as a list
