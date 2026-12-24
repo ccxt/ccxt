@@ -5293,7 +5293,11 @@ class hyperliquid(Exchange, ImplicitAPI):
         marketId = None
         if coin is not None:
             marketId = self.coin_to_market_id(coin)
-        marketResolved = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId)
+        if marketId is None:
+            marketResolved = self.safe_market(None, market)
+        elif (self.markets is not None) and (marketId in self.markets):
+            marketResolved = self.market(marketId)
         amount = self.safe_string(delta, 'usdc')
         code = self.safe_string(marketResolved, 'settle', 'USDC')
         rate = self.safe_number(delta, 'fundingRate')

@@ -5536,7 +5536,13 @@ export default class hyperliquid extends Exchange {
         if (coin !== undefined) {
             marketId = this.coinToMarketId(coin);
         }
-        const marketResolved = this.safeMarket(marketId, market);
+        let marketResolved = this.safeMarket(marketId);
+        if (marketId === undefined) {
+            marketResolved = this.safeMarket(undefined, market);
+        }
+        else if ((this.markets !== undefined) && (marketId in this.markets)) {
+            marketResolved = this.market(marketId);
+        }
         const amount = this.safeString(delta, 'usdc');
         const code = this.safeString(marketResolved, 'settle', 'USDC');
         const rate = this.safeNumber(delta, 'fundingRate');
