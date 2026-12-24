@@ -1,3 +1,6 @@
 {
-    "ts/src/base/Exchange.ts": 3
+    "ts/src/base/Exchange.ts": 3,
+    "ts/src/jupiter.ts": 8,
+    "ts/src/prediction/jupiter.ts": 6,
+    "ts/src/raydium.ts": 9
 }

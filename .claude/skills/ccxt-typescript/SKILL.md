@@ -874,6 +874,14 @@ await exchange.fetchTicker('ETH/USDT')
 console.log(exchange.rateLimit)  // Milliseconds between requests
 ```
 
+## Jupiter and Raydium conversion quotes
+
+Set `builderId` or `builderFee` to false in `params` for one conversion quote or in `options` for all quotes to disable the default referral fee.
+
+Jupiter requests 50 basis points (0.50%) by default. When disabled, CCXT omits the default referral account and fee because Jupiter rejects zero basis points. Explicit `referralAccount` and `referralFee` parameters still pass through.
+
+Raydium exact-input quotes request 10 basis points (0.10%) by default and send `referrerBps=0` when disabled. The transaction builder still sends `options.builder` as the referral wallet unless you override `params.referrerWallet`. Raydium requires referral authority for fees. Check the quoted `referrerAmount`. A successful build does not confirm referral tracking.
+
 ## Common Pitfalls
 
 ### Forgetting `await`

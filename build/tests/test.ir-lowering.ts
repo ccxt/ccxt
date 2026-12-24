@@ -178,6 +178,44 @@ test('Rust dictLit preallocates IndexMap capacity for large literals and safeTra
     assert.match(rustOut, /IndexMap::with_capacity\(6\)/);
 });
 
+test('Rust base printer passes stringToBinary bytes directly to eddsa', () => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        class Exchange {
+            stringToBinary(value: string): any { return value; }
+            eddsa(value: any, secret: any, curve: string): string { return ''; }
+            sign(message: string, seed: any): string {
+                return this.eddsa(this.stringToBinary(message), seed, 'ed25519');
+            }
+        }`);
+    const mod = lowerSourceFile(sourceFile, checker, { strict: true });
+    mod.classes[0].methods = mod.classes[0].methods.filter(method => method.name === 'sign');
+    const rustOut = new RustBasePrinter().printModule(mod);
+    assert.match(rustOut, /self\.eddsa\(self\.string_to_binary\([^,\n]+, &\[\]\),/);
+});
+
+test('Go Solana signing calls use the declared base string parameter', () => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        class BaseExchange {
+            safeString(response: Record<string, any>, key: string): string | undefined { return undefined; }
+            signSolanaTransaction(transaction: string): string { return transaction; }
+            signSolanaMessage(message: string): string { return message; }
+        }
+        export default class demo extends BaseExchange {
+            signPayload(response: Record<string, any>): string {
+                const transaction = this.safeString(response, 'transaction');
+                const message = this.safeString(response, 'message');
+                if (transaction === undefined || message === undefined) { throw new Error('missing input'); }
+                this.signSolanaMessage(message);
+                return this.signSolanaTransaction(transaction);
+            }
+        }`);
+    const mod = lowerSourceFile(sourceFile, checker, { strict: true });
+    mod.classes = mod.classes.filter(cls => cls.name === 'demo');
+    const goOut = new GoPrinter().printModule(mod);
+    assert.match(goOut, /this\.SignSolanaMessage\(\*message\)/);
+    assert.match(goOut, /this\.SignSolanaTransaction\(\*transaction\)/);
+});
+
 test('Exchange base subclasses under base/exchanges/ normalize declaringClass to Exchange for Java and Rust', () => {
     const files = ['ts/src/paradex.ts', 'ts/src/dydx.ts', 'ts/src/pro/mexc.ts'];
     const { program, checker } = createIRProgram(files);
