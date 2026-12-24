@@ -194,14 +194,22 @@ def decimal_to_precision(n, rounding_mode=ROUND, precision=None, counting_mode=D
                 return before + '.' + after.ljust(precision, '0')
 
             elif counting_mode == SIGNIFICANT_DIGITS:
-                fsfg = len(list(itertools.takewhile(lambda x: x == '.' or x == '0', precise)))
-                if '.' in precise[fsfg:]:
+                # a minus sign is not a significant digit, pad the digits after it
+                sign = '-' if precise.startswith('-') else ''
+                digits = precise[len(sign):]
+                fsfg = len(list(itertools.takewhile(lambda x: x == '.' or x == '0', digits)))
+                if '.' in digits[fsfg:]:
                     precision += 1
-                return precise[:fsfg] + precise[fsfg:].rstrip('0').ljust(precision, '0')
+                padded = digits[fsfg:].rstrip('0').ljust(precision, '0')
+                # a rounding carry like 9.99 -> 10.0 can leave no decimals to pad
+                if padded.endswith('.'):
+                    padded = padded[:-1]
+                return sign + digits[:fsfg] + padded
         else:
             if counting_mode == SIGNIFICANT_DIGITS:
-                if precision > len(precise):
-                    return precise + '.' + (precision - len(precise)) * '0'
+                length = len(precise) - 1 if precise.startswith('-') else len(precise)
+                if precision > length:
+                    return precise + '.' + (precision - length) * '0'
             elif counting_mode == DECIMAL_PLACES:
                 if precision > 0:
                     return precise + '.' + precision * '0'

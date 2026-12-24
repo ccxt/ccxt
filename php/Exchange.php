@@ -2611,8 +2611,10 @@ class BaseExchange {
                     list($before, $after) = explode('.', $result, 2);
                     $result = $before . '.' . str_pad($after, $numPrecisionDigits, '0');
                 } elseif ($countingMode === SIGNIFICANT_DIGITS) {
-                    if ($result < 1) {
-                        $result = str_pad($result, strcspn($result, '123456789') + $numPrecisionDigits, '0');
+                    // count the digits from the first non-zero one, without the minus sign and the dot
+                    $significant = strlen(str_replace('.', '', substr($result, strcspn($result, '123456789'))));
+                    if ($numPrecisionDigits > $significant) {
+                        $result = $result . str_repeat('0', $numPrecisionDigits - $significant);
                     }
                 }
             } else {
@@ -2621,8 +2623,10 @@ class BaseExchange {
                         $result = $result . '.' . str_repeat('0', $numPrecisionDigits);
                     }
                 } elseif ($countingMode === SIGNIFICANT_DIGITS) {
-                    if ($numPrecisionDigits > strlen($result)) {
-                        $result = $result . '.' . str_repeat('0', ($numPrecisionDigits - strlen($result)));
+                    // a minus sign is not a significant digit
+                    $digits = strlen(ltrim($result, '-'));
+                    if ($numPrecisionDigits > $digits) {
+                        $result = $result . '.' . str_repeat('0', ($numPrecisionDigits - $digits));
                     }
                 }
             }
