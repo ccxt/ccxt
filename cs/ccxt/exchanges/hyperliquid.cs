@@ -4940,7 +4940,15 @@ public partial class hyperliquid : Exchange
         {
             marketId = this.coinToMarketId(coin);
         }
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
+        IDictionary<string, object> marketResolved = this.safeMarket(marketId);
+        if ((marketId == null))
+        {
+            marketResolved = this.safeMarket(null, market);
+        }
+        else if ((((this.markets != null)) && ((this.markets != null && marketId != null && this.markets.ContainsKey(marketId)))))
+        {
+            marketResolved = this.market(marketId);
+        }
         string amount = this.safeString(delta, "usdc");
         string code = this.safeString(marketResolved, "settle", "USDC");
         double? rate = this.safeNumber(delta, "fundingRate");
