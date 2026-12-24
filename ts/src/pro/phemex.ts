@@ -534,10 +534,10 @@ export default class phemex extends phemexRest {
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
         const isSwap = market['swap'];
-        const settleIsUSDT = market['settle'] === 'USDT';
+        const isStableSettled = (market['settle'] === 'USDT') || (market['settle'] === 'USDC');
         let name = 'spot_market24h';
         if (isSwap === true) {
-            name = settleIsUSDT ? 'perp_market24h_pack_p' : 'market24h';
+            name = isStableSettled ? 'perp_market24h_pack_p' : 'market24h';
         }
         const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
@@ -572,10 +572,10 @@ export default class phemex extends phemexRest {
         const first = symbolsNormalized[0];
         const market = this.market (first);
         const isSwap = market['swap'];
-        const settleIsUSDT = market['settle'] === 'USDT';
+        const isStableSettled = (market['settle'] === 'USDT') || (market['settle'] === 'USDC');
         let name = 'spot_market24h';
         if (isSwap === true) {
-            name = settleIsUSDT ? 'perp_market24h_pack_p' : 'market24h';
+            name = isStableSettled ? 'perp_market24h_pack_p' : 'market24h';
         }
         const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
@@ -625,10 +625,10 @@ export default class phemex extends phemexRest {
         const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const isSwap = market['swap'];
-        const settleIsUSDT = market['settle'] === 'USDT';
-        const isUsdtSwap = (isSwap === true) && settleIsUSDT;
+        const isStableSettled = (market['settle'] === 'USDT') || (market['settle'] === 'USDC');
+        const isStableSwap = (isSwap === true) && isStableSettled;
         let name: Str = 'trade';
-        if (isUsdtSwap) {
+        if (isStableSwap) {
             name = 'trade_p';
         }
         const messageHash = 'trade:' + symbolValue;
@@ -672,10 +672,10 @@ export default class phemex extends phemexRest {
         const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const isSwap = market['swap'];
-        const settleIsUSDT = market['settle'] === 'USDT';
-        const isUsdtSwap = (isSwap === true) && settleIsUSDT;
+        const isStableSettled = (market['settle'] === 'USDT') || (market['settle'] === 'USDC');
+        const isStableSwap = (isSwap === true) && isStableSettled;
         let name: Str = 'orderbook';
-        if (isUsdtSwap) {
+        if (isStableSwap) {
             name = 'orderbook_p';
         }
         const messageHash = 'orderbook:' + symbolValue;
@@ -716,10 +716,10 @@ export default class phemex extends phemexRest {
         const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const isSwap = market['swap'];
-        const settleIsUSDT = market['settle'] === 'USDT';
-        const isUsdtSwap = (isSwap === true) && settleIsUSDT;
+        const isStableSettled = (market['settle'] === 'USDT') || (market['settle'] === 'USDC');
+        const isStableSwap = (isSwap === true) && isStableSettled;
         let name: Str = 'kline';
-        if (isUsdtSwap) {
+        if (isStableSwap) {
             name = 'kline_p';
         }
         const messageHash = 'kline:' + timeframe + ':' + symbolValue;
@@ -776,9 +776,10 @@ export default class phemex extends phemexRest {
         const symbolValue: string = market['symbol'];
         const marketId: string = this.safeString (market, 'id', '');
         const isSwap = market['swap'];
-        const isUsdtSwap = (isSwap === true) && (market['settle'] === 'USDT');
+        const isStableSettled = (market['settle'] === 'USDT') || (market['settle'] === 'USDC');
+        const isStableSwap = (isSwap === true) && isStableSettled;
         let name: Str = 'trade';
-        if (isUsdtSwap) {
+        if (isStableSwap) {
             name = 'trade_p';
         }
         const subscription: Dict = {
@@ -806,9 +807,10 @@ export default class phemex extends phemexRest {
         const symbolValue: string = market['symbol'];
         const marketId: string = this.safeString (market, 'id', '');
         const isSwap = market['swap'];
-        const isUsdtSwap = (isSwap === true) && (market['settle'] === 'USDT');
+        const isStableSettled = (market['settle'] === 'USDT') || (market['settle'] === 'USDC');
+        const isStableSwap = (isSwap === true) && isStableSettled;
         let name: Str = 'kline';
-        if (isUsdtSwap) {
+        if (isStableSwap) {
             name = 'kline_p';
         }
         const subscription: Dict = {
