@@ -31,8 +31,9 @@ class OrderBookSide extends \ArrayObject implements \JsonSerializable {
 
     protected function insertRow($index, $index_price, $row) {
         // array_splice inserts nothing into the index for a null price, so only
-        // a scalar price landing at the end of both arrays can be appended
-        if (is_scalar($index_price) && $index === count($this->index) && $index === parent::count()) {
+        // a scalar price landing at the end of both arrays can be appended; NAN,
+        // unequal to itself, takes the splice too, which warns about it on php 8.5
+        if (is_scalar($index_price) && $index_price === $index_price && $index === count($this->index) && $index === parent::count()) {
             $this->index[] = $index_price;
             $this[] = $row;
             return;

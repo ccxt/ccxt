@@ -274,6 +274,8 @@ function test_php_order_book_malformed_prices() {
         // a known id without a price keeps its old price
         order_book_replay(array(array(5, 1, 'a'), array($price, 2, 'a'), array($price, 0, 'a')), $label . ' known id');
     }
+    // splicing NAN into the index warns on php 8.5, an empty side included
+    order_book_replay(array(array(NAN, 7, 'a')), 'not a number alone');
     order_book_replay(array(array(5, 1, 'a'), array(6), array(6, 1), array(7, 1, 'c')), 'short rows');
     order_book_replay(array(array(5, null, 'a'), array(6, '0', 'b'), array(6, '1', 'b'), array(6, '', 'b')), 'malformed sizes');
 }
