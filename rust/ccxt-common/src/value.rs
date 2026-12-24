@@ -1326,7 +1326,9 @@ struct WsStateStore {
     last_side_id: i64,
 }
 
-static WS_STATE_STORE: std::sync::LazyLock<std::sync::Mutex<WsStateStore>> = std::sync::LazyLock::new(Default::default);
+// parking_lot hands the lock to its oldest waiter about every 0.5 ms; the std mutex
+// lets one busy feed keep every other caller out for tens of milliseconds.
+static WS_STATE_STORE: std::sync::LazyLock<parking_lot::Mutex<WsStateStore>> = std::sync::LazyLock::new(Default::default);
 
 // Marks the thread that is running a job: a job that calls back into the store
 // would wait on its own lock forever, so `store_op` turns that into a panic
@@ -1354,8 +1356,7 @@ fn store_op<R>(f: impl FnOnce(&mut WsStateStore) -> R) -> R {
     if IN_STORE_JOB.with(|flag| flag.get()) {
         panic!("ccxt: WS state store job called back into the store (would deadlock)");
     }
-    // Poison only records that an earlier job panicked; its own caller got that panic.
-    let mut store = WS_STATE_STORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut store = WS_STATE_STORE.lock();
     let _in_job = InStoreJob::enter();
     f(&mut store)
 }
@@ -2469,7 +2470,7 @@ mod value_len_tests {
         })
         .is_err();
         assert!(hit);
-        // The panic poisons the lock; the store must keep serving.
+        // The panic releases the lock; the store must keep serving.
         let id = alloc_book_id();
         book_cache_push(id, Value::Int(1));
         assert_eq!(book_cache_len(id), 1);
@@ -2529,6 +2530,25 @@ mod value_len_tests {
             let own: Vec<i64> = seen.iter().copied().filter(|v| v / ROUNDS == t).collect();
             assert_eq!(own, (t * ROUNDS..(t + 1) * ROUNDS).collect::<Vec<i64>>());
         }
+    }
+
+    #[test]
+    fn a_busy_feed_does_not_starve_other_callers() {
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+        const CALLS: usize = 20;
+        static JOBS: AtomicUsize = AtomicUsize::new(0);
+        static DONE: AtomicBool = AtomicBool::new(false);
+        // Back-to-back jobs, bounded so that a starved caller fails instead of hanging.
+        let feed = std::thread::spawn(|| while !DONE.load(Relaxed) && JOBS.load(Relaxed) < CALLS * 20 {
+            store_op(|_s: &mut WsStateStore| std::thread::sleep(std::time::Duration::from_millis(1)));
+            JOBS.fetch_add(1, Relaxed);
+        });
+        while JOBS.load(Relaxed) == 0 { std::thread::yield_now(); }
+        for _ in 0..CALLS { alloc_book_id(); }
+        let jobs = JOBS.load(Relaxed);
+        DONE.store(true, Relaxed);
+        feed.join().unwrap();
+        assert!(jobs < CALLS * 10, "{jobs} jobs ran ahead of {CALLS} calls");
     }
 
     #[test]
