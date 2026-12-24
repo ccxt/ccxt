@@ -409286,7 +409286,12 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         if (coin !== undefined) {
             marketId = this.coinToMarketId(coin);
         }
-        const marketResolved = this.safeMarket(marketId, market);
+        let marketResolved = this.safeMarket(marketId);
+        if (marketId === undefined) {
+            marketResolved = this.safeMarket(undefined, market);
+        } else if (this.markets !== undefined && marketId in this.markets) {
+            marketResolved = this.market(marketId);
+        }
         const amount = this.safeString(delta, 'usdc');
         const code = this.safeString(marketResolved, 'settle', 'USDC');
         const rate = this.safeNumber(delta, 'fundingRate');
