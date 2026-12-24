@@ -40,12 +40,22 @@ if (analyticsEnabled) {
     (event) => {
       const target = event.target as Element | null;
       if (!target || typeof target.closest !== 'function') return;
-      // explicit markers: homepage calls to action and the install copy buttons
+      // explicit markers: homepage calls to action, tabs and install copy buttons. An element
+      // names what it is with data-docs-item (which command, which card) and sits inside a
+      // data-docs-section (install_skills, install_library, assistant); both are fixed ids
+      // from the page source, never user text
+      const section = target.closest('[data-docs-section]')?.getAttribute('data-docs-section') ?? undefined;
+      const marked = (element: Element): Record<string, string> => {
+        const item = element.getAttribute('data-docs-item');
+        return { ...(item ? { item } : {}), ...(section ? { section } : {}), page: currentPage() };
+      };
       const cta = target.closest('[data-docs-cta]');
-      if (cta) track('docs_cta_clicked', { cta: cta.getAttribute('data-docs-cta') ?? 'unknown' });
+      if (cta) track('docs_cta_clicked', { cta: cta.getAttribute('data-docs-cta') ?? 'unknown', ...marked(cta) });
+      const tab = target.closest('[data-docs-tab]');
+      if (tab) track('docs_tab_selected', { tab: tab.getAttribute('data-docs-tab') ?? 'unknown', section: section ?? 'unknown', page: currentPage() });
       const copy = target.closest('[data-docs-copy]');
       if (copy) {
-        track('docs_code_copied', { surface: copy.getAttribute('data-docs-copy') ?? 'unknown', page: currentPage() });
+        track('docs_code_copied', { surface: copy.getAttribute('data-docs-copy') ?? 'unknown', ...marked(copy) });
       } else {
         // Fumadocs code blocks: the copy button is the only button inside the block's <figure>
         const button = target.closest('button');

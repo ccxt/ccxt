@@ -13470,12 +13470,14 @@ class binance extends Exchange {
         $notionalString = $this->safe_string_2($position, 'notional', 'notionalValue');
         $notionalStringAbs = Precise::string_abs($notionalString);
         $maintenanceMarginPercentageString = null;
+        $maintenanceAmountString = '0';
         for ($i = 0; $i < count($leverageBracket); $i++) {
             $bracket = $this->safe_list($leverageBracket, $i, array());
             if (Precise::string_lt($notionalStringAbs, $this->safe_string($bracket, 0))) {
                 break;
             }
             $maintenanceMarginPercentageString = $this->safe_string($bracket, 1);
+            $maintenanceAmountString = $this->safe_string($bracket, 2, '0');
         }
         $notional = $this->parse_number($notionalStringAbs);
         $contractsAbs = Precise::string_abs($this->safe_string($position, 'positionAmt'));
@@ -13521,7 +13523,7 @@ class binance extends Exchange {
                     $inner = Precise::string_mul($liquidationPriceString, $onePlusMaintenanceMarginPercentageString);
                     $leftSide = Precise::string_add($inner, $entryPriceSignString);
                     $quotePrecision = $this->precision_from_string($this->safe_string_2($precision, 'quote', 'price'));
-                    $collateralString = Precise::string_div(Precise::string_mul($leftSide, $contractsAbs), '1', $quotePrecision);
+                    $collateralString = Precise::string_div(Precise::string_sub(Precise::string_mul($leftSide, $contractsAbs), $maintenanceAmountString), '1', $quotePrecision);
                 } else {
                     // walletBalance = (contracts * contractSize) * (±1/entryPrice - (±1 - mmp) / liquidationPrice)
                     $onePlusMaintenanceMarginPercentageString = null;
@@ -13535,7 +13537,7 @@ class binance extends Exchange {
                     $leftSide = Precise::string_mul($contractsAbs, $contractSizeString);
                     $rightSide = Precise::string_sub(Precise::string_div('1', $entryPriceSignString), Precise::string_div($onePlusMaintenanceMarginPercentageString, $liquidationPriceString));
                     $basePrecision = $this->precision_from_string($this->safe_string($precision, 'base'));
-                    $collateralString = Precise::string_div(Precise::string_mul($leftSide, $rightSide), '1', $basePrecision);
+                    $collateralString = Precise::string_div(Precise::string_sub(Precise::string_mul($leftSide, $rightSide), $maintenanceAmountString), '1', $basePrecision);
                 }
             }
         } else {
@@ -13551,7 +13553,7 @@ class binance extends Exchange {
             $timestamp = null;
         }
         $maintenanceMarginPercentage = $this->parse_number($maintenanceMarginPercentageString);
-        $maintenanceMarginString = Precise::string_mul($maintenanceMarginPercentageString, $notionalStringAbs);
+        $maintenanceMarginString = Precise::string_sub(Precise::string_mul($maintenanceMarginPercentageString, $notionalStringAbs), $maintenanceAmountString);
         if ($maintenanceMarginString === null) {
             // for a while, this new value was a backup to the existing calculations, but in future we might prioritize this
             $maintenanceMarginString = $this->safe_string($position, 'maintMargin');
@@ -13668,7 +13670,8 @@ class binance extends Exchange {
                     $bracket = $this->safe_dict($brackets, $j);
                     $floorValue = $this->safe_string_2($bracket, 'notionalFloor', 'qtyFloor');
                     $maintenanceMarginPercentage = $this->safe_string($bracket, 'maintMarginRatio');
-                    $result[] = array($floorValue, $maintenanceMarginPercentage);
+                    $maintenanceAmount = $this->safe_string($bracket, 'cum');
+                    $result[] = array($floorValue, $maintenanceMarginPercentage, $maintenanceAmount);
                 }
                 $leverageBracketsDict = $this->safe_dict($this->options, 'leverageBrackets', array());
                 $leverageBracketsDict[$symbol] = $result;

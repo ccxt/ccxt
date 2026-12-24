@@ -289,7 +289,7 @@ class hyperliquid(Exchange, ImplicitAPI):
                         'trailing': False,
                         'leverage': False,
                         'marketBuyByCost': False,
-                        'marketBuyRequiresPrice': False,
+                        'marketBuyRequiresPrice': True,
                         'selfTradePrevention': False,
                         'iceberg': False,
                     },
@@ -1481,6 +1481,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         #     {
         #         "prevDayPx": "3400.5",
         #         "dayNtlVlm": "511297257.47936022",
+        #         "dayBaseVlm": "147553.4718",
         #         "markPx": "3464.7",
         #         "midPx": "3465.05",
         #         "oraclePx": "3460.1", // only in swap
@@ -1505,7 +1506,10 @@ class hyperliquid(Exchange, ImplicitAPI):
             'last': self.safe_number(ticker, 'price'),
             'bid': self.safe_number(bidAsk, 0),
             'ask': self.safe_number(bidAsk, 1),
+            'baseVolume': self.safe_number(ticker, 'dayBaseVlm'),
             'quoteVolume': self.safe_number(ticker, 'dayNtlVlm'),
+            'markPrice': self.safe_number(ticker, 'markPx'),
+            'indexPrice': self.safe_number(ticker, 'oraclePx'),
             'info': ticker,
         }, marketResolved)
 
@@ -2206,7 +2210,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
         :param float amount: how much of currency you want to trade in units of base currency
-        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, also required for market orders, which are sent with a limit price derived from it
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.timeInForce]: 'Gtc', 'Ioc', 'Alo'
         :param bool [params.postOnly]: True or False whether the order is post-only
@@ -5289,7 +5293,11 @@ class hyperliquid(Exchange, ImplicitAPI):
         marketId = None
         if coin is not None:
             marketId = self.coin_to_market_id(coin)
-        marketResolved = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId)
+        if marketId is None:
+            marketResolved = self.safe_market(None, market)
+        elif (self.markets is not None) and (marketId in self.markets):
+            marketResolved = self.market(marketId)
         amount = self.safe_string(delta, 'usdc')
         code = self.safe_string(marketResolved, 'settle', 'USDC')
         rate = self.safe_number(delta, 'fundingRate')

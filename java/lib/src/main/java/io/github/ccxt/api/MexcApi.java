@@ -6,12 +6,12 @@
 // -------------------------------------------------------------------------------
 
 package io.github.ccxt.api;
-import io.github.ccxt.Exchange;
+import io.github.ccxt.base.exchanges.MexcExchange;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-public class MexcApi extends Exchange
+public class MexcApi extends MexcExchange
 {
 
     public MexcApi () {

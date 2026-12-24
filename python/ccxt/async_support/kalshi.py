@@ -1076,7 +1076,9 @@ class kalshi(Exchange, ImplicitAPI):
         }
 
     def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
-        if (code >= 400) and (response is not None) and (response is not None):
+        if (response is None) or (response is None):
+            return None
+        if code >= 400:
             error = self.safe_dict(response, 'error', {})
             errorCode = self.safe_string(error, 'code', self.safe_string(response, 'code'))
             feedback = self.id + ' ' + body

@@ -87,6 +87,8 @@ export class BaseExchange {
     static { this.ccxtVersion = '4.5.98'; }
     constructor(userConfig = {}) {
         this.isSandboxModeEnabled = false;
+        this.sandbox = false; // for backward-compatibility
+        this.testnet = false; // alias of sandbox
         this.certified = false;
         this.pro = false;
         this.countries = undefined;
@@ -1574,6 +1576,17 @@ export class BaseExchange {
             });
         }
         return future;
+    }
+    // Send through the watch connection and throttle without waiting for an incoming message.
+    async sendWsMessage(url, message) {
+        const client = this.client(url);
+        const backoffDelay = client.startedConnecting ? 0 : this.calculateWsBackoffDelay(url);
+        await client.connect(backoffDelay);
+        if (this.enableRateLimit && (client.throttle !== undefined)) {
+            const options = this.safeDict(this.options, 'ws');
+            await client.throttle(this.safeFloat(options, 'cost', 1));
+        }
+        await client.send(message);
     }
     watch(url, messageHash, message = undefined, subscribeHash = undefined, subscription = undefined) {
         //
@@ -3305,7 +3318,7 @@ export class BaseExchange {
             this.setSandboxMode(true);
         }
         // compatibility for sandbox/testnet options in userConfig
-        if ((this.safeBool(userConfig, 'sandbox', false)) || (this.safeBool(userConfig, 'testnet', false))) {
+        if (this.safeBool(userConfig, 'sandbox', false) || this.safeBool(userConfig, 'testnet', false)) {
             this.setSandboxMode(true);
         }
     }
@@ -3743,14 +3756,25 @@ export class BaseExchange {
             'expiryDatetime': undefined,
             'strike': undefined,
             'optionType': undefined,
-            'precision': {
+            'precision': undefined,
+            'limits': undefined,
+            'marginModes': undefined,
+            'created': undefined,
+            'info': undefined,
+        };
+        // Keep field order but allocate nested defaults only when the exchange omitted them.
+        const result = (market === undefined) ? this.extend(cleanStructure) : this.extend(cleanStructure, market);
+        if ((market === undefined) || !('precision' in market)) {
+            result['precision'] = {
                 'amount': undefined,
                 'price': undefined,
                 'cost': undefined,
                 'base': undefined,
                 'quote': undefined,
-            },
-            'limits': {
+            };
+        }
+        if ((market === undefined) || !('limits' in market)) {
+            result['limits'] = {
                 'leverage': {
                     'min': undefined,
                     'max': undefined,
@@ -3767,37 +3791,33 @@ export class BaseExchange {
                     'min': undefined,
                     'max': undefined,
                 },
-            },
-            'marginModes': {
+            };
+        }
+        if ((market === undefined) || !('marginModes' in market)) {
+            result['marginModes'] = {
                 'cross': undefined,
                 'isolated': undefined,
-            },
-            'created': undefined,
-            'info': undefined,
-        };
-        if (market !== undefined) {
-            const result = this.extend(cleanStructure, market);
-            // set undefined swap/future/etc
-            if (this.safeBool(result, 'spot', false)) {
-                if (this.safeBool(result, 'contract') === undefined) {
-                    result['contract'] = false;
-                }
-                if (this.safeBool(result, 'swap') === undefined) {
-                    result['swap'] = false;
-                }
-                if (this.safeBool(result, 'future') === undefined) {
-                    result['future'] = false;
-                }
-                if (this.safeBool(result, 'option') === undefined) {
-                    result['option'] = false;
-                }
-                if (this.safeBool(result, 'index') === undefined) {
-                    result['index'] = false;
-                }
-            }
-            return result;
+            };
         }
-        return this.extend(cleanStructure);
+        if (this.safeBool(result, 'spot', false)) {
+            // The merged structure already contains these keys, so check their types directly.
+            if (typeof result['contract'] !== 'boolean') {
+                result['contract'] = false;
+            }
+            if (typeof result['swap'] !== 'boolean') {
+                result['swap'] = false;
+            }
+            if (typeof result['future'] !== 'boolean') {
+                result['future'] = false;
+            }
+            if (typeof result['option'] !== 'boolean') {
+                result['option'] = false;
+            }
+            if (typeof result['index'] !== 'boolean') {
+                result['index'] = false;
+            }
+        }
+        return result;
     }
     setMarkets(markets, currencies = undefined) {
         const values = [];
@@ -6141,9 +6161,16 @@ export class BaseExchange {
         });
     }
     safeMarket(marketId = undefined, market = undefined, delimiter = undefined, marketType = undefined) {
+        if ((marketId === undefined) && (market !== undefined)) {
+            return market;
+        }
         if (marketId !== undefined) {
-            if ((this.markets_by_id !== undefined) && (marketId in this.markets_by_id)) {
-                const markets = this.safeList(this.markets_by_id, marketId, []);
+            // Look up known ids once, retaining the ambiguity checks for malformed entries.
+            let markets = this.safeList(this.markets_by_id, marketId);
+            if ((markets === undefined) && (this.markets_by_id !== undefined) && (marketId in this.markets_by_id)) {
+                markets = [];
+            }
+            if (markets !== undefined) {
                 const numMarkets = markets.length;
                 if (numMarkets === 1) {
                     return markets[0];

@@ -59,15 +59,15 @@ go get github.com/ccxt/ccxt/go/v4
 ### Java
 ```
 dependencies {
-    implementation("io.github.ccxt:ccxt:4.5.98") // use the latest release
+    implementation("io.github.ccxt:ccxt:4.5.99") // use the latest release
 }
 ```
 
 ### Rust
 ```toml
 [dependencies]
-ccxt = "4.5.98"       # REST
-ccxt-pro = "4.5.98"   # WebSocket (optional)
+ccxt = "4.5.99"       # REST
+ccxt-pro = "4.5.99"   # WebSocket (optional)
 tokio = { version = "1", features = ["full"] }
 ```
 
@@ -1013,6 +1013,8 @@ await exchange.fetchTicker('ETH/USDT')
 ---
 
 ## Common Pitfalls
+
+On Gate, `fetchClosedOrders` and `fetchCanceledAndClosedOrders` include cancellations. Check the filled amount even when the status is `canceled`.
 
 ### All Languages
 1. **Not enabling rate limiter** — always set `enableRateLimit: true`

@@ -1144,6 +1144,9 @@ func (this *Blofin) HandlePositions(client ccxt.ClientInterface, message map[str
 			client.Resolve([]any{position}, *channelName+":"+*this.SafeString(position, "symbol", ""))
 		}
 	}
+	if channelName != nil {
+		client.Resolve(newPositions, channelName)
+	}
 }
 
 /**

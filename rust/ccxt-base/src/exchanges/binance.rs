@@ -8207,6 +8207,7 @@ impl Binance {
         let mut notionalString: Option<String> = self.safe_string2_opt(position, Value::from("notional"), Value::from("notionalValue"), &[]);
         let mut notionalStringAbs: Option<String> = (if let Value::Str(__s) = Precise::stringAbs(&(notionalString)) { Some(__s.into_owned()) } else { None });
         let mut maintenanceMarginPercentageString: Option<String> = None;
+        let mut maintenanceAmountString: Option<String> = Some(("0").to_string());
         {
             let mut i: i64 = 0i64;
             let __end_1: i64 = ((leverageBracket).len() as i64);
@@ -8218,6 +8219,7 @@ impl Binance {
                     break;
                 }
                 maintenanceMarginPercentageString = self.safe_string_opt(&(bracket), &(1i64), &[]);
+                maintenanceAmountString = Some({ let __d: &str = "0"; self.safe_string_opt(&(bracket), &(2i64), &[&__d]).unwrap_or_default() });
             }
         }
         let notional: Option<f64> = self.parse_number_f64(&(notionalStringAbs));
@@ -8264,7 +8266,7 @@ impl Binance {
                     let mut inner: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&(liquidationPriceString), &(onePlusMaintenanceMarginPercentageString)) { Some(__s.into_owned()) } else { None });
                     let mut leftSide: Option<String> = (if let Value::Str(__s) = Precise::stringAdd(&(inner), &(entryPriceSignString)) { Some(__s.into_owned()) } else { None });
                     let quotePrecision: i64 = self.precision_from_string(Value::from(self.safe_string2_opt(&(precision), Value::from("quote"), Value::from("price"), &[])));
-                    collateralString = (if let Value::Str(__s) = Precise::stringDivPrec(&((if let Value::Str(__s) = Precise::stringMul(&(leftSide), &(contractsAbs)) { Some(__s.into_owned()) } else { None })), "1", &(Value::from(quotePrecision))) { Some(__s.into_owned()) } else { None });
+                    collateralString = (if let Value::Str(__s) = Precise::stringDivPrec(&((if let Value::Str(__s) = Precise::stringSub(&((if let Value::Str(__s) = Precise::stringMul(&(leftSide), &(contractsAbs)) { Some(__s.into_owned()) } else { None })), &(maintenanceAmountString)) { Some(__s.into_owned()) } else { None })), "1", &(Value::from(quotePrecision))) { Some(__s.into_owned()) } else { None });
                 } else {
                     // walletBalance = (contracts * contractSize) * (±1/entryPrice - (±1 - mmp) / liquidationPrice)
                     let mut onePlusMaintenanceMarginPercentageString: Option<String> = None;
@@ -8278,7 +8280,7 @@ impl Binance {
                     let mut leftSide: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&(contractsAbs), &(contractSizeString)) { Some(__s.into_owned()) } else { None });
                     let mut rightSide: Option<String> = (if let Value::Str(__s) = Precise::stringSub(&((if let Value::Str(__s) = Precise::stringDiv("1", &(entryPriceSignString)) { Some(__s.into_owned()) } else { None })), &((if let Value::Str(__s) = Precise::stringDiv(&(onePlusMaintenanceMarginPercentageString), &(liquidationPriceString)) { Some(__s.into_owned()) } else { None }))) { Some(__s.into_owned()) } else { None });
                     let basePrecision: i64 = self.precision_from_string(Value::from(self.safe_string_k_opt(&(precision), "base", &[])));
-                    collateralString = (if let Value::Str(__s) = Precise::stringDivPrec(&((if let Value::Str(__s) = Precise::stringMul(&(leftSide), &(rightSide)) { Some(__s.into_owned()) } else { None })), "1", &(Value::from(basePrecision))) { Some(__s.into_owned()) } else { None });
+                    collateralString = (if let Value::Str(__s) = Precise::stringDivPrec(&((if let Value::Str(__s) = Precise::stringSub(&((if let Value::Str(__s) = Precise::stringMul(&(leftSide), &(rightSide)) { Some(__s.into_owned()) } else { None })), &(maintenanceAmountString)) { Some(__s.into_owned()) } else { None })), "1", &(Value::from(basePrecision))) { Some(__s.into_owned()) } else { None });
                 }
             }
         } else {
@@ -8294,7 +8296,7 @@ impl Binance {
             timestamp = None;
         }
         let maintenanceMarginPercentage: Option<f64> = self.parse_number_f64(&(maintenanceMarginPercentageString));
-        let mut maintenanceMarginString: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&(maintenanceMarginPercentageString), &(notionalStringAbs)) { Some(__s.into_owned()) } else { None });
+        let mut maintenanceMarginString: Option<String> = (if let Value::Str(__s) = Precise::stringSub(&((if let Value::Str(__s) = Precise::stringMul(&(maintenanceMarginPercentageString), &(notionalStringAbs)) { Some(__s.into_owned()) } else { None })), &(maintenanceAmountString)) { Some(__s.into_owned()) } else { None });
         if (maintenanceMarginString).is_none() {
             // for a while, this new value was a backup to the existing calculations, but in future we might prioritize this
             maintenanceMarginString = self.safe_string_k_opt(position, "maintMargin", &[]);
@@ -8388,7 +8390,8 @@ impl Binance {
                             let mut bracket: Option<Dict> = self.safe_dict_or_o(&(brackets), &(j), Value::Null);
                             let mut floorValue: Option<String> = self.safe_string2_opt(&(bracket), Value::from("notionalFloor"), Value::from("qtyFloor"), &[]);
                             let mut maintenanceMarginPercentage: Option<String> = self.safe_string_k_opt(&(bracket), "maintMarginRatio", &[]);
-                            result.push(Value::Arr(Arc::new(vec![Value::from(floorValue), Value::from(maintenanceMarginPercentage)])));
+                            let mut maintenanceAmount: Option<String> = self.safe_string_k_opt(&(bracket), "cum", &[]);
+                            result.push(Value::Arr(Arc::new(vec![Value::from(floorValue), Value::from(maintenanceMarginPercentage), Value::from(maintenanceAmount)])));
                         }
                     }
                     let mut leverageBracketsDict: Dict = self.safe_dict_k_t(&(self.options), "leverageBrackets");

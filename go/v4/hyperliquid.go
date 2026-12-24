@@ -283,7 +283,7 @@ func (this *Hyperliquid) Describe() map[string]any {
 					"trailing":               false,
 					"leverage":               false,
 					"marketBuyByCost":        false,
-					"marketBuyRequiresPrice": false,
+					"marketBuyRequiresPrice": true,
 					"selfTradePrevention":    false,
 					"iceberg":                false,
 				},
@@ -1998,6 +1998,7 @@ func (this *Hyperliquid) ParseTicker(ticker map[string]any, optionalArgs ...any)
 	//     {
 	//         "prevDayPx": "3400.5",
 	//         "dayNtlVlm": "511297257.47936022",
+	//         "dayBaseVlm": "147553.4718",
 	//         "markPx": "3464.7",
 	//         "midPx": "3465.05",
 	//         "oraclePx": "3460.1", // only in swap
@@ -2022,7 +2023,10 @@ func (this *Hyperliquid) ParseTicker(ticker map[string]any, optionalArgs ...any)
 		"last":          this.SafeNumber(ticker, "price"),
 		"bid":           this.SafeNumber(bidAsk, 0),
 		"ask":           this.SafeNumber(bidAsk, 1),
+		"baseVolume":    this.SafeNumber(ticker, "dayBaseVlm"),
 		"quoteVolume":   this.SafeNumber(ticker, "dayNtlVlm"),
+		"markPrice":     this.SafeNumber(ticker, "markPx"),
+		"indexPrice":    this.SafeNumber(ticker, "oraclePx"),
 		"info":          ticker,
 	}, marketResolved)
 }
@@ -2989,7 +2993,7 @@ func (this *Hyperliquid) setAgentAbstractionBody(ch chan AsyncResult[map[string]
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
  * @param {float} amount how much of currency you want to trade in units of base currency
- * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+ * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, also required for market orders, which are sent with a limit price derived from it
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.timeInForce] 'Gtc', 'Ioc', 'Alo'
  * @param {bool} [params.postOnly] true or false whether the order is post-only
@@ -7319,7 +7323,22 @@ func (this *Hyperliquid) ParseIncome(income map[string]any, optionalArgs ...any)
 	if coin != nil {
 		marketId = this.CoinToMarketId(coin)
 	}
-	var marketResolved map[string]any = this.SafeMarket(marketId, market)
+	var marketResolved map[string]any = this.SafeMarket(marketId)
+	if marketId == nil {
+		marketResolved = this.SafeMarket(nil, market)
+	} else {
+		cond4 := false
+		if !SafeMapIsNil(this.Markets) {
+			var ok3 bool
+			if this.Markets != nil && marketId != nil {
+				_, ok3 = this.Markets.Load(*marketId)
+			}
+			cond4 = (ok3)
+		}
+		if cond4 {
+			marketResolved = this.Market(marketId)
+		}
+	}
 	var amount *string = this.SafeString(delta, "usdc")
 	var code *string = this.SafeString(marketResolved, "settle", "USDC")
 	var rate *float64 = this.SafeNumber(delta, "fundingRate")
@@ -9274,7 +9293,7 @@ func (this *Hyperliquid) FetchTrades(symbol string, options ...FetchTradesOption
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
  * @param {float} amount how much of currency you want to trade in units of base currency
- * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+ * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, also required for market orders, which are sent with a limit price derived from it
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.timeInForce] 'Gtc', 'Ioc', 'Alo'
  * @param {bool} [params.postOnly] true or false whether the order is post-only

@@ -292,7 +292,7 @@ class hyperliquid extends Exchange {
                         'trailing' => false,
                         'leverage' => false,
                         'marketBuyByCost' => false,
-                        'marketBuyRequiresPrice' => false,
+                        'marketBuyRequiresPrice' => true,
                         'selfTradePrevention' => false,
                         'iceberg' => false,
                     ),
@@ -1623,6 +1623,7 @@ class hyperliquid extends Exchange {
         //     {
         //         "prevDayPx": "3400.5",
         //         "dayNtlVlm": "511297257.47936022",
+        //         "dayBaseVlm": "147553.4718",
         //         "markPx": "3464.7",
         //         "midPx": "3465.05",
         //         "oraclePx": "3460.1", // only in swap
@@ -1647,7 +1648,10 @@ class hyperliquid extends Exchange {
             'last' => $this->safe_number($ticker, 'price'),
             'bid' => $this->safe_number($bidAsk, 0),
             'ask' => $this->safe_number($bidAsk, 1),
+            'baseVolume' => $this->safe_number($ticker, 'dayBaseVlm'),
             'quoteVolume' => $this->safe_number($ticker, 'dayNtlVlm'),
+            'markPrice' => $this->safe_number($ticker, 'markPx'),
+            'indexPrice' => $this->safe_number($ticker, 'oraclePx'),
             'info' => $ticker,
         ), $marketResolved);
     }
@@ -2445,7 +2449,7 @@ class hyperliquid extends Exchange {
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, also required for market orders, which are sent with a limit price derived from it
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params.timeInForce] 'Gtc', 'Ioc', 'Alo'
          * @param {bool} [$params.postOnly] true or false whether the order is post-only
@@ -5960,7 +5964,12 @@ class hyperliquid extends Exchange {
         if ($coin !== null) {
             $marketId = $this->coin_to_market_id($coin);
         }
-        $marketResolved = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId);
+        if ($marketId === null) {
+            $marketResolved = $this->safe_market(null, $market);
+        } elseif (($this->markets !== null) && (is_array($this->markets) && array_key_exists($marketId ?? '', $this->markets))) {
+            $marketResolved = $this->market($marketId);
+        }
         $amount = $this->safe_string($delta, 'usdc');
         $code = $this->safe_string($marketResolved, 'settle', 'USDC');
         $rate = $this->safe_number($delta, 'fundingRate');

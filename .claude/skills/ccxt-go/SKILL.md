@@ -85,8 +85,6 @@ func main() {
 
 ```go
 import (
-    "os"
-
     ccxt "github.com/ccxt/ccxt/go/v4"
     ccxtpro "github.com/ccxt/ccxt/go/v4/pro"
 )
@@ -96,8 +94,8 @@ public := ccxt.NewBinance(nil)
 
 // Private API — pass credentials in the config map
 exchange := ccxt.NewBinance(map[string]any{
-    "apiKey":          os.Getenv("BINANCE_APIKEY"),
-    "secret":          os.Getenv("BINANCE_SECRET"),
+    "apiKey":          "YOUR_API_KEY",
+    "secret":          "YOUR_SECRET",
     "enableRateLimit": true, // default: true
     "options":         map[string]any{"defaultType": "swap"}, // optional
 })
@@ -627,13 +625,13 @@ fmt.Println(order, err)
 
 ```go
 exchange := ccxt.NewBinance(map[string]any{
-    "apiKey": os.Getenv("BINANCE_APIKEY"),
-    "secret": os.Getenv("BINANCE_SECRET"),
-    // "password": os.Getenv("OKX_PASSWORD"), // exchanges that need a passphrase (okx, kucoin, ...)
+    "apiKey": "YOUR_API_KEY",
+    "secret": "YOUR_SECRET",
+    // "password": "YOUR_PASSPHRASE", // exchanges that need a passphrase (okx, kucoin, ...)
 })
 // or after construction:
-exchange.ApiKey = os.Getenv("BINANCE_APIKEY")
-exchange.Secret = os.Getenv("BINANCE_SECRET")
+exchange.ApiKey = "YOUR_API_KEY"
+exchange.Secret = "YOUR_SECRET"
 ```
 
 ### Testing Authentication
@@ -876,7 +874,7 @@ deployment that fronts the service with its own authentication keeps working. Wi
 header is omitted entirely rather than sent empty.
 
 **The full contract is published as OpenAPI 3.1 at `https://docs.ccxt.com/router/openapi.yaml`.**
-`curl -O https://docs.ccxt.com/router/openapi.yaml` and point codegen at it, import it into
+Download it and point codegen at it, import it into
 Postman/Insomnia, or diff it between deploys. It is the authority on every field this client
 reads; where the two disagree, the spec is right. Rendered prose version:
 [/router/docs](https://docs.ccxt.com/router/docs) and
