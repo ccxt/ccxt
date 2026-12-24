@@ -1731,7 +1731,8 @@ export default class phemex extends phemexRest {
         const status = this.safeString (result, 'status');
         const messageHash = 'authenticated';
         if (status === 'success') {
-            client.resolve (message, messageHash);
+            const future = this.safeValue (client.futures, messageHash);
+            future.resolve (true);
         } else {
             const error = new AuthenticationError (this.id + ' ' + this.json (message));
             client.reject (error, messageHash);
@@ -1771,35 +1772,26 @@ export default class phemex extends phemexRest {
         this.checkRequiredCredentials ();
         const url: string = this.urls['api']['ws'];
         const client = this.client (url);
-        const requestId = this.requestId ();
         const messageHash = 'authenticated';
-        const subscriptions: Dict = client.subscriptions;
-        if (messageHash in subscriptions) {
-            const existingFuture = subscriptions[messageHash];
-            if (existingFuture !== undefined) {
-                return existingFuture;
-            }
+        const future = client.reusableFuture (messageHash);
+        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        if (authenticated === undefined) {
+            const requestId = this.requestId ();
+            const expiryDelta = this.safeInteger (this.options, 'expires', 120);
+            const expiration: number = this.sum (this.seconds (), expiryDelta);
+            const payload = this.apiKey + expiration.toString ();
+            const signature = this.hmac (this.encode (payload), this.encode (this.secret), sha256);
+            const method = 'user.auth';
+            const request: Dict = {
+                'method': method,
+                'params': [ 'API', this.apiKey, signature, expiration ],
+                'id': requestId,
+            };
+            const subscriptionHash = requestId.toString ();
+            const message = this.extend (request, params);
+            client.subscriptions[subscriptionHash] = this.handleAuthenticate;
+            this.watch (url, messageHash, message, messageHash);
         }
-        const expiryDelta = this.safeInteger (this.options, 'expires', 120);
-        const expiration: number = this.sum (this.seconds (), expiryDelta);
-        const payload = this.apiKey + expiration.toString ();
-        const signature = this.hmac (this.encode (payload), this.encode (this.secret), sha256);
-        const method = 'user.auth';
-        const request: Dict = {
-            'method': method,
-            'params': [ 'API', this.apiKey, signature, expiration ],
-            'id': requestId,
-        };
-        const subscriptionHash = requestId.toString ();
-        const message = this.extend (request, params);
-        if (!(messageHash in subscriptions)) {
-            subscriptions[subscriptionHash] = this.handleAuthenticate;
-            client.subscriptions = subscriptions;
-        }
-        const future = await this.watch (url, messageHash, message, messageHash);
-        const updatedSubscriptions: Dict = client.subscriptions;
-        updatedSubscriptions[messageHash] = future;
-        client.subscriptions = updatedSubscriptions;
-        return future;
+        return await future;
     }
 }
