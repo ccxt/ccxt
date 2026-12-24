@@ -861,6 +861,21 @@ function selfTest(driver: NewTranspiler) {
     assert.ok(code.includes('"Invalid InstrumentId": 1,\n\t\t"This endpoint requires 2FACode along with the payload": 2,'));
     assert.ok(code.includes('FetchCount(options ...FetchCountOptions) (float64, error) {\n\n\topts := FetchCountOptionsStruct{}\n\n'));
     assert.ok(code.includes('r := <-this.FetchCountAsync(opts.Limit)'));
+    const ws = createInMemoryIRProgram(`export default class demo extends Exchange {
+        resetOrders(): void {
+            const pending = this.orders as ArrayCacheBySymbolById;
+            pending.clear();
+            pending.append({});
+        }
+        readOrders(): void {
+            const pending = this.orders;
+            pending.append({});
+        }
+    }`, 'ts/src/pro/demo.ts');
+    const wsCode = new GoPrinter().printModule(lowerSourceFile(ws.sourceFile, ws.checker, { strict: true, isWs: true }));
+    assert.ok(wsCode.includes('var pending *ccxt.ArrayCacheBySymbolById = ccxt.AsArrayCacheBySymbolById(this.Orders)'));
+    assert.ok(wsCode.includes('pending.Clear()'));
+    assert.ok(wsCode.includes('var pending ccxt.WsArrayCache = this.Orders'));
     const tests = new GoTestPrinter([mod], driver.createGeneratedHeader()).print(mod, 'base');
     assert.match(tests, /func TestDemo\(\)/);
     assert.ok(tests.includes('InitExchange(*exchangeId, map[string]any{}, false)'));
