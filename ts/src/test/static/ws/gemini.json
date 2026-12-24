@@ -1,0 +1,163 @@
+{
+    "exchange": "gemini",
+    "skipKeys": [],
+    "options": [],
+    "methods": {
+        "watchTrades": [
+            {
+                "description": "an order filled in three trades, which share their event_id and have a tid each; frames from a live connection",
+                "input": [
+                    "BTC/USD"
+                ],
+                "url": "wss://api.gemini.com/v2/marketdata",
+                "messages": [
+                    {
+                        "auction_events": [],
+                        "changes": [
+                            [
+                                "buy",
+                                "48098.36",
+                                "0.02186176"
+                            ],
+                            [
+                                "buy",
+                                "48092.0",
+                                "2.5"
+                            ]
+                        ],
+                        "symbol": "BTCUSD",
+                        "trades": [
+                            {
+                                "event_id": 1794985102708777,
+                                "price": "48263.78",
+                                "quantity": "0.04144269",
+                                "side": "buy",
+                                "symbol": "BTCUSD",
+                                "tid": 2840141041323108,
+                                "timestamp": 1798108490505,
+                                "type": "trade"
+                            },
+                            {
+                                "event_id": 1794985102708777,
+                                "price": "48264.28",
+                                "quantity": "0.02308615",
+                                "side": "buy",
+                                "symbol": "BTCUSD",
+                                "tid": 2840141041323109,
+                                "timestamp": 1798108490505,
+                                "type": "trade"
+                            },
+                            {
+                                "event_id": 1794985102708777,
+                                "price": "48268.0",
+                                "quantity": "0.0043993",
+                                "side": "buy",
+                                "symbol": "BTCUSD",
+                                "tid": 2840141041323110,
+                                "timestamp": 1798108490505,
+                                "type": "trade"
+                            }
+                        ],
+                        "type": "l2_updates"
+                    },
+                    {
+                        "event_id": 1794985104057304,
+                        "price": "48089.86",
+                        "quantity": "0.00206704",
+                        "side": "sell",
+                        "symbol": "BTCUSD",
+                        "tid": 2840141041323797,
+                        "timestamp": 1798110103948,
+                        "type": "trade"
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "id": "2840141041323108",
+                        "order": null,
+                        "info": {
+                            "event_id": 1794985102708777,
+                            "price": "48263.78",
+                            "quantity": "0.04144269",
+                            "side": "buy",
+                            "symbol": "BTCUSD",
+                            "tid": 2840141041323108,
+                            "timestamp": 1798108490505,
+                            "type": "trade"
+                        },
+                        "timestamp": 1798108490505,
+                        "datetime": "2026-12-24T10:34:50.505Z",
+                        "symbol": "BTC/USD",
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 48263.78,
+                        "cost": 2000.1808727682,
+                        "amount": 0.04144269,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "2840141041323109",
+                        "order": null,
+                        "info": {
+                            "event_id": 1794985102708777,
+                            "price": "48264.28",
+                            "quantity": "0.02308615",
+                            "side": "buy",
+                            "symbol": "BTCUSD",
+                            "tid": 2840141041323109,
+                            "timestamp": 1798108490505,
+                            "type": "trade"
+                        },
+                        "timestamp": 1798108490505,
+                        "datetime": "2026-12-24T10:34:50.505Z",
+                        "symbol": "BTC/USD",
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 48264.28,
+                        "cost": 1114.236407722,
+                        "amount": 0.02308615,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "2840141041323110",
+                        "order": null,
+                        "info": {
+                            "event_id": 1794985102708777,
+                            "price": "48268.0",
+                            "quantity": "0.0043993",
+                            "side": "buy",
+                            "symbol": "BTCUSD",
+                            "tid": 2840141041323110,
+                            "timestamp": 1798108490505,
+                            "type": "trade"
+                        },
+                        "timestamp": 1798108490505,
+                        "datetime": "2026-12-24T10:34:50.505Z",
+                        "symbol": "BTC/USD",
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 48268,
+                        "cost": 212.3454124,
+                        "amount": 0.0043993,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            }
+        ]
+    }
+}
