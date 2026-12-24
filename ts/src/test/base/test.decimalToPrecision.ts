@@ -379,6 +379,18 @@ function testDecimalToPrecision () {
     assert (exchange.decimalToPrecision ('0.999999', ROUND, 3, SIGNIFICANT_DIGITS, PAD_WITH_ZERO) === '1.00');
     assert (exchange.decimalToPrecision ('0.999949', ROUND, 4, SIGNIFICANT_DIGITS) === '0.9999');
     assert (exchange.decimalToPrecision ('0.999951', ROUND, 4, SIGNIFICANT_DIGITS, PAD_WITH_ZERO) === '1.000');
+    // padding counts the significant digits, not a minus sign
+    assert (exchange.decimalToPrecision ('-1', ROUND, 3, SIGNIFICANT_DIGITS, PAD_WITH_ZERO) === '-1.00');
+    assert (exchange.decimalToPrecision ('-100', ROUND, 4, SIGNIFICANT_DIGITS, PAD_WITH_ZERO) === '-100.0');
+    assert (exchange.decimalToPrecision ('-38.005', ROUND, 3, SIGNIFICANT_DIGITS, PAD_WITH_ZERO) === '-38.0');
+    assert (exchange.decimalToPrecision ('-38.005', TRUNCATE, 3, SIGNIFICANT_DIGITS, PAD_WITH_ZERO) === '-38.0');
+    assert (exchange.decimalToPrecision ('-1.5', ROUND, 3, SIGNIFICANT_DIGITS, PAD_WITH_ZERO) === '-1.50');
+    assert (exchange.decimalToPrecision ('1.5', ROUND, 3, SIGNIFICANT_DIGITS, PAD_WITH_ZERO) === '1.50');
+    assert (exchange.decimalToPrecision ('-0.0012', TRUNCATE, 4, SIGNIFICANT_DIGITS, PAD_WITH_ZERO) === '-0.001200');
+    assert (exchange.decimalToPrecision ('-0.00000007', ROUND, 3, SIGNIFICANT_DIGITS, PAD_WITH_ZERO) === '-0.0000000700');
+    // a rounding carry can leave no decimal places to pad
+    assert (exchange.decimalToPrecision ('9.99', ROUND, 2, SIGNIFICANT_DIGITS, PAD_WITH_ZERO) === '10');
+    assert (exchange.decimalToPrecision ('-99.96', ROUND, 3, SIGNIFICANT_DIGITS, PAD_WITH_ZERO) === '-100');
 
     // ----------------------------------------------------------------------------
 
