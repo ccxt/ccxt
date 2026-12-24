@@ -2660,8 +2660,6 @@ func NewStringArray(data2 any) []string {
 type ADL struct {
 	Info       map[string]any
 	Symbol     *string
-	Side       *string
-	PositionId *string
 	Rank       *int64
 	Rating     *string
 	Percentage *float64
@@ -2674,8 +2672,6 @@ func NewADL(adlObj2 any) ADL {
 	return ADL{
 		Info:       GetInfo(adlObj),
 		Symbol:     SafeStringTyped(adlObj, "symbol"),
-		Side:       SafeStringTyped(adlObj, "side"),
-		PositionId: SafeStringTyped(adlObj, "positionId"),
 		Rank:       SafeInt64Typed(adlObj, "rank"),
 		Rating:     SafeStringTyped(adlObj, "rating"),
 		Percentage: SafeFloatTyped(adlObj, "percentage"),
@@ -2975,31 +2971,3 @@ const (
 	DefaultSubTypeLinear  DefaultSubType = "linear"
 	DefaultSubTypeInverse DefaultSubType = "inverse"
 )
-
-type ADLEvent struct {
-	Info      map[string]any
-	Id        *string
-	Type      *string
-	Symbol    *string
-	Timestamp *int64
-	Datetime  *string
-	Side      *string
-	Price     *float64
-	Amount    *float64
-	Rating    *string
-}
-
-func NewADLEvent(data map[string]any) ADLEvent {
-	return ADLEvent{
-		Info:      GetInfo(data),
-		Id:        SafeStringTyped(data, "id"),
-		Type:      SafeStringTyped(data, "type"),
-		Symbol:    SafeStringTyped(data, "symbol"),
-		Timestamp: SafeInt64Typed(data, "timestamp"),
-		Datetime:  SafeStringTyped(data, "datetime"),
-		Side:      SafeStringTyped(data, "side"),
-		Price:     SafeFloatTyped(data, "price"),
-		Amount:    SafeFloatTyped(data, "amount"),
-		Rating:    SafeStringTyped(data, "rating"),
-	}
-}

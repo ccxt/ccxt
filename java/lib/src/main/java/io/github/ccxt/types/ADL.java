@@ -8,8 +8,6 @@ import java.util.Map;
 
 public final class ADL extends TypedMap {
     public String symbol;
-    public String side;
-    public String positionId;
     public Long rank;
     public String rating;
     public Double percentage;
@@ -21,8 +19,6 @@ public final class ADL extends TypedMap {
     public ADL(Object raw) {
         super(raw);
         this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
-        this.side = this.raw.get("side") instanceof String s && !s.isEmpty() ? s : null;
-        this.positionId = this.raw.get("positionId") instanceof String s && !s.isEmpty() ? s : null;
         this.rank = TypeHelper.safeInteger(this.raw, "rank");
         this.rating = this.raw.get("rating") instanceof String s && !s.isEmpty() ? s : null;
         this.percentage = TypeHelper.safeFloat(this.raw, "percentage");

@@ -154,15 +154,6 @@ type IWatchPositions interface { // W3
 type IWatchTrades interface { // W3
 	WatchTradesAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]Trade]
 }
-type IWatchADLEvents interface {
-	WatchADLEventsAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]ADLEvent]
-}
-type IWatchMyADLEvents interface {
-	WatchMyADLEventsAsync(optionalArgs ...any) <-chan AsyncResult[[]ADLEvent]
-}
-type IWatchPositionsADLRank interface {
-	WatchPositionsADLRankAsync(optionalArgs ...any) <-chan AsyncResult[[]ADL]
-}
 type IBaseExchange interface {
 	SetEnableRateLimit(rateLimit bool)
 	ExtendExchangeOptions(options any)

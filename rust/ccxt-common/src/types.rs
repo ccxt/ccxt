@@ -1209,8 +1209,6 @@ impl Conversion {
 #[derive(Debug, Clone, Default)]
 pub struct ADL {
     pub symbol:     Option<String>,
-    pub side:       Option<String>,
-    pub position_id: Option<String>,
     pub rank:       Option<i64>,
     pub rating:     Option<String>,
     pub percentage: Option<f64>,
@@ -1223,45 +1221,11 @@ impl ADL {
     pub fn from_value(v: Value) -> Self {
         let mut a = ADL::default();
         a.symbol     = safe_string(&v, "symbol",     None);
-        a.side       = safe_string(&v, "side",       None);
-        a.position_id = safe_string(&v, "positionId", None);
         a.rank       = value_i64(v.at("rank"));
         a.rating     = safe_string(&v, "rating",     None);
         a.percentage = value_f64(v.at("percentage"));
         a.timestamp  = value_i64(v.at("timestamp"));
         a.datetime   = safe_string(&v, "datetime",   None);
-        a.raw = v;
-        a
-    }
-}
-
-/// Unified auto-deleveraging event, warning, or telemetry snapshot.
-#[derive(Debug, Clone, Default)]
-pub struct ADLEvent {
-    pub id:        Option<String>,
-    pub event_type: Option<String>,
-    pub symbol:    Option<String>,
-    pub timestamp: Option<i64>,
-    pub datetime:  Option<String>,
-    pub side:      Option<String>,
-    pub price:     Option<f64>,
-    pub amount:    Option<f64>,
-    pub rating:    Option<String>,
-    pub raw:       Value,
-}
-
-impl ADLEvent {
-    pub fn from_value(v: Value) -> Self {
-        let mut a = ADLEvent::default();
-        a.id        = safe_string(&v, "id", None);
-        a.event_type = safe_string(&v, "type", None);
-        a.symbol    = safe_string(&v, "symbol", None);
-        a.timestamp = value_i64(v.at("timestamp"));
-        a.datetime  = safe_string(&v, "datetime", None);
-        a.side      = safe_string(&v, "side", None);
-        a.price     = value_f64(v.at("price"));
-        a.amount    = value_f64(v.at("amount"));
-        a.rating    = safe_string(&v, "rating", None);
         a.raw = v;
         a
     }
@@ -1748,7 +1712,7 @@ mod record_elem_tests {
 
 #[cfg(test)]
 mod from_value_tests {
-    use super::{ADL, ADLEvent, Market, Order, OrderBook, MarginModification, Conversion, IsolatedBorrowRate, BorrowRate, PositionModeInfo, LastPrice, LeverageTier, DepositWithdrawFee, MarginLoan, Ticker, Trade, Position, Transaction, LedgerEntry, FundingRate, TradingFee, OpenInterest, Liquidation, Greeks};
+    use super::{Market, Order, OrderBook, MarginModification, Conversion, IsolatedBorrowRate, BorrowRate, PositionModeInfo, LastPrice, LeverageTier, DepositWithdrawFee, MarginLoan, Ticker, Trade, Position, Transaction, LedgerEntry, FundingRate, TradingFee, OpenInterest, Liquidation, Greeks};
     use crate::Value;
     use crate::value::HashMap;
 
@@ -1756,29 +1720,6 @@ mod from_value_tests {
         let mut m = HashMap::new();
         for (k, v) in pairs { m.insert(k.to_string(), v.clone()); }
         Value::Map(m)
-    }
-
-    #[test]
-    fn adl_rows_preserve_event_and_position_fields() {
-        use super::{FromRaw, IntoRaw};
-        let row = dict(&[
-            ("id", Value::from("a1")), ("type", Value::from("telemetry")),
-            ("symbol", Value::from("BTC/USDT:USDT")), ("timestamp", Value::Int(123)),
-            ("price", Value::Float(12.5)), ("amount", Value::Float(2.0)),
-        ]);
-        let event = ADLEvent::from_raw(row.clone());
-        assert_eq!(event.id.as_deref(), Some("a1"));
-        assert_eq!(event.event_type.as_deref(), Some("telemetry"));
-        assert_eq!(event.symbol.as_deref(), Some("BTC/USDT:USDT"));
-        assert_eq!(event.timestamp, Some(123));
-        assert_eq!(event.price, Some(12.5));
-        assert_eq!(event.amount, Some(2.0));
-        assert_eq!(event.into_raw(), row);
-        let rank = ADL::from_value(dict(&[
-            ("side", Value::from("long")), ("positionId", Value::from("p1")),
-        ]));
-        assert_eq!(rank.side.as_deref(), Some("long"));
-        assert_eq!(rank.position_id.as_deref(), Some("p1"));
     }
 
     #[test]
@@ -2152,7 +2093,7 @@ raw_struct!(Ticker, Trade, OrderBook, Order, Balances, Market, Currency, Positio
 raw_struct!(FundingRate, FundingRateHistory, FundingHistory, Leverage, MarginMode, MarginModification, OpenInterest,
     Liquidation, LeverageTier, Greeks, OptionContract, LastPrice, Status);
 raw_struct!(PredictionEvent, PredictionSettlement);
-raw_struct!(Account, BorrowRate, IsolatedBorrowRate, MarginLoan, Conversion, ADL, ADLEvent, LongShortRatio, BorrowInterest,
+raw_struct!(Account, BorrowRate, IsolatedBorrowRate, MarginLoan, Conversion, ADL, LongShortRatio, BorrowInterest,
     PositionModeInfo, OrderBookL3);
 
 /// ral-tg: a record element handle (`Option<&T>`, a row borrowed out of a typed `Vec<T>` result, `None` when out of range).
@@ -2170,7 +2111,7 @@ macro_rules! record_elem {
 record_elem!(Ticker, Trade, Order, Position, Transaction, DepositAddress, Transfer, LedgerEntry, TradingFee, DepositWithdrawFee,
     FundingRate, FundingRateHistory, FundingHistory, Leverage, MarginMode, MarginModification, OpenInterest, Liquidation,
     LeverageTier, Greeks, OptionContract, LastPrice, PredictionEvent, PredictionSettlement, Account, BorrowRate,
-    IsolatedBorrowRate, MarginLoan, Conversion, ADL, ADLEvent, LongShortRatio, BorrowInterest);
+    IsolatedBorrowRate, MarginLoan, Conversion, ADL, LongShortRatio, BorrowInterest);
 
 /// A typed record map's row read by key text (`None` reads "null"): the row's decoded map as a shared handle,
 /// `None` for a missing key or a non-map row, as `safe_dict_o` answered on the boxed map.

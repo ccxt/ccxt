@@ -11,9 +11,8 @@
 // Usage: npm run check-ai-docs   (or: tsx build/check-ai-docs.ts [--verbose])
 import * as fs from 'fs';
 import * as path from 'path';
-import { fileURLToPath } from 'url';
 
-const ROOT = path.join (path.dirname (fileURLToPath (import.meta.url)), '..');
+const ROOT = path.join (path.dirname (new URL (import.meta.url).pathname), '..');
 const VERBOSE = process.argv.includes ('--verbose');
 const read = (p: string) => fs.readFileSync (path.join (ROOT, p), 'utf8');
 

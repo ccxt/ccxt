@@ -356,15 +356,6 @@ func ADLFromMap(data any) ADL {
 }
 func ADLToMap(v ADL) map[string]any { return StructToMap(v) }
 
-func ADLEventFromMap(data any) ADLEvent {
-	m, ok := RowDict(data)
-	if !ok {
-		return ADLEvent{}
-	}
-	return NewADLEvent(m)
-}
-func ADLEventToMap(v ADLEvent) map[string]any { return StructToMap(v) }
-
 func CrossBorrowRateFromMap(data any) CrossBorrowRate {
 	m, ok := RowDict(data)
 	if !ok {
@@ -905,12 +896,6 @@ func ADLsFromList(data any) []ADL {
 }
 func ADLsToList(v []ADL) []any {
 	return StructListToList(v, ADLToMap)
-}
-func ADLEventsFromList(data any) []ADLEvent {
-	return StructListFromList(data, ADLEventFromMap)
-}
-func ADLEventsToList(v []ADLEvent) []any {
-	return StructListToList(v, ADLEventToMap)
 }
 func AccountsFromList(data any) []Account {
 	return StructListFromList(data, AccountFromMap)
