@@ -71,6 +71,58 @@
         ],
         "createOrder": [
             {
+                "description": "swap with triggerPriceType last & reduceOnly",
+                "method": "createOrder",
+                "url": "https://fapi.binance.com/fapi/v1/algoOrder",
+                "input": [
+                    "ETH/USDT:USDT",
+                    "market",
+                    "buy",
+                    0.1,
+                    null,
+                    {
+                        "triggerPrice": 1800,
+                        "triggerPriceType": "last",
+                        "reduceOnly": true
+                    }
+                ],
+                "output": "timestamp=1798145212970&symbol=ETHUSDT&side=BUY&clientAlgoId=x-cvBPrNm9b9fdd95b602f4bf9a7c011&newOrderRespType=RESULT&type=STOP_MARKET&quantity=0.1&triggerPrice=1800&workingType=CONTRACT_PRICE&reduceOnly=true&algoType=CONDITIONAL&recvWindow=10000&signature=7ee66a978ea7e02225c0b94dd4544c62bc914b745b92e2337814953a2aa8523e"
+            },
+            {
+                "description": "swap with triggerPriceType last",
+                "method": "createOrder",
+                "url": "https://fapi.binance.com/fapi/v1/algoOrder",
+                "input": [
+                    "ETH/USDT:USDT",
+                    "market",
+                    "buy",
+                    0.1,
+                    null,
+                    {
+                        "triggerPrice": 1800,
+                        "triggerPriceType": "last"
+                    }
+                ],
+                "output": "timestamp=1798145171845&symbol=ETHUSDT&side=BUY&clientAlgoId=x-cvBPrNm9f29e96331fbc4265a3f88d&newOrderRespType=RESULT&type=STOP_MARKET&quantity=0.1&triggerPrice=1800&workingType=CONTRACT_PRICE&algoType=CONDITIONAL&recvWindow=10000&signature=8d3a1973d6369cfbb1e17cae2b53a67f450b2f29191192c6fa49e02eee018ec4"
+            },
+            {
+                "description": "swap with triggerPriceType mark",
+                "method": "createOrder",
+                "url": "https://fapi.binance.com/fapi/v1/algoOrder",
+                "input": [
+                    "ETH/USDT:USDT",
+                    "market",
+                    "buy",
+                    0.1,
+                    null,
+                    {
+                        "triggerPrice": 1800,
+                        "triggerPriceType": "mark"
+                    }
+                ],
+                "output": "timestamp=1798145158865&symbol=ETHUSDT&side=BUY&clientAlgoId=x-cvBPrNm9d20575cde85e426aa5d0d3&newOrderRespType=RESULT&type=STOP_MARKET&quantity=0.1&triggerPrice=1800&workingType=MARK_PRICE&algoType=CONDITIONAL&recvWindow=10000&signature=efb9cca5a9caa671f7aaf68b09d1e5c1dda6c6dfdc3a9b54923d165b1466e174"
+            },
+            {
                 "description": "linear swap limit order via defaultType swap without defaultSubType and a spot-style symbol",
                 "method": "createOrder",
                 "url": "https://fapi.binance.com/fapi/v1/order",
