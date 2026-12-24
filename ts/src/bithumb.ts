@@ -788,7 +788,7 @@ export default class bithumb extends Exchange {
             //
             const result = this.safeDict (response, 0, {});
             timestamp = this.safeInteger (result, 'timestamp');
-            const orderBookUnits: Dict[] = this.safeList (result, 'orderbook_units', []);
+            const orderBookUnits: Dict[] = Array.isArray (result?.['orderbook_units']) ? result['orderbook_units'] : [];
             const bids: Dict[] = [];
             const asks: Dict[] = [];
             for (let i = 0; i < orderBookUnits.length; i++) {
@@ -1067,7 +1067,7 @@ export default class bithumb extends Exchange {
                 if (envelope !== undefined) {
                     let responseDict: Dict = this.extend ({}, envelope);
                     if (('data' in responseDict) && !this.isEmptyString (responseDict['data'])) {
-                        tickers = this.safeList (responseDict, 'data', []);
+                        tickers = Array.isArray (responseDict?.['data']) ? responseDict['data'] : [];
                         responseDict = this.extend ({}, this.safeDict (responseDict, 'data', {}));
                     }
                     if ((this.safeString (responseDict, 'market') !== undefined) || (this.safeString (responseDict, 'trade_date') !== undefined) || (this.safeString (responseDict, 'trade_timestamp') !== undefined)) {
@@ -1431,7 +1431,7 @@ export default class bithumb extends Exchange {
             //         }
             //     }
             //
-            const data: List = this.safeList (response, 'data', []);
+            const data: List = Array.isArray (response?.['data']) ? response['data'] : [];
             return this.parseOHLCVs (data, market, timeframe, since, limit);
         }
     }
@@ -1625,7 +1625,7 @@ export default class bithumb extends Exchange {
             //         ]
             //     }
             //
-            data = this.safeList (response, 'data', []);
+            data = Array.isArray (response?.['data']) ? response['data'] : [];
         }
         return this.parseTrades (data, market, since, limit);
     }
@@ -1698,7 +1698,7 @@ export default class bithumb extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'batch_orders_response', []);
+        const data: Dict[] = Array.isArray (response?.['batch_orders_response']) ? response['batch_orders_response'] : [];
         return this.parseOrders (data, market);
     }
 
@@ -1960,7 +1960,7 @@ export default class bithumb extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        const twap = this.safeBool (paramsGeneration, 'twap', false);
+        const twap = paramsGeneration?.['twap'] === true;
         const paramsOmitted = this.omit (paramsGeneration, 'twap');
         const request: Dict = {};
         const orderData: Dict = {
@@ -1973,7 +1973,7 @@ export default class bithumb extends Exchange {
                 }
                 request['uuids'] = [ id ];
                 const twapResponse: Dict = await this.privateGetV1Twap (this.extend (request, paramsOmitted));
-                const orders: Dict[] = this.safeList (twapResponse, 'orders', []);
+                const orders: Dict[] = Array.isArray (twapResponse?.['orders']) ? twapResponse['orders'] : [];
                 //
                 //     {
                 //         "has_next": false,
@@ -2338,7 +2338,7 @@ export default class bithumb extends Exchange {
         }
         const [ generation, paramsGeneration ] = this.handleOptionIntegerAndParams (params, 'fetchOpenOrders', 'generation', 2);
         if (generation === 2) {
-            const twap = this.safeBool (paramsGeneration, 'twap', false);
+            const twap = paramsGeneration?.['twap'] === true;
             const state = twap ? 'progress' : 'wait';
             const orders = await this.fetchOrders (symbol, since, limit, this.extend (paramsGeneration, { 'state': state }));
             return this.filterBySinceLimit (orders, since, limit) as Order[];
@@ -2375,7 +2375,7 @@ export default class bithumb extends Exchange {
             //         ]
             //     }
             //
-            const data: Dict[] = this.safeList (response, 'data', []);
+            const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
             return this.parseOrders (data, market, since, limitResolved);
         }
     }
@@ -2405,7 +2405,7 @@ export default class bithumb extends Exchange {
             throw new BadRequest (this.id + ' fetchOrders is only supported for the generation 2 API');
         }
         const request: Dict = {};
-        const twap = this.safeBool (paramsGeneration, 'twap', false);
+        const twap = paramsGeneration?.['twap'] === true;
         const paramsOmitted = this.omit (paramsGeneration, 'twap');
         let clientOrderIds: Strings = undefined;
         if (!twap) {
@@ -2450,7 +2450,7 @@ export default class bithumb extends Exchange {
             //         ]
             //     }
             //
-            data = this.safeList (response, 'orders', []);
+            data = Array.isArray (response?.['orders']) ? response['orders'] : [];
         } else {
             const response = await this.privateGetV1Orders (this.extend (request, paramsRequest));
             //
@@ -2551,7 +2551,7 @@ export default class bithumb extends Exchange {
         const orderData: Dict = {
             'id': id,
         };
-        const twap = this.safeBool (paramsGeneration, 'twap', false);
+        const twap = paramsGeneration?.['twap'] === true;
         const paramsOmitted = this.omit (paramsGeneration, 'twap');
         const clientOrderId = this.safeString2 (paramsOmitted, 'clientOrderId', 'client_order_id');
         const useClientOrderId = !twap && (generation === 2) && (clientOrderId !== undefined);
@@ -2660,7 +2660,7 @@ export default class bithumb extends Exchange {
         //         "fail": []
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'success', []);
+        const data: Dict[] = Array.isArray (response?.['success']) ? response['success'] : [];
         return this.parseOrders (data, market);
     }
 

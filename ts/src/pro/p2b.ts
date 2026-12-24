@@ -285,7 +285,7 @@ export default class p2b extends p2bRest {
         //        "id": null
         //    }
         //
-        const params = this.safeList (message, 'params');
+        const params = Array.isArray (message?.['params']) ? message['params'] : undefined;
         const data = this.safeList (params, 0);
         const method = this.safeString (message, 'method');
         const splitMethod = (method as string).split ('.');
@@ -333,7 +333,7 @@ export default class p2b extends p2bRest {
         //        "id": null
         //    }
         //
-        const data = this.safeList (message, 'params', []);
+        const data = Array.isArray (message?.['params']) ? message['params'] : [];
         const trades: Dict[] = this.safeList (data, 1, []);
         const marketId = this.safeString (data, 0);
         const market = this.safeMarket (marketId);
@@ -385,7 +385,7 @@ export default class p2b extends p2bRest {
         //        "id": null
         //    }
         //
-        const data = this.safeList (message, 'params', []);
+        const data = Array.isArray (message?.['params']) ? message['params'] : [];
         const marketId = this.safeString (data, 0);
         const market = this.safeMarket (marketId);
         const method = this.safeString (message, 'method');
@@ -431,11 +431,11 @@ export default class p2b extends p2bRest {
         //        "id": null
         //    }
         //
-        const params = this.safeList (message, 'params', []);
+        const params = Array.isArray (message?.['params']) ? message['params'] : [];
         const isFullUpdate = this.safeBool (params, 0, false);
         const data = this.safeDict (params, 1);
-        const asks = this.safeList (data, 'asks');
-        const bids = this.safeList (data, 'bids');
+        const asks = Array.isArray (data?.['asks']) ? data['asks'] : undefined;
+        const bids = Array.isArray (data?.['bids']) ? data['bids'] : undefined;
         const marketId = this.safeString (params, 2);
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');

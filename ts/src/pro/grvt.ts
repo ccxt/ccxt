@@ -616,8 +616,8 @@ export default class grvt extends grvtRest {
             const snapshot = this.parseOrderBook (data, symbol, timestamp, 'bids', 'asks', 'price', 'size');
             orderbook.reset (snapshot);
         } else {
-            const asks = this.safeList (data, 'asks', []);
-            const bids = this.safeList (data, 'bids', []);
+            const asks = Array.isArray (data?.['asks']) ? data['asks'] : [];
+            const bids = Array.isArray (data?.['bids']) ? data['bids'] : [];
             this.handleDeltasWithKeys (orderbook['asks'], asks, 'price', 'size');
             this.handleDeltasWithKeys (orderbook['bids'], bids, 'price', 'size');
             orderbook['timestamp'] = timestamp;

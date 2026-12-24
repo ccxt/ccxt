@@ -297,7 +297,7 @@ export default class woofipro extends woofiproRest {
         //     }
         //
         const topic = this.safeString (message, 'topic');
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const timestamp = this.safeInteger (message, 'ts');
         const result: Ticker[] = [];
         for (let i = 0; i < data.length; i++) {
@@ -352,7 +352,7 @@ export default class woofipro extends woofiproRest {
         //     }
         //
         const topic = this.safeString (message, 'topic');
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const timestamp = this.safeInteger (message, 'ts');
         const result: Ticker[] = [];
         for (let i = 0; i < data.length; i++) {
@@ -615,7 +615,7 @@ export default class woofipro extends woofiproRest {
         //     }
         //
         const messageHash = 'authenticated';
-        const success = this.safeBool (message, 'success', false);
+        const success = message?.['success'] === true;
         if (success) {
             // client.resolve (message, messageHash);
             client.reusableFuture (messageHash).resolve (true);
@@ -922,7 +922,7 @@ export default class woofipro extends woofiproRest {
         //     }
         //
         const topic: string = this.safeString (message, 'topic', '');
-        const dataList = this.safeList (message, 'data');
+        const dataList = Array.isArray (message?.['data']) ? message['data'] : undefined;
         if (dataList !== undefined) {
             // algoexecutionreport
             for (let i = 0; i < dataList.length; i++) {
@@ -960,11 +960,11 @@ export default class woofipro extends woofiproRest {
                 if (fee !== undefined) {
                     parsed['fee'] = fee;
                 }
-                const fees = this.safeList (order, 'fees');
+                const fees = Array.isArray (order?.['fees']) ? order['fees'] : undefined;
                 if (fees !== undefined) {
                     parsed['fees'] = fees;
                 }
-                parsed['trades'] = this.safeList (order, 'trades', []);
+                parsed['trades'] = Array.isArray (order?.['trades']) ? order['trades'] : [];
                 parsed['timestamp'] = this.safeInteger (order, 'timestamp');
                 parsed['datetime'] = this.safeString (order, 'datetime');
             }
@@ -1136,7 +1136,7 @@ export default class woofipro extends woofiproRest {
         //    }
         //
         const data = this.safeDict (message, 'data', {});
-        const rawPositions: Dict[] = this.safeList (data, 'positions', []);
+        const rawPositions: Dict[] = Array.isArray (data?.['positions']) ? data['positions'] : [];
         if (this.positions === undefined) {
             this.positions = new ArrayCacheBySymbolBySide ();
         }
@@ -1318,7 +1318,7 @@ export default class woofipro extends woofiproRest {
         if (!('success' in message)) {
             return false;
         }
-        const success = this.safeBool (message, 'success', false);
+        const success = message?.['success'] === true;
         if (success) {
             return false;
         }

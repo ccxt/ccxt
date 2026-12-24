@@ -331,7 +331,7 @@ export default class bitso extends Exchange {
         //         }]
         //     }
         //
-        const payload: Dict[] = this.safeList (response, 'payload', []);
+        const payload: Dict[] = Array.isArray (response?.['payload']) ? response['payload'] : [];
         const currency = this.safeCurrency (code);
         return this.parseLedger (payload, currency, since, limit);
     }
@@ -403,7 +403,7 @@ export default class bitso extends Exchange {
         //     }
         const operation = this.safeString (item, 'operation');
         const type = this.parseLedgerEntryType (operation);
-        const balanceUpdates = this.safeList (item, 'balance_updates', []);
+        const balanceUpdates = Array.isArray (item?.['balance_updates']) ? item['balance_updates'] : [];
         const firstBalance = this.safeDict (balanceUpdates, 0, {});
         let direction: Str = undefined;
         let fee: NullableDict = undefined;
@@ -492,7 +492,7 @@ export default class bitso extends Exchange {
         //             },
         //         ]
         //     }
-        const markets: Dict[] = this.safeList (response, 'payload', []);
+        const markets: Dict[] = Array.isArray (response?.['payload']) ? response['payload'] : [];
         const currencies = this.safeDict (this.options, 'cachedCurrencies');
         const result: Market[] = [];
         for (let i = 0; i < markets.length; i++) {
@@ -514,7 +514,7 @@ export default class bitso extends Exchange {
             const makerString = this.safeString (flatRate, 'maker');
             const taker = this.parseNumber (Precise.stringDiv (takerString, '100'));
             const maker = this.parseNumber (Precise.stringDiv (makerString, '100'));
-            const feeTiers: Dict[] = this.safeList (fees, 'structure', []);
+            const feeTiers: Dict[] = Array.isArray (fees?.['structure']) ? fees['structure'] : [];
             const fee: Dict = {
                 'taker': taker,
                 'maker': maker,
@@ -630,7 +630,7 @@ export default class bitso extends Exchange {
         //
         const payload = this.safeDict (catalogues, 'payload');
         const currencies = this.safeDict (payload, 'currencies');
-        const metadata = this.safeList (currencies, 'metadata', []);
+        const metadata = Array.isArray (currencies?.['metadata']) ? currencies['metadata'] : [];
         return this.parseCurrencies (metadata);
     }
 
@@ -669,7 +669,7 @@ export default class bitso extends Exchange {
 
     override parseBalance (response: Dict): Balances {
         const payload = this.safeDict (response, 'payload', {});
-        const balances: Dict[] = this.safeList (payload, 'balances', []);
+        const balances: Dict[] = Array.isArray (payload?.['balances']) ? payload['balances'] : [];
         const result: Dict = {
             'info': response,
             'timestamp': undefined,
@@ -892,7 +892,7 @@ export default class bitso extends Exchange {
         //         ]
         //     }
         //
-        const payload = this.safeList (response, 'payload', []);
+        const payload = Array.isArray (response?.['payload']) ? response['payload'] : [];
         return this.parseOHLCVs (payload, market, timeframe, since, limit);
     }
 
@@ -1047,7 +1047,7 @@ export default class bitso extends Exchange {
             'book': market['id'],
         };
         const response = await this.publicGetTrades (this.extend (request, params));
-        const payload: Dict[] = this.safeList (response, 'payload', []);
+        const payload: Dict[] = Array.isArray (response?.['payload']) ? response['payload'] : [];
         return this.parseTrades (payload, market, since, limit);
     }
 
@@ -1108,7 +1108,7 @@ export default class bitso extends Exchange {
         //    }
         //
         const payload = this.safeDict (response, 'payload', {});
-        const fees: Dict[] = this.safeList (payload, 'fees', []);
+        const fees: Dict[] = Array.isArray (payload?.['fees']) ? payload['fees'] : [];
         const result: Dict = {};
         for (let i = 0; i < fees.length; i++) {
             const fee = fees[i];
@@ -1163,7 +1163,7 @@ export default class bitso extends Exchange {
             // 'marker': id, // integer id to start from
         };
         const response = await this.privateGetUserTrades (this.extend (request, paramsMarker));
-        const payload: Dict[] = this.safeList (response, 'payload', []);
+        const payload: Dict[] = Array.isArray (response?.['payload']) ? response['payload'] : [];
         return this.parseTrades (payload, market, since, limit);
     }
 
@@ -1228,7 +1228,7 @@ export default class bitso extends Exchange {
         //         "payload": ["yWTQGxDMZ0VimZgZ"]
         //     }
         //
-        const payload = this.safeList (response, 'payload', []);
+        const payload = Array.isArray (response?.['payload']) ? response['payload'] : [];
         const orderId = this.safeString (payload, 0);
         return this.safeOrder ({
             'info': response,
@@ -1265,7 +1265,7 @@ export default class bitso extends Exchange {
         //         "payload": ["yWTQGxDMZ0VimZgZ"]
         //     }
         //
-        const payload = this.safeList (response, 'payload', []);
+        const payload = Array.isArray (response?.['payload']) ? response['payload'] : [];
         const orders: Order[] = [];
         for (let i = 0; i < payload.length; i++) {
             const id = this.safeString (payload, i);
@@ -1294,7 +1294,7 @@ export default class bitso extends Exchange {
         //         "payload": ["NWUZUYNT12ljwzDT", "kZUkZmQ2TTjkkYTY"]
         //     }
         //
-        const payload = this.safeList (response, 'payload', []);
+        const payload = Array.isArray (response?.['payload']) ? response['payload'] : [];
         const canceledOrders: Order[] = [];
         for (let i = 0; i < payload.length; i++) {
             const id = this.safeString (payload, i);
@@ -1387,7 +1387,7 @@ export default class bitso extends Exchange {
             // 'marker': id, // integer id to start from
         };
         const response = await this.privateGetOpenOrders (this.extend (request, paramsMarker));
-        const payload: Dict[] = this.safeList (response, 'payload', []);
+        const payload: Dict[] = Array.isArray (response?.['payload']) ? response['payload'] : [];
         return this.parseOrders (payload, market, since, limit);
     }
 
@@ -1408,7 +1408,7 @@ export default class bitso extends Exchange {
         const response = await this.privateGetOrdersOid ({
             'oid': id,
         });
-        const payload: Dict[] = this.safeList (response, 'payload', []);
+        const payload: Dict[] = Array.isArray (response?.['payload']) ? response['payload'] : [];
         const numOrders = payload.length;
         if (numOrders === 1) {
             return this.parseOrder (this.safeDict (payload, 0, {}));
@@ -1437,7 +1437,7 @@ export default class bitso extends Exchange {
             'oid': id,
         };
         const response = await this.privateGetOrderTradesOid (this.extend (request, params));
-        const payload: Dict[] = this.safeList (response, 'payload', []);
+        const payload: Dict[] = Array.isArray (response?.['payload']) ? response['payload'] : [];
         return this.parseTrades (payload, market);
     }
 
@@ -1482,7 +1482,7 @@ export default class bitso extends Exchange {
         //         }]
         //     }
         //
-        const transactions = this.safeList (response, 'payload', []);
+        const transactions = Array.isArray (response?.['payload']) ? response['payload'] : [];
         const first = this.safeDict (transactions, 0, {});
         return this.parseTransaction (first);
     }
@@ -1530,7 +1530,7 @@ export default class bitso extends Exchange {
         //         }]
         //     }
         //
-        const transactions: Dict[] = this.safeList (response, 'payload', []);
+        const transactions: Dict[] = Array.isArray (response?.['payload']) ? response['payload'] : [];
         return this.parseTransactions (transactions, currency, since, limit, params);
     }
 
@@ -1629,7 +1629,7 @@ export default class bitso extends Exchange {
         //
         const result: Dict = {};
         const payload = this.safeDict (response, 'payload', {});
-        const depositFees: Dict[] = this.safeList (payload, 'deposit_fees', []);
+        const depositFees: Dict[] = Array.isArray (payload?.['deposit_fees']) ? payload['deposit_fees'] : [];
         for (let i = 0; i < depositFees.length; i++) {
             const depositFee = depositFees[i];
             const currencyId = this.safeString (depositFee, 'currency');
@@ -1727,7 +1727,7 @@ export default class bitso extends Exchange {
         //        }
         //    }
         //
-        const payload = this.safeList (response, 'payload', []);
+        const payload = Array.isArray (response?.['payload']) ? response['payload'] : [];
         return this.parseDepositWithdrawFees (payload, codes);
     }
 
@@ -1784,7 +1784,7 @@ export default class bitso extends Exchange {
                     result[code] = {
                         'deposit': {
                             'fee': this.safeNumber (entry, 'fee'),
-                            'percentage': (!this.safeBool (entry, 'is_fixed', false)),
+                            'percentage': (entry?.['is_fixed'] !== true),
                         },
                         'withdraw': {
                             'fee': undefined,
@@ -1873,7 +1873,7 @@ export default class bitso extends Exchange {
         //         ]
         //     }
         //
-        const payload = this.safeList (response, 'payload', []);
+        const payload = Array.isArray (response?.['payload']) ? response['payload'] : [];
         const first = this.safeDict (payload, 0, {});
         return this.parseTransaction (first as Dict, currency);
     }

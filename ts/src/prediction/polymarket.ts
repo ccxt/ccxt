@@ -491,7 +491,7 @@ export default class polymarket extends Exchange {
             let firstRequest: Dict = { 'page': 1 };
             firstRequest = this.extend (this.extend (firstRequest, baseRequest), rest);
             const first = await this.gammaPublicGetPublicSearch (firstRequest);
-            const firstEvents: Dict[] = this.safeList (first, 'events', []);
+            const firstEvents: Dict[] = Array.isArray (first?.['events']) ? first['events'] : [];
             const firstEventsLength = firstEvents.length;
             const pagination = this.safeDict (first, 'pagination', {});
             const totalResults = this.safeInteger (pagination, 'totalResults', firstEventsLength);
@@ -625,7 +625,7 @@ export default class polymarket extends Exchange {
         // push requested tags server-side (gamma accepts one tag_slug per request) so a tags-only
         // fetchEvents returns the tagged events rather than filtering the top-volume listing down
         // to nothing; multiple tags run one listing per tag, unioned and deduped by event id
-        const requestedTags = this.safeList (params, 'tags', []);
+        const requestedTags = Array.isArray (params?.['tags']) ? params['tags'] : [];
         const requestedTagsLength = requestedTags.length;
         if (requestedTagsLength > 1) {
             const seen: Dict = {};
@@ -697,7 +697,7 @@ export default class polymarket extends Exchange {
 
     parseEventToMarkets (event: Dict): Market[] {
         const eventSlug = this.safeString (event, 'slug', this.safeString (event, 'id'));
-        const rawMarkets: Dict[] = this.safeList (event, 'markets', []);
+        const rawMarkets: Dict[] = Array.isArray (event?.['markets']) ? event['markets'] : [];
         const result: Market[] = [];
         //
         // {
@@ -790,8 +790,8 @@ export default class polymarket extends Exchange {
             const conditionId = this.safeString (market, 'conditionId');
             const marketId = this.safeString (market, 'id');
             const marketSlug = this.safeString (market, 'slug', conditionId);
-            const active = this.safeBool (market, 'active', false);
-            const closed = this.safeBool (market, 'closed', false);
+            const active = market?.['active'] === true;
+            const closed = market?.['closed'] === true;
             // resolution: a closed/uma-resolved market settles each outcome price to 0 or 1
             const marketResolved = (closed) || (this.safeStringLower (market, 'umaResolutionStatus') === 'resolved');
             let resolvedOutcome: Str = undefined;
@@ -800,7 +800,7 @@ export default class polymarket extends Exchange {
             // real per-market min order size (shares) and price tick — don't hardcode 1 / 0.01..0.99
             const orderMinSize = this.safeNumber (market, 'orderMinSize', 1);
             const priceMax = this.parseNumber (Precise.stringSub ('1', this.numberToString (tickSize)));
-            const negRisk = this.safeBool (market, 'negRisk', false);
+            const negRisk = market?.['negRisk'] === true;
             const endDate = this.safeString (market, 'endDate', this.safeString (market, 'end_date_iso'));
             // Gamma API returns these arrays as JSON-encoded strings
             let outcomeLabels: string[] = [];
@@ -1217,8 +1217,8 @@ export default class polymarket extends Exchange {
         const midpointData = this.safeDict (ticker, 'midpoint', {});
         const bookData = this.safeDict (ticker, 'book', {});
         const mid = this.safeNumber (midpointData, 'mid');
-        const bids: List = this.safeList (bookData, 'bids', []);
-        const asks: List = this.safeList (bookData, 'asks', []);
+        const bids: List = Array.isArray (bookData?.['bids']) ? bookData['bids'] : [];
+        const asks: List = Array.isArray (bookData?.['asks']) ? bookData['asks'] : [];
         const bidsLength = bids.length;
         const asksLength = asks.length;
         // the CLOB book endpoint returns levels sorted away from the touch (bids ascending, asks descending), so the best level is the last entry
@@ -1374,7 +1374,7 @@ export default class polymarket extends Exchange {
         //         ]
         //     }
         //
-        const history: List = this.safeList (response, 'history', []);
+        const history: List = Array.isArray (response?.['history']) ? response['history'] : [];
         // Client-side bucket aggregation: snap each tick to its candle boundary and
         // build open/high/low/close/volume. Assumes history is sorted ascending by time.
         const resolutionMs = fidelityMin * 60 * 1000;
@@ -1669,7 +1669,7 @@ export default class polymarket extends Exchange {
             const trade = trades[i];
             const info = this.safeDict (trade, 'info', {});
             let belongs = (this.safeString (trade, 'order') === id) || (this.safeString (info, 'taker_order_id') === id);
-            const makerOrders = this.safeList (info, 'maker_orders', []);
+            const makerOrders = Array.isArray (info?.['maker_orders']) ? info['maker_orders'] : [];
             for (let j = 0; j < makerOrders.length; j++) {
                 const makerOrder = this.safeDict (makerOrders, j);
                 if (this.safeString (makerOrder, 'order_id') === id) {
@@ -1818,7 +1818,7 @@ export default class polymarket extends Exchange {
             'user': this.walletAddress,
         };
         const response = await this.dataPublicGetPositions (this.extend (request, params));
-        const positions = this.safeList (response, 'data', []);
+        const positions = Array.isArray (response?.['data']) ? response['data'] : [];
         // parse without the base outcome filter (it resolves standard markets, not outcome tokens),
         // then filter by the requested outcomes' token ids ourselves
         if (outcomesLength === 0) {
@@ -1981,26 +1981,26 @@ export default class polymarket extends Exchange {
         if ((sigType !== 3) && (sigType !== 2)) {
             throw new NotSupported (this.id + ' redeemPositions() supports deposit wallets (signatureType 3) and safe wallets (signatureType 2) only, an EOA or a legacy proxy wallet has to redeem on-chain');
         }
-        const approve = this.safeBool (params, 'approve', false);
+        const approve = params?.['approve'] === true;
         const maxConditions = this.safeInteger (params, 'maxConditions', this.safeInteger (this.options, 'redeemBatchSize', 20));
         // typed lists filled by push: the typed transpilers lose the element type on a reassignment
-        const directIds: string[] = this.safeList (params, 'conditionIds', []);
+        const directIds: string[] = Array.isArray (params?.['conditionIds']) ? params['conditionIds'] : [];
         const directIdsLength = directIds.length;
         const targets: Dict[] = [];
         const skipped: Dict[] = [];
         if (directIdsLength > 0) {
-            const directNegRisk = this.safeBool (params, 'negRisk', false);
+            const directNegRisk = params?.['negRisk'] === true;
             const directVersion = this.safeString (params, 'version', 'v1');
             for (let i = 0; i < directIdsLength; i++) {
                 targets.push ({ 'conditionId': directIds[i], 'negRisk': directNegRisk, 'version': directVersion });
             }
         } else {
             const found = await this.fetchRedeemableConditions (holder, outcomes);
-            const foundTargets: Dict[] = this.safeList (found, 'targets', []);
+            const foundTargets: Dict[] = Array.isArray (found?.['targets']) ? found['targets'] : [];
             for (let i = 0; i < foundTargets.length; i++) {
                 targets.push (foundTargets[i]);
             }
-            const foundSkipped: Dict[] = this.safeList (found, 'skipped', []);
+            const foundSkipped: Dict[] = Array.isArray (found?.['skipped']) ? found['skipped'] : [];
             for (let i = 0; i < foundSkipped.length; i++) {
                 skipped.push (foundSkipped[i]);
             }
@@ -2038,7 +2038,7 @@ export default class polymarket extends Exchange {
                 }
             } else {
                 let adapterKey = 'ctfCollateralAdapter';
-                if (this.safeBool (target, 'negRisk', false)) {
+                if (target?.['negRisk'] === true) {
                     adapterKey = 'negRiskCtfCollateralAdapter';
                 }
                 const adapterAddr: string = this.safeString (this.options, adapterKey, '');
@@ -2196,7 +2196,7 @@ export default class polymarket extends Exchange {
         const tokenAddr = this.safeString (this.options, 'collateralAddress') as string;
         const depositContract = this.safeString (this.options, 'perpsDepositContract') as string;
         const calls: List = [];
-        if (this.safeBool (params, 'approve', false)) {
+        if (params?.['approve'] === true) {
             // approve(address spender, uint256 amount) on the collateral token
             calls.push ({
                 'target': tokenAddr,
@@ -2386,7 +2386,7 @@ export default class polymarket extends Exchange {
             //         "pagination": { "limit": 500, "offset": 0, "has_more": false, "next_cursor": null }
             //     }
             //
-            const rows = this.safeList (response, 'data', []);
+            const rows = Array.isArray (response?.['data']) ? response['data'] : [];
             for (let j = 0; j < rows.length; j++) {
                 const row = this.safeDict (rows, j, {});
                 const tokenId = this.safeString (row, 'token_id', '') as string;
@@ -2399,7 +2399,7 @@ export default class polymarket extends Exchange {
                 if ((payout <= 0) || (rowConditionId === undefined) || (rowConditionId in negRiskById)) {
                     continue;
                 }
-                negRiskById[rowConditionId] = this.safeBool (row, 'negative_risk', false);
+                negRiskById[rowConditionId] = row?.['negative_risk'] === true;
                 conditionIds.push (rowConditionId);
             }
             const pagination = this.safeDict (response, 'pagination', {});
@@ -2427,7 +2427,7 @@ export default class polymarket extends Exchange {
             // 'true' as a string: the repeat encoder capitalizes booleans under the C# base
             const rawMarkets = await this.gammaPublicGetMarkets ({ 'condition_ids': chunk, 'closed': 'true', 'limit': chunkSize });
             const marketsWrap: Dict = { 'markets': rawMarkets };
-            const marketsList: Dict[] = this.safeList (marketsWrap, 'markets', []);
+            const marketsList: Dict[] = Array.isArray (marketsWrap?.['markets']) ? marketsWrap['markets'] : [];
             for (let i = 0; i < marketsList.length; i++) {
                 const rawMarket = marketsList[i];
                 const rawConditionId: string = this.safeString (rawMarket, 'conditionId', '');
@@ -2661,7 +2661,7 @@ export default class polymarket extends Exchange {
             request['asset_id'] = this.safeString (outcomeObj, 'outcomeId');
         }
         const response = await this.clobPrivateGetDataOrders (this.extend (request, params));
-        const orders: Dict[] = this.safeList (response, 'data', []);
+        const orders: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parsePredictionOrders (orders, outcomeObj, since, limit);
     }
 
@@ -2919,7 +2919,7 @@ export default class polymarket extends Exchange {
         const tickSize = this.safeString (params, 'tickSize', this.numberToString (this.safeNumber (outcomePrecision, 'price', 0.01)));
         const negRisk = this.safeBool (params, 'negRisk', this.safeBool (outcomeObj, 'negRisk', false));
         // maker-only: the CLOB rejects the order if it would immediately take
-        const postOnly = this.safeBool (params, 'postOnly', false);
+        const postOnly = params?.['postOnly'] === true;
         // 0=EOA, 1=POLY_PROXY, 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet, default); funder/maker holds the USDC
         const signatureType = this.safeInteger2 (params, 'signatureType', 'signature_type', this.safeInteger (this.options, 'signatureType', 3));
         // the signer/owner is the EOA behind the privateKey; the funder/maker is the proxy or deposit wallet (walletAddress)
@@ -3221,7 +3221,7 @@ export default class polymarket extends Exchange {
         await this.loadApiCredentials ();
         // the request body is the bare array of order ids (DELETE /orders), so params are not merged
         const response = await this.clobPrivateDeleteOrders (ids);
-        const canceled = this.safeList (response, 'canceled', []);
+        const canceled = Array.isArray (response?.['canceled']) ? response['canceled'] : [];
         const orders: PredictionOrder[] = [];
         for (let i = 0; i < canceled.length; i++) {
             orders.push (this.safePredictionOrder ({ 'id': this.safeString (canceled, i), 'status': 'canceled', 'info': response }));
@@ -3247,7 +3247,7 @@ export default class polymarket extends Exchange {
             request = { 'asset_id': this.safeString (outcomeObj, 'outcomeId') };
         }
         const response: Dict = await this.cancelClobOrders (params, request);
-        const canceled = this.safeList (response, 'canceled', []);
+        const canceled = Array.isArray (response?.['canceled']) ? response['canceled'] : [];
         const orders: PredictionOrder[] = [];
         for (let i = 0; i < canceled.length; i++) {
             orders.push (this.safePredictionOrder ({ 'id': this.safeString (canceled, i), 'status': 'canceled', 'info': response }));
@@ -3451,7 +3451,7 @@ export default class polymarket extends Exchange {
         const endDate = this.safeString2 (rawEvent, 'endDate', 'end_date_iso');
         const updatedAt = this.safeString2 (rawEvent, 'updatedAt', 'last_updated_date_iso');
         const rawActive = this.safeBool (rawEvent, 'active');
-        const closed = this.safeBool (rawEvent, 'closed', false);
+        const closed = rawEvent?.['closed'] === true;
         let active: Bool = undefined;
         if (rawActive !== undefined) {
             active = (rawActive) && (!closed);
@@ -3460,7 +3460,7 @@ export default class polymarket extends Exchange {
         // — filterEventsByTags reads event['tags'], not event.info.tags — can actually match.
         // prefer the human-readable label ("Fed Rates") over the slug — matching is
         // normalized (normalizeTagKey), so the display form is free to be the friendly one
-        const rawTags = this.safeList (rawEvent, 'tags', []);
+        const rawTags = Array.isArray (rawEvent?.['tags']) ? rawEvent['tags'] : [];
         const rawTagsLength = rawTags.length;
         const parsedTags: string[] = [];
         for (let ti = 0; ti < rawTagsLength; ti++) {
@@ -3930,8 +3930,8 @@ export default class polymarket extends Exchange {
         }
         const orderbook = this.orderbooks[outcome];
         const timestamp = this.parsePolyTimestamp (this.safeString (event, 'timestamp'));
-        const rawBids: Dict[] = this.safeList (event, 'bids', []);
-        const rawAsks: Dict[] = this.safeList (event, 'asks', []);
+        const rawBids: Dict[] = Array.isArray (event?.['bids']) ? event['bids'] : [];
+        const rawAsks: Dict[] = Array.isArray (event?.['asks']) ? event['asks'] : [];
         const bids: Num[][] = [];
         for (let i = 0; i < rawBids.length; i++) {
             const b = this.safeDict (rawBids, i);
@@ -3958,7 +3958,7 @@ export default class polymarket extends Exchange {
 
     handleOrderBookDelta (client: Client, event: Dict): void {
         const timestamp = this.parsePolyTimestamp (this.safeString (event, 'timestamp'));
-        const changes: Dict[] = this.safeList (event, 'price_changes', []);
+        const changes: Dict[] = Array.isArray (event?.['price_changes']) ? event['price_changes'] : [];
         const updated: Dict = {};
         for (let i = 0; i < changes.length; i++) {
             const change = this.safeDict (changes, i);

@@ -454,13 +454,13 @@ export default class coinbase extends coinbaseRest {
         //
         //
         const channel = this.safeString (message, 'channel');
-        const events: Dict[] = this.safeList (message, 'events', []);
+        const events: Dict[] = Array.isArray (message?.['events']) ? message['events'] : [];
         const datetime = this.safeString (message, 'timestamp');
         const timestamp = this.parse8601 (datetime);
         const newTickers: Ticker[] = [];
         for (let i = 0; i < events.length; i++) {
             const tickersObj = this.safeDict (events, i);
-            const tickers: Dict[] = this.safeList (tickersObj, 'tickers', []);
+            const tickers: Dict[] = Array.isArray (tickersObj?.['tickers']) ? tickersObj['tickers'] : [];
             for (let j = 0; j < tickers.length; j++) {
                 const ticker = this.safeDict (tickers, j, {});
                 const wsMarketId = this.safeString (ticker, 'product_id');
@@ -583,11 +583,11 @@ export default class coinbase extends coinbaseRest {
         //         ]
         //     }
         //
-        const events: Dict[] = this.safeList (message, 'events', []);
+        const events: Dict[] = Array.isArray (message?.['events']) ? message['events'] : [];
         const timeframe = '5m';
         for (let i = 0; i < events.length; i++) {
             const event = events[i];
-            const candles: Dict[] = this.safeList (event, 'candles', []);
+            const candles: Dict[] = Array.isArray (event?.['candles']) ? event['candles'] : [];
             for (let j = 0; j < candles.length; j++) {
                 const candle = candles[j];
                 const marketId = this.safeString (candle, 'product_id');
@@ -824,12 +824,12 @@ export default class coinbase extends coinbaseRest {
         //        ]
         //    }
         //
-        const events = this.safeList (message, 'events');
+        const events = Array.isArray (message?.['events']) ? message['events'] : undefined;
         if (events === undefined) {
             return;
         }
         const event = this.safeDict (events, 0);
-        const trades = this.safeList (event, 'trades');
+        const trades = Array.isArray (event?.['trades']) ? event['trades'] : undefined;
         const trade = this.safeDict (trades, 0);
         const marketId = this.safeString (trade, 'product_id');
         const symbol = this.safeSymbol (marketId);
@@ -841,7 +841,7 @@ export default class coinbase extends coinbaseRest {
         const tradesArray = this.trades[symbol];
         for (let i = 0; i < events.length; i++) {
             const currentEvent = this.safeDict (events, i);
-            const currentTrades: Dict[] | undefined = this.safeList (currentEvent, 'trades');
+            const currentTrades: Dict[] | undefined = Array.isArray (currentEvent?.['trades']) ? currentEvent['trades'] : undefined;
             if (currentTrades === undefined) {
                 continue;
             }
@@ -884,7 +884,7 @@ export default class coinbase extends coinbaseRest {
         //        ]
         //    }
         //
-        const events = this.safeList (message, 'events');
+        const events = Array.isArray (message?.['events']) ? message['events'] : undefined;
         if (events === undefined) {
             return;
         }
@@ -896,7 +896,7 @@ export default class coinbase extends coinbaseRest {
         }
         for (let i = 0; i < events.length; i++) {
             const event = this.safeDict (events, i);
-            const responseOrders: Dict[] | undefined = this.safeList (event, 'orders');
+            const responseOrders: Dict[] | undefined = Array.isArray (event?.['orders']) ? event['orders'] : undefined;
             if (responseOrders === undefined) {
                 continue;
             }
@@ -1023,14 +1023,14 @@ export default class coinbase extends coinbaseRest {
         //        ]
         //    }
         //
-        const events = this.safeList (message, 'events');
+        const events = Array.isArray (message?.['events']) ? message['events'] : undefined;
         if (events === undefined) {
             return;
         }
         const datetime = this.safeString (message, 'timestamp');
         for (let i = 0; i < events.length; i++) {
             const event = this.safeDict (events, i);
-            const updates = this.safeList (event, 'updates', []);
+            const updates = Array.isArray (event?.['updates']) ? event['updates'] : [];
             const marketId = this.safeString (event, 'product_id');
             // sometimes we subscribe to BTC/USDC and coinbase returns BTC/USD, as they are aliases
             const market = this.safeMarket (marketId);
@@ -1088,7 +1088,7 @@ export default class coinbase extends coinbaseRest {
         //        events: [ { subscriptions: {} } ]
         //      }
         //
-        const events = this.safeList (message, 'events', []);
+        const events = Array.isArray (message?.['events']) ? message['events'] : [];
         const firstEvent = this.safeDict (events, 0, {});
         const isUnsub = ('subscriptions' in firstEvent);
         const subKeys = Object.keys (this.safeDict (firstEvent, 'subscriptions', {}));
@@ -1096,7 +1096,7 @@ export default class coinbase extends coinbaseRest {
         if (isUnsub && subKeysLength === 0) {
             const unSubObject = this.safeDict (this.options, 'unSubscription', {});
             const messageHashes: Strings = this.safeStringList (unSubObject, [ 'messageHashes' ]);
-            const subMessageHashes: string[] = this.safeList (unSubObject, 'subMessageHashes', []);
+            const subMessageHashes: string[] = Array.isArray (unSubObject?.['subMessageHashes']) ? unSubObject['subMessageHashes'] : [];
             if (messageHashes !== undefined) {
                 for (let i = 0; i < messageHashes.length; i++) {
                     const messageHash = messageHashes[i];

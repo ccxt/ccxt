@@ -358,7 +358,7 @@ export default class predictfun extends Exchange {
             }
         } else {
             const request: Dict = {};
-            const tags = this.safeList (paramsValue, 'tags', []);
+            const tags = Array.isArray (paramsValue?.['tags']) ? paramsValue['tags'] : [];
             const tagsLength = tags.length;
             if (tagsLength > 0) {
                 const tagIds: string[] = [];
@@ -537,7 +537,7 @@ export default class predictfun extends Exchange {
             //         "success": true
             //     }
             //
-            let data = this.safeList (rawTopicsResponse, 'data', []);
+            let data = Array.isArray (rawTopicsResponse?.['data']) ? rawTopicsResponse['data'] : [];
             rawTopics = this.arrayConcat (rawTopics, data);
             let topicsLength = rawTopics.length;
             while (topicsLength < fetchCap) {
@@ -547,7 +547,7 @@ export default class predictfun extends Exchange {
                 }
                 extendedRequest['after'] = nextPageToken;
                 rawTopicsResponse = await this.predictfunGetV1Categories (extendedRequest);
-                data = this.safeList (rawTopicsResponse, 'data', []);
+                data = Array.isArray (rawTopicsResponse?.['data']) ? rawTopicsResponse['data'] : [];
                 rawTopics = this.arrayConcat (rawTopics, data);
                 topicsLength = rawTopics.length;
             }
@@ -560,7 +560,7 @@ export default class predictfun extends Exchange {
         for (let i = 0; i < rawTopicsLength; i++) {
             const parsedEvent = this.parseEvent (this.extend ({}, rawTopics[i]));
             result.push (parsedEvent);
-            const parsedMarkets: Dict[] = this.safeList (parsedEvent, 'markets', []);
+            const parsedMarkets: Dict[] = Array.isArray (parsedEvent?.['markets']) ? parsedEvent['markets'] : [];
             const parsedMarketsLength = parsedMarkets.length;
             for (let mi = 0; mi < parsedMarketsLength; mi++) {
                 const m = parsedMarkets[mi];
@@ -676,7 +676,7 @@ export default class predictfun extends Exchange {
             //     }
             //
             const data: Dict = this.safeDict (response, 'data', {});
-            const categories: Dict[] = this.safeList (data, 'categories', []);
+            const categories: Dict[] = Array.isArray (data?.['categories']) ? data['categories'] : [];
             const categoriesLength = categories.length;
             for (let ci = 0; ci < categoriesLength; ci++) {
                 const category = this.safeDict (categories, ci);
@@ -692,7 +692,7 @@ export default class predictfun extends Exchange {
             // a term can match a market whose category row is not in the response - those rows are
             // the other half of the payload and would otherwise be dropped, so bucket them by the
             // categorySlug they carry
-            const rawMarkets: Dict[] = this.safeList (data, 'markets', []);
+            const rawMarkets: Dict[] = Array.isArray (data?.['markets']) ? data['markets'] : [];
             const rawMarketsLength = rawMarkets.length;
             for (let mi = 0; mi < rawMarketsLength; mi++) {
                 const rawMarket = rawMarkets[mi];
@@ -925,14 +925,14 @@ export default class predictfun extends Exchange {
         //         }
         //     }
         //
-        const rawMarkets: List = this.safeList (rawTopic, 'markets', []);
+        const rawMarkets: List = Array.isArray (rawTopic?.['markets']) ? rawTopic['markets'] : [];
         const marketsList: Market[] = [];
         let anyActive = false;
         const rawMarketsLength = rawMarkets.length;
         for (let i = 0; i < rawMarketsLength; i++) {
             const parsed = this.parseTopicMarket (rawMarkets[i], rawTopic);
             marketsList.push (parsed);
-            if (this.safeBool (parsed, 'active', false)) {
+            if (parsed?.['active'] === true) {
                 anyActive = true;
             }
         }
@@ -1145,7 +1145,7 @@ export default class predictfun extends Exchange {
             eventHandle = this.shortenSlug (topicSlug);
         }
         const title = this.safeString (rawMarket, 'title', marketId);
-        const topicMarkets = this.safeList (rawTopic, 'markets', []);
+        const topicMarkets = Array.isArray (rawTopic?.['markets']) ? rawTopic['markets'] : [];
         const marketCount = topicMarkets.length;
         const symbolTitle = this.titleForMarketSymbol (topicSlug, title, marketCount);
         const marketSymbol = this.slugToMarketSymbol (topicSlug, symbolTitle);
@@ -1165,7 +1165,7 @@ export default class predictfun extends Exchange {
             'amount': 0.01, // todo check
             'price': pricePrecision,
         };
-        const rawOutcomes: Dict[] = this.safeList (rawMarket, 'outcomes', []);
+        const rawOutcomes: Dict[] = Array.isArray (rawMarket?.['outcomes']) ? rawMarket['outcomes'] : [];
         const outcomes: PredictionOutcome[] = [];
         let resolvedOutcomeRaw: Str = undefined;
         const rawOutcomesLength = rawOutcomes.length;
@@ -1308,8 +1308,8 @@ export default class predictfun extends Exchange {
             const yesOrderbook = this.parseOrderBook (data, outcomeSymbol, timestamp, 'bids', 'asks', 0, 1);
             return this.safePredictionOrderBook (yesOrderbook, outcomeObj);
         } else {
-            const bids = this.safeList (data, 'bids', []);
-            const asks = this.safeList (data, 'asks', []);
+            const bids = Array.isArray (data?.['bids']) ? data['bids'] : [];
+            const asks = Array.isArray (data?.['asks']) ? data['asks'] : [];
             const noBids = [];
             const noAsks = [];
             for (let i = 0; i < bids.length; i++) {
@@ -1430,7 +1430,7 @@ export default class predictfun extends Exchange {
         //
         const info: Dict = this.safeDict (market, 'info', {});
         const indexSet = this.safeInteger (info, 'indexSet');
-        const rawOutcomes: Dict[] = this.safeList (ticker, 'outcomes', []);
+        const rawOutcomes: Dict[] = Array.isArray (ticker?.['outcomes']) ? ticker['outcomes'] : [];
         const rawOutcomesLength = rawOutcomes.length;
         let rawOutcome: Dict = {};
         let outcomeFound = false;
@@ -1513,7 +1513,7 @@ export default class predictfun extends Exchange {
         // since is applied client side by parsePredictionTrades
         const response = await this.predictfunGetV1OrdersMatches (this.extend (request, query));
         // the venue answers with the shape documented in fetchTrades below
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const wallet = signerAddress.toLowerCase ();
         // a settlement names one taker and several makers, and the wallet may sit on either side,
         // so the legs it signed are the ones to report - a self trade legitimately yields two rows
@@ -1531,7 +1531,7 @@ export default class predictfun extends Exchange {
                 });
                 flattenTrades.push (this.extend (entry, { 'partyToParse': takerParty }));
             }
-            const makers: Dict[] = this.safeList (entry, 'makers', []);
+            const makers: Dict[] = Array.isArray (entry?.['makers']) ? entry['makers'] : [];
             const makersLength = makers.length;
             for (let j = 0; j < makersLength; j++) {
                 const maker = makers[j];
@@ -1608,7 +1608,7 @@ export default class predictfun extends Exchange {
         //         "success": true
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const flattenTrades: Dict[] = [];
         const dataLength = data.length;
         for (let i = 0; i < dataLength; i++) {
@@ -1630,7 +1630,7 @@ export default class predictfun extends Exchange {
                 partyToParse = this.extend (partyToParse, takerParty);
                 flattenTrades.push (this.extend (entry, { 'partyToParse': partyToParse }));
             } else {
-                const makers: Dict[] = this.safeList (entry, 'makers', []);
+                const makers: Dict[] = Array.isArray (entry?.['makers']) ? entry['makers'] : [];
                 const makersLength = makers.length;
                 const makerParty: Dict = {
                     'role': 'maker',
@@ -1993,9 +1993,9 @@ export default class predictfun extends Exchange {
         const marketRow: Dict = this.safeDict (marketObj, 'info', {});
         const marketFeeRateBps = this.safeString (marketRow, 'feeRateBps', '200');  // should be at least 200
         const feeRateBps = this.safeString (paramsWarnOnMarketOrderWithoutPrice, 'feeRateBps', marketFeeRateBps);
-        const marketIsNegRisk = this.safeBool (marketRow, 'isNegRisk', false);
+        const marketIsNegRisk = marketRow?.['isNegRisk'] === true;
         const isNegRisk = (this.safeBool (paramsWarnOnMarketOrderWithoutPrice, 'isNegRisk', marketIsNegRisk) === true);
-        const marketIsYieldBearing = this.safeBool (marketRow, 'isYieldBearing', false);
+        const marketIsYieldBearing = marketRow?.['isYieldBearing'] === true;
         const isYieldBearing = (this.safeBool (paramsWarnOnMarketOrderWithoutPrice, 'isYieldBearing', marketIsYieldBearing) === true);
         const defaultExpiration = this.safeInteger (this.options, 'defaultExpiration', 3600); // 1 hour
         let expirationDelta = defaultExpiration;
@@ -2036,7 +2036,7 @@ export default class predictfun extends Exchange {
             'pricePerShare': this.decimalToPrecision (priceWei, TRUNCATE, 0, DECIMAL_PLACES),
             'strategy': strategy,
         };
-        const postOnly = this.safeBool (paramsTaker, 'isPostOnly', false);
+        const postOnly = paramsTaker?.['isPostOnly'] === true;
         const [ postOnlyOption, paramsPostOnly ] = this.handlePostOnly (isMarket, postOnly === true, paramsTaker);
         if (postOnlyOption) {
             data['isPostOnly'] = postOnlyOption;
@@ -2347,15 +2347,15 @@ export default class predictfun extends Exchange {
         //         "success": true
         //     }
         //
-        const rejected = this.safeList (response, 'rejected', []);
+        const rejected = Array.isArray (response?.['rejected']) ? response['rejected'] : [];
         const rejectedLength = rejected.length;
         if (rejectedLength > 0) {
             throw new OrderNotFound (this.id + ' cancelOrders() was refused for ' + this.json (rejected));
         }
         // the venue reports hashes only, so each one becomes a row the shared order parser can
         // read: it takes the hash off orderHash and the status through parseOrderStatus
-        const removed: string[] = this.safeList (response, 'removed', []);
-        const noop: string[] = this.safeList (response, 'noop', []);
+        const removed: string[] = Array.isArray (response?.['removed']) ? response['removed'] : [];
+        const noop: string[] = Array.isArray (response?.['noop']) ? response['noop'] : [];
         const rows: Dict[] = [];
         const removedLength = removed.length;
         for (let i = 0; i < removedLength; i++) {
@@ -2528,7 +2528,7 @@ export default class predictfun extends Exchange {
         //         "success": true
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         // since is deliberately not forwarded: the rows carry no timestamp, so the shared
         // since filter would drop every one of them
         return this.parsePredictionOrders (data, outcomeObj, since, limit);
@@ -2870,7 +2870,7 @@ export default class predictfun extends Exchange {
             if ((rpcUrl === undefined) || (ctfToken === undefined)) {
                 throw new ArgumentsRequired (this.id + ' approve() could not resolve the "rpcUrl" or the conditional tokens for chain ' + chainKey);
             }
-            const approved = this.safeBool (params, 'approved', true);
+            const approved = params?.['approved'] !== false;
             let approvedHex = '0000000000000000000000000000000000000000000000000000000000000000';
             if (approved) {
                 approvedHex = '0000000000000000000000000000000000000000000000000000000000000001';
@@ -3060,7 +3060,7 @@ export default class predictfun extends Exchange {
         }
         let messageHashes: string[] = [];
         if (this.safeString (subscription, 'topic') !== 'walletEvents') {
-            messageHashes = this.safeList (subscription, 'messageHashes', []);
+            messageHashes = Array.isArray (subscription?.['messageHashes']) ? subscription['messageHashes'] : [];
         } else {
             // watch () registers the wallet subscription once, for whichever watcher came first, so
             // its list is a snapshot of that moment - a narrowed watcher that joined later is known
@@ -3089,7 +3089,7 @@ export default class predictfun extends Exchange {
      */
     handleUnSubscription (client: Client, subscription: Dict): void {
         const messageHashes: Strings = this.safeStringList (subscription, [ 'messageHashes' ]);
-        const subMessageHashes = this.safeList (subscription, 'subMessageHashes', []);
+        const subMessageHashes = Array.isArray (subscription?.['subMessageHashes']) ? subscription['subMessageHashes'] : [];
         // one wallet hash stands for a family: 'orders' is what an unnarrowed caller waits on and
         // 'orders::<outcome>' what a narrowed one waits on, so the base matches it as a prefix and
         // releases both. the book path needs no such thing - it registers the full narrowed hash of
@@ -3465,8 +3465,8 @@ export default class predictfun extends Exchange {
         const data: Dict = this.safeDict (message, 'data', {});
         const marketId = this.safeString (data, 'marketId');
         const timestamp = this.safeInteger (data, 'updateTimestampMs');
-        const rawAsks: List = this.safeList (data, 'asks', []);
-        const rawBids: List = this.safeList (data, 'bids', []);
+        const rawAsks: List = Array.isArray (data?.['asks']) ? data['asks'] : [];
+        const rawBids: List = Array.isArray (data?.['bids']) ? data['bids'] : [];
         // every message carries the whole book - the venue publishes no deltas - and the levels
         // arrive already sorted, best first
         const yesBids: Num[][] = [];
@@ -3895,12 +3895,12 @@ export default class predictfun extends Exchange {
             const id = this.safeString (message, 'requestId');
             const subscriptionsById = this.indexBy (client.subscriptions, 'id');
             const subscription: Dict = this.safeDict (subscriptionsById, id, {});
-            const success = this.safeBool (message, 'success', false);
+            const success = message?.['success'] === true;
             if (!success) {
                 this.handleSubscriptionError (client, message, subscription);
                 return;
             }
-            if (this.safeBool (subscription, 'unsubscribe', false)) {
+            if (subscription?.['unsubscribe'] === true) {
                 this.handleUnSubscription (client, subscription);
             }
             return;

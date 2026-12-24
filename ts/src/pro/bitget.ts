@@ -390,7 +390,7 @@ export default class bitget extends bitgetRest {
         //     }
         //
         const arg = this.safeDict (message, 'arg', {});
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const ticker = this.safeDict (data, 0, {});
         const utaTimestamp = this.safeInteger (message, 'ts');
         const timestamp = this.safeInteger (ticker, 'ts', utaTimestamp);
@@ -495,7 +495,7 @@ export default class bitget extends bitgetRest {
 
     parseWsBidAsk (message: Dict, market: Market = undefined): Ticker {
         const arg = this.safeDict (message, 'arg', {});
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const ticker = this.safeDict (data, 0, {});
         const utaTimestamp = this.safeInteger (message, 'ts');
         const timestamp = this.safeInteger (ticker, 'ts', utaTimestamp);
@@ -715,7 +715,7 @@ export default class bitget extends bitgetRest {
             this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
         const stored = this.ohlcvs[symbol][timeframe];
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const parsed = this.parseWsOHLCV (data[i], market);
             stored.append (parsed);
@@ -755,7 +755,7 @@ export default class bitget extends bitgetRest {
         //     }
         //
         let volumeIndex = 5;
-        const isInverse = this.safeBool (market, 'inverse', false);
+        const isInverse = market?.['inverse'] === true;
         if (isInverse) {
             volumeIndex = 6;
         }
@@ -993,7 +993,7 @@ export default class bitget extends bitgetRest {
         const market = this.safeMarket (marketId, undefined, undefined, marketType);
         const symbol = this.safeString (market, 'symbol', '');
         const messageHash = 'orderbook:' + symbol;
-        const data = this.safeList (message, 'data');
+        const data = Array.isArray (message?.['data']) ? message['data'] : undefined;
         // tokenized stock snapshots arrive as a plain dict instead of a list
         const rawOrderBook = this.safeDict (data, 0, this.safeDict (message, 'data'));
         if (rawOrderBook === undefined) {
@@ -1261,7 +1261,7 @@ export default class bitget extends bitgetRest {
             this.trades[symbol] = new ArrayCache (limit);
         }
         const stored = this.trades[symbol];
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         const length = data.length;
         // fix chronological order by reversing
         for (let i = 0; i < length; i++) {
@@ -1384,7 +1384,7 @@ export default class bitget extends bitgetRest {
         }
         const marketResolved: Market = this.safeMarket (instIdResolved, market, undefined, defaultType);
         const timestamp = this.safeIntegerN (trade, [ 'uTime', 'cTime', 'ts', 'T', 'execTime' ]);
-        const feeDetail = this.safeList (trade, 'feeDetail', []);
+        const feeDetail = Array.isArray (trade?.['feeDetail']) ? trade['feeDetail'] : [];
         const first = this.safeDict (feeDetail, 0);
         let fee: FeeString = undefined;
         if (first !== undefined) {
@@ -1559,7 +1559,7 @@ export default class bitget extends bitgetRest {
             this.positionsByType[instType] = new ArrayCacheBySymbolBySide ();
         }
         const cache = this.positionsByType[instType];
-        const rawPositions: Dict[] = this.safeList (message, 'data', []);
+        const rawPositions: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         const newPositions: Position[] = [];
         for (let i = 0; i < rawPositions.length; i++) {
             const rawPosition = rawPositions[i];
@@ -1898,7 +1898,7 @@ export default class bitget extends bitgetRest {
         } else {
             marketType = 'contract';
         }
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         const first = this.safeDict (data, 0, {});
         const category = this.safeStringLower (first, 'category', instType);
         const isLinearSwap = (category === 'usdt-futures');
@@ -2130,7 +2130,7 @@ export default class bitget extends bitgetRest {
         const timestamp = this.safeInteger2 (order, 'cTime', 'createdTime');
         const symbol: string = this.safeString (marketResolved, 'symbol', '');
         const rawStatus = this.safeString2 (order, 'status', 'orderStatus');
-        const orderFee = this.safeList (order, 'feeDetail', []);
+        const orderFee = Array.isArray (order?.['feeDetail']) ? order['feeDetail'] : [];
         const fee = this.safeDict (orderFee, 0);
         const feeAmount = this.safeString (fee, 'fee');
         let feeObject: Fee = undefined;
@@ -2420,7 +2420,7 @@ export default class bitget extends bitgetRest {
             this.myTrades = new ArrayCache (limit);
         }
         const stored = this.myTrades;
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         const length = data.length;
         const messageHash = 'myTrades';
         const arg = this.safeDict (message, 'arg', {});
@@ -2604,11 +2604,11 @@ export default class bitget extends bitgetRest {
         //
         const arg = this.safeDict (message, 'arg', {});
         const instType = this.safeStringLower (arg, 'instType', '');
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const rawBalance = data[i];
             if (instType === 'uta') {
-                const coins: Dict[] = this.safeList (rawBalance, 'coin', []);
+                const coins: Dict[] = Array.isArray (rawBalance?.['coin']) ? rawBalance['coin'] : [];
                 for (let j = 0; j < coins.length; j++) {
                     const entry = this.safeDict (coins, j);
                     const currencyId = this.safeString (entry, 'coin');
@@ -3150,7 +3150,7 @@ export default class bitget extends bitgetRest {
         //  or
         // {"event":"unsubscribe","arg":{"instType":"SPOT","channel":"books","instId":"BTCUSDT"}}
         //
-        let argsList: NullableList = this.safeList (message, 'args');
+        let argsList: NullableList = Array.isArray (message?.['args']) ? message['args'] : undefined;
         if (argsList === undefined) {
             const arg = this.safeDict (message, 'arg', {});
             argsList = [ arg ];

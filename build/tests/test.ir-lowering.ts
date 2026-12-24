@@ -121,8 +121,9 @@ test('direct boolean dictGet on MarketInterface emits fast-path checks in Go and
         }`);
     const mod = lowerSourceFile(sourceFile, checker, { strict: true });
     const goOut = new GoPrinter().printModule(mod);
-    assert.match(goOut, /var isSpot bool = \*this\.SafeBool\(market, "spot", false\)/);
-    assert.match(goOut, /\*this\.SafeBool\(market, "linear", false\)/);
+    assert.match(goOut, /var isSpot bool = market\["spot"\] == true/);
+    assert.match(goOut, /market\["linear"\] == true/);
+    assert.doesNotMatch(goOut, /this\.SafeBool\(/);
     const javaOut = new JavaPrinter().printModule(mod);
     assert.match(javaOut, /Boolean\.TRUE\.equals\(.*\.get\("spot"\)/);
     assert.match(javaOut, /Boolean\.TRUE\.equals\(.*\.get\("linear"\)/);
@@ -292,4 +293,51 @@ test('Rust only shares literal nested defaults on the lazy initialization path',
     assert.equal(out.match(/static DEFAULT:/g)?.length, 1);
     assert.match(out, /static DEFAULT: .*"cost".*"min"/);
     assert.match(out, /"precision".*"step"/);
+});
+
+const SHAPE_READERS = `
+    type Dict = Record<string, any>;
+    type List = any[];
+    class Exchange {
+        safeBool (o: unknown, k: string, d: boolean): boolean;
+        safeBool (o: unknown, k: string, d?: boolean): boolean | undefined;
+        safeBool (o: unknown, k: string, d?: boolean): boolean | undefined { return d; }
+        safeList (o: unknown, k: string, d: List): List;
+        safeList (o: unknown, k: string, d?: List): List | undefined;
+        safeList (o: unknown, k: string, d?: List): List | undefined { return d; }
+        demo (raw: Dict | undefined, k: string) { return EXPR; }
+    }`;
+
+function lowerReturn(expr: string) {
+    const { sourceFile, checker } = createInMemoryIRProgram(SHAPE_READERS.replace('EXPR', () => expr));
+    const demo = lowerSourceFile(sourceFile, checker, { strict: true }).classes[0].methods.find(m => m.name === 'demo')!;
+    return JSON.parse(JSON.stringify(demo.body, (key, value) => (key === 'span' ? undefined : value)));
+}
+
+test('native shape reads lower to the same node as the safe readers', () => {
+    for (const [native, reader] of [
+        ["raw?.['k'] === true", "this.safeBool (raw, 'k', false)"],
+        ["raw?.['k'] !== true", "!this.safeBool (raw, 'k', false)"],
+        ["raw?.['k'] !== false", "this.safeBool (raw, 'k', true)"],
+        ["raw?.['k'] === false", "!this.safeBool (raw, 'k', true)"],
+        ["Array.isArray (raw?.['k']) ? raw['k'] : []", "this.safeList (raw, 'k', [])"],
+        ["Array.isArray (raw?.['k']) ? raw['k'] : undefined", "this.safeList (raw, 'k')"],
+    ]) {
+        assert.deepEqual(lowerReturn(native), lowerReturn(reader), native);
+    }
+});
+
+test('any other optional chain is a transpile error', () => {
+    for (const expr of [
+        "raw?.['k']",
+        "raw?.['k'] === 'x'",
+        "raw?.['k'] ?? false",
+        "raw?.[k] === true",
+        "Array.isArray (raw?.['a']) ? raw['b'] : []",
+        "Array.isArray (raw?.['k']) ? raw['k'] : [ 1 ]",
+        'raw?.length',
+        "this.safeList?.(raw, 'k')",
+    ]) {
+        assert.throws(() => lowerReturn(expr), /Unsupported `\?\.`/, expr);
+    }
 });

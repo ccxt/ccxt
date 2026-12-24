@@ -311,7 +311,7 @@ export default class coincheck extends Exchange {
         //         ]
         //     }
         //
-        const exchangeStatuses: Dict[] = this.safeList (response, 'exchange_status', []);
+        const exchangeStatuses: Dict[] = Array.isArray (response?.['exchange_status']) ? response['exchange_status'] : [];
         let status = 'ok';
         let updated: Int = undefined;
         for (let i = 0; i < exchangeStatuses.length; i++) {
@@ -370,7 +370,7 @@ export default class coincheck extends Exchange {
             market = this.market (symbol);
         }
         const response = await this.privateGetExchangeOrdersOpens (params);
-        const rawOrders: Dict[] = this.safeList (response, 'orders', []);
+        const rawOrders: Dict[] = Array.isArray (response?.['orders']) ? response['orders'] : [];
         const parsedOrders = this.parseOrders (rawOrders, market, since, limit);
         const result: Order[] = [];
         for (let i = 0; i < parsedOrders.length; i++) {
@@ -648,7 +648,7 @@ export default class coincheck extends Exchange {
         //                  ]
         //      }
         //
-        const transactions: Dict[] = this.safeList (response, 'data', []);
+        const transactions: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (transactions, market, since, limit);
     }
 
@@ -685,7 +685,7 @@ export default class coincheck extends Exchange {
         //          "created_at": "2021-12-08T14:10:33.000Z"
         //      }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (data, market, since, limit);
     }
 
@@ -860,7 +860,7 @@ export default class coincheck extends Exchange {
         //     }
         //   ]
         // }
-        const data: Dict[] = this.safeList (response, 'deposits', []);
+        const data: Dict[] = Array.isArray (response?.['deposits']) ? response['deposits'] : [];
         return this.parseTransactions (data, currency, since, limit, { 'type': 'deposit' });
     }
 
@@ -909,7 +909,7 @@ export default class coincheck extends Exchange {
         //     }
         //   ]
         // }
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTransactions (data, currency, since, limit, { 'type': 'withdrawal' });
     }
 

@@ -527,7 +527,7 @@ export default class whitebit extends Exchange {
             return undefined;
         }
         const active = this.safeBool (market, 'tradesEnabled');
-        const isCollateral = this.safeBool (market, 'isCollateral', false);
+        const isCollateral = market?.['isCollateral'] === true;
         const typeId = this.safeString (market, 'type');
         let type: Str = undefined;
         let settle: Str = undefined;
@@ -697,8 +697,8 @@ export default class whitebit extends Exchange {
         const hasProvider = ('providers' in rawCurrency);
         const networks: Dict = {};
         const rawNetworks: Dict = this.safeDict (rawCurrency, 'networks', {});
-        const depositsNetworks = this.safeList (rawNetworks, 'deposits', []);
-        const withdrawsNetworks = this.safeList (rawNetworks, 'withdraws', []);
+        const depositsNetworks = Array.isArray (rawNetworks?.['deposits']) ? rawNetworks['deposits'] : [];
+        const withdrawsNetworks = Array.isArray (rawNetworks?.['withdraws']) ? rawNetworks['withdraws'] : [];
         const networkLimits: Dict = this.safeDict (rawCurrency, 'limits', {});
         const depositLimits = this.safeDict (networkLimits, 'deposit', {});
         const withdrawLimits = this.safeDict (networkLimits, 'withdraw', {});
@@ -1480,8 +1480,8 @@ export default class whitebit extends Exchange {
             await this.loadMarkets ();
         }
         // Extract control parameters from params
-        const checkActive = this.safeBool (params, 'checkActive', true);
-        const checkExecuted = this.safeBool (params, 'checkExecuted', true);
+        const checkActive = params?.['checkActive'] !== false;
+        const checkExecuted = params?.['checkExecuted'] !== false;
         const paramsOmitted: Dict = this.omit (params, [ 'checkActive', 'checkExecuted' ]);
         const request: Dict = {
             'orderId': id,
@@ -1582,7 +1582,7 @@ export default class whitebit extends Exchange {
             }
         }
         const response: Dict = await this.fetchTickersByMethod (method, paramsMethod);
-        const resultList = this.safeList (response, 'result');
+        const resultList = Array.isArray (response?.['result']) ? response['result'] : undefined;
         if (resultList !== undefined) {
             return this.parseTickers (resultList, symbolsNormalized);
         }
@@ -1973,7 +1973,7 @@ export default class whitebit extends Exchange {
         //         ]
         //     }
         //
-        const result = this.safeList (response, 'result', []);
+        const result = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseOHLCVs (result, market, timeframe, since, limitResolved);
     }
 
@@ -2682,7 +2682,7 @@ export default class whitebit extends Exchange {
         const timestamp = this.safeTimestamp2 (order, 'ctime', 'timestamp');
         const lastTradeTimestamp = this.safeTimestamp (order, 'ftime');
         const postOnly = this.safeBool (order, 'postOnly');
-        const ioc = this.safeBool (order, 'ioc', false);
+        const ioc = order?.['ioc'] === true;
         let timeInForce: Str = undefined;
         if (ioc) {
             timeInForce = 'IOC';
@@ -2771,7 +2771,7 @@ export default class whitebit extends Exchange {
         //         "limit": 100
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'records', []);
+        const data: Dict[] = Array.isArray (response?.['records']) ? response['records'] : [];
         return this.parseTrades (data, market);
     }
 
@@ -2888,7 +2888,7 @@ export default class whitebit extends Exchange {
         //         "offset": 0
         //     }
         //
-        const records: Dict[] = this.safeList (response, 'records', []);
+        const records: Dict[] = Array.isArray (response?.['records']) ? response['records'] : [];
         return this.parseTransactions (records, currency, since, limitResolved);
     }
 
@@ -3059,7 +3059,7 @@ export default class whitebit extends Exchange {
         //         ]
         //     }
         //
-        const subAccounts: Dict[] = this.safeList (response, 'data', []);
+        const subAccounts: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         for (let i = 0; i < subAccounts.length; i++) {
             const subAccount = this.safeDict (subAccounts, i, {});
             const accountId = this.safeString (subAccount, 'id');
@@ -3360,7 +3360,7 @@ export default class whitebit extends Exchange {
         //         "total": 300                                                                                             // total number of  transactions, use this for calculating ‘limit’ and ‘offset'
         //     }
         //
-        const records: Dict[] = this.safeList (response, 'records', []);
+        const records: Dict[] = Array.isArray (response?.['records']) ? response['records'] : [];
         const first = this.safeDict (records, 0, {});
         return this.parseTransaction (first, currency);
     }
@@ -3431,7 +3431,7 @@ export default class whitebit extends Exchange {
         //         "total": 300                                                                                             // total number of  transactions, use this for calculating ‘limit’ and ‘offset'
         //     }
         //
-        const records: Dict[] = this.safeList (response, 'records', []);
+        const records: Dict[] = Array.isArray (response?.['records']) ? response['records'] : [];
         let recordsList: Dict[] = [];
         if (records !== undefined) {
             recordsList = records;
@@ -3601,7 +3601,7 @@ export default class whitebit extends Exchange {
         //        }
         //    ]
         //
-        const data: Dict[] = this.safeList (response, 'result', []);
+        const data: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseFundingRates (data, symbolsNormalized);
     }
 
@@ -3714,7 +3714,7 @@ export default class whitebit extends Exchange {
         //         "offset": 0
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'records', []);
+        const data: Dict[] = Array.isArray (response?.['records']) ? response['records'] : [];
         return this.parseFundingHistories (data, market, since, limit);
     }
 
@@ -3824,7 +3824,7 @@ export default class whitebit extends Exchange {
         //        "total": 300                                                                                    // total number of  transactions, use this for calculating ‘limit’ and ‘offset'
         //    }
         //
-        const records = this.safeList (response, 'records');
+        const records = Array.isArray (response?.['records']) ? response['records'] : undefined;
         let recordsList: Dict[] = [];
         if (records !== undefined) {
             recordsList = records;
@@ -3956,7 +3956,7 @@ export default class whitebit extends Exchange {
         //         "offset": 0
         //     }
         //
-        const rows: Dict[] = this.safeList (response, 'records', []);
+        const rows: Dict[] = Array.isArray (response?.['records']) ? response['records'] : [];
         return this.parseConversions (rows, code, 'fromCurrency', 'toCurrency', since, limit);
     }
 
@@ -3998,7 +3998,7 @@ export default class whitebit extends Exchange {
         //         "rate": "0.00001193"
         //     }
         //
-        const path: Dict[] = this.safeList (conversion, 'path', []);
+        const path: Dict[] = Array.isArray (conversion?.['path']) ? conversion['path'] : [];
         const first = this.safeDict (path, 0, {});
         const fromPath = this.safeString (first, 'from');
         const toPath = this.safeString (first, 'to');

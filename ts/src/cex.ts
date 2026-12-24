@@ -369,7 +369,7 @@ export default class cex extends Exchange {
     override parseCurrency (rawCurrency: Dict): CurrencyInterface {
         const id = this.safeString (rawCurrency, 'currency');
         const code = this.safeCurrencyCode (id);
-        const isFiat = this.safeBool (rawCurrency, 'fiat', false);
+        const isFiat = rawCurrency?.['fiat'] === true;
         let type: Str = 'crypto';
         if (isFiat) {
             type = 'fiat';
@@ -464,7 +464,7 @@ export default class cex extends Exchange {
         //            },
         //            ...
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseMarkets (data);
     }
 
@@ -695,7 +695,7 @@ export default class cex extends Exchange {
         //                ... followed by older trades
         //
         const data = this.safeDict (response, 'data', {});
-        const trades: Dict[] = this.safeList (data, 'trades', []);
+        const trades: Dict[] = Array.isArray (data?.['trades']) ? data['trades'] : [];
         return this.parseTrades (trades, market, since, limit);
     }
 
@@ -836,7 +836,7 @@ export default class cex extends Exchange {
         //            },
         //            ...
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOHLCVs (data, market, timeframe, since, limit);
     }
 
@@ -1108,7 +1108,7 @@ export default class cex extends Exchange {
         //            },
         //            ...
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOrders (data, market, since, limit);
     }
 
@@ -1431,7 +1431,7 @@ export default class cex extends Exchange {
         //    }
         //
         const data = this.safeDict (response, 'data', {});
-        const ids = this.safeList (data, 'clientOrderIds', []);
+        const ids = Array.isArray (data?.['clientOrderIds']) ? data['clientOrderIds'] : [];
         const orders: Dict[] = [];
         for (let i = 0; i < ids.length; i++) {
             const id = ids[i];
@@ -1488,7 +1488,7 @@ export default class cex extends Exchange {
         //            },
         //            ...
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseLedger (data, currency, since, limit);
     }
 
@@ -1584,7 +1584,7 @@ export default class cex extends Exchange {
         //            },
         //            ...
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTransactions (data, currency, since, limit);
     }
 

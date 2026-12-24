@@ -630,8 +630,8 @@ export default class coinsph extends Exchange {
     override parseCurrency (rawCurrency: Dict): CurrencyInterface {
         const id = this.safeString (rawCurrency, 'coin');
         const code = this.safeCurrencyCode (id);
-        const isFiat = this.safeBool (rawCurrency, 'isLegalMoney', false);
-        const networkList: Dict[] = this.safeList (rawCurrency, 'networkList', []);
+        const isFiat = rawCurrency?.['isLegalMoney'] === true;
+        const networkList: Dict[] = Array.isArray (rawCurrency?.['networkList']) ? rawCurrency['networkList'] : [];
         const networks: Dict = {};
         for (let j = 0; j < networkList.length; j++) {
             const networkItem = networkList[j];
@@ -687,9 +687,9 @@ export default class coinsph extends Exchange {
         } else if (('noSymbolAndNoSymbols' in config) && !hasSymbolParam && !hasSymbolsParam) {
             return config['noSymbolAndNoSymbols'];
         } else if (('byNumberOfSymbols' in config) && hasSymbolsParam) {
-            const symbols = this.safeList (params, 'symbols', []);
+            const symbols = Array.isArray (params?.['symbols']) ? params['symbols'] : [];
             const symbolsAmount = symbols.length;
-            const byNumberOfSymbols: number[][] = this.safeList (config, 'byNumberOfSymbols', []);
+            const byNumberOfSymbols: number[][] = Array.isArray (config?.['byNumberOfSymbols']) ? config['byNumberOfSymbols'] : [];
             for (let i = 0; i < byNumberOfSymbols.length; i++) {
                 const entry = byNumberOfSymbols[i];
                 const threshold = this.safeInteger (entry, 0);
@@ -698,7 +698,7 @@ export default class coinsph extends Exchange {
                 }
             }
         } else if (('byLimit' in config) && (limit !== undefined)) {
-            const byLimit: number[][] = this.safeList (config, 'byLimit', []);
+            const byLimit: number[][] = Array.isArray (config?.['byLimit']) ? config['byLimit'] : [];
             for (let i = 0; i < byLimit.length; i++) {
                 const entry = byLimit[i];
                 const threshold = this.safeInteger (entry, 0);
@@ -814,7 +814,7 @@ export default class coinsph extends Exchange {
         //         ]
         //     }
         //
-        const markets: Dict[] = this.safeList (response, 'symbols', []);
+        const markets: Dict[] = Array.isArray (response?.['symbols']) ? response['symbols'] : [];
         const result: Dict[] = [];
         for (let i = 0; i < markets.length; i++) {
             const market = markets[i];
@@ -1370,7 +1370,7 @@ export default class coinsph extends Exchange {
     }
 
     override parseBalance (response: Dict): Balances {
-        const balances: Dict[] = this.safeList (response, 'balances', []);
+        const balances: Dict[] = Array.isArray (response?.['balances']) ? response['balances'] : [];
         const result: Dict = {
             'info': response,
             'timestamp': undefined,
@@ -1411,7 +1411,7 @@ export default class coinsph extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const testOrder = this.safeBool (params, 'test', false);
+        const testOrder = params?.['test'] === true;
         const paramsOmitted: Dict = this.omit (params, 'test');
         let orderType: Str = this.safeString (paramsOmitted, 'type', type);
         orderType = this.encodeOrderType (orderType);
@@ -1714,7 +1714,7 @@ export default class coinsph extends Exchange {
         const marketId = this.safeString (order, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market);
         const timestamp = this.safeInteger2 (order, 'time', 'transactTime');
-        const trades = this.safeList (order, 'fills');
+        const trades = Array.isArray (order?.['fills']) ? order['fills'] : undefined;
         let triggerPrice = this.safeString (order, 'stopPrice');
         if (Precise.stringEq (triggerPrice, '0')) {
             triggerPrice = undefined;
@@ -1928,7 +1928,7 @@ export default class coinsph extends Exchange {
     override async withdraw (code: string, amount: number, address: string, params: Dict = {}): Promise<Transaction> {
         const [ tag, paramsWithdrawTag ] = this.handleParamString (params, 'tag');
         const options: Dict = this.options['withdraw'];
-        const warning = this.safeBool (options, 'warning', true);
+        const warning = options?.['warning'] !== false;
         if (warning) {
             throw new InvalidAddress (this.id + " withdraw() makes a withdrawals only to coins_ph account, add .options['withdraw']['warning'] = false to make a withdrawal to your coins_ph account");
         }

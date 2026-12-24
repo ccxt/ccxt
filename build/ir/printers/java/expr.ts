@@ -18,6 +18,13 @@ import type { JavaPrintContext } from './context.js';
 import { implicitApiReturnType } from './implicit.js';
 import { SAFE_READER } from './usage.js';
 import {
+    isCachedCurrenciesSafeDict,
+    nativeSafeShapeType,
+    printNativeSafeShape,
+    printSafeShapeCondition,
+    printSafeShapeNullCompare,
+} from './shape.js';
+import {
     ALL_TYPED_MAP_CLASSES,
     BASE_CALL_PADS,
     BASE_FIELD_TYPES,
@@ -285,6 +292,8 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
         return exprJavaType(ctx, e.operand);
     case 'methodCall': {
         if (e.receiver.kind === 'thisRef') {
+            const nativeShape = nativeSafeShapeType(ctx, e);
+            if (nativeShape) return nativeShape;
             const own = ctx.ownMethods.get(e.method);
             if (own) return own.publicReturnType;
             if (e.isImplicitApi) return implicitApiReturnType(ctx, e.method);
@@ -380,8 +389,10 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
         return 'Object';
     }
     case 'ternary': {
+        ctx.enterConditional();
         const lt = exprJavaType(ctx, e.thenExpr);
         const rt = exprJavaType(ctx, e.elseExpr);
+        ctx.exitConditional();
         if (lt === rt) return lt;
         if (lt === 'null') return boxedJavaType(rt);
         if (rt === 'null') return boxedJavaType(lt);
@@ -408,7 +419,10 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
     }
     case 'nullishCoalesce': {
         const lt = exprJavaType(ctx, e.left);
+        if (lt === 'boolean' || isPrimitiveNumericJavaType(lt)) return lt;
+        ctx.enterConditional();
         const rt = exprJavaType(ctx, e.right);
+        ctx.exitConditional();
         if (lt === rt) return lt;
         return 'Object';
     }
@@ -616,6 +630,14 @@ export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string,
         return castExpr(s, src, 'Map<String, Object>');
     }
     if (targetType.startsWith('List<')) {
+        let eu: IRExpr = e;
+        while (eu.kind === 'paren' || (eu.kind === 'cast' && javaTypeOf(eu.targetType) === 'List<Object>')) {
+            eu = eu.expr;
+        }
+        if (eu.kind === 'methodCall' && eu.method === 'safeList') {
+            const nativeList = printNativeSafeShape(ctx, eu, printStmtList, targetType);
+            if (nativeList !== null) return nativeList;
+        }
         if (returnsAssignableList(ctx, e)) return printExpr(ctx, e, printStmtList);
         if ((e.kind === 'varRef' && ctx.lookupVar(e.name)?.javaType === 'Object')
             || (e.kind === 'awaitExpr' && e.expr.kind === 'methodCall' && e.expr.receiver.kind === 'thisRef'
@@ -735,6 +757,8 @@ export function printCondition(ctx: JavaPrintContext, e: IRExpr, printStmtList?:
         return `((${lhs}) ${op} (${rhs}))`;
     }
     if (e.kind === 'paren') return `(${printCondition(ctx, e.expr, printStmtList)})`;
+    const nativeSafeCond = printSafeShapeCondition(ctx, e, printStmtList);
+    if (nativeSafeCond !== null) return nativeSafeCond;
     const s = printExpr(ctx, e, printStmtList);
     const jt = exprJavaType(ctx, e);
     if (jt === 'boolean') return s;
@@ -1409,6 +1433,9 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
     case 'nullishCoalesce': {
         const l = printExpr(ctx, e.left, printStmtList);
         const lt = exprJavaType(ctx, e.left);
+        if (lt === 'boolean' || lt === 'int' || lt === 'long' || lt === 'double') {
+            return l;
+        }
         const ref = ensureRepeatable(ctx, e.left, lt, l, '_nc');
         ctx.enterConditional();
         const r = printExpr(ctx, e.right, printStmtList);
@@ -1500,9 +1527,9 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         ctx.enterConditional();
         let thenS = printExpr(ctx, e.thenExpr, printStmtList);
         let elseS = printExpr(ctx, e.elseExpr, printStmtList);
-        ctx.exitConditional();
         const lt = exprJavaType(ctx, e.thenExpr);
         const rt = exprJavaType(ctx, e.elseExpr);
+        ctx.exitConditional();
         // Avoid Java ternary auto-unboxing NPE when one arm is a boxed Long/Double/Boolean and the other is primitive.
         if (lt === 'Long' && (rt === 'long' || rt === 'int')) {
             elseS = `Long.valueOf(${elseS})`;
@@ -1841,7 +1868,7 @@ function printTypeCheck(
         expr = `(${objT} instanceof Map)`;
         break;
     case 'isNull':
-        expr = `((${t}) == null)`;
+        expr = (tt === 'boolean' || isPrimitiveNumericJavaType(tt)) ? 'false' : `((${t}) == null)`;
         break;
     case 'instanceOf':
         expr = `(${objT} instanceof ${className ?? 'Object'})`;
@@ -1914,12 +1941,20 @@ function printCompare(
 ): string {
     if (op === 'eq' || op === 'neq') {
         if (right.kind === 'nullLit') {
+            const shapeNull = printSafeShapeNullCompare(ctx, left, op === 'eq', printStmtList);
+            if (shapeNull !== null) return shapeNull;
             const l = printExpr(ctx, left, printStmtList);
-            return op === 'eq' ? `((${l}) == null)` : `((${l}) != null)`;
+            const lt = exprJavaType(ctx, left);
+            const lhs = (lt === 'boolean' || lt === 'int' || lt === 'long' || lt === 'double') ? `(Object) (${l})` : l;
+            return op === 'eq' ? `((${lhs}) == null)` : `((${lhs}) != null)`;
         }
         if (left.kind === 'nullLit') {
+            const shapeNull = printSafeShapeNullCompare(ctx, right, op === 'eq', printStmtList);
+            if (shapeNull !== null) return shapeNull;
             const r = printExpr(ctx, right, printStmtList);
-            return op === 'eq' ? `((${r}) == null)` : `((${r}) != null)`;
+            const rt = exprJavaType(ctx, right);
+            const rhs = (rt === 'boolean' || rt === 'int' || rt === 'long' || rt === 'double') ? `(Object) (${r})` : r;
+            return op === 'eq' ? `((${rhs}) == null)` : `((${rhs}) != null)`;
         }
         const l = printExpr(ctx, left, printStmtList);
         const r = printExpr(ctx, right, printStmtList);
@@ -2189,10 +2224,13 @@ function printMethodCall(
             e = { ...e, args: [e.args[0].expr, ...e.args.slice(1)] };
         }
         // Java keeps the currencies being loaded in loadState, not in options.
-        if (e.method === 'safeDict' && e.args[0]?.kind === 'propGet' && e.args[0].target.kind === 'thisRef'
-            && e.args[0].prop === 'options' && e.args[1]?.kind === 'strLit' && e.args[1].value === 'cachedCurrencies') {
+        if (isCachedCurrenciesSafeDict(e)) {
             if (e.args.length === 2) return `${self}.cachedCurrenciesForLoad()`;
-            if (e.args.length === 3 && e.args[2].kind === 'dictLit' && !e.args[2].entries.length) return `${self}.cachedCurrenciesForLoadOrEmpty()`;
+            return `${self}.cachedCurrenciesForLoadOrEmpty()`;
+        }
+        const nativeSafe = printNativeSafeShape(ctx, e, printStmtList);
+        if (nativeSafe !== null) {
+            return nativeSafe;
         }
         // this.safeDict/safeDict2/safeList/safeList2: avoid casting non-Map/non-List fallback arg before the call
         if (e.method === 'safeDict' || e.method === 'safeDict2' || e.method === 'safeList' || e.method === 'safeList2') {

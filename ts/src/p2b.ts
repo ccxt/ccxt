@@ -376,7 +376,7 @@ export default class p2b extends Exchange {
         //        ]
         //    }
         //
-        const markets: Dict[] = this.safeList (response, 'result', []);
+        const markets: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseMarkets (markets);
     }
 
@@ -690,7 +690,7 @@ export default class p2b extends Exchange {
         //        current_time: '1699255571.413828'
         //    }
         //
-        const result: Dict[] = this.safeList (response, 'result', []);
+        const result: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseTrades (result, market, since, limit);
     }
 
@@ -810,7 +810,7 @@ export default class p2b extends Exchange {
         //        current_time: '1699256375.030494'
         //    }
         //
-        const result = this.safeList (response, 'result', []);
+        const result = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseOHLCVs (result, market, timeframe, since, limit);
     }
 
@@ -1060,7 +1060,7 @@ export default class p2b extends Exchange {
         //        ]
         //    }
         //
-        const result: Dict[] = this.safeList (response, 'result', []);
+        const result: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseOrders (result, market, since, limit);
     }
 
@@ -1115,7 +1115,7 @@ export default class p2b extends Exchange {
         //    }
         //
         const result = this.safeDict (response, 'result', {});
-        const records: Dict[] = this.safeList (result, 'records', []);
+        const records: Dict[] = Array.isArray (result?.['records']) ? result['records'] : [];
         return this.parseTrades (records, market, since, limit);
     }
 
@@ -1202,7 +1202,7 @@ export default class p2b extends Exchange {
         //    }
         //
         const result = this.safeDict (response, 'result', {});
-        const deals: Dict[] = this.safeList (result, 'deals', []);
+        const deals: Dict[] = Array.isArray (result?.['deals']) ? result['deals'] : [];
         return this.parseTrades (deals, market, sinceResolved, limit);
     }
 

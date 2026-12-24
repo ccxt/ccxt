@@ -156,7 +156,7 @@ export default class hashkey extends hashkeyRest {
             ohlcvsBySymbol[symbol] = symbolOhlcvs;
             this.ohlcvs = ohlcvsBySymbol;
         }
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const stored: ArrayCacheByTimestamp = symbolOhlcvs[timeframe];
         for (let i = 0; i < data.length; i++) {
             const candle = this.safeDict (data, i, {});
@@ -240,7 +240,7 @@ export default class hashkey extends hashkeyRest {
         //         "shared": false
         //     }
         //
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const ticker = this.parseTicker (this.safeDict (data, 0, {}));
         const symbol = this.safeString (ticker, 'symbol', '');
         const messageHash = 'ticker:' + symbol;
@@ -311,7 +311,7 @@ export default class hashkey extends hashkeyRest {
             this.trades = tradesBySymbol;
         }
         const stored: ArrayCache = tradesBySymbol[symbol];
-        let data: NullableList = this.safeList (message, 'data');
+        let data: NullableList = Array.isArray (message?.['data']) ? message['data'] : undefined;
         if (data !== undefined) {
             data = this.sortBy (data, 't');
             for (let i = 0; i < data.length; i++) {
@@ -385,7 +385,7 @@ export default class hashkey extends hashkeyRest {
             this.orderbooks = orderbooks;
         }
         const orderbook: WsOrderBook = orderbooks[symbol];
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const dataEntry = this.safeDict (data, 0);
         const timestamp = this.safeInteger (dataEntry, 't');
         const snapshot = this.parseOrderBook (dataEntry, symbol, timestamp, 'b', 'a');
@@ -777,7 +777,7 @@ export default class hashkey extends hashkeyRest {
             return;
         }
         const options: Dict = this.options['watchBalance'];
-        const snapshot = this.safeBool (options, 'fetchBalanceSnapshot', true);
+        const snapshot = options?.['fetchBalanceSnapshot'] !== false;
         if (snapshot) {
             const messageHash = type + ':fetchBalanceSnapshot';
             if (!(messageHash in client.futures)) {
@@ -826,7 +826,7 @@ export default class hashkey extends hashkeyRest {
         //     }
         //
         const event = this.safeString (message, 'e');
-        const data = this.safeList (message, 'B', []);
+        const data = Array.isArray (message?.['B']) ? message['B'] : [];
         const balanceUpdate = this.safeDict (data, 0);
         const isSpot = event === 'outboundAccountInfo';
         let type: Str = 'swap';

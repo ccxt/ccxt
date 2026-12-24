@@ -179,7 +179,7 @@ export default class binance extends Exchange {
         for (let i = 0; i < rawTopicsLength; i++) {
             const parsedEvent = this.parseEvent (this.extend ({}, rawTopics[i]));
             parsedEvents.push (parsedEvent);
-            const eventMarkets: List = this.safeList (parsedEvent, 'markets', []);
+            const eventMarkets: List = Array.isArray (parsedEvent?.['markets']) ? parsedEvent['markets'] : [];
             const eventMarketsLength = eventMarkets.length;
             for (let mi = 0; mi < eventMarketsLength; mi++) {
                 flatMarkets.push (eventMarkets[mi]);
@@ -256,12 +256,12 @@ export default class binance extends Exchange {
             //         "hasMore": true
             //     }
             //
-            const pageTopics: Dict[] = this.safeList (response, 'marketTopics', []);
+            const pageTopics: Dict[] = Array.isArray (response?.['marketTopics']) ? response['marketTopics'] : [];
             const pageTopicsLength = pageTopics.length;
             for (let i = 0; i < pageTopicsLength; i++) {
                 collected.push (pageTopics[i]);
             }
-            const hasMore = this.safeBool (response, 'hasMore', false);
+            const hasMore = response?.['hasMore'] === true;
             if ((!hasMore) || (pageTopicsLength < reqLimit)) {
                 break;
             }
@@ -299,12 +299,12 @@ export default class binance extends Exchange {
         const rawTopicsLength = rawTopics.length;
         for (let i = 0; i < rawTopicsLength; i++) {
             const rawTopic = rawTopics[i];
-            const rawMarkets: Dict[] = this.safeList (rawTopic, 'markets', []);
+            const rawMarkets: Dict[] = Array.isArray (rawTopic?.['markets']) ? rawTopic['markets'] : [];
             const rawMarketsLength = rawMarkets.length;
             let hasOutcomes = false;
             if (rawMarketsLength > 0) {
                 const firstMarket = this.safeDict (rawMarkets, 0, {});
-                const firstOutcomes: Dict[] = this.safeList (firstMarket, 'outcomes', []);
+                const firstOutcomes: Dict[] = Array.isArray (firstMarket?.['outcomes']) ? firstMarket['outcomes'] : [];
                 const firstOutcomesLength = firstOutcomes.length;
                 hasOutcomes = (firstOutcomesLength > 0);
             }
@@ -549,14 +549,14 @@ export default class binance extends Exchange {
         //         "markets": [ { "marketId": 5567895, "title": "UP", "outcomes": [ ... ] } ]
         //     }
         //
-        const rawMarkets: Dict[] = this.safeList (rawTopic, 'markets', []);
+        const rawMarkets: Dict[] = Array.isArray (rawTopic?.['markets']) ? rawTopic['markets'] : [];
         const marketsList: Market[] = [];
         let anyActive = false;
         const rawMarketsLength = rawMarkets.length;
         for (let i = 0; i < rawMarketsLength; i++) {
             const parsed = this.parseTopicMarket (rawMarkets[i], rawTopic);
             marketsList.push (parsed);
-            if (this.safeBool (parsed, 'active', false)) {
+            if (parsed?.['active'] === true) {
                 anyActive = true;
             }
         }
@@ -650,7 +650,7 @@ export default class binance extends Exchange {
         };
         const volume = this.safeNumber (rawMarket, 'tradeVolume');
         const liquidity = this.safeNumber (rawMarket, 'liquidity');
-        const rawOutcomes: Dict[] = this.safeList (rawMarket, 'outcomes', []);
+        const rawOutcomes: Dict[] = Array.isArray (rawMarket?.['outcomes']) ? rawMarket['outcomes'] : [];
         const outcomes: PredictionOutcome[] = [];
         let resolvedOutcomeRaw: Str = undefined;
         const rawOutcomesLength = rawOutcomes.length;
@@ -941,7 +941,7 @@ export default class binance extends Exchange {
         const result: Dict = {
             'info': response,
         };
-        const balances: Dict[] = this.safeList (response, 'items', []);
+        const balances: Dict[] = Array.isArray (response?.['items']) ? response['items'] : [];
         for (let i = 0; i < balances.length; i++) {
             const balance = this.safeDict (balances, i);
             const accountType = this.safeString (balance, 'accountType');
@@ -1131,7 +1131,7 @@ export default class binance extends Exchange {
         //     ]
         // }
         //
-        const orders = this.safeList (response, 'orders', []);
+        const orders = Array.isArray (response?.['orders']) ? response['orders'] : [];
         const parsedOrders = this.parsePredictionOrders (orders, outcomeObj, since);
         return this.filterByOutcomeSinceLimit (parsedOrders, outcome, since, limit) as PredictionOrder[];
     }
@@ -1221,7 +1221,7 @@ export default class binance extends Exchange {
         //     ]
         // }
         //
-        const orders = this.safeList (response, 'orders', []);
+        const orders = Array.isArray (response?.['orders']) ? response['orders'] : [];
         const parsedOrders = this.parsePredictionOrders (orders, outcomeObj, since);
         return this.filterByOutcomeSinceLimit (parsedOrders, outcome, since, limit) as PredictionOrder[];
     }
@@ -1301,7 +1301,7 @@ export default class binance extends Exchange {
         //     ]
         // }
         //
-        const data = this.safeList (response, 'positions', []);
+        const data = Array.isArray (response?.['positions']) ? response['positions'] : [];
         if (outcomes === undefined) {
             return this.parsePredictionPositions (data);
         }
@@ -1341,7 +1341,7 @@ export default class binance extends Exchange {
         const response = await this.sapiPrivateGetPositionFilter (this.extend (request, params));
         //
         //
-        const positions = this.safeList (response, 'positions', []);
+        const positions = Array.isArray (response?.['positions']) ? response['positions'] : [];
         const parsedPositions = this.parsePredictionPositions (positions);
         const filteredPositions = this.filterByOutcomeSinceLimit (parsedPositions, outcome, undefined, undefined);
         return this.safeDict (filteredPositions, 0) as PredictionPosition;
@@ -1488,7 +1488,7 @@ export default class binance extends Exchange {
         //     ]
         // }
         //
-        const trades = this.safeList (response, 'orders', []);
+        const trades = Array.isArray (response?.['orders']) ? response['orders'] : [];
         const parsedTrades = this.parsePredictionTrades (trades, outcomeObj);
         return this.filterByOutcomeSinceLimit (parsedTrades, outcome, since, limit) as PredictionTrade[];
     }
@@ -1603,7 +1603,7 @@ export default class binance extends Exchange {
         //     ]
         // }
         //
-        const wallets = this.safeList (response, 'wallets', []);
+        const wallets = Array.isArray (response?.['wallets']) ? response['wallets'] : [];
         if (walletAddress === undefined) {
             this.options['wallet'] = this.safeDict (wallets, 0);
             return this.safeDict (this.options, 'wallet');
@@ -1872,9 +1872,9 @@ export default class binance extends Exchange {
         //     ]
         // }
         //
-        const canceledOrders = this.safeList (response, 'canceled', []);
+        const canceledOrders = Array.isArray (response?.['canceled']) ? response['canceled'] : [];
         const outcomeSymbol = this.safeString (outcomeObj, 'outcome', outcome);
-        const failedOrders: Dict[] = this.safeList (response, 'failed', []);
+        const failedOrders: Dict[] = Array.isArray (response?.['failed']) ? response['failed'] : [];
         const failedOrdersLength = failedOrders.length;
         if (failedOrdersLength > 0) {
             const failedDetails: string[] = [];

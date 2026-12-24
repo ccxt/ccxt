@@ -2164,7 +2164,7 @@ export default class alpaca extends Exchange {
         //     ]
         //
         const account = this.safeDict (response, 'account', {});
-        const positions: Dict[] = this.safeList (response, 'positions', []);
+        const positions: Dict[] = Array.isArray (response?.['positions']) ? response['positions'] : [];
         const result: Dict = { 'info': response };
         const currencyId = this.safeString (account, 'currency');
         const code = this.safeCurrencyCode (currencyId);

@@ -388,7 +388,7 @@ export default class hibachi extends Exchange {
         //     "underlyingDecimals": 9,
         //     "underlyingSymbol": "ETH"
         // },
-        const rows = this.safeList (response, 'futureContracts', []);
+        const rows = Array.isArray (response?.['futureContracts']) ? response['futureContracts'] : [];
         return this.parseMarkets (rows);
     }
 
@@ -627,7 +627,7 @@ export default class hibachi extends Exchange {
         //     ]
         // }
         //
-        const trades: Dict[] = this.safeList (response, 'trades', []);
+        const trades: Dict[] = Array.isArray (response?.['trades']) ? response['trades'] : [];
         let tradesList: Dict[] = [];
         if (trades !== undefined) {
             tradesList = trades;
@@ -1001,7 +1001,7 @@ export default class hibachi extends Exchange {
         // { "orders": [ { nonce: '1754349993908', orderId: '589642085255349248' } ] }
         //
         const ret: Order[] = [];
-        const responseOrders: Dict[] = this.safeList (response, 'orders', []);
+        const responseOrders: Dict[] = Array.isArray (response?.['orders']) ? response['orders'] : [];
         for (let i = 0; i < responseOrders.length; i++) {
             const responseOrder = responseOrders[i];
             ret.push (this.safeOrder ({
@@ -1107,7 +1107,7 @@ export default class hibachi extends Exchange {
         // { "orders": [ { "orderId": "589636801329628160" } ] }
         //
         const ret: Order[] = [];
-        const responseOrders: Dict[] = this.safeList (response, 'orders', []);
+        const responseOrders: Dict[] = Array.isArray (response?.['orders']) ? response['orders'] : [];
         for (let i = 0; i < responseOrders.length; i++) {
             const responseOrder = responseOrders[i];
             ret.push (this.safeOrder ({
@@ -1182,7 +1182,7 @@ export default class hibachi extends Exchange {
         // { "orders": [ { "orderId": "589636801329628160" } ] }
         //
         const ret: Order[] = [];
-        const responseOrders: Dict[] = this.safeList (response, 'orders', []);
+        const responseOrders: Dict[] = Array.isArray (response?.['orders']) ? response['orders'] : [];
         for (let i = 0; i < responseOrders.length; i++) {
             const responseOrder = responseOrders[i];
             ret.push (this.safeOrder ({
@@ -1453,7 +1453,7 @@ export default class hibachi extends Exchange {
         //     ]
         // }
         //
-        const trades = this.safeList (response, 'trades');
+        const trades = Array.isArray (response?.['trades']) ? response['trades'] : undefined;
         let tradesList: Dict[] = [];
         if (trades !== undefined) {
             tradesList = trades;
@@ -1602,7 +1602,7 @@ export default class hibachi extends Exchange {
         //         ]
         //     }
         //
-        const orders: Dict[] = this.safeList (response, 'orders', []);
+        const orders: Dict[] = Array.isArray (response?.['orders']) ? response['orders'] : [];
         const parsedOrders = this.parseOrders (orders, market);
         return this.filterBySymbolSinceLimit (parsedOrders, symbol, since, limit) as Order[];
     }
@@ -1689,7 +1689,7 @@ export default class hibachi extends Exchange {
         //     }
         //   ]
         //
-        const klines = this.safeList (response, 'klines', []);
+        const klines = Array.isArray (response?.['klines']) ? response['klines'] : [];
         return this.parseOHLCVs (klines, market, timeframeValue, since, limit);
     }
 
@@ -1753,7 +1753,7 @@ export default class hibachi extends Exchange {
         //     ],
         //   }
         //
-        const data: Dict[] = this.safeList (response, 'positions', []);
+        const data: Dict[] = Array.isArray (response?.['positions']) ? response['positions'] : [];
         return this.parsePositions (data, symbolsNormalized);
     }
 
@@ -2010,7 +2010,7 @@ export default class hibachi extends Exchange {
         //     ]
         // }
         //
-        const rowsCapitalHistory = this.safeList (responseCapitalHistory, 'transactions', []);
+        const rowsCapitalHistory = Array.isArray (responseCapitalHistory?.['transactions']) ? responseCapitalHistory['transactions'] : [];
         const responseTradingHistory = this.safeDict (promises, 1);
         //
         // {
@@ -2038,7 +2038,7 @@ export default class hibachi extends Exchange {
         //     ]
         // }
         //
-        const rowsTradingHistory = this.safeList (responseTradingHistory, 'tradingHistory', []);
+        const rowsTradingHistory = Array.isArray (responseTradingHistory?.['tradingHistory']) ? responseTradingHistory['tradingHistory'] : [];
         const rows = this.arrayConcat (rowsCapitalHistory, rowsTradingHistory);
         return this.parseLedger (rows, currency, since, limit, params);
     }
@@ -2150,7 +2150,7 @@ export default class hibachi extends Exchange {
         //         },
         //     ]
         // }
-        const transactions: Dict[] = this.safeList (response, 'transactions', []);
+        const transactions: Dict[] = Array.isArray (response?.['transactions']) ? response['transactions'] : [];
         return this.parseTransactions (transactions, currency, since, limit, params);
     }
 
@@ -2270,7 +2270,7 @@ export default class hibachi extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'settlements', []);
+        const data: Dict[] = Array.isArray (response?.['settlements']) ? response['settlements'] : [];
         const settlements = this.parseSettlements (data, market);
         const sorted = this.sortBy (settlements, 'timestamp');
         return this.filterBySymbolSinceLimit (sorted, symbolResolved, since, limit);
@@ -2414,7 +2414,7 @@ export default class hibachi extends Exchange {
         //     ]
         // }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const rates: FundingRateHistory[] = [];
         for (let i = 0; i < data.length; i++) {
             const entry = data[i];

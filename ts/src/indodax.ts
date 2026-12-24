@@ -933,7 +933,7 @@ export default class indodax extends Exchange {
         // { success: 1, return: { orders: null }} if no orders
         // { success: 1, return: { orders: [ ... objects ] }} for orders fetched by symbol
         if (symbol !== undefined) {
-            const rawOrders: Dict[] = this.safeList (openOrdersResult, 'orders', []);
+            const rawOrders: Dict[] = Array.isArray (openOrdersResult?.['orders']) ? openOrdersResult['orders'] : [];
             return this.parseOrders (rawOrders, market, since, limit);
         }
         // { success: 1, return: { orders: { marketid: [ ... objects ] }}} if all orders are fetched

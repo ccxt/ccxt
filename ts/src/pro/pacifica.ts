@@ -305,12 +305,12 @@ export default class pacifica extends pacificaRest {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const results: Dict[] = this.safeList (data, 'results', []);
+        const results: Dict[] = Array.isArray (data?.['results']) ? data['results'] : [];
         const ordersToReturn: Order[] = [];
         for (let i = 0; i < results.length; i++) {
             const order = this.safeDict (results, i, {});
             const error = this.safeString (order, 'error');
-            const success = this.safeBool (order, 'success', false);
+            const success = order?.['success'] === true;
             const marketId = this.safeString (order, 'symbol');
             const market = this.safeMarket (marketId);
             const orderId = this.safeString (order, 'i');
@@ -566,7 +566,7 @@ export default class pacifica extends pacificaRest {
         const marketId = this.safeString (entry, 's');
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
-        const levels = this.safeList (entry, 'l', []);
+        const levels = Array.isArray (entry?.['l']) ? entry['l'] : [];
         const result: Dict = {
             'bids': this.safeList (levels, 0, []),
             'asks': this.safeList (levels, 1, []),
@@ -790,7 +790,7 @@ export default class pacifica extends pacificaRest {
         // }
         //
         const parsedTickers: Ticker[] = [];
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const marketId = this.safeString (data[i], 'symbol');
             const market = this.safeMarket (marketId);
@@ -835,7 +835,7 @@ export default class pacifica extends pacificaRest {
         }
         const trades = this.myTrades;
         const symbols: Dict = {};
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         const dataLength = data.length;
         if (dataLength === 0) {
             return;
@@ -961,7 +961,7 @@ export default class pacifica extends pacificaRest {
         //   ]
         // }
         //
-        const entry = this.safeList (message, 'data', []);
+        const entry = Array.isArray (message?.['data']) ? message['data'] : [];
         const first = this.safeDict (entry, 0, {});
         const marketId = this.safeString (first, 's');
         const market = this.safeMarket (marketId);
@@ -1310,7 +1310,7 @@ export default class pacifica extends pacificaRest {
         //     }
         //   ]
         // }
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         if (this.orders === undefined) {
             const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
             this.orders = new ArrayCacheBySymbolById (limit);

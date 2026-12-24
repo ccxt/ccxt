@@ -453,7 +453,7 @@ export default class lbank extends Exchange {
         //        "ts": "1747973911431"
         //    }
         //
-        const currenciesData = this.safeList (response, 'data', []);
+        const currenciesData = Array.isArray (response?.['data']) ? response['data'] : [];
         const grouped: Dictionary<Dict[]> = this.groupBy (currenciesData, 'assetCode');
         const keys = Object.keys (grouped);
         const result: Dict = {};
@@ -559,7 +559,7 @@ export default class lbank extends Exchange {
         //         "ts": 1691560288484
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: List = [];
         for (let i = 0; i < data.length; i++) {
             const market = data[i];
@@ -659,7 +659,7 @@ export default class lbank extends Exchange {
         //         "success": true
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: List = [];
         for (let i = 0; i < data.length; i++) {
             const market = data[i];
@@ -840,7 +840,7 @@ export default class lbank extends Exchange {
         //         "ts": :1692064276872
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const first = this.safeDict (data, 0, {});
         return this.parseTicker (first, market);
     }
@@ -916,7 +916,7 @@ export default class lbank extends Exchange {
         //         "success": true
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTickers (data, symbolsNormalized);
     }
 
@@ -1155,7 +1155,7 @@ export default class lbank extends Exchange {
         //           "ts":1647021999308
         //      }
         //
-        const trades: Dict[] = this.safeList (response, 'data', []);
+        const trades: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (trades, market, since, limit);
     }
 
@@ -1217,7 +1217,7 @@ export default class lbank extends Exchange {
             'size': parsedLimit,
         };
         const response = await this.spotPublicGetKline (this.extend (request, params));
-        const ohlcvs = this.safeList (response, 'data', []);
+        const ohlcvs = Array.isArray (response?.['data']) ? response['data'] : [];
         //
         //
         // [
@@ -1346,7 +1346,7 @@ export default class lbank extends Exchange {
             return this.safeBalance (result);
         }
         // from spotPrivatePostSupplementUserInfoAccount
-        const balances = this.safeList (data, 'balances');
+        const balances = Array.isArray (data?.['balances']) ? data['balances'] : undefined;
         if (balances !== undefined) {
             for (let i = 0; i < balances.length; i++) {
                 const item = this.safeDict (balances, i);
@@ -1473,7 +1473,7 @@ export default class lbank extends Exchange {
         //     "result": "true",
         //     "success": True,
         // }
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseFundingRates (data, symbolsNormalized);
     }
 
@@ -1593,7 +1593,7 @@ export default class lbank extends Exchange {
         }
         const request: Dict = {};
         const response = await this.spotPrivatePostSupplementCustomerTradeFee (this.extend (request, params));
-        const fees = this.safeList (response, 'data', []);
+        const fees = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: Dict = {};
         for (let i = 0; i < fees.length; i++) {
             const fee = this.parseTradingFee (this.extend ({}, fees[i]));
@@ -1648,7 +1648,7 @@ export default class lbank extends Exchange {
         }
         const market = this.market (symbol);
         const clientOrderId = this.safeString2 (params, 'custom_id', 'clientOrderId');
-        const postOnly = this.safeBool (params, 'postOnly', false);
+        const postOnly = params?.['postOnly'] === true;
         const timeInForce = this.safeStringUpper (params, 'timeInForce');
         let paramsRequest: Dict = this.omit (params, [ 'custom_id', 'clientOrderId', 'timeInForce', 'postOnly' ]);
         const request: Dict = {
@@ -1983,7 +1983,7 @@ export default class lbank extends Exchange {
         //          "ts":1647455270776
         //      }
         //
-        const result = this.safeList (response, 'data', []);
+        const result = Array.isArray (response?.['data']) ? response['data'] : [];
         const numOrders = result.length;
         if (numOrders === 1) {
             return this.parseOrder (this.safeDict (result, 0, {}));
@@ -2051,7 +2051,7 @@ export default class lbank extends Exchange {
         //          "ts":1648509742164
         //      }
         //
-        const trades: Dict[] = this.safeList (response, 'data', []);
+        const trades: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (trades, market, sinceValue, limit);
     }
 
@@ -2112,7 +2112,7 @@ export default class lbank extends Exchange {
         //      }
         //
         const result = this.safeDict (response, 'data', {});
-        const orders: Dict[] = this.safeList (result, 'orders', []);
+        const orders: Dict[] = Array.isArray (result?.['orders']) ? result['orders'] : [];
         return this.parseOrders (orders, market, since, limitResolved);
     }
 
@@ -2170,7 +2170,7 @@ export default class lbank extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'data', {});
-        const orders: Dict[] = this.safeList (result, 'orders', []);
+        const orders: Dict[] = Array.isArray (result?.['orders']) ? result['orders'] : [];
         return this.parseOrders (orders, market, since, limitResolved);
     }
 
@@ -2257,7 +2257,7 @@ export default class lbank extends Exchange {
         //          "ts":1648506641468
         //      }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOrders (data);
     }
 
@@ -2598,7 +2598,7 @@ export default class lbank extends Exchange {
         //      }
         //
         const data = this.safeDict (response, 'data', {});
-        const deposits: Dict[] = this.safeList (data, 'depositOrders', []);
+        const deposits: Dict[] = Array.isArray (data?.['depositOrders']) ? data['depositOrders'] : [];
         return this.parseTransactions (deposits, currency, since, limit);
     }
 
@@ -2658,7 +2658,7 @@ export default class lbank extends Exchange {
         //      }
         //
         const data = this.safeDict (response, 'data', {});
-        const withdraws: Dict[] = this.safeList (data, 'withdraws', []);
+        const withdraws: Dict[] = Array.isArray (data?.['withdraws']) ? data['withdraws'] : [];
         return this.parseTransactions (withdraws, currency, since, limit);
     }
 
@@ -2727,12 +2727,12 @@ export default class lbank extends Exchange {
         //        "code": 0
         //    }
         //
-        const result: Dict[] = this.safeList (response, 'data', []);
+        const result: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const withdrawFees: Dict = {};
         for (let i = 0; i < result.length; i++) {
             const entry = this.safeDict (result, i);
             const code = this.safeCurrencyCode (this.safeString (entry, 'coin'));
-            const networkList: Dict[] = this.safeList (entry, 'networkList', []);
+            const networkList: Dict[] = Array.isArray (entry?.['networkList']) ? entry['networkList'] : [];
             if (code !== undefined) {
                 withdrawFees[code] = {};
             }
@@ -2793,7 +2793,7 @@ export default class lbank extends Exchange {
         //        "ts": "1663364435973"
         //    }
         //
-        const result: Dict[] = this.safeList (response, 'data', []);
+        const result: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const withdrawFees: Dict = {};
         for (let i = 0; i < result.length; i++) {
             const item = this.safeDict (result, i);
@@ -2884,7 +2884,7 @@ export default class lbank extends Exchange {
         //        "code": 0
         //    }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseDepositWithdrawFees (data, codes, 'coin');
     }
 
@@ -2917,7 +2917,7 @@ export default class lbank extends Exchange {
         //        "ts": "1663364435973"
         //    }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parsePublicDepositWithdrawFees (data, codes);
     }
 
@@ -2941,7 +2941,7 @@ export default class lbank extends Exchange {
         const result: Dict = {};
         for (let i = 0; i < response.length; i++) {
             const fee = response[i];
-            const canWithdraw = this.safeBool (fee, 'canWithDraw', false);
+            const canWithdraw = fee?.['canWithDraw'] === true;
             if (canWithdraw) {
                 const code = this.safeCurrencyCode (this.safeString (fee, 'assetCode'));
                 if ((code !== undefined) && (codes === undefined || this.inArray (code, codes))) {
@@ -3013,12 +3013,12 @@ export default class lbank extends Exchange {
         //
         const result = this.depositWithdrawFee (fee);
         const code = this.safeString (currency, 'code');
-        const networkList: Dict[] = this.safeList (fee, 'networkList', []);
+        const networkList: Dict[] = Array.isArray (fee?.['networkList']) ? fee['networkList'] : [];
         for (let j = 0; j < networkList.length; j++) {
             const networkEntry = this.safeDict (networkList, j);
             const networkCode = this.networkIdToCode (this.safeString (networkEntry, 'name'), code);
             const withdrawFee = this.safeNumber (networkEntry, 'withdrawFee');
-            const isDefault = this.safeBool (networkEntry, 'isDefault', false);
+            const isDefault = networkEntry?.['isDefault'] === true;
             if (withdrawFee !== undefined) {
                 if (isDefault) {
                     result['withdraw'] = {

@@ -454,7 +454,7 @@ export default class bitteam extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const markets = this.safeList (result, 'pairs', []);
+        const markets = Array.isArray (result?.['pairs']) ? result['pairs'] : [];
         return this.parseMarkets (markets);
     }
 
@@ -632,7 +632,7 @@ export default class bitteam extends Exchange {
         //     }
         //
         const responseResult = this.safeDict (response, 'result', {});
-        const currencies = this.safeList (responseResult, 'currencies', []);
+        const currencies = Array.isArray (responseResult?.['currencies']) ? responseResult['currencies'] : [];
         // using another endpoint to fetch statuses of deposits and withdrawals
         let statusesResponse = await this.publicGetTradeApiCmcAssets ();
         //
@@ -667,7 +667,7 @@ export default class bitteam extends Exchange {
         const id = this.safeString (currency, 'symbol');
         const numericId = this.safeInteger (currency, 'id');
         const code = this.safeCurrencyCode (id);
-        const active = this.safeBool (currency, 'active', false);
+        const active = currency?.['active'] === true;
         const precision = this.parseNumber (this.parsePrecision (this.safeString (currency, 'precision')));
         const txLimits = this.safeDict (currency, 'txLimits', {});
         const minWithdraw = this.safeString (txLimits, 'minWithdraw');
@@ -1769,8 +1769,8 @@ export default class bitteam extends Exchange {
         let bestAskPrice: Str = undefined;
         let bestBidVolume: Str = undefined;
         let bestAskVolume: Str = undefined;
-        const bids = this.safeList (ticker, 'bids');
-        const asks = this.safeList (ticker, 'asks');
+        const bids = Array.isArray (ticker?.['bids']) ? ticker['bids'] : undefined;
+        const asks = Array.isArray (ticker?.['asks']) ? ticker['asks'] : undefined;
         if ((bids !== undefined) && (asks !== undefined)) {
             const bestBid = this.safeDict (bids, 0, {});
             bestBidPrice = this.safeString (bestBid, 'price');
@@ -2385,7 +2385,7 @@ export default class bitteam extends Exchange {
         const timestamp = this.safeInteger (transaction, 'timestamp');
         let networkId = this.safeString (transaction, 'blockChain');
         if (networkId === undefined) {
-            const links = this.safeList (currencyObject, 'links', []);
+            const links = Array.isArray (currencyObject?.['links']) ? currencyObject['links'] : [];
             const blockChain = this.safeDict (links, 0, {});
             networkId = this.safeString (blockChain, 'blockChain');
         }

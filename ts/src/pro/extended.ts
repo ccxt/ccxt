@@ -269,7 +269,7 @@ export default class extended extends extendedRest {
                 this.balance[code] = account;
             }
         }
-        const spotBalances = this.safeList (data, 'spotBalances', []);
+        const spotBalances = Array.isArray (data?.['spotBalances']) ? data['spotBalances'] : [];
         for (let i = 0; i < spotBalances.length; i++) {
             const spotBalance = this.safeDict (spotBalances, i, {});
             const currencyId = this.safeString (spotBalance, 'asset');
@@ -354,7 +354,7 @@ export default class extended extends extendedRest {
         }
         const stored = this.myTrades;
         const data = this.safeDict (message, 'data', {});
-        const rawTrades = this.safeList (data, 'trades', []);
+        const rawTrades = Array.isArray (data?.['trades']) ? data['trades'] : [];
         const symbols: Dict = {};
         const first = this.safeDict (rawTrades, 0);
         if (first === undefined) {
@@ -442,7 +442,7 @@ export default class extended extends extendedRest {
         }
         const stored = this.positions;
         const data = this.safeDict (message, 'data', {});
-        const rawPositions: Dict[] = this.safeList (data, 'positions', []);
+        const rawPositions: Dict[] = Array.isArray (data?.['positions']) ? data['positions'] : [];
         const newPositions: Position[] = [];
         const first = this.safeDict (rawPositions, 0);
         if (first === undefined) {
@@ -508,7 +508,7 @@ export default class extended extends extendedRest {
         }
         const orders = this.orders;
         const data = this.safeDict (message, 'data', {});
-        const rawOrders = this.safeList (data, 'orders', []);
+        const rawOrders = Array.isArray (data?.['orders']) ? data['orders'] : [];
         const symbols: Dict = {};
         const first = this.safeDict (rawOrders, 0);
         if (first === undefined) {
@@ -724,7 +724,7 @@ export default class extended extends extendedRest {
         //         "seq": 2
         //     }
         //
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const first = this.safeDict (data, 0);
         if (first === undefined) {
             return;
@@ -858,7 +858,7 @@ export default class extended extends extendedRest {
             candleNonceUpdate['nonce'] = nonce;
             client.subscriptions[messageHash] = this.extend (subscription, candleNonceUpdate);
         }
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const parsed = this.parseOHLCV (data[i]);
             stored.append (parsed);
@@ -901,7 +901,7 @@ export default class extended extends extendedRest {
             return;
         }
         const type = this.safeString (message, 'type');
-        const dataList = this.safeList (message, 'data');
+        const dataList = Array.isArray (message?.['data']) ? message['data'] : undefined;
         const data = this.safeDict (message, 'data');
         if (dataList !== undefined) {
             const first = this.safeDict (dataList, 0, {});

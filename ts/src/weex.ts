@@ -887,7 +887,7 @@ export default class weex extends Exchange {
         const code = this.safeCurrencyCode (currencyId);
         const name = this.safeString (rawCurrency, 'name');
         const networks: Dict = {};
-        const chains: Dict[] = this.safeList (rawCurrency, 'networkList', []);
+        const chains: Dict[] = Array.isArray (rawCurrency?.['networkList']) ? rawCurrency['networkList'] : [];
         for (let j = 0; j < chains.length; j++) {
             const chain = this.safeDict (chains, j, {});
             const networkId = this.safeString (chain, 'network');
@@ -902,7 +902,7 @@ export default class weex extends Exchange {
                     'withdraw': this.safeBool (chain, 'withdrawEnable'),
                     'fee': this.safeNumber (chain, 'withdrawFee'),
                     'precision': this.safeNumber (chain, 'withdrawIntegerMultiple'),
-                    'isDefault': this.safeBool (chain, 'isDefault', false),
+                    'isDefault': chain?.['isDefault'] === true,
                     'limits': {
                         'withdraw': {
                             'min': this.safeNumber (chain, 'withdrawMin'),
@@ -967,8 +967,8 @@ export default class weex extends Exchange {
             this.contractGetCapiV3MarketExchangeInfo (params),
         ];
         const [ spotResponse, contractResponse ] = await Promise.all (promises);
-        const spotArray = this.safeList (spotResponse, 'symbols', []);
-        const contractArray = this.safeList (contractResponse, 'symbols', []);
+        const spotArray = Array.isArray (spotResponse?.['symbols']) ? spotResponse['symbols'] : [];
+        const contractArray = Array.isArray (contractResponse?.['symbols']) ? contractResponse['symbols'] : [];
         const result = this.arrayConcat (spotArray, contractArray);
         return this.parseMarkets (result);
     }
@@ -1056,7 +1056,7 @@ export default class weex extends Exchange {
                 isInverse = true;
             }
         } else {
-            active = this.safeBool (market, 'enableTrade', false);
+            active = market?.['enableTrade'] === true;
         }
         let amountPrecision = this.safeNumber (market, 'stepSize');
         let pricePrecision = this.safeNumber (market, 'tickSize');
@@ -1515,7 +1515,7 @@ export default class weex extends Exchange {
     }
 
     async requestDepth (market: Market, request: Dict): Promise<Dict> {
-        if (this.safeBool (market, 'spot', false)) {
+        if (market?.['spot'] === true) {
             return await this.publicGetApiV3MarketDepth (request);
         }
         return await this.contractGetCapiV3MarketDepth (request);
@@ -2380,7 +2380,7 @@ export default class weex extends Exchange {
         if (isTrigger && (isStopLoss || isTakeProfit)) {
             throw new BadRequest (this.id + ' createOrder() cannot use the triggerPrice parameter together with the stopLossPrice or takeProfitPrice parameters');
         }
-        const reduceOnly = this.safeBool (query, 'reduceOnly', false);
+        const reduceOnly = query?.['reduceOnly'] === true;
         const isReduceOnly = isStopLoss || isTakeProfit || reduceOnly;
         let positionSide = 'LONG';
         if (isReduceOnly) {
@@ -2535,7 +2535,7 @@ export default class weex extends Exchange {
             market = this.market (symbol);
         }
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelOrder', market, params);
-        const trigger = this.safeBool (paramsMarketType, 'trigger', false);
+        const trigger = paramsMarketType?.['trigger'] === true;
         if ((trigger) && id === undefined) {
             throw new ArgumentsRequired (this.id + ' cancelOrder() requires an id argument for trigger orders');
         }
@@ -2609,7 +2609,7 @@ export default class weex extends Exchange {
             request['symbol'] = market['id'];
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelAllOrders', market, params);
-        const trigger = this.safeBool (paramsMarketType, 'trigger', false);
+        const trigger = paramsMarketType?.['trigger'] === true;
         const paramsOmitted: Dict = this.omit (paramsMarketType, 'trigger');
         const extendedParams: Dict = {
             'status': 'canceled',
@@ -2650,7 +2650,7 @@ export default class weex extends Exchange {
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelOrders', market, params);
         const isSpot = (marketType === 'spot');
-        const clientOrderIds = this.safeList (paramsMarketType, 'clientOrderIds');
+        const clientOrderIds = Array.isArray (paramsMarketType?.['clientOrderIds']) ? paramsMarketType['clientOrderIds'] : undefined;
         const paramsOmitted: Dict = this.omit (paramsMarketType, 'clientOrderIds');
         if (clientOrderIds !== undefined) {
             if (isSpot) {
@@ -2672,11 +2672,11 @@ export default class weex extends Exchange {
         };
         if (isSpot) {
             const spotResponse: NullableDict = await this.privateDeleteApiV3OrderBatch (this.extend (request, paramsOmitted));
-            const spotOrders: Dict[] = this.safeList (spotResponse, 'orderList', []);
+            const spotOrders: Dict[] = Array.isArray (spotResponse?.['orderList']) ? spotResponse['orderList'] : [];
             return this.parseOrders (spotOrders, market, undefined, undefined, extendedParams);
         }
         const contractResponse: NullableDict = await this.contractPrivateDeleteCapiV3BatchOrders (this.extend (request, paramsOmitted));
-        const contractOrders: Dict[] = this.safeList (contractResponse, 'orderList', []);
+        const contractOrders: Dict[] = Array.isArray (contractResponse?.['orderList']) ? contractResponse['orderList'] : [];
         return this.parseOrders (contractOrders, market, undefined, undefined, extendedParams);
     }
 
@@ -2818,7 +2818,7 @@ export default class weex extends Exchange {
                 request['limit'] = limit;
             }
             const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, paramsPaginate);
-            const trigger = this.safeBool (paramsUntil, 'trigger', false);
+            const trigger = paramsUntil?.['trigger'] === true;
             if (trigger) {
                 const paramsOmitted: Dict = this.omit (paramsUntil, 'trigger');
                 //
@@ -3214,7 +3214,7 @@ export default class weex extends Exchange {
         const isReduceOnly = this.safeBool (order, 'reduceOnly');
         // entry conditional orders reuse the STOP/TAKE_PROFIT types with reduceOnly set to false, their trigger price is not a stop loss / take profit price
         // a missing reduceOnly counts as reduce-only to keep the legacy mapping for responses that omit the field
-        const isEntryTrigger = !this.safeBool (order, 'reduceOnly', true);
+        const isEntryTrigger = order?.['reduceOnly'] === false;
         let takeProfitPrice: Str = undefined;
         let stopLossPrice: Str = undefined;
         if (!isEntryTrigger) {
@@ -3458,7 +3458,7 @@ export default class weex extends Exchange {
             }
             const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, paramsMarketType);
             const contractResponse = await this.contractPrivatePostCapiV3AccountIncome (this.extend (requestUntil, paramsUntil));
-            const contractItems: Dict[] = this.safeList (contractResponse, 'items', []);
+            const contractItems: Dict[] = Array.isArray (contractResponse?.['items']) ? contractResponse['items'] : [];
             return this.parseLedger (contractItems, currency, since, limit);
         } else if (accountType === 'funding') {
             if (since !== undefined) {
@@ -3469,7 +3469,7 @@ export default class weex extends Exchange {
             }
             const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, paramsMarketType);
             const fundingResponse = await this.privatePostApiV3AccountFundingBills (this.extend (requestUntil, paramsUntil));
-            const fundingItems: Dict[] = this.safeList (fundingResponse, 'items', []);
+            const fundingItems: Dict[] = Array.isArray (fundingResponse?.['items']) ? fundingResponse['items'] : [];
             return this.parseLedger (fundingItems, currency, since, limit);
         } else {
             if (since !== undefined) {
@@ -3657,7 +3657,7 @@ export default class weex extends Exchange {
         //         ]
         //     }
         //
-        const items: Dict[] = this.safeList (response, 'items', []);
+        const items: Dict[] = Array.isArray (response?.['items']) ? response['items'] : [];
         return this.parseIncomes (items, market, since, limit);
     }
 

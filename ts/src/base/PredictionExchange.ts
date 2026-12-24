@@ -111,8 +111,8 @@ export default class PredictionExchange extends BaseExchange {
         // venue-specific scope params an exchange declares in options['eventScopeParams'],
         // e.g. kalshi's category / series_ticker
         const query = this.safeString (params, 'query');
-        const queries = this.safeList (params, 'queries', []);
-        const tags = this.safeList (params, 'tags', []);
+        const queries = Array.isArray (params?.['queries']) ? params['queries'] : [];
+        const tags = Array.isArray (params?.['tags']) ? params['tags'] : [];
         const eventId = this.safeString (params, 'eventId');
         const slug = this.safeString (params, 'slug');
         const queriesLength = queries.length;
@@ -304,7 +304,7 @@ export default class PredictionExchange extends BaseExchange {
         const result: Dict[] = [];
         for (let i = 0; i < events.length; i++) {
             const event = this.safeDict (events, i);
-            const eventTags = this.safeList (event, 'tags', []);
+            const eventTags = Array.isArray (event?.['tags']) ? event['tags'] : [];
             let matched = false;
             for (let ti = 0; ti < eventTags.length; ti++) {
                 const tag = eventTags[ti];
@@ -641,7 +641,7 @@ export default class PredictionExchange extends BaseExchange {
         if (this.outcomes_by_id === undefined) {
             this.outcomes_by_id = {};
         }
-        const outcomesList: Dict[] = this.safeList (market, 'outcomes', []);
+        const outcomesList: Dict[] = Array.isArray (market?.['outcomes']) ? market['outcomes'] : [];
         for (let j = 0; j < outcomesList.length; j++) {
             const oc = this.safeDict (outcomesList, j);
             if (oc === undefined) {
@@ -707,7 +707,7 @@ export default class PredictionExchange extends BaseExchange {
         if (this.markets === undefined) {
             this.markets = this.createSafeDictionary ();
         }
-        const markets = this.safeList (event, 'markets', []);
+        const markets = Array.isArray (event?.['markets']) ? event['markets'] : [];
         const marketsLength = markets.length;
         for (let i = 0; i < marketsLength; i++) {
             const m = markets[i];
@@ -1291,7 +1291,7 @@ export default class PredictionExchange extends BaseExchange {
         const status = this.safeString (outcomeOrder, 'status');
         let lastTradeTimestamp = this.safeInteger (outcomeOrder, 'lastTradeTimestamp');
         // parse embedded fills with the OUTCOME-aware parser (parseTrades would drop them on the symbol filter)
-        const rawTrades = this.safeList (outcomeOrder, 'trades', []);
+        const rawTrades = Array.isArray (outcomeOrder?.['trades']) ? outcomeOrder['trades'] : [];
         const trades = this.parsePredictionTrades (rawTrades, outcomeObj);
         const tradesLength = trades.length;
         const feeList: Dict[] = [];

@@ -349,7 +349,7 @@ export default class krakenfutures extends krakenfuturesRest {
             this.positions = new ArrayCacheBySymbolBySide ();
         }
         const cache = this.positions;
-        const rawPositions = this.safeList (message, 'positions');
+        const rawPositions = Array.isArray (message?.['positions']) ? message['positions'] : undefined;
         if (rawPositions === undefined) {
             // an open_positions frame without the positions key is malformed;
             // do not resolve with a fabricated empty list (the caller cannot
@@ -580,7 +580,7 @@ export default class krakenfutures extends krakenfuturesRest {
             }
             const tradesArray = this.trades[symbol];
             if (channel === 'trade_snapshot') {
-                const trades: Dict[] = this.safeList (message, 'trades', []);
+                const trades: Dict[] = Array.isArray (message?.['trades']) ? message['trades'] : [];
                 const length = trades.length;
                 for (let i = 0; i < length; i++) {
                     // need reverse to correct chronology
@@ -796,12 +796,12 @@ export default class krakenfutures extends krakenfuturesRest {
                 client.resolve (orders, messageHash + ':' + symbol);
             } else {
                 const trade = this.parseWsTrade (order);
-                previousOrder['trades'] = this.safeList (previousOrder, 'trades', []);
+                previousOrder['trades'] = Array.isArray (previousOrder?.['trades']) ? previousOrder['trades'] : [];
                 previousOrder['trades'].push (trade);
                 previousOrder['lastTradeTimestamp'] = this.safeInteger (trade, 'timestamp');
                 let totalCost: Str = '0';
                 let totalAmount: Str = '0';
-                const trades: Dict[] = this.safeList (previousOrder, 'trades', []);
+                const trades: Dict[] = Array.isArray (previousOrder?.['trades']) ? previousOrder['trades'] : [];
                 for (let i = 0; i < trades.length; i++) {
                     const currentTrade: Dict = trades[i];
                     totalCost = Precise.stringAdd (totalCost, this.numberToString (currentTrade['cost']));
@@ -835,7 +835,7 @@ export default class krakenfutures extends krakenfuturesRest {
                 client.resolve (orders, messageHash);
             }
         } else {
-            const isCancel = this.safeBool (message, 'is_cancel', false);
+            const isCancel = message?.['is_cancel'] === true;
             if (isCancel) {
                 // Kraken documents is_cancel as "fully filled, cancelled, or
                 // rejected". Derive unified status from `reason` instead of
@@ -922,7 +922,7 @@ export default class krakenfutures extends krakenfuturesRest {
         //            ...
         //        ]
         //    }
-        const orders: Dict[] = this.safeList (message, 'orders', []);
+        const orders: Dict[] = Array.isArray (message?.['orders']) ? message['orders'] : [];
         // reuse the existing cache: replacing it would orphan consumers holding
         // a reference to the old one across a reconnect snapshot
         if (this.orders === undefined) {
@@ -1267,11 +1267,11 @@ export default class krakenfutures extends krakenfuturesRest {
             this.orderbooks[symbol] = this.orderBook ({}, limit);
         }
         const orderbook = this.orderbooks[symbol];
-        const bids = this.safeList (message, 'bids');
+        const bids = Array.isArray (message?.['bids']) ? message['bids'] : undefined;
         if (bids === undefined) {
             return;
         }
-        const asks = this.safeList (message, 'asks');
+        const asks = Array.isArray (message?.['asks']) ? message['asks'] : undefined;
         if (asks === undefined) {
             return;
         }
@@ -1604,7 +1604,7 @@ export default class krakenfutures extends krakenfuturesRest {
         //        ]
         //    }
         //
-        const trades: Dict[] = this.safeList (message, 'fills', []);
+        const trades: Dict[] = Array.isArray (message?.['fills']) ? message['fills'] : [];
         let stored = this.myTrades;
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
@@ -1652,7 +1652,7 @@ export default class krakenfutures extends krakenfuturesRest {
         const timestamp = this.safeInteger (trade, 'time');
         const marketId = this.safeString (trade, 'instrument');
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const isBuy = this.safeBool (trade, 'buy', false);
+        const isBuy = trade?.['buy'] === true;
         const feeCurrencyId = this.safeString (trade, 'fee_currency');
         const side = isBuy ? 'buy' : 'sell';
         return this.safeTrade ({

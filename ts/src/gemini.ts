@@ -737,7 +737,7 @@ export default class gemini extends Exchange {
                 marketIds.push (allMarketIds[i]);
             }
         }
-        if (this.safeBool (options, 'fetchDetailsForAllSymbols', false)) {
+        if (options?.['fetchDetailsForAllSymbols'] === true) {
             const promises: List = [];
             for (let i = 0; i < marketIds.length; i++) {
                 const marketId = this.safeString (marketIds, i, '');
@@ -1513,10 +1513,10 @@ export default class gemini extends Exchange {
         const remaining = this.safeString (order, 'remaining_amount');
         const filled = this.safeString (order, 'executed_amount');
         let status = 'closed';
-        if (this.safeBool (order, 'is_live', false)) {
+        if (order?.['is_live'] === true) {
             status = 'open';
         }
-        if (this.safeBool (order, 'is_cancelled', false)) {
+        if (order?.['is_cancelled'] === true) {
             status = 'canceled';
         }
         const price = this.safeString (order, 'price');
@@ -1534,7 +1534,7 @@ export default class gemini extends Exchange {
         const id = this.safeString (order, 'order_id');
         const side = this.safeStringLower (order, 'side');
         const clientOrderId = this.safeString (order, 'client_order_id');
-        const optionsArray = this.safeList (order, 'options', []);
+        const optionsArray = Array.isArray (order?.['options']) ? order['options'] : [];
         const option = this.safeString (optionsArray, 0);
         let timeInForce = 'GTC';
         let postOnly = false;
@@ -1728,7 +1728,7 @@ export default class gemini extends Exchange {
                     request['options'] = [ 'maker-or-cancel' ];
                 }
             }
-            const postOnly = this.safeBool (params, 'postOnly', false);
+            const postOnly = params?.['postOnly'] === true;
             if (postOnly) {
                 request['options'] = [ 'maker-or-cancel' ];
             }

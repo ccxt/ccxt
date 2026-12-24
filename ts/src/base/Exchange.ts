@@ -2294,7 +2294,7 @@ export class BaseExchange {
     }
 
     lighterSignCreateGroupedOrders (signer: unknown, request: Dict): List {
-        const orders: Dict[] = this.safeList (request, 'orders', []);
+        const orders: Dict[] = Array.isArray (request?.['orders']) ? request['orders'] : [];
         const ordersArr: Dict[] = [];
         for (let i = 0; i < orders.length; i++) {
             const order: Dict = orders[i];
@@ -3919,7 +3919,7 @@ export class BaseExchange {
             this.setSandboxMode (true);
         }
         // compatibility for sandbox/testnet options in userConfig
-        if (this.safeBool (userConfig, 'sandbox', false) || this.safeBool (userConfig, 'testnet', false)) {
+        if (userConfig?.['sandbox'] === true || userConfig?.['testnet'] === true) {
             this.setSandboxMode (true);
         }
     }
@@ -4407,7 +4407,7 @@ export class BaseExchange {
                 'isolated': undefined,
             };
         }
-        if (this.safeBool (result, 'spot', false)) {
+        if (result?.['spot'] === true) {
             // The merged structure already contains these keys, so check their types directly.
             if (typeof result['contract'] !== 'boolean') {
                 result['contract'] = false;
@@ -4452,9 +4452,9 @@ export class BaseExchange {
                 'precision': this.precision,
                 'limits': this.limits,
             }, this.fees['trading'], valueDefined);
-            if (this.safeBool (market, 'linear', false)) {
+            if (market?.['linear'] === true) {
                 market['subType'] = 'linear';
-            } else if (this.safeBool (market, 'inverse', false)) {
+            } else if (market?.['inverse'] === true) {
                 market['subType'] = 'inverse';
             } else {
                 market['subType'] = undefined;
@@ -4567,7 +4567,7 @@ export class BaseExchange {
         this.codes = sourceExchange.codes;
         // check marketHelperProps
         const sourceOptions: Dict = sourceExchange.options;
-        const sourceExchangeHelpers = this.safeList (sourceOptions, 'marketHelperProps', []);
+        const sourceExchangeHelpers = Array.isArray (sourceOptions?.['marketHelperProps']) ? sourceOptions['marketHelperProps'] : [];
         for (let i = 0; i < sourceExchangeHelpers.length; i++) {
             const helper: string = this.safeString (sourceExchangeHelpers, i, '');
             if (sourceOptions[helper] !== undefined) {
@@ -4659,7 +4659,7 @@ export class BaseExchange {
         const tradeFeeCopies: List = [];
         let trades: Dict[] = [];
         if (parseFilled || parseCost || shouldParseFees) {
-            trades = this.safeList (orderDict, 'trades', []);
+            trades = Array.isArray (orderDict?.['trades']) ? orderDict['trades'] : [];
             // Skip trade parsing for orders with no fills.
             const rawTradesLength = trades.length;
             if (rawTradesLength > 0) {
@@ -4715,7 +4715,7 @@ export class BaseExchange {
                         }
                     }
                     if (shouldParseFees) {
-                        const tradeFees = this.safeList (trade, 'fees');
+                        const tradeFees = Array.isArray (trade?.['fees']) ? trade['fees'] : undefined;
                         if (tradeFees !== undefined) {
                             for (let j = 0; j < tradeFees.length; j++) {
                                 const tradeFee = tradeFees[j];
@@ -4782,7 +4782,7 @@ export class BaseExchange {
         const calculateAverage = (average === undefined) && (filled !== undefined) && (cost !== undefined) && Precise.stringGt (filled, '0');
         const calculateCost = parseCost && (filled !== undefined) && ((average !== undefined) || (price !== undefined) || calculateAverage);
         if (calculateAverage || calculateCost) {
-            const inverse = this.safeBool (market, 'inverse', false);
+            const inverse = market?.['inverse'] === true;
             const contractSize = this.numberToString (this.safeValue (market, 'contractSize', 1));
             const filledTimesContractSize = Precise.stringMul (filled, contractSize);
             if (calculateAverage) {
@@ -4810,7 +4810,7 @@ export class BaseExchange {
             if ('rate' in tradeFee) {
                 tradeFee['rate'] = this.safeNumber (tradeFee, 'rate');
             }
-            const entryFees = this.safeList (entry, 'fees');
+            const entryFees = Array.isArray (entry?.['fees']) ? entry['fees'] : undefined;
             const numericEntryFees: Dict[] = [];
             if (entryFees !== undefined) {
                 for (let j = 0; j < entryFees.length; j++) {
@@ -4949,7 +4949,7 @@ export class BaseExchange {
             key = 'base';
         }
         // for derivatives, the fee is in 'settle' currency
-        if (!this.safeBool (market, 'spot', false)) {
+        if (market?.['spot'] !== true) {
             key = 'settle';
         }
         // even if `takerOrMaker` argument was set to 'maker', for 'market' orders we should forcefully override it to 'taker'
@@ -5010,7 +5010,7 @@ export class BaseExchange {
             if (contractSize === undefined) {
                 cost = Precise.stringMul (price, amount);
             } else {
-                const inverse = this.safeBool (market, 'inverse', false);
+                const inverse = market?.['inverse'] === true;
                 const multiplyPrice = (inverse) ? Precise.stringDiv ('1', price) : price;
                 cost = Precise.stringMul (Precise.stringMul (multiplyPrice, contractSize), amount);
             }
@@ -5458,10 +5458,10 @@ export class BaseExchange {
 
     async fetchWebEndpoint (method: string, endpointMethod: string, returnAsJson: boolean, startRegex: Str = undefined, endRegex: Str = undefined) {
         const options = this.safeDict (this.options, method, {});
-        const muteOnFailure = this.safeBool (options, 'webApiMuteFailure', true);
+        const muteOnFailure = options?.['webApiMuteFailure'] !== false;
         try {
             // if it was not explicitly disabled, then don't fetch
-            if (!this.safeBool (options, 'webApiEnable', true)) {
+            if (options?.['webApiEnable'] === false) {
                 return undefined;
             }
             const maxRetries = this.safeInteger (options, 'webApiRetries', 10);
@@ -5939,7 +5939,7 @@ export class BaseExchange {
             contractSize = this.safeNumber (market, 'contractSize');
             position['contractSize'] = contractSize;
         }
-        const isInverse = (market !== undefined) && this.safeBool (market, 'inverse', false);
+        const isInverse = (market !== undefined) && market?.['inverse'] === true;
         const side = this.safeString (position, 'side');
         const marginMode = this.safeString (position, 'marginMode');
         let unrealizedPnlString = this.safeString (position, 'unrealizedPnl');
@@ -6695,7 +6695,7 @@ export class BaseExchange {
         const tradesLength = trades.length;
         const oldest = Math.min (tradesLength, limit);
         const options = this.safeDict (this.options, 'buildOHLCVC', {});
-        const skipZeroPrices = this.safeBool (options, 'skipZeroPrices', true);
+        const skipZeroPrices = options?.['skipZeroPrices'] !== false;
         for (let i = 0; i < oldest; i++) {
             const trade = this.safeDict (trades, i, {});
             const ts = this.safeInteger (trade, 'timestamp');
@@ -8154,7 +8154,7 @@ export class BaseExchange {
         const ioc = timeInForce === 'IOC';
         const fok = timeInForce === 'FOK';
         const po = timeInForce === 'PO';
-        const postOnly = this.safeBool (params, 'postOnly', false) || po || exchangeSpecificPostOnlyOption;
+        const postOnly = params?.['postOnly'] === true || po || exchangeSpecificPostOnlyOption;
         if (postOnly) {
             if (ioc || fok) {
                 throw new InvalidOrder (this.id + ' postOnly orders cannot have timeInForce equal to ' + timeInForce);
@@ -9409,10 +9409,10 @@ export class BaseExchange {
 
     cleanCache (subscription: Dict | undefined): void {
         const topic = this.safeString (subscription, 'topic');
-        const symbols = this.safeList (subscription, 'symbols', []);
+        const symbols = Array.isArray (subscription?.['symbols']) ? subscription['symbols'] : [];
         const symbolsLength = symbols.length;
         if (topic === 'ohlcv') {
-            const symbolsAndTimeframes: string[][] = this.safeList (subscription, 'symbolsAndTimeframes', []);
+            const symbolsAndTimeframes: string[][] = Array.isArray (subscription?.['symbolsAndTimeframes']) ? subscription['symbolsAndTimeframes'] : [];
             for (let i = 0; i < symbolsAndTimeframes.length; i++) {
                 const symbolAndTimeFrame = symbolsAndTimeframes[i];
                 const symbol = this.safeString (symbolAndTimeFrame, 0);

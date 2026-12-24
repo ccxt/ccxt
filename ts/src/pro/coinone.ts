@@ -123,8 +123,8 @@ export default class coinone extends coinoneRest {
         }
         const orderbook = this.orderbooks[symbol];
         orderbook.reset ({ 'symbol': symbol, 'timestamp': timestamp });
-        const asks = this.safeList (data, 'asks', []);
-        const bids = this.safeList (data, 'bids', []);
+        const asks = Array.isArray (data?.['asks']) ? data['asks'] : [];
+        const bids = Array.isArray (data?.['bids']) ? data['bids'] : [];
         this.handleDeltas (orderbook['asks'], asks);
         this.handleDeltas (orderbook['bids'], bids);
         const messageHash = 'orderbook:' + symbol;

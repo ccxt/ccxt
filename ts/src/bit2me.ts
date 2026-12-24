@@ -556,7 +556,7 @@ export default class bit2me extends Exchange {
             const asset = this.safeDict (assets, id, {});
             const assetSettings = this.safeDict (settingsById, id, {});
             // an operation that is not listed for an asset is not available for it
-            const actions = this.safeList (assetSettings, 'actions', []);
+            const actions = Array.isArray (assetSettings?.['actions']) ? assetSettings['actions'] : [];
             const currency = this.parseCurrency (this.extend (asset, { 'actions': actions }));
             const code = this.safeString (currency, 'code');
             if (code !== undefined) {
@@ -570,10 +570,10 @@ export default class bit2me extends Exchange {
         const id = this.safeString (rawCurrency, 'symbol');
         const code = this.safeCurrencyCode (id);
         const assetType = this.safeString (rawCurrency, 'assetType');
-        const enabled = this.safeBool (rawCurrency, 'enabled', false);
+        const enabled = rawCurrency?.['enabled'] === true;
         const removedAt = this.safeString (rawCurrency, 'removedAt');
         const active = enabled && (removedAt === undefined);
-        const actions = this.safeList (rawCurrency, 'actions', []);
+        const actions = Array.isArray (rawCurrency?.['actions']) ? rawCurrency['actions'] : [];
         const deposit = this.inArray ('deposit', actions);
         const withdraw = this.inArray ('withdrawal', actions);
         // the exponent is only published for a handful of assets, fall back to the usual decimals
@@ -1628,7 +1628,7 @@ export default class bit2me extends Exchange {
         //         "total": 12
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (data, market, since, limit);
     }
 

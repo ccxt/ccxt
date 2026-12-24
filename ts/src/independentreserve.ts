@@ -737,7 +737,7 @@ export default class independentreserve extends Exchange {
         request['pageIndex'] = 1;
         request['pageSize'] = limitResolved;
         const response = await this.privatePostGetOpenOrders (this.extend (request, params));
-        const data: Dict[] = this.safeList (response, 'Data', []);
+        const data: Dict[] = Array.isArray (response?.['Data']) ? response['Data'] : [];
         return this.parseOrders (data, market, since, limitResolved);
     }
 
@@ -766,7 +766,7 @@ export default class independentreserve extends Exchange {
         request['pageIndex'] = 1;
         request['pageSize'] = limitResolved;
         const response = await this.privatePostGetClosedOrders (this.extend (request, params));
-        const data: Dict[] = this.safeList (response, 'Data', []);
+        const data: Dict[] = Array.isArray (response?.['Data']) ? response['Data'] : [];
         return this.parseOrders (data, market, since, limitResolved);
     }
 
@@ -795,7 +795,7 @@ export default class independentreserve extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        const data: Dict[] = this.safeList (response, 'Data', []);
+        const data: Dict[] = Array.isArray (response?.['Data']) ? response['Data'] : [];
         return this.parseTrades (data, market, since, limitResolved);
     }
 
@@ -861,7 +861,7 @@ export default class independentreserve extends Exchange {
             'numberOfRecentTradesToRetrieve': 50, // max = 50
         };
         const response = await this.publicGetGetRecentTrades (this.extend (request, params));
-        const trades: Dict[] = this.safeList (response, 'Trades', []);
+        const trades: Dict[] = Array.isArray (response?.['Trades']) ? response['Trades'] : [];
         return this.parseTrades (trades, market, since, limit);
     }
 

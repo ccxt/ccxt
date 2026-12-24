@@ -161,7 +161,7 @@ export default class blofin extends blofinRest {
         //
         const arg = this.safeDict (message, 'arg');
         const channelName = this.safeString (arg, 'channel');
-        const data: NullableList = this.safeList (message, 'data');
+        const data: NullableList = Array.isArray (message?.['data']) ? message['data'] : undefined;
         if (data === undefined) {
             return;
         }
@@ -260,8 +260,8 @@ export default class blofin extends blofinRest {
             orderBookSnapshot['nonce'] = this.safeInteger (data, 'seqId');
             orderbook.reset (orderBookSnapshot);
         } else {
-            const asks = this.safeList (data, 'asks', []);
-            const bids = this.safeList (data, 'bids', []);
+            const asks = Array.isArray (data?.['asks']) ? data['asks'] : [];
+            const bids = Array.isArray (data?.['bids']) ? data['bids'] : [];
             this.handleDeltasWithKeys (orderbook['asks'], asks);
             this.handleDeltasWithKeys (orderbook['bids'], bids);
             orderbook['timestamp'] = timestamp;
@@ -814,7 +814,7 @@ export default class blofin extends blofinRest {
         //         ]
         //     }
         //
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const first = this.safeDict (data, 0, {});
         const fundingRate = this.parseFundingRate (first);
         const symbol = this.safeString (fundingRate, 'symbol', '');

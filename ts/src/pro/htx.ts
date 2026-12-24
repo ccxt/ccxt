@@ -326,7 +326,7 @@ export default class htx extends htxRest {
         //     }
         //
         const tick = this.safeDict (message, 'tick', {});
-        const data: Dict[] = this.safeList (tick, 'data', []);
+        const data: Dict[] = Array.isArray (tick?.['data']) ? tick['data'] : [];
         const ch = this.safeString (message, 'ch');
         if (ch === undefined) {
             return message;
@@ -778,8 +778,8 @@ export default class htx extends htxRest {
         const spotConditon = (market['spot'] === true) && (prevSeqNum === currentNonce);
         const nonSpotCondition = (market['contract'] === true) && (version !== undefined) && (version - 1 === currentNonce);
         if ((spotConditon) || (nonSpotCondition)) {
-            const asks = this.safeList (tick, 'asks', []);
-            const bids = this.safeList (tick, 'bids', []);
+            const asks = Array.isArray (tick?.['asks']) ? tick['asks'] : [];
+            const bids = Array.isArray (tick?.['bids']) ? tick['bids'] : [];
             const sides: Dict = orderbook;
             this.handleDeltas (sides['asks'], asks);
             this.handleDeltas (sides['bids'], bids);
@@ -1298,7 +1298,7 @@ export default class htx extends htxRest {
         } else {
             // contract branch
             parsedOrder = this.parseWsOrder (message, market);
-            const rawTrades = this.safeList (message, 'trade', []);
+            const rawTrades = Array.isArray (message?.['trade']) ? message['trade'] : [];
             const tradesLength = rawTrades.length;
             if (tradesLength > 0) {
                 const tradesObject: Dict = {
@@ -1521,7 +1521,7 @@ export default class htx extends htxRest {
             };
         }
         const avgPrice = this.safeString (order, 'trade_avg_price');
-        const rawTrades = this.safeList (order, 'trade');
+        const rawTrades = Array.isArray (order?.['trade']) ? order['trade'] : undefined;
         let typeSideParts: string[] = [];
         let type: Str = undefined;
         if (typeSide !== undefined) {
@@ -1657,7 +1657,7 @@ export default class htx extends htxRest {
         let subType: Str = subTypeOption;
         if (hasMarket) {
             type = this.safeString (market, 'type');
-            if (this.safeBool (market, 'linear', false)) {
+            if (market?.['linear'] === true) {
                 subType = 'linear';
             } else {
                 subType = 'inverse';
@@ -1795,7 +1795,7 @@ export default class htx extends htxRest {
         if (topic === 'positions_cross') {
             defaultMarginMode = 'cross';
         }
-        const rawPositions: Dict[] = this.safeList (message, 'data', []);
+        const rawPositions: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         if (this.isEmpty (rawPositions)) {
             const prefixes = [ 'cross:positions', 'isolated:positions' ];
             for (let i = 0; i < prefixes.length; i++) {
@@ -2086,7 +2086,7 @@ export default class htx extends htxRest {
         const topic = this.safeString (message, 'topic');
         // "data" is an object on the spot channel and on the "account" topic, and a list on the other contract topics
         const objectData = this.safeDict (message, 'data', {});
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const isObjectData = (channel !== undefined) || (topic === 'account');
         const timestamp = this.safeInteger (objectData, 'changeTime', this.safeInteger (message, 'ts'));
         this.balance['timestamp'] = timestamp;
@@ -2110,7 +2110,7 @@ export default class htx extends htxRest {
                 return;
             }
             if (topic === 'account') {
-                const details: Dict[] = this.safeList (objectData, 'details', []);
+                const details: Dict[] = Array.isArray (objectData?.['details']) ? objectData['details'] : [];
                 const detailsLength = details.length;
                 for (let i = 0; i < detailsLength; i++) {
                     const detail = this.safeDict (details, i);
@@ -2264,7 +2264,7 @@ export default class htx extends htxRest {
 
     handleUnSubscription (client: Client, subscription: Dict | undefined): void {
         const messageHashes: Strings = this.safeStringList (subscription, [ 'messageHashes' ]);
-        const subMessageHashes: string[] = this.safeList (subscription, 'subMessageHashes', []);
+        const subMessageHashes: string[] = Array.isArray (subscription?.['subMessageHashes']) ? subscription['subMessageHashes'] : [];
         if (messageHashes !== undefined) {
             for (let i = 0; i < messageHashes.length; i++) {
                 const unsubHash = messageHashes[i];
@@ -2750,7 +2750,7 @@ export default class htx extends htxRest {
         const cachedTrades = this.myTrades;
         const messageHash = this.safeString2 (message, 'ch', 'topic');
         if (messageHash !== undefined) {
-            const dataList: Dict[] | undefined = this.safeList (message, 'data');
+            const dataList: Dict[] | undefined = Array.isArray (message?.['data']) ? message['data'] : undefined;
             const dataDict = this.safeDict (message, 'data');
             if ((dataList !== undefined) || (dataDict !== undefined)) {
                 const contractCode = this.safeString (message, 'contract_code');
@@ -2778,7 +2778,7 @@ export default class htx extends htxRest {
             } else {
                 // this trades object is artificially created
                 // in handleOrder
-                const rawTrades: Dict[] = this.safeList (message, 'trades', []);
+                const rawTrades: Dict[] = Array.isArray (message?.['trades']) ? message['trades'] : [];
                 const marketId = this.safeString (message, 'symbol');
                 const market = this.market (marketId);
                 for (let i = 0; i < rawTrades.length; i++) {
@@ -2975,7 +2975,7 @@ export default class htx extends htxRest {
             'symbols': [ market['symbol'] ],
             'topic': topic,
         };
-        const symbolsAndTimeframes = this.safeList (params, 'symbolsAndTimeframes');
+        const symbolsAndTimeframes = Array.isArray (params?.['symbolsAndTimeframes']) ? params['symbolsAndTimeframes'] : undefined;
         const paramsOmitted: Dict = (symbolsAndTimeframes !== undefined) ? this.omit (params, 'symbolsAndTimeframes') : params;
         if (symbolsAndTimeframes !== undefined) {
             subscription['symbolsAndTimeframes'] = symbolsAndTimeframes;
@@ -3005,7 +3005,7 @@ export default class htx extends htxRest {
             };
         }
         const isLinear = subtype === 'linear';
-        const isV5 = this.safeBool (subscriptionParams, 'isV5', false);
+        const isV5 = subscriptionParams?.['isV5'] === true;
         const url = this.getUrlByMarketType (type, isLinear, true, false, isV5);
         const hostnames: Dict = this.urls['hostnames'];
         let hostname: Str = undefined;

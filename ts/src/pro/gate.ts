@@ -595,7 +595,7 @@ export default class gate extends gateRest {
         //      "event":"update"
         //   }
         const result = this.safeDict (message, 'result', {});
-        const full = this.safeBool (result, 'full', false);
+        const full = result?.['full'] === true;
         const marketIdWithPrefix = this.safeString (result, 's');
         if (marketIdWithPrefix === undefined) {
             return;
@@ -1009,7 +1009,7 @@ export default class gate extends gateRest {
         if (rawMarketType === 'futures') {
             marketType = 'contract';
         }
-        const resultList = this.safeList (message, 'result');
+        const resultList = Array.isArray (message?.['result']) ? message['result'] : undefined;
         let results: Dict[] = [];
         if (resultList !== undefined) {
             results = resultList;
@@ -1149,7 +1149,7 @@ export default class gate extends gateRest {
         //     }]
         // }
         //
-        const rows = this.safeList (message, 'result');
+        const rows = Array.isArray (message?.['result']) ? message['result'] : undefined;
         let result: Dict[] = [];
         if (rows !== undefined) {
             result = rows;
@@ -1308,7 +1308,7 @@ export default class gate extends gateRest {
         if (rawMarketType === 'spot') {
             marketType = 'spot';
         }
-        const rows = this.safeList (message, 'result');
+        const rows = Array.isArray (message?.['result']) ? message['result'] : undefined;
         let result: Dict[] = [];
         if (rows !== undefined) {
             result = rows;
@@ -1399,7 +1399,7 @@ export default class gate extends gateRest {
             market = this.market (symbol);
             marketId = this.safeString (market, 'id', '');
         }
-        if (this.isGateStock (market) || this.safeBool (params, 'stock', false)) {
+        if (this.isGateStock (market) || params?.['stock'] === true) {
             throw new NotSupported (this.id + ' watchMyTrades does not support native stocks');
         }
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('watchMyTrades', market, params);
@@ -1450,7 +1450,7 @@ export default class gate extends gateRest {
         //     ]
         // }
         //
-        const result = this.safeList (message, 'result', []);
+        const result = Array.isArray (message?.['result']) ? message['result'] : [];
         const tradesLength = result.length;
         if (tradesLength === 0) {
             return;
@@ -1495,7 +1495,7 @@ export default class gate extends gateRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        if (this.safeBool (params, 'stock', false)) {
+        if (params?.['stock'] === true) {
             throw new NotSupported (this.id + ' watchBalance does not support native stocks');
         }
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('watchBalance', undefined, params);
@@ -1581,9 +1581,9 @@ export default class gate extends gateRest {
         //       ]
         //   }
         //
-        const result: Dict[] = this.safeList (message, 'result', []);
+        const result: Dict[] = Array.isArray (message?.['result']) ? message['result'] : [];
         this.balance['info'] = result;
-        const rows = this.safeList (message, 'result', []);
+        const rows = Array.isArray (message?.['result']) ? message['result'] : [];
         const rowsLength = rows.length;
         for (let i = 0; i < rowsLength; i++) {
             const rawBalance = this.safeDict (rows, i);
@@ -1636,7 +1636,7 @@ export default class gate extends gateRest {
         if (!this.isEmpty (symbolsNormalized)) {
             market = this.getMarketFromSymbols (symbolsNormalized);
         }
-        if (this.isGateStock (market) || this.safeBool (params, 'stock', false)) {
+        if (this.isGateStock (market) || params?.['stock'] === true) {
             throw new NotSupported (this.id + ' watchPositions does not support native stocks');
         }
         const [ marketType, marketQuery ] = this.handleMarketTypeAndParams ('watchPositions', market, params);
@@ -1747,7 +1747,7 @@ export default class gate extends gateRest {
         //    }
         //
         const type = this.getMarketTypeByUrl (client.url);
-        const data: Dict[] = this.safeList (message, 'result', []);
+        const data: Dict[] = Array.isArray (message?.['result']) ? message['result'] : [];
         const cache = this.positionsByType[type];
         const newPositions: Position[] = [];
         for (let i = 0; i < data.length; i++) {
@@ -1828,7 +1828,7 @@ export default class gate extends gateRest {
         }
         let type: Str = undefined;
         let query: NullableDict = undefined;
-        if (this.isGateStock (market) || this.safeBool (params, 'stock', false)) {
+        if (this.isGateStock (market) || params?.['stock'] === true) {
             throw new NotSupported (this.id + ' watchOrders does not support native stocks');
         }
         [ type, query ] = this.handleMarketTypeAndParams ('watchOrders', market, params);
@@ -1920,7 +1920,7 @@ export default class gate extends gateRest {
         //         ]
         //     }
         //
-        const orders = this.safeList (message, 'result', []);
+        const orders = Array.isArray (message?.['result']) ? message['result'] : [];
         const channel = this.safeString (message, 'channel', '');
         const isTrigger = (channel.indexOf ('autoorders') >= 0) || (channel.indexOf ('priceorders') >= 0);
         let hashPrefix: Str = 'orders';
@@ -2004,7 +2004,7 @@ export default class gate extends gateRest {
         const market = this.getMarketFromSymbols (symbolsNormalized);
         let type: Str = undefined;
         let query: NullableDict = undefined;
-        if (this.isGateStock (market) || this.safeBool (params, 'stock', false)) {
+        if (this.isGateStock (market) || params?.['stock'] === true) {
             throw new NotSupported (this.id + ' watchMyLiquidationsForSymbols does not support native stocks');
         }
         [ type, query ] = this.handleMarketTypeAndParams ('watchMyLiquidationsForSymbols', market, params);
@@ -2085,7 +2085,7 @@ export default class gate extends gateRest {
         //        ]
         //    }
         //
-        const rawLiquidations: Dict[] = this.safeList (message, 'result', []);
+        const rawLiquidations: Dict[] = Array.isArray (message?.['result']) ? message['result'] : [];
         const newLiquidations: Liquidation[] = [];
         if (this.liquidations === undefined) {
             const limit = this.safeInteger (this.options, 'liquidationsLimit', 1000);
@@ -2239,7 +2239,7 @@ export default class gate extends gateRest {
                 const channel = this.safeString (message, 'channel') as string;
                 if ((channel !== undefined) && (channel.indexOf ('.') > 0)) {
                     const parsedChannel = channel.split ('.');
-                    const payload = this.safeList (message, 'payload', []);
+                    const payload = Array.isArray (message?.['payload']) ? message['payload'] : [];
                     for (let i = 0; i < payload.length; i++) {
                         let marketType: Str = undefined;
                         if (parsedChannel[0] === 'futures') {
@@ -2326,7 +2326,7 @@ export default class gate extends gateRest {
                     continue;
                 }
                 const messageHashes: Strings = this.safeStringList (subscription, [ 'messageHashes' ]);
-                const subMessageHashes: string[] = this.safeList (subscription, 'subMessageHashes', []);
+                const subMessageHashes: string[] = Array.isArray (subscription?.['subMessageHashes']) ? subscription['subMessageHashes'] : [];
                 if (messageHashes !== undefined) {
                     for (let j = 0; j < messageHashes.length; j++) {
                         const unsubHash = messageHashes[j];
@@ -2405,8 +2405,8 @@ export default class gate extends gateRest {
                     client.resolve (cache, hash);
                 } else {
                     const timestamp = this.safeInteger (result, 'ts');
-                    const bids = this.safeList (result, 'b', []);
-                    const asks = this.safeList (result, 'a', []);
+                    const bids = Array.isArray (result?.['b']) ? result['b'] : [];
+                    const asks = Array.isArray (result?.['a']) ? result['a'] : [];
                     const bid = this.safeList (bids, 0, []);
                     const ask = this.safeList (asks, 0, []);
                     const parsed = this.safeTicker ({
@@ -2570,10 +2570,10 @@ export default class gate extends gateRest {
             return;
         }
         if (requestId !== undefined) {
-            const ack = this.safeBool (message, 'ack', false);
+            const ack = message?.['ack'] === true;
             if (!ack) {
                 const data = this.safeDict (message, 'data');
-                const rows = this.safeList (data, 'result');
+                const rows = Array.isArray (data?.['result']) ? data['result'] : undefined;
                 if (rows !== undefined) {
                     client.resolve (rows, requestId);
                 } else {
@@ -2624,8 +2624,8 @@ export default class gate extends gateRest {
             return url;
         }
         const marketType = this.safeString (market, 'type');
-        if (this.safeBool (market, 'contract', false)) {
-            const settleKey = (this.safeBool (market, 'linear', false)) ? 'usdt' : 'btc';
+        if (market?.['contract'] === true) {
+            const settleKey = (market?.['linear'] === true) ? 'usdt' : 'btc';
             const contractUrl: string = this.safeString (this.safeDict (this.urls['api'], marketType), settleKey, '');
             return contractUrl;
         }
@@ -2637,9 +2637,9 @@ export default class gate extends gateRest {
         if (this.isGateStock (market)) {
             throw new NotSupported (this.id + ' only ticker, bid/ask and OHLCV streams support native stocks');
         }
-        if (this.safeBool (market, 'spot', false)) {
+        if (market?.['spot'] === true) {
             return 'spot';
-        } else if (this.safeBool (market, 'option', false)) {
+        } else if (market?.['option'] === true) {
             return 'options';
         } else {
             return 'futures';

@@ -1294,7 +1294,7 @@ export default class binance extends binanceRest {
             const method = (subscription['method']);
             method.call (this, client, message, subscription);
         }
-        const isUnSubMessage = this.safeBool (subscription, 'unsubscribe', false);
+        const isUnSubMessage = subscription?.['unsubscribe'] === true;
         if (isUnSubMessage) {
             this.handleUnSubscription (client, subscription);
         }
@@ -1303,7 +1303,7 @@ export default class binance extends binanceRest {
 
     handleUnSubscription (client: Client, subscription: Dict): void {
         const messageHashes: Strings = this.safeStringList (subscription, [ 'messageHashes' ]);
-        const subMessageHashes: string[] = this.safeList (subscription, 'subMessageHashes', []);
+        const subMessageHashes: string[] = Array.isArray (subscription?.['subMessageHashes']) ? subscription['subMessageHashes'] : [];
         if (messageHashes !== undefined) {
             for (let j = 0; j < messageHashes.length; j++) {
                 const unsubHash = messageHashes[j];
@@ -2199,7 +2199,7 @@ export default class binance extends binanceRest {
         //        ]
         //    }
         //
-        const result = this.safeList (message, 'result');
+        const result = Array.isArray (message?.['result']) ? message['result'] : undefined;
         const parsed = this.parseOHLCVs (result);
         // use a reverse lookup in a static map instead
         const messageHash = this.safeString (message, 'id');
@@ -2511,7 +2511,7 @@ export default class binance extends binanceRest {
         const unsubscribeMessageHashes: string[] = [];
         let suffix = '';
         if (isMarkPrice && !isOptionMarkPrice) {
-            suffix = (this.safeBool (params, 'use1sFreq', true)) ? '@1s' : '';
+            suffix = (params?.['use1sFreq'] !== false) ? '@1s' : '';
         }
         let unifiedPrefix = 'ticker';
         if (isBidAsk) {
@@ -3086,7 +3086,7 @@ export default class binance extends binanceRest {
             try {
                 // Step 1: Create listenToken via REST API
                 const symbol = this.safeString (params, 'symbol');
-                const isIsolated = this.safeBool (params, 'isIsolated', false);
+                const isIsolated = params?.['isIsolated'] === true;
                 const validity = this.safeInteger (params, 'validity');
                 const request: Dict = {};
                 if (isIsolated) {
@@ -3153,7 +3153,7 @@ export default class binance extends binanceRest {
         const type = this.safeString (params, 'type', 'margin');
         const options = this.safeDict (this.options, type, {});
         const symbol = this.safeString (options, 'symbol');
-        const isIsolated = this.safeBool (options, 'isIsolated', false);
+        const isIsolated = options?.['isIsolated'] === true;
         const validity = this.safeInteger (options, 'validity');
         const renewParams: Dict = {};
         if (symbol !== undefined) {
@@ -3413,7 +3413,7 @@ export default class binance extends binanceRest {
             return;
         }
         const options: Dict = this.options['watchBalance'];
-        const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
+        const fetchBalanceSnapshot = options?.['fetchBalanceSnapshot'] === true;
         if (fetchBalanceSnapshot) {
             const messageHash = type + ':fetchBalanceSnapshot';
             if (!(messageHash in client.futures)) {
@@ -3496,12 +3496,12 @@ export default class binance extends binanceRest {
         const result = this.safeDict (message, 'result');
         if (result === undefined) {
             // account.balance
-            const rawBalance = this.safeList (message, 'result', []);
+            const rawBalance = Array.isArray (message?.['result']) ? message['result'] : [];
             client.resolve (this.parseBalanceList (rawBalance), messageHash);
             return;
         }
         // account.status
-        const assets = this.safeList (result, 'assets', []);
+        const assets = Array.isArray (result?.['assets']) ? result['assets'] : [];
         client.resolve (this.parseBalanceList (assets), messageHash);
     }
 
@@ -3659,7 +3659,7 @@ export default class binance extends binanceRest {
         //
         //
         const messageHash = this.safeString (message, 'id');
-        const result: Dict[] = this.safeList (message, 'result', []);
+        const result: Dict[] = Array.isArray (message?.['result']) ? message['result'] : [];
         const positions: Position[] = [];
         for (let i = 0; i < result.length; i++) {
             const parsed = this.parsePositionRisk (result[i]);
@@ -3712,8 +3712,8 @@ export default class binance extends binanceRest {
         this.setBalanceCache (client, type, isPortfolioMargin);
         this.setPositionsCache (client, type, undefined, isPortfolioMargin);
         const options: Dict = this.options['watchBalance'];
-        const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
-        const awaitBalanceSnapshot = this.safeBool (options, 'awaitBalanceSnapshot', true);
+        const fetchBalanceSnapshot = options?.['fetchBalanceSnapshot'] === true;
+        const awaitBalanceSnapshot = options?.['awaitBalanceSnapshot'] !== false;
         if ((fetchBalanceSnapshot) && (awaitBalanceSnapshot)) {
             await client.future (type + ':fetchBalanceSnapshot');
         }
@@ -3815,7 +3815,7 @@ export default class binance extends binanceRest {
                 balance[code] = account;
             }
         } else {
-            const B: Dict[] | undefined = this.safeList (balanceMessage, 'B');
+            const B: Dict[] | undefined = Array.isArray (balanceMessage?.['B']) ? balanceMessage['B'] : undefined;
             if (B === undefined) {
                 return;
             }
@@ -3946,7 +3946,7 @@ export default class binance extends binanceRest {
         const payload: Dict = this.createOrderRequest (symbol, type, side, amount, price, this.extend (paramsOmitted, { 'isAlgoOrder': isAlgoOrder }));
         const [ returnRateLimits, paramsReturnRateLimits ] = this.handleOptionBoolAndParams (paramsOmitted, 'createOrderWs', 'returnRateLimits', false);
         payload['returnRateLimits'] = returnRateLimits;
-        const test = this.safeBool (paramsReturnRateLimits, 'test', false);
+        const test = paramsReturnRateLimits?.['test'] === true;
         const paramsOmitted2: Dict = this.omit (paramsReturnRateLimits, 'test');
         if (isAlgoOrder) {
             payload['algoType'] = 'CONDITIONAL';
@@ -4065,7 +4065,7 @@ export default class binance extends binanceRest {
         //    }
         //
         const messageHash = this.safeString (message, 'id');
-        const result = this.safeList (message, 'result', []);
+        const result = Array.isArray (message?.['result']) ? message['result'] : [];
         const orders = this.parseOrders (result);
         client.resolve (orders, messageHash);
     }
@@ -5014,7 +5014,7 @@ export default class binance extends binanceRest {
         }
         const isOrderEvent = (e === 'ORDER_TRADE_UPDATE') || (e === 'ALGO_UPDATE');
         if (isOrderEvent) {
-            const oField = this.safeList (message, 'o');
+            const oField = Array.isArray (message?.['o']) ? message['o'] : undefined;
             if (oField !== undefined) {
                 // eOptions format: o is an array of orders with nested fi fills
                 this.handleOptionsOrderUpdate (client, message);
@@ -5057,7 +5057,7 @@ export default class binance extends binanceRest {
         //         "e": "price"
         //     }
         //
-        const rates = this.safeList (message, 'rates', []);
+        const rates = Array.isArray (message?.['rates']) ? message['rates'] : [];
         const tickers: Dict = {};
         for (let i = 0; i < rates.length; i++) {
             const rate = this.safeDict (rates, i, {});
@@ -5142,10 +5142,10 @@ export default class binance extends binanceRest {
         //         ]
         //     }
         //
-        const orders: Dict[] = this.safeList (message, 'o', []);
+        const orders: Dict[] = Array.isArray (message?.['o']) ? message['o'] : [];
         for (let i = 0; i < orders.length; i++) {
             const order = this.safeDict (orders, i);
-            const fills: Dict[] = this.safeList (order, 'fi', []);
+            const fills: Dict[] = Array.isArray (order?.['fi']) ? order['fi'] : [];
             const rawQty = this.safeString (order, 'q', '0');
             let side = 'BUY';
             if (Precise.stringLt (rawQty, '0')) {
@@ -5372,7 +5372,7 @@ export default class binance extends binanceRest {
         }
         const cache = this.positionsByType[accountType];
         const data = this.safeDict (message, 'a', {});
-        const rawPositions: Dict[] = this.safeList (data, 'P', []);
+        const rawPositions: Dict[] = Array.isArray (data?.['P']) ? data['P'] : [];
         const newPositions: Position[] = [];
         for (let i = 0; i < rawPositions.length; i++) {
             const rawPosition = this.safeDict (rawPositions, i);
@@ -5654,7 +5654,7 @@ export default class binance extends binanceRest {
         //    }
         //
         const messageHash = this.safeString (message, 'id');
-        const result = this.safeList (message, 'result', []);
+        const result = Array.isArray (message?.['result']) ? message['result'] : [];
         const trades = this.parseTrades (result);
         client.resolve (trades, messageHash);
     }
@@ -5738,7 +5738,7 @@ export default class binance extends binanceRest {
                     const order = this.safeDict (orders, orderId);
                     if (order !== undefined) {
                         // accumulate order fees
-                        const fees: Dict[] | undefined = this.safeList (order, 'fees');
+                        const fees: Dict[] | undefined = Array.isArray (order?.['fees']) ? order['fees'] : undefined;
                         const fee = this.safeDict (order, 'fee');
                         if ((fees !== undefined) && !this.isEmpty (fees)) {
                             let insertNewFeeCurrency = true;
@@ -5780,7 +5780,7 @@ export default class binance extends binanceRest {
                             order['fee'] = tradeFee;
                         }
                         // save this trade in the order
-                        const orderTrades = this.safeList (order, 'trades', []);
+                        const orderTrades = Array.isArray (order?.['trades']) ? order['trades'] : [];
                         orderTrades.push (trade);
                         order['trades'] = orderTrades;
                         // write the updated order back into the cache: php
@@ -5825,11 +5825,11 @@ export default class binance extends binanceRest {
                 if (fee !== undefined) {
                     parsed['fee'] = fee;
                 }
-                const fees = this.safeList (order, 'fees');
+                const fees = Array.isArray (order?.['fees']) ? order['fees'] : undefined;
                 if (fees !== undefined) {
                     parsed['fees'] = fees;
                 }
-                parsed['trades'] = this.safeList (order, 'trades');
+                parsed['trades'] = Array.isArray (order?.['trades']) ? order['trades'] : undefined;
                 const timestamp = this.safeInteger (parsed, 'timestamp');
                 if (timestamp === undefined) {
                     parsed['timestamp'] = this.safeInteger (order, 'timestamp');
@@ -5879,7 +5879,7 @@ export default class binance extends binanceRest {
         }
         const balance = this.safeDict (this.balance, accountType, {});
         balance['info'] = message;
-        const B: Dict[] = this.safeList (message, 'B', []);
+        const B: Dict[] = Array.isArray (message?.['B']) ? message['B'] : [];
         for (let i = 0; i < B.length; i++) {
             const entry = this.safeDict (B, i);
             const currencyId = this.safeString (entry, 'a');
@@ -5900,7 +5900,7 @@ export default class binance extends binanceRest {
             this.positionsByType[accountType] = new ArrayCacheBySymbolBySide ();
         }
         const cache = this.positionsByType[accountType];
-        const P: Dict[] = this.safeList (message, 'P', []);
+        const P: Dict[] = Array.isArray (message?.['P']) ? message['P'] : [];
         const newPositions = [];
         for (let i = 0; i < P.length; i++) {
             const rawPosition = this.safeDict (P, i);

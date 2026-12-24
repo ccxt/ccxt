@@ -182,7 +182,7 @@ export default class bitopro extends bitoproRest {
         const market = this.safeMarket (marketId, undefined, '_');
         const symbol: string = this.safeString (market, 'symbol', '');
         const event = this.safeString (message, 'event');
-        const rawData = this.safeList (message, 'data', []);
+        const rawData = Array.isArray (message?.['data']) ? message['data'] : [];
         const trades = this.parseTrades (rawData, market);
         if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);

@@ -474,7 +474,7 @@ export default class bit2me extends bit2meRest {
         //     }
         //
         const data = this.safeDict (message, 'data', {});
-        const balances = this.safeList (data, 'balance', []);
+        const balances = Array.isArray (data?.['balance']) ? data['balance'] : [];
         this.balance = this.parseBalanceList (balances);
         client.resolve (this.balance, 'balance');
     }
@@ -666,8 +666,8 @@ export default class bit2me extends bit2meRest {
         //     }
         //
         const data = this.safeDict (message, 'data', {});
-        const deleted = this.safeList (data, 'ordersDeleted', []);
-        const notDeleted = this.safeList (data, 'ordersNotDeletedReasons', []);
+        const deleted = Array.isArray (data?.['ordersDeleted']) ? data['ordersDeleted'] : [];
+        const notDeleted = Array.isArray (data?.['ordersNotDeletedReasons']) ? data['ordersNotDeletedReasons'] : [];
         const orders = [];
         for (let i = 0; i < deleted.length; i++) {
             const entry = deleted[i];
@@ -728,7 +728,7 @@ export default class bit2me extends bit2meRest {
         const marketId = this.safeString (message, 'symbol');
         const market = this.safeMarket (marketId);
         const data = this.safeDict (message, 'data', {});
-        const ids = this.safeList (data, 'cancelledOrders', []);
+        const ids = Array.isArray (data?.['cancelledOrders']) ? data['cancelledOrders'] : [];
         const orders = [];
         for (let i = 0; i < ids.length; i++) {
             orders.push (this.safeOrder ({

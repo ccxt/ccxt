@@ -155,7 +155,7 @@ export default class kucoin extends kucoinRest {
                 const response: Dict = await this.futuresPublicPostBulletPublic (params);
                 data = this.safeDict (response, 'data', {});
             }
-            const instanceServers = this.safeList (data, 'instanceServers', []);
+            const instanceServers = Array.isArray (data?.['instanceServers']) ? data['instanceServers'] : [];
             const firstInstanceServer = this.safeDict (instanceServers, 0);
             const pingInterval = this.safeInteger (firstInstanceServer, 'pingInterval');
             const endpoint = this.safeString (firstInstanceServer, 'endpoint');
@@ -215,7 +215,7 @@ export default class kucoin extends kucoinRest {
         const tradeType = urlType.toUpperCase ();
         let action = 'subscribe';
         if (subscription !== undefined) {
-            const unsubscribe = this.safeBool (subscription, 'unsubscribe', false);
+            const unsubscribe = subscription?.['unsubscribe'] === true;
             action = (unsubscribe) ? 'unsubscribe' : action;
         }
         const request: Dict = {
@@ -239,7 +239,7 @@ export default class kucoin extends kucoinRest {
         const requestId = this.requestId ().toString ();
         let action = 'subscribe';
         if (subscription !== undefined) {
-            const unsubscribe = this.safeBool (subscription, 'unsubscribe', false);
+            const unsubscribe = subscription?.['unsubscribe'] === true;
             action = (unsubscribe) ? 'unsubscribe' : action;
         }
         const request: Dict = {
@@ -513,7 +513,7 @@ export default class kucoin extends kucoinRest {
     async subscribePublicMultipleUta (messageHashes: string[], channel: string, symbols: string[], params: Dict = {}, subscription: NullableDict = undefined): Promise<Dict> {
         const requestId = this.requestId ().toString ();
         const market = this.getMarketFromSymbols (symbols);
-        const isContract = this.safeBool (market, 'contract', false);
+        const isContract = market?.['contract'] === true;
         let urlType: Str = 'spot';
         if (isContract) {
             urlType = 'futures';
@@ -521,7 +521,7 @@ export default class kucoin extends kucoinRest {
         const tradeType = urlType.toUpperCase ();
         let action = 'subscribe';
         if (subscription !== undefined) {
-            const unsubscribe = this.safeBool (subscription, 'unsubscribe', false);
+            const unsubscribe = subscription?.['unsubscribe'] === true;
             action = (unsubscribe) ? 'unsubscribe' : action;
         }
         const request: Dict = {
@@ -784,7 +784,7 @@ export default class kucoin extends kucoinRest {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false, true, false);
         const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
-        const isFuturesMethod = this.safeBool (firstMarket, 'contract', false);
+        const isFuturesMethod = firstMarket?.['contract'] === true;
         let channelName = '/spotMarket/level1:';
         if (isFuturesMethod) {
             channelName = '/contractMarket/tickerV2:';
@@ -874,8 +874,8 @@ export default class kucoin extends kucoinRest {
             const marketResolved = this.safeMarket (marketId, market);
             const symbol = this.safeString (marketResolved, 'symbol');
             const data = this.safeDict (ticker, 'data', {});
-            const ask = this.safeList (data, 'asks', []);
-            const bid = this.safeList (data, 'bids', []);
+            const ask = Array.isArray (data?.['asks']) ? data['asks'] : [];
+            const bid = Array.isArray (data?.['bids']) ? data['bids'] : [];
             const timestamp = this.safeInteger (data, 'timestamp');
             return this.safeTicker ({
                 'symbol': symbol,
@@ -1060,7 +1060,7 @@ export default class kucoin extends kucoinRest {
         //
         const data = this.safeDict (message, 'data', {});
         const marketId = this.safeString (data, 'symbol');
-        const candles = this.safeList (data, 'candles', []);
+        const candles = Array.isArray (data?.['candles']) ? data['candles'] : [];
         const topic = this.safeString (message, 'topic');
         const parts = (topic as string).split ('_');
         const interval = this.safeString (parts, 1);
@@ -1200,7 +1200,7 @@ export default class kucoin extends kucoinRest {
         }
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true);
         const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
-        const isFuturesMethod = this.safeBool (firstMarket, 'contract', false);
+        const isFuturesMethod = firstMarket?.['contract'] === true;
         const marketIds = this.marketIds (symbolsNormalized);
         const url = await this.negotiate (false, isFuturesMethod);
         const messageHashes: string[] = [];
@@ -1243,7 +1243,7 @@ export default class kucoin extends kucoinRest {
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true);
         const marketIds = this.marketIds (symbolsNormalized);
         const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
-        const isFuturesMethod = this.safeBool (firstMarket, 'contract', false);
+        const isFuturesMethod = firstMarket?.['contract'] === true;
         const url = await this.negotiate (false, isFuturesMethod);
         const messageHashes: string[] = [];
         const subscriptionHashes: string[] = [];
@@ -1554,7 +1554,7 @@ export default class kucoin extends kucoinRest {
         const symbolsNormalized: string[] = this.marketSymbols (symbols);
         const marketIds = this.marketIds (symbolsNormalized);
         const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
-        const isFuturesMethod = this.safeBool (firstMarket, 'contract', false);
+        const isFuturesMethod = firstMarket?.['contract'] === true;
         const url = await this.negotiate (false, isFuturesMethod);
         let defaultMethod: Str = '/market/level2';
         if (isFuturesMethod) {
@@ -1619,7 +1619,7 @@ export default class kucoin extends kucoinRest {
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true);
         const marketIds = this.marketIds (symbolsNormalized);
         const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
-        const isFuturesMethod = this.safeBool (firstMarket, 'contract', false);
+        const isFuturesMethod = firstMarket?.['contract'] === true;
         const url = await this.negotiate (false, isFuturesMethod);
         let defaultMethod: Str = '/market/level2';
         if (isFuturesMethod) {
@@ -1936,10 +1936,10 @@ export default class kucoin extends kucoinRest {
         if ('method' in subscription) {
             this.handleOrderBookSubscription (client, message, subscription);
         }
-        const isUnSub = this.safeBool (subscription, 'unsubscribe', false);
+        const isUnSub = subscription?.['unsubscribe'] === true;
         if (isUnSub) {
             const messageHashes: Strings = this.safeStringList (subscription, [ 'messageHashes' ]);
-            const subMessageHashes: string[] = this.safeList (subscription, 'subMessageHashes', []);
+            const subMessageHashes: string[] = Array.isArray (subscription?.['subMessageHashes']) ? subscription['subMessageHashes'] : [];
             if (messageHashes !== undefined) {
                 for (let i = 0; i < messageHashes.length; i++) {
                     const messageHash = this.safeString (messageHashes, i);
@@ -1950,7 +1950,7 @@ export default class kucoin extends kucoinRest {
             const topic = this.safeString (subscription, 'topic');
             if (topic === 'fundingRate') {
                 // todo: add fundingRate topic to cleanCache
-                const symbols = this.safeList (subscription, 'symbols', []);
+                const symbols = Array.isArray (subscription?.['symbols']) ? subscription['symbols'] : [];
                 for (let i = 0; i < symbols.length; i++) {
                     const symbol: string = this.safeString (symbols, i, '');
                     if (symbol in this.fundingRates) {
@@ -2728,8 +2728,8 @@ export default class kucoin extends kucoinRest {
 
     shouldAwaitBalanceSnapshot (): boolean {
         const options: Dict = this.options['watchBalance'];
-        const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
-        const awaitBalanceSnapshot = this.safeBool (options, 'awaitBalanceSnapshot', true);
+        const fetchBalanceSnapshot = options?.['fetchBalanceSnapshot'] === true;
+        const awaitBalanceSnapshot = options?.['awaitBalanceSnapshot'] !== false;
         return fetchBalanceSnapshot && awaitBalanceSnapshot;
     }
 
@@ -2738,7 +2738,7 @@ export default class kucoin extends kucoinRest {
             return;
         }
         const options: Dict = this.options['watchBalance'];
-        const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
+        const fetchBalanceSnapshot = options?.['fetchBalanceSnapshot'] === true;
         if (fetchBalanceSnapshot) {
             const messageHash = type + ':fetchBalanceSnapshot';
             if (!(messageHash in client.futures)) {
@@ -3617,7 +3617,7 @@ export default class kucoin extends kucoinRest {
         } else if ('T' in message) { // uta messages
             this.handleSubject (client, message);
         } else if ('result' in message) { // subscription uta messages
-            const result = this.safeBool (message, 'result', true);
+            const result = message?.['result'] !== false;
             if (!result) {
                 this.handleErrorMessage (client, message);
             }

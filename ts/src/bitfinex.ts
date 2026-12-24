@@ -1106,7 +1106,7 @@ export default class bitfinex extends Exchange {
         //         "1.0 Tether USDt transfered from Exchange to Margin"
         //     ]
         //
-        const result = this.safeList (transfer, 'result');
+        const result = Array.isArray (transfer?.['result']) ? transfer['result'] : undefined;
         const timestamp = this.safeInteger (result, 0);
         const info = this.safeList (result, 4);
         const fromAccount = this.safeString (info, 1);
@@ -1141,7 +1141,7 @@ export default class bitfinex extends Exchange {
         //   "id": "fUSTF0",
         //   "code": "USTF0",
         //   "info": [ 'USTF0', [], [], [], [ "USTF0", "UST" ] ],
-        const info = this.safeList (currency, 'info');
+        const info = Array.isArray (currency?.['info']) ? currency['info'] : undefined;
         const transferId = this.safeString (info, 0);
         const underlying = this.safeList (info, 4, []);
         if (type === 'derivatives') {
@@ -1463,7 +1463,7 @@ export default class bitfinex extends Exchange {
         //         ...
         //     ]
         //
-        const tradeList = this.safeList (trade, 'result', []);
+        const tradeList = Array.isArray (trade?.['result']) ? trade['result'] : [];
         const tradeLength = tradeList.length;
         const isPrivate = (tradeLength > 5);
         const id = this.safeString (tradeList, 0);
@@ -1686,7 +1686,7 @@ export default class bitfinex extends Exchange {
     }
 
     override parseOrder (order: Dict, market: Market = undefined): Order {
-        const orderList = this.safeList (order, 'result');
+        const orderList = Array.isArray (order?.['result']) ? order['result'] : undefined;
         const id = this.safeString (orderList, 0);
         const symbol = this.safeSymbol (this.safeString (orderList, 3));
         // https://github.com/ccxt/ccxt/issues/6686
@@ -1792,8 +1792,8 @@ export default class bitfinex extends Exchange {
         const triggerPrice = this.safeString2 (params, 'stopPrice', 'triggerPrice');
         const trailingAmount = this.safeString (params, 'trailingAmount');
         const timeInForce = this.safeString (params, 'timeInForce');
-        const postOnlyParam = this.safeBool (params, 'postOnly', false);
-        const reduceOnly = this.safeBool (params, 'reduceOnly', false);
+        const postOnlyParam = params?.['postOnly'] === true;
+        const reduceOnly = params?.['reduceOnly'] === true;
         const clientOrderId = this.safeInteger2 (params, 'cid', 'clientOrderId');
         let orderType = type.toUpperCase ();
         if (trailingAmount !== undefined) {
@@ -2899,7 +2899,7 @@ export default class bitfinex extends Exchange {
             request['payment_id'] = tag;
         }
         const withdrawOptions: Dict = this.options['withdraw'];
-        const includeFee = this.safeBool (withdrawOptions, 'includeFee', false);
+        const includeFee = withdrawOptions?.['includeFee'] === true;
         if (includeFee) {
             request['fee_deduct'] = 1;
         }
@@ -3040,7 +3040,7 @@ export default class bitfinex extends Exchange {
         //        }
         //    ]
         //
-        const positionList = this.safeList (position, 'result');
+        const positionList = Array.isArray (position?.['result']) ? position['result'] : undefined;
         const marketId = this.safeString (positionList, 0);
         const amount = this.safeString (positionList, 2);
         const timestamp = this.safeInteger (positionList, 12);
@@ -3196,7 +3196,7 @@ export default class bitfinex extends Exchange {
         //         ]
         //     ]
         //
-        const itemList = this.safeList (item, 'result', []);
+        const itemList = Array.isArray (item?.['result']) ? item['result'] : [];
         let type: Str = undefined;
         const id = this.safeString (itemList, 0);
         const currencyId = this.safeString (itemList, 1);
@@ -4059,8 +4059,8 @@ export default class bitfinex extends Exchange {
         const triggerPrice = this.safeString2 (params, 'stopPrice', 'triggerPrice');
         const trailingAmount = this.safeString (params, 'trailingAmount');
         const timeInForce = this.safeString (params, 'timeInForce');
-        const postOnlyParam = this.safeBool (params, 'postOnly', false);
-        const reduceOnly = this.safeBool (params, 'reduceOnly', false);
+        const postOnlyParam = params?.['postOnly'] === true;
+        const reduceOnly = params?.['reduceOnly'] === true;
         const clientOrderId = this.safeInteger2 (params, 'cid', 'clientOrderId');
         if (trailingAmount !== undefined) {
             request['price_trailing'] = trailingAmount;

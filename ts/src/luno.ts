@@ -476,7 +476,7 @@ export default class luno extends Exchange {
         //         ]
         //     }
         //
-        const currenciesData = this.safeList (response, 'data', []);
+        const currenciesData = Array.isArray (response?.['data']) ? response['data'] : [];
         const grouped: Dictionary<Dict[]> = this.groupBy (currenciesData, 'native_currency');
         const keys = Object.keys (grouped);
         const result: Dict = {};
@@ -572,7 +572,7 @@ export default class luno extends Exchange {
         //     }
         //
         const result: List = [];
-        const markets: Dict[] = this.safeList (response, 'markets', []);
+        const markets: Dict[] = Array.isArray (response?.['markets']) ? response['markets'] : [];
         for (let i = 0; i < markets.length; i++) {
             const market = markets[i];
             const id = this.safeString (market, 'market_id');
@@ -675,7 +675,7 @@ export default class luno extends Exchange {
      */
     override async fetchAccounts (params: Dict = {}): Promise<Account[]> {
         const response = await this.privateGetBalance (params);
-        const wallets: Dict[] = this.safeList (response, 'balance', []);
+        const wallets: Dict[] = Array.isArray (response?.['balance']) ? response['balance'] : [];
         const result: Account[] = [];
         for (let i = 0; i < wallets.length; i++) {
             const account = wallets[i];
@@ -693,7 +693,7 @@ export default class luno extends Exchange {
     }
 
     override parseBalance (response: Dict): Balances {
-        const wallets: Dict[] = this.safeList (response, 'balance', []);
+        const wallets: Dict[] = Array.isArray (response?.['balance']) ? response['balance'] : [];
         const result: Dict = {
             'info': response,
             'timestamp': undefined,
@@ -890,7 +890,7 @@ export default class luno extends Exchange {
             request['pair'] = market['id'];
         }
         const response = await this.privateGetListorders (this.extend (request, params));
-        const orders: Dict[] = this.safeList (response, 'orders', []);
+        const orders: Dict[] = Array.isArray (response?.['orders']) ? response['orders'] : [];
         return this.parseOrders (orders, market, since, limit);
     }
 
@@ -992,7 +992,7 @@ export default class luno extends Exchange {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const response = await this.publicGetTickers (params);
-        const rawTickers = this.safeList (response, 'tickers', []);
+        const rawTickers = Array.isArray (response?.['tickers']) ? response['tickers'] : [];
         const tickers: Dictionary<Dict> = this.indexBy (rawTickers, 'pair');
         const ids = Object.keys (tickers);
         const result: Dict = {};
@@ -1079,15 +1079,15 @@ export default class luno extends Exchange {
             } else if ((type === 'BID') || (type === 'BUY')) {
                 side = 'buy';
             }
-            if ((side === 'sell') && (this.safeBool (trade, 'is_buy', false))) {
+            if ((side === 'sell') && (trade?.['is_buy'] === true)) {
                 takerOrMaker = 'maker';
-            } else if ((side === 'buy') && (!this.safeBool (trade, 'is_buy', false))) {
+            } else if ((side === 'buy') && (trade?.['is_buy'] !== true)) {
                 takerOrMaker = 'maker';
             } else {
                 takerOrMaker = 'taker';
             }
         } else {
-            side = (this.safeBool (trade, 'is_buy', false)) ? 'buy' : 'sell';
+            side = (trade?.['is_buy'] === true) ? 'buy' : 'sell';
         }
         const feeBaseString = this.safeString (trade, 'fee_base');
         const feeCounterString = this.safeString (trade, 'fee_counter');
@@ -1162,7 +1162,7 @@ export default class luno extends Exchange {
         //          ]
         //      }
         //
-        const trades: Dict[] = this.safeList (response, 'trades', []);
+        const trades: Dict[] = Array.isArray (response?.['trades']) ? response['trades'] : [];
         return this.parseTrades (trades, market, since, limit);
     }
 
@@ -1213,7 +1213,7 @@ export default class luno extends Exchange {
         //          "pair": "XBTEUR"
         //     }
         //
-        const ohlcvs = this.safeList (response, 'candles', []);
+        const ohlcvs = Array.isArray (response?.['candles']) ? response['candles'] : [];
         return this.parseOHLCVs (ohlcvs, market, timeframe, since, limit);
     }
 
@@ -1286,7 +1286,7 @@ export default class luno extends Exchange {
         //          ]
         //      }
         //
-        const trades: Dict[] = this.safeList (response, 'trades', []);
+        const trades: Dict[] = Array.isArray (response?.['trades']) ? response['trades'] : [];
         return this.parseTrades (trades, market, since, limit);
     }
 
@@ -1466,7 +1466,7 @@ export default class luno extends Exchange {
             'max_row': max_row,
         };
         const response = await this.privateGetAccountsIdTransactions (this.extend (params, request));
-        const entries: Dict[] = this.safeList (response, 'transactions', []);
+        const entries: Dict[] = Array.isArray (response?.['transactions']) ? response['transactions'] : [];
         return this.parseLedger (entries, currency, since, limit);
     }
 

@@ -308,7 +308,7 @@ export default class aster extends asterRest {
         }
         const subscriptionArgs: string[] = [];
         const messageHashes: string[] = [];
-        const use1sFreq = this.safeBool (paramsOmitted, 'use1sFreq', true);
+        const use1sFreq = paramsOmitted?.['use1sFreq'] !== false;
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market (this.safeString (symbolsNormalized, i, ''));
             let suffix: Str = '';
@@ -367,7 +367,7 @@ export default class aster extends asterRest {
         }
         const subscriptionArgs: string[] = [];
         const messageHashes: string[] = [];
-        const use1sFreq = this.safeBool (paramsOmitted, 'use1sFreq', true);
+        const use1sFreq = paramsOmitted?.['use1sFreq'] !== false;
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market (this.safeString (symbolsNormalized, i, ''));
             let suffix: Str = '';
@@ -1439,8 +1439,8 @@ export default class aster extends asterRest {
         const client = this.client (url);
         this.setBalanceCache (client, typeMarketType);
         const options: Dict = this.options['watchBalance'];
-        const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
-        const awaitBalanceSnapshot = this.safeBool (options, 'awaitBalanceSnapshot', true);
+        const fetchBalanceSnapshot = options?.['fetchBalanceSnapshot'] === true;
+        const awaitBalanceSnapshot = options?.['awaitBalanceSnapshot'] !== false;
         if ((fetchBalanceSnapshot) && (awaitBalanceSnapshot)) {
             await client.future (typeMarketType + ':fetchBalanceSnapshot');
         }
@@ -1454,7 +1454,7 @@ export default class aster extends asterRest {
             return;
         }
         const options: Dict = this.options['watchBalance'];
-        const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
+        const fetchBalanceSnapshot = options?.['fetchBalanceSnapshot'] === true;
         if (fetchBalanceSnapshot) {
             const messageHash = type + ':fetchBalanceSnapshot';
             if (!(messageHash in client.futures)) {
@@ -1542,7 +1542,7 @@ export default class aster extends asterRest {
         const balance = this.safeDict (this.balance, accountType, {});
         balance['info'] = message;
         const messageValue: Dict = this.safeDict (message, 'a', message);
-        const B: Dict[] = this.safeList (messageValue, 'B', []);
+        const B: Dict[] = Array.isArray (messageValue?.['B']) ? messageValue['B'] : [];
         const wallet = this.safeString (this.options, 'wallet', 'wb');
         for (let i = 0; i < B.length; i++) {
             const entry = B[i];
@@ -1699,7 +1699,7 @@ export default class aster extends asterRest {
         }
         const cache = this.positions;
         const data = this.safeDict (message, 'a', {});
-        const rawPositions: Dict[] = this.safeList (data, 'P', []);
+        const rawPositions: Dict[] = Array.isArray (data?.['P']) ? data['P'] : [];
         const newPositions: Dict[] = [];
         for (let i = 0; i < rawPositions.length; i++) {
             const rawPosition = rawPositions[i];
@@ -1896,7 +1896,7 @@ export default class aster extends asterRest {
                     const order = this.safeDict (orders, orderId);
                     if (order !== undefined) {
                         // accumulate order fees
-                        const fees: Dict[] = this.safeList (order, 'fees', []);
+                        const fees: Dict[] = Array.isArray (order?.['fees']) ? order['fees'] : [];
                         const fee = this.safeDict (order, 'fee');
                         const tradeFeeCurrency = this.safeString (tradeFee, 'currency');
                         const tradeFeeCost = this.safeNumber (tradeFee, 'cost');
@@ -1943,7 +1943,7 @@ export default class aster extends asterRest {
                             order['fee'] = tradeFee;
                         }
                         // save this trade in the order
-                        const orderTrades = this.safeList (order, 'trades', []);
+                        const orderTrades = Array.isArray (order?.['trades']) ? order['trades'] : [];
                         orderTrades.push (trade);
                         order['trades'] = orderTrades;
                         // don't append twice cause it breaks newUpdates mode

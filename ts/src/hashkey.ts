@@ -866,8 +866,8 @@ export default class hashkey extends Exchange {
         //         ]
         //     }
         //
-        const spotMarkets = this.safeList (response, 'symbols', []);
-        const swapMarkets = this.safeList (response, 'contracts', []);
+        const spotMarkets = Array.isArray (response?.['symbols']) ? response['symbols'] : [];
+        const swapMarkets = Array.isArray (response?.['contracts']) ? response['contracts'] : [];
         let markets = this.arrayConcat (spotMarkets, swapMarkets);
         if (this.isEmpty (markets)) {
             markets = [ response ]; // if user provides params.symbol the exchange returns a single object instead of list of objects
@@ -1059,7 +1059,7 @@ export default class hashkey extends Exchange {
                 subType = 'linear';
             }
         }
-        const filtersList = this.safeList (market, 'filters', []);
+        const filtersList = Array.isArray (market?.['filters']) ? market['filters'] : [];
         const filters = this.indexBy (filtersList, 'filterType');
         const priceFilter = this.safeDict (filters, 'PRICE_FILTER', {});
         const amountFilter = this.safeDict (filters, 'LOT_SIZE', {});
@@ -1075,7 +1075,7 @@ export default class hashkey extends Exchange {
             amountPrecisionString = Precise.stringDiv (amountPrecisionString, contractSizeString);
             amountMinLimitString = Precise.stringDiv (amountMinLimitString, contractSizeString);
             amountMaxLimitString = Precise.stringDiv (amountMaxLimitString, contractSizeString);
-            const riskLimits = this.safeList (market, 'riskLimits');
+            const riskLimits = Array.isArray (market?.['riskLimits']) ? market['riskLimits'] : undefined;
             if (riskLimits !== undefined) {
                 const first = this.safeDict (riskLimits, 0);
                 const arrayLength = riskLimits.length;
@@ -1164,7 +1164,7 @@ export default class hashkey extends Exchange {
      */
     override async fetchCurrencies (params: Dict = {}): Promise<Currencies> {
         const response = await this.publicGetApiV1ExchangeInfo (params);
-        const coins = this.safeList (response, 'coins', []);
+        const coins = Array.isArray (response?.['coins']) ? response['coins'] : [];
         //
         //     {
         //         ...
@@ -1870,7 +1870,7 @@ export default class hashkey extends Exchange {
         const result: Dict = {
             'info': balance,
         };
-        const balances = this.safeList (balance, 'balances', []);
+        const balances = Array.isArray (balance?.['balances']) ? balance['balances'] : [];
         for (let i = 0; i < balances.length; i++) {
             const balanceEntry = this.safeDict (balances, i);
             const code = this.safeCurrencyCode (this.safeString (balanceEntry, 'asset'));
@@ -2183,7 +2183,7 @@ export default class hashkey extends Exchange {
         const address = this.safeString (transaction, 'address');
         let status = this.safeString (transaction, 'status'); // for fetchDeposits
         if (status === undefined) {
-            const success = this.safeBool (transaction, 'success', false); // for withdraw
+            const success = transaction?.['success'] === true; // for withdraw
             if (success) {
                 status = 'ok';
             } else {
@@ -2289,7 +2289,7 @@ export default class hashkey extends Exchange {
         const timestamp = this.safeInteger (transfer, 'timestamp');
         const currencyId = this.safeString (currency, 'id');
         let status: Str = undefined;
-        const success = this.safeBool (transfer, 'success', false);
+        const success = transfer?.['success'] === true;
         if (success) {
             status = 'ok';
         }
@@ -2608,7 +2608,7 @@ export default class hashkey extends Exchange {
             throw new NotSupported (this.id + ' createOrder() supports cost parameter for spot market buy orders only');
         }
         const request = this.createSpotOrderRequest (symbol, type, side, amount, price, params);
-        const test = this.safeBool (params, 'test', false);
+        const test = params?.['test'] === true;
         if (test) {
             const response = await this.privatePostApiV1SpotOrderTest (request);
             return this.parseOrder (response, market);
@@ -2991,7 +2991,7 @@ export default class hashkey extends Exchange {
     }
 
     parseBatchOrders (response: Dict): Order[] {
-        const result = this.safeList (response, 'result', []);
+        const result = Array.isArray (response?.['result']) ? response['result'] : [];
         const responseOrders: List = [];
         for (let i = 0; i < result.length; i++) {
             const responseEntry = this.safeDict (result, i, {});
@@ -4349,7 +4349,7 @@ export default class hashkey extends Exchange {
         }
         const response = await this.publicGetApiV1ExchangeInfo (params);
         // response is the same as in fetchMarkets()
-        const data = this.safeList (response, 'contracts', []);
+        const data = Array.isArray (response?.['contracts']) ? response['contracts'] : [];
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         return this.parseLeverageTiers (data, symbolsNormalized, 'symbol');
     }
@@ -4525,7 +4525,7 @@ export default class hashkey extends Exchange {
         //         "updateTimestamp": "1722320137809"
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: Dict = {};
         for (let i = 0; i < data.length; i++) {
             const fee = this.safeDict (data, i, {});

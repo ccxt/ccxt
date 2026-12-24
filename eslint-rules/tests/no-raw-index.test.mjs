@@ -27,6 +27,10 @@ ruleTester.run ('no-raw-index', rule, {
         wrap ('const symbols = this.symbols;\nconst n = symbols.length;\nfor (let i = 0; i < n; i++) { const symbol = symbols[i]; }'),
         // Exchange typed dict fields (okx handleErrors)
         wrap ('this.throwExactlyMatchedException (this.exceptions[\'exact\'], errorCode, feedback);\nconst w = this.options[\'recvWindow\'];'),
+        // native safeBool / safeList spellings on an untyped local, and the list they declare
+        wrap ('const a = response?.[\'ok\'] === true;\nconst b = response?.[\'ok\'] !== false;'),
+        wrap ('const rows = Array.isArray (response?.[\'rows\']) ? response[\'rows\'] : [];\nfor (let i = 0; i < rows.length; i++) { const row = rows[i]; }'),
+        wrap ('const rows = Array.isArray (response?.[\'rows\']) ? response[\'rows\'] : undefined;'),
         // writes are not reads
         wrap ('const request: Dict = {};\nrequest[\'instId\'] = market;\nresponse[\'k\'] = 1;'),
         // let filled with one kind in branches (poloniex)
@@ -45,6 +49,10 @@ ruleTester.run ('no-raw-index', rule, {
     'invalid': [
         // untyped response indexed by a loop counter (okx fetchDepositWithdrawFees -> GetValue(response, i))
         [ wrap ('for (let i = 0; i < response.length; i++) { const feeInfo = response[i]; }'), 'dict' ],
+        // near misses of the native spellings: plain index, non-boolean literal, other fallback
+        [ wrap ('const a = response[\'ok\'] === true;'), 'dict' ],
+        [ wrap ('const a = response?.[\'ok\'] === \'true\';'), 'dict' ],
+        [ wrap ('const a = response?.[\'ok\'] ?? false;'), 'dict' ],
         // untyped list from Promise.all (kucoin -> GetValue(responses, 0))
         [ wrap ('const responses = await Promise.all (promises);\nconst d = this.safeList (responses[0], \'data\', []);'), 'dict' ],
         // chained read: the inner read is native, the outer prints GetValue (binance fetchTradingLimits)
@@ -60,6 +68,17 @@ ruleTester.run ('no-raw-index', rule, {
         // this.markets indexed by a variable (binance -> GetValue(this.Markets, symbol))
         [ wrap ('const m = this.markets[symbol];'), 'dict' ],
     ].map (([ code, messageId ]) => ({ code, 'options': opts, 'errors': [ { messageId } ] })),
+});
+
+test ('a native list must test and take the same key', () => {
+    ruleTester.run ('no-raw-index', rule, {
+        'valid': [],
+        'invalid': [ {
+            'code': wrap ('const rows = Array.isArray (response?.[\'a\']) ? response[\'b\'] : [];'),
+            'options': opts,
+            'errors': [ { 'messageId': 'dict' }, { 'messageId': 'dict' } ],
+        } ],
+    });
 });
 
 test ('ratchet reports every finding once the file exceeds its baseline', () => {

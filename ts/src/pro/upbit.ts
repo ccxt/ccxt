@@ -268,7 +268,7 @@ export default class upbit extends upbitRest {
         // the "REALTIME" deltas are not incremental
         // therefore we reset the orderbook on each update
         // and reinitialize it again with new bidasks
-        const data: Dict[] = this.safeList (message, 'orderbook_units', []);
+        const data: Dict[] = Array.isArray (message?.['orderbook_units']) ? message['orderbook_units'] : [];
         const timestamp = this.safeInteger (message, 'timestamp');
         const bidsSnapshot: List[] = [];
         const asksSnapshot: List[] = [];
@@ -649,7 +649,7 @@ export default class upbit extends upbitRest {
                 if (fee !== undefined) {
                     parsed['fee'] = fee;
                 }
-                const fees = this.safeList (order, 'fees');
+                const fees = Array.isArray (order?.['fees']) ? order['fees'] : undefined;
                 if (fees !== undefined) {
                     parsed['fees'] = fees;
                 }
@@ -717,7 +717,7 @@ export default class upbit extends upbitRest {
         //     "stream_type": "REALTIME"
         // }
         //
-        const data: Dict[] = this.safeList (message, 'assets', []);
+        const data: Dict[] = Array.isArray (message?.['assets']) ? message['assets'] : [];
         const timestamp = this.safeInteger (message, 'timestamp');
         this.balance['timestamp'] = timestamp;
         this.balance['datetime'] = this.iso8601 (timestamp);

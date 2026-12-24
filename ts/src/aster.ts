@@ -808,7 +808,7 @@ export default class aster extends Exchange {
      */
     override async fetchCurrencies (params: Dict = {}): Promise<Currencies> {
         const sapiResult = await this.sapiPublicGetV3ExchangeInfo (params);
-        const sapiRows = this.safeList (sapiResult, 'assets', []);
+        const sapiRows = Array.isArray (sapiResult?.['assets']) ? sapiResult['assets'] : [];
         //
         //     [
         //         {
@@ -871,9 +871,9 @@ export default class aster extends Exchange {
         promises.push (this.signIn ());
         const results = await Promise.all (promises);
         const sapiResult = this.safeDict (results, 0, {});
-        const sapiRows = this.safeList (sapiResult, 'symbols', []);
+        const sapiRows = Array.isArray (sapiResult?.['symbols']) ? sapiResult['symbols'] : [];
         const fapiResult = this.safeDict (results, 1, {});
-        const fapiRows: Dict[] = this.safeList (fapiResult, 'symbols', []);
+        const fapiRows: Dict[] = Array.isArray (fapiResult?.['symbols']) ? fapiResult['symbols'] : [];
         //
         // example:
         //
@@ -1021,7 +1021,7 @@ export default class aster extends Exchange {
             symbol = base + '/' + quote;
         }
         // filters
-        const filters = this.safeList (market, 'filters', []);
+        const filters = Array.isArray (market?.['filters']) ? market['filters'] : [];
         const filtersByType = this.indexBy (filters, 'filterType');
         const filterNotional = this.safeDict2 (filtersByType, 'MIN_NOTIONAL', 'NOTIONAL');
         const filterPrice = this.safeDict (filtersByType, 'PRICE_FILTER');
@@ -1208,7 +1208,7 @@ export default class aster extends Exchange {
             //     ]
             //  ]
             //
-            if (this.safeBool (market, 'linear', false)) {
+            if (market?.['linear'] === true) {
                 return await this.fapiPublicGetV3Klines (request);
             }
             return await this.sapiPublicGetV3Klines (request);
@@ -2043,7 +2043,7 @@ export default class aster extends Exchange {
             return this.parseBalanceList (balances);
         } else if (marketType === 'spot') {
             const account: Dict = await this.sapiPrivateGetV3Account (paramsMarketType);
-            const balances: List = this.safeList (account, 'balances', []);
+            const balances: List = Array.isArray (account?.['balances']) ? account['balances'] : [];
             //
             //     [
             //         {
@@ -2784,7 +2784,7 @@ export default class aster extends Exchange {
         //       STOP/TAKE_PROFIT quantity, price, stopPrice; STOP_MARKET/TAKE_PROFIT_MARKET quantity, stopPrice
         // future: LIMIT timeInForce, quantity, price; MARKET quantity; STOP/TAKE_PROFIT quantity, price, stopPrice;
         //       STOP_MARKET/TAKE_PROFIT_MARKET stopPrice; TRAILING_STOP_MARKET callbackRate
-        const closePosition = this.safeBool (params, 'closePosition', false);
+        const closePosition = params?.['closePosition'] === true;
         let timeInForceIsRequired = false;
         let priceIsRequired = false;
         let triggerPriceIsRequired = false;
@@ -2967,7 +2967,7 @@ export default class aster extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        const clientOrderIdList = this.safeList (params, 'origClientOrderIdList');
+        const clientOrderIdList = Array.isArray (params?.['origClientOrderIdList']) ? params['origClientOrderIdList'] : undefined;
         if (clientOrderIdList !== undefined) {
             request['origClientOrderIdList'] = clientOrderIdList;
         } else {
@@ -3768,8 +3768,8 @@ export default class aster extends Exchange {
     }
 
     parseAccountPositions (account: Dict, filterClosed: boolean = false): Position[] {
-        const positions: Dict[] = this.safeList (account, 'positions', []);
-        const assets: Dict[] = this.safeList (account, 'assets', []);
+        const positions: Dict[] = Array.isArray (account?.['positions']) ? account['positions'] : [];
+        const assets: Dict[] = Array.isArray (account?.['assets']) ? account['assets'] : [];
         const balances: Dict = {};
         for (let i = 0; i < assets.length; i++) {
             const entry = this.safeDict (assets, i);
@@ -4046,7 +4046,7 @@ export default class aster extends Exchange {
                 const entry = this.safeDict (entries, i);
                 const marketId = this.safeString (entry, 'symbol');
                 const symbol = this.safeSymbol (marketId, undefined, undefined, 'contract');
-                const brackets: Dict[] = this.safeList (entry, 'brackets', []);
+                const brackets: Dict[] = Array.isArray (entry?.['brackets']) ? entry['brackets'] : [];
                 const result: List = [];
                 for (let j = 0; j < brackets.length; j++) {
                     const bracket = this.safeDict (brackets, j);

@@ -533,7 +533,7 @@ export default class bigone extends Exchange {
         const code = this.safeCurrencyCode (id);
         const name = this.safeString (rawCurrency, 'name');
         const networks: Dict = {};
-        const chains: Dict[] = this.safeList (rawCurrency, 'binding_gateways', []);
+        const chains: Dict[] = Array.isArray (rawCurrency?.['binding_gateways']) ? rawCurrency['binding_gateways'] : [];
         const currencyMaxPrecision = this.parsePrecision (this.safeString2 (rawCurrency, 'withdrawal_scale', 'scale'));
         for (let j = 0; j < chains.length; j++) {
             const chain = chains[j];
@@ -571,7 +571,7 @@ export default class bigone extends Exchange {
         }
         const chainLength = chains.length;
         let type: Str = undefined;
-        if (this.safeBool (rawCurrency, 'is_fiat', false)) {
+        if (rawCurrency?.['is_fiat'] === true) {
             type = 'fiat';
         } else if (chainLength === 0) {
             const leveragedId: string = this.safeString (rawCurrency, 'symbol', '');
@@ -673,7 +673,7 @@ export default class bigone extends Exchange {
         //        ...
         //    ]
         //
-        const markets: Dict[] = this.safeList (response, 'data', []);
+        const markets: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: Market[] = [];
         for (let i = 0; i < markets.length; i++) {
             const market = markets[i];
@@ -985,7 +985,7 @@ export default class bigone extends Exchange {
             //        ]
             //    }
             //
-            data = this.safeList (response, 'data', []);
+            data = Array.isArray (response?.['data']) ? response['data'] : [];
         } else {
             const instruments = await this.contractPublicGetInstruments (paramsMarketType);
             data = this.toArray (instruments);
@@ -1325,7 +1325,7 @@ export default class bigone extends Exchange {
         //         ]
         //     }
         //
-        const trades: Dict[] = this.safeList (response, 'data', []);
+        const trades: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (trades, market, since, limit);
     }
 
@@ -1422,7 +1422,7 @@ export default class bigone extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOHLCVs (data, market, timeframe, since, limitResolved);
     }
 
@@ -1432,7 +1432,7 @@ export default class bigone extends Exchange {
             'timestamp': undefined,
             'datetime': undefined,
         };
-        const balances: Dict[] = this.safeList (response, 'data', []);
+        const balances: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         for (let i = 0; i < balances.length; i++) {
             const balance = this.safeDict (balances, i);
             const symbol = this.safeString (balance, 'asset_symbol');
@@ -1524,7 +1524,7 @@ export default class bigone extends Exchange {
         if (Precise.stringEq (triggerPrice, '0')) {
             triggerPrice = undefined;
         }
-        const immediateOrCancel = this.safeBool (order, 'immediate_or_cancel', false);
+        const immediateOrCancel = order?.['immediate_or_cancel'] === true;
         let timeInForce: Str = undefined;
         if (immediateOrCancel) {
             timeInForce = 'IOC';
@@ -1620,7 +1620,7 @@ export default class bigone extends Exchange {
         }
         let uppercaseType = type.toUpperCase ();
         const isLimit = uppercaseType === 'LIMIT';
-        const exchangeSpecificParam = this.safeBool (params, 'post_only', false);
+        const exchangeSpecificParam = params?.['post_only'] === true;
         let postOnly: Bool = undefined;
         let query: NullableDict = undefined;
         [ postOnly, query ] = this.handlePostOnly (uppercaseType === 'MARKET', exchangeSpecificParam === true, params);
@@ -1766,8 +1766,8 @@ export default class bigone extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const cancelled = this.safeList (data, 'cancelled', []);
-        const failed = this.safeList (data, 'failed', []);
+        const cancelled = Array.isArray (data?.['cancelled']) ? data['cancelled'] : [];
+        const failed = Array.isArray (data?.['failed']) ? data['failed'] : [];
         const result: Order[] = [];
         for (let i = 0; i < cancelled.length; i++) {
             const orderId = cancelled[i];
@@ -1858,7 +1858,7 @@ export default class bigone extends Exchange {
         //        "page_token":"dxzef",
         //    }
         //
-        const orders: Dict[] = this.safeList (response, 'data', []);
+        const orders: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOrders (orders, market, since, limit);
     }
 
@@ -1923,7 +1923,7 @@ export default class bigone extends Exchange {
         //         "page_token":"dxfv"
         //     }
         //
-        const trades: Dict[] = this.safeList (response, 'data', []);
+        const trades: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (trades, market, since, limit);
     }
 
@@ -2054,7 +2054,7 @@ export default class bigone extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const dataLength = data.length;
         if (dataLength < 1) {
             throw new ExchangeError (this.id + ' fetchDepositAddress() returned empty address response');
@@ -2228,7 +2228,7 @@ export default class bigone extends Exchange {
         //         ]
         //     }
         //
-        const deposits: Dict[] = this.safeList (response, 'data', []);
+        const deposits: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTransactions (deposits, currency, since, limit);
     }
 
@@ -2283,7 +2283,7 @@ export default class bigone extends Exchange {
         //         "page_token":"dxvf"
         //     }
         //
-        const withdrawals: Dict[] = this.safeList (response, 'data', []);
+        const withdrawals: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTransactions (withdrawals, currency, since, limit);
     }
 
@@ -2326,7 +2326,7 @@ export default class bigone extends Exchange {
         //
         const transfer = this.parseTransfer (response, currency);
         const transferOptions: Dict = this.options['transfer'];
-        const fillResponseFromRequest = this.safeBool (transferOptions, 'fillResponseFromRequest', true);
+        const fillResponseFromRequest = transferOptions?.['fillResponseFromRequest'] !== false;
         if (fillResponseFromRequest) {
             transfer['fromAccount'] = fromAccount;
             transfer['toAccount'] = toAccount;

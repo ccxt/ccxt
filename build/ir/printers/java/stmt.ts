@@ -11,6 +11,7 @@ import {
 import { someIRNode } from '../../walk.js';
 import type { JavaPrintContext } from './context.js';
 import { returnKind } from './usage.js';
+import { canLowerSafeShape } from './shape.js';
 import {
     MAP_SUBTYPE_CLASSES,
     boxedJavaType,
@@ -1340,8 +1341,10 @@ function printExprStmt(ctx: JavaPrintContext, e: IRExpr, printBody: (stmts: IRSt
     if (e.kind === 'paren') return printExprStmt(ctx, e.expr, printBody);
     const s = printExpr(ctx, e, printBody);
     // Java allows assignments, method calls, new expressions, and inc/dec as statements.
+    // Natively lowered safeDict/safeList/safeBool emit ternary/logical expressions that cannot stand alone.
     if (
-        e.kind === 'methodCall' || e.kind === 'superCall' || e.kind === 'staticCall' || e.kind === 'funcCall'
+        (e.kind === 'methodCall' && !canLowerSafeShape(ctx, e))
+        || e.kind === 'superCall' || e.kind === 'staticCall' || e.kind === 'funcCall'
         || e.kind === 'dynamicCall' || e.kind === 'newExpr' || e.kind === 'awaitExpr'
         || e.kind === 'propSet' || e.kind === 'dictSet' || e.kind === 'arrSet'
         || e.kind === 'arrPush' || e.kind === 'arrPop' || e.kind === 'arrShift' || e.kind === 'arrReverse'

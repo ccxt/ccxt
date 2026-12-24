@@ -96,7 +96,7 @@ export default class luno extends lunoRest {
         //         "timestamp": 1660598775360
         //     }
         //
-        const rawTrades: Dict[] = this.safeList (message, 'trade_updates', []);
+        const rawTrades: Dict[] = Array.isArray (message?.['trade_updates']) ? message['trade_updates'] : [];
         const length = rawTrades.length;
         if (length === 0) {
             return;
@@ -225,7 +225,7 @@ export default class luno extends lunoRest {
             this.orderbooks[symbol] = this.indexedOrderBook ({});
         }
         const orderbook = this.orderbooks[symbol];
-        const asks = this.safeList (message, 'asks');
+        const asks = Array.isArray (message?.['asks']) ? message['asks'] : undefined;
         if (asks === undefined) {
             const inSequence = this.handleOrderBookSequence (client, message, symbol, orderbook);
             if (!inSequence) {

@@ -503,8 +503,8 @@ export default class apex extends Exchange {
         //        }
         //     ]
         // }
-        const rows = this.safeList (spotConfig, 'assets', []);
-        const chains: Dict[] = this.safeList (multiChain, 'chains', []);
+        const rows = Array.isArray (spotConfig?.['assets']) ? spotConfig['assets'] : [];
+        const chains: Dict[] = Array.isArray (multiChain?.['chains']) ? multiChain['chains'] : [];
         this.options['_temp_currencies_chains'] = chains;
         const result = this.parseCurrencies (rows);
         delete this.options['_temp_currencies_chains'];
@@ -519,7 +519,7 @@ export default class apex extends Exchange {
         const chains: Dict[] = this.safeList (this.options, '_temp_currencies_chains', []);
         for (let j = 0; j < chains.length; j++) {
             const chain = this.safeDict (chains, j, {});
-            const tokens: Dict[] = this.safeList (chain, 'tokens', []);
+            const tokens: Dict[] = Array.isArray (chain?.['tokens']) ? chain['tokens'] : [];
             for (let f = 0; f < tokens.length; f++) {
                 const token = this.safeDict (tokens, f);
                 const tokenName = this.safeString (token, 'token');
@@ -532,7 +532,7 @@ export default class apex extends Exchange {
                             'id': networkId,
                             'network': networkCode,
                             'active': undefined,
-                            'deposit': (!this.safeBool (chain, 'depositDisable', false)),
+                            'deposit': (chain?.['depositDisable'] !== true),
                             'withdraw': this.safeBool (token, 'withdrawEnable'),
                             'fee': this.safeNumber (token, 'minFee'),
                             'precision': this.parseNumber (this.parsePrecision (this.safeString (token, 'decimals'))),
@@ -597,8 +597,8 @@ export default class apex extends Exchange {
         const response = await this.publicGetV3Symbols (params);
         const data = this.safeDict (response, 'data', {});
         const contractConfig = this.safeDict (data, 'contractConfig', {});
-        const perpetualContract = this.safeList (contractConfig, 'perpetualContract', []);
-        const stockContract = this.safeList (contractConfig, 'stockContract', []);
+        const perpetualContract = Array.isArray (contractConfig?.['perpetualContract']) ? contractConfig['perpetualContract'] : [];
+        const stockContract = Array.isArray (contractConfig?.['stockContract']) ? contractConfig['stockContract'] : [];
         // {
         //     "perpetualContract":[
         //         {
@@ -802,7 +802,7 @@ export default class apex extends Exchange {
             'symbol': this.safeString (market, 'id2'),
         };
         const response = await this.publicGetV3Ticker (this.extend (request, params));
-        const tickers = this.safeList (response, 'data', []);
+        const tickers = Array.isArray (response?.['data']) ? response['data'] : [];
         const rawTicker = this.safeDict (tickers, 0, {});
         return this.parseTicker (rawTicker, market);
     }
@@ -821,7 +821,7 @@ export default class apex extends Exchange {
             await this.loadMarkets ();
         }
         const response = await this.publicGetV3DataAllTickerInfo (params);
-        const tickers: Dict[] = this.safeList (response, 'data', []);
+        const tickers: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTickers (tickers, symbols);
     }
 
@@ -984,7 +984,7 @@ export default class apex extends Exchange {
         //  }
         //  ]
         //
-        const trades: Dict[] = this.safeList (response, 'data', []);
+        const trades: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (trades, market, since, limitResolved);
     }
 
@@ -1045,7 +1045,7 @@ export default class apex extends Exchange {
             'symbol': this.safeString (market, 'id2'),
         };
         const response = await this.publicGetV3Ticker (this.extend (request, params));
-        const tickers = this.safeList (response, 'data', []);
+        const tickers = Array.isArray (response?.['data']) ? response['data'] : [];
         const rawTicker = this.safeDict (tickers, 0, {});
         return this.parseOpenInterest (rawTicker, market);
     }
@@ -1135,7 +1135,7 @@ export default class apex extends Exchange {
         //         ]
         //     }
         //
-        const tickers = this.safeList (response, 'data', []);
+        const tickers = Array.isArray (response?.['data']) ? response['data'] : [];
         const rawTicker = this.safeDict (tickers, 0, {});
         const numTickers = tickers.length;
         if (numTickers === 0) {
@@ -1240,7 +1240,7 @@ export default class apex extends Exchange {
         //
         const rates: FundingRateHistory[] = [];
         const data = this.safeDict (response, 'data', {});
-        const resultList: Dict[] = this.safeList (data, 'historyFunds', []);
+        const resultList: Dict[] = Array.isArray (data?.['historyFunds']) ? data['historyFunds'] : [];
         for (let i = 0; i < resultList.length; i++) {
             const entry = resultList[i];
             const timestamp = this.safeInteger (entry, 'fundingTimestamp');
@@ -1272,7 +1272,7 @@ export default class apex extends Exchange {
         }
         const unifiedSymbols = this.marketSymbols (symbols);
         const response = await this.publicGetV3DataAllTickerInfo (params);
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseFundingRates (data, unifiedSymbols);
     }
 
@@ -1611,7 +1611,7 @@ export default class apex extends Exchange {
         const spotAccount = this.safeDict (accountData, 'spotAccount', {});
         const zkAccountId = this.safeString (spotAccount, 'zkAccountId', '');
         const subAccountId = this.safeString (spotAccount, 'defaultSubAccountId', '0');
-        const subAccounts: Dict[] = this.safeList (spotAccount, 'subAccounts', []);
+        const subAccounts: Dict[] = Array.isArray (spotAccount?.['subAccounts']) ? spotAccount['subAccounts'] : [];
         let nonce = '0';
         const subAccountsLength = subAccounts.length;
         if (subAccountsLength > 0) {
@@ -1622,9 +1622,9 @@ export default class apex extends Exchange {
         const accountId = this.safeString (accountData, 'id', '');
         let currency = {};
         const isContract = fromAccount.toLowerCase () === 'contract';
-        let assets: Dict[] = this.safeList (spotConfig, 'assets', []);
+        let assets: Dict[] = Array.isArray (spotConfig?.['assets']) ? spotConfig['assets'] : [];
         if (isContract) {
-            assets = this.safeList (contractConfig, 'assets', []);
+            assets = Array.isArray (contractConfig?.['assets']) ? contractConfig['assets'] : [];
         }
         const numAssets = assets.length;
         for (let i = 0; i < numAssets; i++) {
@@ -1836,7 +1836,7 @@ export default class apex extends Exchange {
             await this.loadMarkets ();
         }
         const response = await this.privateGetV3OpenOrders (params);
-        const orders: Dict[] = this.safeList (response, 'data', []);
+        const orders: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOrders (orders, undefined, since, limit);
     }
 
@@ -1883,7 +1883,7 @@ export default class apex extends Exchange {
         }
         const response = await this.privateGetV3HistoryOrders (this.extend (request, paramsOmitted));
         const data = this.safeDict (response, 'data', {});
-        const orders: Dict[] = this.safeList (data, 'orders', []);
+        const orders: Dict[] = Array.isArray (data?.['orders']) ? data['orders'] : [];
         return this.parseOrders (orders, market, since, limit);
     }
 
@@ -1913,7 +1913,7 @@ export default class apex extends Exchange {
         const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId', 'clientId' ]);
         const response = await this.privateGetV3OrderFills (this.extend (request, paramsOmitted));
         const data = this.safeDict (response, 'data', {});
-        const orders: Dict[] = this.safeList (data, 'orders', []);
+        const orders: Dict[] = Array.isArray (data?.['orders']) ? data['orders'] : [];
         return this.parseTrades (orders, undefined, since, limit);
     }
 
@@ -1958,7 +1958,7 @@ export default class apex extends Exchange {
         }
         const response = await this.privateGetV3Fills (this.extend (request, paramsOmitted));
         const data = this.safeDict (response, 'data', {});
-        const orders: Dict[] = this.safeList (data, 'orders', []);
+        const orders: Dict[] = Array.isArray (data?.['orders']) ? data['orders'] : [];
         return this.parseTrades (orders, market, since, limit);
     }
 
@@ -2002,7 +2002,7 @@ export default class apex extends Exchange {
         }
         const response = await this.privateGetV3Funding (this.extend (request, paramsOmitted));
         const data = this.safeDict (response, 'data', {});
-        const fundingValues: Dict[] = this.safeList (data, 'fundingValues', []);
+        const fundingValues: Dict[] = Array.isArray (data?.['fundingValues']) ? data['fundingValues'] : [];
         return this.parseIncomes (fundingValues, market, since, limit);
     }
 
@@ -2081,7 +2081,7 @@ export default class apex extends Exchange {
         }
         const response = await this.privateGetV3Account (params);
         const data = this.safeDict (response, 'data', {});
-        const positions: Dict[] = this.safeList (data, 'positions', []);
+        const positions: Dict[] = Array.isArray (data?.['positions']) ? data['positions'] : [];
         return this.parsePositions (positions, symbols);
     }
 

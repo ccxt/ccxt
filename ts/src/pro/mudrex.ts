@@ -229,7 +229,7 @@ export default class mudrex extends mudrexRest {
     }
 
     handleTicker (client: Client, message: Dict): void {
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const t = data[i];
             const s = this.safeString (t, 's');

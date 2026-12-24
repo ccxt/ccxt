@@ -236,7 +236,7 @@ export default class onetrading extends onetradingRest {
         //         "time": "2022-06-23T16:41:00.004162Z"
         //     }
         //
-        const tickers: Dict[] = this.safeList (message, 'ticker_updates', []);
+        const tickers: Dict[] = Array.isArray (message?.['ticker_updates']) ? message['ticker_updates'] : [];
         const datetime = this.safeString (message, 'time');
         for (let i = 0; i < tickers.length; i++) {
             const ticker = tickers[i];
@@ -416,7 +416,7 @@ export default class onetrading extends onetradingRest {
             const snapshot = this.parseOrderBook (message, symbol, timestamp, 'bids', 'asks');
             orderbook.reset (snapshot);
         } else if (type === 'ORDER_BOOK_UPDATE') {
-            const changes = this.safeList (message, 'changes', []);
+            const changes = Array.isArray (message?.['changes']) ? message['changes'] : [];
             this.handleBookDeltas (orderbook, changes);
         } else {
             throw new NotSupported (this.id + ' watchOrderBook() did not recognize message type ' + type);
@@ -756,7 +756,7 @@ export default class onetrading extends onetradingRest {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             this.myTrades = new ArrayCacheBySymbolById (limit);
         }
-        const rawOrders: Dict[] = this.safeList (message, 'orders', []);
+        const rawOrders: Dict[] = Array.isArray (message?.['orders']) ? message['orders'] : [];
         const rawOrdersLength = rawOrders.length;
         if (rawOrdersLength === 0) {
             return;

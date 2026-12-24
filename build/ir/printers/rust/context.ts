@@ -10,6 +10,7 @@ export interface RustBaseContext {
     calls: ReadonlyMap<string, BaseCallSpec>;
     qualify: (name: string, args: string[]) => string;
     fallible: boolean;
+    keyReadParams?: ReadonlySet<string>;
 }
 
 export function exchangeField(ctx: RustMethodContext, name: string, write = false) {

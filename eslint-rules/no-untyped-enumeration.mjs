@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isNativeList } from './_native-shape.mjs';
 
 const RULE = 'no-untyped-enumeration';
 const here = dirname (fileURLToPath (import.meta.url));
@@ -241,6 +242,8 @@ function kindOfExpression (node, context, seen, awaited = false) {
         return 'dict';
     case 'ArrayExpression':
         return 'list';
+    case 'ConditionalExpression':
+        return isNativeList (node) ? 'list' : undefined;
     case 'TemplateLiteral':
         return 'string';
     case 'Literal':

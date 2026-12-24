@@ -134,7 +134,7 @@ export default class apex extends apexRest {
         //         ]
         //     }
         //
-        const trades = this.safeList (message, 'data', []);
+        const trades = Array.isArray (message?.['data']) ? message['data'] : [];
         const topic = this.safeString (message, 'topic');
         const parts = (topic as string).split ('.');
         const marketId = this.safeString (parts, 2);
@@ -344,8 +344,8 @@ export default class apex extends apexRest {
             const snapshot = this.parseOrderBook (data, symbol, timestamp, 'b', 'a');
             orderbook.reset (snapshot);
         } else {
-            const asks = this.safeList (data, 'a', []);
-            const bids = this.safeList (data, 'b', []);
+            const asks = Array.isArray (data?.['a']) ? data['a'] : [];
+            const bids = Array.isArray (data?.['b']) ? data['b'] : [];
             this.handleDeltas (orderbook['asks'], asks);
             this.handleDeltas (orderbook['bids'], bids);
             orderbook['timestamp'] = timestamp;
@@ -557,7 +557,7 @@ export default class apex extends apexRest {
         //         "type": "snapshot"
         //     }
         //
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const topic = this.safeString (message, 'topic');
         const topicParts = (topic as string).split ('.');
         const topicLength = topicParts.length;
@@ -1106,15 +1106,15 @@ export default class apex extends apexRest {
 
     handleAccount (client: Client, message: Dict): void {
         const contents = this.safeDict (message, 'contents', {});
-        const fills = this.safeList (contents, 'fills', []);
+        const fills = Array.isArray (contents?.['fills']) ? contents['fills'] : [];
         if (fills !== undefined) {
             this.handleMyTrades (client, fills);
         }
-        const positions = this.safeList (contents, 'positions', []);
+        const positions = Array.isArray (contents?.['positions']) ? contents['positions'] : [];
         if (positions !== undefined) {
             this.handlePositions (client, positions);
         }
-        const orders = this.safeList (contents, 'orders', []);
+        const orders = Array.isArray (contents?.['orders']) ? contents['orders'] : [];
         if (orders !== undefined) {
             this.handleOrder (client, orders);
         }
@@ -1129,7 +1129,7 @@ export default class apex extends apexRest {
         //        "conn_id": "ce3dpomvha7dha97tvp0-2xh"
         //    }
         //
-        const success = this.safeBool (message, 'success', false);
+        const success = message?.['success'] === true;
         const code = this.safeInteger (message, 'retCode');
         const messageHash = 'authenticated';
         if (success || (code === 0)) {

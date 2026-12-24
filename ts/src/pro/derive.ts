@@ -527,7 +527,7 @@ export default class derive extends deriveRest {
         //
         //
         const params = this.safeDict (message, 'params');
-        const data = this.safeList (params, 'data', []);
+        const data = Array.isArray (params?.['data']) ? params['data'] : [];
         const topic = this.safeString (params, 'channel', '');
         const parsedTopic = topic.split ('.');
         const marketId = this.safeString (parsedTopic, 1);
@@ -683,7 +683,7 @@ export default class derive extends deriveRest {
         //
         const params = this.safeDict (message, 'params');
         const topic = this.safeString (params, 'channel');
-        const rawOrders: Dict[] = this.safeList (params, 'data', []);
+        const rawOrders: Dict[] = Array.isArray (params?.['data']) ? params['data'] : [];
         for (let i = 0; i < rawOrders.length; i++) {
             const data = rawOrders[i];
             const parsed = this.parseOrder (data);
@@ -702,7 +702,7 @@ export default class derive extends deriveRest {
                     if (fee !== undefined) {
                         (parsed as Dict)['fee'] = fee;
                     }
-                    const fees = this.safeList (order, 'fees');
+                    const fees = Array.isArray (order?.['fees']) ? order['fees'] : undefined;
                     if (fees !== undefined) {
                         (parsed as Dict)['fees'] = fees;
                     }
@@ -810,7 +810,7 @@ export default class derive extends deriveRest {
         }
         const params = this.safeDict (message, 'params');
         const topic = this.safeString (params, 'channel');
-        const rawTrades = this.safeList (params, 'data', []);
+        const rawTrades = Array.isArray (params?.['data']) ? params['data'] : [];
         for (let i = 0; i < rawTrades.length; i++) {
             const trade = this.parseTrade (this.safeDict (rawTrades, i, {}));
             myTrades.append (trade);
@@ -1036,7 +1036,7 @@ export default class derive extends deriveRest {
         const topic = this.safeString (params, 'channel', '');
         const topicParts = topic.split ('.');
         const subaccountIdKey = this.safeString (topicParts, 0) as string;
-        const data = this.safeList (params, 'data', []);
+        const data = Array.isArray (params?.['data']) ? params['data'] : [];
         if (this.balance === undefined) {
             this.balance = {};
         }
@@ -1169,7 +1169,7 @@ export default class derive extends deriveRest {
                 }
             }
             if (!matched) {
-                const loginResult = this.safeList (message, 'result');
+                const loginResult = Array.isArray (message?.['result']) ? message['result'] : undefined;
                 if (loginResult !== undefined) {
                     // the login acknowledgement is the only id reply whose result is a bare list (the subaccount ids)
                     // in java the acknowledgement can arrive before the subscription record is stored
@@ -1188,7 +1188,7 @@ export default class derive extends deriveRest {
         // }
         //
         const messageHash = 'authenticated';
-        const ids = this.safeList (message, 'result', []);
+        const ids = Array.isArray (message?.['result']) ? message['result'] : [];
         const idsLength = ids.length;
         if (idsLength > 0) {
             if (messageHash in client.futures) {

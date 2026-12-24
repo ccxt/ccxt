@@ -568,7 +568,7 @@ export default class coinbaseinternational extends Exchange {
         //         "testnet": false
         //     }
         //
-        const instruments = this.safeList (response, 'result', []);
+        const instruments = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseMarkets (instruments);
     }
 
@@ -738,7 +738,7 @@ export default class coinbaseinternational extends Exchange {
         //         "testnet": false
         //     }
         //
-        const currencies = this.safeList (response, 'result', []);
+        const currencies = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseCurrencies (currencies);
     }
 
@@ -773,7 +773,7 @@ export default class coinbaseinternational extends Exchange {
         const precision = this.parseNumber (this.parsePrecision (decimals));
         const networkFee = this.safeNumber (currency, 'network_fee');
         const withdrawalFee = this.safeNumber (currency, 'withdrawal_fee');
-        const rawNetworks: Dict[] = this.safeList (currency, 'coinbase_networks', []);
+        const rawNetworks: Dict[] = Array.isArray (currency?.['coinbase_networks']) ? currency['coinbase_networks'] : [];
         const networks: Dict = {};
         for (let i = 0; i < rawNetworks.length; i++) {
             const rawNetwork = rawNetworks[i];
@@ -1001,7 +1001,7 @@ export default class coinbaseinternational extends Exchange {
         //         "testnet": false
         //     }
         //
-        const rawRates = this.safeList (response, 'result', []);
+        const rawRates = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseFundingRateHistories (rawRates, market, since, limit);
     }
 
@@ -1556,7 +1556,7 @@ export default class coinbaseinternational extends Exchange {
         // }
         //
         const result = this.safeDict (response, 'result', {});
-        const summaries = this.safeList (result, 'summaries');
+        const summaries = Array.isArray (result?.['summaries']) ? result['summaries'] : undefined;
         if (!this.isNativeDeribitCredentials ()) {
             // Account summaries are arrays; retain the gateway info shape without dropping balances.
             if (summaries !== undefined) {
@@ -1675,7 +1675,7 @@ export default class coinbaseinternational extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const transfers = this.safeList (result, 'logs', []);
+        const transfers = Array.isArray (result?.['logs']) ? result['logs'] : [];
         return this.parseTransfers (transfers, currency, since, limit);
     }
 
@@ -1917,7 +1917,7 @@ export default class coinbaseinternational extends Exchange {
         //         ]
         //     }
         //
-        const result = this.safeList (response, 'result', []);
+        const result = Array.isArray (response?.['result']) ? response['result'] : [];
         if (this.isEmpty (symbols)) {
             return this.parsePositions (result);
         }
@@ -2008,7 +2008,7 @@ export default class coinbaseinternational extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const logs: Dict[] = this.safeList (result, 'logs', []);
+        const logs: Dict[] = Array.isArray (result?.['logs']) ? result['logs'] : [];
         if (!this.isNativeDeribitCredentials ()) {
             return this.parseTransactions (logs, currency, since, limit);
         }
@@ -2311,7 +2311,7 @@ export default class coinbaseinternational extends Exchange {
         //
         const result = this.safeDict (response, 'result', {});
         const order = this.safeDict (result, 'order', {});
-        const trades = this.safeList (result, 'trades', []);
+        const trades = Array.isArray (result?.['trades']) ? result['trades'] : [];
         order['trades'] = trades;
         return this.parseOrder (order, market);
     }
@@ -2424,7 +2424,7 @@ export default class coinbaseinternational extends Exchange {
             lastTradeTimestamp = lastUpdateTimestamp;
         }
         const orderType: Str = this.safeStringLower2 (order, 'original_order_type', 'order_type');
-        const reduceOnly: boolean = this.safeBool (order, 'reduce_only', false);
+        const reduceOnly: boolean = order?.['reduce_only'] === true;
         const fee: Dict = {
             'cost': this.safeNumber (order, 'commission'),
             'currency': this.safeString (marketResolved, 'settle', this.safeString (marketResolved, 'quote')),
@@ -2679,7 +2679,7 @@ export default class coinbaseinternational extends Exchange {
         //
         const result = this.safeDict (response, 'result', {});
         const order = this.safeDict (result, 'order', {});
-        const trades = this.safeList (result, 'trades', []);
+        const trades = Array.isArray (result?.['trades']) ? result['trades'] : [];
         order['trades'] = trades;
         return this.parseOrder (order, market);
     }
@@ -2804,7 +2804,7 @@ export default class coinbaseinternational extends Exchange {
         //         ]
         //     }
         //
-        const rawOrders = this.safeList (response, 'result', []);
+        const rawOrders = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseOrders (rawOrders, market, since, limit);
     }
 
@@ -2916,7 +2916,7 @@ export default class coinbaseinternational extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const trades = this.safeList (result, 'trades', []);
+        const trades = Array.isArray (result?.['trades']) ? result['trades'] : [];
         return this.parseTrades (trades, market, since, limit);
     }
 
@@ -3187,7 +3187,7 @@ export default class coinbaseinternational extends Exchange {
         if (this.isNativeDeribitCredentials ()) {
             return undefined;
         }
-        const forceRefresh = this.safeBool (paramsResolved, 'forceRefresh', false);
+        const forceRefresh = paramsResolved?.['forceRefresh'] === true;
         const paramsOmitted = this.omit (paramsResolved, 'forceRefresh');
         const now = this.milliseconds ();
         const token = this.getV2AccessToken ();

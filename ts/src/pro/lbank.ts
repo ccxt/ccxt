@@ -276,7 +276,7 @@ export default class lbank extends lbankRest {
         const symbol = this.safeSymbol (marketId, undefined, '_');
         const watchOHLCVOptions: Dict = this.options['watchOHLCV'];
         const timeframes = this.safeDict (watchOHLCVOptions, 'timeframes', {});
-        const records = this.safeList (message, 'records');
+        const records = Array.isArray (message?.['records']) ? message['records'] : undefined;
         let timeframeId = '';
         let messageHash = '';
         if (records !== undefined) {
@@ -1095,7 +1095,7 @@ export default class lbank extends lbankRest {
                 //
                 // {"result":true,"data":"4e9958623e6006bd7b13ff9f36c03b36132f0f8da37f70b14ff2c4eab1fe0c97","error_code":0,"ts":1705602277198}
                 //
-                const result = this.safeBool (response, 'result', false);
+                const result = response?.['result'] === true;
                 if (!result) {
                     throw new ExchangeError (this.id + ' failed to get subscribe key');
                 }

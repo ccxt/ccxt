@@ -698,21 +698,21 @@ export default class kraken extends Exchange {
             if ((base === undefined) || (quote === undefined)) {
                 continue;
             }
-            const makerFees = this.safeList (market, 'fees_maker', []);
+            const makerFees = Array.isArray (market?.['fees_maker']) ? market['fees_maker'] : [];
             const firstMakerFee = this.safeList (makerFees, 0, []);
             const firstMakerFeeRate = this.safeString (firstMakerFee, 1);
             let maker: Num = undefined;
             if (firstMakerFeeRate !== undefined) {
                 maker = this.parseNumber (Precise.stringDiv (firstMakerFeeRate, '100'));
             }
-            const takerFees = this.safeList (market, 'fees', []);
+            const takerFees = Array.isArray (market?.['fees']) ? market['fees'] : [];
             const firstTakerFee = this.safeList (takerFees, 0, []);
             const firstTakerFeeRate = this.safeString (firstTakerFee, 1);
             let taker: Num = undefined;
             if (firstTakerFeeRate !== undefined) {
                 taker = this.parseNumber (Precise.stringDiv (firstTakerFeeRate, '100'));
             }
-            const leverageBuy = this.safeList (market, 'leverage_buy', []);
+            const leverageBuy = Array.isArray (market?.['leverage_buy']) ? market['leverage_buy'] : [];
             const leverageBuyLength = leverageBuy.length;
             const precisionPrice = this.parseNumber (this.parsePrecision (this.safeString (market, 'pair_decimals')));
             let precisionAmount: Num = this.parseNumber (this.parsePrecision (this.safeString (market, 'lot_decimals')));
@@ -1169,17 +1169,17 @@ export default class kraken extends Exchange {
         //     }
         //
         const symbol = this.safeSymbol (undefined, market);
-        const v = this.safeList (ticker, 'v', []);
+        const v = Array.isArray (ticker?.['v']) ? ticker['v'] : [];
         const baseVolume = this.safeString (v, 1);
-        const p = this.safeList (ticker, 'p', []);
+        const p = Array.isArray (ticker?.['p']) ? ticker['p'] : [];
         const vwap = this.safeString (p, 1);
         const quoteVolume = Precise.stringMul (baseVolume, vwap);
-        const c = this.safeList (ticker, 'c', []);
+        const c = Array.isArray (ticker?.['c']) ? ticker['c'] : [];
         const last = this.safeString (c, 0);
-        const high = this.safeList (ticker, 'h', []);
-        const low = this.safeList (ticker, 'l', []);
-        const bid = this.safeList (ticker, 'b', []);
-        const ask = this.safeList (ticker, 'a', []);
+        const high = Array.isArray (ticker?.['h']) ? ticker['h'] : [];
+        const low = Array.isArray (ticker?.['l']) ? ticker['l'] : [];
+        const bid = Array.isArray (ticker?.['b']) ? ticker['b'] : [];
+        const ask = Array.isArray (ticker?.['a']) ? ticker['a'] : [];
         return this.safeTicker ({
             'symbol': symbol,
             'timestamp': undefined,
@@ -2120,7 +2120,7 @@ export default class kraken extends Exchange {
         //         "oflags": "fciq"
         //     }
         //
-        const isUsingCost = this.safeBool (order, 'usingCost', false);
+        const isUsingCost = order?.['usingCost'] === true;
         const orderOmitted: Dict = this.omit (order, 'usingCost');
         const description = this.safeDict (orderOmitted, 'descr', {});
         const orderDescriptionObj = this.safeDict (orderOmitted, 'descr'); // can be null
@@ -2212,12 +2212,12 @@ export default class kraken extends Exchange {
         const status = this.parseOrderStatus (this.safeString (orderOmitted, 'status'));
         let id = this.safeStringN (orderOmitted, [ 'id', 'txid', 'order_id', 'amend_id' ]);
         if ((id === undefined) || (id.startsWith ('['))) {
-            const txid = this.safeList (orderOmitted, 'txid');
+            const txid = Array.isArray (orderOmitted?.['txid']) ? orderOmitted['txid'] : undefined;
             id = this.safeString (txid, 0);
         }
         const userref = this.safeString (orderOmitted, 'userref');
         const clientOrderId = this.safeString (orderOmitted, 'cl_ord_id', userref);
-        const rawTrades = this.safeList (orderOmitted, 'trades', []);
+        const rawTrades = Array.isArray (orderOmitted?.['trades']) ? orderOmitted['trades'] : [];
         const trades: List = [];
         for (let i = 0; i < rawTrades.length; i++) {
             const rawTradeId = this.safeString (rawTrades, i);
@@ -2583,7 +2583,7 @@ export default class kraken extends Exchange {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     override async fetchOrderTrades (id: string, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
-        const orderTrades = this.safeList (params, 'trades');
+        const orderTrades = Array.isArray (params?.['trades']) ? params['trades'] : undefined;
         const tradeIds: List = [];
         if (orderTrades === undefined) {
             throw new ArgumentsRequired (this.id + " fetchOrderTrades() requires a unified order structure in the params argument or a 'trades' param (an array of trade id strings)");
@@ -3284,7 +3284,7 @@ export default class kraken extends Exchange {
         //                       "time":  1529223212,
         //                     "status": "Success"                                                       } ] }
         //
-        const depositResult = this.safeList (response, 'result', []);
+        const depositResult = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseTransactionsByType ('deposit', depositResult, code, since, limit);
     }
 
@@ -3389,7 +3389,7 @@ export default class kraken extends Exchange {
         //        }
         //     }
         //
-        const resultList = this.safeList (response, 'result');
+        const resultList = Array.isArray (response?.['result']) ? response['result'] : undefined;
         if (resultList !== undefined) {
             return this.parseTransactionsByType ('withdrawal', resultList, code, since, limit);
         }
@@ -3399,7 +3399,7 @@ export default class kraken extends Exchange {
 
     addPaginationCursorToResult (result: Dict): Dict[] {
         const cursor = this.safeString (result, 'next_cursor');
-        const data: Dict[] = this.safeList (result, 'withdrawals', []);
+        const data: Dict[] = Array.isArray (result?.['withdrawals']) ? result['withdrawals'] : [];
         const dataLength = data.length;
         if (cursor !== undefined && dataLength > 0) {
             const last: Dict = this.extend ({}, this.safeDict (data, dataLength - 1, {}));
@@ -3466,7 +3466,7 @@ export default class kraken extends Exchange {
         //         ]
         //     }
         //
-        const result = this.safeList (response, 'result', []);
+        const result = Array.isArray (response?.['result']) ? response['result'] : [];
         return result;
     }
 
@@ -3531,7 +3531,7 @@ export default class kraken extends Exchange {
         //         ]
         //     }
         //
-        const result = this.safeList (response, 'result', []);
+        const result = Array.isArray (response?.['result']) ? response['result'] : [];
         const firstResult = this.safeDict (result, 0, {});
         if (firstResult === undefined) {
             throw new InvalidAddress (this.id + ' privatePostDepositAddresses() returned no addresses for ' + codeResolved);
@@ -3952,7 +3952,7 @@ export default class kraken extends Exchange {
             const result = this.safeDict (response, 'result');
             if (result !== undefined) {
                 if ('orders' in result) {
-                    const orders: Dict[] = this.safeList (result, 'orders', []);
+                    const orders: Dict[] = Array.isArray (result?.['orders']) ? result['orders'] : [];
                     for (let i = 0; i < orders.length; i++) {
                         const order = this.safeDict (orders, i);
                         const error = this.safeString (order, 'error');

@@ -528,7 +528,7 @@ export default class coinspot extends Exchange {
         //         ],
         //     }
         //
-        const trades: Dict[] = this.safeList (response, 'orders', []);
+        const trades: Dict[] = Array.isArray (response?.['orders']) ? response['orders'] : [];
         return this.parseTrades (trades, market, since, limit);
     }
 
@@ -582,13 +582,13 @@ export default class coinspot extends Exchange {
         //          },
         //      ]
         // }
-        const buyTrades: Dict[] = this.safeList (response, 'buyorders', []);
+        const buyTrades: Dict[] = Array.isArray (response?.['buyorders']) ? response['buyorders'] : [];
         for (let i = 0; i < buyTrades.length; i++) {
             const buyTrade: Dict = buyTrades[i];
             buyTrade['side'] = 'buy';
             buyTrades[i] = buyTrade;
         }
-        const sellTrades: Dict[] = this.safeList (response, 'sellorders', []);
+        const sellTrades: Dict[] = Array.isArray (response?.['sellorders']) ? response['sellorders'] : [];
         for (let i = 0; i < sellTrades.length; i++) {
             const sellTrade: Dict = sellTrades[i];
             sellTrade['side'] = 'sell';

@@ -328,7 +328,7 @@ export default class poloniex extends poloniexRest {
     override async cancelOrderWs (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
         const clientOrderId = this.safeString (params, 'clientOrderId');
         if (clientOrderId !== undefined) {
-            const clientOrderIds = this.safeList (params, 'clientOrderId', []);
+            const clientOrderIds = Array.isArray (params?.['clientOrderId']) ? params['clientOrderId'] : [];
             params['clientOrderIds'] = this.arrayConcat (clientOrderIds, [ clientOrderId ]);
         }
         const orders = await this.cancelOrdersWs ([ id ], symbol, params);
@@ -388,7 +388,7 @@ export default class poloniex extends poloniexRest {
         //    }
         //
         const messageHash = this.safeString (message, 'id');
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         const orders: Order[] = [];
         for (let i = 0; i < data.length; i++) {
             const order = data[i];
@@ -686,8 +686,8 @@ export default class poloniex extends poloniexRest {
         const client = this.client (url);
         this.setBalanceCache (client, name);
         const options: Dict = this.options['watchBalance'];
-        const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
-        const awaitBalanceSnapshot = this.safeBool (options, 'awaitBalanceSnapshot', true);
+        const fetchBalanceSnapshot = options?.['fetchBalanceSnapshot'] === true;
+        const awaitBalanceSnapshot = options?.['awaitBalanceSnapshot'] !== false;
         if ((fetchBalanceSnapshot) && (awaitBalanceSnapshot)) {
             await client.future (name + ':fetchBalanceSnapshot');
         }
@@ -699,7 +699,7 @@ export default class poloniex extends poloniexRest {
             return;
         }
         const options: Dict = this.options['watchBalance'];
-        const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
+        const fetchBalanceSnapshot = options?.['fetchBalanceSnapshot'] === true;
         if (fetchBalanceSnapshot) {
             const messageHash = type + ':fetchBalanceSnapshot';
             if (!(messageHash in client.futures)) {
@@ -793,7 +793,7 @@ export default class poloniex extends poloniexRest {
         //        ]
         //    }
         //
-        const dataList = this.safeList (message, 'data');
+        const dataList = Array.isArray (message?.['data']) ? message['data'] : undefined;
         const data = this.safeDict (dataList, 0, {});
         const channel = this.safeString (message, 'channel');
         const marketId = this.safeString (data, 'symbol');
@@ -837,7 +837,7 @@ export default class poloniex extends poloniexRest {
         //        ]
         //    }
         //
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const item = this.safeDict (data, i, {});
             const marketId = this.safeString (item, 'symbol');
@@ -1030,7 +1030,7 @@ export default class poloniex extends poloniexRest {
         //        ]
         //    }
         //
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         if (this.orders === undefined) {
             const limit = this.safeInteger (this.options, 'ordersLimit');
             this.orders = new ArrayCacheBySymbolById (limit);
@@ -1060,12 +1060,12 @@ export default class poloniex extends poloniexRest {
                         marketIds.push (marketId);
                         continue;
                     }
-                    previousOrder['trades'] = this.safeList (previousOrder, 'trades', []);
+                    previousOrder['trades'] = Array.isArray (previousOrder?.['trades']) ? previousOrder['trades'] : [];
                     previousOrder['trades'].push (trade);
                     previousOrder['lastTradeTimestamp'] = this.safeInteger (trade, 'timestamp');
                     let totalCost: Str = '0';
                     let totalAmount: Str = '0';
-                    const previousOrderTrades: Dict[] = this.safeList (previousOrder, 'trades', []);
+                    const previousOrderTrades: Dict[] = Array.isArray (previousOrder?.['trades']) ? previousOrder['trades'] : [];
                     for (let j = 0; j < previousOrderTrades.length; j++) {
                         const previousOrderTrade: Dict = this.safeDict (previousOrderTrades, j, {});
                         const cost = this.numberToString (previousOrderTrade['cost']);
@@ -1215,7 +1215,7 @@ export default class poloniex extends poloniexRest {
         //        ]
         //    }
         //
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         const newTickers: Dict = {};
         for (let i = 0; i < data.length; i++) {
             const marketId = this.safeString (data[i], 'symbol');
@@ -1293,7 +1293,7 @@ export default class poloniex extends poloniexRest {
         //        "action": "update"
         //    }
         //
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         const type = this.safeString (message, 'action');
         const snapshot = type === 'snapshot';
         const update = type === 'update';
@@ -1307,8 +1307,8 @@ export default class poloniex extends poloniexRest {
             const subscription = this.safeDict (client.subscriptions, messageHash, {});
             const limit = this.safeInteger (subscription, 'limit');
             const timestamp = this.safeInteger (item, 'ts');
-            const asks = this.safeList (item, 'asks', []);
-            const bids = this.safeList (item, 'bids', []);
+            const asks = Array.isArray (item?.['asks']) ? item['asks'] : [];
+            const bids = Array.isArray (item?.['bids']) ? item['bids'] : [];
             if (snapshot || update) {
                 if (!(symbol in this.orderbooks)) {
                     if (!snapshot) {
@@ -1378,12 +1378,12 @@ export default class poloniex extends poloniexRest {
         // message keeps a reference to the old object while Client.resolve is
         // a no-op with no waiter, so updates landing in that window would
         // never reach that consumer (same class as kraken issue #26773)
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const messageHash = 'balances';
         if (this.balance === undefined) {
             this.balance = {};
         }
-        this.balance['info'] = this.safeList (message, 'data', []);
+        this.balance['info'] = Array.isArray (message?.['data']) ? message['data'] : [];
         const firstBalance = this.safeDict (data, 0, {});
         const timestamp = this.safeInteger (firstBalance, 'ts');
         this.balance['timestamp'] = timestamp;
@@ -1466,7 +1466,7 @@ export default class poloniex extends poloniexRest {
         } else if (type === undefined) {
             this.handleOrderRequest (client, message);
         } else if (type in methods) {
-            const data = this.safeList (message, 'data', []);
+            const data = Array.isArray (message?.['data']) ? message['data'] : [];
             const dataLength = data.length;
             if (dataLength > 0) {
                 const method = methods[type];
@@ -1484,7 +1484,7 @@ export default class poloniex extends poloniexRest {
         //    }
         //
         const channel = this.safeString (message, 'channel', '');
-        const marketIds = this.safeList (message, 'symbols', []);
+        const marketIds = Array.isArray (message?.['symbols']) ? message['symbols'] : [];
         const timeframes: Dict = this.options['timeframes'];
         const timeframe = this.findTimeframe (channel, timeframes);
         for (let i = 0; i < marketIds.length; i++) {
@@ -1534,7 +1534,7 @@ export default class poloniex extends poloniexRest {
         //
         const id = this.safeString (message, 'id');
         const event = this.safeString (message, 'event');
-        const data = this.safeList (message, 'data');
+        const data = Array.isArray (message?.['data']) ? message['data'] : undefined;
         const first = this.safeDict (data, 0);
         const orderId = this.safeString (first, 'orderId');
         if ((event === 'error') || (orderId === '0')) {
@@ -1571,7 +1571,7 @@ export default class poloniex extends poloniexRest {
         //    }
         //
         const data = this.safeDict (message, 'data');
-        const success = this.safeBool (data, 'success', false);
+        const success = data?.['success'] === true;
         const messageHash = 'authenticated';
         if (success) {
             client.resolve (message, messageHash);

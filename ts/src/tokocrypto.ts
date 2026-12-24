@@ -778,7 +778,7 @@ export default class tokocrypto extends Exchange {
             await this.loadTimeDifference ();
         }
         const data: Dict = this.safeDict (response, 'data', {});
-        const list: Dict[] = this.safeList (data, 'list', []);
+        const list: Dict[] = Array.isArray (data?.['list']) ? data['list'] : [];
         return this.parseMarkets (list);
     }
 
@@ -795,11 +795,11 @@ export default class tokocrypto extends Exchange {
         }
         const settle = this.safeCurrencyCode (settleId);
         const symbol = base + '/' + quote;
-        const filters = this.safeList (market, 'filters', []);
+        const filters = Array.isArray (market?.['filters']) ? market['filters'] : [];
         const filtersByType = this.indexBy (filters, 'filterType');
         const status = this.safeString (market, 'spotTradingEnable');
         let active = (status === '1');
-        const permissions = this.safeList (market, 'permissions', []);
+        const permissions = Array.isArray (market?.['permissions']) ? market['permissions'] : [];
         for (let j = 0; j < permissions.length; j++) {
             if (this.safeString (permissions, j) === 'TRD_GRP_003') {
                 active = false;
@@ -1068,7 +1068,7 @@ export default class tokocrypto extends Exchange {
             side = this.safeStringLower (trade, 'side');
         } else {
             if (this.safeString (trade, 'isBuyer') !== undefined) {
-                side = (this.safeBool (trade, 'isBuyer', false)) ? 'buy' : 'sell'; // this is a true side
+                side = (trade?.['isBuyer'] === true) ? 'buy' : 'sell'; // this is a true side
             }
         }
         let fee: FeeString = undefined;
@@ -1079,10 +1079,10 @@ export default class tokocrypto extends Exchange {
             };
         }
         if (this.safeString (trade, 'isMaker') !== undefined) {
-            takerOrMaker = (this.safeBool (trade, 'isMaker', false)) ? 'maker' : 'taker';
+            takerOrMaker = (trade?.['isMaker'] === true) ? 'maker' : 'taker';
         }
         if (this.safeString (trade, 'maker') !== undefined) {
-            takerOrMaker = (this.safeBool (trade, 'maker', false)) ? 'maker' : 'taker';
+            takerOrMaker = (trade?.['maker'] === true) ? 'maker' : 'taker';
         }
         return this.safeTrade ({
             'info': trade,
@@ -1156,7 +1156,7 @@ export default class tokocrypto extends Exchange {
             //    }
             //
             const data: Dict = this.safeDict (responseInner, 'data', {});
-            const list = this.safeList (data, 'list', []);
+            const list = Array.isArray (data?.['list']) ? data['list'] : [];
             return this.parseTrades (list, market, since, limit);
         }
         if (limit !== undefined) {
@@ -1548,12 +1548,12 @@ export default class tokocrypto extends Exchange {
     }
 
     parseMarketKlines (response: Dict): List {
-        const dataList = this.safeList (response, 'data');
+        const dataList = Array.isArray (response?.['data']) ? response['data'] : undefined;
         if (dataList !== undefined) {
             return dataList;
         }
         const dataDict: Dict = this.safeDict (response, 'data', {});
-        return this.safeList (dataDict, 'list', []);
+        return Array.isArray (dataDict?.['list']) ? dataDict['list'] : [];
     }
 
     /**
@@ -1612,7 +1612,7 @@ export default class tokocrypto extends Exchange {
             'datetime': this.iso8601 (timestamp),
         };
         const data: Dict = this.safeDict (response, 'data', {});
-        const balances: Dict[] = this.safeList (data, 'accountAssets', []);
+        const balances: Dict[] = Array.isArray (data?.['accountAssets']) ? data['accountAssets'] : [];
         for (let i = 0; i < balances.length; i++) {
             const balance = this.safeDict (balances, i);
             const currencyId = this.safeString (balance, 'asset');
@@ -1767,7 +1767,7 @@ export default class tokocrypto extends Exchange {
         } else if (side === '1') {
             side = 'sell';
         }
-        const fills = this.safeList (order, 'fills', []);
+        const fills = Array.isArray (order?.['fills']) ? order['fills'] : [];
         const clientOrderId = this.safeString2 (order, 'clientOrderId', 'clientId');
         const timeInForce = this.parseTimeInForce (this.safeString (order, 'timeInForce'));
         // the order type carries the post only flag on its own, 7 on the open/v1
@@ -2098,7 +2098,7 @@ export default class tokocrypto extends Exchange {
         //     }
         //
         const data: Dict = this.safeDict (response, 'data', {});
-        const list: Dict[] = this.safeList (data, 'list', []);
+        const list: Dict[] = Array.isArray (data?.['list']) ? data['list'] : [];
         const rawOrder: Dict = this.safeDict (list, 0, {});
         return this.parseOrder (rawOrder);
     }
@@ -2173,7 +2173,7 @@ export default class tokocrypto extends Exchange {
         //     }
         //
         const data: Dict = this.safeDict (response, 'data', {});
-        const orders: Dict[] = this.safeList (data, 'list', []);
+        const orders: Dict[] = Array.isArray (data?.['list']) ? data['list'] : [];
         return this.parseOrders (orders, market, since, limit);
     }
 
@@ -2315,7 +2315,7 @@ export default class tokocrypto extends Exchange {
         //     }
         //
         const data: Dict = this.safeDict (response, 'data', {});
-        const trades: Dict[] = this.safeList (data, 'list', []);
+        const trades: Dict[] = Array.isArray (data?.['list']) ? data['list'] : [];
         return this.parseTrades (trades, market, since, limit);
     }
 
@@ -2438,7 +2438,7 @@ export default class tokocrypto extends Exchange {
         //     }
         //
         const data: Dict = this.safeDict (response, 'data', {});
-        const deposits: Dict[] = this.safeList (data, 'list', []);
+        const deposits: Dict[] = Array.isArray (data?.['list']) ? data['list'] : [];
         return this.parseTransactions (deposits, currency, since, limit);
     }
 
@@ -2498,7 +2498,7 @@ export default class tokocrypto extends Exchange {
         //     }
         //
         const data: Dict = this.safeDict (response, 'data', {});
-        const withdrawals: Dict[] = this.safeList (data, 'list', []);
+        const withdrawals: Dict[] = Array.isArray (data?.['list']) ? data['list'] : [];
         return this.parseTransactions (withdrawals, currency, since, limit);
     }
 
@@ -2830,7 +2830,7 @@ export default class tokocrypto extends Exchange {
 
     override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict | List, config: Dict = {}): Int {
         const paramsDict: Dict = this.extend ({}, params);
-        const byLimit: Num[][] = this.safeList (config, 'byLimit', []);
+        const byLimit: Num[][] = Array.isArray (config?.['byLimit']) ? config['byLimit'] : [];
         if (('noCoin' in paramsDict) && !('coin' in paramsDict)) {
             return this.safeInteger (config, 'noCoin');
         } else if (('noSymbol' in paramsDict) && !('symbol' in paramsDict)) {

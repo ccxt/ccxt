@@ -1760,6 +1760,357 @@ function printMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: '
 // Typed `this.safe*` / `this.extend` / `this.deepExtend` / `this.omit` calls
 // ---------------------------------------------------------------------------
 
+const SPECIAL_KEYREAD_KEYS = new Set(['cache', 'hashmap', 'subscriptions', 'futures']);
+
+function isNonNegativeIntString(s: string): boolean {
+    return /^\d+$/.test(s);
+}
+
+function isPureSafeExpr(expr: IRExpr): boolean {
+    switch (expr.kind) {
+    case 'strLit':
+    case 'intLit':
+    case 'floatLit':
+    case 'boolLit':
+    case 'nullLit':
+    case 'varRef':
+    case 'thisRef':
+        return true;
+    case 'paren':
+    case 'cast':
+        return isPureSafeExpr(expr.expr);
+    case 'arith':
+        return isPureSafeExpr(expr.left) && (!expr.right || isPureSafeExpr(expr.right));
+    case 'arrayLit':
+        return expr.elements.every((el) => !el.spread && isPureSafeExpr(el.expr));
+    case 'dictLit':
+        return expr.entries.every((en) => !en.spread && isPureSafeExpr(en.key) && isPureSafeExpr(en.value));
+    case 'propGet':
+        return isPureSafeExpr(expr.target);
+    case 'dictGet':
+        return isPureSafeExpr(expr.target) && isPureSafeExpr(expr.key);
+    case 'arrGet':
+        return isPureSafeExpr(expr.target) && isPureSafeExpr(expr.index);
+    case 'methodCall':
+        return expr.receiver.kind === 'thisRef'
+            && (expr.method === 'safeDict' || expr.method === 'safeDict2' || expr.method === 'safeDictN'
+                || expr.method === 'safeList' || expr.method === 'safeList2' || expr.method === 'safeListN'
+                || expr.method === 'safeBool' || expr.method === 'safeBool2' || expr.method === 'safeBoolN')
+            && expr.args.every(isPureSafeExpr);
+    default:
+        return false;
+    }
+}
+
+type SafeShapeKind = 'bool' | 'dict' | 'list';
+
+function safeExtractFn(kind: SafeShapeKind): string {
+    return kind === 'bool' ? 'Value::as_bool' : kind === 'dict' ? 'Value::as_dict' : 'Value::as_list';
+}
+
+function safeExtractMeth(kind: SafeShapeKind): string {
+    return kind === 'bool' ? 'as_bool()' : kind === 'dict' ? 'as_dict()' : 'as_list()';
+}
+
+function isDictLikeTy(ty: RustTy): boolean {
+    return ty === 'Dict' || ty === 'DictRef' || ty === 'IndexMap';
+}
+
+function isOptDictLikeTy(ty: RustTy): boolean {
+    return ty === 'OptDict' || ty === 'OptDictRef';
+}
+
+function isListLikeTy(ty: RustTy): boolean {
+    return ty === 'List' || ty === 'ListRef' || ty === 'VecValue';
+}
+
+function isOptListLikeTy(ty: RustTy): boolean {
+    return ty === 'OptList' || ty === 'OptListRef';
+}
+
+function isRecordLikeTy(ty: RustTy): boolean {
+    return ty === 'Market' || ty === 'MarketRef' || ty === 'Currency' || ty === 'CurrencyRef';
+}
+
+function isOptRecordLikeTy(ty: RustTy): boolean {
+    return ty === 'OptMarket' || ty === 'OptMarketRef' || ty === 'OptCurrency' || ty === 'OptCurrencyRef';
+}
+
+function isKeyReadParamExpr(ctx: RustMethodContext, obj: TypedExpr, objIr: IRExpr): boolean {
+    const krs = ctx.base?.keyReadParams;
+    if (!krs || krs.size === 0) return false;
+    if (obj.varName && krs.has(obj.varName)) return true;
+    let cur: IRExpr = objIr;
+    while (cur.kind === 'paren' || cur.kind === 'cast') cur = cur.expr;
+    return cur.kind === 'varRef' && krs.has(cur.name);
+}
+
+function buildNativeSafeLookup(
+    ctx: RustMethodContext,
+    obj: TypedExpr,
+    objIr: IRExpr,
+    keyIr: IRExpr,
+    kind: SafeShapeKind,
+    canBorrowObj: boolean,
+): string | null {
+    if (isKeyReadParamExpr(ctx, obj, objIr)) return null;
+    if (obj.borrowsSelf && needsMutableReceiver(ctx, keyIr)) return null;
+    const extractFn = safeExtractFn(kind);
+    const extractMeth = safeExtractMeth(kind);
+    const ownSuffix = (kind === 'bool' || canBorrowObj) ? '' : '.map(Arc::clone)';
+
+    // Value / ValRef: only non-numeric, non-special string literal keys.
+    if (obj.ty === 'Value' || obj.ty === 'ValRef') {
+        if (keyIr.kind !== 'strLit') return null;
+        if (isNonNegativeIntString(keyIr.value) || SPECIAL_KEYREAD_KEYS.has(keyIr.value)) return null;
+        return `(${obj.code}).at(${escapeRustString(keyIr.value)}).${extractMeth}${ownSuffix}`;
+    }
+
+    // Dict / DictRef / IndexMap / Market / MarketRef / Currency / CurrencyRef
+    if (isDictLikeTy(obj.ty) || isRecordLikeTy(obj.ty)) {
+        const isRec = isRecordLikeTy(obj.ty);
+        const readOn = (recv: string, keyExpr: string) => isRec
+            ? `(${recv}).raw.at(${keyExpr}).${extractMeth}${ownSuffix}`
+            : `(${recv}).get(${keyExpr}).and_then(${extractFn})${ownSuffix}`;
+        if (keyIr.kind === 'strLit') {
+            if (SPECIAL_KEYREAD_KEYS.has(keyIr.value)) return null;
+            return readOn(obj.code, escapeRustString(keyIr.value));
+        }
+        if (keyIr.kind === 'intLit') {
+            return readOn(obj.code, escapeRustString(String(Math.trunc(keyIr.value))));
+        }
+        const k = printExpr(ctx, keyIr);
+        if (k.ty === 'StrRef') return readOn(obj.code, k.code);
+        if (k.ty === 'String') return readOn(obj.code, `(${k.code}).as_str()`);
+        if (k.ty === 'i64') return readOn(obj.code, `(${k.code}).to_string().as_str()`);
+        const needBindObj = !canBorrowObj || objIr.kind !== 'varRef';
+        const bindObj = needBindObj
+            ? `let __o = ${canBorrowObj ? (isRefTy(obj.ty) ? obj.code : `&(${obj.code})`) : obj.code}; `
+            : '';
+        const recvRef = needBindObj ? '__o' : obj.code;
+        const wrapBlock = (body: string) => needBindObj ? `{ ${bindObj}${body} }` : `(${body})`;
+        if (k.ty === 'OptStrRef' || k.ty === 'OptString') {
+            const kOpt = k.ty === 'OptStrRef' ? k.code : `(${k.code}).as_deref()`;
+            return wrapBlock(`if let Some(__k) = ${kOpt} { ${readOn(recvRef, '__k')} } else { None }`);
+        }
+        if (k.ty === 'OptI64') {
+            return wrapBlock(`if let Some(__n) = ${k.code} { ${readOn(recvRef, '__n.to_string().as_str()')} } else { None }`);
+        }
+        if (k.ty === 'Value' || k.ty === 'ValRef') {
+            return wrapBlock(`if let Some(__k) = (${k.code}).as_text() { ${readOn(recvRef, '__k.as_ref()')} } else { None }`);
+        }
+        return null;
+    }
+
+    // OptDict / OptDictRef / OptMarket / OptMarketRef / OptCurrency / OptCurrencyRef
+    if (isOptDictLikeTy(obj.ty) || isOptRecordLikeTy(obj.ty)) {
+        const isRec = isOptRecordLikeTy(obj.ty);
+        const optRef = isRefTy(obj.ty) ? obj.code : `(${obj.code}).as_ref()`;
+        const readField = (keyExpr: string) => isRec
+            ? `__d.raw.at(${keyExpr}).${extractMeth}${ownSuffix}`
+            : `__d.get(${keyExpr}).and_then(${extractFn})${ownSuffix}`;
+        if (keyIr.kind === 'strLit') {
+            if (SPECIAL_KEYREAD_KEYS.has(keyIr.value)) return null;
+            return `(if let Some(__d) = ${optRef} { ${readField(escapeRustString(keyIr.value))} } else { None })`;
+        }
+        if (keyIr.kind === 'intLit') {
+            return `(if let Some(__d) = ${optRef} { ${readField(escapeRustString(String(Math.trunc(keyIr.value))))} } else { None })`;
+        }
+        const k = printExpr(ctx, keyIr);
+        if (k.ty === 'StrRef') {
+            return isPureSafeExpr(keyIr)
+                ? `(if let Some(__d) = ${optRef} { ${readField(k.code)} } else { None })`
+                : `(if let (Some(__d), __k) = (${optRef}, ${k.code}) { ${readField('__k')} } else { None })`;
+        }
+        if (k.ty === 'String') {
+            return isPureSafeExpr(keyIr)
+                ? `(if let Some(__d) = ${optRef} { ${readField(`(${k.code}).as_str()`)} } else { None })`
+                : `(if let (Some(__d), __k) = (${optRef}, ${k.code}) { ${readField('__k.as_str()')} } else { None })`;
+        }
+        if (k.ty === 'OptStrRef' || k.ty === 'OptString') {
+            const kOpt = k.ty === 'OptStrRef' ? k.code : `(${k.code}).as_deref()`;
+            return `(if let (Some(__d), Some(__k)) = (${optRef}, ${kOpt}) { ${readField('__k')} } else { None })`;
+        }
+        if (k.ty === 'i64') {
+            return `(if let (Some(__d), __n) = (${optRef}, ${k.code}) { ${readField('__n.to_string().as_str()')} } else { None })`;
+        }
+        if (k.ty === 'OptI64') {
+            return `(if let (Some(__d), Some(__n)) = (${optRef}, ${k.code}) { ${readField('__n.to_string().as_str()')} } else { None })`;
+        }
+        if (k.ty === 'Value' || k.ty === 'ValRef') {
+            return `(if let (Some(__d), Some(__k)) = (${optRef}, (${k.code}).as_text()) { ${readField('__k.as_ref()')} } else { None })`;
+        }
+        return null;
+    }
+
+    // List / ListRef / VecValue
+    if (isListLikeTy(obj.ty)) {
+        if (keyIr.kind === 'strLit') return null;
+        if (keyIr.kind === 'intLit') {
+            const n = Math.trunc(keyIr.value);
+            if (n < 0) return null;
+            return `(${obj.code}).get(${n}usize).and_then(${extractFn})${ownSuffix}`;
+        }
+        const k = printExpr(ctx, keyIr);
+        const needBindObj = !canBorrowObj || objIr.kind !== 'varRef';
+        const bindObj = needBindObj
+            ? `let __a = ${canBorrowObj ? (isRefTy(obj.ty) ? obj.code : `&(${obj.code})`) : obj.code}; `
+            : '';
+        const recvRef = needBindObj ? '__a' : obj.code;
+        const wrapBlock = (body: string) => needBindObj ? `{ ${bindObj}${body} }` : `(${body})`;
+        const getIdx = (idxExpr: string) => `(${recvRef}).get(${idxExpr}).and_then(${extractFn})${ownSuffix}`;
+        if (k.ty === 'i64') {
+            return wrapBlock(`if let Ok(__i) = usize::try_from(${k.code}) { ${getIdx('__i')} } else { None }`);
+        }
+        if (k.ty === 'OptI64') {
+            return wrapBlock(`if let Some(__n) = ${k.code} { if let Ok(__i) = usize::try_from(__n) { ${getIdx('__i')} } else { None } } else { None }`);
+        }
+        if (k.ty === 'StrRef' || k.ty === 'String') {
+            const sExpr = k.ty === 'StrRef' ? k.code : `(${k.code}).as_str()`;
+            return wrapBlock(`if let Ok(__i) = (${sExpr}).parse::<usize>() { ${getIdx('__i')} } else { None }`);
+        }
+        if (k.ty === 'OptStrRef' || k.ty === 'OptString') {
+            const sOpt = k.ty === 'OptStrRef' ? k.code : `(${k.code}).as_deref()`;
+            return wrapBlock(`if let Some(__s) = ${sOpt} { if let Ok(__i) = __s.parse::<usize>() { ${getIdx('__i')} } else { None } } else { None }`);
+        }
+        return null;
+    }
+
+    // OptList / OptListRef
+    if (isOptListLikeTy(obj.ty)) {
+        if (keyIr.kind === 'strLit') return null;
+        const optRef = isRefTy(obj.ty) ? obj.code : `(${obj.code}).as_ref()`;
+        if (keyIr.kind === 'intLit') {
+            const n = Math.trunc(keyIr.value);
+            if (n < 0) return null;
+            return `(if let Some(__a) = ${optRef} { __a.get(${n}usize).and_then(${extractFn})${ownSuffix} } else { None })`;
+        }
+        const k = printExpr(ctx, keyIr);
+        if (k.ty === 'i64') {
+            return `(if let (Some(__a), Ok(__i)) = (${optRef}, usize::try_from(${k.code})) { __a.get(__i).and_then(${extractFn})${ownSuffix} } else { None })`;
+        }
+        if (k.ty === 'OptI64') {
+            return `(if let (Some(__a), Some(__n)) = (${optRef}, ${k.code}) { if let Ok(__i) = usize::try_from(__n) { __a.get(__i).and_then(${extractFn})${ownSuffix} } else { None } } else { None })`;
+        }
+        if (k.ty === 'StrRef' || k.ty === 'String') {
+            const sExpr = k.ty === 'StrRef' ? k.code : `(${k.code}).as_str()`;
+            return `(if let (Some(__a), Ok(__i)) = (${optRef}, (${sExpr}).parse::<usize>()) { __a.get(__i).and_then(${extractFn})${ownSuffix} } else { None })`;
+        }
+        if (k.ty === 'OptStrRef' || k.ty === 'OptString') {
+            const sOpt = k.ty === 'OptStrRef' ? k.code : `(${k.code}).as_deref()`;
+            return `(if let (Some(__a), Some(__s)) = (${optRef}, ${sOpt}) { if let Ok(__i) = __s.parse::<usize>() { __a.get(__i).and_then(${extractFn})${ownSuffix} } else { None } } else { None })`;
+        }
+        return null;
+    }
+
+    return null;
+}
+
+function buildNativeSafe2Lookup(
+    ctx: RustMethodContext,
+    obj: TypedExpr,
+    objIr: IRExpr,
+    k1Ir: IRExpr,
+    k2Ir: IRExpr,
+    kind: SafeShapeKind,
+    canBorrowObj: boolean,
+): string | null {
+    if (isKeyReadParamExpr(ctx, obj, objIr)) return null;
+    if (!isPureSafeExpr(k1Ir) || !isPureSafeExpr(k2Ir)) return null;
+    const extractFn = safeExtractFn(kind);
+    const extractMeth = safeExtractMeth(kind);
+    const ownSuffix = (kind === 'bool' || canBorrowObj) ? '' : '.map(Arc::clone)';
+    const ownBind = (kind === 'bool' || canBorrowObj) ? '__v' : 'Arc::clone(__v)';
+
+    const isVal = obj.ty === 'Value' || obj.ty === 'ValRef';
+    const isDict = isDictLikeTy(obj.ty);
+    const isOptDict = isOptDictLikeTy(obj.ty);
+    const isRec = isRecordLikeTy(obj.ty);
+    const isOptRec = isOptRecordLikeTy(obj.ty);
+    if (!isVal && !isDict && !isOptDict && !isRec && !isOptRec) return null;
+
+    const useAt = isVal || isRec || isOptRec;
+    const keyLookup = (recv: string, kIr: IRExpr): string | null => {
+        const atRecv = (isRec || isOptRec) ? `(${recv}).raw` : `(${recv})`;
+        const read = (kStr: string) => useAt
+            ? `${atRecv}.at(${kStr}).${extractMeth}`
+            : `(${recv}).get(${kStr}).and_then(${extractFn})`;
+        if (kIr.kind === 'strLit') {
+            if (SPECIAL_KEYREAD_KEYS.has(kIr.value)) return null;
+            if (isVal && isNonNegativeIntString(kIr.value)) return null;
+            return read(escapeRustString(kIr.value));
+        }
+        if (isVal) return null;
+        if (kIr.kind === 'intLit') {
+            return read(escapeRustString(String(Math.trunc(kIr.value))));
+        }
+        const k = printExpr(ctx, kIr);
+        if (k.ty === 'StrRef') return read(k.code);
+        if (k.ty === 'String') return read(`(${k.code}).as_str()`);
+        if (k.ty === 'OptStrRef' || k.ty === 'OptString') {
+            const kOpt = k.ty === 'OptStrRef' ? k.code : `(${k.code}).as_deref()`;
+            return `(if let Some(__k) = ${kOpt} { ${read('__k')} } else { None })`;
+        }
+        return null;
+    };
+
+    if (isOptDict || isOptRec) {
+        const e1 = keyLookup('__d', k1Ir);
+        const e2 = keyLookup('__d', k2Ir);
+        if (!e1 || !e2) return null;
+        const optRef = isRefTy(obj.ty) ? obj.code : `(${obj.code}).as_ref()`;
+        return `(if let Some(__d) = ${optRef} { if let Some(__v) = ${e1} { Some(${ownBind}) } else { ${e2}${ownSuffix} } } else { None })`;
+    }
+    const direct = canBorrowObj && objIr.kind === 'varRef';
+    const recv = direct ? obj.code : '__o';
+    const e1 = keyLookup(recv, k1Ir);
+    const e2 = keyLookup(recv, k2Ir);
+    if (!e1 || !e2) return null;
+    if (direct) {
+        return `(if let Some(__v) = ${e1} { Some(__v) } else { ${e2} })`;
+    }
+    const bindObj = canBorrowObj ? (isRefTy(obj.ty) ? obj.code : `&(${obj.code})`) : obj.code;
+    return `{ let __o = ${bindObj}; if let Some(__v) = ${e1} { Some(${ownBind}) } else { ${e2}${ownSuffix} } }`;
+}
+
+function buildNativeSafeNLookup(
+    ctx: RustMethodContext,
+    obj: TypedExpr,
+    objIr: IRExpr,
+    keysIr: IRExpr,
+    kind: SafeShapeKind,
+    canBorrowObj: boolean,
+): string | null {
+    if (isKeyReadParamExpr(ctx, obj, objIr)) return null;
+    if (keysIr.kind !== 'arrayLit' || keysIr.elements.length === 0) return null;
+    const keyLits: string[] = [];
+    const isVal = obj.ty === 'Value' || obj.ty === 'ValRef';
+    const isDict = isDictLikeTy(obj.ty);
+    const isOptDict = isOptDictLikeTy(obj.ty);
+    const isRec = isRecordLikeTy(obj.ty);
+    const isOptRec = isOptRecordLikeTy(obj.ty);
+    if (!isVal && !isDict && !isOptDict && !isRec && !isOptRec) return null;
+    for (const el of keysIr.elements) {
+        if (el.spread || el.expr.kind !== 'strLit') return null;
+        const s = el.expr.value;
+        if (SPECIAL_KEYREAD_KEYS.has(s)) return null;
+        if (isVal && isNonNegativeIntString(s)) return null;
+        keyLits.push(escapeRustString(s));
+    }
+    const extractMeth = safeExtractMeth(kind);
+    const ownSuffix = (kind === 'bool' || canBorrowObj) ? '' : '.map(Arc::clone)';
+    const arr = `[${keyLits.join(', ')}]`;
+    const loopBody = (isDict || isOptDict)
+        ? `for __k in ${arr} { if let Some(__x) = __o.get(__k) { if !matches!(__x, Value::Null) && __x.as_str() != Some("") { __v = __x; break; } } }`
+        : `for __k in ${arr} { let __x = ${(isRec || isOptRec) ? '__o.raw' : '__o'}.at(__k); if !matches!(__x, Value::Null) && __x.as_str() != Some("") { __v = __x; break; } }`;
+    if (isOptDict || isOptRec) {
+        const optRef = isRefTy(obj.ty) ? obj.code : `(${obj.code}).as_ref()`;
+        return `(if let Some(__o) = ${optRef} { let mut __v: &Value = &NULL; ${loopBody} __v.${extractMeth}${ownSuffix} } else { None })`;
+    }
+    const bindObj = canBorrowObj ? (isRefTy(obj.ty) ? obj.code : `&(${obj.code})`) : obj.code;
+    return `{ let __o = ${bindObj}; let mut __v: &Value = &NULL; ${loopBody} __v.${extractMeth}${ownSuffix} }`;
+}
+
 // The runtime accepts static fallback keys without allocating a Value list.
 function lookupKeys(ctx: RustMethodContext, keys: IRExpr): string {
     if (keys.kind === 'arrayLit' && keys.elements.every(e => !e.spread && e.expr.kind === 'strLit')) {
@@ -1935,20 +2286,32 @@ function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IREx
     // ---- safeBool / safeBool2 / safeBoolN ----
     if (m === 'safeBool' || m === 'safeBool2' || m === 'safeBoolN') {
         const obj = printExpr(ctx, rawIrArgs[0]);
+        const defIr = m === 'safeBool2' ? rawIrArgs[3] : rawIrArgs[2];
+        const pureDef = !defIr || isNullLit(defIr) || isPureSafeExpr(defIr);
+        const canBorrowObj = (Boolean(obj.place) || isRefTy(obj.ty))
+            && !(obj.borrowsSelf && rawIrArgs.slice(1).some((a) => needsMutableReceiver(ctx, a)));
+        let nativeOpt: string | null = null;
+        if (pureDef) {
+            if (m === 'safeBool' && rawIrArgs[1]) {
+                nativeOpt = buildNativeSafeLookup(ctx, obj, rawIrArgs[0], rawIrArgs[1], 'bool', canBorrowObj);
+            } else if (m === 'safeBool2' && rawIrArgs[1] && rawIrArgs[2]) {
+                nativeOpt = buildNativeSafe2Lookup(ctx, obj, rawIrArgs[0], rawIrArgs[1], rawIrArgs[2], 'bool', canBorrowObj);
+            } else if (m === 'safeBoolN' && rawIrArgs[1]) {
+                nativeOpt = buildNativeSafeNLookup(ctx, obj, rawIrArgs[0], rawIrArgs[1], 'bool', canBorrowObj);
+            }
+        }
         let call: string;
-        let defIr: IRExpr | undefined;
-        if (m === 'safeBool') {
-            defIr = rawIrArgs[2];
+        if (nativeOpt !== null) {
+            call = nativeOpt;
+        } else if (m === 'safeBool') {
             call = rawIrArgs[1]?.kind === 'strLit'
                 ? `self.safe_bool_k_opt(${toKeyReadArg(obj)}, ${escapeRustString(rawIrArgs[1].value)}, &[])`
                 : `self.safe_bool_opt(${toKeyReadArg(obj)}, ${toScalarArg(printExpr(ctx, rawIrArgs[1]))}, &[])`;
         } else if (m === 'safeBool2') {
-            defIr = rawIrArgs[3];
             const k1 = coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx);
             const k2 = coerce(printExpr(ctx, rawIrArgs[2]), 'Value', ctx);
             call = `self.safe_bool2_opt(${toKeyReadArg(obj)}, ${k1}, ${k2}, &[])`;
         } else {
-            defIr = rawIrArgs[2];
             const keys = coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx);
             call = `self.safe_bool_n_opt(${toKeyReadArg(obj)}, ${keys}, &[])`;
         }
@@ -1963,83 +2326,141 @@ function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IREx
     }
 
     // ---- safeDict / safeDict2 / safeDictN ----
-    if (m === 'safeDict') {
+    if (m === 'safeDict' || m === 'safeDict2' || m === 'safeDictN') {
         const obj = printExpr(ctx, rawIrArgs[0]);
-        const defIr = rawIrArgs[2];
+        const defIr = m === 'safeDict2' ? rawIrArgs[3] : rawIrArgs[2];
+        const isNoDef = !defIr || isNullLit(defIr);
         const isEmptyDictDef = defIr?.kind === 'dictLit' && defIr.entries.length === 0;
-        const keyLit = rawIrArgs[1]?.kind === 'strLit' ? rawIrArgs[1].value : null;
-        if (keyLit !== null) {
-            if (!defIr || isNullLit(defIr)) return typed(`self.safe_dict_k_o(${toKeyReadArg(obj)}, ${escapeRustString(keyLit)})`, 'OptDict');
-            if (isEmptyDictDef) return typed(`self.safe_dict_k_t(${toKeyReadArg(obj)}, ${escapeRustString(keyLit)})`, 'Dict');
-            const def = printExpr(ctx, defIr);
-            if (def.ty === 'Dict' || def.ty === 'DictRef' || def.ty === 'IndexMap') return typed(`self.safe_dict_k_or(${toKeyReadArg(obj)}, ${escapeRustString(keyLit)}, ${coerce(def, 'Value', ctx)})`, 'Dict');
-            return typed(`self.safe_dict_k_or_o(${toKeyReadArg(obj)}, ${escapeRustString(keyLit)}, ${coerce(def, 'Value', ctx)})`, 'OptDict');
+        const pureDef = isNoDef || isEmptyDictDef || isPureSafeExpr(defIr);
+        const canBorrowObj = (Boolean(obj.place) || isRefTy(obj.ty))
+            && !(obj.borrowsSelf && rawIrArgs.slice(1).some((a) => needsMutableReceiver(ctx, a)));
+        let nativeOpt: string | null = null;
+        if (pureDef) {
+            if (m === 'safeDict' && rawIrArgs[1]) {
+                nativeOpt = buildNativeSafeLookup(ctx, obj, rawIrArgs[0], rawIrArgs[1], 'dict', canBorrowObj);
+            } else if (m === 'safeDict2' && rawIrArgs[1] && rawIrArgs[2]) {
+                nativeOpt = buildNativeSafe2Lookup(ctx, obj, rawIrArgs[0], rawIrArgs[1], rawIrArgs[2], 'dict', canBorrowObj);
+            } else if (m === 'safeDictN' && rawIrArgs[1]) {
+                nativeOpt = buildNativeSafeNLookup(ctx, obj, rawIrArgs[0], rawIrArgs[1], 'dict', canBorrowObj);
+            }
         }
-        const k = toScalarArg(printExpr(ctx, rawIrArgs[1]));
-        if (!defIr || isNullLit(defIr)) return typed(`self.safe_dict_or_o(${toKeyReadArg(obj)}, ${k}, Value::Null)`, 'OptDict');
-        if (isEmptyDictDef) return typed(`self.safe_dict_or(${toKeyReadArg(obj)}, ${k}, Value::Null)`, 'Dict');
-        const def = printExpr(ctx, defIr);
-        if (def.ty === 'Dict' || def.ty === 'DictRef' || def.ty === 'IndexMap') return typed(`self.safe_dict_or(${toKeyReadArg(obj)}, ${k}, ${coerce(def, 'Value', ctx)})`, 'Dict');
-        return typed(`self.safe_dict_or_o(${toKeyReadArg(obj)}, ${k}, ${coerce(def, 'Value', ctx)})`, 'OptDict');
-    }
-    if (m === 'safeDict2') {
-        const obj = printExpr(ctx, rawIrArgs[0]);
-        const k1 = coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx);
-        const k2 = coerce(printExpr(ctx, rawIrArgs[2]), 'Value', ctx);
-        const defIr = rawIrArgs[3];
-        if (!defIr || isNullLit(defIr)) return typed(`self.safe_dict2_o(${toKeyReadArg(obj)}, ${k1}, ${k2})`, 'OptDict');
-        if (defIr.kind === 'dictLit' && defIr.entries.length === 0) return typed(`self.safe_dict2_t(${toKeyReadArg(obj)}, ${k1}, ${k2})`, 'Dict');
-        const def = printExpr(ctx, defIr);
-        if (def.ty === 'Dict' || def.ty === 'DictRef' || def.ty === 'IndexMap') {
-            return typed(`(if let Some(__d) = self.safe_dict2_o(${toKeyReadArg(obj)}, ${k1}, ${k2}) { __d } else { ${coerce(def, 'Dict', ctx)} })`, 'Dict');
+        if (nativeOpt !== null) {
+            if (isNoDef) {
+                return canBorrowObj
+                    ? { code: nativeOpt, ty: 'OptDictRef', ...(obj.borrowsSelf ? { borrowsSelf: true } : {}) }
+                    : typed(nativeOpt, 'OptDict');
+            }
+            if (isEmptyDictDef) {
+                return canBorrowObj
+                    ? { code: `${nativeOpt}.unwrap_or(empty_dict())`, ty: 'DictRef', ...(obj.borrowsSelf ? { borrowsSelf: true } : {}) }
+                    : typed(`${nativeOpt}.unwrap_or_default()`, 'Dict');
+            }
+            const def = printExpr(ctx, defIr!);
+            if (def.ty === 'Dict' || def.ty === 'DictRef' || def.ty === 'IndexMap') {
+                const found = canBorrowObj ? 'Arc::clone(__d)' : '__d';
+                return typed(`(if let Some(__d) = ${nativeOpt} { ${found} } else { ${coerce(def, 'Dict', ctx)} })`, 'Dict');
+            }
+            const found = canBorrowObj ? 'Some(Arc::clone(__d))' : 'Some(__d)';
+            return typed(`(if let Some(__d) = ${nativeOpt} { ${found} } else { ${coerce(def, 'OptDict', ctx)} })`, 'OptDict');
         }
-        return typed(`(if let Some(__d) = self.safe_dict2_o(${toKeyReadArg(obj)}, ${k1}, ${k2}) { Some(__d) } else { ${coerce(def, 'OptDict', ctx)} })`, 'OptDict');
-    }
-    if (m === 'safeDictN') {
-        const obj = printExpr(ctx, rawIrArgs[0]);
+        if (m === 'safeDict') {
+            const keyLit = rawIrArgs[1]?.kind === 'strLit' ? rawIrArgs[1].value : null;
+            if (keyLit !== null) {
+                if (isNoDef) return typed(`self.safe_dict_k_o(${toKeyReadArg(obj)}, ${escapeRustString(keyLit)})`, 'OptDict');
+                if (isEmptyDictDef) return typed(`self.safe_dict_k_t(${toKeyReadArg(obj)}, ${escapeRustString(keyLit)})`, 'Dict');
+                const def = printExpr(ctx, defIr!);
+                if (def.ty === 'Dict' || def.ty === 'DictRef' || def.ty === 'IndexMap') return typed(`self.safe_dict_k_or(${toKeyReadArg(obj)}, ${escapeRustString(keyLit)}, ${coerce(def, 'Value', ctx)})`, 'Dict');
+                return typed(`self.safe_dict_k_or_o(${toKeyReadArg(obj)}, ${escapeRustString(keyLit)}, ${coerce(def, 'Value', ctx)})`, 'OptDict');
+            }
+            const k = toScalarArg(printExpr(ctx, rawIrArgs[1]));
+            if (isNoDef) return typed(`self.safe_dict_or_o(${toKeyReadArg(obj)}, ${k}, Value::Null)`, 'OptDict');
+            if (isEmptyDictDef) return typed(`self.safe_dict_or(${toKeyReadArg(obj)}, ${k}, Value::Null)`, 'Dict');
+            const def = printExpr(ctx, defIr!);
+            if (def.ty === 'Dict' || def.ty === 'DictRef' || def.ty === 'IndexMap') return typed(`self.safe_dict_or(${toKeyReadArg(obj)}, ${k}, ${coerce(def, 'Value', ctx)})`, 'Dict');
+            return typed(`self.safe_dict_or_o(${toKeyReadArg(obj)}, ${k}, ${coerce(def, 'Value', ctx)})`, 'OptDict');
+        }
+        if (m === 'safeDict2') {
+            const k1 = coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx);
+            const k2 = coerce(printExpr(ctx, rawIrArgs[2]), 'Value', ctx);
+            if (isNoDef) return typed(`self.safe_dict2_o(${toKeyReadArg(obj)}, ${k1}, ${k2})`, 'OptDict');
+            if (isEmptyDictDef) return typed(`self.safe_dict2_t(${toKeyReadArg(obj)}, ${k1}, ${k2})`, 'Dict');
+            const def = printExpr(ctx, defIr!);
+            if (def.ty === 'Dict' || def.ty === 'DictRef' || def.ty === 'IndexMap') {
+                return typed(`(if let Some(__d) = self.safe_dict2_o(${toKeyReadArg(obj)}, ${k1}, ${k2}) { __d } else { ${coerce(def, 'Dict', ctx)} })`, 'Dict');
+            }
+            return typed(`(if let Some(__d) = self.safe_dict2_o(${toKeyReadArg(obj)}, ${k1}, ${k2}) { Some(__d) } else { ${coerce(def, 'OptDict', ctx)} })`, 'OptDict');
+        }
         const keys = coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx);
-        const defIr = rawIrArgs[2];
-        if (!defIr || isNullLit(defIr)) return typed(`self.safe_dict_n(${toKeyReadArg(obj)}, ${keys}, &[])`, 'OptDict');
-        if (defIr.kind === 'dictLit' && defIr.entries.length === 0) return typed(`self.safe_dict_n(${toKeyReadArg(obj)}, ${keys}, &[]).unwrap_or_default()`, 'Dict');
-        return typed(`self.safe_dict_n(${toKeyReadArg(obj)}, ${keys}, &[${coerce(printExpr(ctx, defIr), 'Value', ctx)}])`, 'OptDict');
+        if (isNoDef) return typed(`self.safe_dict_n(${toKeyReadArg(obj)}, ${keys}, &[])`, 'OptDict');
+        if (isEmptyDictDef) return typed(`self.safe_dict_n(${toKeyReadArg(obj)}, ${keys}, &[]).unwrap_or_default()`, 'Dict');
+        return typed(`self.safe_dict_n(${toKeyReadArg(obj)}, ${keys}, &[${coerce(printExpr(ctx, defIr!), 'Value', ctx)}])`, 'OptDict');
     }
 
     // ---- safeList / safeList2 / safeListN ----
-    if (m === 'safeList') {
+    if (m === 'safeList' || m === 'safeList2' || m === 'safeListN') {
         const obj = printExpr(ctx, rawIrArgs[0]);
-        const defIr = rawIrArgs[2];
+        const defIr = m === 'safeList2' ? rawIrArgs[3] : rawIrArgs[2];
+        const isNoDef = !defIr || isNullLit(defIr);
         const isEmptyArrDef = defIr?.kind === 'arrayLit' && defIr.elements.length === 0;
-        const keyLit = rawIrArgs[1]?.kind === 'strLit' ? rawIrArgs[1].value : null;
-        if (keyLit !== null) {
-            if (!defIr || isNullLit(defIr)) return typed(`self.safe_list_k_o(${toKeyReadArg(obj)}, ${escapeRustString(keyLit)})`, 'OptList');
-            if (isEmptyArrDef) return typed(`self.safe_list_k_t(${toKeyReadArg(obj)}, ${escapeRustString(keyLit)})`, 'List');
-            const def = printExpr(ctx, defIr);
-            if (def.ty === 'List' || def.ty === 'ListRef' || def.ty === 'VecValue') return typed(`self.safe_list_k_or(${toKeyReadArg(obj)}, ${escapeRustString(keyLit)}, ${coerce(def, 'Value', ctx)})`, 'List');
-            return typed(`self.safe_list_k_or_o(${toKeyReadArg(obj)}, ${escapeRustString(keyLit)}, ${coerce(def, 'Value', ctx)})`, 'OptList');
+        const pureDef = isNoDef || isEmptyArrDef || isPureSafeExpr(defIr);
+        const canBorrowObj = (Boolean(obj.place) || isRefTy(obj.ty))
+            && !(obj.borrowsSelf && rawIrArgs.slice(1).some((a) => needsMutableReceiver(ctx, a)));
+        let nativeOpt: string | null = null;
+        if (pureDef) {
+            if (m === 'safeList' && rawIrArgs[1]) {
+                nativeOpt = buildNativeSafeLookup(ctx, obj, rawIrArgs[0], rawIrArgs[1], 'list', canBorrowObj);
+            } else if (m === 'safeList2' && rawIrArgs[1] && rawIrArgs[2]) {
+                nativeOpt = buildNativeSafe2Lookup(ctx, obj, rawIrArgs[0], rawIrArgs[1], rawIrArgs[2], 'list', canBorrowObj);
+            } else if (m === 'safeListN' && rawIrArgs[1]) {
+                nativeOpt = buildNativeSafeNLookup(ctx, obj, rawIrArgs[0], rawIrArgs[1], 'list', canBorrowObj);
+            }
         }
-        const k = toScalarArg(printExpr(ctx, rawIrArgs[1]));
-        if (!defIr || isNullLit(defIr)) return typed(`self.safe_list_o(${toKeyReadArg(obj)}, ${k})`, 'OptList');
-        if (isEmptyArrDef) return typed(`self.safe_list_t(${toKeyReadArg(obj)}, ${k})`, 'List');
-        const def = printExpr(ctx, defIr);
-        if (def.ty === 'List' || def.ty === 'ListRef' || def.ty === 'VecValue') return typed(`self.safe_list_or_o(${toKeyReadArg(obj)}, ${k}, ${coerce(def, 'Value', ctx)}).unwrap_or_default()`, 'List');
-        return typed(`self.safe_list_or_o(${toKeyReadArg(obj)}, ${k}, ${coerce(def, 'Value', ctx)})`, 'OptList');
-    }
-    if (m === 'safeList2') {
-        const obj = printExpr(ctx, rawIrArgs[0]);
-        const k1 = coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx);
-        const k2 = coerce(printExpr(ctx, rawIrArgs[2]), 'Value', ctx);
-        const defIr = rawIrArgs[3];
-        if (!defIr || isNullLit(defIr)) return typed(`self.safe_list2_o(${toKeyReadArg(obj)}, ${k1}, ${k2})`, 'OptList');
-        if (defIr.kind === 'arrayLit' && defIr.elements.length === 0) return typed(`self.safe_list2_t(${toKeyReadArg(obj)}, ${k1}, ${k2})`, 'List');
-        return typed(`self.safe_list2_or(${toKeyReadArg(obj)}, ${k1}, ${k2}, ${coerce(printExpr(ctx, defIr), 'Value', ctx)})`, 'List');
-    }
-    if (m === 'safeListN') {
-        const obj = printExpr(ctx, rawIrArgs[0]);
+        if (nativeOpt !== null) {
+            if (isNoDef) {
+                return canBorrowObj
+                    ? { code: nativeOpt, ty: 'OptListRef', ...(obj.borrowsSelf ? { borrowsSelf: true } : {}) }
+                    : typed(nativeOpt, 'OptList');
+            }
+            if (isEmptyArrDef) {
+                return canBorrowObj
+                    ? { code: `${nativeOpt}.unwrap_or(empty_list())`, ty: 'ListRef', ...(obj.borrowsSelf ? { borrowsSelf: true } : {}) }
+                    : typed(`${nativeOpt}.unwrap_or_default()`, 'List');
+            }
+            const def = printExpr(ctx, defIr!);
+            if (def.ty === 'List' || def.ty === 'ListRef' || def.ty === 'VecValue' || m === 'safeList2') {
+                const found = canBorrowObj ? 'Arc::clone(__a)' : '__a';
+                return typed(`(if let Some(__a) = ${nativeOpt} { ${found} } else { ${coerce(def, 'List', ctx)} })`, 'List');
+            }
+            const found = canBorrowObj ? 'Some(Arc::clone(__a))' : 'Some(__a)';
+            return typed(`(if let Some(__a) = ${nativeOpt} { ${found} } else { ${coerce(def, 'OptList', ctx)} })`, 'OptList');
+        }
+        if (m === 'safeList') {
+            const keyLit = rawIrArgs[1]?.kind === 'strLit' ? rawIrArgs[1].value : null;
+            if (keyLit !== null) {
+                if (isNoDef) return typed(`self.safe_list_k_o(${toKeyReadArg(obj)}, ${escapeRustString(keyLit)})`, 'OptList');
+                if (isEmptyArrDef) return typed(`self.safe_list_k_t(${toKeyReadArg(obj)}, ${escapeRustString(keyLit)})`, 'List');
+                const def = printExpr(ctx, defIr!);
+                if (def.ty === 'List' || def.ty === 'ListRef' || def.ty === 'VecValue') return typed(`self.safe_list_k_or(${toKeyReadArg(obj)}, ${escapeRustString(keyLit)}, ${coerce(def, 'Value', ctx)})`, 'List');
+                return typed(`self.safe_list_k_or_o(${toKeyReadArg(obj)}, ${escapeRustString(keyLit)}, ${coerce(def, 'Value', ctx)})`, 'OptList');
+            }
+            const k = toScalarArg(printExpr(ctx, rawIrArgs[1]));
+            if (isNoDef) return typed(`self.safe_list_o(${toKeyReadArg(obj)}, ${k})`, 'OptList');
+            if (isEmptyArrDef) return typed(`self.safe_list_t(${toKeyReadArg(obj)}, ${k})`, 'List');
+            const def = printExpr(ctx, defIr!);
+            if (def.ty === 'List' || def.ty === 'ListRef' || def.ty === 'VecValue') return typed(`self.safe_list_or_o(${toKeyReadArg(obj)}, ${k}, ${coerce(def, 'Value', ctx)}).unwrap_or_default()`, 'List');
+            return typed(`self.safe_list_or_o(${toKeyReadArg(obj)}, ${k}, ${coerce(def, 'Value', ctx)})`, 'OptList');
+        }
+        if (m === 'safeList2') {
+            const k1 = coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx);
+            const k2 = coerce(printExpr(ctx, rawIrArgs[2]), 'Value', ctx);
+            if (isNoDef) return typed(`self.safe_list2_o(${toKeyReadArg(obj)}, ${k1}, ${k2})`, 'OptList');
+            if (isEmptyArrDef) return typed(`self.safe_list2_t(${toKeyReadArg(obj)}, ${k1}, ${k2})`, 'List');
+            return typed(`self.safe_list2_or(${toKeyReadArg(obj)}, ${k1}, ${k2}, ${coerce(printExpr(ctx, defIr!), 'Value', ctx)})`, 'List');
+        }
         const keys = coerce(printExpr(ctx, rawIrArgs[1]), 'Value', ctx);
-        const defIr = rawIrArgs[2];
-        if (!defIr || isNullLit(defIr)) return typed(`self.safe_list_n(${toKeyReadArg(obj)}, ${keys}, &[])`, 'OptList');
-        if (defIr.kind === 'arrayLit' && defIr.elements.length === 0) return typed(`self.safe_list_n(${toKeyReadArg(obj)}, ${keys}, &[]).unwrap_or_default()`, 'List');
-        return typed(`self.safe_list_n(${toKeyReadArg(obj)}, ${keys}, &[${coerce(printExpr(ctx, defIr), 'Value', ctx)}])`, 'OptList');
+        if (isNoDef) return typed(`self.safe_list_n(${toKeyReadArg(obj)}, ${keys}, &[])`, 'OptList');
+        if (isEmptyArrDef) return typed(`self.safe_list_n(${toKeyReadArg(obj)}, ${keys}, &[]).unwrap_or_default()`, 'List');
+        return typed(`self.safe_list_n(${toKeyReadArg(obj)}, ${keys}, &[${coerce(printExpr(ctx, defIr!), 'Value', ctx)}])`, 'OptList');
     }
 
     // Numeric readers return Option directly. Defaults stay eager and outside the lookup, including omit-zero.

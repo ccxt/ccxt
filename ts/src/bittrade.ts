@@ -564,7 +564,7 @@ export default class bittrade extends Exchange {
         //         ]
         //    }
         //
-        const markets: Dict[] = this.safeList (response, 'data', []);
+        const markets: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const numMarkets = markets.length;
         if (numMarkets < 1) {
             throw new NetworkError (this.id + ' fetchMarkets() returned empty response: ' + this.json (markets));
@@ -687,7 +687,7 @@ export default class bittrade extends Exchange {
         let bidVolume: Str = undefined;
         let ask: Str = undefined;
         let askVolume: Str = undefined;
-        const bidList = this.safeList (ticker, 'bid');
+        const bidList = Array.isArray (ticker?.['bid']) ? ticker['bid'] : undefined;
         if (bidList !== undefined) {
             bid = this.safeString (bidList, 0);
             bidVolume = this.safeString (bidList, 1);
@@ -697,7 +697,7 @@ export default class bittrade extends Exchange {
                 bidVolume = this.safeString (ticker, 'bidSize');
             }
         }
-        const askList = this.safeList (ticker, 'ask');
+        const askList = Array.isArray (ticker?.['ask']) ? ticker['ask'] : undefined;
         if (askList !== undefined) {
             ask = this.safeString (askList, 0);
             askVolume = this.safeString (askList, 1);
@@ -847,7 +847,7 @@ export default class bittrade extends Exchange {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const response = await this.marketGetTickers (params);
-        const tickers: Dict[] = this.safeList (response, 'data', []);
+        const tickers: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const timestamp = this.safeInteger (response, 'ts');
         const result: Dict = {};
         for (let i = 0; i < tickers.length; i++) {
@@ -965,7 +965,7 @@ export default class bittrade extends Exchange {
             'id': id,
         };
         const response = await this.privateGetOrderOrdersIdMatchresults (this.extend (request, params));
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (data, undefined, since, limit);
     }
 
@@ -997,7 +997,7 @@ export default class bittrade extends Exchange {
             // request['end-time'] = this.sum (since, 172800000); // 48 hours window
         }
         const response = await this.privateGetOrderMatchresults (this.extend (request, params));
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (data, market, since, limit);
     }
 
@@ -1047,7 +1047,7 @@ export default class bittrade extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         let result: List = [];
         for (let i = 0; i < data.length; i++) {
             const trades: Dict[] = this.safeList (data[i], 'data', []);
@@ -1119,7 +1119,7 @@ export default class bittrade extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOHLCVs (data, market, timeframe, since, limit);
     }
 
@@ -1190,7 +1190,7 @@ export default class bittrade extends Exchange {
         //         ]
         //     }
         //
-        const currencies = this.safeList (response, 'data', []);
+        const currencies = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseCurrencies (currencies);
     }
 
@@ -1199,8 +1199,8 @@ export default class bittrade extends Exchange {
         const code = this.safeCurrencyCode (id);
         const depositEnabled = this.safeBool (currency, 'deposit-enabled');
         const withdrawEnabled = this.safeBool (currency, 'withdraw-enabled');
-        const countryDisabled = this.safeBool (currency, 'country-disabled', false);
-        const visible = this.safeBool (currency, 'visible', false);
+        const countryDisabled = currency?.['country-disabled'] === true;
+        const visible = currency?.['visible'] === true;
         const state = this.safeString (currency, 'state');
         const active = (visible) && (depositEnabled === true) && (withdrawEnabled === true) && (state === 'online') && (countryDisabled !== true);
         const name = this.safeString (currency, 'display-name');
@@ -1239,7 +1239,7 @@ export default class bittrade extends Exchange {
 
     override parseBalance (response: Dict): Balances {
         const data = this.safeDict (response, 'data', {});
-        const balances: Dict[] = this.safeList (data, 'list', []);
+        const balances: Dict[] = Array.isArray (data?.['list']) ? data['list'] : [];
         const result: Dict = { 'info': response };
         for (let i = 0; i < balances.length; i++) {
             const balance = balances[i];
@@ -1298,11 +1298,11 @@ export default class bittrade extends Exchange {
         const method = this.safeString (this.options['fetchOrdersByStates'], 'method', 'privateGetOrderOrders');
         if ((method === 'private_get_order_history') || (method === 'privateGetOrderHistory')) {
             const historyResponse: Dict = await this.privateGetOrderHistory (this.extend (request, params));
-            const history: Dict[] = this.safeList (historyResponse, 'data', []);
+            const history: Dict[] = Array.isArray (historyResponse?.['data']) ? historyResponse['data'] : [];
             return this.parseOrders (history, market, since, limit);
         }
         const response: Dict = await this.privateGetOrderOrders (this.extend (request, params));
-        const orders: Dict[] = this.safeList (response, 'data', []);
+        const orders: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         //
         //     { "status":   "ok",
         //         "data": [ {                  id:  13997833016,
@@ -1448,7 +1448,7 @@ export default class bittrade extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOrders (data, market, since, limit);
     }
 
@@ -1908,7 +1908,7 @@ export default class bittrade extends Exchange {
         request['size'] = limitResolved; // max 100
         const response = await this.privateGetQueryDepositWithdraw (this.extend (request, params));
         // return response
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTransactions (data, currency, since, limitResolved);
     }
 
@@ -1941,7 +1941,7 @@ export default class bittrade extends Exchange {
         request['size'] = limitResolved; // max 100
         const response = await this.privateGetQueryDepositWithdraw (this.extend (request, params));
         // return response
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTransactions (data, currency, since, limitResolved);
     }
 

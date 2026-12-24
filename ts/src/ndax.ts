@@ -541,7 +541,7 @@ export default class ndax extends Exchange {
             'type': type,
             'precision': this.safeNumber (rawCurrency, 'TickSize'),
             'info': rawCurrency,
-            'active': (!this.safeBool (rawCurrency, 'IsDisabled', false)),
+            'active': (rawCurrency?.['IsDisabled'] !== true),
             'deposit': this.safeBool (rawCurrency, 'DepositEnabled'),
             'withdraw': this.safeBool (rawCurrency, 'WithdrawEnabled'),
             'fee': undefined,
@@ -634,7 +634,7 @@ export default class ndax extends Exchange {
             return undefined;
         }
         const sessionStatus = this.safeString (market, 'SessionStatus');
-        const isDisable = this.safeBool (market, 'IsDisable', false);
+        const isDisable = market?.['IsDisable'] === true;
         const sessionRunning = (sessionStatus === 'Running');
         return this.safeMarketStructure ({
             'id': id,
@@ -2242,7 +2242,7 @@ export default class ndax extends Exchange {
         //     ]
         //
         const grouped = this.groupBy (response, 'ChangeReason');
-        const trades: Dict[] = this.safeList (grouped, 'Trade', []);
+        const trades: Dict[] = Array.isArray (grouped?.['Trade']) ? grouped['Trade'] : [];
         return this.parseTrades (trades, market, since, limit);
     }
 
@@ -2662,7 +2662,7 @@ export default class ndax extends Exchange {
         //         ]
         //     }
         //
-        const templateTypes = this.safeList (withdrawTemplateTypesResponse, 'TemplateTypes', []);
+        const templateTypes = Array.isArray (withdrawTemplateTypesResponse?.['TemplateTypes']) ? withdrawTemplateTypesResponse['TemplateTypes'] : [];
         const firstTemplateType = this.safeDict (templateTypes, 0);
         if (firstTemplateType === undefined) {
             throw new ExchangeError (this.id + ' withdraw() could not find a withdraw template type for ' + currency['code']);

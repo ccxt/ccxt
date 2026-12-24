@@ -330,7 +330,7 @@ export default class coinone extends Exchange {
         //         ]
         //     }
         //
-        const currencies = this.safeList (response, 'currencies', []);
+        const currencies = Array.isArray (response?.['currencies']) ? response['currencies'] : [];
         return this.parseCurrencies (currencies);
     }
 
@@ -414,7 +414,7 @@ export default class coinone extends Exchange {
         //         ]
         //     }
         //
-        const tickers = this.safeList (response, 'tickers', []);
+        const tickers = Array.isArray (response?.['tickers']) ? response['tickers'] : [];
         const result: List = [];
         for (let i = 0; i < tickers.length; i++) {
             const entry = this.safeDict (tickers, i, {});
@@ -628,7 +628,7 @@ export default class coinone extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'tickers', []);
+        const data: Dict[] = Array.isArray (response?.['tickers']) ? response['tickers'] : [];
         return this.parseTickers (data, symbolsNormalized);
     }
 
@@ -684,7 +684,7 @@ export default class coinone extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'tickers', []);
+        const data = Array.isArray (response?.['tickers']) ? response['tickers'] : [];
         const ticker = this.safeDict (data, 0, {});
         return this.parseTicker (ticker, market);
     }
@@ -718,8 +718,8 @@ export default class coinone extends Exchange {
         //
         const timestamp = this.safeInteger (ticker, 'timestamp');
         const last = this.safeString (ticker, 'last');
-        const asks = this.safeList (ticker, 'best_asks', []);
-        const bids = this.safeList (ticker, 'best_bids', []);
+        const asks = Array.isArray (ticker?.['best_asks']) ? ticker['best_asks'] : [];
+        const bids = Array.isArray (ticker?.['best_bids']) ? ticker['best_bids'] : [];
         const baseId = this.safeString (ticker, 'target_currency');
         const quoteId = this.safeString (ticker, 'quote_currency');
         const base = this.safeCurrencyCode (baseId);
@@ -863,7 +863,7 @@ export default class coinone extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'transactions', []);
+        const data: Dict[] = Array.isArray (response?.['transactions']) ? response['transactions'] : [];
         return this.parseTrades (data, market, since, limit);
     }
 
@@ -1178,7 +1178,7 @@ export default class coinone extends Exchange {
         //         ]
         //     }
         //
-        const completeOrders: Dict[] = this.safeList (response, 'completeOrders', []);
+        const completeOrders: Dict[] = Array.isArray (response?.['completeOrders']) ? response['completeOrders'] : [];
         return this.parseTrades (completeOrders, market, since, limit);
     }
 

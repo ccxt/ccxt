@@ -100,6 +100,7 @@ export class JavaPrintContext {
     currentMethod: JavaMethodSpec | null = null;
     inAsyncCore = false;
     inLambda = false;
+    readonly isBaseExchange: boolean = false;
     inferredCoreType?: string;
     baseExpr?: (expr: IRExpr) => string | undefined;
     baseType?: (expr: IRExpr) => string | undefined;

@@ -769,13 +769,13 @@ export default class interactivebrokers extends Exchange {
         //         "fail": ""
         //     }
         //
-        let authenticated = this.safeBool (response, 'authenticated', false);
+        let authenticated = response?.['authenticated'] === true;
         const established = this.safeBool (this.options, 'gatewaySessionEstablished', false);
         const openOnStart = this.safeBool (this.options, 'gatewayReauthenticate', true);
         if (!authenticated && !established && openOnStart) {
             // the first sign in of this instance opens the brokerage session right away
             response = await this.ibkrGatewayRegainSession (params);
-            authenticated = this.safeBool (response, 'authenticated', false);
+            authenticated = response?.['authenticated'] === true;
             if (!authenticated) {
                 const gatewayUrl = this.safeString (this.options, 'gatewayUrl') as string;
                 throw new AuthenticationError (this.id + ' the client portal gateway session is not authenticated, log in at ' + gatewayUrl + ' in a browser, ' + this.json (response));
@@ -796,7 +796,7 @@ export default class interactivebrokers extends Exchange {
                 throw new AuthenticationError (this.id + ' the brokerage session of the client portal gateway is not authenticated (e.g. it was taken over by a login with the same username elsewhere), it will be taken back at ' + regainDatetime + ' (options.autoRegainSession), ' + this.json (response));
             }
             response = await this.ibkrGatewayRegainSession (params);
-            authenticated = this.safeBool (response, 'authenticated', false);
+            authenticated = response?.['authenticated'] === true;
             if (!authenticated) {
                 // try again options.autoRegainSession seconds later
                 this.options['gatewaySessionLostTimestamp'] = this.milliseconds ();
@@ -832,7 +832,7 @@ export default class interactivebrokers extends Exchange {
         for (let i = 0; i < retries; i++) {
             await this.sleep (retryDelay);
             const response = await this.webapiPostV1ApiIserverAuthStatus (params);
-            if (this.safeBool (response, 'authenticated', false) || (i >= retries - 1)) {
+            if (response?.['authenticated'] === true || (i >= retries - 1)) {
                 return response;
             }
         }
@@ -989,7 +989,7 @@ export default class interactivebrokers extends Exchange {
             //
             const iserver = this.safeDict (response, 'iserver', {});
             const authStatus = this.safeDict (iserver, 'authStatus', {});
-            if (this.safeBool (authStatus, 'authenticated', false)) {
+            if (authStatus?.['authenticated'] === true) {
                 if (this.safeInteger (this.options, 'gatewaySessionLostTimestamp') === undefined) {
                     this.options['gatewayAuthenticatedTimestamp'] = this.milliseconds ();
                 }
@@ -1156,8 +1156,8 @@ export default class interactivebrokers extends Exchange {
         //     }
         //
         const ledger = this.safeDict (response, 'ledger', response);
-        const positions = this.safeList (response, 'positions', []);
-        const orders = this.safeList (response, 'orders', []);
+        const positions = Array.isArray (response?.['positions']) ? response['positions'] : [];
+        const orders = Array.isArray (response?.['orders']) ? response['orders'] : [];
         const result: Dict = {
             'info': response,
         };
@@ -1325,7 +1325,7 @@ export default class interactivebrokers extends Exchange {
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
         const options: Dict = this.options['fetchMarkets'];
-        const types = this.safeList (options, 'types', []);
+        const types = Array.isArray (options?.['types']) ? options['types'] : [];
         const promises = [];
         // the order matters, on symbol collisions the earlier contract keeps the plain symbol
         if (this.inArray ('stock', types)) {
@@ -1366,13 +1366,13 @@ export default class interactivebrokers extends Exchange {
         for (let i = 0; i < markets.length; i++) {
             let market: Dict = this.extend ({}, markets[i]);
             const symbol = this.safeString (market, 'symbol') as string;
-            const isContract = this.safeBool (market, 'contract', false);
+            const isContract = market?.['contract'] === true;
             if ((symbol in seen) && isContract) {
                 const info = this.safeDict (market, 'info', {});
                 const listingExchange = this.safeString2 (info, 'listingExchange', 'exchange', 'default');
                 const marketBase: string = this.safeString (market, 'base', '');
                 const marketBaseId: string = this.safeString (market, 'baseId', '');
-                const isFuture = this.safeBool (market, 'future', false);
+                const isFuture = market?.['future'] === true;
                 // keeps the quote, settle and the expiry suffix of futures, e.g. /USD:USD-261127
                 const symbolParts = symbol.split ('/');
                 const quotePart: string = this.safeString (symbolParts, 1, '');
@@ -1452,7 +1452,7 @@ export default class interactivebrokers extends Exchange {
     async fetchForexMarkets (params: Dict = {}): Promise<Market[]> {
         const entries: Dict = {};
         const options: Dict = this.options['fetchMarkets'];
-        const forexCurrencies = this.safeList (options, 'forexCurrencies', []);
+        const forexCurrencies = Array.isArray (options?.['forexCurrencies']) ? options['forexCurrencies'] : [];
         const promises = [];
         for (let i = 0; i < forexCurrencies.length; i++) {
             const fxCurrency: string = this.safeString (forexCurrencies, i, '');
@@ -1484,7 +1484,7 @@ export default class interactivebrokers extends Exchange {
     async fetchCryptoMarkets (params: Dict = {}): Promise<Market[]> {
         const entries: Dict = {};
         const options: Dict = this.options['fetchMarkets'];
-        const cryptoSpotSymbols = this.safeList (options, 'cryptoSpotSymbols', []);
+        const cryptoSpotSymbols = Array.isArray (options?.['cryptoSpotSymbols']) ? options['cryptoSpotSymbols'] : [];
         const promises = [];
         for (let i = 0; i < cryptoSpotSymbols.length; i++) {
             const cryptoSymbol: string = this.safeString (cryptoSpotSymbols, i, '');
@@ -1593,7 +1593,7 @@ export default class interactivebrokers extends Exchange {
      */
     async fetchFuturesAndSwapMarkets (params: Dict = {}): Promise<Market[]> {
         const options: Dict = this.options['fetchMarkets'];
-        const types = this.safeList (options, 'types', []);
+        const types = Array.isArray (options?.['types']) ? options['types'] : [];
         const cryptoCmeFutureSymbols = this.safeDict (options, 'cryptoCmeFutureSymbols', {});
         const cryptoCboeFutureSymbols = this.safeDict (options, 'cryptoCboeFutureSymbols', {});
         const coinbaseDerivSymbols = await this.fetchCoinbaseDerivativesSymbols ();
@@ -1680,7 +1680,7 @@ export default class interactivebrokers extends Exchange {
     async fetchCfdMarkets (params: Dict = {}): Promise<Market[]> {
         const entries: Dict = {};
         const options: Dict = this.options['fetchMarkets'];
-        const cfdExchanges = this.safeList (options, 'cfdExchanges', []);
+        const cfdExchanges = Array.isArray (options?.['cfdExchanges']) ? options['cfdExchanges'] : [];
         const promises = [];
         for (let i = 0; i < cfdExchanges.length; i++) {
             const request: Dict = {
@@ -1731,7 +1731,7 @@ export default class interactivebrokers extends Exchange {
     async fetchBondMarkets (params: Dict = {}): Promise<Market[]> {
         const entries: Dict = {};
         const options: Dict = this.options['fetchMarkets'];
-        const bondSymbols = this.safeList (options, 'bondSymbols', []);
+        const bondSymbols = Array.isArray (options?.['bondSymbols']) ? options['bondSymbols'] : [];
         const bondFilters = this.safeDict (options, 'bondFilters', {});
         const searchPromises = [];
         for (let i = 0; i < bondSymbols.length; i++) {
@@ -2076,7 +2076,7 @@ export default class interactivebrokers extends Exchange {
         const entries: Dict = {};
         const options: Dict = this.options['fetchMarkets'];
         const exchangesDict = this.safeDict (options, 'exchanges', {});
-        const stockExchanges = this.safeList (exchangesDict, 'STK', []);
+        const stockExchanges = Array.isArray (exchangesDict?.['STK']) ? exchangesDict['STK'] : [];
         for (let j = 0; j < stockExchanges.length; j++) {
             const exchange: string = this.safeString (stockExchanges, j, '');
             const stockRequest: Dict = {
@@ -2491,7 +2491,7 @@ export default class interactivebrokers extends Exchange {
         const id = this.safeString (market, 'conid');
         const quoteId = this.safeString (market, 'currency');
         const quote = this.safeCurrencyCode (quoteId);
-        const incrementRules = this.safeList (market, 'incrementRules', []);
+        const incrementRules = Array.isArray (market?.['incrementRules']) ? market['incrementRules'] : [];
         const firstRule = this.safeDict (incrementRules, 0, {});
         const incrementTickSize = this.safeString (firstRule, 'increment');
         let amountPrecision: Str = undefined;
@@ -2910,8 +2910,8 @@ export default class interactivebrokers extends Exchange {
         //         "fail": ""
         //     }
         //
-        const authenticated = this.safeBool (response, 'authenticated', false);
-        const connected = this.safeBool (response, 'connected', false);
+        const authenticated = response?.['authenticated'] === true;
+        const connected = response?.['connected'] === true;
         const status = (authenticated && connected) ? 'ok' : 'error';
         return {
             'status': status,
@@ -3044,7 +3044,7 @@ export default class interactivebrokers extends Exchange {
         //         ...
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOHLCVs (data, market, timeframe, since, limit);
     }
 
@@ -3487,7 +3487,7 @@ export default class interactivebrokers extends Exchange {
      */
     async ibkrHandleOrderReplies (response: Dict | List, methodName: string): Promise<Dict> {
         const options: Dict = this.options['createOrder'];
-        const autoConfirm = this.safeBool (options, 'autoConfirmOrderReplies', true);
+        const autoConfirm = options?.['autoConfirmOrderReplies'] !== false;
         const maxReplies = this.safeInteger (options, 'maxReplies', 10);
         const errorPrefix: string = this.id + ' ' + methodName + '() ';
         let current = response;
@@ -3827,7 +3827,7 @@ export default class interactivebrokers extends Exchange {
         }
         const options: Dict = this.options['fetchOrders'];
         const retryDelay = this.safeInteger (options, 'retryDelay', 500);
-        const force = this.safeBool (params, 'force', this.safeBool (options, 'force', true));
+        const force = this.safeBool (params, 'force', options?.['force'] !== false);
         const query = this.omit (params, 'force');
         if (force) {
             // the order list is cached and misses the orders created after it was built,
@@ -3839,7 +3839,7 @@ export default class interactivebrokers extends Exchange {
             await this.sleep (retryDelay);
         }
         let response = await this.webapiGetV1ApiIserverAccountOrders (query);
-        if (!this.safeBool (response, 'snapshot', true)) {
+        if (response?.['snapshot'] === false) {
             // the first request of a session only starts the order subscription
             await this.sleep (retryDelay);
             response = await this.webapiGetV1ApiIserverAccountOrders (query);
@@ -4141,7 +4141,7 @@ export default class interactivebrokers extends Exchange {
         //         ]
         //     }
         //
-        const transactions = this.safeList (response, 'transactions', []);
+        const transactions = Array.isArray (response?.['transactions']) ? response['transactions'] : [];
         return this.parseTrades (transactions, market, since, limit);
     }
 

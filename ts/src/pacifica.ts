@@ -643,7 +643,7 @@ export default class pacifica extends Exchange {
         //   "error": null,
         //   "code": null
         // }
-        const markets: Dict[] = this.safeList (response, 'data', []);
+        const markets: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseMarkets (markets);
     }
 
@@ -715,7 +715,7 @@ export default class pacifica extends Exchange {
             const idParts = id.split ('-');
             quoteId = this.safeString (idParts, 1, quoteId);
         }
-        const isolatedOnly = this.safeBool (market, 'isolated_only', false);
+        const isolatedOnly = market?.['isolated_only'] === true;
         if (isSwap) {
             settleId = quoteId;
             type = 'swap';
@@ -859,7 +859,7 @@ export default class pacifica extends Exchange {
         usdcAccount['total'] = this.safeString (data, 'balance');
         usdcAccount['used'] = this.safeString (data, 'total_margin_used');
         result['USDC'] = usdcAccount;
-        const spotBalances: Dict[] = this.safeList (data, 'spot_balances', []);
+        const spotBalances: Dict[] = Array.isArray (data?.['spot_balances']) ? data['spot_balances'] : [];
         for (let i = 0; i < spotBalances.length; i++) {
             const balance = this.safeDict (spotBalances, i);
             const currencyId = this.safeString (balance, 'symbol');
@@ -917,7 +917,7 @@ export default class pacifica extends Exchange {
         //       "updated_at": 1758086074002
         //    },
         // }
-        const isIsolated = this.safeBool (setting, 'isolated', false);
+        const isIsolated = setting?.['isolated'] === true;
         const leverage = this.safeInteger (setting, 'leverage');
         let marginMode: Str = 'cross';
         if (isIsolated) {
@@ -973,7 +973,7 @@ export default class pacifica extends Exchange {
         //   "error": null,
         //   "code": null
         // }
-        const settings = this.safeList (response, 'data', []);
+        const settings = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseAccountSettings (settings);
     }
 
@@ -1048,7 +1048,7 @@ export default class pacifica extends Exchange {
         //       "updated_at": 1758086074002
         //
         // }
-        const isIsolated = this.safeBool (setting, 'isolated', false);
+        const isIsolated = setting?.['isolated'] === true;
         let marginMode: Str = 'cross';
         if (isIsolated) {
             marginMode = 'isolated';
@@ -1118,7 +1118,7 @@ export default class pacifica extends Exchange {
         //   "code": null
         // }
         const data = this.safeDict (response, 'data', {});
-        const levels = this.safeList (data, 'l', []);
+        const levels = Array.isArray (data?.['l']) ? data['l'] : [];
         const result: Dict = {
             'bids': this.safeList (levels, 0, []),
             'asks': this.safeList (levels, 1, []),
@@ -1159,7 +1159,7 @@ export default class pacifica extends Exchange {
         //     "code": null
         //   }
         //
-        const result: Dict[] = this.safeList (response, 'data', []);
+        const result: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseFundingRates (result, symbols);
     }
 
@@ -1279,7 +1279,7 @@ export default class pacifica extends Exchange {
         //   "code": null
         // }
         //
-        const candles = this.safeList (response, 'data', []);
+        const candles = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOHLCVs (candles, market, timeframe, since, limit);
     }
 
@@ -1346,7 +1346,7 @@ export default class pacifica extends Exchange {
         //   "last_order_id": 1557404170
         // }
         //
-        const recentTrades: Dict[] = this.safeList (response, 'data', []);
+        const recentTrades: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (recentTrades, market, since, limit);
     }
 
@@ -1542,7 +1542,7 @@ export default class pacifica extends Exchange {
         //    },
         // }
         //
-        const success = this.safeBool (response, 'success', false);
+        const success = response?.['success'] === true;
         let status: Str = undefined;
         if (!success) {
             status = 'rejected';
@@ -1785,12 +1785,12 @@ export default class pacifica extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const results: Dict[] = this.safeList (data, 'results', []);
+        const results: Dict[] = Array.isArray (data?.['results']) ? data['results'] : [];
         const ordersToReturn: Order[] = [];
         for (let i = 0; i < results.length; i++) {
             const order = results[i];
             const error = this.safeString (order, 'error');
-            const success = this.safeBool (order, 'success', false);
+            const success = order?.['success'] === true;
             let status: Str = undefined;
             if ((error !== undefined) || (!success)) {
                 status = 'rejected';
@@ -1846,12 +1846,12 @@ export default class pacifica extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const results: Dict[] = this.safeList (data, 'results', []);
+        const results: Dict[] = Array.isArray (data?.['results']) ? data['results'] : [];
         const ordersToReturn: Order[] = [];
         for (let i = 0; i < results.length; i++) {
             const order = results[i];
             const error = this.safeString (order, 'error');
-            const success = this.safeBool (order, 'success', false);
+            const success = order?.['success'] === true;
             let status: Str = undefined;
             if ((error !== undefined) || (!success)) {
                 status = 'closed';
@@ -1874,7 +1874,7 @@ export default class pacifica extends Exchange {
             };
             actions.push (action);
         }
-        const clientOrderIds = this.safeList (params, 'clientOrderIds', []);
+        const clientOrderIds = Array.isArray (params?.['clientOrderIds']) ? params['clientOrderIds'] : [];
         const paramsOmitted: Dict = this.omit (params, 'clientOrderIds');
         for (let i = 0; i < clientOrderIds.length; i++) {
             const cloid = clientOrderIds[i];
@@ -1930,7 +1930,7 @@ export default class pacifica extends Exchange {
     cancelAllOrdersRequest (symbol: Str, params: Dict = {}): Dict {
         const operationType = 'cancel_all_orders';
         const sigPayload: Dict = { };
-        const excludeReduceOnly = this.safeBool (params, 'excludeReduceOnly', false);
+        const excludeReduceOnly = params?.['excludeReduceOnly'] === true;
         sigPayload['exclude_reduce_only'] = excludeReduceOnly;
         if (symbol !== undefined) {
             const market = this.market (symbol);
@@ -1977,7 +1977,7 @@ export default class pacifica extends Exchange {
         //   "data": null
         // }
         //
-        const success = this.safeBool (response, 'success', false);
+        const success = response?.['success'] === true;
         let status: Str = 'closed';
         if (success) {
             status = 'canceled';
@@ -2177,7 +2177,7 @@ export default class pacifica extends Exchange {
         //   "code": null
         // }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: Dict = {};
         for (let i = 0; i < data.length; i++) {
             const info = data[i];
@@ -2336,7 +2336,7 @@ export default class pacifica extends Exchange {
         //   "last_order_id": 1557370337
         // }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOrders (data, market, since, limit);
     }
 
@@ -2408,9 +2408,9 @@ export default class pacifica extends Exchange {
     }
 
     addPaginationCursorToResult (response: Dict): Dict[] {
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const paginationCursor = this.safeString (response, 'next_cursor');
-        const hasMore = this.safeBool (response, 'has_more', false);
+        const hasMore = response?.['has_more'] === true;
         const dataLength = data.length;
         if (hasMore) {
             if ((paginationCursor !== undefined) && (dataLength > 0)) {
@@ -2487,7 +2487,7 @@ export default class pacifica extends Exchange {
         //   "code": null
         // }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         // return last state, history_id is the per-event sequence, created_at can tie within a millisecond
         const sorted = this.sortBy (data, 'history_id', true);
         const lastIdx = sorted.length;
@@ -2731,7 +2731,7 @@ export default class pacifica extends Exchange {
         //   "code": null,
         //   "last_order_id": 1557431179
         // }
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: Position[] = [];
         for (let i = 0; i < data.length; i++) {
             const parsedPosition = this.parsePosition (this.safeDict (data, i, {}), undefined);
@@ -3010,7 +3010,7 @@ export default class pacifica extends Exchange {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const response = await this.publicGetInfoPrices (params);
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOpenInterests (data, symbolsNormalized) as OpenInterests;
     }
 
@@ -3208,7 +3208,7 @@ export default class pacifica extends Exchange {
             'account': userAddress,
         };
         const response = await this.publicGetAccountBalanceHistory (this.extend (request, paramsAddress));
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const transactions = this.parseTransactions (data, this.safeCurrency (code));
         const deposits = this.filterBy (transactions, 'type', 'deposit');
         return this.filterBySinceLimit (deposits, since, limit, 'timestamp') as Transaction[];
@@ -3235,7 +3235,7 @@ export default class pacifica extends Exchange {
             'account': userAddress,
         };
         const response = await this.publicGetAccountBalanceHistory (this.extend (request, paramsAddress));
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const transactions = this.parseTransactions (data, this.safeCurrency (code));
         const withdrawals = this.filterBy (transactions, 'type', 'withdrawal');
         return this.filterBySinceLimit (withdrawals, since, limit, 'timestamp') as Transaction[];

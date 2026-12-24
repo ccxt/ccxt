@@ -194,7 +194,7 @@ export default class kalshi extends Exchange {
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
         const response = await this.publicGetMarkets (params);
-        const markets = this.safeList (response, 'markets', []);
+        const markets = Array.isArray (response?.['markets']) ? response['markets'] : [];
         const result: Market[] = [];
         for (let i = 0; i < markets.length; i++) {
             const market = this.safeDict (markets, i, {});
@@ -327,7 +327,7 @@ export default class kalshi extends Exchange {
         }
         const size = Precise.stringMul (this.safeString (market, 'contract_size'), this.safeString (market, 'underlying_multiplier'));
         const tick = this.safeString (market, 'tick_size');
-        const fractional = this.safeBool (market, 'fractional_trading_enabled', false);
+        const fractional = market?.['fractional_trading_enabled'] === true;
         const amountStep = (fractional) ? 0.01 : 1;
         return this.safeMarketStructure ({
             'id': id,
@@ -394,7 +394,7 @@ export default class kalshi extends Exchange {
     override async fetchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
         await this.loadMarkets ();
         const response = await this.publicGetMarkets (params);
-        const markets = this.safeList (response, 'markets', []);
+        const markets = Array.isArray (response?.['markets']) ? response['markets'] : [];
         const result: Dict = {};
         const requested = this.marketSymbols (symbols);
         for (let i = 0; i < markets.length; i++) {
@@ -645,7 +645,7 @@ export default class kalshi extends Exchange {
         //         ]
         //     }
         //
-        const rates = this.safeList (response, 'funding_rates', []);
+        const rates = Array.isArray (response?.['funding_rates']) ? response['funding_rates'] : [];
         const result: List = [];
         for (let i = 0; i < rates.length; i++) {
             const rate = rates[i];
@@ -688,7 +688,7 @@ export default class kalshi extends Exchange {
         //         ]
         //     }
         //
-        const balances = this.safeList (response, 'subaccount_balances', []);
+        const balances = Array.isArray (response?.['subaccount_balances']) ? response['subaccount_balances'] : [];
         let free: Str = '0';
         let total: Str = '0';
         for (let i = 0; i < balances.length; i++) {
@@ -727,7 +727,7 @@ export default class kalshi extends Exchange {
         //         ]
         //     }
         //
-        const positions = this.safeList (response, 'positions', []);
+        const positions = Array.isArray (response?.['positions']) ? response['positions'] : [];
         const result: List = [];
         for (let i = 0; i < positions.length; i++) {
             const position = positions[i];
@@ -808,7 +808,7 @@ export default class kalshi extends Exchange {
         }
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const exchangeSpecificPostOnly = this.safeBool (params, 'post_only', false);
+        const exchangeSpecificPostOnly = params?.['post_only'] === true;
         const [ postOnly, rest ] = this.handlePostOnly (false, exchangeSpecificPostOnly === true, params);
         const tif = this.safeStringUpper (rest, 'timeInForce', 'GTC');
         const timeInForce = this.safeString (rest, 'time_in_force', this.safeString (this.options['timeInForce'], tif));

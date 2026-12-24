@@ -445,7 +445,7 @@ export default class bithumb extends bithumbRest {
         //
         const content = this.safeDict (message, 'content');
         if (content !== undefined) {
-            const list = this.safeList (content, 'list', []);
+            const list = Array.isArray (content?.['list']) ? content['list'] : [];
             const first = this.safeDict (list, 0, {});
             const legacyMarketId = this.safeString (first, 'symbol');
             if (legacyMarketId === undefined) {
@@ -481,7 +481,7 @@ export default class bithumb extends bithumbRest {
             this.orderbooks[symbol] = this.orderBook ({}, obLimit);
         }
         const orderbook = this.orderbooks[symbol];
-        const units: Dict[] = this.safeList (message, 'orderbook_units', []);
+        const units: Dict[] = Array.isArray (message?.['orderbook_units']) ? message['orderbook_units'] : [];
         const gen2TimestampStr = this.safeString2 (message, 'timestamp', 'datetime') as string;
         let timestamp = this.milliseconds ();
         if (gen2TimestampStr !== undefined) {
@@ -791,7 +791,7 @@ export default class bithumb extends bithumbRest {
         //    }
         //
         const messageHash = 'myAsset';
-        const assets: Dict[] = this.safeList (message, 'assets', []);
+        const assets: Dict[] = Array.isArray (message?.['assets']) ? message['assets'] : [];
         if (this.balance === undefined) {
             this.balance = {};
         }
@@ -890,7 +890,7 @@ export default class bithumb extends bithumbRest {
         await this.authenticate ();
         const url: string = this.urls['api']['ws']['privateGen2'];
         let messageHash = 'myOrder';
-        const codes = this.safeList (params, 'codes', []);
+        const codes = Array.isArray (params?.['codes']) ? params['codes'] : [];
         const request = this.buildGen2SubscriptionRequest (messageHash, { 'type': messageHash, 'codes': codes });
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {

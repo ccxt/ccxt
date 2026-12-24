@@ -569,7 +569,7 @@ export default class revolutx extends Exchange {
         //         "metadata": { "timestamp": 1785313433816 }
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const metadata = this.safeDict (response, 'metadata', {});
         const timestamp = this.safeInteger (metadata, 'timestamp');
         const result: Dict = {};
@@ -731,7 +731,7 @@ export default class revolutx extends Exchange {
         //         "metadata": { "region": "EEA", "timestamp": 1785313433816 }
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOHLCVs (data, market, timeframe, since, limit);
     }
 
@@ -824,7 +824,7 @@ export default class revolutx extends Exchange {
         //         "metadata": { "timestamp": 1785313433816, "next_cursor": "..." }
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: Trade[] = [];
         for (let i = 0; i < data.length; i++) {
             const trade = this.safeDict (data, i, {});
@@ -856,7 +856,7 @@ export default class revolutx extends Exchange {
         if (Array.isArray (payload)) {
             payload = { 'data': payload };
         }
-        const data = this.safeList (payload, 'data', []);
+        const data = Array.isArray (payload?.['data']) ? payload['data'] : [];
         const result: Dict = { 'info': response };
         for (let i = 0; i < data.length; i++) {
             const balance = this.safeDict (data, i, {});
@@ -1137,7 +1137,7 @@ export default class revolutx extends Exchange {
         //         ]
         //     }
         //
-        const orders = this.safeList (response, 'data');
+        const orders = Array.isArray (response?.['data']) ? response['data'] : undefined;
         const orderData = (orders !== undefined) ? this.safeDict (orders, 0, {}) : this.safeDict (response, 'data', {});
         const venueOrderId = this.safeString (orderData, 'venue_order_id');
         const state = this.safeString (orderData, 'state');
@@ -1302,7 +1302,7 @@ export default class revolutx extends Exchange {
         if (orderStates !== undefined) {
             request['order_states'] = orderStates.join (',');
         }
-        const trigger = this.safeBool (params, 'trigger', false);
+        const trigger = params?.['trigger'] === true;
         let orderTypes: Strings = this.safeList2 (params, 'orderTypes', 'order_types');
         if ((orderTypes === undefined) && trigger) {
             orderTypes = [ 'conditional', 'tpsl' ];
@@ -1321,7 +1321,7 @@ export default class revolutx extends Exchange {
         //         "metadata": { "timestamp": 1785313433816, "next_cursor": "..." }
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: Order[] = [];
         for (let i = 0; i < data.length; i++) {
             const order = this.safeDict (data, i, {});
@@ -1380,7 +1380,7 @@ export default class revolutx extends Exchange {
         if (orderStates !== undefined) {
             request['order_states'] = orderStates.join (',');
         }
-        const trigger = this.safeBool (params, 'trigger', false);
+        const trigger = params?.['trigger'] === true;
         let orderTypes: Strings = this.safeList2 (params, 'orderTypes', 'order_types');
         if ((orderTypes === undefined) && trigger) {
             orderTypes = [ 'conditional', 'tpsl' ];
@@ -1389,7 +1389,7 @@ export default class revolutx extends Exchange {
             request['order_types'] = orderTypes.join (',');
         }
         const response = await this.privateGet10OrdersHistorical (this.extend (request, this.omit (params, [ 'until', 'cursor', 'orderStates', 'order_states', 'orderTypes', 'order_types', 'trigger' ])));
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: Order[] = [];
         for (let i = 0; i < data.length; i++) {
             const order = this.safeDict (data, i, {});
@@ -1435,7 +1435,7 @@ export default class revolutx extends Exchange {
         const amount = this.parseNumber (amountString);
         const side = this.safeStringLower (trade, 's');
         const timestamp = this.safeInteger2 (trade, 'tdt', 'pdt');
-        const isMaker = this.safeBool (trade, 'im', false);
+        const isMaker = trade?.['im'] === true;
         const takerOrMaker = (isMaker) ? 'maker' : 'taker';
         let cost: Num = undefined;
         if (priceString !== undefined && amountString !== undefined) {
@@ -1516,7 +1516,7 @@ export default class revolutx extends Exchange {
         //         "metadata": { "timestamp": 1785313433816, "next_cursor": "..." }
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: Trade[] = [];
         for (let i = 0; i < data.length; i++) {
             const trade = this.safeDict (data, i, {});
@@ -1579,7 +1579,7 @@ export default class revolutx extends Exchange {
         //         ]
         //     }
         //
-        const orders = this.safeList (response, 'data');
+        const orders = Array.isArray (response?.['data']) ? response['data'] : undefined;
         const orderData = (orders !== undefined) ? this.safeDict (orders, 0, {}) : this.safeDict (response, 'data', {});
         const newVenueOrderId = this.safeString (orderData, 'venue_order_id');
         const state = this.safeString (orderData, 'state');

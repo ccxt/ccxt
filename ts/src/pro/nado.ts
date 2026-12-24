@@ -964,7 +964,7 @@ export default class nado extends nadoRest {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const cancelledOrders = this.safeList (data, 'cancelled_orders', []);
+        const cancelledOrders = Array.isArray (data?.['cancelled_orders']) ? data['cancelled_orders'] : [];
         const result: Order[] = [];
         for (let i = 0; i < cancelledOrders.length; i++) {
             result.push (this.parseOrder (this.extend ({ 'status': 'canceled' }, cancelledOrders[i]), market));
@@ -1003,7 +1003,7 @@ export default class nado extends nadoRest {
         const request = await this.cancelAllOrdersRequest (symbol, paramsExtended);
         const response = await this.watchExecuteRequest (requestIdString, request);
         const data = this.safeDict (response, 'data', {});
-        const cancelledOrders = this.safeList (data, 'cancelled_orders', []);
+        const cancelledOrders = Array.isArray (data?.['cancelled_orders']) ? data['cancelled_orders'] : [];
         const result: Order[] = [];
         for (let i = 0; i < cancelledOrders.length; i++) {
             result.push (this.parseOrder (this.extend ({ 'status': 'canceled' }, cancelledOrders[i]), market));
@@ -1714,8 +1714,8 @@ export default class nado extends nadoRest {
             client.reject (error, messageHash);
             return;
         }
-        const asks = this.safeList (message, 'asks', []);
-        const bids = this.safeList (message, 'bids', []);
+        const asks = Array.isArray (message?.['asks']) ? message['asks'] : [];
+        const bids = Array.isArray (message?.['bids']) ? message['bids'] : [];
         this.handleDeltas (orderbook['asks'], asks);
         this.handleDeltas (orderbook['bids'], bids);
         const timestamp = this.parseWsTimestamp (message, 'max_timestamp');

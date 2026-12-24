@@ -30,6 +30,8 @@ const invalid = [
     [ 'Int arithmetic', `const ts = self.safeInteger (response, 'ts'); return ts - 1;`, 'Subtract' ],
     [ 'Int ordering compare', `const amount = self.safeInteger (response, 'amount'); if (amount > 0) { return 1; } return 0;`, 'IsGreaterThan' ],
     [ 'any (safeValue) compared with literal', `const status = self.safeValue (response, 'status'); return status === 'ok';`, 'IsEqual' ],
+    [ 'plain any index compared with true', `return response['ok'] === true;`, 'IsEqual' ],
+    [ 'optional any index compared with a string', `return response?.['ok'] === 'true';`, 'IsEqual' ],
     [ 'any (options index) ordering', `const limit = self.options['limit']; return limit < 100;`, 'IsLessThan' ],
     [ 'Str receiver of split', `const symbol = self.safeString (response, 'symbol'); return symbol.split ('/');`, 'Split' ],
     [ 'any receiver of toLowerCase', `const t = response['type']; return t.toLowerCase ();`, 'ToLowerCase' ],
@@ -48,6 +50,7 @@ const valid = [
     [ 'this-field concat (Str struct field)', `return 'ccxt/' + self.id;` ],
     [ 'compare with undefined is not a literal compare', `const v = self.safeValue (response, 'v'); return v === undefined;` ],
     [ 'typed boolean local compared with true', `const q: boolean = self.handleOption ('createOrder', 'q', true); return q === true;` ],
+    [ 'native safeBool spelling', `return response?.['ok'] === true || response?.['ok'] !== false;` ],
     [ 'string method on a plain string', `const s: string = 'a/b'; return s.split ('/');` ],
 ];
 

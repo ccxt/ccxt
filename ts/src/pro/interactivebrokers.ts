@@ -307,7 +307,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      */
     ibkrMarketDataRequest (marketId: string, params: Dict = {}): [ string, Dict ] {
         const options: Dict = this.options['watchTickers'];
-        const defaultFields = this.safeList (options, 'fields', []);
+        const defaultFields = Array.isArray (options?.['fields']) ? options['fields'] : [];
         const fields = this.safeList (params, 'fields', defaultFields);
         const query: Dict = this.extend ({}, this.omit (params, 'fields'));
         const request: string = 'smd+' + marketId + '+' + this.json ({ 'fields': fields });
@@ -550,7 +550,7 @@ export default class interactivebrokers extends interactivebrokersRest {
                 'exchange': this.safeString (options, 'exchange', 'SMART'),
                 'period': this.ibkrWsPeriod (duration, historyLimit),
                 'bar': this.safeString (this.timeframes, timeframe, timeframe),
-                'outsideRth': this.safeBool (options, 'outsideRth', false),
+                'outsideRth': options?.['outsideRth'] === true,
                 'source': this.safeString (options, 'source', 'trades'),
                 // no 'format', the bars carry the "t" timestamp only with the default format
             };
@@ -647,7 +647,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         const liveCache = this.ohlcvs[symbol][timeframe];
         const market = this.safeMarket (marketId);
         const stored: List = this.toArray (liveCache);
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const bars: OHLCV[] = [];
         let lastHistoryTimestamp: Int = undefined;
         for (let i = 0; i < data.length; i++) {
@@ -890,7 +890,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         // the ladder state, indexed by row, the 'r' prefix keeps the keys strings (php turns numeric string keys into
         // integer keys, which are renumbered when the dict is copied)
         const ladder = this.safeDict (subscription, 'ladder', {});
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const entry = data[i];
             const rowNumber = this.safeString (entry, 'row');
@@ -944,7 +944,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         const bidsLength = bids.length;
         const asksLength = asks.length;
         const isEmpty = (bidsLength === 0) && (asksLength === 0);
-        const emitted = this.safeBool (subscription, 'emitted', false);
+        const emitted = subscription?.['emitted'] === true;
         if (isEmpty && !emitted) {
             client.subscriptions[messageHash] = subscription;
             return;
@@ -953,7 +953,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         // the top-of-book-only ladders are skipped until a deeper level arrives or skipFirstItemTimeout elapses
         if (!emitted) {
             const options: Dict = this.options['watchOrderBook'];
-            const skipFirstItem = this.safeBool (options, 'skipFirstItem', true);
+            const skipFirstItem = options?.['skipFirstItem'] !== false;
             const isTopOfBookOnly = (bidsLength <= 1) && (asksLength <= 1);
             if (skipFirstItem && isTopOfBookOnly) {
                 const now = this.milliseconds ();
@@ -997,7 +997,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         let unifiedSymbol: Str = undefined;
         if (symbol !== undefined) {
             const watchOrdersOptions: Dict = this.options['watchOrders'];
-            const warnIfWithoutSymbol = this.safeBool (watchOrdersOptions, 'warnIfWithoutSymbol', true);
+            const warnIfWithoutSymbol = watchOrdersOptions?.['warnIfWithoutSymbol'] !== false;
             if (warnIfWithoutSymbol) {
                 throw new ExchangeError (this.id + ' watchOrders() with a symbol argument can miss order updates: the orders from previous sessions are not fetched, and the sor updates of the orders not created on this connection carry only the orderId and the status (no conid), so they can not be matched to a symbol. It is recommended to call watchOrders() without the symbol argument and filter the results by symbol. To proceed with the symbol argument anyway and acknowledge this, set exchange.options["watchOrders"]["warnIfWithoutSymbol"] = false');
             }
@@ -1011,7 +1011,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         const rawOrders: Dict = {};
         if (!('sor' in client.subscriptions)) {
             const options: Dict = this.options['watchOrders'];
-            const fetchOrdersSnapshot = this.safeBool (options, 'fetchOrdersSnapshot', true);
+            const fetchOrdersSnapshot = options?.['fetchOrdersSnapshot'] !== false;
             if (fetchOrdersSnapshot) {
                 const snapshot: Dict[] = await this.fetchLiveOrdersRaw ();
                 for (let i = 0; i < snapshot.length; i++) {
@@ -1025,7 +1025,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         }
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
         const future = client.reusableFuture (messageHash);
-        const filters = this.safeList (params, 'filters');
+        const filters = Array.isArray (params?.['filters']) ? params['filters'] : undefined;
         // an empty dict is json-encoded as [] in php, so the empty arguments are sent as a literal
         let requestArgs = '{}';
         if (filters !== undefined) {
@@ -1083,7 +1083,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         //         ]
         //     }
         //
-        const args = this.safeList (message, 'args', []);
+        const args = Array.isArray (message?.['args']) ? message['args'] : [];
         const argsLength = args.length;
         if (argsLength === 0) {
             return;
@@ -1150,7 +1150,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
         const future = client.reusableFuture (messageHash);
         const options: Dict = this.options['watchMyTrades'];
-        const realtimeUpdatesOnly = this.safeBool (params, 'realtimeUpdatesOnly', this.safeBool (options, 'realtimeUpdatesOnly', true));
+        const realtimeUpdatesOnly = this.safeBool (params, 'realtimeUpdatesOnly', options?.['realtimeUpdatesOnly'] !== false);
         // the server handles realtimeUpdatesOnly=true unreliably, sometimes it replays the executions of the last days anyway,
         // sometimes it sends no executions at all (not even the new ones), so the stream is always requested with
         // realtimeUpdatesOnly=false and the executions older than the subscription are dropped on the client side instead
@@ -1209,7 +1209,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         //         ]
         //     }
         //
-        const args = this.safeList (message, 'args', []);
+        const args = Array.isArray (message?.['args']) ? message['args'] : [];
         const argsLength = args.length;
         if (argsLength === 0) {
             return;
@@ -1221,7 +1221,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         const trades = this.myTrades;
         // with realtimeUpdatesOnly the past executions replayed by the server are dropped, trade_time_r has a second precision
         const subscription = this.safeDict (client.subscriptions, 'str', {});
-        const realtimeUpdatesOnly = this.safeBool (subscription, 'realtimeUpdatesOnly', false);
+        const realtimeUpdatesOnly = subscription?.['realtimeUpdatesOnly'] === true;
         let threshold: Int = undefined;
         if (realtimeUpdatesOnly) {
             const subscribedAt = this.safeInteger (subscription, 'subscribedAt');
@@ -1232,7 +1232,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         // the same execution can be sent several times, first without the commission, then with it, then again unchanged,
         // an execution identical to the cached one with the same id is not emitted again
         const options: Dict = this.options['watchMyTrades'];
-        const skipDuplicates = this.safeBool (options, 'skipDuplicates', true);
+        const skipDuplicates = options?.['skipDuplicates'] !== false;
         const symbols: Dict = {};
         for (let i = 0; i < args.length; i++) {
             const rawTrade = args[i];
@@ -1284,7 +1284,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         const subscribeHash = 'sld::' + accountId;
         if (!(subscribeHash in client.subscriptions)) {
             const options: Dict = this.options['watchBalance'];
-            const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', true);
+            const fetchBalanceSnapshot = options?.['fetchBalanceSnapshot'] !== false;
             if (fetchBalanceSnapshot) {
                 const snapshotRequest: Dict = {
                     'accountId': accountId,
@@ -1333,7 +1333,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         //         "topic": "sld+U1234567"
         //     }
         //
-        const result = this.safeList (message, 'result', []);
+        const result = Array.isArray (message?.['result']) ? message['result'] : [];
         let changed = false;
         let timestamp: Int = undefined;
         for (let i = 0; i < result.length; i++) {

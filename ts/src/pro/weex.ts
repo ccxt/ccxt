@@ -95,7 +95,7 @@ export default class weex extends weexRest {
     async subscribePublic (messageHashes: string[], channels: Strings, isContract: boolean = false, params: Dict = {}, subscription: Dict = {}): Promise<unknown> {
         const id = this.requestId ();
         let method = 'SUBSCRIBE';
-        const unsubscribe = this.safeBool (subscription, 'unsubscribe', false);
+        const unsubscribe = subscription?.['unsubscribe'] === true;
         if (unsubscribe) {
             method = 'UNSUBSCRIBE';
         }
@@ -121,7 +121,7 @@ export default class weex extends weexRest {
         const url = this.safeString (this.urls['api']['ws'], type, '') + '/private';
         this.authenticate (url);
         let method = 'SUBSCRIBE';
-        const unsubscribe = this.safeBool (subscription, 'unsubscribe', false);
+        const unsubscribe = subscription?.['unsubscribe'] === true;
         if (unsubscribe) {
             method = 'UNSUBSCRIBE';
         }
@@ -323,7 +323,7 @@ export default class weex extends weexRest {
         if (market === undefined) {
             return;
         }
-        const tickers = this.safeList (message, 'd', []);
+        const tickers = Array.isArray (message?.['d']) ? message['d'] : [];
         const data = this.safeDict (tickers, 0, {});
         const ticker = this.parseWsTicker (data, market);
         const symbol = this.safeString (market, 'symbol', '');
@@ -526,7 +526,7 @@ export default class weex extends weexRest {
             this.trades[symbol] = new ArrayCache (limit);
         }
         const tradesArray = this.trades[symbol];
-        const data = this.safeList (message, 'd', []);
+        const data = Array.isArray (message?.['d']) ? message['d'] : [];
         const newTrades: Trade[] = [];
         for (let i = 0; i < data.length; i++) {
             const rawTrade = this.safeDict (data, i, {});
@@ -761,7 +761,7 @@ export default class weex extends weexRest {
             return;
         }
         const symbol = this.safeString (market, 'symbol', '');
-        const data = this.safeList (message, 'd', []);
+        const data = Array.isArray (message?.['d']) ? message['d'] : [];
         const firstEntry = this.safeDict (data, 0, {});
         const interval = this.safeString (firstEntry, 'i');
         const timeframe = this.findTimeframe (interval);
@@ -971,8 +971,8 @@ export default class weex extends weexRest {
             parsed['nonce'] = nonce;
             orderbook.reset (parsed);
         } else {
-            const asks = this.safeList (message, 'a', []);
-            const bids = this.safeList (message, 'b', []);
+            const asks = Array.isArray (message?.['a']) ? message['a'] : [];
+            const bids = Array.isArray (message?.['b']) ? message['b'] : [];
             this.handleDeltas (orderbook['asks'], asks);
             this.handleDeltas (orderbook['bids'], bids);
             orderbook['timestamp'] = timestamp;
@@ -1002,7 +1002,7 @@ export default class weex extends weexRest {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false, true);
         const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
-        if (this.safeBool (firstMarket, 'contract', false)) {
+        if (firstMarket?.['contract'] === true) {
             throw new NotSupported (this.id + ' watchBidsAsks is supported for spot markets only');
         }
         const messageHashes: string[] = [];
@@ -1043,7 +1043,7 @@ export default class weex extends weexRest {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false, true);
         const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
-        if (this.safeBool (firstMarket, 'contract', false)) {
+        if (firstMarket?.['contract'] === true) {
             throw new NotSupported (this.id + ' unWatchBidsAsks is supported for spot markets only');
         }
         const subHashes: string[] = [];
@@ -1240,7 +1240,7 @@ export default class weex extends weexRest {
             this.myTrades = new ArrayCacheBySymbolById (limit);
         }
         const trades = this.myTrades;
-        const data = this.safeList (message, 'd', []);
+        const data = Array.isArray (message?.['d']) ? message['d'] : [];
         const symbols: Dict = {};
         for (let i = 0; i < data.length; i++) {
             const trade = this.safeDict (data, i, {});
@@ -1254,7 +1254,7 @@ export default class weex extends weexRest {
         let messageHash = 'myTrades';
         const symbolKeys = Object.keys (symbols);
         const market = this.getMarketFromSymbols (symbolKeys);
-        if (this.safeBool (market, 'contract', false)) {
+        if (market?.['contract'] === true) {
             messageHash = 'myContractTrades';
         }
         for (let j = 0; j < symbolKeys.length; j++) {
@@ -1447,7 +1447,7 @@ export default class weex extends weexRest {
         //         ]
         //     }
         //
-        const data = this.safeList (message, 'd', []);
+        const data = Array.isArray (message?.['d']) ? message['d'] : [];
         const symbols: Dict = {};
         if (this.orders === undefined) {
             const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
@@ -1466,7 +1466,7 @@ export default class weex extends weexRest {
         let messageHash = 'orders';
         const symbolKeys = Object.keys (symbols);
         const market = this.getMarketFromSymbols (symbolKeys);
-        if (this.safeBool (market, 'contract', false)) {
+        if (market?.['contract'] === true) {
             messageHash = 'contractOrders';
         }
         for (let i = 0; i < symbolKeys.length; i++) {
@@ -1657,8 +1657,8 @@ export default class weex extends weexRest {
         const client = this.client (url);
         this.setBalanceCache (client, type);
         const options: Dict = this.options['watchBalance'];
-        const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
-        const awaitBalanceSnapshot = this.safeBool (options, 'awaitBalanceSnapshot', true);
+        const fetchBalanceSnapshot = options?.['fetchBalanceSnapshot'] === true;
+        const awaitBalanceSnapshot = options?.['awaitBalanceSnapshot'] !== false;
         if ((fetchBalanceSnapshot) && (awaitBalanceSnapshot)) {
             await client.future (type + ':fetchBalanceSnapshot');
         }
@@ -1670,7 +1670,7 @@ export default class weex extends weexRest {
             return;
         }
         const options: Dict = this.options['watchBalance'];
-        const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
+        const fetchBalanceSnapshot = options?.['fetchBalanceSnapshot'] === true;
         if (fetchBalanceSnapshot) {
             const messageHash = type + ':fetchBalanceSnapshot';
             if (!(messageHash in client.futures)) {
@@ -1762,7 +1762,7 @@ export default class weex extends weexRest {
         const messageHash = accountType + ':balance';
         const balance = this.safeDict (this.balance, accountType, {});
         balance['info'] = message;
-        const balanceUpdates = this.safeList (message, 'd', []);
+        const balanceUpdates = Array.isArray (message?.['d']) ? message['d'] : [];
         for (let i = 0; i < balanceUpdates.length; i++) {
             const entry = this.safeDict (balanceUpdates, i);
             const currencyId = this.safeString (entry, 'coin');
@@ -1919,7 +1919,7 @@ export default class weex extends weexRest {
         }
         const cache = this.positions;
         const newPositions: Position[] = [];
-        const data = this.safeList (message, 'd', []);
+        const data = Array.isArray (message?.['d']) ? message['d'] : [];
         for (let i = 0; i < data.length; i++) {
             const rawPosition = this.safeDict (data, i, {});
             const position = this.parseWsPosition (rawPosition);
@@ -1980,11 +1980,11 @@ export default class weex extends weexRest {
         const id = this.safeString (message, 'id');
         const subscriptionsById = this.indexBy (client.subscriptions, 'id');
         const subscription = this.safeDict (subscriptionsById, id, {});
-        const unsubscribe = this.safeBool (subscription, 'unsubscribe', false);
+        const unsubscribe = subscription?.['unsubscribe'] === true;
         if (unsubscribe) {
-            const subHashIsPrefix = this.safeBool (subscription, 'subHashIsPrefix', false);
+            const subHashIsPrefix = subscription?.['subHashIsPrefix'] === true;
             const messageHashes: Strings = this.safeStringList (subscription, [ 'messageHashes' ]);
-            const subHashes = this.safeList (subscription, 'subMessageHashes', []);
+            const subHashes = Array.isArray (subscription?.['subMessageHashes']) ? subscription['subMessageHashes'] : [];
             if (messageHashes !== undefined) {
                 for (let i = 0; i < messageHashes.length; i++) {
                     const unSubHash = this.safeString (messageHashes, i);
@@ -2005,7 +2005,7 @@ export default class weex extends weexRest {
         //         "msg": "INVALID_ARGUMENT: invalid symbol : ASDFS_SPBL"
         //     }
         //
-        const result = this.safeBool (message, 'result', true);
+        const result = message?.['result'] !== false;
         if (!result) {
             const msg = this.safeString (message, 'msg', '');
             const feedback = this.id + ' ' + this.json (message);

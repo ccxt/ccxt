@@ -374,8 +374,8 @@ export default class hitbtc extends hitbtcRest {
                 const snapshotBook = this.orderbooks[symbol];
                 snapshotBook.reset (parsedSnapshot);
             } else {
-                const asks = this.safeList (item, 'a', []);
-                const bids = this.safeList (item, 'b', []);
+                const asks = Array.isArray (item?.['a']) ? item['a'] : [];
+                const bids = Array.isArray (item?.['b']) ? item['b'] : [];
                 this.handleDeltas (orderbook['asks'], asks);
                 this.handleDeltas (orderbook['bids'], bids);
             }
@@ -1078,7 +1078,7 @@ export default class hitbtc extends hitbtcRest {
         if (dataDict !== undefined) {
             this.handleOrderHelper (client, message, dataDict);
         } else {
-            const data = this.safeList (message, 'params', []);
+            const data = Array.isArray (message?.['params']) ? message['params'] : [];
             for (let i = 0; i < data.length; i++) {
                 const order = data[i];
                 this.handleOrderHelper (client, message, order);
@@ -1414,7 +1414,7 @@ export default class hitbtc extends hitbtcRest {
         //    }
         //
         const messageHash = this.safeString (message, 'method');
-        const params = this.safeList (message, 'params', []);
+        const params = Array.isArray (message?.['params']) ? message['params'] : [];
         // merge the parsed update into the existing balance object instead of
         // replacing it: a consumer awakened by an earlier message holds a
         // reference to this.balance, and Client.resolve is a no-op while
@@ -1475,7 +1475,7 @@ export default class hitbtc extends hitbtcRest {
         //    }
         //
         const messageHash = this.safeString (message, 'id');
-        const rows = this.safeList (message, 'result');
+        const rows = Array.isArray (message?.['result']) ? message['result'] : undefined;
         if (rows === undefined) {
             const parsedOrder = this.parseWsOrder (this.safeDict (message, 'result', {}));
             client.resolve (parsedOrder, messageHash);
@@ -1535,11 +1535,11 @@ export default class hitbtc extends hitbtcRest {
             if (clientOrderId !== undefined) {
                 this.handleOrderRequest (client, message);
             }
-            const resultBool = this.safeBool (message, 'result', false);
+            const resultBool = message?.['result'] === true;
             if (resultBool && !('id' in message)) {
                 this.handleAuthenticate (client, message);
             }
-            const rows = this.safeList (message, 'result');
+            const rows = Array.isArray (message?.['result']) ? message['result'] : undefined;
             if (rows !== undefined) {
                 // to do improve this, not very reliable right now
                 const first = this.safeDict (rows, 0, {});
@@ -1570,11 +1570,11 @@ export default class hitbtc extends hitbtcRest {
         const subscriptionHashes = Object.keys (subscriptionsByHash);
         for (let i = 0; i < subscriptionHashes.length; i++) {
             const subscription = this.safeDict (subscriptionsByHash, subscriptionHashes[i]);
-            const isUnSubscription = this.safeBool (subscription, 'unsubscribe', false);
+            const isUnSubscription = subscription?.['unsubscribe'] === true;
             const subscriptionId = this.safeString (subscription, 'id');
             if (isUnSubscription && (subscriptionId !== undefined) && (subscriptionId === id)) {
-                const subMessageHashes = this.safeList (subscription, 'subMessageHashes', []);
-                const messageHashes = this.safeList (subscription, 'messageHashes', []);
+                const subMessageHashes = Array.isArray (subscription?.['subMessageHashes']) ? subscription['subMessageHashes'] : [];
+                const messageHashes = Array.isArray (subscription?.['messageHashes']) ? subscription['messageHashes'] : [];
                 for (let j = 0; j < subMessageHashes.length; j++) {
                     this.cleanUnsubscription (client, this.safeString (subMessageHashes, j), this.safeString (messageHashes, j));
                 }
@@ -1591,7 +1591,7 @@ export default class hitbtc extends hitbtcRest {
         //        "result": true
         //    }
         //
-        const success = this.safeBool (message, 'result', false);
+        const success = message?.['result'] === true;
         const messageHash = 'authenticated';
         if (success) {
             if (messageHash in client.futures) {

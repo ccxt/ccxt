@@ -116,7 +116,7 @@ export default class blockchaincom extends blockchaincomRest {
         // in that window invisible to the consumer forever (same class as
         // issue #26773)
         this.balance['info'] = message;
-        const balances: Dict[] = this.safeList (message, 'balances', []);
+        const balances: Dict[] = Array.isArray (message?.['balances']) ? message['balances'] : [];
         for (let i = 0; i < balances.length; i++) {
             const entry = this.safeDict (balances, i);
             const currencyId = this.safeString (entry, 'currency');
@@ -199,7 +199,7 @@ export default class blockchaincom extends blockchaincomRest {
             const request = this.safeDict (client.subscriptions, messageHash);
             const timeframeId = this.safeString (request, 'granularity');
             const timeframe = this.findTimeframe (timeframeId);
-            const ohlcv = this.safeList (message, 'price', []);
+            const ohlcv = Array.isArray (message?.['price']) ? message['price'] : [];
             if (timeframe === undefined) {
                 return;
             }
@@ -551,7 +551,7 @@ export default class blockchaincom extends blockchaincomRest {
         } else if (event === 'rejected') {
             throw new ExchangeError (this.id + ' ' + this.json (message));
         } else if (event === 'snapshot') {
-            const orders: Dict[] = this.safeList (message, 'orders', []);
+            const orders: Dict[] = Array.isArray (message?.['orders']) ? message['orders'] : [];
             for (let i = 0; i < orders.length; i++) {
                 const order = orders[i];
                 const parsedOrder = this.parseWsOrder (order);
@@ -731,8 +731,8 @@ export default class blockchaincom extends blockchaincomRest {
             const snapshot = this.parseOrderBook (message, symbol, timestamp, 'bids', 'asks', 'px', 'qty', 'num');
             (orderbook as WsOrderBook).reset (snapshot);
         } else if (event === 'updated') {
-            const asks = this.safeList (message, 'asks', []);
-            const bids = this.safeList (message, 'bids', []);
+            const asks = Array.isArray (message?.['asks']) ? message['asks'] : [];
+            const bids = Array.isArray (message?.['bids']) ? message['bids'] : [];
             this.handleDeltas (orderbook['asks'], asks);
             this.handleDeltas (orderbook['bids'], bids);
             orderbook['timestamp'] = timestamp;

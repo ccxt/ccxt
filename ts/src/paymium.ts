@@ -607,7 +607,7 @@ export default class paymium extends Exchange {
         const currencyId = this.safeString (transfer, 'currency');
         const updatedAt = this.safeString (transfer, 'updated_at');
         const timetstamp = this.parseDate (updatedAt);
-        const accountOperations = this.safeList (transfer, 'account_operations');
+        const accountOperations = Array.isArray (transfer?.['account_operations']) ? transfer['account_operations'] : undefined;
         const firstOperation = this.safeDict (accountOperations, 0, {});
         const status = this.safeString (transfer, 'state');
         return {

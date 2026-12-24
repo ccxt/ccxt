@@ -855,7 +855,7 @@ export default class dydx extends Exchange {
         // }
         //
         const rates: List = [];
-        const rows: Dict[] = this.safeList (response, 'historicalFunding', []);
+        const rows: Dict[] = Array.isArray (response?.['historicalFunding']) ? response['historicalFunding'] : [];
         for (let i = 0; i < rows.length; i++) {
             const entry = rows[i];
             const timestamp = this.parse8601 (this.safeString (entry, 'effectiveAt'));
@@ -1709,7 +1709,7 @@ export default class dydx extends Exchange {
             await this.loadMarkets ();
         }
         const market: Market = this.market (symbol);
-        const clientOrderIds = this.safeList (params, 'clientOrderIds');
+        const clientOrderIds = Array.isArray (params?.['clientOrderIds']) ? params['clientOrderIds'] : undefined;
         if (clientOrderIds === undefined) {
             throw new NotSupported (this.id + ' cancelOrders only support clientOrderIds.');
         }
@@ -2353,7 +2353,7 @@ export default class dydx extends Exchange {
         //     ]
         // }
         //
-        const transfers: Dict[] = this.safeList (response, 'transfers', []);
+        const transfers: Dict[] = Array.isArray (response?.['transfers']) ? response['transfers'] : [];
         return transfers;
     }
 
@@ -2416,7 +2416,7 @@ export default class dydx extends Exchange {
         //     ]
         // }
         //
-        const rows: Dict[] = this.safeList (response, 'subaccounts', []);
+        const rows: Dict[] = Array.isArray (response?.['subaccounts']) ? response['subaccounts'] : [];
         const result: List = [];
         for (let i = 0; i < rows.length; i++) {
             const account = rows[i];
