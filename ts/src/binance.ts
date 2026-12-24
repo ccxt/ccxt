@@ -7696,6 +7696,16 @@ export default class binance extends Exchange {
                 request['icebergQty'] = this.amountToPrecision (symbol, icebergAmount);
             }
         }
+        if (isAlgoOrder) {
+            const triggerPriceType = this.safeString (paramsStp, 'triggerPriceType');
+            if (triggerPriceType !== undefined) {
+                 const types: Dict = {
+                    'last': 'CONTRACT_PRICE',
+                    'mark': 'MARK_PRICE',
+                };
+                request['workingType'] = this.safeString (types, triggerPriceType, triggerPriceType);
+            }
+        }
         const requestParams = this.omit (paramsStp, omitKeys);
         return this.extend (request, requestParams);
     }
