@@ -1,0 +1,446 @@
+{
+    "MINTME/BTC": {
+        "id": "MINTME_BTC",
+        "lowercaseId": null,
+        "symbol": "MINTME/BTC",
+        "base": "MINTME",
+        "quote": "BTC",
+        "settle": null,
+        "baseId": "MINTME",
+        "quoteId": "BTC",
+        "settleId": null,
+        "type": "spot",
+        "spot": true,
+        "margin": false,
+        "swap": false,
+        "future": false,
+        "option": false,
+        "index": false,
+        "active": true,
+        "contract": false,
+        "linear": null,
+        "inverse": null,
+        "subType": null,
+        "taker": 0.005,
+        "maker": 0.005,
+        "contractSize": null,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.0001,
+            "price": 1e-9
+        },
+        "limits": {
+            "leverage": {
+                "min": null,
+                "max": null
+            },
+            "amount": {
+                "min": null,
+                "max": 99999999.9999
+            },
+            "price": {
+                "min": null,
+                "max": 99999999.9999
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "trading_pairs": "MINTME_BTC",
+            "type": "spot",
+            "last_price": "0.000000016",
+            "base_currency": "MINTME",
+            "quote_currency": "BTC",
+            "lowest_ask": "0.000000016000000000",
+            "highest_bid": "0.000000013000000000",
+            "base_volume": "662.6065",
+            "quote_volume": "0.0000091792965",
+            "price_change_percent_24h": 45.45,
+            "highest_price_24h": "0.000000016",
+            "lowest_price_24h": "0.000000011"
+        },
+        "tierBased": false,
+        "percentage": true,
+        "feeSide": "get"
+    },
+    "MINTME/USDT": {
+        "id": "MINTME_USDT",
+        "lowercaseId": null,
+        "symbol": "MINTME/USDT",
+        "base": "MINTME",
+        "quote": "USDT",
+        "settle": null,
+        "baseId": "MINTME",
+        "quoteId": "USDT",
+        "settleId": null,
+        "type": "spot",
+        "spot": true,
+        "margin": false,
+        "swap": false,
+        "future": false,
+        "option": false,
+        "index": false,
+        "active": true,
+        "contract": false,
+        "linear": null,
+        "inverse": null,
+        "subType": null,
+        "taker": 0.005,
+        "maker": 0.005,
+        "contractSize": null,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.0001,
+            "price": 0.000001
+        },
+        "limits": {
+            "leverage": {
+                "min": null,
+                "max": null
+            },
+            "amount": {
+                "min": null,
+                "max": 99999999.9999
+            },
+            "price": {
+                "min": null,
+                "max": 99999999.9999
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "trading_pairs": "MINTME_USDT",
+            "type": "spot",
+            "last_price": "0.00074",
+            "base_currency": "MINTME",
+            "quote_currency": "USDT",
+            "lowest_ask": "0.000740000000000000",
+            "highest_bid": "0.000602000000000000",
+            "base_volume": "6880.1026",
+            "quote_volume": "5.017076967",
+            "price_change_percent_24h": 6.47,
+            "highest_price_24h": "0.00074",
+            "lowest_price_24h": "0.000695"
+        },
+        "tierBased": false,
+        "percentage": true,
+        "feeSide": "get"
+    },
+    "MINTME/ETH": {
+        "id": "MINTME_ETH",
+        "lowercaseId": null,
+        "symbol": "MINTME/ETH",
+        "base": "MINTME",
+        "quote": "ETH",
+        "settle": null,
+        "baseId": "MINTME",
+        "quoteId": "ETH",
+        "settleId": null,
+        "type": "spot",
+        "spot": true,
+        "margin": false,
+        "swap": false,
+        "future": false,
+        "option": false,
+        "index": false,
+        "active": true,
+        "contract": false,
+        "linear": null,
+        "inverse": null,
+        "subType": null,
+        "taker": 0.005,
+        "maker": 0.005,
+        "contractSize": null,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.0001,
+            "price": 1e-8
+        },
+        "limits": {
+            "leverage": {
+                "min": null,
+                "max": null
+            },
+            "amount": {
+                "min": null,
+                "max": 99999999.9999
+            },
+            "price": {
+                "min": null,
+                "max": 99999999.9999
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "trading_pairs": "MINTME_ETH",
+            "type": "spot",
+            "last_price": "0.00000043",
+            "base_currency": "MINTME",
+            "quote_currency": "ETH",
+            "lowest_ask": "0.000000490000000000",
+            "highest_bid": "0.000000410000000000",
+            "base_volume": "16",
+            "quote_volume": "0.00000688",
+            "price_change_percent_24h": 0,
+            "highest_price_24h": "0.00000043",
+            "lowest_price_24h": "0.00000043"
+        },
+        "tierBased": false,
+        "percentage": true,
+        "feeSide": "get"
+    },
+    "BITCORN/MINTME": {
+        "id": "BITCORN_MINTME",
+        "lowercaseId": null,
+        "symbol": "BITCORN/MINTME",
+        "base": "BITCORN",
+        "quote": "MINTME",
+        "settle": null,
+        "baseId": "BITCORN",
+        "quoteId": "MINTME",
+        "settleId": null,
+        "type": "spot",
+        "spot": true,
+        "margin": false,
+        "swap": false,
+        "future": false,
+        "option": false,
+        "index": false,
+        "active": true,
+        "contract": false,
+        "linear": null,
+        "inverse": null,
+        "subType": null,
+        "taker": 0.005,
+        "maker": 0.005,
+        "contractSize": null,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.0001,
+            "price": 0.0001
+        },
+        "limits": {
+            "leverage": {
+                "min": null,
+                "max": null
+            },
+            "amount": {
+                "min": null,
+                "max": 99999999.9999
+            },
+            "price": {
+                "min": null,
+                "max": 99999999.9999
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "trading_pairs": "BITCORN_MINTME",
+            "type": "spot",
+            "last_price": "1001000",
+            "base_currency": "BITCORN",
+            "quote_currency": "MINTME",
+            "lowest_ask": "0",
+            "highest_bid": "800000.000000000000000000",
+            "base_volume": "0",
+            "quote_volume": "0",
+            "price_change_percent_24h": 0,
+            "highest_price_24h": "0",
+            "lowest_price_24h": "0"
+        },
+        "tierBased": false,
+        "percentage": true,
+        "feeSide": "get"
+    },
+    "DANCE AND MUSIC/MINTME": {
+        "id": "Dance and music_MINTME",
+        "lowercaseId": null,
+        "symbol": "DANCE AND MUSIC/MINTME",
+        "base": "DANCE AND MUSIC",
+        "quote": "MINTME",
+        "settle": null,
+        "baseId": "Dance and music",
+        "quoteId": "MINTME",
+        "settleId": null,
+        "type": "spot",
+        "spot": true,
+        "margin": false,
+        "swap": false,
+        "future": false,
+        "option": false,
+        "index": false,
+        "active": true,
+        "contract": false,
+        "linear": null,
+        "inverse": null,
+        "subType": null,
+        "taker": 0.005,
+        "maker": 0.005,
+        "contractSize": null,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.0001,
+            "price": 0.0001
+        },
+        "limits": {
+            "leverage": {
+                "min": null,
+                "max": null
+            },
+            "amount": {
+                "min": null,
+                "max": 99999999.9999
+            },
+            "price": {
+                "min": null,
+                "max": 99999999.9999
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "trading_pairs": "Dance and music_MINTME",
+            "type": "spot",
+            "last_price": "0.3598",
+            "base_currency": "Dance and music",
+            "quote_currency": "MINTME",
+            "lowest_ask": "0.359800000000000000",
+            "highest_bid": "0.350000000000000000",
+            "base_volume": "67833.5316",
+            "quote_volume": "23725.6362948",
+            "price_change_percent_24h": 43.92,
+            "highest_price_24h": "0.3598",
+            "lowest_price_24h": "0.25"
+        },
+        "tierBased": false,
+        "percentage": true,
+        "feeSide": "get"
+    },
+    "DANCE AND MUSIC/USDC": {
+        "id": "Dance and music_USDC",
+        "lowercaseId": null,
+        "symbol": "DANCE AND MUSIC/USDC",
+        "base": "DANCE AND MUSIC",
+        "quote": "USDC",
+        "settle": null,
+        "baseId": "Dance and music",
+        "quoteId": "USDC",
+        "settleId": null,
+        "type": "spot",
+        "spot": true,
+        "margin": false,
+        "swap": false,
+        "future": false,
+        "option": false,
+        "index": false,
+        "active": true,
+        "contract": false,
+        "linear": null,
+        "inverse": null,
+        "subType": null,
+        "taker": 0.005,
+        "maker": 0.005,
+        "contractSize": null,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.0001,
+            "price": 0.000001
+        },
+        "limits": {
+            "leverage": {
+                "min": null,
+                "max": null
+            },
+            "amount": {
+                "min": null,
+                "max": 99999999.9999
+            },
+            "price": {
+                "min": null,
+                "max": 99999999.9999
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "trading_pairs": "Dance and music_USDC",
+            "type": "spot",
+            "last_price": "5",
+            "base_currency": "Dance and music",
+            "quote_currency": "USDC",
+            "lowest_ask": "0.990000000000000000",
+            "highest_bid": "0.000120000000000000",
+            "base_volume": "20489.396349",
+            "quote_volume": "3.49837025",
+            "price_change_percent_24h": 3030203.03,
+            "highest_price_24h": "5",
+            "lowest_price_24h": "0.000165"
+        },
+        "tierBased": false,
+        "percentage": true,
+        "feeSide": "get"
+    }
+}
