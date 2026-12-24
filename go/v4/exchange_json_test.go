@@ -2,13 +2,17 @@ package ccxt
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"unsafe"
 )
 
 // referenceParseJson is the two-pass implementation ParseJson had before the single-pass decoder, kept
@@ -141,6 +145,146 @@ func TestParseJsonValuesAreIndependent(t *testing.T) {
 	if !reflect.DeepEqual(any(parsed), want) {
 		t.Fatalf("got %#v, want %#v", parsed, want)
 	}
+}
+
+// run with -race: documents are decoded by many goroutines at once, each changes its result, and nothing is shared
+func TestParseJsonConcurrent(t *testing.T) {
+	documents := []string{}
+	for _, text := range benchmarkDocuments() {
+		documents = append(documents, text)
+	}
+	documents = append(documents, jsonCases...)
+	want := make([]any, len(documents))
+	for i, text := range documents {
+		want[i] = referenceParseJson(text)
+	}
+	var workers sync.WaitGroup
+	for w := 0; w < 8; w++ {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for round := 0; round < 5; round++ {
+				for i, text := range documents {
+					got := (*BaseExchange)(nil).ParseJson(text)
+					if !sameJson(got, want[i]) {
+						t.Errorf("document %d differs", i)
+						return
+					}
+					switch v := got.(type) {
+					case map[string]any:
+						v["changed"] = w
+					case []any:
+						if len(v) > 0 {
+							v[0] = w
+						}
+					}
+				}
+			}
+		}()
+	}
+	workers.Wait()
+}
+
+// run with -race: documents with keys nobody has seen yet, so that nothing about keys can be shared unnoticed
+func TestParseJsonConcurrentNewKeys(t *testing.T) {
+	var workers sync.WaitGroup
+	for w := 0; w < 8; w++ {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for round := 0; round < 20; round++ {
+				var text strings.Builder
+				text.WriteByte('{')
+				for k := 0; k < 200; k++ {
+					if k > 0 {
+						text.WriteByte(',')
+					}
+					fmt.Fprintf(&text, `"w%dr%dk%d":%d`, w, round, k, k)
+				}
+				text.WriteByte('}')
+				if got := (*BaseExchange)(nil).ParseJson(text.String()); !sameJson(got, referenceParseJson(text.String())) {
+					t.Errorf("worker %d, round %d differs", w, round)
+					return
+				}
+			}
+		}()
+	}
+	workers.Wait()
+}
+
+// a value kept from a document must not keep the whole document in memory: no string points into the input
+func TestParseJsonDoesNotRetainInput(t *testing.T) {
+	input := `{"id":"abc","long":123456789012345678901234567890,"exact":1.10,"nested":[{"key":"value","é":"ü","escaped":"a\nb"}]}`
+	start := uintptr(unsafe.Pointer(unsafe.StringData(input)))
+	check := func(text string) {
+		if at := uintptr(unsafe.Pointer(unsafe.StringData(text))); at >= start && at < start+uintptr(len(input)) {
+			t.Errorf("%q points into the input", text)
+		}
+	}
+	var walk func(value any)
+	walk = func(value any) {
+		switch v := value.(type) {
+		case string:
+			check(v)
+		case []any:
+			for _, item := range v {
+				walk(item)
+			}
+		case map[string]any:
+			for key, item := range v {
+				check(key)
+				walk(item)
+			}
+		}
+	}
+	walk((*BaseExchange)(nil).ParseJson(input))
+}
+
+// what reaches the handler of a websocket client, text and binary frames alike, on several clients at once:
+// long integers followed by a comma are quoted first, as they were with the previous decoder
+func TestOnMessageMatchesReference(t *testing.T) {
+	frames := append([]string{
+		`{"id":8389765929445198309,"u":123456789012345,"v":12345678901234,"w":123456789012345}`,
+		`{"a":[123456789012345678,1],"b":-123456789012345678,"c":1234567890123456.5,"d":12345678901234567890}`,
+		`{"stream":"btcusdt@trade","data":{"t":3000000000000001,"p":"64000.10","m":true}}`,
+		`pong`, `ping {"a":1}`,
+	}, jsonCases...)
+	quoted := regexp.MustCompile(`:(\d{15,}),`)
+	want := make([]any, len(frames))
+	for i, frame := range frames {
+		want[i] = frame
+		trimmed := strings.TrimSpace(frame)
+		if (strings.HasPrefix(trimmed, "{") && strings.HasSuffix(trimmed, "}")) || (strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]")) {
+			text := quoted.ReplaceAllString(frame, `:"$1",`)
+			want[i] = text
+			if parsed := referenceParseJson(text); parsed != nil {
+				want[i] = parsed
+			}
+		}
+	}
+	var clients sync.WaitGroup
+	for c := 0; c < 4; c++ {
+		clients.Add(1)
+		go func() {
+			defer clients.Done()
+			client := NewClient("", nil, nil, nil, nil)
+			var got any
+			client.OnMessageCallback = func(_ any, message any) { got = message }
+			for i, frame := range frames {
+				client.OnMessage(frame)
+				if !sameJson(got, want[i]) {
+					t.Errorf("text frame %q: got %#v, want %#v", frame, got, want[i])
+				}
+				if IsJSON([]byte(frame)) {
+					client.OnMessage([]byte(frame))
+					if !sameJson(got, want[i]) {
+						t.Errorf("binary frame %q: got %#v, want %#v", frame, got, want[i])
+					}
+				}
+			}
+		}()
+	}
+	clients.Wait()
 }
 
 func FuzzParseJson(f *testing.F) {
