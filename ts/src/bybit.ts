@@ -2881,7 +2881,7 @@ export default class bybit extends Exchange {
         const end = this.safeInteger (requestUntil, 'end');
         if ((start !== undefined) && (limit !== undefined) && (end !== undefined)) {
             // the exchange counts back from end, so with a limit until only caps the window
-            const windowEnd = this.sum (start, limit * this.parseTimeframe (timeframe) * 1000) - 1;
+            const windowEnd = (this.sum (start, limit * this.parseTimeframe (timeframe) * 1000) as number) - 1;
             requestUntil['end'] = Math.min (windowEnd, end);
         }
         requestUntil['interval'] = this.safeString (this.timeframes, timeframe, timeframe);
