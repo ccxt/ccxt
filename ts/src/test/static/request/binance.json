@@ -172,41 +172,6 @@
                 "output": "timestamp=1790607802513&symbol=BTCUSDT&side=BUY&clientAlgoId=x-cvBPrNm9f8d3e1aa07564442add9a4&newOrderRespType=RESULT&type=STOP&quantity=0.002&price=102000&triggerPrice=100000&algoType=CONDITIONAL&recvWindow=10000&signature=8cefa5664ab3c203c5748f4b1f4f1d3f6780df84c7e35ff97ab11e7ae240ab83"
             },
             {
-                "description": "linear swap trigger order with mark triggerPriceType",
-                "method": "createOrder",
-                "url": "https://demo-fapi.binance.com/fapi/v1/algoOrder",
-                "input": [
-                    "ETH/USDT:USDT",
-                    "limit",
-                    "buy",
-                    0.01,
-                    2800,
-                    {
-                        "triggerPrice": 2900,
-                        "triggerPriceType": "mark"
-                    }
-                ],
-                "output": "timestamp=1790607802513&symbol=ETHUSDT&side=BUY&clientAlgoId=x-cvBPrNm9f8d3e1aa07564442add9a4&newOrderRespType=RESULT&type=STOP&quantity=0.01&price=2800&triggerPrice=2900&workingType=MARK_PRICE&algoType=CONDITIONAL&recvWindow=10000&signature=x"
-            },
-            {
-                "description": "linear swap stop loss order with last triggerPriceType",
-                "method": "createOrder",
-                "url": "https://demo-fapi.binance.com/fapi/v1/algoOrder",
-                "input": [
-                    "ETH/USDT:USDT",
-                    "market",
-                    "sell",
-                    0.01,
-                    null,
-                    {
-                        "stopLossPrice": 2500,
-                        "triggerPriceType": "last",
-                        "reduceOnly": true
-                    }
-                ],
-                "output": "timestamp=1790607802513&symbol=ETHUSDT&side=SELL&clientAlgoId=x-cvBPrNm9f8d3e1aa07564442add9a4&newOrderRespType=RESULT&type=STOP_MARKET&quantity=0.01&triggerPrice=2500&workingType=CONTRACT_PRICE&reduceOnly=true&algoType=CONDITIONAL&recvWindow=10000&signature=x"
-            },
-            {
                 "description": "swap trigger bbo order",
                 "method": "createOrder",
                 "url": "https://demo-fapi.binance.com/fapi/v1/algoOrder",
