@@ -1298,13 +1298,13 @@ fn cache_seen_remove(m: &mut HashMap<String, Value>, field: &str, key1: &str, ke
 // the local diverge on the first append (Arc::make_mut) and the re-read is
 // empty. So hold the whole mutable cache state (`_data`, `hashmap`, counters)
 // in a registry keyed by a stable `__cache_id`; every COW clone shares it.
-// ── Ws state store: one owner, channel hand-off ─────────────────────────────
+// ── Ws state store: one mutex, whole jobs under it ──────────────────────────
 // Every shared WS cell (cache, book, side) lives in one `WsStateStore`. The
 // cells must outlive COW clones and task migration, so they cannot be thread
-// local; and no lock may be held at a use site across an await. So a single
-// owner thread holds the whole store and every other task hands it a job over a
-// channel, then waits for the reply (`store_op`). Nothing is shared, so there is
-// no lock to nest, poison or forget, and no cell can be read half-applied.
+// local. The mutex is reachable only through `store_op`, which runs one
+// synchronous job under it on the calling thread: no use site can hold the lock
+// across an await, and no cell can be read half-applied. Most jobs are far shorter
+// than the two thread switches of handing them to an owner thread.
 struct BookCell {
     meta: HashMap<String, Value>,
     cache: Vec<Value>,
@@ -1326,11 +1326,11 @@ struct WsStateStore {
     last_side_id: i64,
 }
 
-type StoreJob = Box<dyn FnOnce(&mut WsStateStore) + Send + 'static>;
+static WS_STATE_STORE: std::sync::LazyLock<std::sync::Mutex<WsStateStore>> = std::sync::LazyLock::new(Default::default);
 
-// Marks the owner thread while a job runs: a job that calls back into the
-// store would wait on its own reply forever, so `store_op` turns that into a
-// panic instead of a hang.
+// Marks the thread that is running a job: a job that calls back into the store
+// would wait on its own lock forever, so `store_op` turns that into a panic
+// instead of a hang.
 thread_local! {
     static IN_STORE_JOB: std::cell::Cell<bool> = std::cell::Cell::new(false);
 }
@@ -1348,45 +1348,16 @@ impl Drop for InStoreJob {
     fn drop(&mut self) { IN_STORE_JOB.with(|f| f.set(false)); }
 }
 
-static STORE_TX: std::sync::LazyLock<tokio::sync::mpsc::UnboundedSender<StoreJob>> =
-    std::sync::LazyLock::new(|| {
-        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<StoreJob>();
-        std::thread::Builder::new()
-            .name("ccxt-ws-store".to_string())
-            .spawn(move || {
-                let mut store = WsStateStore::default();
-                while let Some(job) = rx.blocking_recv() {
-                    let _in_job = InStoreJob::enter();
-                    job(&mut store);
-                }
-            })
-            .expect("ccxt: cannot start the WS state store owner");
-        tx
-    });
-
-/// Hand `f` to the store's owner thread and return its result. The owner runs
-/// only store jobs; a job that calls back into the store would wait on itself,
-/// so that case panics rather than deadlocking.
-fn store_op<R, F>(f: F) -> R
-where
-    R: Send + 'static,
-    F: FnOnce(&mut WsStateStore) -> R + Send + 'static,
-{
+/// Run `f` on the store under its lock and return its result. A panic in `f`
+/// reaches the caller and the store stays usable, with whatever `f` had written.
+fn store_op<R>(f: impl FnOnce(&mut WsStateStore) -> R) -> R {
     if IN_STORE_JOB.with(|flag| flag.get()) {
         panic!("ccxt: WS state store job called back into the store (would deadlock)");
     }
-    let (tx, rx) = std::sync::mpsc::sync_channel::<Result<R, Box<dyn std::any::Any + Send>>>(1);
-    let job: StoreJob = Box::new(move |store: &mut WsStateStore| {
-        let _ = tx.send(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(store))));
-    });
-    if STORE_TX.send(job).is_err() {
-        panic!("ccxt: WS state store owner is gone");
-    }
-    match rx.recv() {
-        Ok(Ok(v)) => v,
-        Ok(Err(payload)) => std::panic::resume_unwind(payload),
-        Err(_) => panic!("ccxt: WS state store owner dropped the reply"),
-    }
+    // Poison only records that an earlier job panicked; its own caller got that panic.
+    let mut store = WS_STATE_STORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _in_job = InStoreJob::enter();
+    f(&mut store)
 }
 
 // ── Owner thread: one writer, channel hand-off ──────────────────────────────
@@ -1461,10 +1432,7 @@ fn cache_id_of_m(m: &HashMap<String, Value>) -> Option<i64> {
     match m.get("__cache_id") { Some(Value::Int(n)) => Some(*n), _ => None }
 }
 
-fn with_cache_cell<R>(id: i64, f: impl FnOnce(&mut HashMap<String, Value>) -> R + Send + 'static) -> R
-where
-    R: Send + 'static,
-{
+fn with_cache_cell<R>(id: i64, f: impl FnOnce(&mut HashMap<String, Value>) -> R) -> R {
     store_op(move |s| f(s.caches.entry(id).or_default()))
 }
 
@@ -2064,12 +2032,9 @@ fn side_entries_len(m: &HashMap<String, Value>) -> usize {
     }
 }
 
-/// Hand `f` the side's cell on the store's owner thread. No-op if the side
-/// carries no `__side_id`.
-fn with_side_cell<R>(m: &HashMap<String, Value>, f: impl FnOnce(&mut SideCell) -> R + Send + 'static) -> Option<R>
-where
-    R: Send + 'static,
-{
+/// Hand `f` the side's cell in one store job. No-op if the side carries no
+/// `__side_id`.
+fn with_side_cell<R>(m: &HashMap<String, Value>, f: impl FnOnce(&mut SideCell) -> R) -> Option<R> {
     let id = side_id_of(m)?;
     Some(store_op(move |s| f(s.sides.entry(id).or_default())))
 }
@@ -2194,8 +2159,8 @@ fn side_store_array(side: &Value, delta: Value) {
     with_side_cell(m, move |cell| cell_store_array(cell, &kind, is_bid, delta));
 }
 
-/// Store every list row of `deltas` on `side`, in order, as one store job: a
-/// job per row costs a round trip per level, seconds for a deep snapshot.
+/// Store every list row of `deltas` on `side`, in order, as one store job:
+/// a job per row would take the store lock once per level.
 pub(crate) fn side_load(side: &Value, deltas: &Value) {
     let (m, rows) = match (side, deltas) { (Value::Dict(d), Value::Arr(a)) => (d.as_ref(), Arc::clone(a)), _ => return };
     let kind = side_kind(side).unwrap_or_default();
@@ -2483,9 +2448,9 @@ mod value_len_tests {
     }
 
     #[test]
-    fn store_serves_concurrent_writers_over_the_channel() {
-        // Every mutation is a job on the store's owner thread; concurrent
-        // callers must neither lose a write nor deadlock on each other.
+    fn store_serves_concurrent_writers() {
+        // Every mutation is a job under the store's lock; concurrent callers
+        // must neither lose a write nor deadlock on each other.
         let id = alloc_book_id();
         let mut hs = Vec::new();
         for _ in 0..4 {
@@ -2498,13 +2463,13 @@ mod value_len_tests {
     }
 
     #[test]
-    fn store_panic_reaches_the_caller_and_leaves_the_owner_alive() {
+    fn store_panic_reaches_the_caller_and_leaves_the_store_usable() {
         let hit = std::panic::catch_unwind(|| {
             let _: () = store_op(|_s: &mut WsStateStore| panic!("boom"));
         })
         .is_err();
         assert!(hit);
-        // The owner catches job panics, so a dead store must not follow.
+        // The panic poisons the lock; the store must keep serving.
         let id = alloc_book_id();
         book_cache_push(id, Value::Int(1));
         assert_eq!(book_cache_len(id), 1);
@@ -2512,16 +2477,70 @@ mod value_len_tests {
 
     #[test]
     fn nested_store_op_panics_instead_of_deadlocking() {
-        // A job must not re-enter the store: the owner would wait on itself.
+        // A job must not re-enter the store: it would wait on its own lock.
         let hit = std::panic::catch_unwind(|| {
             store_op(|_s: &mut WsStateStore| { let _ = alloc_book_id(); });
         })
         .is_err();
         assert!(hit);
-        // The owner survives the rejected nesting and keeps serving.
+        // The store survives the rejected nesting and keeps serving.
         let id = alloc_book_id();
         book_cache_push(id, Value::Int(7));
         assert_eq!(book_cache_len(id), 1);
+    }
+
+    // Tasks that migrate between workers at every await, with panicking and
+    // nested jobs among them: no write is lost, each task's writes stay in its
+    // order, and a job's writes are seen together or not at all.
+    #[test]
+    fn store_keeps_order_and_whole_jobs_across_tokio_workers() {
+        const TASKS: i64 = 8;
+        const ROUNDS: i64 = 200;
+        let shared = alloc_book_id();
+        let pair = move |v: i64| move |s: &mut WsStateStore| {
+            let meta = &mut s.books.entry(shared).or_default().meta;
+            meta.insert("nonce".to_string(), Value::Int(v));
+            meta.insert("checksum".to_string(), Value::Int(v));
+        };
+        store_op(pair(-1));
+        let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(4).build().unwrap();
+        rt.block_on(async {
+            let tasks: Vec<_> = (0..TASKS).map(|t| tokio::spawn(async move {
+                let own = alloc_book_id();
+                for i in 0..ROUNDS {
+                    book_cache_push(own, Value::Int(i));
+                    book_cache_push(shared, Value::Int(t * ROUNDS + i));
+                    tokio::task::yield_now().await;
+                    store_op(pair(t * ROUNDS + i));
+                    if i % 50 == t {
+                        assert!(std::panic::catch_unwind(|| store_op(|_s: &mut WsStateStore| -> () { panic!("boom") })).is_err());
+                        assert!(std::panic::catch_unwind(|| store_op(|_s: &mut WsStateStore| alloc_book_id())).is_err());
+                    }
+                    let meta: HashMap<String, Value> = book_meta_snapshot(shared).into_iter().collect();
+                    assert_eq!(meta["nonce"], meta["checksum"]);
+                    assert_eq!(book_cache_len(own) as i64, i + 1);
+                }
+            })).collect();
+            for t in tasks { t.await.unwrap(); }
+        });
+        let seen: Vec<i64> = store_op(move |s| s.books[&shared].cache.iter().filter_map(Value::as_i64).collect());
+        assert_eq!(seen.len() as i64, TASKS * ROUNDS);
+        for t in 0..TASKS {
+            let own: Vec<i64> = seen.iter().copied().filter(|v| v / ROUNDS == t).collect();
+            assert_eq!(own, (t * ROUNDS..(t + 1) * ROUNDS).collect::<Vec<i64>>());
+        }
+    }
+
+    #[test]
+    fn a_job_that_panics_keeps_its_earlier_writes() {
+        let id = alloc_book_id();
+        let hit = std::panic::catch_unwind(|| store_op(move |s: &mut WsStateStore| {
+            s.books.entry(id).or_default().cache.push(Value::Int(1));
+            if id > 0 { panic!("boom"); }
+        }));
+        assert_eq!(hit.unwrap_err().downcast_ref::<&str>(), Some(&"boom"));
+        // Another thread takes the lock after the panic.
+        assert_eq!(std::thread::spawn(move || book_cache_len(id)).join().unwrap(), 1);
     }
 }
 
