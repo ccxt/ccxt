@@ -2632,6 +2632,25 @@ mod side_load_tests {
     }
 
     #[test]
+    fn a_reset_replaces_both_sides() {
+        let list = |prices: [i64; 2], size: i64| Value::from(prices.map(|p| Value::from(vec![Value::Int(p), Value::Int(size), Value::Int(p)])).to_vec());
+        let snapshot = |bids: Value, asks: Value| Value::Map(HashMap::from_iter([("bids".to_string(), bids), ("asks".to_string(), asks)]));
+        for kind in ["OrderBook", "CountedOrderBook", "IndexedOrderBook"] {
+            let mut book = crate::pro::order_book::new_book(kind, snapshot(list([8, 7], 1), list([9, 10], 1)), Value::Null);
+            // One old price stays with a new size, the others go.
+            book.reset(snapshot(list([7, 6], 2), list([10, 11], 3)));
+            for (key, prices, size) in [("bids", [7, 6], 2), ("asks", [10, 11], 3)] {
+                assert_eq!(book.book_field(key).len(), 2, "{kind} {key}");
+                let side = crate::pro::order_book::Side::of(book.book_field(key));
+                for (i, p) in prices.into_iter().enumerate() {
+                    let level = side.level(&Value::Int(i as i64));
+                    assert_eq!((level.at_idx(0).as_f64(), level.at_idx(1).as_f64()), (Some(p as f64), Some(size as f64)), "{kind} {key}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn a_reset_is_never_read_half_loaded() {
         let levels = |from: i64| Value::from((0..50).map(|i| Value::from(vec![Value::Int(from + i), Value::Int(1)])).collect::<Vec<Value>>());
         let mut snapshot = HashMap::new();
