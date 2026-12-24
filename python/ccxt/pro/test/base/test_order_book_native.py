@@ -88,9 +88,22 @@ def test_fill_matches_one_store_per_row():
                         assert state(side) == state(expected), rows[key]
 
 
+def test_rows_from_an_iterator_or_none():
+    rows = [[price, 1] for price in range(1, 6)]
+    # an iterator can be read only once
+    assert Asks(iter(rows)) == rows
+    book = OrderBook()
+    book.reset({'asks': iter(rows), 'bids': (row for row in rows)})
+    assert book['asks'] == rows and book['bids'] == rows[::-1]
+    for key in ('asks', 'bids'):
+        assert attempt(lambda: OrderBook().reset({key: None})) == attempt(lambda: iter(None))
+    assert attempt(lambda: Asks(None)) == attempt(lambda: iter(None))
+
+
 def test_sorted_snapshot_row_ownership():
-    asks = [[1, 1], [2, 1]]
-    bids = [[2, 1], [1, 1]]
+    # four rows, shorter snapshots are stored row by row
+    asks = [[1, 1], [2, 1], [3, 1], [4, 1]]
+    bids = asks[::-1]
     store_array = OrderBookSide.storeArray
     calls = []
     # a sorted snapshot must take the one-pass path, or this file tests nothing
@@ -108,11 +121,12 @@ def test_sorted_snapshot_row_ownership():
         assert all(a is b for a, b in zip(stored[key], rows))
         # the containers are never shared
         stored[key].store(5, 5)
-        assert len(rows) == 2
+        assert len(rows) == 4
 
 
 def test_ws_order_book_python_regressions():
     test_fill_matches_one_store_per_row()
+    test_rows_from_an_iterator_or_none()
     test_sorted_snapshot_row_ownership()
 
 

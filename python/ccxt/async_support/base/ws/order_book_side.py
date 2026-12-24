@@ -23,7 +23,8 @@ class OrderBookSide(list):
 
     # fills an empty side, snapshots mostly arrive sorted and need no search per row
     def _store_arrays(self, deltas, copy=False):
-        if self._store_sorted(deltas, copy):
+        # below four rows the loop is faster, bbo feeds reset one level per message
+        if type(deltas) is list and len(deltas) > 3 and self._store_sorted(deltas, copy):
             return
         for delta in deltas:
             self.storeArray(list(delta) if copy else delta)
@@ -31,7 +32,7 @@ class OrderBookSide(list):
     # returns False with the side untouched when the rows have to go through storeArray:
     # counted and indexed sides, unordered or repeated prices, NaN, empty levels, bad rows
     def _store_sorted(self, deltas, copy):
-        if type(deltas) is not list or not deltas or type(self).storeArray is not OrderBookSide.storeArray:
+        if type(self).storeArray is not OrderBookSide.storeArray:
             return False
         # only plain rows can be read here and read again by storeArray
         if not {list, tuple}.issuperset(map(type, deltas)):
