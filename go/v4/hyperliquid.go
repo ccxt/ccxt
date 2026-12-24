@@ -7323,7 +7323,22 @@ func (this *Hyperliquid) ParseIncome(income map[string]any, optionalArgs ...any)
 	if coin != nil {
 		marketId = this.CoinToMarketId(coin)
 	}
-	var marketResolved map[string]any = this.SafeMarket(marketId, market)
+	var marketResolved map[string]any = this.SafeMarket(marketId)
+	if marketId == nil {
+		marketResolved = this.SafeMarket(nil, market)
+	} else {
+		cond4 := false
+		if !SafeMapIsNil(this.Markets) {
+			var ok3 bool
+			if this.Markets != nil && marketId != nil {
+				_, ok3 = this.Markets.Load(*marketId)
+			}
+			cond4 = (ok3)
+		}
+		if cond4 {
+			marketResolved = this.Market(marketId)
+		}
+	}
 	var amount *string = this.SafeString(delta, "usdc")
 	var code *string = this.SafeString(marketResolved, "settle", "USDC")
 	var rate *float64 = this.SafeNumber(delta, "fundingRate")
