@@ -201,12 +201,17 @@ def check_exchange_sign(exchange):
 
 
 def test_private_key_cache_reuse():
-    load_cached_private_key.cache_clear()
-    for _ in range(3):
-        ccxt.Exchange.rsa('hello', RSA_PEM)
-        ccxt_async.Exchange.rsa('hello', RSA_PEM)
-    info = load_cached_private_key.cache_info()
-    assert (info.misses, info.hits, info.currsize) == (1, 5, 1), 'a key should be parsed once'
+    for (method, args) in (
+        ('rsa', ('hello', RSA_PEM)),
+        ('ecdsa', ('hello', P256_PEM, 'p256', 'sha256')),
+        ('eddsa', (b'hello', ED25519_PEM)),
+    ):
+        load_cached_private_key.cache_clear()
+        for _ in range(3):
+            getattr(ccxt.Exchange, method)(*args)
+            getattr(ccxt_async.Exchange, method)(*args)
+        info = load_cached_private_key.cache_info()
+        assert (info.misses, info.hits, info.currsize) == (1, 5, 1), method + '() should parse a key once'
     assert 'PRIVATE KEY' not in repr(load_cached_private_key)
 
 
@@ -230,8 +235,14 @@ def test_private_key_cache_threads():
         return ccxt.Exchange.ecdsa('hello', P256_PEM, 'p256', 'sha256') == ECDSA['p256']
 
     load_cached_private_key.cache_clear()
-    with ThreadPoolExecutor(8) as executor:
-        assert all(executor.map(sign, range(400)))
+    # switch threads as often as possible, a race would otherwise rarely show
+    interval = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)
+    try:
+        with ThreadPoolExecutor(8) as executor:
+            assert all(executor.map(sign, range(400)))
+    finally:
+        sys.setswitchinterval(interval)
 
 
 def test_private_key_cache_fork():
