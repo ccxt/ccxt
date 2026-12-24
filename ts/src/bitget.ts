@@ -4947,8 +4947,17 @@ export default class bitget extends Exchange {
         if (uta === true) {
             maxLimitForHistoryEndpoint = 100; // the uta history endpoint rejects a limit above 100
         }
+        let key: Str = 'swap';
+        if (market['spot']) {
+            key = 'spot';
+        }
+        const ohlcOptions = this.safeDict (this.options['fetchOHLCV'], key, {});
+        const maxLimitPerTimeframe = this.safeDict (ohlcOptions, 'maxLimitPerTimeframe', {});
+        const timeframeLimitValue = this.safeInteger (maxLimitPerTimeframe, timeframe);
         if (paginate) {
-            const limitForPagination = (useHistoryEndpointForPagination) ? maxLimitForHistoryEndpoint : maxLimitForRecentEndpoint;
+            const maxPage = (useHistoryEndpointForPagination) ? maxLimitForHistoryEndpoint : maxLimitForRecentEndpoint;
+            // a page longer than the endpoint gives for this timeframe (90 daily candles of a contract) would leave a hole behind it
+            const limitForPagination = ((timeframeLimitValue !== undefined) && (timeframeLimitValue < maxPage)) ? timeframeLimitValue : maxPage;
             const paramsWithUta = this.extend (paramsUTA, { 'uta': uta });
             return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, since, limit, timeframe, paramsWithUta, limitForPagination);
         }
@@ -4980,13 +4989,6 @@ export default class bitget extends Exchange {
         // retrievable periods listed here:
         // - https://www.bitget.com/api-doc/spot/market/Get-Candle-Data#request-parameters
         // - https://www.bitget.com/api-doc/contract/market/Get-Candle-Data#description
-        let key: Str = 'swap';
-        if (market['spot']) {
-            key = 'spot';
-        }
-        const ohlcOptions = this.safeDict (this.options['fetchOHLCV'], key, {});
-        const maxLimitPerTimeframe = this.safeDict (ohlcOptions, 'maxLimitPerTimeframe', {});
-        const timeframeLimitValue = this.safeInteger (maxLimitPerTimeframe, timeframe);
         // the per-timeframe cap only applies to a user-supplied limit
         const timeframeLimit: int = (timeframeLimitValue === undefined) ? maxLimitForRecentEndpoint : timeframeLimitValue;
         const requestedLimit: int = (limit === undefined) ? defaultLimit : limit;
@@ -5005,7 +5007,7 @@ export default class bitget extends Exchange {
         let calculatedEndTime: Int = now;
         if (since !== undefined) {
             request['startTime'] = since;
-            if (until === undefined) {
+            if ((until === undefined) || limitDefined) {
                 const sinceEndTime: int = this.sum (since, recentDuration);
                 calculatedEndTime = sinceEndTime;
                 if (since > now - recentDuration) {
@@ -5019,8 +5021,10 @@ export default class bitget extends Exchange {
         }
         if (until !== undefined) {
             const untilEndTime: int = (until > now) ? now : until;
-            calculatedEndTime = untilEndTime;
-            request['endTime'] = untilEndTime;
+            if (untilEndTime <= calculatedEndTime) {
+                calculatedEndTime = untilEndTime;
+                request['endTime'] = untilEndTime;
+            }
             if (since === undefined) {
                 const untilStartTime: int = untilEndTime - recentDuration;
                 // we do not need to set "startTime" here
