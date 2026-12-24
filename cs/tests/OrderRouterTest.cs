@@ -76,6 +76,7 @@ public class OrderRouterTest
         Run("a route that spends an asset the caller never offered is refused", RouteSpendsMismatch);
         Run("a bridged route whose hops do not connect is refused", RouteChainBreak);
         Run("a well-formed route still plans normally", RouteWellFormedStillPlans);
+        Run("asset codes and sides compare the same under a Turkish culture", AssetCodesIgnoreCulture);
         //  2. invariants, asserted directly rather than through the fixture
         Run("constructor: the service is public, and maxNotionalUsd is an opt-in guardrail at any size", ConstructorGuards);
         Run("a hand-built plan carrying only the required fields is executable", HandBuiltPlanIsExecutable);
@@ -663,6 +664,31 @@ public class OrderRouterTest
         second["base"] = "DOGE";
         second["quote"] = "EUR";
         RefusesPlan(route, "spends DOGE but the previous hop produced BTC", "a broken chain");
+    }
+
+    //  ToUpper () and ToLower () follow the thread culture, and tr-TR maps "i" to a dotted capital
+    //  and "I" to a dotless small letter, so "link" stopped matching "LINK" on such a machine.
+    private static void AssetCodesIgnoreCulture()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
+        try
+        {
+            EqualString("i".ToUpper(), "\u0130", "the Turkish casing rules are really in force");
+            var router = NewRouter();
+            var route = new dict() { { "clientRequestedFrom", "USDT" }, { "clientRequestedTo", "LINK" } };
+            var hops = new list() { new dict() { { "base", "link" }, { "quote", "usdt" }, { "side", "buy" } } };
+            router.AssertRouteChainIsCoherent(route, hops);
+            var fee = new dict() { { "currency", "link" }, { "cost", 0.25 } };
+            EqualNumber(router.OrderFeeInAsset(new dict() { { "fees", new list() { fee } } }, "LINK"), 0.25, "the fees list");
+            EqualNumber(router.OrderFeeInAsset(new dict() { { "fee", fee } }, "LINK"), 0.25, "the single fee");
+            var trades = new list() { new dict() { { "fee", fee } } };
+            EqualNumber(router.OrderFeeInAsset(new dict() { { "trades", trades } }, "LINK"), 0.25, "the per-trade fees");
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
     }
 
     private static void RouteWellFormedStillPlans()
