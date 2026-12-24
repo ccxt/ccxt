@@ -4683,7 +4683,12 @@ impl Hyperliquid {
         if (coin).is_some() {
             marketId = self.coin_to_market_id((coin).as_deref());
         }
-        let mut marketResolved: Market = self.safe_market((marketId).as_deref(), market, &[]);
+        let mut marketResolved: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
+        if (marketId).is_none() {
+            marketResolved = self.safe_market(None::<&str>, market, &[]);
+        } else if (((self.markets).is_some()) && (matches!(self.markets.as_ref(), Some(__d) if __d.contains_key((marketId).as_deref().unwrap_or(""))))) {
+            marketResolved = match self.market((marketId).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+        }
         let mut amount: Option<String> = self.safe_string_k_opt(&(delta), "usdc", &[]);
         let mut code: String = { let __d: &str = "USDC"; self.safe_string_k_opt(&(marketResolved), "settle", &[&__d]).unwrap_or_default() };
         let rate: Option<f64> = self.safe_number_k_f64(&(delta), "fundingRate");
