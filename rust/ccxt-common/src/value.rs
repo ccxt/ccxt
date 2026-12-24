@@ -2191,8 +2191,24 @@ fn side_store_array(side: &Value, delta: Value) {
     let kind = side_kind(side).unwrap_or_default();
     let m = match side { Value::Dict(d) => d.as_ref(), _ => return };
     let is_bid = side_is_bid(m);
+    with_side_cell(m, move |cell| cell_store_array(cell, &kind, is_bid, delta));
+}
+
+/// Store every list row of `deltas` on `side`, in order, as one store job: a
+/// job per row costs a round trip per level, seconds for a deep snapshot.
+pub(crate) fn side_load(side: &Value, deltas: &Value) {
+    let (m, rows) = match (side, deltas) { (Value::Dict(d), Value::Arr(a)) => (d.as_ref(), Arc::clone(a)), _ => return };
+    let kind = side_kind(side).unwrap_or_default();
+    let is_bid = side_is_bid(m);
     with_side_cell(m, move |cell| {
-    match kind.as_str() {
+        for row in rows.iter() {
+            if let Value::Arr(_) = row { cell_store_array(cell, &kind, is_bid, row.clone()); }
+        }
+    });
+}
+
+fn cell_store_array(cell: &mut SideCell, kind: &str, is_bid: bool, delta: Value) {
+    match kind {
         "OrderBookSide" => {
             let price = delta_field(&delta, 0, as_f64, 0.0);
             let size  = delta_field(&delta, 1, as_f64, 0.0);
@@ -2309,7 +2325,6 @@ fn side_store_array(side: &Value, delta: Value) {
         }
         _ => {}
     }
-    });
 }
 
 pub(crate) fn try_side_store_array(side: &Value, delta: Value) {
@@ -2358,11 +2373,7 @@ fn book_reseed_sides(book: &mut Value, snapshot: &Value) {
             m.insert("_depth".to_string(),      Value::Int(depth));
             m.insert("__side_id".to_string(),   Value::Int(sid));
             let side = Value::Map(m);
-            if let Value::Arr(rows) = deltas {
-                for row in rows.iter() {
-                    if let Value::Arr(_) = row { side_store_array(&side, row.clone()); }
-                }
-            }
+            side_load(&side, deltas);
             book_m.insert(side_key.to_string(), side);
         }
     }
@@ -2511,6 +2522,91 @@ mod value_len_tests {
         let id = alloc_book_id();
         book_cache_push(id, Value::Int(7));
         assert_eq!(book_cache_len(id), 1);
+    }
+}
+
+#[cfg(test)]
+mod side_load_tests {
+    use super::*;
+
+    const KINDS: [&str; 3] = ["OrderBookSide", "CountedOrderBookSide", "IndexedOrderBookSide"];
+
+    fn cell(n: u64) -> Value {
+        match n % 11 {
+            0 => Value::Null,
+            1 => Value::Int(0),
+            2 => Value::Float(0.0),
+            3 => Value::from("NaN"),
+            4 => Value::from("3"),
+            5 => Value::from("x"),
+            6 => Value::Float(2.5),
+            k => Value::Int(k as i64 - 6),
+        }
+    }
+
+    // Few distinct cells, so prices and ids repeat and sizes are often zero; short and non-list rows included.
+    fn row(next: &mut impl FnMut() -> u64) -> Value {
+        match next() % 12 {
+            0 => Value::Null,
+            1 => Value::Int(1),
+            n => Value::from((0..n.min(3)).map(|_| cell(next())).collect::<Vec<Value>>()),
+        }
+    }
+
+    // Entries with their sort keys, and the id index.
+    fn state(side: &Value) -> String {
+        let Value::Dict(m) = side else { panic!("not a side") };
+        with_side_cell(m, |c| {
+            let levels: Vec<String> = c.entries.iter().map(|l| format!("{:?} {:?}", l.price, l.entry)).collect();
+            format!("{levels:?} {:?}", c.hashmap)
+        }).unwrap()
+    }
+
+    #[test]
+    fn one_job_load_matches_a_store_per_row() {
+        let mut seed = 7u64;
+        let mut next = || { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); seed >> 33 };
+        for round in 0..120 {
+            let rows: Vec<Value> = (0..round % 40).map(|_| row(&mut next)).collect();
+            let later: Vec<Value> = (0..10).map(|_| row(&mut next)).collect();
+            for kind in KINDS {
+                for is_bid in [true, false] {
+                    let loaded = make_side_marker(kind, is_bid, 100);
+                    let stored = make_side_marker(kind, is_bid, 100);
+                    side_load(&loaded, &Value::from(rows.clone()));
+                    for r in rows.iter().filter(|r| matches!(r, Value::Arr(_))) { try_side_store_array(&stored, r.clone()); }
+                    assert_eq!(state(&loaded), state(&stored), "{kind} bid={is_bid} {rows:?}");
+                    // Deltas after the load find the same slots.
+                    for r in &later { try_side_store_array(&loaded, r.clone()); try_side_store_array(&stored, r.clone()); }
+                    assert_eq!(state(&loaded), state(&stored), "{kind} bid={is_bid} {rows:?} then {later:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn load_ignores_a_missing_side_or_list() {
+        let side = make_side_marker(KINDS[0], true, 100);
+        for deltas in [Value::Null, Value::Int(1), Value::Map(HashMap::new()), Value::from(Vec::<Value>::new())] { side_load(&side, &deltas); }
+        assert_eq!(side.len(), 0);
+        side_load(&Value::Null, &Value::from(vec![Value::from(vec![Value::Int(1), Value::Int(1)])]));
+    }
+
+    #[test]
+    fn a_reset_is_never_read_half_loaded() {
+        let levels = |from: i64| Value::from((0..50).map(|i| Value::from(vec![Value::Int(from + i), Value::Int(1)])).collect::<Vec<Value>>());
+        let mut snapshot = HashMap::new();
+        snapshot.insert("bids".to_string(), levels(100));
+        snapshot.insert("asks".to_string(), levels(200));
+        let snapshot = Value::Map(snapshot);
+        let mut book = crate::pro::order_book::new_book("OrderBook", snapshot.clone(), Value::Null);
+        let sides = [book.book_field("bids"), book.book_field("asks")];
+        let writer = std::thread::spawn(move || for _ in 0..200 { book.reset(snapshot.clone()); });
+        while !writer.is_finished() {
+            for side in &sides { assert!(matches!(side.len(), 0 | 50), "half-loaded side"); }
+        }
+        writer.join().unwrap();
+        for side in &sides { assert_eq!(side.len(), 50); }
     }
 }
 
