@@ -7699,11 +7699,12 @@ export default class binance extends Exchange {
         if (isAlgoOrder) {
             const triggerPriceType = this.safeString (paramsStp, 'triggerPriceType');
             if (triggerPriceType !== undefined) {
-                 const types: Dict = {
+                const types: Dict = {
                     'last': 'CONTRACT_PRICE',
                     'mark': 'MARK_PRICE',
                 };
                 request['workingType'] = this.safeString (types, triggerPriceType, triggerPriceType);
+                omitKeys.push ('triggerPriceType');
             }
         }
         const requestParams = this.omit (paramsStp, omitKeys);
