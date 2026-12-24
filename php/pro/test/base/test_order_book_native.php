@@ -1,0 +1,347 @@
+<?php
+namespace ccxt\pro;
+
+// native php regression test, hand-written.
+//
+// `test_order_book.php` is GENERATED from `ts/src/pro/test/base/test.orderBook.ts`
+// and cannot see the php-only parallel index of php/pro/OrderBookSide.php. here
+// every side type replays the same deltas as a plain reference that searches and
+// splices on each insert, and the index, the rows, the hashmap and the thrown
+// exceptions must stay identical after every single delta.
+//
+// Wired into `php/pro/test/base/tests_init.php`, which is hand-written.
+
+include_once (__DIR__.'/../../../../ccxt.php');
+
+// a plain conditional and not assert(), which zend.assertions=-1 compiles out
+$GLOBALS['order_book_php_checks'] = 0;
+
+function order_book_check($condition, $message) {
+    $GLOBALS['order_book_php_checks'] = $GLOBALS['order_book_php_checks'] + 1;
+    if (!$condition) {
+        throw new \Exception('php OrderBookSide regression FAILED: ' . $message);
+    }
+}
+
+// the reference: no shortcuts, a full binary search and a splice of both arrays
+class ReferenceOrderBookSide {
+    public $index = array();
+    public $rows = array();
+    public $hashmap = array();
+    public $kind;
+    public $negate;
+    public $depth;
+
+    public function __construct($kind, $negate, $depth = null) {
+        $this->kind = $kind;
+        $this->negate = $negate;
+        $this->depth = $depth ? $depth : PHP_INT_MAX;
+    }
+
+    public function search($x) {
+        $low = 0;
+        $high = count($this->index) - 1;
+        while ($low <= $high) {
+            $mid = intdiv($low + $high, 2);
+            if ($this->index[$mid] - $x < 0) {
+                $low = $mid + 1;
+            } else {
+                $high = $mid - 1;
+            }
+        }
+        return $low;
+    }
+
+    public function insert($index, $index_price, $delta) {
+        array_splice($this->index, $index, 0, $index_price);
+        array_splice($this->rows, $index, 0, array($delta));
+    }
+
+    public function remove($index) {
+        array_splice($this->index, $index, 1);
+        array_splice($this->rows, $index, 1);
+    }
+
+    public function find($id, $index_price) {
+        $index = $this->search($index_price);
+        while ($index < count($this->rows) && $this->rows[$index][2] != $id) {
+            $index++;
+        }
+        return $index;
+    }
+
+    public function storeArray($delta) {
+        if ($this->kind === 'indexed') {
+            $this->storeById($delta);
+        } else {
+            $this->storeByPrice($delta);
+        }
+    }
+
+    public function storeByPrice($delta) {
+        $counted = $this->kind === 'counted';
+        $index_price = $this->negate ? -$delta[0] : $delta[0];
+        $index = $this->search($index_price);
+        $exists = $index < count($this->index) && $this->index[$index] === $index_price;
+        if ($delta[1] && (!$counted || $delta[2])) {
+            if ($exists) {
+                $this->rows[$index][1] = $delta[1];
+                if ($counted) {
+                    $this->rows[$index][2] = $delta[2];
+                }
+            } else {
+                $this->insert($index, $index_price, $delta);
+            }
+        } elseif ($exists) {
+            $this->remove($index);
+        }
+        $this->checkAligned();
+    }
+
+    public function storeById($delta) {
+        $id = $delta[2];
+        $index_price = $delta[0];
+        if ($index_price !== null && $this->negate) {
+            $index_price = -$index_price;
+        }
+        $known = array_key_exists($id, $this->hashmap);
+        if ($delta[1]) {
+            if ($known) {
+                $old_price = $this->hashmap[$id];
+                $index_price = $index_price ? $index_price : $old_price;
+                $delta[0] = abs($index_price);
+                $index = $this->find($id, $old_price);
+                if ($index < count($this->rows)) {
+                    if ($index_price === $old_price) {
+                        $this->rows[$index] = $delta;
+                        $this->checkAligned();
+                        return;
+                    }
+                    $this->remove($index);
+                }
+            }
+            $this->hashmap[$id] = $index_price;
+            $index = $this->search($index_price);
+            while ($index < count($this->index) && $this->index[$index] == $index_price && $this->rows[$index][2] < $id) {
+                $index++;
+            }
+            $this->insert($index, $index_price, $delta);
+            $this->checkAligned();
+        } elseif ($known) {
+            $index = $this->find($id, $this->hashmap[$id]);
+            if ($index < count($this->rows)) {
+                $this->remove($index);
+            }
+            unset($this->hashmap[$id]);
+            $this->checkAligned();
+        }
+    }
+
+    public function limit() {
+        $difference = count($this->rows) - $this->depth;
+        if ($difference > 0) {
+            if ($this->kind === 'indexed') {
+                foreach (array_slice($this->rows, -$difference) as $row) {
+                    unset($this->hashmap[$row[2]]);
+                }
+            }
+            array_splice($this->index, -$difference);
+            array_splice($this->rows, -$difference);
+        }
+        $this->checkAligned();
+    }
+
+    public function checkAligned() {
+        assert(count($this->index) === count($this->rows), 'reference index and rows desynced');
+    }
+}
+
+function order_book_side_types() {
+    return array(
+        array(Asks::class, 'plain', false),
+        array(Bids::class, 'plain', true),
+        array(CountedAsks::class, 'counted', false),
+        array(CountedBids::class, 'counted', true),
+        array(IndexedAsks::class, 'indexed', false),
+        array(IndexedBids::class, 'indexed', true),
+    );
+}
+
+// the class of whatever $fn throws, a warning included, or null
+function order_book_outcome($fn) {
+    set_error_handler(function ($severity, $text) {
+        throw new \ErrorException($text);
+    });
+    try {
+        $fn();
+        return null;
+    } catch (\Throwable $e) {
+        return get_class($e);
+    } finally {
+        restore_error_handler();
+    }
+}
+
+// serialize() also tells 1 from 1.0 and 0.0 from -0.0
+function order_book_compare($side, $reference, $message) {
+    order_book_check(serialize($side->index) === serialize($reference->index), $message . ' - index');
+    order_book_check(serialize($side->getArrayCopy()) === serialize($reference->rows), $message . ' - rows');
+    if ($reference->kind === 'indexed') {
+        order_book_check(serialize($side->hashmap) === serialize($reference->hashmap), $message . ' - hashmap');
+    }
+}
+
+function order_book_replay($deltas, $label, $depth = null) {
+    foreach (order_book_side_types() as list($class, $kind, $negate)) {
+        $side = new $class(array(), $depth);
+        $reference = new ReferenceOrderBookSide($kind, $negate, $depth);
+        foreach ($deltas as $i => $delta) {
+            $message = $class . ' ' . $label . ' step ' . $i;
+            if ($delta === 'limit') {
+                $actual = order_book_outcome(function () use ($side) { $side->limit(); });
+                $expected = order_book_outcome(function () use ($reference) { $reference->limit(); });
+            } else {
+                $actual = order_book_outcome(function () use ($side, $delta) { $side->storeArray($delta); });
+                $expected = order_book_outcome(function () use ($reference, $delta) { $reference->storeArray($delta); });
+            }
+            order_book_check($actual === $expected, $message . ' - threw ' . var_export($actual, true) . ' instead of ' . var_export($expected, true));
+            order_book_compare($side, $reference, $message);
+        }
+    }
+}
+
+function order_book_rows($prices) {
+    $rows = array();
+    foreach (array_values($prices) as $i => $price) {
+        $rows[] = array($price, $i + 1, 'id' . $i);
+    }
+    return $rows;
+}
+
+// ----------------------------------------------------------------------------
+
+function test_php_order_book_snapshots() {
+    $prices = array();
+    for ($i = 0; $i < 60; $i++) {
+        $prices[] = 100 + $i * 0.5;
+    }
+    $duplicates = array();
+    foreach ($prices as $price) {
+        $duplicates[] = $price;
+        $duplicates[] = $price;
+    }
+    $snapshots = array(
+        'ascending' => $prices,
+        'descending' => array_reverse($prices),
+        'ascending duplicates' => $duplicates,
+        'descending duplicates' => array_reverse($duplicates),
+        'one price' => array(5.5, 5.5, 5.5),
+        'signs and zeros' => array(-2, -1.5, -0.0, 0.0, 0, 1, 1.5),
+        'integers and floats' => array(1, 1.0, 1.5, 2, 2.0, 3.0, 3),
+        // NAN leaves the index unsorted, the search must still take the same path
+        'not a number' => array(1, 2, NAN, 5, 3, 9, NAN, 12, 4),
+        'strings and floats' => array('1.5', 1.5, '2', 2, '10', '9', 9.5, '0010', 10.0),
+    );
+    foreach ($snapshots as $label => $snapshot) {
+        $rows = order_book_rows($snapshot);
+        order_book_replay($rows, $label);
+        // trimmed, then changed on and behind the trimmed tail
+        $deltas = array_merge($rows, array('limit'), $rows, array('limit'));
+        foreach ($rows as $row) {
+            $deltas[] = array($row[0], 0, $row[2]);
+        }
+        order_book_replay($deltas, $label . ' trimmed', 3);
+        foreach (order_book_side_types() as list($class, $kind, $negate)) {
+            $reference = new ReferenceOrderBookSide($kind, $negate);
+            foreach ($rows as $row) {
+                $reference->storeArray($row);
+            }
+            order_book_compare(new $class($rows), $reference, $class . ' ' . $label . ' constructor');
+        }
+    }
+}
+
+function test_php_order_book_malformed_prices() {
+    // a null or an array as the price desyncs the asks, and appending it to the
+    // index would hide that from assertIndexAligned
+    foreach (array(null, false, true, '', 'abc', array(), array(1, 2)) as $price) {
+        $label = 'malformed ' . json_encode($price);
+        $malformed = array($price, 7, 'bad');
+        order_book_replay(array($malformed), $label . ' alone');
+        order_book_replay(array($malformed, array(1.5, 1, 'e'), array(5, 1, 'a'), array(6, 1, 'b'), array(4, 1, 'c')), $label . ' first');
+        order_book_replay(array(array(5, 1, 'a'), array(6, 1, 'b'), $malformed, array(7, 1, 'c'), array(4, 1, 'd'), array(5, 0, 'a'), 'limit'), $label . ' last', 2);
+        order_book_replay(array(array(-6, 1, 'a'), array(-5, 1, 'b'), $malformed, array(-4, 1, 'c'), array(1, 1, 'd')), $label . ' above negatives');
+        // a known id without a price keeps its old price
+        order_book_replay(array(array(5, 1, 'a'), array($price, 2, 'a'), array($price, 0, 'a')), $label . ' known id');
+    }
+    order_book_replay(array(array(5, 1, 'a'), array(6), array(6, 1), array(7, 1, 'c')), 'short rows');
+    order_book_replay(array(array(5, null, 'a'), array(6, '0', 'b'), array(6, '1', 'b'), array(6, '', 'b')), 'malformed sizes');
+}
+
+function test_php_order_book_random_deltas() {
+    mt_srand(29862);
+    $sizes = array(0, 0, 1, 2.5, '3');
+    for ($sequence = 0; $sequence < 40; $sequence++) {
+        $mixed = $sequence % 2 === 1;
+        $deltas = array();
+        for ($i = 0; $i < 60; $i++) {
+            $price = mt_rand(-5, 25);
+            $form = $mixed ? mt_rand(0, 2) : 0;
+            if ($form === 1) {
+                $price = $price / 2;
+            } elseif ($form === 2) {
+                $price = (string) $price;
+            }
+            $deltas[] = array($price, $sizes[mt_rand(0, 4)], (string) mt_rand(0, 30));
+            if (mt_rand(0, 9) === 0) {
+                $deltas[] = 'limit';
+            }
+        }
+        order_book_replay($deltas, 'random sequence ' . $sequence, mt_rand(0, 12));
+    }
+}
+
+function test_php_order_book_appends_do_not_alias() {
+    // an append writes into the live arrays, which copies taken earlier must not see
+    $rows = order_book_rows(array(1, 2, 3));
+    foreach (order_book_side_types() as list($class, $kind, $negate)) {
+        $side = new $class($rows);
+        $others = array($side->getArrayCopy(), $side->copy(), clone $side);
+        $index = $side->index;
+        $before = json_encode($others);
+        $side->storeArray(array($negate ? 0.5 : 9, 1, 'new'));
+        order_book_check(count($side) === 4, $class . ' must hold the appended row');
+        order_book_check(count($index) === 3, $class . ' append must not reach an index copied earlier');
+        order_book_check(json_encode($others) === $before, $class . ' append must not reach earlier copies');
+    }
+}
+
+function test_php_order_book_reset() {
+    // reset() empties the sides from the outside and stores into them again
+    $books = array(
+        'plain' => new OrderBook(array(), 4),
+        'counted' => new CountedOrderBook(array(), 4),
+        'indexed' => new IndexedOrderBook(array(), 4),
+    );
+    $asks = order_book_rows(array(11, 12, 13, 14, 15, 16));
+    $bids = order_book_rows(array(10, 9, 8, 7, 6, 5));
+    foreach ($books as $kind => $book) {
+        for ($round = 0; $round < 3; $round++) {
+            $book->reset(array('asks' => $asks, 'bids' => $bids, 'symbol' => null, 'nonce' => $round, 'timestamp' => null));
+            $book->limit();
+            order_book_check($book['asks']->getArrayCopy() === array_slice($asks, 0, 4), $kind . ' asks after reset ' . $round);
+            order_book_check($book['bids']->getArrayCopy() === array_slice($bids, 0, 4), $kind . ' bids after reset ' . $round);
+            order_book_check($book['asks']->index === array(11, 12, 13, 14), $kind . ' asks index after reset ' . $round);
+            order_book_check($book['bids']->index === array(-10, -9, -8, -7), $kind . ' bids index after reset ' . $round);
+        }
+    }
+}
+
+function test_ws_order_book_php() {
+    test_php_order_book_snapshots();
+    test_php_order_book_malformed_prices();
+    test_php_order_book_random_deltas();
+    test_php_order_book_appends_do_not_alias();
+    test_php_order_book_reset();
+    print('php OrderBookSide regression probes passed: ' . $GLOBALS['order_book_php_checks'] . " assertions\n");
+}
