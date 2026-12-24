@@ -354,16 +354,16 @@
         "info": {
             "trading_pairs": "Dance and music_MINTME",
             "type": "spot",
-            "last_price": "0.3598",
+            "last_price": "0.36",
             "base_currency": "Dance and music",
             "quote_currency": "MINTME",
-            "lowest_ask": "0.359800000000000000",
+            "lowest_ask": "0.360000000000000000",
             "highest_bid": "0.350000000000000000",
-            "base_volume": "67833.5316",
-            "quote_volume": "23725.6362948",
-            "price_change_percent_24h": 43.92,
-            "highest_price_24h": "0.3598",
-            "lowest_price_24h": "0.25"
+            "base_volume": "68775.9757",
+            "quote_volume": "24720.63626572",
+            "price_change_percent_24h": 0.31,
+            "highest_price_24h": "0.36",
+            "lowest_price_24h": "0.3589"
         },
         "tierBased": false,
         "percentage": true,

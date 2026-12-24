@@ -175,6 +175,7 @@ export default class mintme extends Exchange {
                     'USDC': [ 'ETH', 'BNB' ],
                     'USDT': [ 'ETH', 'BNB' ],
                 },
+                'tokenTypes': {}, // the types of the tokens by currency id, filled by loadTokenType
             },
             'precisionMode': TICK_SIZE,
             'features': {
@@ -387,7 +388,8 @@ export default class mintme extends Exchange {
             'strike': undefined,
             'optionType': undefined,
             'precision': {
-                // min_withdraw is the smallest unit of an asset, orders are validated against the same number of digits
+                // min_withdraw is the smallest unit of an asset, orders with more digits are rejected with "Allowed digits is 8"
+                // the order book of a token can contain finer prices from the website
                 'amount': this.safeNumber (baseAsset, 'min_withdraw'),
                 'price': this.safeNumber (quoteAsset, 'min_withdraw'),
             },
@@ -945,6 +947,7 @@ export default class mintme extends Exchange {
     override async createOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
         await this.loadMarkets ();
         const market = this.market (symbol);
+        await this.loadTokenType (symbol);
         const request = this.createOrderRequest (symbol, type, side, amount, price, params);
         const response = await this.privatePostAuthUserOrders (request);
         //
@@ -978,6 +981,7 @@ export default class mintme extends Exchange {
             const amount = this.safeNumber (rawOrder, 'amount');
             const price = this.safeNumber (rawOrder, 'price');
             const orderParams = this.safeDict (rawOrder, 'params', {});
+            await this.loadTokenType (symbol);
             ordersRequests.push (this.createOrderRequest (symbol, orderType, side, amount, price, orderParams));
             symbols.push (symbol);
         }
@@ -1003,6 +1007,51 @@ export default class mintme extends Exchange {
     /**
      * @ignore
      * @method
+     * @name mintme#loadTokenType
+     * @description loads the type of the base token of a market once, the public endpoints do not tell the tokens that are traded on a bonding curve from the other tokens
+     * @see https://www.mintme.com/dev/documentation/v2
+     * @param {string} symbol unified symbol of the market
+     * @returns {string|undefined} the type of the token, undefined for a coin
+     */
+    async loadTokenType (symbol: string): Promise<Str> {
+        const market = this.market (symbol);
+        const baseId = this.safeString (market, 'baseId', '');
+        const baseCurrency = this.currency (this.safeString (market, 'base', ''));
+        const info = this.safeDict (baseCurrency, 'info', {});
+        const isToken = (this.safeString (info, 'type_of_token') !== undefined);
+        if (!isToken) {
+            return undefined;
+        }
+        const tokenTypes = this.safeDict (this.options, 'tokenTypes', {});
+        const cachedType = this.safeString (tokenTypes, baseId);
+        if (cachedType !== undefined) {
+            return cachedType;
+        }
+        const response = await this.privateGetAuthCurrenciesName ({ 'name': baseId });
+        //
+        //     {
+        //         "id": 3,
+        //         "name": "BITCORN",
+        //         "symbol": "BITCORN",
+        //         "type": "common", // or bonding-curve
+        //         "networks": [ "MINTME" ]
+        //     }
+        //
+        const tokenType = this.safeString (response, 'type');
+        if (tokenType === undefined) {
+            throw new ExchangeError (this.id + ' createOrder() could not load the type of the token ' + baseId);
+        }
+        this.lockId ();
+        const updatedTypes = this.extend (this.safeDict (this.options, 'tokenTypes', {}), {});
+        updatedTypes[baseId] = tokenType;
+        this.options['tokenTypes'] = updatedTypes;
+        this.unlockId ();
+        return tokenType;
+    }
+
+    /**
+     * @ignore
+     * @method
      * @name mintme#createOrderRequest
      * @description builds the request of a single order
      * @param {string} symbol unified symbol of the market to create an order in
@@ -1018,6 +1067,13 @@ export default class mintme extends Exchange {
         const isMarketOrder = (type === 'market');
         if (!isMarketOrder && (type !== 'limit')) {
             throw new InvalidOrder (this.id + ' createOrder() does not support ' + type + ' orders, only limit and market orders are supported');
+        }
+        const baseId = this.safeString (market, 'baseId', '');
+        const tokenTypes = this.safeDict (this.options, 'tokenTypes', {});
+        const isBondingCurve = (this.safeString (tokenTypes, baseId) === 'bonding-curve');
+        if (isBondingCurve && !(isMarketOrder && (side === 'sell'))) {
+            // the exchange ignores the price and reads the amount of a buy order as the amount of the quote currency to spend
+            throw new NotSupported (this.id + ' createOrder() only supports market sell orders for ' + baseId + ', the token is traded on a bonding curve');
         }
         const triggerPrice = this.safeStringN (params, [ 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice' ]);
         if (triggerPrice !== undefined) {
@@ -1294,7 +1350,7 @@ export default class mintme extends Exchange {
         await this.loadMarkets ();
         const currency = this.currency (code);
         const [ networkCode, query ] = this.handleNetworkCodeAndParams (params);
-        const networkId = this.depositNetworkId (code, networkCode);
+        const networkId = this.selectNetworkId ('fetchDepositAddress', code, networkCode);
         const response = await this.privateGetAuthUserWalletAddresses (query);
         //
         //     {
@@ -1315,13 +1371,14 @@ export default class mintme extends Exchange {
     /**
      * @ignore
      * @method
-     * @name mintme#depositNetworkId
-     * @description selects the network of a deposit, the exchange returns one address per network without checking the currency
+     * @name mintme#selectNetworkId
+     * @description selects the network of a deposit or a withdrawal, the default is the native network of a coin or the only network of a currency
+     * @param {string} methodName the name of the calling method, for the error message
      * @param {string} code unified currency code
      * @param {string} [networkCode] unified network code
      * @returns {string} the exchange-specific network id
      */
-    depositNetworkId (code: string, networkCode: Str = undefined): string {
+    selectNetworkId (methodName: string, code: string, networkCode: Str = undefined): string {
         const currency = this.currency (code);
         const currencyId = this.safeString (currency, 'id', '');
         const networks: Dict = this.safeDict (currency, 'networks', {});
@@ -1335,7 +1392,7 @@ export default class mintme extends Exchange {
         }
         const network = this.safeDict (networks, selectedCode as string);
         if (network === undefined) {
-            throw new BadRequest (this.id + ' fetchDepositAddress() requires a params["network"] argument for ' + code + ', one of ' + networkCodes.join (', '));
+            throw new BadRequest (this.id + ' ' + methodName + '() requires a params["network"] argument for ' + code + ', one of ' + networkCodes.join (', '));
         }
         return this.safeString (network, 'id', '');
     }
@@ -1558,7 +1615,7 @@ export default class mintme extends Exchange {
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.network] unified network code, required for the currencies that are available on multiple networks
+     * @param {string} [params.network] unified network code, default is the native network of a coin or the main network of a token, required for USDC and USDT
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     override async withdraw (code: string, amount: number, address: string, params: Dict = {}): Promise<Transaction> {
@@ -1566,15 +1623,17 @@ export default class mintme extends Exchange {
         await this.loadMarkets ();
         const currency = this.currency (code);
         const [ networkCode, query ] = this.handleNetworkCodeAndParams (params);
+        // the exchange validates the network, a token can be available on more networks than the one in open/assets
+        let networkId = this.networkCodeToId (networkCode);
+        if (networkId === undefined) {
+            networkId = this.selectNetworkId ('withdraw', code);
+        }
         const request: Dict = {
             'currency': currency['id'],
             'amount': this.currencyToPrecision (code, amount),
             'address': address,
-            'network': '', // a required field, an empty value selects the only network of the currency
+            'network': networkId,
         };
-        if (networkCode !== undefined) {
-            request['network'] = this.networkCodeToId (networkCode);
-        }
         const response = await this.privatePostAuthUserWalletWithdraw (this.extend (request, query));
         //
         //     {

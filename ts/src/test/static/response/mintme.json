@@ -1,6 +1,11 @@
 {
     "exchange": "mintme",
     "skipKeys": [],
+    "options": {
+        "tokenTypes": {
+            "Dance and music": "common"
+        }
+    },
     "outputType": "both",
     "apiKey": "key",
     "secret": "secret",
@@ -56,16 +61,16 @@
                         {
                             "trading_pairs": "Dance and music_MINTME",
                             "type": "spot",
-                            "last_price": "0.3598",
+                            "last_price": "0.36",
                             "base_currency": "Dance and music",
                             "quote_currency": "MINTME",
-                            "lowest_ask": "0.359800000000000000",
+                            "lowest_ask": "0.360000000000000000",
                             "highest_bid": "0.350000000000000000",
-                            "base_volume": "67833.5316",
-                            "quote_volume": "23725.6362948",
-                            "price_change_percent_24h": 43.92,
-                            "highest_price_24h": "0.3598",
-                            "lowest_price_24h": "0.25"
+                            "base_volume": "68775.9757",
+                            "quote_volume": "24720.63626572",
+                            "price_change_percent_24h": 0.31,
+                            "highest_price_24h": "0.36",
+                            "lowest_price_24h": "0.3589"
                         },
                         {
                             "trading_pairs": "MINTME_USDT",
@@ -157,16 +162,16 @@
                         "info": {
                             "trading_pairs": "Dance and music_MINTME",
                             "type": "spot",
-                            "last_price": "0.3598",
+                            "last_price": "0.36",
                             "base_currency": "Dance and music",
                             "quote_currency": "MINTME",
-                            "lowest_ask": "0.359800000000000000",
+                            "lowest_ask": "0.360000000000000000",
                             "highest_bid": "0.350000000000000000",
-                            "base_volume": "67833.5316",
-                            "quote_volume": "23725.6362948",
-                            "price_change_percent_24h": 43.92,
-                            "highest_price_24h": "0.3598",
-                            "lowest_price_24h": "0.25"
+                            "base_volume": "68775.9757",
+                            "quote_volume": "24720.63626572",
+                            "price_change_percent_24h": 0.31,
+                            "highest_price_24h": "0.36",
+                            "lowest_price_24h": "0.3589"
                         },
                         "percentage": true,
                         "tierBased": false,
@@ -819,16 +824,16 @@
                     {
                         "trading_pairs": "Dance and music_MINTME",
                         "type": "spot",
-                        "last_price": "0.3598",
+                        "last_price": "0.36",
                         "base_currency": "Dance and music",
                         "quote_currency": "MINTME",
-                        "lowest_ask": "0.359800000000000000",
+                        "lowest_ask": "0.360000000000000000",
                         "highest_bid": "0.350000000000000000",
-                        "base_volume": "67833.5316",
-                        "quote_volume": "23725.6362948",
-                        "price_change_percent_24h": 43.92,
-                        "highest_price_24h": "0.3598",
-                        "lowest_price_24h": "0.25"
+                        "base_volume": "68775.9757",
+                        "quote_volume": "24720.63626572",
+                        "price_change_percent_24h": 0.31,
+                        "highest_price_24h": "0.36",
+                        "lowest_price_24h": "0.3589"
                     },
                     {
                         "trading_pairs": "MINTME_USDT",
@@ -912,16 +917,16 @@
                     {
                         "trading_pairs": "Dance and music_MINTME",
                         "type": "spot",
-                        "last_price": "0.3598",
+                        "last_price": "0.36",
                         "base_currency": "Dance and music",
                         "quote_currency": "MINTME",
-                        "lowest_ask": "0.359800000000000000",
+                        "lowest_ask": "0.360000000000000000",
                         "highest_bid": "0.350000000000000000",
-                        "base_volume": "67833.5316",
-                        "quote_volume": "23725.6362948",
-                        "price_change_percent_24h": 43.92,
-                        "highest_price_24h": "0.3598",
-                        "lowest_price_24h": "0.25"
+                        "base_volume": "68775.9757",
+                        "quote_volume": "24720.63626572",
+                        "price_change_percent_24h": 0.31,
+                        "highest_price_24h": "0.36",
+                        "lowest_price_24h": "0.3589"
                     },
                     {
                         "trading_pairs": "MINTME_USDT",
@@ -957,35 +962,35 @@
                         "symbol": "DANCE AND MUSIC/MINTME",
                         "timestamp": null,
                         "datetime": null,
-                        "high": 0.3598,
-                        "low": 0.25,
+                        "high": 0.36,
+                        "low": 0.3589,
                         "bid": 0.35,
                         "bidVolume": null,
-                        "ask": 0.3598,
+                        "ask": 0.36,
                         "askVolume": null,
-                        "vwap": 0.3497626577177945,
-                        "open": 0.25,
-                        "close": 0.3598,
-                        "last": 0.3598,
+                        "vwap": 0.3594370856118585,
+                        "open": 0.35888744890838403,
+                        "close": 0.36,
+                        "last": 0.36,
                         "previousClose": null,
-                        "change": 0.1098,
-                        "percentage": 43.92,
-                        "average": 0.3049,
-                        "baseVolume": 67833.5316,
-                        "quoteVolume": 23725.6362948,
+                        "change": 0.001112551091615991,
+                        "percentage": 0.31,
+                        "average": 0.3594,
+                        "baseVolume": 68775.9757,
+                        "quoteVolume": 24720.63626572,
                         "info": {
                             "trading_pairs": "Dance and music_MINTME",
                             "type": "spot",
-                            "last_price": "0.3598",
+                            "last_price": "0.36",
                             "base_currency": "Dance and music",
                             "quote_currency": "MINTME",
-                            "lowest_ask": "0.359800000000000000",
+                            "lowest_ask": "0.360000000000000000",
                             "highest_bid": "0.350000000000000000",
-                            "base_volume": "67833.5316",
-                            "quote_volume": "23725.6362948",
-                            "price_change_percent_24h": 43.92,
-                            "highest_price_24h": "0.3598",
-                            "lowest_price_24h": "0.25"
+                            "base_volume": "68775.9757",
+                            "quote_volume": "24720.63626572",
+                            "price_change_percent_24h": 0.31,
+                            "highest_price_24h": "0.36",
+                            "lowest_price_24h": "0.3589"
                         },
                         "indexPrice": null,
                         "markPrice": null
@@ -1067,7 +1072,7 @@
                             "10800.000000000000000000"
                         ]
                     ],
-                    "timestamp": 1798142583969
+                    "timestamp": 1798151813438
                 },
                 "parsedResponse": {
                     "symbol": "MINTME/USDT",
@@ -1099,8 +1104,8 @@
                             10800
                         ]
                     ],
-                    "timestamp": 1798142583969,
-                    "datetime": "2026-12-24T20:03:03.969Z",
+                    "timestamp": 1798151813438,
+                    "datetime": "2026-12-24T22:36:53.438Z",
                     "nonce": null
                 }
             }

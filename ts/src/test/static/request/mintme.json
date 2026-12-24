@@ -1,6 +1,11 @@
 {
     "exchange": "mintme",
     "skipKeys": [],
+    "options": {
+        "tokenTypes": {
+            "Dance and music": "common"
+        }
+    },
     "outputType": "json",
     "apiKey": "key",
     "secret": "secret",
@@ -274,6 +279,22 @@
                 }
             },
             {
+                "description": "the type of a token is loaded before its first order",
+                "method": "createOrder",
+                "url": "https://www.mintme.com/dev/api/v2/auth/currencies/BITCORN",
+                "input": [
+                    "BITCORN/MINTME",
+                    "limit",
+                    "buy",
+                    10,
+                    2
+                ],
+                "headers": {
+                    "X-API-ID": "key",
+                    "X-API-KEY": "secret"
+                }
+            },
+            {
                 "description": "market buy",
                 "method": "createOrder",
                 "url": "https://www.mintme.com/dev/api/v2/auth/user/orders",
@@ -538,7 +559,7 @@
                 }
             },
             {
-                "description": "without a network",
+                "description": "a coin goes to its native network by default",
                 "method": "withdraw",
                 "url": "https://www.mintme.com/dev/api/v2/auth/user/wallet/withdraw",
                 "input": [
@@ -550,7 +571,39 @@
                     "currency": "BTC",
                     "amount": "0.01",
                     "address": "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq",
-                    "network": ""
+                    "network": "BTC"
+                }
+            },
+            {
+                "description": "a coin of multiple networks goes to its native network by default",
+                "method": "withdraw",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/wallet/withdraw",
+                "input": [
+                    "MINTME",
+                    20,
+                    "0xda60fef80cba9356f6800c11de2ae01cd03ddc33"
+                ],
+                "output": {
+                    "currency": "MINTME",
+                    "amount": "20",
+                    "address": "0xda60fef80cba9356f6800c11de2ae01cd03ddc33",
+                    "network": "MINTME"
+                }
+            },
+            {
+                "description": "a token goes to its main network by default",
+                "method": "withdraw",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/wallet/withdraw",
+                "input": [
+                    "DANCE AND MUSIC",
+                    50,
+                    "0xda60fef80cba9356f6800c11de2ae01cd03ddc33"
+                ],
+                "output": {
+                    "currency": "Dance and music",
+                    "amount": "50",
+                    "address": "0xda60fef80cba9356f6800c11de2ae01cd03ddc33",
+                    "network": "MINTME"
                 }
             }
         ]
