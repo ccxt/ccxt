@@ -2,6 +2,8 @@
 
 import sys
 from bisect import bisect_left
+from itertools import islice
+from operator import lt
 
 """Author: Carlo Revelli"""
 """Fast bisect bindings"""
@@ -17,8 +19,35 @@ class OrderBookSide(list):
         self._depth = depth or sys.maxsize
         # parallel to self
         self._index = []
+        self._store_arrays(deltas, True)
+
+    # fills an empty side, snapshots mostly arrive sorted and need no search per row
+    def _store_arrays(self, deltas, copy=False):
+        if self._store_sorted(deltas, copy):
+            return
         for delta in deltas:
-            self.storeArray(list(delta))
+            self.storeArray(list(delta) if copy else delta)
+
+    # returns False with the side untouched when the rows have to go through storeArray:
+    # counted and indexed sides, unordered or repeated prices, NaN, empty levels, bad rows
+    def _store_sorted(self, deltas, copy):
+        if type(deltas) is not list or not deltas or type(self).storeArray is not OrderBookSide.storeArray:
+            return False
+        # only plain rows can be read here and read again by storeArray
+        if not {list, tuple}.issuperset(map(type, deltas)):
+            return False
+        try:
+            if self.side:
+                keys = [-delta[0] for delta in deltas if delta[1]]
+            else:
+                keys = [delta[0] for delta in deltas if delta[1]]
+            if len(keys) != len(deltas) or not all(map(lt, keys, islice(keys, 1, None))):
+                return False
+        except Exception:
+            return False  # storeArray raises it again after storing the rows before it
+        self._index.extend(keys)
+        self.extend([list(delta) for delta in deltas] if copy else deltas)
+        return True
 
     def store_array(self, delta):
         return self.storeArray(delta)
