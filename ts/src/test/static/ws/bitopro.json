@@ -99,6 +99,118 @@
                     }
                 }
             }
+        ],
+        "watchTrades": [
+            {
+                "description": "trades sent newest first with timestamps in seconds, two of them in the same second; frame from a live connection",
+                "input": [
+                    "BTC/TWD"
+                ],
+                "url": "wss://stream.bitopro.com:443/ws/v1/pub/trades/btc_twd",
+                "messages": [
+                    {
+                        "event": "TRADE",
+                        "timestamp": 1798110116360,
+                        "datetime": "2026-12-24T19:01:56.360Z",
+                        "eventID": "70890fe7-8d1a-4933-8820-c8608fc5cbda",
+                        "pair": "BTC_TWD",
+                        "data": [
+                            {
+                                "timestamp": 1798110116,
+                                "price": "1594588",
+                                "amount": "0.0003",
+                                "isBuyer": false
+                            },
+                            {
+                                "timestamp": 1798110116,
+                                "price": "1595000",
+                                "amount": "0.0010",
+                                "isBuyer": false
+                            },
+                            {
+                                "timestamp": 1798110115,
+                                "price": "1594532",
+                                "amount": "0.0005",
+                                "isBuyer": false
+                            }
+                        ]
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "id": null,
+                        "info": {
+                            "timestamp": 1798110115,
+                            "price": "1594532",
+                            "amount": "0.0005",
+                            "isBuyer": false
+                        },
+                        "order": null,
+                        "timestamp": 1798110115000,
+                        "datetime": "2026-12-24T11:01:55.000Z",
+                        "symbol": "BTC/TWD",
+                        "takerOrMaker": null,
+                        "type": null,
+                        "side": "sell",
+                        "price": 1594532,
+                        "amount": 0.0005,
+                        "cost": 797.266,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": null,
+                        "info": {
+                            "timestamp": 1798110116,
+                            "price": "1595000",
+                            "amount": "0.0010",
+                            "isBuyer": false
+                        },
+                        "order": null,
+                        "timestamp": 1798110116000,
+                        "datetime": "2026-12-24T11:01:56.000Z",
+                        "symbol": "BTC/TWD",
+                        "takerOrMaker": null,
+                        "type": null,
+                        "side": "sell",
+                        "price": 1595000,
+                        "amount": 0.001,
+                        "cost": 1595,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": null,
+                        "info": {
+                            "timestamp": 1798110116,
+                            "price": "1594588",
+                            "amount": "0.0003",
+                            "isBuyer": false
+                        },
+                        "order": null,
+                        "timestamp": 1798110116000,
+                        "datetime": "2026-12-24T11:01:56.000Z",
+                        "symbol": "BTC/TWD",
+                        "takerOrMaker": null,
+                        "type": null,
+                        "side": "sell",
+                        "price": 1594588,
+                        "amount": 0.0003,
+                        "cost": 478.3764,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            }
         ]
     }
 }
