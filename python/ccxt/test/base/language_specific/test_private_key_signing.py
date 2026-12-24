@@ -1,6 +1,7 @@
 import os
 import sys
 import hashlib
+import traceback
 from concurrent.futures import ThreadPoolExecutor
 
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -125,6 +126,16 @@ def get_error(method, *args):
     raise AssertionError('expected an error')
 
 
+def get_key_locals(method, *args):
+    # names of the locals holding key text, in every frame below this one
+    try:
+        method(*args)
+    except Exception as e:
+        frames = traceback.walk_tb(e.__traceback__.tb_next)
+        return [name for (frame, _) in frames for (name, value) in frame.f_locals.items() if 'PRIVATE KEY' in repr(value)]
+    raise AssertionError('expected an error')
+
+
 def check_signatures(exchange):
     # the second round is served from the cache
     for _ in range(2):
@@ -166,6 +177,16 @@ def check_errors(exchange):
     for _ in range(2):
         assert get_error(exchange.rsa, 'hello', ED25519_PEM)[0] is TypeError
         assert get_error(exchange.eddsa, b'hello', RSA_PEM)[0] is TypeError
+
+
+def check_error_locals(exchange):
+    # error reporters redact a local by its name, so key text must not appear under another one
+    pem = RSA_PEM[:-60]
+    for secret in (pem, pem.encode(), bytearray(pem.encode())):
+        assert set(get_key_locals(exchange.ecdsa, 'hello', secret, 'p256', 'sha256')) == {'secret'}
+        assert set(get_key_locals(exchange.eddsa, b'hello', secret)) == {'secret'}
+    assert set(get_key_locals(exchange.rsa, 'hello', pem)) == {'secret'}
+    assert set(get_key_locals(exchange.jwt, {'a': 1}, pem.encode(), 'sha256', True)) == {'secret'}
 
 
 def check_exchange_sign(exchange):
@@ -232,6 +253,7 @@ def test_private_key_signing():
         load_cached_private_key.cache_clear()
         check_signatures(exchange)
         check_errors(exchange)
+        check_error_locals(exchange)
         check_exchange_sign(exchange)
     test_private_key_cache_reuse()
     test_private_key_cache_eviction()

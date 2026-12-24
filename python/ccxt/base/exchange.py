@@ -115,9 +115,10 @@ from typing import Any
 
 # parsing a PEM key (OpenSSL validates it) costs far more than signing with it
 # module-level because the signing methods are static; errors are not cached
+# the parameter is named secret because error reporters redact locals by name
 @functools.lru_cache(maxsize=128)
-def load_cached_private_key(pem):
-    return load_pem_private_key(pem, None, backends.default_backend())
+def load_cached_private_key(secret):
+    return load_pem_private_key(secret, None, backends.default_backend())
 
 
 # a key locked by another thread during a fork would stay locked in the child
@@ -125,11 +126,11 @@ if hasattr(os, 'register_at_fork'):
     os.register_at_fork(after_in_child=load_cached_private_key.cache_clear)
 
 
-def load_private_key(pem):
+def load_private_key(secret):
     # only immutable bytes can be a cache key, other types are parsed each time
-    if type(pem) is bytes:
-        return load_cached_private_key(pem)
-    return load_pem_private_key(pem, None, backends.default_backend())
+    if type(secret) is bytes:
+        return load_cached_private_key(secret)
+    return load_pem_private_key(secret, None, backends.default_backend())
 
 # -----------------------------------------------------------------------------
 
