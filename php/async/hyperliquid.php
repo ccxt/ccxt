@@ -5964,7 +5964,12 @@ class hyperliquid extends Exchange {
         if ($coin !== null) {
             $marketId = $this->coin_to_market_id($coin);
         }
-        $marketResolved = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId);
+        if ($marketId === null) {
+            $marketResolved = $this->safe_market(null, $market);
+        } elseif (($this->markets !== null) && (is_array($this->markets) && array_key_exists($marketId ?? '', $this->markets))) {
+            $marketResolved = $this->market($marketId);
+        }
         $amount = $this->safe_string($delta, 'usdc');
         $code = $this->safe_string($marketResolved, 'settle', 'USDC');
         $rate = $this->safe_number($delta, 'fundingRate');
