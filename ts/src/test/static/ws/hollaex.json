@@ -52,6 +52,120 @@
                 ],
                 "parsedResponse": true
             }
+        ],
+        "watchTrades": [
+            {
+                "description": "trades sent newest first, an order filled in two at the same millisecond; frames from a live connection",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "url": "wss://api.hollaex.com/stream",
+                "messages": [
+                    {
+                        "message": "Welcome!"
+                    },
+                    {
+                        "topic": "trade",
+                        "action": "partial",
+                        "symbol": "btc-usdt",
+                        "data": [
+                            {
+                                "size": 0.001071,
+                                "price": 48283.1,
+                                "side": "buy",
+                                "timestamp": "2026-12-24T11:00:01.481Z"
+                            },
+                            {
+                                "size": 0.001,
+                                "price": 48276.2,
+                                "side": "buy",
+                                "timestamp": "2026-12-24T11:00:01.481Z"
+                            },
+                            {
+                                "size": 0.00017,
+                                "price": 48240,
+                                "side": "sell",
+                                "timestamp": "2026-12-24T09:52:47.569Z"
+                            }
+                        ],
+                        "time": 1798110001
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "size": 0.00017,
+                            "price": 48240,
+                            "side": "sell",
+                            "timestamp": "2026-12-24T09:52:47.569Z"
+                        },
+                        "id": null,
+                        "timestamp": 1798105967569,
+                        "datetime": "2026-12-24T09:52:47.569Z",
+                        "symbol": "BTC/USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 48240,
+                        "amount": 0.00017,
+                        "cost": 8.2008,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "info": {
+                            "size": 0.001,
+                            "price": 48276.2,
+                            "side": "buy",
+                            "timestamp": "2026-12-24T11:00:01.481Z"
+                        },
+                        "id": null,
+                        "timestamp": 1798110001481,
+                        "datetime": "2026-12-24T11:00:01.481Z",
+                        "symbol": "BTC/USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 48276.2,
+                        "amount": 0.001,
+                        "cost": 48.2762,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "info": {
+                            "size": 0.001071,
+                            "price": 48283.1,
+                            "side": "buy",
+                            "timestamp": "2026-12-24T11:00:01.481Z"
+                        },
+                        "id": null,
+                        "timestamp": 1798110001481,
+                        "datetime": "2026-12-24T11:00:01.481Z",
+                        "symbol": "BTC/USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 48283.1,
+                        "amount": 0.001071,
+                        "cost": 51.7112001,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            }
         ]
     }
 }

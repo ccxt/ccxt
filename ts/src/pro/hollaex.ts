@@ -206,9 +206,11 @@ export default class hollaex extends hollaexRest {
         }
         const stored = this.trades[symbol];
         const data = this.safeList (message, 'data', []);
-        const parsedTrades = this.parseTrades (data, market);
-        for (let i = 0; i < parsedTrades.length; i++) {
-            stored.append (parsedTrades[i]);
+        // the exchange sends the newest trade first, with several trades in the same millisecond
+        const dataLength = data.length;
+        for (let i = 0; i < dataLength; i++) {
+            const trade = this.safeDict (data, dataLength - i - 1, {});
+            stored.append (this.parseTrade (trade, market));
         }
         if (channel !== undefined) {
             const messageHash = channel + ':' + marketIdValue;
