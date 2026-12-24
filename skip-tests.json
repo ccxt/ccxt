@@ -1666,9 +1666,6 @@
             "watchOrderBook": {
                 "nonce": "https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4957"
             },
-            "fetchTickers": {
-                "checkActiveSymbols": "todo"
-            },
             "fetchTrades": {
                 "sideSequence": "todo check"
             },
