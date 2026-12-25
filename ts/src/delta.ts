@@ -3,7 +3,7 @@
 
 import { sha256 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/delta.js';
-import { ExchangeError, InsufficientFunds, BadRequest, BadSymbol, InvalidOrder, AuthenticationError, OrderNotFound, ExchangeNotAvailable, ArgumentsRequired } from './base/errors.js';
+import { ExchangeError, InsufficientFunds, BadRequest, BadSymbol, InvalidOrder, AuthenticationError, OrderNotFound, ExchangeNotAvailable, ArgumentsRequired, OrderImmediatelyFillable } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
 import type{ BalanceAccount, Balances, Dictionary, Currency, CurrencyInterface, Greeks, Int, Market, MarketInterface, NullableDict, FeeString, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Position, Leverage, MarginMode, Num, Option, MarginModification, Currencies, Dict, OpenInterest, int, LedgerEntry, FundingRate, FundingRates, DepositAddress, ADL, Status, Endpoint, List, Bool } from './base/types.js';
@@ -323,7 +323,7 @@ export default class delta extends Exchange {
                     'immediate_liquidation': InvalidOrder, // Order will cause immediate liquidation.
                     'out_of_bankruptcy': InvalidOrder, // Order prices are out of position bankruptcy limits.
                     'self_matching_disrupted_post_only': InvalidOrder, // Self matching is not allowed during auction.
-                    'immediate_execution_post_only': InvalidOrder, // orders couldn't be placed as it includes post only orders which will be immediately executed
+                    'immediate_execution_post_only': OrderImmediatelyFillable, // orders couldn't be placed as it includes post only orders which will be immediately executed
                     'bad_schema': BadRequest, // {"error":{"code":"bad_schema","context":{"schema_errors":[{"code":"validation_error","message":"id is required","param":""}]}},"success":false}
                     'invalid_api_key': AuthenticationError, // {"success":false,"error":{"code":"invalid_api_key"}}
                     'invalid_signature': AuthenticationError, // {"success":false,"error":{"code":"invalid_signature"}}
