@@ -524,6 +524,130 @@ function setNoSend (exchange: any) {
 // ----------------------------------------------------------------------------
 
 /**
+ * lenient parser for JS-like object/array literals where string values may be unquoted,
+ * e.g. {type:swap,symbol:BTC/USDT:USDT,limit:5,flag:false,list:[a,b]}
+ * @param input
+ */
+function parseLooseLiteral (input: string): any {
+    let pos = 0;
+    const skipWs = () => {
+        while (pos < input.length && /\s/.test (input[pos])) pos++;
+    };
+    const fail = (msg: string) => {
+        throw new Error ('parseLooseLiteral: ' + msg + ' at position ' + pos);
+    };
+    const readQuoted = (): string => {
+        const quote = input[pos];
+        let out = '';
+        pos++;
+        while (pos < input.length && input[pos] !== quote) {
+            if (input[pos] === '\\' && pos + 1 < input.length) {
+                pos++;
+                const c = input[pos];
+                out += (c === 'n') ? '\n' : (c === 't') ? '\t' : c;
+            } else {
+                out += input[pos];
+            }
+            pos++;
+        }
+        if (pos >= input.length) fail ('unterminated string');
+        pos++;
+        return out;
+    };
+    const readBare = (stopChars: string): string => {
+        const start = pos;
+        while (pos < input.length && stopChars.indexOf (input[pos]) === -1) pos++;
+        return input.slice (start, pos).trim ();
+    };
+    const convertBare = (raw: string): any => {
+        if (raw === 'true') return true;
+        if (raw === 'false') return false;
+        if (raw === 'null') return null;
+        if (raw === 'undefined') return undefined;
+        if (raw !== '' && /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test (raw)) {
+            const n = Number (raw);
+            return Number.isSafeInteger (n) || !Number.isInteger (n) ? n : raw;
+        }
+        return raw;
+    };
+    const parseValue = (stopChars: string): any => {
+        skipWs ();
+        const c = input[pos];
+        if (c === '{') return parseObject ();
+        if (c === '[') return parseArray ();
+        if (c === '"' || c === '\'' || c === '`') return readQuoted ();
+        return convertBare (readBare (stopChars));
+    };
+    const parseObject = (): any => {
+        const obj = {};
+        pos++; // {
+        skipWs ();
+        if (input[pos] === '}') {
+            pos++;
+            return obj;
+        }
+        while (pos < input.length) {
+            skipWs ();
+            const c = input[pos];
+            const key = (c === '"' || c === '\'' || c === '`') ? readQuoted () : readBare (':,}');
+            skipWs ();
+            if (input[pos] !== ':') fail ('expected ":"');
+            pos++;
+            // values may contain ':' (e.g. BTC/USDT:USDT), so only ',' and '}' end them
+            obj[key] = parseValue (',}');
+            skipWs ();
+            if (input[pos] === ',') {
+                pos++;
+                skipWs ();
+                if (input[pos] === '}') {
+                    pos++;
+                    return obj;
+                }
+                continue;
+            }
+            if (input[pos] === '}') {
+                pos++;
+                return obj;
+            }
+            fail ('expected "," or "}"');
+        }
+        return fail ('unterminated object');
+    };
+    const parseArray = (): any[] => {
+        const arr = [];
+        pos++; // [
+        skipWs ();
+        if (input[pos] === ']') {
+            pos++;
+            return arr;
+        }
+        while (pos < input.length) {
+            arr.push (parseValue (',]'));
+            skipWs ();
+            if (input[pos] === ',') {
+                pos++;
+                skipWs ();
+                if (input[pos] === ']') {
+                    pos++;
+                    return arr;
+                }
+                continue;
+            }
+            if (input[pos] === ']') {
+                pos++;
+                return arr;
+            }
+            fail ('expected "," or "]"');
+        }
+        return fail ('unterminated array');
+    };
+    const result = parseValue ('');
+    skipWs ();
+    if (pos !== input.length) fail ('unexpected trailing characters');
+    return result;
+}
+
+/**
  *
  * @param exchange
  * @param params
@@ -542,6 +666,15 @@ function parseMethodArgs (exchange, params, methodName, cliOptions, inject = tru
             try {
                 return eval ('(() => (' + s + ')) ()');
             } catch (e) {
+                // shells like Windows PowerShell 5.1 strip inner double quotes,
+                // so '{type:"swap"}' arrives as '{type:swap}' - parse it leniently
+                if (typeof s === 'string' && /^\s*[[{]/.test (s)) {
+                    try {
+                        return parseLooseLiteral (s);
+                    } catch (e2) {
+                        return s;
+                    }
+                }
                 return s;
             }
         }) ());
