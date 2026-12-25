@@ -606,7 +606,8 @@
                     {
                         "leverage": 5,
                         "marginMode": "isolated",
-                        "clientOrderId": "test-2"
+                        "clientOrderId": "test-2",
+                        "hedged": true
                     }
                 ],
                 "httpResponse": {
@@ -718,7 +719,8 @@
                         "leverage": 3,
                         "triggerPrice": 50000,
                         "triggerDirection": "ascending",
-                        "triggerPriceType": "mark"
+                        "triggerPriceType": "mark",
+                        "hedged": true
                     }
                 ],
                 "httpResponse": {
@@ -1291,7 +1293,10 @@
                                 "leverage": 10
                             }
                         }
-                    ]
+                    ],
+                    {
+                        "hedged": true
+                    }
                 ],
                 "httpResponse": {
                     "success": true,
@@ -1888,6 +1893,204 @@
                         "stopLossPrice": null
                     }
                 ]
+            }
+        ],
+        "fetchLeverageTiers": [
+            {
+                "description": "Custom risk tiers BY_VOLUME",
+                "method": "fetchLeverageTiers",
+                "input": [
+                    [
+                        "BTC/USDT:USDT"
+                    ]
+                ],
+                "httpResponse": {
+                    "success": true,
+                    "code": 0,
+                    "data": [
+                        {
+                            "symbol": "BTC_USDT",
+                            "quoteCoin": "USDT",
+                            "riskLimitMode": "CUSTOM",
+                            "riskLimitType": "BY_VOLUME",
+                            "riskIncrVol": 0,
+                            "riskLevelLimit": 1,
+                            "maxLeverage": 500,
+                            "riskLimitCustom": [
+                                {
+                                    "level": 1,
+                                    "maxVol": 50000,
+                                    "mmr": 0.001,
+                                    "imr": 0.002,
+                                    "maxLeverage": 500
+                                },
+                                {
+                                    "level": 2,
+                                    "maxVol": 120000,
+                                    "mmr": 0.0025,
+                                    "imr": 0.005,
+                                    "maxLeverage": 200
+                                },
+                                {
+                                    "level": 3,
+                                    "maxVol": 320000,
+                                    "mmr": 0.005,
+                                    "imr": 0.01,
+                                    "maxLeverage": 100
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "BTC/USDT:USDT": [
+                        {
+                            "tier": 1,
+                            "symbol": "BTC/USDT:USDT",
+                            "currency": "USDT",
+                            "minNotional": null,
+                            "maxNotional": null,
+                            "maintenanceMarginRate": 0.001,
+                            "maxLeverage": 500,
+                            "info": {
+                                "level": 1,
+                                "maxVol": 50000,
+                                "mmr": 0.001,
+                                "imr": 0.002,
+                                "maxLeverage": 500
+                            }
+                        },
+                        {
+                            "tier": 2,
+                            "symbol": "BTC/USDT:USDT",
+                            "currency": "USDT",
+                            "minNotional": null,
+                            "maxNotional": null,
+                            "maintenanceMarginRate": 0.0025,
+                            "maxLeverage": 200,
+                            "info": {
+                                "level": 2,
+                                "maxVol": 120000,
+                                "mmr": 0.0025,
+                                "imr": 0.005,
+                                "maxLeverage": 200
+                            }
+                        },
+                        {
+                            "tier": 3,
+                            "symbol": "BTC/USDT:USDT",
+                            "currency": "USDT",
+                            "minNotional": null,
+                            "maxNotional": null,
+                            "maintenanceMarginRate": 0.005,
+                            "maxLeverage": 100,
+                            "info": {
+                                "level": 3,
+                                "maxVol": 320000,
+                                "mmr": 0.005,
+                                "imr": 0.01,
+                                "maxLeverage": 100
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "description": "Custom risk tiers BY_VALUE",
+                "method": "fetchLeverageTiers",
+                "input": [
+                    [
+                        "BTC/USDT:USDT"
+                    ]
+                ],
+                "httpResponse": {
+                    "success": true,
+                    "code": 0,
+                    "data": {
+                        "symbol": "BTC_USDT",
+                        "quoteCoin": "USDT",
+                        "riskLimitMode": "CUSTOM",
+                        "riskLimitType": "BY_VALUE",
+                        "riskIncrVol": 0,
+                        "riskLevelLimit": 1,
+                        "maxLeverage": 500,
+                        "riskLimitCustom": [
+                            {
+                                "level": 1,
+                                "maxVol": 50000,
+                                "mmr": 0.001,
+                                "imr": 0.002,
+                                "maxLeverage": 500
+                            },
+                            {
+                                "level": 2,
+                                "maxVol": 120000,
+                                "mmr": 0.0025,
+                                "imr": 0.005,
+                                "maxLeverage": 200
+                            },
+                            {
+                                "level": 3,
+                                "maxVol": 320000,
+                                "mmr": 0.005,
+                                "imr": 0.01,
+                                "maxLeverage": 100
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": {
+                    "BTC/USDT:USDT": [
+                        {
+                            "tier": 1,
+                            "symbol": "BTC/USDT:USDT",
+                            "currency": "USDT",
+                            "minNotional": 0,
+                            "maxNotional": 50000,
+                            "maintenanceMarginRate": 0.001,
+                            "maxLeverage": 500,
+                            "info": {
+                                "level": 1,
+                                "maxVol": 50000,
+                                "mmr": 0.001,
+                                "imr": 0.002,
+                                "maxLeverage": 500
+                            }
+                        },
+                        {
+                            "tier": 2,
+                            "symbol": "BTC/USDT:USDT",
+                            "currency": "USDT",
+                            "minNotional": 50000,
+                            "maxNotional": 120000,
+                            "maintenanceMarginRate": 0.0025,
+                            "maxLeverage": 200,
+                            "info": {
+                                "level": 2,
+                                "maxVol": 120000,
+                                "mmr": 0.0025,
+                                "imr": 0.005,
+                                "maxLeverage": 200
+                            }
+                        },
+                        {
+                            "tier": 3,
+                            "symbol": "BTC/USDT:USDT",
+                            "currency": "USDT",
+                            "minNotional": 120000,
+                            "maxNotional": 320000,
+                            "maintenanceMarginRate": 0.005,
+                            "maxLeverage": 100,
+                            "info": {
+                                "level": 3,
+                                "maxVol": 320000,
+                                "mmr": 0.005,
+                                "imr": 0.01,
+                                "maxLeverage": 100
+                            }
+                        }
+                    ]
+                }
             }
         ]
     }

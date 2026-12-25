@@ -2613,6 +2613,95 @@
                         }
                     ]
                 ]
+            },
+            {
+                "description": "Spot partial fill reports cumulative cost instead of the order amount",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "options": {
+                    "listenKey": "test-key"
+                },
+                "url": "wss://wbs.bydfi.com/ws?listenKey=test-key",
+                "apiKey": "test-api-key",
+                "secret": "test-secret",
+                "sentMessages": [
+                    {
+                        "method": "SUBSCRIPTION",
+                        "params": [
+                            "spot@private.orders.v3.api.pb"
+                        ]
+                    }
+                ],
+                "messages": [
+                    {
+                        "c": "spot@private.orders.v3.api",
+                        "symbol": "BTCUSDT",
+                        "sendTime": 1736417034281,
+                        "privateOrders": {
+                            "id": "111",
+                            "clientId": "partial",
+                            "price": "100",
+                            "quantity": "10",
+                            "amount": "1000",
+                            "avgPrice": "100",
+                            "orderType": 1,
+                            "tradeType": 1,
+                            "remainQuantity": "8",
+                            "cumulativeQuantity": "2",
+                            "cumulativeAmount": "200",
+                            "status": 3,
+                            "createTime": 1736417034259
+                        }
+                    }
+                ],
+                "parsedResponses": [
+                    [
+                        {
+                            "id": "111",
+                            "clientOrderId": "partial",
+                            "timestamp": 1736417034259,
+                            "datetime": "2025-01-09T10:03:54.259Z",
+                            "lastTradeTimestamp": 1736417034281,
+                            "status": "open",
+                            "symbol": "BTC/USDT",
+                            "type": "limit",
+                            "timeInForce": "GTC",
+                            "side": "buy",
+                            "price": 100,
+                            "stopPrice": null,
+                            "triggerPrice": null,
+                            "average": 100,
+                            "amount": 10,
+                            "cost": 200,
+                            "filled": 2,
+                            "remaining": 8,
+                            "fee": null,
+                            "trades": [],
+                            "info": {
+                                "id": "111",
+                                "clientId": "partial",
+                                "price": "100",
+                                "quantity": "10",
+                                "amount": "1000",
+                                "avgPrice": "100",
+                                "orderType": 1,
+                                "tradeType": 1,
+                                "remainQuantity": "8",
+                                "cumulativeQuantity": "2",
+                                "cumulativeAmount": "200",
+                                "status": 3,
+                                "createTime": 1736417034259
+                            },
+                            "fees": [],
+                            "lastUpdateTimestamp": null,
+                            "postOnly": false,
+                            "reduceOnly": null,
+                            "takeProfitPrice": null,
+                            "stopLossPrice": null
+                        }
+                    ]
+                ]
             }
         ],
         "watchMyTrades": [

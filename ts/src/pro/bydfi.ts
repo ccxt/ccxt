@@ -1721,7 +1721,7 @@ export default class bydfi extends bydfiRest {
             'triggerPrice': this.safeString2 (order, 'triggerPrice', 'P'),
             'average': this.safeString (order, 'avgPrice'),
             'amount': this.safeString (order, 'quantity'),
-            'cost': this.safeString (order, 'amount'),
+            'cost': this.safeString (order, 'cumulativeAmount'),
             'filled': this.safeString (order, 'cumulativeQuantity'),
             'remaining': this.safeString (order, 'remainQuantity'),
             'fee': fee,

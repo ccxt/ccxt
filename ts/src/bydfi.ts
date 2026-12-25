@@ -1500,7 +1500,7 @@ export default class bydfi extends Exchange {
      * @param {string} [params.marginMode] isolated or cross
      * @param {boolean} [params.hedged] true for hedge mode, false for one-way mode
      * @param {int} [params.positionMode] 1 for hedge mode, 2 for one-way mode
-     * @param {boolean} [params.reduceOnly] set to true to close a position
+     * @param {boolean} [params.reduceOnly] use a close direction in hedge mode or a reduce-only buy/sell in one-way mode
      * @param {float} [params.triggerPrice] trigger price for a swap order
      * @param {string} [params.triggerDirection] trigger direction, either ascending or descending
      * @param {int} [params.triggerType] numeric trigger direction
@@ -1581,6 +1581,17 @@ export default class bydfi extends Exchange {
 
     /**
      * @ignore
+     */
+    parseSwapHedged (response: Dict): boolean {
+        const positionMode = this.safeInteger (response, 'data');
+        if ((positionMode !== 1) && (positionMode !== 2)) {
+            throw new ExchangeError (this.id + ' fetchPositionMode() returned an unknown position mode');
+        }
+        return positionMode === 1;
+    }
+
+    /**
+     * @ignore
      * @description adds the account position mode to swap order params when the caller did not set it
      */
     async swapPositionModeParams (params: Dict = {}): Promise<Dict> {
@@ -1589,11 +1600,9 @@ export default class bydfi extends Exchange {
         }
         let hedged = this.safeBool (this.options, 'hedged');
         if (hedged === undefined) {
-            // the exchange expects the position mode of the account, it is fetched once and cached
+            // The account mode can change outside this client, even without a private WS subscription.
             const response = await this.contractPrivateGetPositionPositionMode ();
-            const positionMode = this.safeInteger (response, 'data');
-            hedged = (positionMode === 1);
-            this.options['hedged'] = hedged;
+            hedged = this.parseSwapHedged (response);
         }
         return this.extend (params, { 'hedged': hedged });
     }
@@ -1708,6 +1717,9 @@ export default class bydfi extends Exchange {
         const hedged = this.safeBool (query, 'hedged', true);
         const defaultMode = hedged ? 1 : 2;
         const positionMode = this.safeInteger (query, 'positionMode', defaultMode);
+        if ((positionMode !== 1) && (positionMode !== 2)) {
+            throw new BadRequest (this.id + ' positionMode must be 1 (hedge) or 2 (one-way)');
+        }
         const reduceOnly = this.safeBool (query, 'reduceOnly', false);
         const triggerPrice = this.safeNumber2 (query, 'triggerPrice', 'stopPrice');
         const request: Dict = {
@@ -1716,10 +1728,12 @@ export default class bydfi extends Exchange {
             'openType': openType,
             'positionMode': positionMode,
         };
+        // Only hedge mode encodes closing a position in the direction itself.
+        const hedgeClose = (positionMode === 1) && reduceOnly;
         if (side === 'buy') {
-            request['side'] = reduceOnly ? 2 : 1;
+            request['side'] = hedgeClose ? 2 : 1;
         } else {
-            request['side'] = reduceOnly ? 4 : 3;
+            request['side'] = hedgeClose ? 4 : 3;
         }
         if (positionMode === 2) {
             request['reduceOnly'] = reduceOnly;
@@ -1794,6 +1808,7 @@ export default class bydfi extends Exchange {
             await this.loadMarkets ();
         }
         const ordersRequests: Dict[] = [];
+        let batchHedged: Bool = undefined;
         let spot: boolean = false;
         let symbol: Str = undefined;
         const orderCount = orders.length;
@@ -1823,8 +1838,14 @@ export default class bydfi extends Exchange {
             if (spot) {
                 ordersRequests.push (this.createSpotOrderRequest (market, type, side, amount, price, orderParams));
             } else {
-                let swapParams = this.omit (orderParams, []);
-                swapParams = await this.swapPositionModeParams (swapParams);
+                let swapParams = orderParams;
+                if ((this.safeBool (orderParams, 'hedged') === undefined) && (this.safeInteger (orderParams, 'positionMode') === undefined)) {
+                    if (batchHedged === undefined) {
+                        const mode = await this.swapPositionModeParams ();
+                        batchHedged = this.safeBool (mode, 'hedged');
+                    }
+                    swapParams = this.extend (orderParams, { 'hedged': batchHedged });
+                }
                 const swapPrice = await this.swapMarketOrderPrice (market, type, price, swapParams);
                 const orderRequest: Dict = this.createSwapOrderRequest (market, type, side, amount, swapPrice, swapParams);
                 orderRequest['stpMode'] = this.safeInteger (orderParams, 'stpMode', 0);
@@ -2942,7 +2963,7 @@ export default class bydfi extends Exchange {
     /**
      * @method
      * @name bydfi#fetchLeverageTiers
-     * @description fetch leverage tiers from contract details
+     * @description fetch leverage tiers from contract details. For volume-based custom tiers the contract limit is in info.maxVol, not a quote notional.
      * @see https://www.bydfi.com/api-docs/futures/market-endpoints/get-contract-info
      * @param {string[]} [symbols] list of unified market symbols
      * @param {object} [params] extra parameters specific to the BYDFi API
@@ -2954,7 +2975,8 @@ export default class bydfi extends Exchange {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, 'swap', true, true);
         const response = await this.contractPublicGetDetail (params);
-        const data = this.safeList (response, 'data');
+        const contract = this.safeDict (response, 'data');
+        const data = (contract === undefined) ? this.safeList (response, 'data', []) : [ contract ];
         return this.parseLeverageTiers (data, symbolsNormalized, 'symbol');
     }
 
@@ -2969,6 +2991,27 @@ export default class bydfi extends Exchange {
         let floor = '0';
         const tiers: LeverageTier[] = [];
         const quoteId = this.safeString (info, 'quoteCoin');
+        if (this.safeString (info, 'riskLimitMode') === 'CUSTOM') {
+            const custom = this.safeList (info, 'riskLimitCustom', []);
+            const byValue = this.safeString (info, 'riskLimitType') === 'BY_VALUE';
+            let lower: Num = byValue ? 0 : undefined;
+            for (let i = 0; i < custom.length; i++) {
+                const row = this.safeDict (custom, i);
+                const upper = byValue ? this.safeNumber (row, 'maxVol') : undefined;
+                tiers.push ({
+                    'tier': this.safeInteger (row, 'level', i + 1),
+                    'symbol': this.safeSymbol (marketId, market, undefined, 'contract'),
+                    'currency': this.safeCurrencyCode (quoteId),
+                    'minNotional': lower,
+                    'maxNotional': upper,
+                    'maintenanceMarginRate': this.safeNumber (row, 'mmr'),
+                    'maxLeverage': this.safeNumber (row, 'maxLeverage'),
+                    'info': row,
+                });
+                lower = upper;
+            }
+            return tiers;
+        }
         if (riskIncrVol === '0') {
             return [
                 {
@@ -3698,7 +3741,9 @@ export default class bydfi extends Exchange {
             'positionMode': mode,
         };
         const response = await this.contractPrivatePostPositionChangePositionMode (this.extend (request, params));
-        this.options['hedged'] = hedged;
+        if (this.safeBool (this.options, 'hedged') !== undefined) {
+            this.options['hedged'] = hedged;
+        }
         return response;
     }
 
@@ -3713,9 +3758,7 @@ export default class bydfi extends Exchange {
      */
     override async fetchPositionMode (symbol: Str = undefined, params: Dict = {}): Promise<PositionModeInfo> {
         const response = await this.contractPrivateGetPositionPositionMode (params);
-        const positionMode = this.safeInteger (response, 'data');
-        const hedged = (positionMode === 1);
-        this.options['hedged'] = hedged;
+        const hedged = this.parseSwapHedged (response);
         return {
             'info': response,
             'hedged': hedged,

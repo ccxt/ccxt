@@ -162,7 +162,7 @@
                 "output": "{\"symbol\":\"BTC_USDT\",\"vol\":3,\"openType\":2,\"positionMode\":1,\"side\":1,\"price\":48000,\"type\":1}"
             },
             {
-                "description": "Reduce-only order in one-way mode",
+                "description": "Close a short in one-way mode",
                 "method": "createOrder",
                 "input": [
                     "BTC/USDT:USDT",
@@ -176,7 +176,61 @@
                     }
                 ],
                 "url": "https://api.bydfi.com/api/v1/private/order/create",
-                "output": "{\"symbol\":\"BTC_USDT\",\"vol\":2,\"openType\":2,\"positionMode\":2,\"side\":2,\"reduceOnly\":true,\"price\":47000,\"type\":1}"
+                "output": "{\"symbol\":\"BTC_USDT\",\"vol\":2,\"openType\":2,\"positionMode\":2,\"side\":1,\"reduceOnly\":true,\"price\":47000,\"type\":1}"
+            },
+            {
+                "description": "Close a long in one-way mode",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "market",
+                    "sell",
+                    1,
+                    50000,
+                    {
+                        "positionMode": 2,
+                        "reduceOnly": true,
+                        "marginMode": "isolated"
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/order/create",
+                "output": "{\"symbol\":\"BTC_USDT\",\"vol\":1,\"openType\":1,\"positionMode\":2,\"side\":3,\"reduceOnly\":true,\"price\":50000,\"type\":5}"
+            },
+            {
+                "description": "Close a long in hedge mode",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "market",
+                    "sell",
+                    1,
+                    50000,
+                    {
+                        "positionMode": 1,
+                        "reduceOnly": true,
+                        "marginMode": "isolated"
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/order/create",
+                "output": "{\"symbol\":\"BTC_USDT\",\"vol\":1,\"openType\":1,\"positionMode\":1,\"side\":4,\"price\":50000,\"type\":5}"
+            },
+            {
+                "description": "Close a short in hedge mode",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "market",
+                    "buy",
+                    1,
+                    50000,
+                    {
+                        "positionMode": 1,
+                        "reduceOnly": true,
+                        "marginMode": "isolated"
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/order/create",
+                "output": "{\"symbol\":\"BTC_USDT\",\"vol\":1,\"openType\":1,\"positionMode\":1,\"side\":2,\"price\":50000,\"type\":5}"
             },
             {
                 "description": "Swap trigger market order",
@@ -285,6 +339,26 @@
                 ],
                 "url": "https://api.bydfi.com/api/v1/private/order/create",
                 "output": "{\"symbol\":\"BTC_USDT\",\"vol\":3,\"openType\":2,\"positionMode\":1,\"side\":1,\"price\":50000,\"type\":4}"
+            },
+            {
+                "description": "Reduce a long with a one-way trigger order",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "market",
+                    "sell",
+                    1,
+                    null,
+                    {
+                        "hedged": false,
+                        "reduceOnly": true,
+                        "triggerPrice": 50000,
+                        "triggerDirection": "descending",
+                        "triggerPriceType": "mark"
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/planorder/place/v2",
+                "output": "{\"symbol\":\"BTC_USDT\",\"vol\":1,\"openType\":2,\"positionMode\":2,\"side\":3,\"reduceOnly\":true,\"orderType\":5,\"triggerPrice\":50000,\"triggerType\":2,\"executeCycle\":1,\"trend\":2}"
             }
         ],
         "createMarketBuyOrderWithCost": [
@@ -431,6 +505,34 @@
                 ],
                 "url": "https://api.bydfi.com/api/v1/private/order/submit_batch",
                 "output": "[{\"symbol\":\"BTC_USDT\",\"vol\":1,\"openType\":2,\"positionMode\":1,\"side\":3,\"price\":50000,\"type\":1,\"leverage\":5,\"stpMode\":0},{\"symbol\":\"BTC_USDT\",\"vol\":2,\"openType\":2,\"positionMode\":1,\"side\":1,\"price\":41000,\"type\":1,\"leverage\":10,\"stpMode\":0}]"
+            },
+            {
+                "description": "One-way batch uses buy and sell with reduceOnly",
+                "method": "createOrders",
+                "input": [
+                    [
+                        {
+                            "symbol": "BTC/USDT:USDT",
+                            "type": "limit",
+                            "side": "sell",
+                            "amount": 1,
+                            "price": 50000
+                        },
+                        {
+                            "symbol": "BTC/USDT:USDT",
+                            "type": "limit",
+                            "side": "buy",
+                            "amount": 2,
+                            "price": 41000
+                        }
+                    ],
+                    {
+                        "positionMode": 2,
+                        "reduceOnly": true
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/order/submit_batch",
+                "output": "[{\"symbol\":\"BTC_USDT\",\"vol\":1,\"openType\":2,\"positionMode\":2,\"side\":3,\"price\":50000,\"type\":1,\"stpMode\":0,\"reduceOnly\":true},{\"symbol\":\"BTC_USDT\",\"vol\":2,\"openType\":2,\"positionMode\":2,\"side\":1,\"price\":41000,\"type\":1,\"stpMode\":0,\"reduceOnly\":true}]"
             }
         ],
         "fetchDeposits": [
