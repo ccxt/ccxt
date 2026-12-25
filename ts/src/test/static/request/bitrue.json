@@ -365,6 +365,33 @@
                 "input": [
                     "BTC/USDT:USDT"
                 ]
+            },
+            {
+                "description": "swap ohlcv 1h",
+                "method": "fetchOHLCV",
+                "url": "https://fapi.bitrue.com/fapi/v1/klines?contractName=E-BTC-USDT&interval=60min",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1h"
+                ]
+            },
+            {
+                "description": "swap ohlcv 2h",
+                "method": "fetchOHLCV",
+                "url": "https://fapi.bitrue.com/fapi/v1/klines?contractName=E-BTC-USDT&interval=2h",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "2h"
+                ]
+            },
+            {
+                "description": "swap ohlcv 4h",
+                "method": "fetchOHLCV",
+                "url": "https://fapi.bitrue.com/fapi/v1/klines?contractName=E-BTC-USDT&interval=4h",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "4h"
+                ]
             }
         ]
     }
