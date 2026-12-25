@@ -2666,6 +2666,18 @@
                         "stock": true
                     }
                 }
+            },
+            {
+                "description": "inverse swap 1w candles",
+                "method": "fetchOHLCV",
+                "url": "https://api.bitget.com/api/v3/market/candles?symbol=BTCUSD_CM&interval=1Wutc&limit=3&category=COIN-FUTURES",
+                "input": [
+                    "BTC/USD:BTC",
+                    "1w",
+                    null,
+                    3
+                ],
+                "output": null
             }
         ],
         "fetchCanceledAndClosedOrders": [
