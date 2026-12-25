@@ -11,6 +11,7 @@ import testCalculateFee from './test.calculateFee.js';
 import testSafeBalance from './test.safeBalance.js';
 import testTypes from './test.type.js';
 import testOnJsonResponse from './test.onJsonResponse.js';
+import testBydfiProto from './test.bydfiProto.js';
 import testDecodeProtoMsg from './test.decodeProtoMsg.js';
 import testDydxProto from './test.dydxProto.js';
 import testPrecisionFromStringZero from './test.precisionFromString.js';
@@ -30,6 +31,7 @@ async function testLanguageSpecific () {
     testSafeBalance ();
     testTypes ();
     testOnJsonResponse ();
+    testBydfiProto ();
     testDecodeProtoMsg ();
     testDydxProto ();
     testOptionTypes ();

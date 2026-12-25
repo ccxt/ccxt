@@ -1,0 +1,1102 @@
+// BYDFi Futures: https://www.bydfi.com/api-docs/futures/websocket-api/protocol-buffers-integration
+// https://appconfig.bplsdy.com/app/websocket-futures-proto.zip
+// SHA-256: c1887390d41e1f56278fd69f337c80bc0e61dc65c3c94961a62908a58f083d64
+// Combined under a single namespace to isolate the runtime descriptors.
+syntax = "proto3";
+
+package bydfi.contract;
+
+option go_package = "github.com/ccxt/ccxt/go/v4/protoc/bydfi";
+option csharp_namespace = "ccxt.protobuf.bydfi.contract";
+option php_namespace = "ccxt\\protobuf\\bydfi\\contract";
+option php_metadata_namespace = "ccxt\\protobuf\\bydfi\\contract\\GPBMetadata";
+
+message AllTickOrderBook {
+  string s = 1;
+  int64 q = 2;
+  int64 t = 3;
+  repeated ExternalDepth asks = 4;
+  repeated ExternalDepth bids = 5;
+}
+
+message AssetChange {
+  optional string currency = 1;
+  optional string availableBalance = 2;
+  optional string frozenBalance = 3;
+  optional string positionMargin = 4;
+  optional string bonus = 5;
+}
+
+message BonusNotify {
+  optional string c = 1;
+  optional string b = 2;
+  optional int64 be = 3;
+  bool g = 4;
+  int64 ret = 5;
+  string rea = 6;
+}
+
+message ChaseLimitOrderNotify {
+  string symbol = 1;
+  int32 side = 2;
+  optional int32 notifyType = 3;
+  optional int32 errorCode = 4;
+  optional int64 orderId = 5;
+}
+
+message CommonConfig {
+  map<string,string> config = 1;
+}
+
+message Contract {
+  optional string symbol = 1;
+  optional string displayName = 2;
+  optional string displayNameEn = 3;
+  int32 positionOpenType = 4;
+  optional string baseCoin = 5;
+  optional string quoteCoin = 6;
+  optional string baseCoinName = 7;
+  optional string quoteCoinName = 8;
+  optional int32 futureType = 9;
+  optional string settleCoin = 10;
+  optional string contractSize = 11;
+  optional int32 minLeverage = 12;
+  optional int32 maxLeverage = 13;
+  optional int32 priceScale = 14;
+  optional int32 volScale = 15;
+  optional int32 amountScale = 16;
+  optional string priceUnit = 17;
+  optional string volUnit = 18;
+  optional string minVol = 19;
+  optional string maxVol = 20;
+  optional string limitMaxVol = 21;
+  optional string bidLimitPriceRate = 22;
+  optional string askLimitPriceRate = 23;
+  optional string takerFeeRate = 24;
+  optional string makerFeeRate = 25;
+  optional string maintenanceMarginRate = 26;
+  optional string initialMarginRate = 27;
+  optional string riskBaseVol = 28;
+  optional string riskIncrVol = 29;
+  optional string riskIncrMmr = 30;
+  optional string riskIncrImr = 31;
+  optional int32 riskLevelLimit = 32;
+  optional string priceCoefficientVariation = 33;
+  repeated string indexOrigin = 34;
+  int32 state = 35;
+  optional bool isNew = 36;
+  optional bool isHot = 37;
+  optional bool isHidden = 38;
+  repeated string conceptPlate = 39;
+  optional RiskLimitType riskLimitType = 40;
+  optional string triggerProtect = 41;
+  repeated int32 maxNumOrders = 42;
+  repeated string depthStepList = 43;
+  optional int32 riskLongShortSwitch = 44;
+  optional string riskBaseVolLong = 45;
+  optional string riskIncrVolLong = 46;
+  optional string riskBaseVolShort = 47;
+  optional string riskIncrVolShort = 48;
+  optional int64 openingTime = 49;
+  optional int32 openingCountdownOption = 50;
+  repeated int32 conceptPlateId = 51;
+  RiskLimitMode riskLimitMode = 52;
+  repeated RiskLimit riskLimitCustom = 53;
+  string liquidationFeeRate = 54;
+  int32 feeRateMode = 55;
+  repeated ContractFeeRate leverageFeeRates = 56;
+  repeated ContractFeeRate tieredFeeRates = 57;
+  optional string tieredDealAmount = 58;
+  optional int32 tieredEffectiveDay = 59;
+  optional bool tieredExcludeZeroFee = 60;
+  optional bool tieredAppointContract = 61;
+  optional bool tieredExcludeContractId = 62;
+  repeated int32 tieredContractIds = 63;
+  repeated int64 tagIdList = 64;
+}
+
+message ContractBlackWhite {
+  string configType = 1;
+  string listType = 2;
+}
+
+message ContractExtra {
+  optional string symbol = 1;
+  string triggerProtect = 2;
+  int32 appraisal = 3;
+  int32 showAppraisalCountdown = 4;
+  optional int64 appraisalEndTime = 5;
+  int32 automaticDelivery = 6;
+  optional int64 deliveryTime = 7;
+  optional int32 deliveryPriceTrend = 8;
+  optional int32 type = 9;
+  bool stopOnlyFair = 10;
+  optional bool preMarket = 11;
+  optional int32 typeLabel = 12;
+  optional string riskLimitRate = 13;
+}
+
+message ContractFeeRate {
+  optional int32 minLeverage = 1;
+  optional int32 maxLeverage = 2;
+  string takerFeeRate = 3;
+  string makerFeeRate = 4;
+  optional string minTieredDealAmount = 5;
+  optional string maxTieredDealAmount = 6;
+}
+
+message ContractPlanOrder {
+  optional string id = 1;
+  string symbol = 2;
+  optional int32 leverage = 3;
+  int32 side = 4;
+  optional string triggerPrice = 5;
+  optional string price = 6;
+  optional string vol = 7;
+  optional int32 openType = 8;
+  int32 triggerType = 9;
+  int32 state = 10;
+  optional int32 executeCycle = 11;
+  int32 trend = 12;
+  int32 orderType = 13;
+  optional string orderId = 14;
+  optional int32 errorCode = 15;
+  optional int32 marketOrderLevel = 16;
+  int64 createTime = 17;
+  int64 updateTime = 18;
+  optional int32 positionMode = 19;
+  optional int32 lossTrend = 20;
+  optional int32 profitTrend = 21;
+  optional string stopLossPrice = 22;
+  optional string takeProfitPrice = 23;
+  bool reduceOnly = 24;
+  optional int32 ensureStopLoss = 25;
+  optional string extraTakerFeeRate = 26;
+}
+
+message ContractStopOrder {
+  string symbol = 1;
+  string orderId = 2;
+  optional int32 lossTrend = 3;
+  optional int32 profitTrend = 4;
+  optional string stopLossPrice = 5;
+  optional string takeProfitPrice = 6;
+  optional int32 ensureStopLoss = 7;
+  optional string extraTakerFeeRate = 8;
+}
+
+message ContractStopPlanOrder {
+  int64 id = 1;
+  string orderId = 2;
+  string symbol = 3;
+  optional string positionId = 4;
+  optional int32 lossTrend = 5;
+  optional int32 profitTrend = 6;
+  optional string stopLossPrice = 7;
+  optional string takeProfitPrice = 8;
+  int32 state = 9;
+  int32 triggerSide = 10;
+  int32 positionType = 11;
+  optional string vol = 12;
+  optional string realityVol = 13;
+  optional string placeOrderId = 14;
+  optional int32 errorCode = 15;
+  optional int32 version = 16;
+  optional int32 isFinished = 17;
+  optional string profitLossVolType = 18;
+  optional string takeProfitVol = 19;
+  optional string stopLossVol = 20;
+  optional int64 createTime = 21;
+  optional int64 updateTime = 22;
+  optional int32 volType = 23;
+  optional int32 takeProfitReverse = 24;
+  optional int32 stopLossReverse = 25;
+  optional int32 closeTryTimes = 26;
+  optional int32 reverseTryTimes = 27;
+  optional int32 reverseErrorCode = 28;
+  optional int32 stopLossType = 29;
+  optional string stopLossOrderPrice = 30;
+  optional int32 ensureStopLoss = 31;
+  optional string extraTakerFeeRate = 32;
+}
+
+message ContractTrackOrder {
+  string id = 1;
+  string symbol = 2;
+  optional int32 leverage = 3;
+  int32 side = 4;
+  optional string vol = 5;
+  optional int32 openType = 6;
+  int32 trend = 7;
+  optional string activePrice = 8;
+  optional string markPrice = 9;
+  int32 backType = 10;
+  optional string backValue = 11;
+  optional string triggerPrice = 12;
+  int32 triggerType = 13;
+  optional int64 orderId = 14;
+  optional int32 errorCode = 15;
+  int32 state = 16;
+  optional int64 createTime = 17;
+  optional int64 updateTime = 18;
+  optional int32 positionMode = 19;
+  bool reduceOnly = 20;
+}
+
+message ContractUserRiskLimit {
+  optional int32 level = 1;
+  optional string maxVol = 2;
+  optional string mmr = 3;
+  optional string imr = 4;
+  optional int32 maxLeverage = 5;
+  string symbol = 6;
+  int32 positionType = 7;
+  int32 riskSource = 8;
+  optional int32 leverage = 9;
+  int32 openType = 10;
+  optional bool limitBySys = 11;
+  optional string maxVolView = 12;
+}
+
+message ContractWrapper {
+  string symbol = 1;
+  string channel = 2;
+  int64 ts = 3;
+  oneof data {
+    OrderChange orderChange = 1001;
+    AssetChange assetChange = 1002;
+    BonusNotify bonusNotify = 1003;
+    LeverageMode leverageMode = 1004;
+    NotifyGeneric notifyGeneric = 1005;
+    LiquidateRiskChange liquidateRiskChange = 1006;
+    MarketOrderDeal marketOrderDeal = 1007;
+    OrderDealDetail orderDealDetail = 1008;
+    ContractPlanOrder contractPlanOrder = 1009;
+    PositionModeResult positionModeResult = 1010;
+    PositionChange positionChange = 1011;
+    PositionReverseChange positionReverseChange = 1012;
+    UserPreference userPreference = 1013;
+    ContractStopOrder contractStopOrder = 1014;
+    ContractUserRiskLimit contractUserRiskLimit = 1015;
+    ContractStopPlanOrder contractStopPlanOrder = 1016;
+    ContractTrackOrder contractTrackOrder = 1017;
+    OrderChase orderChase = 1018;
+    EventContractPositionChange eventContractPositionChange = 1019;
+    GridAssetTransferResult gridAssetTransferResult = 1020;
+    GridContractRobot gridContractRobot = 1021;
+    UcenterFaceAuthNotify ucenterFaceAuthNotify = 1022;
+    OpenMultiAssetsResult openMultiAssetsResult = 1023;
+    ContractBlackWhite contractBlackWhite = 1024;
+    UserTradeDeposit userTradeDeposit = 1025;
+    MdayPush mdayPush = 1026;
+    ChaseLimitOrderNotify chaseLimitOrderNotify = 1027;
+    SpotEarnAssetAddMargin spotEarnAssetAddMargin = 1028;
+    SpotEarnAssetCreateOrder spotEarnAssetCreateOrder = 1029;
+    Coupon coupon = 1030;
+    EighthAnniversaryPush eighthAnniversaryPush = 1031;
+    IndexPrice indexPrice = 2001;
+    CommonConfig commonConfig = 2002;
+    ContractExtra contractExtra = 2003;
+    Contract contract = 2004;
+    Deal deal = 2005;
+    Deals deals = 2006;
+    EventContract eventContract = 2007;
+    GridContract gridContract = 2008;
+    GridContractInvestMultiplier gridContractInvestMultiplier = 2009;
+    UsStocksContractTradeTimeChange usStocksContractTradeTimeChange = 2010;
+    MarketOrderSetting marketOrderSetting = 2100;
+    WsKLine wsKline = 2101;
+    FundingRate fundingRate = 2102;
+    FairPrice fairPrice = 2013;
+    DepthStepInfo depthStepInfo = 2014;
+    DepthInfo depthInfo = 2015;
+    DepthMerge depthMerge = 2016;
+    TickerDetail tickerDetail = 2017;
+    TickerList tickerList = 2018;
+    TickList tickList = 2019;
+    TickIncrementList tickIncrementList = 2020;
+    AllTickOrderBook allTickOrderBook = 2021;
+    PolygonLULD polygonLULD = 2022;
+    PolygonQuotes polygonQuotes = 2023;
+  }
+}
+
+message Coupon {
+  string couponId = 1;
+  string couponInnerName = 2;
+  string bizType = 3;
+  string couponType = 4;
+  string state = 5;
+  optional string awardType = 6;
+  optional string couponAmount = 7;
+  optional string settleAmount = 8;
+  optional string currency = 9;
+  optional int64 grantTime = 10;
+  optional int64 beginTime = 11;
+  optional int64 settleTime = 12;
+  optional int64 expireTime = 13;
+  optional int32 kycLevel = 14;
+  optional string orderId = 15;
+  optional string positionId = 16;
+}
+
+message CycleConfig {
+  int32 val = 1;
+  string upPayRate = 2;
+  string downPayRate = 3;
+}
+
+message CycleConfigList {
+  repeated CycleConfig cycleConfigs = 1;
+}
+
+message Deal {
+  optional string p = 1;
+  optional string v = 2;
+  optional int32 t = 3;
+  optional int32 o = 4;
+  optional int32 m = 5;
+  optional int64 ts = 6;
+  optional int64 i = 7;
+  int64 cts = 8;
+}
+
+message Deals {
+  repeated Deal deals = 1;
+}
+
+message DepthInfo {
+  repeated DepthItem asks = 1;
+  repeated DepthItem bids = 2;
+  int64 version = 3;
+  int64 cts = 4;
+}
+
+message DepthItem {
+  string price = 1;
+  string vol = 2;
+  int32 count = 3;
+}
+
+message DepthMerge {
+  repeated DepthItem asks = 1;
+  repeated DepthItem bids = 2;
+  int64 beginVersion = 3;
+  int64 endVersion = 4;
+  int64 timestamp = 5;
+  int64 cts = 6;
+}
+
+message DepthStepInfo {
+  repeated DepthItem asks = 1;
+  repeated DepthItem bids = 2;
+  int64 version = 3;
+  optional string bidMarketLevelPrice = 6;
+  optional string askMarketLevelPrice = 7;
+  optional int64 ct = 8;
+}
+
+message EighthAnniversaryPush {
+  int64 contractUid = 1;
+  repeated EighthAnniversaryTask taskList = 2;
+}
+
+message EighthAnniversaryTask {
+  optional int64 taskId = 1;
+  optional int64 parTaskId = 2;
+  optional string name = 3;
+  optional int32 taskState = 4;
+  repeated EighthAnniversaryProfit profits = 5;
+  repeated EighthAnniversaryRule rules = 6;
+  optional int64 startTime = 7;
+  optional int64 endTime = 8;
+}
+
+message EighthAnniversaryProfit {
+  optional EighthAnniversaryProfitConfig singleProfit = 1;
+}
+
+message EighthAnniversaryRule {
+  optional string target = 1;
+  optional string ruleCurrentProgress = 2;
+  optional string calculationMethod = 3;
+  repeated string currencyNames = 4;
+  repeated string currencyIds = 5;
+}
+
+message EighthAnniversaryProfitConfig {
+  repeated EighthAnniversaryProfitConfigDetail detail = 1;
+}
+
+message EighthAnniversaryProfitConfigDetail {
+  optional string num = 1;
+}
+
+message EventContract {
+  int32 contractId = 1;
+  string symbol = 2;
+  string baseCoin = 3;
+  string quoteCoin = 4;
+  string baseCoinName = 5;
+  string quoteCoinName = 6;
+  string settleCoin = 7;
+  string baseCoinIconUrl = 8;
+  string investMinAmount = 9;
+  string investMaxAmount = 10;
+  int32 sort = 11;
+  map<string, CycleConfigList> cycleConfigMap = 12;
+  string state = 13;
+  int32 amountScale = 14;
+  int32 payRateScale = 15;
+  int32 indexPriceScale = 16;
+  int32 availableScale = 17;
+  optional int32 type = 18;
+}
+
+message EventContractPositionChange {
+  int64 positionId = 1;
+  string symbol = 2;
+  string side = 3;
+  string payRate = 4;
+  string amount = 5;
+  string openPrice = 6;
+  string closePrice = 7;
+  string rewardAmount = 8;
+  string rewardAmountUsdt = 9;
+  string state = 10;
+  optional string closeResult = 11;
+  int64 createTime = 12;
+  int64 closeTime = 13;
+  string pnlAmount = 14;
+}
+
+message ExternalDepth {
+  string price = 1;
+  string vol = 2;
+}
+
+message FairPrice {
+  string symbol = 1;
+  string price = 2;
+}
+
+message FundingRate {
+  string symbol = 1;
+  string rate = 2;
+  int64 nextSettleTime = 3;
+  int64 fundingType = 4;
+}
+
+message GridContractRiskInfo {
+  RiskLimit longRiskInfo = 1;
+  RiskLimit shortRiskInfo = 2;
+}
+
+message GridAssetTransferResult {
+  int32 robotId = 1;
+  int32 status = 2;
+  int32 type = 3;
+  string amount = 4;
+  string currency = 5;
+}
+
+message GridContract {
+  string symbol = 1;
+  int32  maxLeverage = 2;
+  int32  gridQuantityLimit = 3;
+  string  priceBottomPercentage = 4;
+  string  priceTopPercentage = 5;
+  string minProfitSpread = 6;
+  int32 amountScale = 7;
+  string  baseCoin = 8;
+  string  baseCoinName = 9;
+  string  baseCoinIconUrl = 10;
+  string quoteCoin = 11;
+  string quoteCoinName = 12;
+  string settleCoin = 13;
+  int32 state = 14;
+  bool isReverse = 15;
+  string contractSize = 16;
+  string takerFeeRate = 17;
+  string  maintenanceMarginRate = 18;
+  int32 priceScale = 19;
+  string  minVol = 20;
+  string volUnit = 21;
+  string  priceUnit = 22;
+  GridContractRiskInfo riskInfo = 23;
+  int32 isDelete = 24;
+  string liquidationFeeRate = 25;
+  int32 feeRateMode = 26;
+  repeated ContractFeeRate leverageFeeRates = 27;
+  int32 contractId = 28;
+}
+
+message GridContractRobot {
+  int32 robotId = 1;
+  string symbol = 2;
+  int32 side = 3;
+  string priceRangeMin = 4;
+  string priceRangeMax = 5;
+  int32 gridQuantity = 6;
+  int32 leverage = 7;
+  string initialInvestment = 8;
+  optional string stopTopPrice = 9;
+  optional string stopBottomPrice = 10;
+  int32 state = 11;
+  int64 startTime = 12;
+  int64 createTime = 13;
+  int64 stopTime = 14;
+  optional int32 matchedTrades = 15;
+  string totalInvestment = 16;
+  optional string totalProfit = 17;
+  int32 gridMode = 18;
+  int32 stopCase = 19;
+  optional string startPrice = 20;
+  string matchedProfit = 21;
+  string unmatchedPnL = 22;
+  optional string totalWithdraw = 23;
+  optional string totalFee = 24;
+  optional string totalFundingFee = 25;
+  string equity = 26;
+  string availableBalance = 27;
+  string cashBalance = 28;
+  optional string takeProfitAmount = 29;
+  optional string stopLossAmount = 30;
+  string robotTpStopType = 31;
+  string robotSlStopType = 32;
+  optional bool insufficientBalance = 33;
+  optional int32 isAiCreate = 34;
+  optional int64 activityId = 35;
+  optional int32 combineStopParam = 36;
+  optional int32 pauseType = 37;
+  optional int64 resumeTime = 38;
+}
+
+message GridContractInvestMultiplier {
+  string investMultiplier = 1;
+}
+
+message IndexPrice {
+  string symbol = 1;
+  string price = 2;
+}
+
+message LeverageMode {
+  optional int32 lm = 1;
+}
+
+message Liquidate {
+  int32 notifyType = 1;
+  int32 openType = 2;
+  optional string dn = 3;
+  optional string dne = 4;
+  bool multiAssets = 5;
+  optional string marginRate = 6;
+}
+
+message LiquidateRiskChange {
+  string symbol = 1;
+  optional int64 positionId = 2;
+  optional string liquidatePrice = 3;
+  optional string marginRatio = 4;
+  int32 adlLevel = 5;
+}
+
+message MarketOrderDeal {
+  int64 id = 1;
+  string s = 2;
+  int64 uid = 3;
+  int64 oid = 4;
+  int64 pid = 5;
+  int64 ouid = 6;
+  int64 ooid = 7;
+  OrderSide os = 8;
+  string p = 9;
+  string v = 10;
+  string fc = 11;
+  string f = 12;
+  string pf = 13;
+  bool it = 14;
+  bool m = 15;
+  int64 t = 16;
+  PositionMode pm = 17;
+}
+
+message MarketOrderSetting {
+  string symbol = 1;
+  optional int32 level = 2;
+  optional int32 maxLevel = 3;
+  string priceLimitRate1 = 4;
+  string priceLimitRate2 = 5;
+  optional int64 threshold = 6;
+}
+
+message MdayPush {
+  string activityType = 1;
+  string activityId = 2;
+  string eventType = 3;
+  optional string futureTradeAmount = 4;
+  optional int64 nextLevelDrawCount = 5;
+  optional string nextLevelTotalAmount = 6;
+  optional bool maxDrawCount = 7;
+  repeated MdayReward rewardList = 8;
+}
+
+message MdayReward {
+  string rewardQuantity = 1;
+  string rewardCurrency = 2;
+}
+
+message NotifyGeneric {
+  int32 type = 1;
+  Liquidate param = 2;
+}
+
+message OpenMultiAssetsResult {
+  optional bool openMultiAssets = 1;
+}
+
+message OrderChange {
+  string orderId = 1;
+  optional int64 positionId = 2;
+  int32 openType = 3;
+  int32 side = 4;
+  optional string price = 5;
+  string vol = 6;
+  string remainVol = 7;
+  optional string dealAvgPrice = 8;
+  string dealVol = 9;
+  int32 state = 10;
+  optional int64 version = 11;
+  int32 category = 12;
+  int64 orderType = 13;
+  string symbol = 14;
+  optional string orderMargin = 15;
+  optional string takerFee = 16;
+  optional string makerFee = 17;
+  optional string profit = 18;
+  string feeCurrency = 19;
+  optional string usedMargin = 20;
+  optional int32 leverage = 21;
+  int64 errorCode = 22;
+  optional string externalOid = 23;
+  optional int32 marketOrderLevel = 24;
+  int32 positionMode = 25;
+  optional bool reduceOnly = 26;
+  optional int64 createTime = 27;
+  optional int64 updateTime = 28;
+  int32 bboTypeNum = 29;
+  string makerFeeRate = 30;
+  string takerFeeRate = 31;
+  optional int32 bizSource = 32;
+  optional string sideType = 33;
+  optional string positionType = 34;
+}
+
+message OrderChase {
+  int32 ec = 1;
+  string s = 2;
+}
+
+message OrderDealDetail {
+  optional string id = 1;
+  string symbol = 2;
+  int32 side = 3;
+  optional string vol = 4;
+  optional string price = 5;
+  optional string feeCurrency = 6;
+  optional string fee = 7;
+  optional int64 timestamp = 8;
+  optional string profit = 9;
+  bool taker = 10;
+  int32 category = 11;
+  string orderId = 12;
+  optional bool isSelf = 13;
+  optional string externalOid = 14;
+  int32 positionMode = 15;
+  optional bool reduceOnly = 16;
+  optional int64 opponentUid = 17;
+}
+
+message PolygonLULD {
+  string sym = 1;
+  string h = 2;
+  string l = 3;
+  repeated int32 i = 4;
+  int64 t = 5;
+  int64 q = 6;
+  int32 z = 7;
+}
+
+message PolygonQuotes {
+  string sym = 1;
+  int32 bx = 2;
+  string bp = 3;
+  int32 bs = 4;
+  int32 ax = 5;
+  string ap = 6;
+  int32 as = 7;
+  int32 c = 8;
+  repeated int32 i = 9;
+  int64 t = 10;
+  int64 q = 11;
+  int32 z = 12;
+}
+
+message PositionChange {
+  int64 positionId = 1;
+  string symbol = 2;
+  int32 state = 3;
+  optional string holdVol = 4;
+  optional string frozenVol = 5;
+  optional string closeVol = 6;
+  optional string holdAvgPrice = 7;
+  optional string holdAvgPriceFullyScale = 8;
+  optional string openAvgPrice = 9;
+  optional string openAvgPriceFullyScale = 10;
+  optional string closeAvgPrice = 11;
+  optional string liquidatePrice = 12;
+  optional string oim = 13;
+  optional string im = 14;
+  optional string mm = 15;
+  optional string holdFee = 16;
+  optional string realised = 17;
+  optional int32 adlLevel = 18;
+  int32 positionType = 19;
+  int32 openType = 20;
+  optional int32 leverage = 21;
+  optional bool autoAddIm = 22;
+  string pnl = 23;
+  optional string marginRatio = 24;
+  optional int64 createTime = 25;
+  optional int64 updateTime = 26;
+  optional int64 version = 27;
+  optional string newOpenAvgPrice = 28;
+  optional string newCloseAvgPrice = 29;
+  optional string closeProfitLoss = 30;
+  optional string fee = 31;
+  repeated PositionDeductFee deductFeeList = 32;
+  string makerFeeRate = 33;
+  string takerFeeRate = 34;
+}
+
+message PositionDeductFee {
+  string currency = 1;
+  string deductFee = 2;
+  string convertSettleFee = 3;
+}
+
+message PositionModeResult {
+  int32 positionMode = 1;
+}
+
+message PositionReverseChange {
+  int32 contractId = 1;
+  int64 positionId = 2;
+  int32 state = 3;
+  optional int32 errorCode = 4;
+  map<string, string> extend = 5;
+}
+
+enum NotifyType {
+  NOTIFY_TYPE_UNKNOWN = 0;
+  NOTIFY_TYPE_LIQUIDATE = 1;
+}
+
+enum Interval {
+  UNKNOWN = 0;
+  Second1 = 1;
+  Min1 = 2;
+  Min5 = 3;
+  Min15 = 4;
+  Min30 = 5;
+  Min60 = 6;
+  Hour4 = 7;
+  Hour8 = 8;
+  Day1 = 9;
+  Week1 = 10;
+  Month1 = 11;
+}
+
+enum Origin {
+  ORIGIN_UNKNOWN = 0;
+  APP = 1;
+  WEB = 2;
+  OPENAPI = 3;
+  WATCH = 4;
+}
+
+enum OrderSide {
+  ORDER_SIDE_UNKNOWN = 0;
+  BID_OPEN_LONG = 1;
+  BID_CLOSE_SHORT = 2;
+  ASK_OPEN_SHORT = 3;
+  ASK_CLOSE_LONG = 4;
+}
+
+enum OrderCategory {
+  ORDER_CATEGORY_UNKNOWN = 0;
+  LIMIT = 1;
+  DELEGATE = 2;
+  LIQUIDATE = 3;
+  ADL = 4;
+  DELIVERY = 5;
+  LIQUIDATE_HEDGE = 6;
+}
+
+enum PositionMode {
+  POSITION_MODE_UNKNOWN = 0;
+  HEDGE_MODE = 1;
+  ONE_WAY_MODE = 2;
+}
+
+enum TriggerType {
+  TRIGGER_TYPE_UNKNOWN = 0;
+  TRIGGER_TYPE_GE = 1;
+  TRIGGER_TYPE_LE = 2;
+}
+
+enum PositionOpenType {
+  POSITION_OPEN_TYPE_UNKNOWN = 0;
+  POSITION_OPEN_TYPE_ISOLATED = 1;
+  POSITION_OPEN_TYPE_CROSS_MARGIN = 2;
+  POSITION_OPEN_TYPE_ALL = 3;
+}
+
+enum Trend {
+  TREND_TYPE_UNKNOWN = 0;
+  TREND_TYPE_LATEST_PRICE = 1;
+  TREND_TYPE_FAIR_PRICE = 2;
+  TREND_TYPE_INDEX_PRICE = 3;
+}
+
+enum OrderType {
+  ORDER_TYPE_UNKNOWN = 0;
+  ORDER_TYPE_LIMIT = 1;
+  ORDER_TYPE_POST_ONLY = 2;
+  ORDER_TYPE_IMMEDIATE_OR_CANCEL = 3;
+  ORDER_TYPE_FILL_OR_KILL = 4;
+  ORDER_TYPE_MARKET = 5;
+  ORDER_TYPE_MARKET_LIMIT = 6;
+}
+
+enum TriggerOrderState {
+  TRIGGER_ORDER_STATE_UNKNOWN = 0;
+  TRIGGER_ORDER_STATE_NEW = 1;
+  TRIGGER_ORDER_STATE_CANCELED = 2;
+  TRIGGER_ORDER_STATE_EXECUTED = 3;
+  TRIGGER_ORDER_STATE_EXPIRE = 4;
+  TRIGGER_ORDER_STATE_FAILED = 5;
+}
+
+enum PositionState {
+  POSITION_STATE_UNKNOWN = 0;
+  POSITION_STATE_HOLDING = 1;
+  POSITION_STATE_DELEGATE = 2;
+  POSITION_STATE_CLOSED = 3;
+}
+
+enum PositionType {
+  POSITION_TYPE_UNKNOWN = 0;
+  POSITION_TYPE_LONG = 1;
+  POSITION_TYPE_SHORT = 2;
+}
+
+enum RiskLimitType {
+  RISKLIMIT_TYPE_UNKNOWN = 0;
+  BY_VOLUME = 1;
+  BY_VALUE = 2;
+}
+
+enum TriggerSide {
+  TRIGGER_SIDE_UNKNOWN = 0;
+  TRIGGER_SIDE_STOP_LOSS = 1;
+  TRIGGER_SIDE_TAKE_PROFIT = 2;
+}
+
+enum StopPlanOrderVolType {
+  VOL_TYPE_UNKNOWN = 0;
+  VOL_TYPE_IN_BATCHES = 1;
+  VOL_TYPE_ALL_POSITION = 2;
+}
+
+enum StopPlanOrderReverseType {
+  REVERSE_TYPE_UNKNOWN = 0;
+  REVERSE_TYPE_YES = 1;
+  REVERSE_TYPE_NO = 2;
+}
+
+enum BackType {
+  BACK_TYPE_UNKNOWN = 0;
+  BACK_TYPE_RATE = 1;
+  BACK_TYPE_VALUE = 2;
+}
+
+enum TrackOrderState {
+  TRACK_ORDER_STATE_INIT = 0;
+  TRACK_ORDER_STATE_ACTIVE = 1;
+  TRACK_ORDER_STATE_SUCCESS = 2;
+  TRACK_ORDER_STATE_FAIL = 3;
+  TRACK_ORDER_STATE_CANCEL = 4;
+}
+
+enum OrderTypeBbo {
+    ORDER_TYPE_BBO_UNKNOWN = 0;
+    ORDER_TYPE_BBOR1 = 1;
+    ORDER_TYPE_BBOR5 = 2;
+    ORDER_TYPE_BBOS1 = 3;
+    ORDER_TYPE_BBOS5 = 4;
+}
+
+enum RiskLimitMode {
+  RISK_LIMIT_MODE_UNKNOWN = 0;
+    INCREASE = 1;
+    CUSTOM = 2;
+}
+
+message RiskLimit {
+  optional int32 level = 1;
+  optional string maxVol = 2;
+  optional string mmr = 3;
+  optional string imr = 4;
+  optional int32 maxLeverage = 5;
+}
+
+message SpotEarnAssetAddMargin {
+  string titleCode = 1;
+  optional string textCode = 2;
+  optional string symbol = 3;
+  optional int32 side = 4;
+  int32 type = 5;
+}
+
+message SpotEarnAssetCreateOrder {
+  string titleCode = 1;
+  optional string textCode = 2;
+  optional string symbol = 3;
+  optional int32 side = 4;
+  int32 type = 5;
+}
+
+message Tick {
+  string symbol = 1;
+  string lp = 2;
+  string rfr = 3;
+  string fp = 4;
+  string ip = 5;
+  string v24 = 6;
+  string a24 = 7;
+  string maxB = 8;
+  string minA = 9;
+  string lp24 = 10;
+  string hp24 = 11;
+  int64 ts = 12;
+}
+
+message TickIncrement {
+  string symbol = 1;
+  optional string lp = 2;
+  optional string rfr = 3;
+  optional string fp = 4;
+  optional string ip = 5;
+  optional string v24 = 6;
+  optional string a24 = 7;
+  optional string maxB = 8;
+  optional string minA = 9;
+  optional string lp24 = 10;
+  optional string hp24 = 11;
+  int64 ts = 12;
+  int32 cid = 13;
+}
+
+message TickIncrementList {
+  repeated TickIncrement tickIncrement = 1;
+}
+
+message TickList {
+  repeated Tick tick = 1;
+}
+
+message Ticker {
+  string symbol = 1;
+  string lastPrice = 2;
+  string riseFallRate = 3;
+  string fairPrice = 4;
+  string indexPrice = 5;
+  string volume24 = 6;
+  string amount24 = 7;
+  string maxBidPrice = 8;
+  string minAskPrice = 9;
+  string lower24Price = 10;
+  string high24Price = 11;
+  int64 timestamp = 12;
+}
+
+message TickerDetail {
+  string symbol = 1;
+  string lastPrice = 2;
+  string riseFallRate = 3;
+  string fairPrice = 4;
+  string indexPrice = 5;
+  string volume24 = 6;
+  string amount24 = 7;
+  string maxBidPrice = 8;
+  string minAskPrice = 9;
+  string lower24Price = 10;
+  string high24Price = 11;
+  int64 timestamp = 12;
+  string bid1 = 13;
+  string ask1 = 14;
+  string holdVol = 15;
+  string riseFallValue = 16;
+  string fundingRate = 17;
+  string zone = 18;
+  repeated string riseFallRates = 19;
+  repeated string riseFallRatesOfTimezone = 20;
+}
+
+message TickerList {
+  repeated Ticker ticker = 1;
+}
+
+message UcenterFaceAuthNotify {
+  int32 status = 1;
+}
+
+message UsStocksContractTradeTimeChange {
+  repeated int32 contractIds = 1;
+}
+
+message UserPreference {
+  string key = 1;
+  string value = 2;
+}
+
+message UserTradeDeposit {
+  string tp = 1;
+  optional int64 rid = 2;
+  string tamt = 3;
+  string damt = 4;
+  string st = 5;
+  int64 ts = 6;
+  int32 pc = 7;
+  int32 cuf = 8;
+  string cfcf = 9;
+  string cfda = 10;
+}
+
+message WsKLine {
+  string symbol = 1;
+  Interval interval = 2;
+  int64 t = 3;
+  string o = 4;
+  string c = 5;
+  string h = 6;
+  string l = 7;
+  string a = 8;
+  string q = 9;
+  optional string ro = 10;
+  optional string rc = 11;
+  optional string rh = 12;
+  optional string rl = 13;
+}

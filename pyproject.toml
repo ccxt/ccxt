@@ -155,4 +155,5 @@ ignore = ["F722", "F841", "F821", "E402", "E501", "E902", "E713", "E741", "E714"
 
 exclude = [
     "static_dependencies",
+    "python/ccxt/protobuf/*_pb2.py",
 ]

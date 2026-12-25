@@ -1171,6 +1171,7 @@ const EXCHANGE_BASE_CLASSES: Record<string, string> = {
     'extended': 'StarknetExchange',
     'apex': 'ZklinkExchange',
     'dydx': 'DydxExchange',
+    'bydfi': 'BydfiExchange',
     'mexc': 'MexcExchange',
 };
 

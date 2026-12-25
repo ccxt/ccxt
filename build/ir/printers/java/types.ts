@@ -108,6 +108,7 @@ export const JAVA_BASE_CLASSES = new Set([
     'Exchange',
     'PredictionExchange',
     'DydxExchange',
+    'BydfiExchange',
     'MexcExchange',
     'StarknetExchange',
     'ZklinkExchange',

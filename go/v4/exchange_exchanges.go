@@ -49,6 +49,19 @@ func (this *DydxExchange) EncodeDydxTxRaw(signDoc any, signature any) any {
 	return exchanges.EncodeDydxTxRaw(signDoc, signature)
 }
 
+// BydfiExchange isolates the BYDFi spot and swap WebSocket decoders.
+type BydfiExchange struct {
+	Exchange
+}
+
+func (this *BydfiExchange) DecodeBydfiSpot(message any) map[string]any {
+	return exchanges.DecodeBydfiSpot(message)
+}
+
+func (this *BydfiExchange) DecodeBydfiContract(message any) map[string]any {
+	return exchanges.DecodeBydfiContract(message)
+}
+
 // MexcExchange embeds Exchange and provides MEXC protobuf decoding.
 type MexcExchange struct {
 	Exchange
