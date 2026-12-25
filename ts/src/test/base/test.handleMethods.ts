@@ -95,9 +95,63 @@ function helperTestHandleTypedOptions () {
     assert (params1 !== undefined || params2 !== undefined || params3 !== undefined);
 }
 
+function helperTestHandleOptionAndParamsTyped () {
+    const exchange = new ccxt.Exchange ({
+        'id': 'sampleexchange',
+        'options': {
+            'fetchX': {
+                'boolOpt': true,
+                'strOpt': 'abc',
+                'floatOpt': 1.5,
+                'intOpt': 7,
+                'dictOpt': { 'a': 1 },
+                'listOpt': [ 1, 2 ],
+                'wrongBool': 'notbool',
+                'wrongDict': 'notdict',
+                'wrongList': 'notlist',
+            },
+        },
+    });
+    // values from method options
+    const [ boolVal, params1 ] = exchange.handleOptionAndParamsBool ({}, 'fetchX', 'boolOpt', false);
+    assert (boolVal === true);
+    const [ strVal, params2 ] = exchange.handleOptionAndParamsString ({}, 'fetchX', 'strOpt', 'def');
+    assert (strVal === 'abc');
+    const [ floatVal, params3 ] = exchange.handleOptionAndParamsFloat ({}, 'fetchX', 'floatOpt', 0.5);
+    assert (floatVal === 1.5);
+    const [ intVal, params4 ] = exchange.handleOptionAndParamsInt ({}, 'fetchX', 'intOpt', 0);
+    assert (intVal === 7);
+    const [ dictVal, params5 ] = exchange.handleOptionAndParamsDict ({}, 'fetchX', 'dictOpt', {});
+    assert (exchange.safeInteger (dictVal, 'a') === 1);
+    const [ listVal, params6 ] = exchange.handleOptionAndParamsList ({}, 'fetchX', 'listOpt', []);
+    assert (listVal.length === 2);
+    // values from params prevail and are omitted from the returned params
+    const [ boolParam, params7 ] = exchange.handleOptionAndParamsBool ({ 'boolOpt': false }, 'fetchX', 'boolOpt', true);
+    assert (boolParam === false);
+    assert (!('boolOpt' in params7));
+    const [ intParam, params8 ] = exchange.handleOptionAndParamsInt ({ 'intOpt': 3 }, 'fetchX', 'intOpt', 0);
+    assert (intParam === 3);
+    assert (!('intOpt' in params8));
+    // wrong-typed values fall back to the default
+    const [ wrongBool, params9 ] = exchange.handleOptionAndParamsBool ({}, 'fetchX', 'wrongBool', false);
+    assert (wrongBool === false);
+    const [ wrongDict, params10 ] = exchange.handleOptionAndParamsDict ({}, 'fetchX', 'wrongDict');
+    assert (wrongDict === undefined);
+    const [ wrongList, params11 ] = exchange.handleOptionAndParamsList ({}, 'fetchX', 'wrongList');
+    assert (wrongList === undefined);
+    // absent values return the default (undefined when not given)
+    const [ absentBool, params12 ] = exchange.handleOptionAndParamsBool ({}, 'fetchX', 'absentKey');
+    assert (absentBool === undefined);
+    const [ absentStr, params13 ] = exchange.handleOptionAndParamsString ({}, 'fetchX', 'absentKey', 'fallback');
+    assert (absentStr === 'fallback');
+    // fake assertion to avoid unused vars
+    assert (params1 !== undefined || params2 !== undefined || params3 !== undefined || params4 !== undefined || params5 !== undefined || params6 !== undefined || params9 !== undefined || params10 !== undefined || params11 !== undefined || params12 !== undefined || params13 !== undefined);
+}
+
 function testHandleMethods () {
     helperTestHandleMarketTypeAndParams ();
     helperTestHandleTypedOptions ();
+    helperTestHandleOptionAndParamsTyped ();
 }
 
 export default testHandleMethods;

@@ -7144,6 +7144,102 @@ export class BaseExchange {
         return [ this.checkOptionInteger (methodName, optionName1, value), newParams ];
     }
 
+    /* eslint-disable no-unused-vars */
+    handleOptionAndParamsBool (params: Dict, methodName: Str, optionName: string, defaultValue: boolean): [boolean, Dict];
+    handleOptionAndParamsBool (params: Dict, methodName: Str, optionName: string, defaultValue?: Bool): [Bool, Dict];
+    /* eslint-enable no-unused-vars */
+    handleOptionAndParamsBool (params: Dict, methodName: Str, optionName: string, defaultValue: Bool = undefined): [Bool, Dict] {
+        /**
+         * @ignore
+         * @method
+         * @description same as handleOptionAndParams, but the resolved value is guaranteed to be a boolean, otherwise defaultValue is returned
+         * @returns {Array} [ boolean|undefined, params ]
+         */
+        const [ value, newParams ] = this.handleOptionAndParams (params, methodName, optionName, defaultValue);
+        const wrapper: Dict = { 'value': value };
+        return [ this.safeBool (wrapper, 'value', defaultValue), newParams ];
+    }
+
+    /* eslint-disable no-unused-vars */
+    handleOptionAndParamsString (params: Dict, methodName: Str, optionName: string, defaultValue: string): [string, Dict];
+    handleOptionAndParamsString (params: Dict, methodName: Str, optionName: string, defaultValue?: Str): [Str, Dict];
+    /* eslint-enable no-unused-vars */
+    handleOptionAndParamsString (params: Dict, methodName: Str, optionName: string, defaultValue: Str = undefined): [Str, Dict] {
+        /**
+         * @ignore
+         * @method
+         * @description same as handleOptionAndParams, but the resolved value is guaranteed to be a string, otherwise defaultValue is returned
+         * @returns {Array} [ string|undefined, params ]
+         */
+        const [ value, newParams ] = this.handleOptionAndParams (params, methodName, optionName, defaultValue);
+        const wrapper: Dict = { 'value': value };
+        return [ this.safeString (wrapper, 'value', defaultValue), newParams ];
+    }
+
+    /* eslint-disable no-unused-vars */
+    handleOptionAndParamsFloat (params: Dict, methodName: Str, optionName: string, defaultValue: number): [number, Dict];
+    handleOptionAndParamsFloat (params: Dict, methodName: Str, optionName: string, defaultValue?: Num): [Num, Dict];
+    /* eslint-enable no-unused-vars */
+    handleOptionAndParamsFloat (params: Dict, methodName: Str, optionName: string, defaultValue: Num = undefined): [Num, Dict] {
+        /**
+         * @ignore
+         * @method
+         * @description same as handleOptionAndParams, but the resolved value is guaranteed to be a float, otherwise defaultValue is returned
+         * @returns {Array} [ float|undefined, params ]
+         */
+        const [ value, newParams ] = this.handleOptionAndParams (params, methodName, optionName, defaultValue);
+        const wrapper: Dict = { 'value': value };
+        return [ this.safeFloat (wrapper, 'value', defaultValue), newParams ];
+    }
+
+    /* eslint-disable no-unused-vars */
+    handleOptionAndParamsInt (params: Dict, methodName: Str, optionName: string, defaultValue: number): [number, Dict];
+    handleOptionAndParamsInt (params: Dict, methodName: Str, optionName: string, defaultValue?: Int): [Int, Dict];
+    /* eslint-enable no-unused-vars */
+    handleOptionAndParamsInt (params: Dict, methodName: Str, optionName: string, defaultValue: Int = undefined): [Int, Dict] {
+        /**
+         * @ignore
+         * @method
+         * @description same as handleOptionAndParams, but the resolved value is guaranteed to be an integer, otherwise defaultValue is returned
+         * @returns {Array} [ int|undefined, params ]
+         */
+        const [ value, newParams ] = this.handleOptionAndParams (params, methodName, optionName, defaultValue);
+        const wrapper: Dict = { 'value': value };
+        return [ this.safeInteger (wrapper, 'value', defaultValue), newParams ];
+    }
+
+    /* eslint-disable no-unused-vars */
+    handleOptionAndParamsDict (params: Dict, methodName: Str, optionName: string, defaultValue: Dict): [Dict, Dict];
+    handleOptionAndParamsDict (params: Dict, methodName: Str, optionName: string, defaultValue?: Dict): [NullableDict, Dict];
+    /* eslint-enable no-unused-vars */
+    handleOptionAndParamsDict (params: Dict, methodName: Str, optionName: string, defaultValue: NullableDict = undefined): [NullableDict, Dict] {
+        /**
+         * @ignore
+         * @method
+         * @description same as handleOptionAndParams, but the resolved value is guaranteed to be a dictionary, otherwise defaultValue is returned
+         * @returns {Array} [ object|undefined, params ]
+         */
+        const [ value, newParams ] = this.handleOptionAndParams (params, methodName, optionName, defaultValue);
+        const wrapper: Dict = { 'value': value };
+        return [ this.safeDict (wrapper, 'value', defaultValue), newParams ];
+    }
+
+    /* eslint-disable no-unused-vars */
+    handleOptionAndParamsList (params: Dict, methodName: Str, optionName: string, defaultValue: List): [List, Dict];
+    handleOptionAndParamsList (params: Dict, methodName: Str, optionName: string, defaultValue?: List): [NullableList, Dict];
+    /* eslint-enable no-unused-vars */
+    handleOptionAndParamsList (params: Dict, methodName: Str, optionName: string, defaultValue: NullableList = undefined): [NullableList, Dict] {
+        /**
+         * @ignore
+         * @method
+         * @description same as handleOptionAndParams, but the resolved value is guaranteed to be an array, otherwise defaultValue is returned
+         * @returns {Array} [ Array|undefined, params ]
+         */
+        const [ value, newParams ] = this.handleOptionAndParams (params, methodName, optionName, defaultValue);
+        const wrapper: Dict = { 'value': value };
+        return [ this.safeList (wrapper, 'value', defaultValue), newParams ];
+    }
+
     handleOption (methodName: string, optionName: string, defaultValue: any = undefined) {
         const [ value ] = this.handleOptionAndParams ({}, methodName, optionName, defaultValue);
         return this.isEmptyString (value) ? undefined : value;
