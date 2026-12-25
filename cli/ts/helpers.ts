@@ -564,7 +564,8 @@ function parseLooseLiteral (input: string): any {
         if (raw === 'false') return false;
         if (raw === 'null') return null;
         if (raw === 'undefined') return undefined;
-        if (raw !== '' && /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test (raw)) {
+        // leading-zero tokens (e.g. clientOrderId:007) are ids, keep them as strings
+        if (raw !== '' && /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test (raw) && !/^-?0\d/.test (raw)) {
             const n = Number (raw);
             return Number.isSafeInteger (n) || !Number.isInteger (n) ? n : raw;
         }
