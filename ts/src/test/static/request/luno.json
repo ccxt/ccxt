@@ -57,12 +57,13 @@
             {
                 "description": "create market Order",
                 "method": "createOrder",
-                "url": "https://api.luno.com/api/1/marketorder?pair=XBTUSDT&type=BUY&counter_volume=1",
+                "url": "https://api.luno.com/api/1/marketorder?pair=XBTUSDT&type=BUY&counter_volume=30000",
                 "input": [
                     "BTC/USDT",
                     "market",
                     "buy",
-                    1
+                    1,
+                    30000
                 ]
             },
             {
