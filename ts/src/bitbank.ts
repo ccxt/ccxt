@@ -248,6 +248,7 @@ export default class bitbank extends Exchange {
             'precisionMode': TICK_SIZE,
             'exceptions': {
                 'exact': {
+                    '10010': PermissionDenied, // undocumented: HTTP 403 when the request comes from a blocked IP address or region
                     '20001': AuthenticationError,
                     '20002': AuthenticationError,
                     '20003': AuthenticationError,
@@ -1167,6 +1168,7 @@ export default class bitbank extends Exchange {
                 '10002': 'Invalid JSON format. Please check the contents of transmission',
                 '10003': 'A system error occurred. Please contact support',
                 '10005': 'A timeout error occurred. Please wait for a while and try again',
+                '10010': 'Access denied, the request comes from a blocked IP address or region',
                 '20001': 'API authentication failed',
                 '20002': 'Illegal API key',
                 '20003': 'API key does not exist',
