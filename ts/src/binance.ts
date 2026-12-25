@@ -8270,7 +8270,8 @@ export default class binance extends Exchange {
                 request['symbol'] = market['id'];
             }
         } else if (!stock) {
-            const warnWithoutSymbol = this.safeBool (this.options['fetchOpenOrders'], 'warnWithoutSymbol');
+            const [ warnWithoutSymbol, paramsSymbolWarn ] = this.handleOptionBoolAndParams (paramsMarginMode, 'fetchOpenOrders', 'warnWithoutSymbol', true);
+            paramsMarginMode = paramsSymbolWarn;
             const optValue = this.safeBool (this.options, 'warnOnFetchOpenOrdersWithoutSymbol'); // for backward compatibility
             if ((optValue === true) || (optValue === undefined && (warnWithoutSymbol === true))) {
                 throw new ExchangeError (this.id + ' fetchOpenOrders() WARNING: fetching open orders without specifying a symbol has stricter rate limits (10 times more for spot, 40 times more for other markets) compared to requesting with symbol argument. To acknowledge this warning, set ' + this.id + '.options["fetchOpenOrders"]["warnWithoutSymbol"] = false to suppress this warning message.');
