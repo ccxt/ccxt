@@ -3,7 +3,7 @@
 
 import { sha256 } from '@noble/hashes/sha2.js';
 import okxRest from '../okx.js';
-import { ArgumentsRequired, BadRequest, ExchangeError, AuthenticationError, InvalidNonce } from '../base/errors.js';
+import { ArgumentsRequired, BadRequest, ExchangeError, AuthenticationError, InvalidNonce, ChecksumError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 import type { Int, OrderSide, OrderType, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Position, Balances, Num, FundingRate, FundingRates, Dict, Dictionary, List, Liquidation, Market, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
@@ -1478,9 +1478,11 @@ export default class okx extends okxRest {
         //         "17" // orders
         //     ]
         //
+        // the checksum is taken over the raw strings, so they are kept
         const price = this.safeFloat (delta, 0);
         const amount = this.safeFloat (delta, 1);
-        bookside.store (price, amount);
+        const bidAsk: List = [ price, amount, delta ];
+        bookside.storeArray (bidAsk);
     }
 
     override handleDeltas (bookside: OrderBookSide, deltas: List): void {
@@ -1532,6 +1534,52 @@ export default class okx extends okxRest {
         orderbook['timestamp'] = timestamp;
         orderbook['datetime'] = this.iso8601 (timestamp);
         return orderbook;
+    }
+
+    handleChecksum (client: Client, message: Dict, orderbook: WsOrderBook, messageHash: string, channel: string): boolean {
+        // okx sends a crc32 over the raw strings of the top 25 levels a side
+        const checksum = this.handleOption ('watchOrderBook', 'checksum', true);
+        const responseChecksum = this.safeInteger (message, 'checksum');
+        // a channel that computes no checksum says so in one of two ways: books-rpi
+        // omits the field, books carries a literal 0 on every frame, snapshot and
+        // update alike
+        const supplied = (responseChecksum !== undefined) && (responseChecksum !== 0);
+        if ((checksum !== true) || !supplied) {
+            return true;
+        }
+        const storedAsks: List = orderbook['asks'];
+        const storedBids: List = orderbook['bids'];
+        const asksLength = storedAsks.length;
+        const bidsLength = storedBids.length;
+        const payloadArray: string[] = [];
+        for (let i = 0; i < 25; i++) {
+            if (i < bidsLength) {
+                const bidLevel = this.safeList (storedBids, i);
+                const bidParts = this.safeList (bidLevel, 2);
+                payloadArray.push (this.safeString (bidParts, 0, ''));
+                payloadArray.push (this.safeString (bidParts, 1, ''));
+            }
+            if (i < asksLength) {
+                const askLevel = this.safeList (storedAsks, i);
+                const askParts = this.safeList (askLevel, 2);
+                payloadArray.push (this.safeString (askParts, 0, ''));
+                payloadArray.push (this.safeString (askParts, 1, ''));
+            }
+        }
+        const payload = payloadArray.join (':');
+        if (this.crc32 (payload, true) === responseChecksum) {
+            return true;
+        }
+        this.spawn (this.handleCheckSumError, client, this.safeString (orderbook, 'symbol', ''), messageHash, channel);
+        return false;
+    }
+
+    async handleCheckSumError (client: Client, symbol: string, messageHash: string, channel: string): Promise<void> {
+        // without the depth, unWatchOrderBookForSymbols defaults to books and
+        // leaves the real subscription live on any other channel
+        await this.unWatchOrderBook (symbol, { 'depth': channel });
+        const error = new ChecksumError (this.id + ' ' + this.orderbookChecksumMessage (symbol));
+        client.reject (error, messageHash);
     }
 
     handleOrderBook (client: Client, message: Dict): Dict {
@@ -1643,24 +1691,19 @@ export default class okx extends okxRest {
                     if (action === 'update') {
                         break;
                     }
-                    this.orderbooks[symbol] = this.orderBook ({}, limit);
+                    this.orderbooks[symbol] = this.countedOrderBook ({}, limit);
                 }
                 const orderbook: WsOrderBook = this.orderbooks[symbol];
+                const update = this.safeDict (data, i, {});
                 if (action === 'snapshot') {
-                    const update = data[i];
-                    const timestamp = this.safeInteger (update, 'ts');
-                    // rows are [ price, amount, liquidatedOrders, numOrders ] - store
-                    // price and amount only, matching handleDelta, so countOrIdKey
-                    // points past the row on purpose
-                    const snapshot = this.parseOrderBook (update, symbol, timestamp, 'bids', 'asks', 0, 1, 4);
-                    snapshot['nonce'] = this.safeInteger (update, 'seqId');
                     // Reset in place so consumers keep their reference after a re-subscription snapshot.
-                    orderbook.reset (snapshot);
+                    orderbook.reset ({});
+                    orderbook['symbol'] = symbol;
+                    this.handleOrderBookMessage (client, update, orderbook, messageHash, market);
                     if (!(messageHash in client.subscriptions)) {
                         break;
                     }
                 } else {
-                    const update = this.safeDict (data, i, {});
                     this.handleOrderBookMessage (client, update, orderbook, messageHash, market);
                     if (!(messageHash in client.subscriptions)) {
                         // a nonce gap rejected the future; the channel stays subscribed without a book until the next watch resyncs it
@@ -1668,21 +1711,21 @@ export default class okx extends okxRest {
                         break;
                     }
                 }
-                client.resolve (orderbook, messageHash);
+                if (this.handleChecksum (client, update, orderbook, messageHash, channel)) {
+                    client.resolve (orderbook, messageHash);
+                }
             }
         } else if ((channel === 'books5') || (channel === 'bbo-tbt')) {
-            // watchBidsAsks reuses bbo-tbt with bidask:: hashes; only reset the
-            // shared order-book cache when watchOrderBook subscribed to this
+            // watchBidsAsks reuses bbo-tbt with bidask:: hashes; only build a
+            // book when watchOrderBook subscribed to this
             // channel+symbol (e.g. 'bbo-tbt:BTC/USDT' in client.subscriptions)
             if (messageHash in client.subscriptions) {
-                if (!(symbol in this.orderbooks)) {
-                    this.orderbooks[symbol] = this.orderBook ({}, limit);
-                }
-                const bboBook: WsOrderBook = this.orderbooks[symbol];
                 for (let i = 0; i < data.length; i++) {
                     const update = data[i];
                     const timestamp = this.safeInteger (update, 'ts');
                     const snapshot = this.parseOrderBook (update, symbol, timestamp, 'bids', 'asks', 0, 1);
+                    // each frame is a whole book, kept apart from the counted book the checksum channels store under the symbol
+                    const bboBook: WsOrderBook = this.orderBook ({}, limit);
                     bboBook.reset (snapshot);
                     client.resolve (bboBook, messageHash);
                 }

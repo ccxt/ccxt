@@ -2048,7 +2048,9 @@ export class RustTestPrinter {
         const exNull = directVarName(exchange) ? 'Value::Null' : this.value(exchange);
         this.line(`preloadWsMessages(${exNull}, ${this.value(url)}, ${this.value(messages)});`);
         if (sequence && second.kind === 'methodCall' && second.method === 'watchAndAssertSequence') {
+            const [, , method, input] = second.args;
             this.line(`let ${name} = Arc::new(vec![Value::Bool(true), ${this.value(second)}]);`);
+            this.line(`drainWsWatchMessages(${this.mutValRef(exchange)}, ${this.value(url)}, ${this.value(method)}, ${this.value(input)}).await;`);
         } else if (first.kind === 'funcCall' && first.name === 'callExchangeMethodDynamically') {
             const watch = this.value(first);
             this.line(`let mut __watch = ${watch};`);
