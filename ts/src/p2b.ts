@@ -772,7 +772,7 @@ export default class p2b extends Exchange {
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] 1-500, default=50
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.offset] default=0, with this value the last candles are returned
+     * @param {int} [params.offset] candles to step back from the newest one, computed from since when that is given, explicit values win
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     override async fetchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
@@ -784,8 +784,19 @@ export default class p2b extends Exchange {
             'market': market['id'],
             'interval': timeframe,
         };
+        let limitResolved = 50; // the venue's own default page size
         if (limit !== undefined) {
-            request['limit'] = Math.min (limit, 500);
+            limitResolved = Math.min (limit, 500);
+            request['limit'] = limitResolved;
+        }
+        if (since !== undefined) {
+            // the endpoint takes no time argument, offset counts candles back from the newest
+            // one, so the requested window is reached by stepping back that many candles
+            const duration = this.parseTimeframe (timeframe) * 1000;
+            const firstBar = this.parseToInt ((this.sum (since, duration - 1) as number) / duration);
+            const barsBack = this.parseToInt (this.milliseconds () / duration) - firstBar;
+            const offset = this.sum (barsBack - limitResolved, 1);
+            request['offset'] = Math.max (offset, 0);
         }
         const response = await this.publicGetMarketKline (this.extend (request, params));
         //
