@@ -3369,6 +3369,63 @@
                         "fees": []
                     }
                 ]
+            },
+            {
+                "description": "public inverse swap trades, cost in the base currency",
+                "disabledGO": true,
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USD:BTC",
+                    null,
+                    1
+                ],
+                "httpResponse": {
+                    "code": "200000",
+                    "data": [
+                        {
+                            "sequence": 1707442087095,
+                            "contractId": 1,
+                            "tradeId": "1707442087095",
+                            "makerOrderId": "525778596099293184",
+                            "takerOrderId": "525778599526154240",
+                            "ts": 1798168588622000000,
+                            "size": 54,
+                            "price": "49225.8",
+                            "side": "sell"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "sequence": 1707442087095,
+                            "contractId": 1,
+                            "tradeId": "1707442087095",
+                            "makerOrderId": "525778596099293184",
+                            "takerOrderId": "525778599526154240",
+                            "ts": 1798168588622000000,
+                            "size": 54,
+                            "price": "49225.8",
+                            "side": "sell"
+                        },
+                        "id": "1707442087095",
+                        "order": null,
+                        "timestamp": 1798168588622,
+                        "datetime": "2026-12-25T03:16:28.622Z",
+                        "symbol": "BTC/USD:BTC",
+                        "type": null,
+                        "takerOrMaker": null,
+                        "side": "sell",
+                        "price": 49225.8,
+                        "amount": 54,
+                        "cost": 0.001096985726996814,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
             }
         ],
         "fetchTicker": [

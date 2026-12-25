@@ -7535,12 +7535,7 @@ export default class kucoin extends Exchange {
         if (type === 'match') {
             type = undefined;
         }
-        let costString = this.safeString2 (trade, 'funds', 'value');
-        if (costString === undefined) {
-            const contractSize = this.safeString (marketResolved, 'contractSize');
-            const contractCost = Precise.stringMul (priceString, amountString);
-            costString = Precise.stringMul (contractCost, contractSize);
-        }
+        const costString = this.safeString2 (trade, 'funds', 'value');
         return this.safeTrade ({
             'info': trade,
             'id': id,
