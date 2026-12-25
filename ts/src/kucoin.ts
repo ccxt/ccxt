@@ -10323,7 +10323,6 @@ export default class kucoin extends Exchange {
         //
         const fundingTimestamp = this.safeInteger (data, 'fundingTime');
         const previousFundingTimestamp = this.safeInteger (data, 'timePoint');
-        const nextFundingTimestamp = this.safeInteger (data, 'newGranularityStartTime');
         const marketId = this.safeString (data, 'symbol');
         const granularity = this.safeString2 (data, 'granularity', 'currentGranularity');
         return {
@@ -10339,8 +10338,8 @@ export default class kucoin extends Exchange {
             'fundingTimestamp': fundingTimestamp,
             'fundingDatetime': this.iso8601 (fundingTimestamp),
             'nextFundingRate': undefined,
-            'nextFundingTimestamp': nextFundingTimestamp,
-            'nextFundingDatetime': this.iso8601 (nextFundingTimestamp),
+            'nextFundingTimestamp': undefined,
+            'nextFundingDatetime': undefined,
             'previousFundingRate': undefined,
             'previousFundingTimestamp': previousFundingTimestamp,
             'previousFundingDatetime': this.iso8601 (previousFundingTimestamp),
