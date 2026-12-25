@@ -8792,7 +8792,8 @@ export class BaseExchange {
         let errors = 0;
         let result: List = [];
         const timeframe = this.safeString (paramsMaxEntriesPerRequest, 'timeframe');
-        const paramsOmitted: Dict = this.omit (paramsMaxEntriesPerRequest, 'timeframe'); // reading the timeframe from the method arguments to avoid changing the signature
+        const cursorFromStart = this.safeBool (paramsMaxEntriesPerRequest, 'cursorFromStart', false); // whether the cursor of the next page is on the first (oldest) entry of the parsed response
+        const paramsOmitted: Dict = this.omit (paramsMaxEntriesPerRequest, [ 'timeframe', 'cursorFromStart' ]); // reading both from the method arguments to avoid changing the signature
         let shouldBreak = false;
         for (let i = 0; i < maxCallsPaginationCalls; i++) {
             try {
@@ -8840,7 +8841,7 @@ export class BaseExchange {
                 // guard instead of break: inside a try block go turns break into a panic that ends the whole iteration
                 for (let j = 0; j < responseLength; j++) {
                     if (cursorValue === undefined) {
-                        const index = responseLength - j - 1;
+                        const index = (cursorFromStart) ? j : (responseLength - j - 1);
                         const entry = this.safeDict (response, index);
                         const info = this.safeDict (entry, 'info');
                         if (cursorReceived !== undefined) {
@@ -8852,7 +8853,8 @@ export class BaseExchange {
                     shouldBreak = true;
                     break;
                 }
-                const lastTimestamp = this.safeInteger (last, 'timestamp');
+                const boundary = (cursorFromStart) ? this.safeDict (response, 0) : last;
+                const lastTimestamp = this.safeInteger (boundary, 'timestamp');
                 if (since === undefined) {
                     throw new ArgumentsRequired (this.id + ' fetchPaginatedCallCursor() requires a since argument');
                 }
