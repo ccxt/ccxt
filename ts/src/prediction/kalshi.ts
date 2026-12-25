@@ -677,7 +677,7 @@ export default class kalshi extends Exchange {
             'inverse': undefined,
             'contractSize': undefined,
             'expiry': expiry,
-            'expiryDatetime': endDate,
+            'expiryDatetime': this.iso8601 (expiry),
             'strike': undefined,
             'optionType': undefined,
             'taker': 0.07,
