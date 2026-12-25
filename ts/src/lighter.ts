@@ -1505,8 +1505,9 @@ export default class lighter extends Exchange {
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://apidocs.lighter.xyz/reference/orderbookorders
      * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
+     * @param {int} [limit] the maximum amount of resting orders to request, up to 250. the venue counts individual orders, so the number of returned price levels is lower, and the deepest level is dropped when the quota is filled because it would be partial
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.n_sig_figs] 2 to 6, makes the venue also return its own top 20 levels rounded to that many significant figures, under ask_levels and bid_levels, which ccxt does not parse
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     override async fetchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
@@ -1554,8 +1555,57 @@ export default class lighter extends Exchange {
         //         ]
         //     }
         //
-        const result = this.parseOrderBook (response, market['symbol'], undefined, 'bids', 'asks', 'price', 'remaining_base_amount');
+        const requestedLimit = this.safeInteger (request, 'limit');
+        const aggregated: Dict = {
+            'bids': this.aggregateBookSide (this.safeList (response, 'bids', []), requestedLimit),
+            'asks': this.aggregateBookSide (this.safeList (response, 'asks', []), requestedLimit),
+        };
+        const result = this.parseOrderBook (aggregated, market['symbol'], undefined, 'bids', 'asks', 'price', 'remaining_base_amount');
         return result;
+    }
+
+    /**
+     * @method
+     * @ignore
+     * @name lighter#aggregateBookSide
+     * @description sums the resting orders of one book side into unified price levels
+     * @param {object[]} orders resting orders as returned by orderBookOrders
+     * @param {int} requestedLimit the number of orders the request asked for
+     * @returns {object[]} one entry per price, holding the summed remaining amount
+     */
+    aggregateBookSide (orders: List, requestedLimit: Int): List {
+        const amountByPrice: Dict = {};
+        const prices: List = [];
+        for (let i = 0; i < orders.length; i++) {
+            const price = this.safeString (orders[i], 'price');
+            const amount = this.safeString (orders[i], 'remaining_base_amount');
+            if ((price === undefined) || (amount === undefined)) {
+                continue;
+            }
+            const stored = this.safeString (amountByPrice, price);
+            if (stored === undefined) {
+                amountByPrice[price] = amount;
+                prices.push (price);
+            } else {
+                amountByPrice[price] = Precise.stringAdd (stored, amount);
+            }
+        }
+        const levels: List = [];
+        for (let i = 0; i < prices.length; i++) {
+            const price = prices[i];
+            levels.push ({
+                'price': price,
+                'remaining_base_amount': this.safeString (amountByPrice, price),
+            });
+        }
+        const levelsLength = levels.length;
+        const ordersLength = orders.length;
+        // the venue caps resting ORDERS, so a side that filled the quota is cut
+        // inside its deepest price and that level would report a partial size
+        if ((requestedLimit !== undefined) && (ordersLength >= requestedLimit) && (levelsLength > 1)) {
+            return this.arraySlice (levels, 0, levelsLength - 1);
+        }
+        return levels;
     }
 
     override parseTicker (ticker: Dict, market: Market = undefined): Ticker {
