@@ -948,7 +948,7 @@ export default class kucoin extends Exchange {
                 'timeframes': {
                     'swap': {
                         '1m': 1,
-                        '3m': undefined,
+                        '3m': 3, // undocumented but served by the venue
                         '5m': 5,
                         '15m': 15,
                         '30m': 30,
@@ -960,6 +960,7 @@ export default class kucoin extends Exchange {
                         '12h': 720,
                         '1d': 1440,
                         '1w': 10080,
+                        '1M': 43200, // undocumented but served by the venue
                     },
                 },
                 // endpoint versions
