@@ -2752,7 +2752,10 @@ class BaseExchange {
             $result->imul($base);
             $result->iadd(self::$base58_decoder[$s[$i]]);
         }
-        return static::number_to_be($result, 0);
+        // every leading '1' stands for a leading zero byte, the integer above can not carry them
+        $zeros = strspn($s, '1');
+        $prefix = str_repeat("\0", $zeros);
+        return ($zeros === strlen($s)) ? $prefix : $prefix . static::number_to_be($result, 0);
     }
 
     public static function binary_to_base58($b) {
@@ -2778,7 +2781,8 @@ class BaseExchange {
             $result->idivn(58);
             $string[] = self::$base58_encoder[$next_character];
         }
-        return implode('', array_reverse($string));
+        // leading zero bytes are encoded as leading '1' characters
+        return str_repeat('1', strspn($b, "\0")) . implode('', array_reverse($string));
     }
 
     public function remove0x_prefix($string) {
