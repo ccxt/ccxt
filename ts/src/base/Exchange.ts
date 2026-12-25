@@ -3860,6 +3860,15 @@ export class BaseExchange {
         // the cast is erased at transpile-time, so output matches every target language, rather than
         // branching to a bare `NaN` literal, which has no symbol in Go/Java/C#
         const stringifiedNumber = this.numberToString (number) as string;
+        // an integer has no fractional part to drop, so it must not go through a float: anything above
+        // 2^53 comes back rounded (parseToInt ('30000000000000002') was 30000000000000000), and order
+        // indices and ids are passed through here before signing. numberToString never emits exponent
+        // notation, but the check costs nothing and keeps a future change to it from reintroducing the bug
+        const hasFraction = (stringifiedNumber.indexOf ('.') >= 0);
+        const hasExponent = (stringifiedNumber.indexOf ('e') >= 0) || (stringifiedNumber.indexOf ('E') >= 0);
+        if (!hasFraction && !hasExponent) {
+            return parseInt (stringifiedNumber);
+        }
         const convertedNumber = parseFloat (stringifiedNumber);
         return parseInt (convertedNumber as any);
     }
