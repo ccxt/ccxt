@@ -1,5 +1,6 @@
 
 import testWsOrderBook from "./test.orderBook.js";
+import testWsOrderBookSideNative from "./test.orderBookSideNative.js";
 import testWsCache from "./test.cache.js";
 import testWsCacheNative from "./test.cacheNative.js";
 import testWsSingleFlight from "./test.singleFlight.js";
@@ -12,6 +13,7 @@ import testHyperliquidUncorrelatedError from "./test.uncorrelatedError.hyperliqu
 
 async function testBaseWs () {
     testWsOrderBook ();
+    testWsOrderBookSideNative (); // js-only: compares with a reference that moves the whole index
     testWsCache ();
     testWsCacheNative (); // js-only: removeAt () has no port equivalent
     testBingxOrderFreshness (); // js-only: native handler/cache regression test
