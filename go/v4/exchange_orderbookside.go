@@ -60,19 +60,24 @@ type IOrderBookSide interface {
 	CopySide() IOrderBookSide
 }
 
+// Read a side through GetData () and Len (): the exported fields belong to the writer, which edits them in place.
 type OrderBookSide struct {
 	Data   [][]any   `json:"data"` // equivalent to extending Array
 	Index  []float64 `json:"-"`    // string-keyed dictionary of price levels / ids / indices
 	Depth  int       `json:"-"`    // depth limit
 	Length int       `json:"-"`    // current Length
 	Side   bool      `json:"-"`    // false is asks, true is bids
-	// view carries the published side. mu serializes concurrent writers (WS reader vs snapshot).
+	// view carries the published side, and is empty while a writer edits it.
+	// mu serializes concurrent writers (WS reader vs snapshot).
 	mu   sync.Mutex
 	view chan sideView
 }
 
-// sideView is the immutable published state of one book side.
+// sideView is the published state of one book side. It is immutable from the moment a reader takes it.
 type sideView struct {
+	// shared: somebody other than the writer may hold these slices, so the next writer edits a copy.
+	// Left false, the writer is the only holder and edits them in place.
+	shared  bool
 	data    [][]any
 	index   []float64
 	length  int
@@ -86,35 +91,71 @@ func newSideView() chan sideView {
 	return view
 }
 
-// publish hands the slices the owner just built to readers.
-func (obs *OrderBookSide) publish() {
+// withdraw starts an edit: it takes the view away from readers, who wait until publish puts one back, and
+// answers whether the slices have to be copied before they are changed. The caller holds mu.
+func (obs *OrderBookSide) withdraw() bool {
+	if obs.view == nil {
+		return true
+	}
+	return (<-obs.view).shared
+}
+
+// publish ends an edit. shared tells that the slices came from, or already went to, somebody else.
+func (obs *OrderBookSide) publish(shared bool) {
 	if obs.view == nil {
 		return
 	}
-	<-obs.view
-	obs.view <- sideView{data: obs.Data, index: obs.Index, length: obs.Length, depth: obs.Depth}
+	obs.view <- sideView{shared: shared, data: obs.Data, index: obs.Index, length: obs.Length, depth: obs.Depth}
 }
 
-// snapshot reads the published side without taking it away from other readers.
+// snapshot reads the published side without taking it away from other readers. The slices stay as they are
+// for as long as the caller holds them.
 func (obs *OrderBookSide) snapshot() sideView {
 	if obs.view == nil {
 		return sideView{data: obs.Data, index: obs.Index, length: obs.Length, depth: obs.Depth}
 	}
-	current := <-obs.view
-	obs.view <- current
+	return shareView(obs.view)
+}
+
+func shareView(view chan sideView) sideView {
+	current := <-view
+	current.shared = true
+	view <- current
 	return current
 }
 
-// ownData and ownIndex copy-on-write the live arrays, so the published view
-// keeps the contents readers may still be walking.
-func (obs *OrderBookSide) ownData() {
-	rows := make([][]any, len(obs.Data))
-	copy(rows, obs.Data)
-	obs.Data = rows
+// peekView reads the scalars of a view; its slices are not to be touched
+func peekView(view chan sideView) (length int, depth int) {
+	current := <-view
+	view <- current
+	return current.length, current.depth
 }
 
-func (obs *OrderBookSide) ownIndex() {
-	obs.Index = append([]float64(nil), obs.Index...)
+// rowsOfSide reads the rows of a delta that is a side itself. It comes before the edit, which would keep the
+// side waiting for its own view if it was stored into itself.
+func rowsOfSide(delta any) ([][]any, bool) {
+	if side, ok := delta.(IOrderBookSide); ok {
+		return side.GetData(), true
+	}
+	return nil, false
+}
+
+// copyRows leaves some room, so that the first insert does not reallocate what was just copied
+func copyRows(data [][]any) [][]any {
+	rows := make([][]any, len(data), len(data)+len(data)/16+8)
+	copy(rows, data)
+	return rows
+}
+
+func copyIndex(index []float64) []float64 {
+	return append([]float64(nil), index...)
+}
+
+// dropRows shortens the rows the writer owns, and lets go of the dropped ones. It panics when there are fewer
+// rows than that, instead of growing into the spare capacity.
+func dropRows(data [][]any, length int) [][]any {
+	clear(data[length:])
+	return data[:length]
 }
 
 // MarshalJSON emits the side as a plain array of price levels instead of the
@@ -134,7 +175,11 @@ func (obs *OrderBookSide) MarshalJSON() ([]byte, error) {
 }
 
 func (obs *OrderBookSide) GetDepth() int {
-	return obs.snapshot().depth
+	if obs.view == nil {
+		return obs.Depth
+	}
+	_, depth := peekView(obs.view)
+	return depth
 }
 
 func NewOrderBookSide(side bool, deltas any, depth any) *OrderBookSide {
@@ -212,15 +257,18 @@ func Init(obs IOrderBookSide, deltas any, depth any) IOrderBookSide {
 }
 
 func (obs *OrderBookSide) StoreArray(delta any) {
+	deltaRows, isOB := rowsOfSide(delta)
 	obs.mu.Lock()
 	defer obs.mu.Unlock()
 
-	obs.ownData()
-	obs.ownIndex()
-	defer obs.publish()
+	shared := obs.withdraw()
+	defer obs.publish(false)
+	if shared {
+		obs.Data = copyRows(obs.Data)
+		obs.Index = copyIndex(obs.Index)
+	}
 
 	deltaArray, isArray := delta.([]float64)
-	deltaOB, isOB := delta.(IOrderBookSide)
 	deltaInterface, isInterface := delta.([]any)
 	if isInterface {
 		derefDelta(deltaInterface)
@@ -231,9 +279,9 @@ func (obs *OrderBookSide) StoreArray(delta any) {
 		price = deltaArray[0]
 		size = deltaArray[1]
 	} else if isOB {
-		if len(deltaOB.GetData()) > 0 && len((deltaOB.GetData())[0]) >= 2 {
-			price = (deltaOB.GetData())[0][0].(float64)
-			size = (deltaOB.GetData())[0][1].(float64)
+		if len(deltaRows) > 0 && len(deltaRows[0]) >= 2 {
+			price = deltaRows[0][0].(float64)
+			size = deltaRows[0][1].(float64)
 		}
 	} else if isInterface {
 		price = normalizeNumber(deltaInterface[0])
@@ -265,7 +313,7 @@ func (obs *OrderBookSide) StoreArray(delta any) {
 			if isArray {
 				obs.Data[index] = []any{deltaArray[0], deltaArray[1]}
 			} else if isOB {
-				obs.Data[index] = []any{(deltaOB.GetData())[0][0], (deltaOB.GetData())[0][1]}
+				obs.Data[index] = []any{deltaRows[0][0], deltaRows[0][1]}
 			} else if isInterface {
 				obs.Data[index] = deltaInterface
 			}
@@ -286,7 +334,7 @@ func (obs *OrderBookSide) StoreArray(delta any) {
 		obs.Index[obs.Length-1] = math.MaxFloat64
 
 		copy(obs.Data[index:], obs.Data[index+1:])
-		obs.Data = obs.Data[:obs.Length-1]
+		obs.Data = dropRows(obs.Data, obs.Length-1)
 		obs.Length--
 	}
 }
@@ -326,9 +374,16 @@ func (obs *OrderBookSide) Store(price any, size any) error {
 func (obs *OrderBookSide) Limit() {
 	obs.mu.Lock()
 	defer obs.mu.Unlock()
-	obs.ownData()
-	obs.ownIndex()
-	defer obs.publish()
+	shared := obs.withdraw()
+	if obs.Length <= obs.Depth {
+		obs.publish(shared)
+		return
+	}
+	defer obs.publish(false)
+	if shared {
+		obs.Data = copyRows(obs.Data)
+		obs.Index = copyIndex(obs.Index)
+	}
 
 	if obs.Length > obs.Depth {
 		for i := obs.Depth; i < obs.Length; i++ {
@@ -337,7 +392,7 @@ func (obs *OrderBookSide) Limit() {
 		}
 		// Ensure Data array is synchronized with new Length
 		if obs.Length > obs.Depth {
-			obs.Data = obs.Data[:obs.Depth]
+			obs.Data = dropRows(obs.Data, obs.Depth)
 		}
 		obs.Length = obs.Depth
 	}
@@ -375,15 +430,18 @@ func (cobs *CountedOrderBookSide) Store(price any, size any) error {
 
 // StoreArray handles deltas with count (3 elements: price, size, count)
 func (obs *CountedOrderBookSide) StoreArray(delta any) {
+	deltaRows, isOB := rowsOfSide(delta)
 	obs.OrderBookSide.mu.Lock()
 	defer obs.OrderBookSide.mu.Unlock()
 
-	obs.OrderBookSide.ownData()
-	obs.OrderBookSide.ownIndex()
-	defer obs.OrderBookSide.publish()
+	shared := obs.withdraw()
+	defer obs.publish(false)
+	if shared {
+		obs.Data = copyRows(obs.Data)
+		obs.Index = copyIndex(obs.Index)
+	}
 
 	deltaArray, isArray := delta.([]any)
-	deltaOB, isOB := delta.(IOrderBookSide)
 	deltaInterface, isInterface := delta.([]any)
 	if isArray {
 		// deltaInterface shares the same backing array
@@ -397,9 +455,9 @@ func (obs *CountedOrderBookSide) StoreArray(delta any) {
 		size = normalizeNumber(deltaArray[1])
 		count = deltaArray[2]
 	} else if isOB {
-		price = (deltaOB.GetData())[0][0].(float64)
-		size = (deltaOB.GetData())[0][1].(float64)
-		count = (deltaOB.GetData())[0][2]
+		price = deltaRows[0][0].(float64)
+		size = deltaRows[0][1].(float64)
+		count = deltaRows[0][2]
 	} else if isInterface {
 		price = normalizeNumber(deltaInterface[0])
 		size = normalizeNumber(deltaInterface[1])
@@ -442,7 +500,7 @@ func (obs *CountedOrderBookSide) StoreArray(delta any) {
 			if isArray {
 				obs.Data[index] = []any{deltaArray[0], deltaArray[1], deltaArray[2]}
 			} else if isOB {
-				obs.Data[index] = []any{(deltaOB.GetData())[0][0], (deltaOB.GetData())[0][1], (deltaOB.GetData())[0][2]}
+				obs.Data[index] = []any{deltaRows[0][0], deltaRows[0][1], deltaRows[0][2]}
 			} else if isInterface {
 				obs.Data[index] = deltaInterface
 			}
@@ -463,7 +521,7 @@ func (obs *CountedOrderBookSide) StoreArray(delta any) {
 		obs.Index[obs.Length-1] = math.MaxFloat64
 
 		copy(obs.Data[index:], obs.Data[index+1:])
-		obs.Data = obs.Data[:obs.Length-1]
+		obs.Data = dropRows(obs.Data, obs.Length-1)
 		obs.Length--
 	}
 }
@@ -477,41 +535,38 @@ type IndexedOrderBookSide struct {
 	Length  int             // current Length
 	Side    bool            // false is asks, true is bids
 	// view publishes the shadowing Data/Index/Depth/Length fields; the owner
-	// copy-on-writes them and re-publishes, readers read the published copy.
+	// re-publishes them after each edit, readers read the published copy.
 	// mu serializes the writers (the frame handler, a snapshot reset and the
 	// Limit () call made by the watching goroutine).
 	mu   sync.Mutex
 	view chan sideView
 }
 
-func (iobs *IndexedOrderBookSide) publishIndexed() {
+// withdrawIndexed, publishIndexed and snapshotIndexed are withdraw, publish and snapshot for the shadowing fields
+func (iobs *IndexedOrderBookSide) withdrawIndexed() bool {
+	if iobs.view == nil {
+		return true
+	}
+	return (<-iobs.view).shared
+}
+
+func (iobs *IndexedOrderBookSide) publishIndexed(shared bool) {
 	if iobs.view == nil {
 		return
 	}
-	<-iobs.view
-	iobs.view <- sideView{data: iobs.Data, index: iobs.Index, length: iobs.Length, depth: iobs.Depth, hashmap: iobs.Hashmap}
+	iobs.view <- sideView{shared: shared, data: iobs.Data, index: iobs.Index, length: iobs.Length, depth: iobs.Depth, hashmap: iobs.Hashmap}
 }
 
 func (iobs *IndexedOrderBookSide) snapshotIndexed() sideView {
 	if iobs.view == nil {
 		return sideView{data: iobs.Data, index: iobs.Index, length: iobs.Length, depth: iobs.Depth, hashmap: iobs.Hashmap}
 	}
-	current := <-iobs.view
-	iobs.view <- current
-	return current
+	return shareView(iobs.view)
 }
 
-func (iobs *IndexedOrderBookSide) ownIndexedData() {
-	rows := make([][]any, len(iobs.Data))
-	copy(rows, iobs.Data)
-	iobs.Data = rows
-}
-
-func (iobs *IndexedOrderBookSide) ownIndexedIndex() {
-	iobs.Index = append([]float64(nil), iobs.Index...)
-}
-
-func (iobs *IndexedOrderBookSide) ownIndexedHashmap() {
+func (iobs *IndexedOrderBookSide) copyIndexed() {
+	iobs.Data = copyRows(iobs.Data)
+	iobs.Index = copyIndex(iobs.Index)
 	ids := make(map[any]float64, len(iobs.Hashmap))
 	for id, price := range iobs.Hashmap {
 		ids[id] = price
@@ -583,16 +638,17 @@ func (obs *IndexedOrderBookSide) findRowById(start int, id string) int {
 
 // StoreArray handles deltas with id (3 elements: price, size, id)
 func (obs *IndexedOrderBookSide) StoreArray(delta any) {
+	deltaRows, isOB := rowsOfSide(delta)
 	obs.mu.Lock()
 	defer obs.mu.Unlock()
 
-	obs.ownIndexedData()
-	obs.ownIndexedIndex()
-	obs.ownIndexedHashmap()
-	defer obs.publishIndexed()
+	shared := obs.withdrawIndexed()
+	defer obs.publishIndexed(false)
+	if shared {
+		obs.copyIndexed()
+	}
 
 	deltaArray, isArray := delta.([]any)
-	deltaOB, isOB := delta.(IOrderBookSide)
 	deltaInterface, isInterface := delta.([]any)
 	if isArray {
 		// deltaInterface shares the same backing array
@@ -614,10 +670,10 @@ func (obs *IndexedOrderBookSide) StoreArray(delta any) {
 		rawSize = deltaArray[1]
 		id = deltaArray[2]
 	} else if isOB {
-		if len(deltaOB.GetData()) > 0 && len((deltaOB.GetData())[0]) >= 2 {
-			rawPrice = (deltaOB.GetData())[0][0]
-			rawSize = (deltaOB.GetData())[0][1]
-			id = (deltaOB.GetData())[0][2]
+		if len(deltaRows) > 0 && len(deltaRows[0]) >= 2 {
+			rawPrice = deltaRows[0][0]
+			rawSize = deltaRows[0][1]
+			id = deltaRows[0][2]
 		}
 	} else if isInterface {
 		rawPrice = deltaInterface[0]
@@ -670,7 +726,7 @@ func (obs *IndexedOrderBookSide) StoreArray(delta any) {
 					} else if isInterface {
 						obs.Data[index] = deltaInterface
 					} else if isOB {
-						obs.Data[index] = (deltaOB.GetData())[0]
+						obs.Data[index] = deltaRows[0]
 					}
 					return
 				}
@@ -682,7 +738,7 @@ func (obs *IndexedOrderBookSide) StoreArray(delta any) {
 					copy(obs.Index[oldIndex:obs.Length-1], obs.Index[oldIndex+1:obs.Length])
 					obs.Index[obs.Length-1] = math.MaxFloat64
 					copy(obs.Data[oldIndex:], obs.Data[oldIndex+1:])
-					obs.Data = obs.Data[:obs.Length-1]
+					obs.Data = dropRows(obs.Data, obs.Length-1)
 					obs.Length--
 				}
 				// stale entry: nothing to move, fall through and insert as new
@@ -713,7 +769,7 @@ func (obs *IndexedOrderBookSide) StoreArray(delta any) {
 			obs.Data[index] = deltaInterface
 		} else if isOB {
 			// Convert interface array to float64 array
-			data := deltaOB.GetData()
+			data := deltaRows
 			floatArray := make([]any, len(data))
 			for i, v := range data[0] { // TODO: correct?
 				if f, ok := v.(float64); ok {
@@ -743,7 +799,7 @@ func (obs *IndexedOrderBookSide) StoreArray(delta any) {
 			obs.Index[obs.Length-1] = math.MaxFloat64
 
 			copy(obs.Data[index:], obs.Data[index+1:])
-			obs.Data = obs.Data[:obs.Length-1]
+			obs.Data = dropRows(obs.Data, obs.Length-1)
 			obs.Length--
 		}
 		// a stale entry has no row to remove, just heal the hashmap,
@@ -757,10 +813,15 @@ func (obs *IndexedOrderBookSide) StoreArray(delta any) {
 func (iobs *IndexedOrderBookSide) Limit() {
 	iobs.mu.Lock()
 	defer iobs.mu.Unlock()
-	iobs.ownIndexedData()
-	iobs.ownIndexedIndex()
-	iobs.ownIndexedHashmap()
-	defer iobs.publishIndexed()
+	shared := iobs.withdrawIndexed()
+	if iobs.Length <= iobs.Depth {
+		iobs.publishIndexed(shared)
+		return
+	}
+	defer iobs.publishIndexed(false)
+	if shared {
+		iobs.copyIndexed()
+	}
 
 	if iobs.Length > iobs.Depth {
 		for i := iobs.Depth; i < iobs.Length && i < len(iobs.Data); i++ {
@@ -771,7 +832,7 @@ func (iobs *IndexedOrderBookSide) Limit() {
 		}
 	}
 	if iobs.Length > iobs.Depth {
-		iobs.Data = iobs.Data[:iobs.Depth]
+		iobs.Data = dropRows(iobs.Data, iobs.Depth)
 		iobs.Length = iobs.Depth
 	}
 }
@@ -867,7 +928,11 @@ func (obs *OrderBookSide) String() string {
 }
 
 func (obs *OrderBookSide) Len() int {
-	return obs.snapshot().length
+	if obs.view == nil {
+		return obs.Length
+	}
+	length, _ := peekView(obs.view)
+	return length
 }
 func (obs *OrderBookSide) GetData() [][]any {
 	return obs.snapshot().data
@@ -918,6 +983,7 @@ func (obs *OrderBookSide) CopySide() IOrderBookSide {
 
 	out := NewOrderBookSide(obs.Side, [][]any{}, published.depth)
 	base := out
+	base.withdraw()
 	base.Length = published.length
 	base.Index = make([]float64, len(published.index))
 	copy(base.Index, published.index)
@@ -925,7 +991,7 @@ func (obs *OrderBookSide) CopySide() IOrderBookSide {
 	for i, row := range published.data {
 		base.Data[i] = append([]any(nil), row...)
 	}
-	base.publish()
+	base.publish(false)
 	return out
 }
 
@@ -934,6 +1000,7 @@ func (cobs *CountedOrderBookSide) CopySide() IOrderBookSide {
 
 	out := NewCountedOrderBookSide(cobs.OrderBookSide.Side, [][]any{}, published.depth)
 	base := out.OrderBookSide
+	base.withdraw()
 	base.Length = published.length
 	base.Index = make([]float64, len(published.index))
 	copy(base.Index, published.index)
@@ -941,7 +1008,7 @@ func (cobs *CountedOrderBookSide) CopySide() IOrderBookSide {
 	for i, row := range published.data {
 		base.Data[i] = append([]any(nil), row...)
 	}
-	base.publish()
+	base.publish(false)
 	return out
 }
 
@@ -949,6 +1016,7 @@ func (iobs *IndexedOrderBookSide) CopySide() IOrderBookSide {
 	published := iobs.snapshotIndexed()
 
 	out := NewIndexedOrderBookSide(iobs.OrderBookSide.Side, [][]any{}, published.depth)
+	out.withdrawIndexed()
 	out.Length = published.length
 	out.Index = make([]float64, len(published.index))
 	copy(out.Index, published.index)
@@ -960,20 +1028,22 @@ func (iobs *IndexedOrderBookSide) CopySide() IOrderBookSide {
 	for k, v := range published.hashmap {
 		out.Hashmap[k] = v
 	}
-	out.publishIndexed()
+	out.publishIndexed(false)
 	return out
 }
 func (obs *OrderBookSide) SetLen(length int) {
 	obs.mu.Lock()
 	defer obs.mu.Unlock()
+	shared := obs.withdraw()
 	obs.Length = length
-	obs.publish()
+	obs.publish(shared)
 }
 func (obs *OrderBookSide) SetData(data [][]any) {
 	obs.mu.Lock()
 	defer obs.mu.Unlock()
+	obs.withdraw()
 	obs.Data = data
-	obs.publish()
+	obs.publish(true) // the caller may keep the rows it passed
 }
 
 // GetIndex hands back the live index for the owner-side reset path (Reset
@@ -993,10 +1063,11 @@ func (obs *OrderBookSide) Clear() {
 	for i := range index {
 		index[i] = math.MaxFloat64
 	}
+	obs.withdraw()
 	obs.Index = index
 	obs.Data = [][]any{}
 	obs.Length = 0
-	obs.publish()
+	obs.publish(false)
 }
 
 func (obs *CountedOrderBookSide) Clear() {
@@ -1010,17 +1081,19 @@ func (obs *IndexedOrderBookSide) Clear() {
 	for i := range index {
 		index[i] = math.MaxFloat64
 	}
+	shared := obs.withdrawIndexed()
 	obs.Index = index
 	obs.Data = [][]any{}
 	obs.Length = 0
-	obs.publishIndexed()
+	obs.publishIndexed(shared) // the hashmap stays, and may still be read
 }
 
 func (obs *OrderBookSide) SetDepth(depth int) {
 	obs.mu.Lock()
 	defer obs.mu.Unlock()
+	shared := obs.withdraw()
 	obs.Depth = depth
-	obs.publish()
+	obs.publish(shared)
 }
 func (obs *CountedOrderBookSide) SetLen(length int) {
 	obs.OrderBookSide.SetLen(length)
@@ -1052,14 +1125,16 @@ func (obs *CountedOrderBookSide) GetDepth() int {
 func (obs *IndexedOrderBookSide) SetLen(length int) {
 	obs.mu.Lock()
 	defer obs.mu.Unlock()
+	shared := obs.withdrawIndexed()
 	obs.Length = length
-	obs.publishIndexed()
+	obs.publishIndexed(shared)
 }
 func (obs *IndexedOrderBookSide) SetData(data [][]any) {
 	obs.mu.Lock()
 	defer obs.mu.Unlock()
+	obs.withdrawIndexed()
 	obs.Data = data
-	obs.publishIndexed()
+	obs.publishIndexed(true) // the caller may keep the rows it passed
 }
 func (obs *IndexedOrderBookSide) GetIndex() *[]float64 {
 	return &obs.Index
@@ -1128,14 +1203,23 @@ func (obs *IndexedOrderBookSide) GetDataCopy() [][]any {
 	return out
 }
 func (obs *IndexedOrderBookSide) Len() int {
-	return obs.snapshotIndexed().length
+	if obs.view == nil {
+		return obs.Length
+	}
+	length, _ := peekView(obs.view)
+	return length
 }
 func (obs *IndexedOrderBookSide) SetDepth(depth int) {
 	obs.mu.Lock()
 	defer obs.mu.Unlock()
+	shared := obs.withdrawIndexed()
 	obs.Depth = depth
-	obs.publishIndexed()
+	obs.publishIndexed(shared)
 }
 func (iobs *IndexedOrderBookSide) GetDepth() int {
-	return iobs.snapshotIndexed().depth
+	if iobs.view == nil {
+		return iobs.Depth
+	}
+	_, depth := peekView(iobs.view)
+	return depth
 }
