@@ -39,13 +39,7 @@ fn iso8601_millis(ts: i64) -> Option<String> {
 /// `Value::store_array`.
 fn new_side(kind: &str, is_bid: bool, depth: i64, deltas: &Value) -> Value {
     let side = crate::value::make_side_marker(kind, is_bid, depth);
-    if let Value::Arr(rows) = deltas {
-        for row in rows.iter() {
-            if let Value::Arr(_) = row {
-                crate::value::try_side_store_array(&side, row.clone());
-            }
-        }
-    }
+    crate::value::side_load(&side, deltas);
     side
 }
 

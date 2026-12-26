@@ -1298,13 +1298,13 @@ fn cache_seen_remove(m: &mut HashMap<String, Value>, field: &str, key1: &str, ke
 // the local diverge on the first append (Arc::make_mut) and the re-read is
 // empty. So hold the whole mutable cache state (`_data`, `hashmap`, counters)
 // in a registry keyed by a stable `__cache_id`; every COW clone shares it.
-// ── Ws state store: one owner, channel hand-off ─────────────────────────────
+// ── Ws state store: one mutex, whole jobs under it ──────────────────────────
 // Every shared WS cell (cache, book, side) lives in one `WsStateStore`. The
 // cells must outlive COW clones and task migration, so they cannot be thread
-// local; and no lock may be held at a use site across an await. So a single
-// owner thread holds the whole store and every other task hands it a job over a
-// channel, then waits for the reply (`store_op`). Nothing is shared, so there is
-// no lock to nest, poison or forget, and no cell can be read half-applied.
+// local. The mutex is reachable only through `store_op`, which runs one
+// synchronous job under it on the calling thread: no use site can hold the lock
+// across an await, and no cell can be read half-applied. Most jobs are far shorter
+// than the two thread switches of handing them to an owner thread.
 struct BookCell {
     meta: HashMap<String, Value>,
     cache: Vec<Value>,
@@ -1326,11 +1326,13 @@ struct WsStateStore {
     last_side_id: i64,
 }
 
-type StoreJob = Box<dyn FnOnce(&mut WsStateStore) + Send + 'static>;
+// parking_lot hands the lock to its oldest waiter about every 0.5 ms; the std mutex
+// lets one busy feed keep every other caller out for tens of milliseconds.
+static WS_STATE_STORE: std::sync::LazyLock<parking_lot::Mutex<WsStateStore>> = std::sync::LazyLock::new(Default::default);
 
-// Marks the owner thread while a job runs: a job that calls back into the
-// store would wait on its own reply forever, so `store_op` turns that into a
-// panic instead of a hang.
+// Marks the thread that is running a job: a job that calls back into the store
+// would wait on its own lock forever, so `store_op` turns that into a panic
+// instead of a hang.
 thread_local! {
     static IN_STORE_JOB: std::cell::Cell<bool> = std::cell::Cell::new(false);
 }
@@ -1348,45 +1350,15 @@ impl Drop for InStoreJob {
     fn drop(&mut self) { IN_STORE_JOB.with(|f| f.set(false)); }
 }
 
-static STORE_TX: std::sync::LazyLock<tokio::sync::mpsc::UnboundedSender<StoreJob>> =
-    std::sync::LazyLock::new(|| {
-        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<StoreJob>();
-        std::thread::Builder::new()
-            .name("ccxt-ws-store".to_string())
-            .spawn(move || {
-                let mut store = WsStateStore::default();
-                while let Some(job) = rx.blocking_recv() {
-                    let _in_job = InStoreJob::enter();
-                    job(&mut store);
-                }
-            })
-            .expect("ccxt: cannot start the WS state store owner");
-        tx
-    });
-
-/// Hand `f` to the store's owner thread and return its result. The owner runs
-/// only store jobs; a job that calls back into the store would wait on itself,
-/// so that case panics rather than deadlocking.
-fn store_op<R, F>(f: F) -> R
-where
-    R: Send + 'static,
-    F: FnOnce(&mut WsStateStore) -> R + Send + 'static,
-{
+/// Run `f` on the store under its lock and return its result. A panic in `f`
+/// reaches the caller and the store stays usable, with whatever `f` had written.
+fn store_op<R>(f: impl FnOnce(&mut WsStateStore) -> R) -> R {
     if IN_STORE_JOB.with(|flag| flag.get()) {
         panic!("ccxt: WS state store job called back into the store (would deadlock)");
     }
-    let (tx, rx) = std::sync::mpsc::sync_channel::<Result<R, Box<dyn std::any::Any + Send>>>(1);
-    let job: StoreJob = Box::new(move |store: &mut WsStateStore| {
-        let _ = tx.send(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(store))));
-    });
-    if STORE_TX.send(job).is_err() {
-        panic!("ccxt: WS state store owner is gone");
-    }
-    match rx.recv() {
-        Ok(Ok(v)) => v,
-        Ok(Err(payload)) => std::panic::resume_unwind(payload),
-        Err(_) => panic!("ccxt: WS state store owner dropped the reply"),
-    }
+    let mut store = WS_STATE_STORE.lock();
+    let _in_job = InStoreJob::enter();
+    f(&mut store)
 }
 
 // ── Owner thread: one writer, channel hand-off ──────────────────────────────
@@ -1461,10 +1433,7 @@ fn cache_id_of_m(m: &HashMap<String, Value>) -> Option<i64> {
     match m.get("__cache_id") { Some(Value::Int(n)) => Some(*n), _ => None }
 }
 
-fn with_cache_cell<R>(id: i64, f: impl FnOnce(&mut HashMap<String, Value>) -> R + Send + 'static) -> R
-where
-    R: Send + 'static,
-{
+fn with_cache_cell<R>(id: i64, f: impl FnOnce(&mut HashMap<String, Value>) -> R) -> R {
     store_op(move |s| f(s.caches.entry(id).or_default()))
 }
 
@@ -2024,16 +1993,6 @@ fn alloc_side_id() -> i64 {
     })
 }
 
-/// Clear (but keep) an existing side cell — used on reset so the id stays
-/// stable across reseeds instead of leaking a new cell each time.
-fn clear_side_cell(id: i64) {
-    store_op(move |s| {
-        let cell = s.sides.entry(id).or_default();
-        cell.entries.clear();
-        cell.hashmap.clear();
-    });
-}
-
 fn side_id_of(m: &HashMap<String, Value>) -> Option<i64> {
     match m.get("__side_id") { Some(Value::Int(n)) => Some(*n), _ => None }
 }
@@ -2064,12 +2023,9 @@ fn side_entries_len(m: &HashMap<String, Value>) -> usize {
     }
 }
 
-/// Hand `f` the side's cell on the store's owner thread. No-op if the side
-/// carries no `__side_id`.
-fn with_side_cell<R>(m: &HashMap<String, Value>, f: impl FnOnce(&mut SideCell) -> R + Send + 'static) -> Option<R>
-where
-    R: Send + 'static,
-{
+/// Hand `f` the side's cell in one store job. No-op if the side carries no
+/// `__side_id`.
+fn with_side_cell<R>(m: &HashMap<String, Value>, f: impl FnOnce(&mut SideCell) -> R) -> Option<R> {
     let id = side_id_of(m)?;
     Some(store_op(move |s| f(s.sides.entry(id).or_default())))
 }
@@ -2191,8 +2147,28 @@ fn side_store_array(side: &Value, delta: Value) {
     let kind = side_kind(side).unwrap_or_default();
     let m = match side { Value::Dict(d) => d.as_ref(), _ => return };
     let is_bid = side_is_bid(m);
+    with_side_cell(m, move |cell| cell_store_array(cell, &kind, is_bid, delta));
+}
+
+/// Replace the levels of `side` with the list rows of `deltas`, stored in order,
+/// as one store job: a reader sees the old side or the new one, and the store lock
+/// is not taken once per level. Without a list the side ends up empty.
+pub(crate) fn side_load(side: &Value, deltas: &Value) {
+    let m = match side { Value::Dict(d) => d.as_ref(), _ => return };
+    let rows: &[Value] = match deltas { Value::Arr(a) => a, _ => &[] };
+    let kind = side_kind(side).unwrap_or_default();
+    let is_bid = side_is_bid(m);
     with_side_cell(m, move |cell| {
-    match kind.as_str() {
+        cell.entries.clear();
+        cell.hashmap.clear();
+        for row in rows.iter() {
+            if let Value::Arr(_) = row { cell_store_array(cell, &kind, is_bid, row.clone()); }
+        }
+    });
+}
+
+fn cell_store_array(cell: &mut SideCell, kind: &str, is_bid: bool, delta: Value) {
+    match kind {
         "OrderBookSide" => {
             let price = delta_field(&delta, 0, as_f64, 0.0);
             let size  = delta_field(&delta, 1, as_f64, 0.0);
@@ -2309,7 +2285,6 @@ fn side_store_array(side: &Value, delta: Value) {
         }
         _ => {}
     }
-    });
 }
 
 pub(crate) fn try_side_store_array(side: &Value, delta: Value) {
@@ -2339,15 +2314,15 @@ fn book_reseed_sides(book: &mut Value, snapshot: &Value) {
             Some(Value::Int(n)) => *n,
             _ => i64::MAX / 2,
         };
-        // Rebuild bids/asks. Reuse the existing side's `__side_id` (clearing its
-        // backing cell) so repeated resets don't leak a fresh cell each time.
+        // Rebuild bids/asks. Reuse the existing side's `__side_id` (`side_load`
+        // clears its cell) so repeated resets don't leak a fresh cell each time.
         for (side_key, deltas, is_bid) in [
             ("bids", &bids_deltas, true),
             ("asks", &asks_deltas, false),
         ] {
             let sid = match book_m.get(side_key) {
                 Some(Value::Dict(d)) => match d.get("__side_id") {
-                    Some(Value::Int(n)) => { clear_side_cell(*n); *n }
+                    Some(Value::Int(n)) => *n,
                     _ => alloc_side_id(),
                 },
                 _ => alloc_side_id(),
@@ -2358,11 +2333,7 @@ fn book_reseed_sides(book: &mut Value, snapshot: &Value) {
             m.insert("_depth".to_string(),      Value::Int(depth));
             m.insert("__side_id".to_string(),   Value::Int(sid));
             let side = Value::Map(m);
-            if let Value::Arr(rows) = deltas {
-                for row in rows.iter() {
-                    if let Value::Arr(_) = row { side_store_array(&side, row.clone()); }
-                }
-            }
+            side_load(&side, deltas);
             book_m.insert(side_key.to_string(), side);
         }
     }
@@ -2472,9 +2443,9 @@ mod value_len_tests {
     }
 
     #[test]
-    fn store_serves_concurrent_writers_over_the_channel() {
-        // Every mutation is a job on the store's owner thread; concurrent
-        // callers must neither lose a write nor deadlock on each other.
+    fn store_serves_concurrent_writers() {
+        // Every mutation is a job under the store's lock; concurrent callers
+        // must neither lose a write nor deadlock on each other.
         let id = alloc_book_id();
         let mut hs = Vec::new();
         for _ in 0..4 {
@@ -2487,13 +2458,13 @@ mod value_len_tests {
     }
 
     #[test]
-    fn store_panic_reaches_the_caller_and_leaves_the_owner_alive() {
+    fn store_panic_reaches_the_caller_and_leaves_the_store_usable() {
         let hit = std::panic::catch_unwind(|| {
             let _: () = store_op(|_s: &mut WsStateStore| panic!("boom"));
         })
         .is_err();
         assert!(hit);
-        // The owner catches job panics, so a dead store must not follow.
+        // The panic releases the lock; the store must keep serving.
         let id = alloc_book_id();
         book_cache_push(id, Value::Int(1));
         assert_eq!(book_cache_len(id), 1);
@@ -2501,16 +2472,198 @@ mod value_len_tests {
 
     #[test]
     fn nested_store_op_panics_instead_of_deadlocking() {
-        // A job must not re-enter the store: the owner would wait on itself.
+        // A job must not re-enter the store: it would wait on its own lock.
         let hit = std::panic::catch_unwind(|| {
             store_op(|_s: &mut WsStateStore| { let _ = alloc_book_id(); });
         })
         .is_err();
         assert!(hit);
-        // The owner survives the rejected nesting and keeps serving.
+        // The store survives the rejected nesting and keeps serving.
         let id = alloc_book_id();
         book_cache_push(id, Value::Int(7));
         assert_eq!(book_cache_len(id), 1);
+    }
+
+    // Tasks that migrate between workers at every await, with panicking and
+    // nested jobs among them: no write is lost, each task's writes stay in its
+    // order, and a job's writes are seen together or not at all.
+    #[test]
+    fn store_keeps_order_and_whole_jobs_across_tokio_workers() {
+        const TASKS: i64 = 8;
+        const ROUNDS: i64 = 200;
+        let shared = alloc_book_id();
+        let pair = move |v: i64| move |s: &mut WsStateStore| {
+            let meta = &mut s.books.entry(shared).or_default().meta;
+            meta.insert("nonce".to_string(), Value::Int(v));
+            meta.insert("checksum".to_string(), Value::Int(v));
+        };
+        store_op(pair(-1));
+        let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(4).build().unwrap();
+        rt.block_on(async {
+            let tasks: Vec<_> = (0..TASKS).map(|t| tokio::spawn(async move {
+                let own = alloc_book_id();
+                for i in 0..ROUNDS {
+                    book_cache_push(own, Value::Int(i));
+                    book_cache_push(shared, Value::Int(t * ROUNDS + i));
+                    tokio::task::yield_now().await;
+                    store_op(pair(t * ROUNDS + i));
+                    if i % 50 == t {
+                        assert!(std::panic::catch_unwind(|| store_op(|_s: &mut WsStateStore| -> () { panic!("boom") })).is_err());
+                        assert!(std::panic::catch_unwind(|| store_op(|_s: &mut WsStateStore| alloc_book_id())).is_err());
+                    }
+                    let meta: HashMap<String, Value> = book_meta_snapshot(shared).into_iter().collect();
+                    assert_eq!(meta["nonce"], meta["checksum"]);
+                    assert_eq!(book_cache_len(own) as i64, i + 1);
+                }
+            })).collect();
+            for t in tasks { t.await.unwrap(); }
+        });
+        let seen: Vec<i64> = store_op(move |s| s.books[&shared].cache.iter().filter_map(Value::as_i64).collect());
+        assert_eq!(seen.len() as i64, TASKS * ROUNDS);
+        for t in 0..TASKS {
+            let own: Vec<i64> = seen.iter().copied().filter(|v| v / ROUNDS == t).collect();
+            assert_eq!(own, (t * ROUNDS..(t + 1) * ROUNDS).collect::<Vec<i64>>());
+        }
+    }
+
+    #[test]
+    fn a_busy_feed_does_not_starve_other_callers() {
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+        const CALLS: usize = 20;
+        static JOBS: AtomicUsize = AtomicUsize::new(0);
+        static DONE: AtomicBool = AtomicBool::new(false);
+        // Back-to-back jobs, bounded so that a starved caller fails instead of hanging.
+        let feed = std::thread::spawn(|| while !DONE.load(Relaxed) && JOBS.load(Relaxed) < CALLS * 20 {
+            store_op(|_s: &mut WsStateStore| std::thread::sleep(std::time::Duration::from_millis(1)));
+            JOBS.fetch_add(1, Relaxed);
+        });
+        while JOBS.load(Relaxed) == 0 { std::thread::yield_now(); }
+        for _ in 0..CALLS { alloc_book_id(); }
+        let jobs = JOBS.load(Relaxed);
+        DONE.store(true, Relaxed);
+        feed.join().unwrap();
+        assert!(jobs < CALLS * 10, "{jobs} jobs ran ahead of {CALLS} calls");
+    }
+
+    #[test]
+    fn a_job_that_panics_keeps_its_earlier_writes() {
+        let id = alloc_book_id();
+        let hit = std::panic::catch_unwind(|| store_op(move |s: &mut WsStateStore| {
+            s.books.entry(id).or_default().cache.push(Value::Int(1));
+            if id > 0 { panic!("boom"); }
+        }));
+        assert_eq!(hit.unwrap_err().downcast_ref::<&str>(), Some(&"boom"));
+        // Another thread takes the lock after the panic.
+        assert_eq!(std::thread::spawn(move || book_cache_len(id)).join().unwrap(), 1);
+    }
+}
+
+#[cfg(test)]
+mod side_load_tests {
+    use super::*;
+
+    const KINDS: [&str; 3] = ["OrderBookSide", "CountedOrderBookSide", "IndexedOrderBookSide"];
+
+    fn cell(n: u64) -> Value {
+        match n % 11 {
+            0 => Value::Null,
+            1 => Value::Int(0),
+            2 => Value::Float(0.0),
+            3 => Value::from("NaN"),
+            4 => Value::from("3"),
+            5 => Value::from("x"),
+            6 => Value::Float(2.5),
+            k => Value::Int(k as i64 - 6),
+        }
+    }
+
+    // Few distinct cells, so prices and ids repeat and sizes are often zero; short and non-list rows included.
+    fn row(next: &mut impl FnMut() -> u64) -> Value {
+        match next() % 12 {
+            0 => Value::Null,
+            1 => Value::Int(1),
+            n => Value::from((0..n.min(3)).map(|_| cell(next())).collect::<Vec<Value>>()),
+        }
+    }
+
+    // Entries with their sort keys, and the id index.
+    fn state(side: &Value) -> String {
+        let Value::Dict(m) = side else { panic!("not a side") };
+        with_side_cell(m, |c| {
+            let levels: Vec<String> = c.entries.iter().map(|l| format!("{:?} {:?}", l.price, l.entry)).collect();
+            format!("{levels:?} {:?}", c.hashmap)
+        }).unwrap()
+    }
+
+    #[test]
+    fn one_job_load_matches_a_store_per_row() {
+        let mut seed = 7u64;
+        let mut next = || { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); seed >> 33 };
+        for round in 0..120 {
+            let rows: Vec<Value> = (0..round % 40).map(|_| row(&mut next)).collect();
+            let later: Vec<Value> = (0..10).map(|_| row(&mut next)).collect();
+            for kind in KINDS {
+                for is_bid in [true, false] {
+                    let loaded = make_side_marker(kind, is_bid, 100);
+                    let stored = make_side_marker(kind, is_bid, 100);
+                    side_load(&loaded, &Value::from(rows.clone()));
+                    for r in rows.iter().filter(|r| matches!(r, Value::Arr(_))) { try_side_store_array(&stored, r.clone()); }
+                    assert_eq!(state(&loaded), state(&stored), "{kind} bid={is_bid} {rows:?}");
+                    // Deltas after the load find the same slots.
+                    for r in &later { try_side_store_array(&loaded, r.clone()); try_side_store_array(&stored, r.clone()); }
+                    assert_eq!(state(&loaded), state(&stored), "{kind} bid={is_bid} {rows:?} then {later:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn load_accepts_a_missing_side_or_list() {
+        let side = make_side_marker(KINDS[0], true, 100);
+        for deltas in [Value::Null, Value::Int(1), Value::Map(HashMap::new()), Value::from(Vec::<Value>::new())] { side_load(&side, &deltas); }
+        assert_eq!(side.len(), 0);
+        // A reset without a list empties the side.
+        side_load(&side, &Value::from(vec![Value::from(vec![Value::Int(1), Value::Int(1)])]));
+        assert_eq!(side.len(), 1);
+        side_load(&side, &Value::Null);
+        assert_eq!(side.len(), 0);
+        side_load(&Value::Null, &Value::from(vec![Value::from(vec![Value::Int(1), Value::Int(1)])]));
+    }
+
+    #[test]
+    fn a_reset_replaces_both_sides() {
+        let list = |prices: [i64; 2], size: i64| Value::from(prices.map(|p| Value::from(vec![Value::Int(p), Value::Int(size), Value::Int(p)])).to_vec());
+        let snapshot = |bids: Value, asks: Value| Value::Map(HashMap::from_iter([("bids".to_string(), bids), ("asks".to_string(), asks)]));
+        for kind in ["OrderBook", "CountedOrderBook", "IndexedOrderBook"] {
+            let mut book = crate::pro::order_book::new_book(kind, snapshot(list([8, 7], 1), list([9, 10], 1)), Value::Null);
+            // One old price stays with a new size, the others go.
+            book.reset(snapshot(list([7, 6], 2), list([10, 11], 3)));
+            for (key, prices, size) in [("bids", [7, 6], 2), ("asks", [10, 11], 3)] {
+                assert_eq!(book.book_field(key).len(), 2, "{kind} {key}");
+                let side = crate::pro::order_book::Side::of(book.book_field(key));
+                for (i, p) in prices.into_iter().enumerate() {
+                    let level = side.level(&Value::Int(i as i64));
+                    assert_eq!((level.at_idx(0).as_f64(), level.at_idx(1).as_f64()), (Some(p as f64), Some(size as f64)), "{kind} {key}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_reset_is_never_read_half_loaded() {
+        let levels = |from: i64| Value::from((0..50).map(|i| Value::from(vec![Value::Int(from + i), Value::Int(1)])).collect::<Vec<Value>>());
+        let mut snapshot = HashMap::new();
+        snapshot.insert("bids".to_string(), levels(100));
+        snapshot.insert("asks".to_string(), levels(200));
+        let snapshot = Value::Map(snapshot);
+        let mut book = crate::pro::order_book::new_book("OrderBook", snapshot.clone(), Value::Null);
+        let sides = [book.book_field("bids"), book.book_field("asks")];
+        let writer = std::thread::spawn(move || for _ in 0..200 { book.reset(snapshot.clone()); });
+        while !writer.is_finished() {
+            for side in &sides { assert_eq!(side.len(), 50, "half-loaded side"); }
+        }
+        writer.join().unwrap();
+        for side in &sides { assert_eq!(side.len(), 50); }
     }
 }
 
