@@ -2096,6 +2096,21 @@
         ],
         "fetchOpenOrders": [
             {
+                "description": "without warn param",
+                "method": "fetchOpenOrders",
+                "url": "https://fapi.binance.com/fapi/v1/openOrders?timestamp=1798212843929&recvWindow=10000&signature=8550babf778b66591ca6dda19bd7500abbb217a9207ae4f9b80020b8c1c2b269",
+                "input": [
+                    null,
+                    null,
+                    null,
+                    {
+                        "type": "swap",
+                        "warnWithoutSymbol": false
+                    }
+                ],
+                "output": null
+            },
+            {
                 "description": "Inverse swap conditional open orders",
                 "method": "fetchOpenOrders",
                 "url": "https://demo-dapi.binance.com/dapi/v1/openAlgoOrders?timestamp=1782212489051&symbol=ETHUSD_PERP&recvWindow=10000&signature=39a95cad2f9f060dea469731b5207adf30f60c4916f95e91496cdc40b7d1fe3e",

@@ -8254,6 +8254,7 @@ export default class binance extends Exchange {
      * @param {boolean} [params.trigger] set to true if you would like to fetch portfolio margin account conditional orders
      * @param {boolean} [params.stock] set to true if you would like to fetch tokenized stock orders
      * @param {string} [params.subType] "linear" or "inverse"
+     * @param {boolean} [params.warnWithoutSymbol] whether to warn if symbol is not provided
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     override async fetchOpenOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
@@ -8283,7 +8284,9 @@ export default class binance extends Exchange {
         } else if (!stock) {
             const warnWithoutSymbol = this.safeBool (this.options['fetchOpenOrders'], 'warnWithoutSymbol');
             const optValue = this.safeBool (this.options, 'warnOnFetchOpenOrdersWithoutSymbol'); // for backward compatibility
-            if ((optValue === true) || (optValue === undefined && (warnWithoutSymbol === true))) {
+            const [ paramValue, paramsSymbolWarn ] = this.handleParamBool (paramsMarginMode, 'warnWithoutSymbol');
+            paramsMarginMode = paramsSymbolWarn;
+            if ((paramValue !== false) && ((optValue === true) || (optValue === undefined && (warnWithoutSymbol === true)))) {
                 throw new ExchangeError (this.id + ' fetchOpenOrders() WARNING: fetching open orders without specifying a symbol has stricter rate limits (10 times more for spot, 40 times more for other markets) compared to requesting with symbol argument. To acknowledge this warning, set ' + this.id + '.options["fetchOpenOrders"]["warnWithoutSymbol"] = false to suppress this warning message.');
             }
         }
