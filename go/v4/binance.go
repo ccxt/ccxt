@@ -10611,6 +10611,17 @@ func (this *Binance) CreateOrderRequest(symbol *string, typeVar *string, side *s
 			request["icebergQty"] = this.AmountToPrecision(symbol, icebergAmount)
 		}
 	}
+	if isAlgoOrder != nil && *isAlgoOrder {
+		var triggerPriceType *string = this.SafeString(paramsStp, "triggerPriceType")
+		if triggerPriceType != nil {
+			var types map[string]any = map[string]any{
+				"last": "CONTRACT_PRICE",
+				"mark": "MARK_PRICE",
+			}
+			request["workingType"] = this.SafeString(types, triggerPriceType, triggerPriceType)
+			omitKeys = append(omitKeys, "triggerPriceType")
+		}
+	}
 	var requestParams map[string]any = this.OmitDict(paramsStp, omitKeys)
 	return this.Extend(request, requestParams)
 }
@@ -11387,6 +11398,7 @@ func (this *Binance) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
  * @param {boolean} [params.trigger] set to true if you would like to fetch portfolio margin account conditional orders
  * @param {boolean} [params.stock] set to true if you would like to fetch tokenized stock orders
  * @param {string} [params.subType] "linear" or "inverse"
+ * @param {boolean} [params.warnWithoutSymbol] whether to warn if symbol is not provided
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Binance) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
@@ -11430,7 +11442,9 @@ func (this *Binance) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *s
 	} else if !(stock) {
 		var warnWithoutSymbol *bool = this.SafeBool(SafeMapGet(this.Options, "fetchOpenOrders"), "warnWithoutSymbol")
 		var optValue *bool = this.SafeBool(this.Options, "warnOnFetchOpenOrdersWithoutSymbol") // for backward compatibility
-		if (optValue != nil && *optValue) || ((optValue == nil) && (warnWithoutSymbol != nil && *warnWithoutSymbol)) {
+		paramValue, paramsSymbolWarn := this.HandleParamBool(paramsMarginMode, "warnWithoutSymbol", nil)
+		paramsMarginMode = paramsSymbolWarn
+		if (paramValue == nil || *paramValue) && ((optValue != nil && *optValue) || ((optValue == nil) && (warnWithoutSymbol != nil && *warnWithoutSymbol))) {
 			panic(ExchangeError(this.Id + " fetchOpenOrders() WARNING: fetching open orders without specifying a symbol has stricter rate limits (10 times more for spot, 40 times more for other markets) compared to requesting with symbol argument. To acknowledge this warning, set " + this.Id + ".options[\"fetchOpenOrders\"][\"warnWithoutSymbol\"] = false to suppress this warning message."))
 		}
 	}
@@ -22043,6 +22057,7 @@ func (this *Binance) FetchOrders(options ...FetchOrdersOptions) ([]Order, error)
  * @param {boolean} [params.trigger] set to true if you would like to fetch portfolio margin account conditional orders
  * @param {boolean} [params.stock] set to true if you would like to fetch tokenized stock orders
  * @param {string} [params.subType] "linear" or "inverse"
+ * @param {boolean} [params.warnWithoutSymbol] whether to warn if symbol is not provided
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Binance) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Order, error) {
