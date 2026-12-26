@@ -4050,15 +4050,11 @@ export default class hyperliquid extends Exchange {
         if (side !== undefined) {
             side = (side === 'A') ? 'sell' : 'buy';
         }
-        let fee = this.safeString (trade, 'fee');
+        const fee = this.safeString (trade, 'fee'); // the total fee, builderFee is already included
         let takerOrMaker: Str = undefined;
         const crossed = this.safeBool (trade, 'crossed');
         if (crossed !== undefined) {
             takerOrMaker = crossed ? 'taker' : 'maker';
-        }
-        const builderFee = this.safeString (trade, 'builderFee');
-        if (builderFee !== undefined) {
-            fee = Precise.stringAdd (fee, builderFee);
         }
         return this.safeTrade ({
             'info': trade,
