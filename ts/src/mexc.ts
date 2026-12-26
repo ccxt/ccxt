@@ -1937,7 +1937,12 @@ export default class mexc extends Exchange {
                 request['start'] = this.parseToInt (since / 1000);
             }
             if (until !== undefined) {
-                request['end'] = this.parseToInt (until / 1000);
+                let end: number = until;
+                if ((since !== undefined) && (limit !== undefined)) {
+                    // the exchange returns the last candles before end, so with a limit until only caps the window
+                    end = Math.min (until, this.sum (since, Math.min (limit, maxLimit) * duration));
+                }
+                request['end'] = this.parseToInt (end / 1000);
                 if (since === undefined) {
                     if (limit !== undefined && limit !== null && limit !== 0) {
                         request['start'] = this.parseToInt ((until - (limit * duration)) / 1000);

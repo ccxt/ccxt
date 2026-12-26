@@ -709,6 +709,25 @@
         ],
         "fetchOHLCV": [
             {
+                "description": "swap, since, limit and until far after the window: end is limit candles after since, not until",
+                "method": "fetchOHLCV",
+                "url": "https://api.mexc.com/api/v1/contract/kline/ETH_USDT?interval=Min1&start=1764810000&end=1764810300&until=1764930000000",
+                "input": [
+                    "ETH/USDT:USDT",
+                    "1m",
+                    1764810000000,
+                    5,
+                    {
+                        "until": 1764930000000
+                    }
+                ],
+                "forceCheckKeys": [
+                    "start",
+                    "end"
+                ],
+                "output": null
+            },
+            {
                 "description": "fetchOHLCV with until param for swap",
                 "method": "fetchOHLCV",
                 "url": "https://api.mexc.com/api/v1/contract/kline/ETH_USDT?interval=Min1&end=1764930000&start=1764810000",
