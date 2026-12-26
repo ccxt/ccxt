@@ -3395,15 +3395,11 @@ export default class binance extends binanceRest {
             delayParams = this.extend (paramsOmitted, { 'type': type, 'portfolioMargin': true });
         }
         for (let i = 0; i < clients.length; i++) {
-            const clientEntry = this.safeDict (clients, i);
-            const clientSubscriptions = this.safeDict (clientEntry, 'subscriptions', {});
-            const subscriptionKeys = Object.keys (clientSubscriptions);
-            for (let j = 0; j < subscriptionKeys.length; j++) {
-                const subscribeType = subscriptionKeys[j];
-                if (subscribeType === type) {
-                    this.delay (listenKeyRefreshRate, this.keepAliveListenKey, delayParams);
-                    return;
-                }
+            // clients are Client instances, not dicts: safeDict returns undefined for them outside JS
+            const client: Client = clients[i];
+            if (this.clientHasSubscription (client, type)) {
+                this.delay (listenKeyRefreshRate, this.keepAliveListenKey, delayParams);
+                return;
             }
         }
     }
@@ -3851,6 +3847,10 @@ export default class binance extends binanceRest {
         const subscriptions: Dict = client.subscriptions;
         const subscriptionsKeys = Object.keys (subscriptions);
         return this.getAccountTypeFromSubscriptions (subscriptionsKeys);
+    }
+
+    clientHasSubscription (client: Client, subscriptionHash: string): boolean {
+        return (subscriptionHash in client.subscriptions);
     }
 
     getAccountTypeFromSubscriptions (subscriptions: string[]): string {
