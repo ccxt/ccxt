@@ -1,0 +1,607 @@
+{
+    "MINTME": {
+        "info": {
+            "name": "mintme coin",
+            "can_withdraw": true,
+            "can_deposit": true,
+            "min_withdraw": "0.0001",
+            "maker_fee": "0.005",
+            "taker_fee": "0.005",
+            "unified_cryptoasset_id": 3361,
+            "id": "MINTME"
+        },
+        "id": "MINTME",
+        "numericId": null,
+        "code": "MINTME",
+        "precision": 0.0001,
+        "type": "crypto",
+        "name": "mintme coin",
+        "active": null,
+        "deposit": true,
+        "withdraw": true,
+        "fee": null,
+        "fees": {},
+        "networks": {
+            "MINTME": {
+                "info": {
+                    "name": "mintme coin",
+                    "can_withdraw": true,
+                    "can_deposit": true,
+                    "min_withdraw": "0.0001",
+                    "maker_fee": "0.005",
+                    "taker_fee": "0.005",
+                    "unified_cryptoasset_id": 3361,
+                    "id": "MINTME"
+                },
+                "id": "MINTME",
+                "network": "MINTME",
+                "active": null,
+                "deposit": true,
+                "withdraw": true,
+                "fee": null,
+                "precision": 0.0001,
+                "limits": {
+                    "withdraw": {
+                        "min": null,
+                        "max": null
+                    },
+                    "deposit": {
+                        "min": null,
+                        "max": null
+                    }
+                }
+            }
+        },
+        "limits": {
+            "withdraw": {
+                "min": null,
+                "max": null
+            },
+            "deposit": {
+                "min": null,
+                "max": null
+            }
+        }
+    },
+    "BTC": {
+        "info": {
+            "name": "bitcoin",
+            "can_withdraw": true,
+            "can_deposit": true,
+            "min_withdraw": "0.000000001",
+            "maker_fee": "0.005",
+            "taker_fee": "0.005",
+            "unified_cryptoasset_id": 1,
+            "id": "BTC"
+        },
+        "id": "BTC",
+        "numericId": null,
+        "code": "BTC",
+        "precision": 1e-9,
+        "type": "crypto",
+        "name": "bitcoin",
+        "active": null,
+        "deposit": true,
+        "withdraw": true,
+        "fee": null,
+        "fees": {},
+        "networks": {
+            "BTC": {
+                "info": {
+                    "name": "bitcoin",
+                    "can_withdraw": true,
+                    "can_deposit": true,
+                    "min_withdraw": "0.000000001",
+                    "maker_fee": "0.005",
+                    "taker_fee": "0.005",
+                    "unified_cryptoasset_id": 1,
+                    "id": "BTC"
+                },
+                "id": "BTC",
+                "network": "BTC",
+                "active": null,
+                "deposit": true,
+                "withdraw": true,
+                "fee": null,
+                "precision": 1e-9,
+                "limits": {
+                    "withdraw": {
+                        "min": null,
+                        "max": null
+                    },
+                    "deposit": {
+                        "min": null,
+                        "max": null
+                    }
+                }
+            }
+        },
+        "limits": {
+            "withdraw": {
+                "min": null,
+                "max": null
+            },
+            "deposit": {
+                "min": null,
+                "max": null
+            }
+        }
+    },
+    "USDT": {
+        "info": {
+            "name": "tether usd",
+            "can_withdraw": true,
+            "can_deposit": true,
+            "min_withdraw": "0.000001",
+            "maker_fee": "0.005",
+            "taker_fee": "0.005",
+            "unified_cryptoasset_id": 825,
+            "id": "USDT"
+        },
+        "id": "USDT",
+        "numericId": null,
+        "code": "USDT",
+        "precision": 0.000001,
+        "type": "crypto",
+        "name": "tether usd",
+        "active": null,
+        "deposit": true,
+        "withdraw": true,
+        "fee": null,
+        "fees": {},
+        "networks": {
+            "ERC20": {
+                "info": {
+                    "name": "tether usd",
+                    "can_withdraw": true,
+                    "can_deposit": true,
+                    "min_withdraw": "0.000001",
+                    "maker_fee": "0.005",
+                    "taker_fee": "0.005",
+                    "unified_cryptoasset_id": 825,
+                    "id": "USDT"
+                },
+                "id": "ETH",
+                "network": "ERC20",
+                "active": null,
+                "deposit": true,
+                "withdraw": true,
+                "fee": null,
+                "precision": 0.000001,
+                "limits": {
+                    "withdraw": {
+                        "min": null,
+                        "max": null
+                    },
+                    "deposit": {
+                        "min": null,
+                        "max": null
+                    }
+                }
+            },
+            "BEP20": {
+                "info": {
+                    "name": "tether usd",
+                    "can_withdraw": true,
+                    "can_deposit": true,
+                    "min_withdraw": "0.000001",
+                    "maker_fee": "0.005",
+                    "taker_fee": "0.005",
+                    "unified_cryptoasset_id": 825,
+                    "id": "USDT"
+                },
+                "id": "BNB",
+                "network": "BEP20",
+                "active": null,
+                "deposit": true,
+                "withdraw": true,
+                "fee": null,
+                "precision": 0.000001,
+                "limits": {
+                    "withdraw": {
+                        "min": null,
+                        "max": null
+                    },
+                    "deposit": {
+                        "min": null,
+                        "max": null
+                    }
+                }
+            }
+        },
+        "limits": {
+            "withdraw": {
+                "min": null,
+                "max": null
+            },
+            "deposit": {
+                "min": null,
+                "max": null
+            }
+        }
+    },
+    "ETH": {
+        "info": {
+            "name": "ethereum",
+            "can_withdraw": true,
+            "can_deposit": true,
+            "min_withdraw": "0.00000001",
+            "maker_fee": "0.005",
+            "taker_fee": "0.005",
+            "unified_cryptoasset_id": 1027,
+            "id": "ETH"
+        },
+        "id": "ETH",
+        "numericId": null,
+        "code": "ETH",
+        "precision": 1e-8,
+        "type": "crypto",
+        "name": "ethereum",
+        "active": null,
+        "deposit": true,
+        "withdraw": true,
+        "fee": null,
+        "fees": {},
+        "networks": {
+            "ERC20": {
+                "info": {
+                    "name": "ethereum",
+                    "can_withdraw": true,
+                    "can_deposit": true,
+                    "min_withdraw": "0.00000001",
+                    "maker_fee": "0.005",
+                    "taker_fee": "0.005",
+                    "unified_cryptoasset_id": 1027,
+                    "id": "ETH"
+                },
+                "id": "ETH",
+                "network": "ERC20",
+                "active": null,
+                "deposit": true,
+                "withdraw": true,
+                "fee": null,
+                "precision": 1e-8,
+                "limits": {
+                    "withdraw": {
+                        "min": null,
+                        "max": null
+                    },
+                    "deposit": {
+                        "min": null,
+                        "max": null
+                    }
+                }
+            },
+            "ARBITRUM": {
+                "info": {
+                    "name": "ethereum",
+                    "can_withdraw": true,
+                    "can_deposit": true,
+                    "min_withdraw": "0.00000001",
+                    "maker_fee": "0.005",
+                    "taker_fee": "0.005",
+                    "unified_cryptoasset_id": 1027,
+                    "id": "ETH"
+                },
+                "id": "ARB",
+                "network": "ARBITRUM",
+                "active": null,
+                "deposit": true,
+                "withdraw": true,
+                "fee": null,
+                "precision": 1e-8,
+                "limits": {
+                    "withdraw": {
+                        "min": null,
+                        "max": null
+                    },
+                    "deposit": {
+                        "min": null,
+                        "max": null
+                    }
+                }
+            },
+            "BASE": {
+                "info": {
+                    "name": "ethereum",
+                    "can_withdraw": true,
+                    "can_deposit": true,
+                    "min_withdraw": "0.00000001",
+                    "maker_fee": "0.005",
+                    "taker_fee": "0.005",
+                    "unified_cryptoasset_id": 1027,
+                    "id": "ETH"
+                },
+                "id": "BASE",
+                "network": "BASE",
+                "active": null,
+                "deposit": true,
+                "withdraw": true,
+                "fee": null,
+                "precision": 1e-8,
+                "limits": {
+                    "withdraw": {
+                        "min": null,
+                        "max": null
+                    },
+                    "deposit": {
+                        "min": null,
+                        "max": null
+                    }
+                }
+            },
+            "ROBINHOOD": {
+                "info": {
+                    "name": "ethereum",
+                    "can_withdraw": true,
+                    "can_deposit": true,
+                    "min_withdraw": "0.00000001",
+                    "maker_fee": "0.005",
+                    "taker_fee": "0.005",
+                    "unified_cryptoasset_id": 1027,
+                    "id": "ETH"
+                },
+                "id": "ROBINHOOD",
+                "network": "ROBINHOOD",
+                "active": null,
+                "deposit": true,
+                "withdraw": true,
+                "fee": null,
+                "precision": 1e-8,
+                "limits": {
+                    "withdraw": {
+                        "min": null,
+                        "max": null
+                    },
+                    "deposit": {
+                        "min": null,
+                        "max": null
+                    }
+                }
+            }
+        },
+        "limits": {
+            "withdraw": {
+                "min": null,
+                "max": null
+            },
+            "deposit": {
+                "min": null,
+                "max": null
+            }
+        }
+    },
+    "BITCORN": {
+        "info": {
+            "name": "bitcorn",
+            "type_of_token": "eth",
+            "can_withdraw": true,
+            "can_deposit": true,
+            "min_withdraw": "0.0001",
+            "max_withdraw": 10000000,
+            "maker_fee": "0.005",
+            "taker_fee": "0.005",
+            "token_address": "0xf0a3f0f35419d6daf719fc9567bfda3228e1eacf",
+            "contractAddress": "0xf0a3f0f35419d6daf719fc9567bfda3228e1eacf",
+            "id": "BITCORN"
+        },
+        "id": "BITCORN",
+        "numericId": null,
+        "code": "BITCORN",
+        "precision": 0.0001,
+        "type": "crypto",
+        "name": "bitcorn",
+        "active": null,
+        "deposit": true,
+        "withdraw": true,
+        "fee": null,
+        "fees": {},
+        "networks": {
+            "ERC20": {
+                "info": {
+                    "name": "bitcorn",
+                    "type_of_token": "eth",
+                    "can_withdraw": true,
+                    "can_deposit": true,
+                    "min_withdraw": "0.0001",
+                    "max_withdraw": 10000000,
+                    "maker_fee": "0.005",
+                    "taker_fee": "0.005",
+                    "token_address": "0xf0a3f0f35419d6daf719fc9567bfda3228e1eacf",
+                    "contractAddress": "0xf0a3f0f35419d6daf719fc9567bfda3228e1eacf",
+                    "id": "BITCORN"
+                },
+                "id": "ETH",
+                "network": "ERC20",
+                "active": null,
+                "deposit": true,
+                "withdraw": true,
+                "fee": null,
+                "precision": 0.0001,
+                "limits": {
+                    "withdraw": {
+                        "min": null,
+                        "max": 10000000
+                    },
+                    "deposit": {
+                        "min": null,
+                        "max": null
+                    }
+                }
+            }
+        },
+        "limits": {
+            "withdraw": {
+                "min": null,
+                "max": 10000000
+            },
+            "deposit": {
+                "min": null,
+                "max": null
+            }
+        }
+    },
+    "DANCE AND MUSIC": {
+        "info": {
+            "name": "dance and music",
+            "type_of_token": "mintme",
+            "can_withdraw": true,
+            "can_deposit": true,
+            "min_withdraw": "0.0001",
+            "max_withdraw": 10000000,
+            "maker_fee": "0.005",
+            "taker_fee": "0.005",
+            "token_address": "0x381911b21E0Cd8C3F4A57B332adCcfC0a64E26c5",
+            "contractAddress": "0x381911b21E0Cd8C3F4A57B332adCcfC0a64E26c5",
+            "id": "Dance and music"
+        },
+        "id": "Dance and music",
+        "numericId": null,
+        "code": "DANCE AND MUSIC",
+        "precision": 0.0001,
+        "type": "crypto",
+        "name": "dance and music",
+        "active": null,
+        "deposit": true,
+        "withdraw": true,
+        "fee": null,
+        "fees": {},
+        "networks": {
+            "MINTME": {
+                "info": {
+                    "name": "dance and music",
+                    "type_of_token": "mintme",
+                    "can_withdraw": true,
+                    "can_deposit": true,
+                    "min_withdraw": "0.0001",
+                    "max_withdraw": 10000000,
+                    "maker_fee": "0.005",
+                    "taker_fee": "0.005",
+                    "token_address": "0x381911b21E0Cd8C3F4A57B332adCcfC0a64E26c5",
+                    "contractAddress": "0x381911b21E0Cd8C3F4A57B332adCcfC0a64E26c5",
+                    "id": "Dance and music"
+                },
+                "id": "MINTME",
+                "network": "MINTME",
+                "active": null,
+                "deposit": true,
+                "withdraw": true,
+                "fee": null,
+                "precision": 0.0001,
+                "limits": {
+                    "withdraw": {
+                        "min": null,
+                        "max": 10000000
+                    },
+                    "deposit": {
+                        "min": null,
+                        "max": null
+                    }
+                }
+            }
+        },
+        "limits": {
+            "withdraw": {
+                "min": null,
+                "max": 10000000
+            },
+            "deposit": {
+                "min": null,
+                "max": null
+            }
+        }
+    },
+    "USDC": {
+        "info": {
+            "name": "usd coin",
+            "can_withdraw": true,
+            "can_deposit": true,
+            "min_withdraw": "0.000001",
+            "maker_fee": "0.005",
+            "taker_fee": "0.005",
+            "unified_cryptoasset_id": 3408,
+            "id": "USDC"
+        },
+        "id": "USDC",
+        "numericId": null,
+        "code": "USDC",
+        "precision": 0.000001,
+        "type": "crypto",
+        "name": "usd coin",
+        "active": null,
+        "deposit": true,
+        "withdraw": true,
+        "fee": null,
+        "fees": {},
+        "networks": {
+            "ERC20": {
+                "info": {
+                    "name": "usd coin",
+                    "can_withdraw": true,
+                    "can_deposit": true,
+                    "min_withdraw": "0.000001",
+                    "maker_fee": "0.005",
+                    "taker_fee": "0.005",
+                    "unified_cryptoasset_id": 3408,
+                    "id": "USDC"
+                },
+                "id": "ETH",
+                "network": "ERC20",
+                "active": null,
+                "deposit": true,
+                "withdraw": true,
+                "fee": null,
+                "precision": 0.000001,
+                "limits": {
+                    "withdraw": {
+                        "min": null,
+                        "max": null
+                    },
+                    "deposit": {
+                        "min": null,
+                        "max": null
+                    }
+                }
+            },
+            "BEP20": {
+                "info": {
+                    "name": "usd coin",
+                    "can_withdraw": true,
+                    "can_deposit": true,
+                    "min_withdraw": "0.000001",
+                    "maker_fee": "0.005",
+                    "taker_fee": "0.005",
+                    "unified_cryptoasset_id": 3408,
+                    "id": "USDC"
+                },
+                "id": "BNB",
+                "network": "BEP20",
+                "active": null,
+                "deposit": true,
+                "withdraw": true,
+                "fee": null,
+                "precision": 0.000001,
+                "limits": {
+                    "withdraw": {
+                        "min": null,
+                        "max": null
+                    },
+                    "deposit": {
+                        "min": null,
+                        "max": null
+                    }
+                }
+            }
+        },
+        "limits": {
+            "withdraw": {
+                "min": null,
+                "max": null
+            },
+            "deposit": {
+                "min": null,
+                "max": null
+            }
+        }
+    }
+}

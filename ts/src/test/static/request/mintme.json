@@ -1,0 +1,611 @@
+{
+    "exchange": "mintme",
+    "skipKeys": [],
+    "options": {
+        "tokenTypes": {
+            "Dance and music": "common"
+        }
+    },
+    "outputType": "json",
+    "apiKey": "key",
+    "secret": "secret",
+    "methods": {
+        "fetchCurrencies": [
+            {
+                "description": "all currencies",
+                "method": "fetchCurrencies",
+                "url": "https://www.mintme.com/dev/api/v2/open/assets/",
+                "input": []
+            }
+        ],
+        "fetchTradingFees": [
+            {
+                "description": "all fees",
+                "method": "fetchTradingFees",
+                "url": "https://www.mintme.com/dev/api/v2/open/assets/",
+                "input": []
+            }
+        ],
+        "fetchTicker": [
+            {
+                "description": "one ticker",
+                "method": "fetchTicker",
+                "url": "https://www.mintme.com/dev/api/v2/open/summary/?offset=0&limit=10000",
+                "input": [
+                    "MINTME/USDT"
+                ]
+            }
+        ],
+        "fetchTickers": [
+            {
+                "description": "all tickers",
+                "method": "fetchTickers",
+                "url": "https://www.mintme.com/dev/api/v2/open/summary/?offset=0&limit=10000",
+                "input": []
+            }
+        ],
+        "fetchOrderBook": [
+            {
+                "description": "full order book",
+                "method": "fetchOrderBook",
+                "url": "https://www.mintme.com/dev/api/v2/open/orderbook/MINTME_USDT",
+                "input": [
+                    "MINTME/USDT"
+                ]
+            },
+            {
+                "description": "order book with a limit",
+                "method": "fetchOrderBook",
+                "url": "https://www.mintme.com/dev/api/v2/open/orderbook/MINTME_USDT?depth=10",
+                "input": [
+                    "MINTME/USDT",
+                    10
+                ]
+            },
+            {
+                "description": "the limit is capped at 100",
+                "method": "fetchOrderBook",
+                "url": "https://www.mintme.com/dev/api/v2/open/orderbook/MINTME_USDT?depth=100",
+                "input": [
+                    "MINTME/USDT",
+                    500
+                ]
+            },
+            {
+                "description": "the best bid and ask only",
+                "method": "fetchOrderBook",
+                "url": "https://www.mintme.com/dev/api/v2/open/orderbook/MINTME_USDT?depth=1",
+                "input": [
+                    "MINTME/USDT",
+                    null,
+                    {
+                        "level": 1
+                    }
+                ]
+            }
+        ],
+        "fetchTrades": [
+            {
+                "description": "coin market",
+                "method": "fetchTrades",
+                "url": "https://www.mintme.com/dev/api/v2/open/trades/MINTME_BTC",
+                "input": [
+                    "MINTME/BTC"
+                ]
+            },
+            {
+                "description": "token with spaces in the name",
+                "method": "fetchTrades",
+                "url": "https://www.mintme.com/dev/api/v2/open/trades/Dance%20and%20music_MINTME",
+                "input": [
+                    "DANCE AND MUSIC/MINTME"
+                ]
+            }
+        ],
+        "fetchOHLCV": [
+            {
+                "description": "default timeframe",
+                "method": "fetchOHLCV",
+                "url": "https://www.mintme.com/dev/api/v2/open/candles?market=MINTME_USDT&interval=1m",
+                "input": [
+                    "MINTME/USDT"
+                ]
+            },
+            {
+                "description": "with since and limit",
+                "method": "fetchOHLCV",
+                "url": "https://www.mintme.com/dev/api/v2/open/candles?market=MINTME_USDT&interval=1h&start=1798063200&limit=10",
+                "input": [
+                    "MINTME/USDT",
+                    "1h",
+                    1798063200000,
+                    10
+                ]
+            },
+            {
+                "description": "with until",
+                "method": "fetchOHLCV",
+                "url": "https://www.mintme.com/dev/api/v2/open/candles?market=MINTME_USDT&interval=1d&start=1797206400&limit=5&end=1798070400",
+                "input": [
+                    "MINTME/USDT",
+                    "1d",
+                    1797206400000,
+                    5,
+                    {
+                        "until": 1798070400000
+                    }
+                ]
+            },
+            {
+                "description": "since is rounded up to the next second",
+                "method": "fetchOHLCV",
+                "url": "https://www.mintme.com/dev/api/v2/open/candles?market=MINTME_USDT&interval=1d&start=1797897601&limit=1",
+                "input": [
+                    "MINTME/USDT",
+                    "1d",
+                    1797897600001,
+                    1
+                ]
+            },
+            {
+                "description": "with the till alias",
+                "method": "fetchOHLCV",
+                "url": "https://www.mintme.com/dev/api/v2/open/candles?market=MINTME_USDT&interval=1d&limit=5&end=1797984000",
+                "input": [
+                    "MINTME/USDT",
+                    "1d",
+                    null,
+                    5,
+                    {
+                        "till": 1797984000000
+                    }
+                ]
+            }
+        ],
+        "fetchBalance": [
+            {
+                "description": "balance",
+                "method": "fetchBalance",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/wallet/balances",
+                "input": [],
+                "headers": {
+                    "X-API-ID": "key",
+                    "X-API-KEY": "secret"
+                }
+            }
+        ],
+        "createOrder": [
+            {
+                "description": "amount and price are cut to the precision of the market",
+                "method": "createOrder",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders",
+                "input": [
+                    "MINTME/BTC",
+                    "limit",
+                    "buy",
+                    250.56789,
+                    1.64e-8
+                ],
+                "output": {
+                    "base": "MINTME",
+                    "quote": "BTC",
+                    "action": "buy",
+                    "amountInput": "250.5678",
+                    "priceInput": "0.000000016",
+                    "marketPrice": false,
+                    "donationAmount": ""
+                },
+                "headers": {
+                    "X-API-ID": "key",
+                    "X-API-KEY": "secret"
+                }
+            },
+            {
+                "description": "the default timeInForce is accepted",
+                "method": "createOrder",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders",
+                "input": [
+                    "MINTME/BTC",
+                    "limit",
+                    "buy",
+                    1000,
+                    1.6e-8,
+                    {
+                        "timeInForce": "GTC"
+                    }
+                ],
+                "output": {
+                    "base": "MINTME",
+                    "quote": "BTC",
+                    "action": "buy",
+                    "amountInput": "1000",
+                    "priceInput": "0.000000016",
+                    "marketPrice": false,
+                    "donationAmount": ""
+                },
+                "headers": {
+                    "X-API-ID": "key",
+                    "X-API-KEY": "secret"
+                }
+            },
+            {
+                "description": "limit buy",
+                "method": "createOrder",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders",
+                "input": [
+                    "MINTME/BTC",
+                    "limit",
+                    "buy",
+                    1000,
+                    1.6e-8
+                ],
+                "output": {
+                    "base": "MINTME",
+                    "quote": "BTC",
+                    "action": "buy",
+                    "amountInput": "1000",
+                    "priceInput": "0.000000016",
+                    "marketPrice": false,
+                    "donationAmount": ""
+                },
+                "headers": {
+                    "X-API-ID": "key",
+                    "X-API-KEY": "secret"
+                }
+            },
+            {
+                "description": "limit sell of a token with spaces in the name",
+                "method": "createOrder",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders",
+                "input": [
+                    "DANCE AND MUSIC/MINTME",
+                    "limit",
+                    "sell",
+                    250.5,
+                    0.36
+                ],
+                "output": {
+                    "base": "Dance and music",
+                    "quote": "MINTME",
+                    "action": "sell",
+                    "amountInput": "250.5",
+                    "priceInput": "0.36",
+                    "marketPrice": false,
+                    "donationAmount": ""
+                },
+                "headers": {
+                    "X-API-ID": "key",
+                    "X-API-KEY": "secret"
+                }
+            },
+            {
+                "description": "the type of a token is loaded before its first order",
+                "method": "createOrder",
+                "url": "https://www.mintme.com/dev/api/v2/auth/currencies/BITCORN",
+                "input": [
+                    "BITCORN/MINTME",
+                    "limit",
+                    "buy",
+                    10,
+                    2
+                ],
+                "headers": {
+                    "X-API-ID": "key",
+                    "X-API-KEY": "secret"
+                }
+            },
+            {
+                "description": "market buy",
+                "method": "createOrder",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders",
+                "input": [
+                    "MINTME/USDT",
+                    "market",
+                    "buy",
+                    1000
+                ],
+                "output": {
+                    "base": "MINTME",
+                    "quote": "USDT",
+                    "action": "buy",
+                    "amountInput": "1000",
+                    "priceInput": "0",
+                    "marketPrice": true,
+                    "donationAmount": ""
+                },
+                "headers": {
+                    "X-API-ID": "key",
+                    "X-API-KEY": "secret"
+                }
+            },
+            {
+                "description": "market sell",
+                "method": "createOrder",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders",
+                "input": [
+                    "MINTME/USDT",
+                    "market",
+                    "sell",
+                    1000
+                ],
+                "output": {
+                    "base": "MINTME",
+                    "quote": "USDT",
+                    "action": "sell",
+                    "amountInput": "1000",
+                    "priceInput": "0",
+                    "marketPrice": true,
+                    "donationAmount": ""
+                },
+                "headers": {
+                    "X-API-ID": "key",
+                    "X-API-KEY": "secret"
+                }
+            }
+        ],
+        "createOrders": [
+            {
+                "description": "two orders",
+                "method": "createOrders",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders/batch",
+                "input": [
+                    [
+                        {
+                            "symbol": "MINTME/BTC",
+                            "type": "limit",
+                            "side": "buy",
+                            "amount": 1000,
+                            "price": 1.6e-8
+                        },
+                        {
+                            "symbol": "MINTME/USDT",
+                            "type": "market",
+                            "side": "sell",
+                            "amount": 1000
+                        }
+                    ]
+                ],
+                "output": {
+                    "orders": [
+                        {
+                            "base": "MINTME",
+                            "quote": "BTC",
+                            "action": "buy",
+                            "amountInput": "1000",
+                            "priceInput": "0.000000016",
+                            "marketPrice": false,
+                            "donationAmount": ""
+                        },
+                        {
+                            "base": "MINTME",
+                            "quote": "USDT",
+                            "action": "sell",
+                            "amountInput": "1000",
+                            "priceInput": "0",
+                            "marketPrice": true,
+                            "donationAmount": ""
+                        }
+                    ]
+                }
+            }
+        ],
+        "cancelOrder": [
+            {
+                "description": "cancel an order",
+                "method": "cancelOrder",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders/4?base=MINTME&quote=BTC",
+                "input": [
+                    "4",
+                    "MINTME/BTC"
+                ]
+            },
+            {
+                "description": "token with spaces in the name",
+                "method": "cancelOrder",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders/4?base=Dance%20and%20music&quote=MINTME",
+                "input": [
+                    "4",
+                    "DANCE AND MUSIC/MINTME"
+                ]
+            }
+        ],
+        "cancelOrders": [
+            {
+                "description": "cancel two orders",
+                "method": "cancelOrders",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders/batch",
+                "input": [
+                    [
+                        "12",
+                        "13"
+                    ],
+                    "MINTME/BTC"
+                ],
+                "output": {
+                    "orders": [
+                        {
+                            "id": "12",
+                            "base": "MINTME",
+                            "quote": "BTC"
+                        },
+                        {
+                            "id": "13",
+                            "base": "MINTME",
+                            "quote": "BTC"
+                        }
+                    ]
+                }
+            }
+        ],
+        "fetchOpenOrders": [
+            {
+                "description": "all markets with a limit",
+                "method": "fetchOpenOrders",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders/active?offset=0&limit=5",
+                "input": [
+                    null,
+                    null,
+                    5
+                ]
+            },
+            {
+                "description": "one market",
+                "method": "fetchOpenOrders",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders/active?offset=0&limit=101",
+                "input": [
+                    "MINTME/BTC",
+                    null,
+                    5
+                ]
+            }
+        ],
+        "fetchMyTrades": [
+            {
+                "description": "all markets with an offset",
+                "method": "fetchMyTrades",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders/finished?offset=101&limit=101",
+                "input": [
+                    null,
+                    null,
+                    null,
+                    {
+                        "offset": 101
+                    }
+                ]
+            },
+            {
+                "description": "one market",
+                "method": "fetchMyTrades",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders/finished?offset=0&limit=101",
+                "input": [
+                    "MINTME/BTC",
+                    1798063200000,
+                    5
+                ]
+            }
+        ],
+        "fetchDepositAddress": [
+            {
+                "description": "native coin of a network",
+                "method": "fetchDepositAddress",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/wallet/addresses",
+                "input": [
+                    "MINTME"
+                ]
+            }
+        ],
+        "fetchDepositAddresses": [
+            {
+                "description": "all addresses",
+                "method": "fetchDepositAddresses",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/wallet/addresses",
+                "input": []
+            }
+        ],
+        "fetchDepositsWithdrawals": [
+            {
+                "description": "all currencies with a limit",
+                "method": "fetchDepositsWithdrawals",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/wallet/history?offset=0&limit=5",
+                "input": [
+                    null,
+                    null,
+                    5
+                ]
+            }
+        ],
+        "fetchDeposits": [
+            {
+                "description": "one currency",
+                "method": "fetchDeposits",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/wallet/history?offset=0&limit=101",
+                "input": [
+                    "MINTME",
+                    null,
+                    5
+                ]
+            }
+        ],
+        "fetchWithdrawals": [
+            {
+                "description": "one currency",
+                "method": "fetchWithdrawals",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/wallet/history?offset=0&limit=101",
+                "input": [
+                    "MINTME",
+                    null,
+                    5
+                ]
+            }
+        ],
+        "withdraw": [
+            {
+                "description": "with the network parameter",
+                "method": "withdraw",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/wallet/withdraw",
+                "input": [
+                    "USDT",
+                    25,
+                    "0xda60fef80cba9356f6800c11de2ae01cd03ddc33",
+                    {
+                        "network": "BEP20"
+                    }
+                ],
+                "output": {
+                    "currency": "USDT",
+                    "amount": "25",
+                    "address": "0xda60fef80cba9356f6800c11de2ae01cd03ddc33",
+                    "network": "BNB"
+                }
+            },
+            {
+                "description": "a coin goes to its native network by default",
+                "method": "withdraw",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/wallet/withdraw",
+                "input": [
+                    "BTC",
+                    0.01,
+                    "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
+                ],
+                "output": {
+                    "currency": "BTC",
+                    "amount": "0.01",
+                    "address": "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq",
+                    "network": "BTC"
+                }
+            },
+            {
+                "description": "a coin of multiple networks goes to its native network by default",
+                "method": "withdraw",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/wallet/withdraw",
+                "input": [
+                    "MINTME",
+                    20,
+                    "0xda60fef80cba9356f6800c11de2ae01cd03ddc33"
+                ],
+                "output": {
+                    "currency": "MINTME",
+                    "amount": "20",
+                    "address": "0xda60fef80cba9356f6800c11de2ae01cd03ddc33",
+                    "network": "MINTME"
+                }
+            },
+            {
+                "description": "a token goes to its main network by default",
+                "method": "withdraw",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/wallet/withdraw",
+                "input": [
+                    "DANCE AND MUSIC",
+                    50,
+                    "0xda60fef80cba9356f6800c11de2ae01cd03ddc33"
+                ],
+                "output": {
+                    "currency": "Dance and music",
+                    "amount": "50",
+                    "address": "0xda60fef80cba9356f6800c11de2ae01cd03ddc33",
+                    "network": "MINTME"
+                }
+            }
+        ]
+    }
+}

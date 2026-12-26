@@ -2144,6 +2144,22 @@
             }
         }
     },
+    "mintme": {
+        "until": "2027-06-30",
+        "preferredSpotSymbol": "MINTME/USDT",
+        "skipMethods": {
+            "ticker": {
+                "compareOHLC": "open is derived from the 24h percentage, which the API rounds to 2 decimals",
+                "lastBetweenBidAsk": "the spread can be wider than 1%",
+                "maxIncrease": "a community token with few trades can move by any percentage",
+                "compareQuoteVolumeBaseVolume": "the 24h high and low are rounded to 4 decimals on some token markets"
+            },
+            "fetchOHLCV": {
+                "compareAmountToZero": "the API omits the candles without trades",
+                "compareTimestampToLimit": "the API omits the candles without trades"
+            }
+        }
+    },
     "modetrade": {
         "httpsProxy": "http://188.245.226.105:8911",
         "wsProxy": "http://188.245.226.105:8911",
