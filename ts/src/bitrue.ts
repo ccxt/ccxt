@@ -142,8 +142,12 @@ export default class bitrue extends Exchange {
                 '1h': '1H',
                 '2h': '2H',
                 '4h': '4H',
+                '6h': '6h', // swap only
+                '8h': '8h', // swap only
+                '12h': '12H',
                 '1d': '1D',
                 '1w': '1W',
+                '1M': '1month', // swap only
             },
             'urls': {
                 'logo': 'https://github.com/user-attachments/assets/67abe346-1273-461a-bd7c-42fa32907c8e',
@@ -476,7 +480,12 @@ export default class bitrue extends Exchange {
                         '5m': '5min',
                         '15m': '15min',
                         '30m': '30min',
-                        '1h': '1h',
+                        '1h': '60min',
+                        '2h': '2h',
+                        '4h': '4h',
+                        '6h': '6h',
+                        '8h': '8h',
+                        '12h': '12h',
                         '1d': '1day',
                         '1w': '1week',
                         '1M': '1month',
@@ -1474,10 +1483,14 @@ export default class bitrue extends Exchange {
         const timeframes: Dict = this.options['timeframes'];
         if (market['swap']) {
             const timeframesFuture = this.safeDict (timeframes, 'future', {});
+            const interval = this.safeString (timeframesFuture, timeframe);
+            if (interval === undefined) {
+                throw new NotSupported (this.id + ' fetchOHLCV does not support timeframe ' + timeframe + ' for swap markets');
+            }
             const swapRequest: Dict = {
                 'contractName': market['id'],
-                // 1min / 5min / 15min / 30min / 1h / 1day / 1week / 1month
-                'interval': this.safeString (timeframesFuture, timeframe, '1min'),
+                // 1min / 5min / 15min / 30min / 60min / 2h / 4h / 6h / 8h / 12h / 1day / 1week / 1month
+                'interval': interval,
             };
             if (limit !== undefined) {
                 swapRequest['limit'] = limit;
@@ -1495,10 +1508,14 @@ export default class bitrue extends Exchange {
             throw new NotSupported (this.id + ' fetchOHLCV only support spot & swap markets');
         }
         const timeframesSpot = this.safeDict (timeframes, 'spot', {});
+        const scale = this.safeString (timeframesSpot, timeframe);
+        if (scale === undefined) {
+            throw new NotSupported (this.id + ' fetchOHLCV does not support timeframe ' + timeframe + ' for spot markets');
+        }
         const request: Dict = {
             'symbol': market['id'],
             // 1m / 5m / 15m / 30m / 1H / 2H / 4H / 12H / 1D / 1W
-            'scale': this.safeString (timeframesSpot, timeframe, '1m'),
+            'scale': scale,
         };
         if (limit !== undefined) {
             request['limit'] = limit;
