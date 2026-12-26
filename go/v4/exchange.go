@@ -741,6 +741,10 @@ func (this *BaseExchange) ParseNumber(v any, a ...any) *float64 {
 	if err == nil {
 		return &f
 	}
+	// unparseable values fall back to the default, like in TS
+	if len(a) > 0 {
+		return toFloat64Ptr(safeOptionalDefault(a))
+	}
 	return nil
 }
 
