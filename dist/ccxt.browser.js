@@ -186453,7 +186453,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
 }
 // this is updated by vss.js when building
-_define_property(BaseExchange, "ccxtVersion", '4.5.98');
+_define_property(BaseExchange, "ccxtVersion", '4.5.99');
 class Exchange extends BaseExchange {
     async closePosition(symbol, side = undefined, params = {}) {
         throw new _errors_js__rspack_import_3.NotSupported(this.id + ' closePosition() is not supported yet');
@@ -212286,6 +212286,17 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
                 request['icebergQty'] = this.amountToPrecision(symbol, icebergAmount);
             }
         }
+        if (isAlgoOrder) {
+            const triggerPriceType = this.safeString(paramsStp, 'triggerPriceType');
+            if (triggerPriceType !== undefined) {
+                const types = {
+                    'last': 'CONTRACT_PRICE',
+                    'mark': 'MARK_PRICE'
+                };
+                request['workingType'] = this.safeString(types, triggerPriceType, triggerPriceType);
+                omitKeys.push('triggerPriceType');
+            }
+        }
         const requestParams = this.omit(paramsStp, omitKeys);
         return this.extend(request, requestParams);
     }
@@ -212851,6 +212862,7 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
      * @param {boolean} [params.trigger] set to true if you would like to fetch portfolio margin account conditional orders
      * @param {boolean} [params.stock] set to true if you would like to fetch tokenized stock orders
      * @param {string} [params.subType] "linear" or "inverse"
+     * @param {boolean} [params.warnWithoutSymbol] whether to warn if symbol is not provided
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */ async fetchOpenOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -212883,7 +212895,9 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
         } else if (!stock) {
             const warnWithoutSymbol = this.safeBool(this.options['fetchOpenOrders'], 'warnWithoutSymbol');
             const optValue = this.safeBool(this.options, 'warnOnFetchOpenOrdersWithoutSymbol'); // for backward compatibility
-            if (optValue === true || optValue === undefined && warnWithoutSymbol === true) {
+            const [paramValue, paramsSymbolWarn] = this.handleParamBool(paramsMarginMode, 'warnWithoutSymbol');
+            paramsMarginMode = paramsSymbolWarn;
+            if (paramValue !== false && (optValue === true || optValue === undefined && warnWithoutSymbol === true)) {
                 throw new _base_errors_js__rspack_import_2.ExchangeError(this.id + ' fetchOpenOrders() WARNING: fetching open orders without specifying a symbol has stricter rate limits (10 times more for spot, 40 times more for other markets) compared to requesting with symbol argument. To acknowledge this warning, set ' + this.id + '.options["fetchOpenOrders"]["warnWithoutSymbol"] = false to suppress this warning message.');
             }
         }
