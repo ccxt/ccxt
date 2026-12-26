@@ -2877,6 +2877,13 @@ export default class bybit extends Exchange {
         }
         request['limit'] = limitResolved; // max 1000, default 1000
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('end', request, paramsPaginate);
+        const start = this.safeInteger (requestUntil, 'start');
+        const end = this.safeInteger (requestUntil, 'end');
+        if ((start !== undefined) && (limit !== undefined) && (end !== undefined)) {
+            // the exchange counts back from end, so with a limit until only caps the window
+            const windowEnd = (this.sum (start, limit * this.parseTimeframe (timeframe) * 1000) as number) - 1;
+            requestUntil['end'] = Math.min (windowEnd, end);
+        }
         requestUntil['interval'] = this.safeString (this.timeframes, timeframe, timeframe);
         const response: Dict = await this.fetchMarketKlines (market, requestUntil, paramsUntil);
         //
