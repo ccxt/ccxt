@@ -440,6 +440,9 @@ function testSafeNumber () {
     assert (exchange.safeNumber (inputList, 'list') === undefined);
     assert (exchange.safeNumber (inputList, 'dict') === undefined);
     assert (exchange.safeNumber (inputList, 'str') === undefined);
+    // non-numeric strings are not zero
+    assert (exchange.safeNumber (inputDict, 'str') === undefined);
+    assert (exchange.safeNumber (inputDict, 'str', 1.5) === 1.5);
 
     // safeNumber2
     assert (exchange.safeNumber2 (inputDict, 'a', 'i') === exchange.parseNumber (1));
