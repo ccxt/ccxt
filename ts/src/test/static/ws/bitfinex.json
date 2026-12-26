@@ -3,6 +3,72 @@
     "skipKeys": [],
     "options": {},
     "methods": {
+        "watchOHLCV": [
+            {
+                "description": "swap ohlcv 1m: the market id has a colon of its own",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m"
+                ],
+                "url": "wss://api-pub.bitfinex.com/ws/2",
+                "messages": [
+                    {
+                        "event": "subscribed",
+                        "channel": "candles",
+                        "chanId": 873211,
+                        "key": "trade:1m:tBTCF0:USTF0"
+                    },
+                    [
+                        873211,
+                        [
+                            [
+                                1798093380000,
+                                47953,
+                                47958,
+                                47958,
+                                47932,
+                                0.52185932
+                            ],
+                            [
+                                1798093320000,
+                                47978,
+                                47959,
+                                47992,
+                                47940,
+                                0.92148703
+                            ]
+                        ]
+                    ]
+                ],
+                "sentMessages": [
+                    {
+                        "event": "subscribe",
+                        "channel": "candles",
+                        "key": "trade:1m:tBTCF0:USTF0"
+                    }
+                ],
+                "parsedResponses": [
+                    [
+                        [
+                            1798093320000,
+                            47978,
+                            47992,
+                            47940,
+                            47959,
+                            0.92148703
+                        ],
+                        [
+                            1798093380000,
+                            47953,
+                            47958,
+                            47932,
+                            47958,
+                            0.52185932
+                        ]
+                    ]
+                ]
+            }
+        ],
         "watchTicker": [
             {
                 "description": "positive relative change",
