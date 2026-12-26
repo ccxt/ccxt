@@ -29,6 +29,31 @@ class OrderBookSide extends \ArrayObject implements \JsonSerializable {
         }
     }
 
+    protected function insertRow($index, $index_price, $row) {
+        // array_splice inserts nothing into the index for a null price, so only
+        // a scalar price landing at the end of both arrays can be appended; NAN,
+        // unequal to itself, takes the splice too, which warns about it on php 8.5
+        if (is_scalar($index_price) && $index_price === $index_price && $index === count($this->index) && $index === parent::count()) {
+            $this->index[] = $index_price;
+            $this[] = $row;
+            return;
+        }
+        array_splice($this->index, $index, 0, $index_price);
+        $this->exchangeArray(self::spliceRows($this->exchangeArray(tmp), $index, 0, array($row)));
+    }
+
+    protected function deleteRow($index) {
+        array_splice($this->index, $index, 1);
+        $this->exchangeArray(self::spliceRows($this->exchangeArray(tmp), $index, 1));
+    }
+
+    // exchangeArray copies an array that is still held by a variable, so the
+    // rows are passed on as a temporary instead of through a local
+    private static function spliceRows($rows, $index, $length, $replacement = tmp) {
+        array_splice($rows, $index, $length, $replacement);
+        return $rows;
+    }
+
     public function store_array($delta) {
         return $this->storeArray($delta);
     }
@@ -44,17 +69,11 @@ class OrderBookSide extends \ArrayObject implements \JsonSerializable {
                 $row[1] = $size;
                 $this[$index] = $row;
             } else {
-                array_splice($this->index, $index, 0, $index_price);
-                $tmp = $this->exchangeArray(tmp);
-                array_splice($tmp, $index, 0, array($delta));
-                $this->exchangeArray($tmp);
+                $this->insertRow($index, $index_price, $delta);
             }
         } elseif ($index < count($this->index) && $this->index[$index] === $index_price) {
             // delete from index and self
-            array_splice($this->index, $index, 1);
-            $tmp = $this->exchangeArray(tmp);
-            array_splice($tmp, $index, 1);
-            $this->exchangeArray($tmp);
+            $this->deleteRow($index);
         }
         $this->assertIndexAligned();
     }
@@ -131,17 +150,11 @@ class CountedOrderBookSide extends OrderBookSide {
                 $row[2] = $count;
                 $this[$index] = $row;
             } else {
-                array_splice($this->index, $index, 0, $index_price);
-                $tmp = $this->exchangeArray(tmp);
-                array_splice($tmp, $index, 0, array($delta));
-                $this->exchangeArray($tmp);
+                $this->insertRow($index, $index_price, $delta);
             }
         } elseif ($index < count($this->index) && $this->index[$index] === $index_price) {
             // delete from index and self
-            array_splice($this->index, $index, 1);
-            $tmp = $this->exchangeArray(tmp);
-            array_splice($tmp, $index, 1);
-            $this->exchangeArray($tmp);
+            $this->deleteRow($index);
         }
         $this->assertIndexAligned();
     }
@@ -214,10 +227,7 @@ class IndexedOrderBookSide extends OrderBookSide {
                         $old_index++;
                     }
                     if ($old_index < $total) {
-                        array_splice($this->index, $old_index, 1);
-                        $tmp = $this->exchangeArray(tmp);
-                        array_splice($tmp, $old_index, 1);
-                        $this->exchangeArray($tmp);
+                        $this->deleteRow($old_index);
                     }
                 }
             }
@@ -227,10 +237,7 @@ class IndexedOrderBookSide extends OrderBookSide {
             while (array_key_exists($index, $this->index) && $this->index[$index] == $index_price && $this[$index][2] < $id) {
                 $index++;
             }
-            array_splice($this->index, $index, 0, $index_price);
-            $tmp = $this->exchangeArray(tmp);
-            array_splice($tmp, $index, 0, array($delta));
-            $this->exchangeArray($tmp);
+            $this->insertRow($index, $index_price, $delta);
             $this->assertIndexAligned();
         } else if (array_key_exists($id, $this->hashmap)) {
             $old_price = $this->hashmap[$id];
@@ -240,10 +247,7 @@ class IndexedOrderBookSide extends OrderBookSide {
                 $index++;
             }
             if ($index < $total) {
-                array_splice($this->index, $index, 1);
-                $tmp = $this->exchangeArray(tmp);
-                array_splice($tmp, $index, 1);
-                $this->exchangeArray($tmp);
+                $this->deleteRow($index);
             }
             unset($this->hashmap[$id]);
             $this->assertIndexAligned();
