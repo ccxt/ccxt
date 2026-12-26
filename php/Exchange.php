@@ -2644,6 +2644,10 @@ class BaseExchange {
             return null;
         }
         $s = (string) $x;
+        if (is_float($x) && is_finite($x)) {
+            // (string) rounds to the 'precision' ini setting (14 digits), var_export round-trips
+            $s = preg_replace('/\.0(?=$|E)/', '', var_export($x, true));
+        }
         if (!is_float($x) && !is_int($x)) {
             return $s;
         }
