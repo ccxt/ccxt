@@ -284,6 +284,176 @@
         ],
         "watchTicker": [
             {
+                "description": "inverse swap ticker",
+                "input": [
+                    "BTC/USD:BTC"
+                ],
+                "url": "wss://stream.bybit.com/v5/public/inverse",
+                "messages": [
+                    {
+                        "topic": "tickers.BTCUSD",
+                        "type": "snapshot",
+                        "data": {
+                            "symbol": "BTCUSD",
+                            "tickDirection": "ZeroMinusTick",
+                            "price24hPcnt": "0.044214",
+                            "lastPrice": "49652.30",
+                            "prevPrice24h": "47549.90",
+                            "highPrice24h": "49917.60",
+                            "lowPrice24h": "47465.50",
+                            "prevPrice1h": "49647.50",
+                            "markPrice": "49654.81",
+                            "indexPrice": "49684.07",
+                            "openInterest": "425867416",
+                            "openInterestValue": "8576.56",
+                            "turnover24h": "4652.8641",
+                            "volume24h": "227056789.0000",
+                            "fundingIntervalHour": "8",
+                            "fundingCap": "0.005",
+                            "singleOpenInterest": "212933708",
+                            "singleOpenInterestValue": "4288.28",
+                            "nextFundingTime": "1798185600000",
+                            "fundingRate": "-0.00001187",
+                            "bid1Price": "49657.50",
+                            "bid1Size": "59187",
+                            "ask1Price": "49657.60",
+                            "ask1Size": "273",
+                            "preOpenPrice": "",
+                            "preQty": "",
+                            "curPreListingPhase": ""
+                        },
+                        "cs": 126097237785,
+                        "ts": 1798181581838
+                    },
+                    {
+                        "topic": "tickers.BTCUSD",
+                        "type": "delta",
+                        "data": {
+                            "symbol": "BTCUSD",
+                            "ask1Price": "49657.60",
+                            "ask1Size": "1957"
+                        },
+                        "cs": 126097238035,
+                        "ts": 1798181582138
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "op": "subscribe",
+                        "req_id": 1,
+                        "args": [
+                            "tickers.BTCUSD"
+                        ]
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "symbol": "BTC/USD:BTC",
+                        "timestamp": 1798181581838,
+                        "datetime": "2026-12-25T06:53:01.838Z",
+                        "high": 49917.6,
+                        "low": 47465.5,
+                        "bid": 49657.5,
+                        "bidVolume": 59187,
+                        "ask": 49657.6,
+                        "askVolume": 273,
+                        "vwap": 48799.35973199819,
+                        "open": 47549.9,
+                        "close": 49652.3,
+                        "last": 49652.3,
+                        "previousClose": null,
+                        "change": 2102.4,
+                        "percentage": 4.4214,
+                        "average": 48601.1,
+                        "baseVolume": 4652.8641,
+                        "quoteVolume": 227056789,
+                        "markPrice": 49654.81,
+                        "indexPrice": 49684.07,
+                        "info": {
+                            "symbol": "BTCUSD",
+                            "tickDirection": "ZeroMinusTick",
+                            "price24hPcnt": "0.044214",
+                            "lastPrice": "49652.30",
+                            "prevPrice24h": "47549.90",
+                            "highPrice24h": "49917.60",
+                            "lowPrice24h": "47465.50",
+                            "prevPrice1h": "49647.50",
+                            "markPrice": "49654.81",
+                            "indexPrice": "49684.07",
+                            "openInterest": "425867416",
+                            "openInterestValue": "8576.56",
+                            "turnover24h": "4652.8641",
+                            "volume24h": "227056789.0000",
+                            "fundingIntervalHour": "8",
+                            "fundingCap": "0.005",
+                            "singleOpenInterest": "212933708",
+                            "singleOpenInterestValue": "4288.28",
+                            "nextFundingTime": "1798185600000",
+                            "fundingRate": "-0.00001187",
+                            "bid1Price": "49657.50",
+                            "bid1Size": "59187",
+                            "ask1Price": "49657.60",
+                            "ask1Size": "273",
+                            "preOpenPrice": "",
+                            "preQty": "",
+                            "curPreListingPhase": ""
+                        }
+                    },
+                    {
+                        "symbol": "BTC/USD:BTC",
+                        "timestamp": 1798181582138,
+                        "datetime": "2026-12-25T06:53:02.138Z",
+                        "high": 49917.6,
+                        "low": 47465.5,
+                        "bid": 49657.5,
+                        "bidVolume": 59187,
+                        "ask": 49657.6,
+                        "askVolume": 1957,
+                        "vwap": 48799.35973199819,
+                        "open": 47549.9,
+                        "close": 49652.3,
+                        "last": 49652.3,
+                        "previousClose": null,
+                        "change": 2102.4,
+                        "percentage": 4.4214,
+                        "average": 48601.1,
+                        "baseVolume": 4652.8641,
+                        "quoteVolume": 227056789,
+                        "markPrice": 49654.81,
+                        "indexPrice": 49684.07,
+                        "info": {
+                            "symbol": "BTCUSD",
+                            "tickDirection": "ZeroMinusTick",
+                            "price24hPcnt": "0.044214",
+                            "lastPrice": "49652.30",
+                            "prevPrice24h": "47549.90",
+                            "highPrice24h": "49917.60",
+                            "lowPrice24h": "47465.50",
+                            "prevPrice1h": "49647.50",
+                            "markPrice": "49654.81",
+                            "indexPrice": "49684.07",
+                            "openInterest": "425867416",
+                            "openInterestValue": "8576.56",
+                            "turnover24h": "4652.8641",
+                            "volume24h": "227056789.0000",
+                            "fundingIntervalHour": "8",
+                            "fundingCap": "0.005",
+                            "singleOpenInterest": "212933708",
+                            "singleOpenInterestValue": "4288.28",
+                            "nextFundingTime": "1798185600000",
+                            "fundingRate": "-0.00001187",
+                            "bid1Price": "49657.50",
+                            "bid1Size": "59187",
+                            "ask1Price": "49657.60",
+                            "ask1Size": "1957",
+                            "preOpenPrice": "",
+                            "preQty": "",
+                            "curPreListingPhase": ""
+                        }
+                    }
+                ]
+            },
+            {
                 "description": "linear swap ticker",
                 "input": [
                     "BTC/USDT:USDT"

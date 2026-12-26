@@ -2562,8 +2562,10 @@ export default class bybit extends Exchange {
         const open = this.safeString (ticker, 'prevPrice24h');
         let percentage = this.safeString (ticker, 'price24hPcnt');
         percentage = Precise.stringMul (percentage, '100');
-        const quoteVolume = this.safeString (ticker, 'turnover24h');
-        const baseVolume = this.safeString (ticker, 'volume24h');
+        // inverse contracts report volume24h in the quote currency and turnover24h in the base currency
+        const isInverse = this.safeBool (marketResolved, 'inverse', false);
+        const baseVolume = isInverse ? this.safeString (ticker, 'turnover24h') : this.safeString (ticker, 'volume24h');
+        const quoteVolume = isInverse ? this.safeString (ticker, 'volume24h') : this.safeString (ticker, 'turnover24h');
         const bid = this.safeString (ticker, 'bid1Price');
         const ask = this.safeString (ticker, 'ask1Price');
         const high = this.safeString (ticker, 'highPrice24h');
