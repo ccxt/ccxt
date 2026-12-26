@@ -1670,13 +1670,26 @@ export default class gate extends gateRest {
         const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
         const awaitPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
         if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && !(type in this.positionsByType)) {
-            return await client.future (type + ':fetchPositionsSnapshot');
+            const snapshot = await client.future (type + ':fetchPositionsSnapshot');
+            return this.filterBySymbolsSinceLimit (snapshot, symbolsNormalized, since, limit, true);
         }
-        const positions = await this.subscribePrivate (url, messageHash, payload, channel, query, true);
-        if (this.newUpdates) {
-            return positions as Position[];
-        }
+        const newPositions = await this.subscribePrivate (url, messageHash, payload, channel, query, true);
+        // One socket read can carry several pushes, but only the first resolves the future.
         const cache = (type in this.positionsByType) ? this.positionsByType[type] : undefined;
+        if (this.newUpdates) {
+            if ((cache === undefined) || this.isEmpty (newPositions)) {
+                // An empty push leaves the previous update count in the cache.
+                return newPositions as Position[];
+            }
+            // The update count spans every symbol, so take the new rows before the symbol filter.
+            const newRowsCount = cache.getLimit (undefined, undefined);
+            const newRows = this.filterBySinceLimit (cache, undefined, newRowsCount, 'timestamp', true);
+            if (this.isEmpty (symbolsNormalized)) {
+                return this.filterBySinceLimit (newRows, since, limit, 'timestamp', true);
+            }
+            const symbolRows = this.filterByArray (newRows, 'symbol', symbolsNormalized, false);
+            return this.filterBySinceLimit (symbolRows, since, limit, 'timestamp', true);
+        }
         return this.filterBySymbolsSinceLimit (cache, symbolsNormalized, since, limit, true);
     }
 
@@ -1706,6 +1719,10 @@ export default class gate extends gateRest {
             if ((contracts !== undefined) && (contracts > 0)) {
                 cache.append (position);
             }
+        }
+        if (this.newUpdates) {
+            // Count only subsequent pushes, even when the caller did not await the snapshot.
+            cache.getLimit (undefined, undefined);
         }
         // don't remove the future from the .futures cache
         if (messageHash in client.futures) {

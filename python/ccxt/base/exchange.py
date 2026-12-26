@@ -375,8 +375,10 @@ class BaseExchange(object):
     synchronous = True
 
     def __init__(self, config: ConstructorArgs = {}):
-        self.aiohttp_trust_env = self.aiohttp_trust_env or self.trust_env
-        self.requests_trust_env = self.requests_trust_env or self.trust_env
+        self.aiohttp_trust_env = self.aiohttp_trust_env or config.get('aiohttp_trust_env', False) or \
+            self.trust_env or config.get('trust_env', False)
+        self.requests_trust_env = self.requests_trust_env or config.get('requests_trust_env', False) or \
+            self.trust_env or config.get('trust_env', False)
 
         self.limits = dict() if self.limits is None else self.limits
         self.exceptions = dict() if self.exceptions is None else self.exceptions
@@ -1368,7 +1370,7 @@ class BaseExchange(object):
     @staticmethod
     def ymd(timestamp, infix='-', fullYear=True):
         year_format = '%Y' if fullYear else '%y'
-        utc_datetime = datetime.datetime.fromtimestamp(int(timestamp // 1000), datetime.timezone.utc)
+        utc_datetime = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc) + datetime.timedelta(seconds=int(timestamp // 1000))
         return utc_datetime.strftime(year_format + infix + '%m' + infix + '%d')
 
     @staticmethod
@@ -1381,7 +1383,7 @@ class BaseExchange(object):
 
     @staticmethod
     def ymdhms(timestamp, infix=' '):
-        utc_datetime = datetime.datetime.fromtimestamp(int(timestamp // 1000), datetime.timezone.utc)
+        utc_datetime = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc) + datetime.timedelta(seconds=int(timestamp // 1000))
         return utc_datetime.strftime('%Y-%m-%d' + infix + '%H:%M:%S')
 
     @staticmethod
