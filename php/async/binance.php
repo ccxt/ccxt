@@ -9587,6 +9587,17 @@ class binance extends Exchange {
                 $request['icebergQty'] = $this->amount_to_precision($symbol, $icebergAmount);
             }
         }
+        if ($isAlgoOrder) {
+            $triggerPriceType = $this->safe_string($paramsStp, 'triggerPriceType');
+            if ($triggerPriceType !== null) {
+                $types = array(
+                    'last' => 'CONTRACT_PRICE',
+                    'mark' => 'MARK_PRICE',
+                );
+                $request['workingType'] = $this->safe_string($types, $triggerPriceType, $triggerPriceType);
+                $omitKeys[] = 'triggerPriceType';
+            }
+        }
         $requestParams = $this->omit($paramsStp, $omitKeys);
         return $this->extend($request, $requestParams);
     }
@@ -10163,6 +10174,7 @@ class binance extends Exchange {
          * @param {boolean} [$params.trigger] set to true if you would like to fetch portfolio margin account conditional orders
          * @param {boolean} [$params.stock] set to true if you would like to fetch tokenized stock orders
          * @param {string} [$params.subType] "linear" or "inverse"
+         * @param {boolean} [$params.warnWithoutSymbol] whether to warn if symbol is not provided
          * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
@@ -10191,7 +10203,9 @@ class binance extends Exchange {
         } elseif (!$stock) {
             $warnWithoutSymbol = $this->safe_bool($this->options['fetchOpenOrders'], 'warnWithoutSymbol');
             $optValue = $this->safe_bool($this->options, 'warnOnFetchOpenOrdersWithoutSymbol'); // for backward compatibility
-            if (($optValue === true) || ($optValue === null && ($warnWithoutSymbol === true))) {
+            list($paramValue, $paramsSymbolWarn) = $this->handle_param_bool($paramsMarginMode, 'warnWithoutSymbol');
+            $paramsMarginMode = $paramsSymbolWarn;
+            if (($paramValue !== false) && (($optValue === true) || ($optValue === null && ($warnWithoutSymbol === true)))) {
                 throw new ExchangeError($this->id . ' fetchOpenOrders() WARNING: fetching open orders without specifying a symbol has stricter rate limits (10 times more for spot, 40 times more for other markets) compared to requesting with symbol argument. To acknowledge this warning, set ' . $this->id . '.options["fetchOpenOrders"]["warnWithoutSymbol"] = false to suppress this warning message.');
             }
         }
