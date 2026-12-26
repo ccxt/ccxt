@@ -2097,25 +2097,56 @@ class testMainClass {
         if (this.info) {
             dump ('[INFO] STATIC RESPONSE TEST:', method, ':', data['description']);
         }
+        // an optional 'exception' names the error class the call must throw (e.g. an order the exchange rejected),
+        // matched by name against the formatted exception message, which carries the class name in every language
+        const expectedException = exchange.safeString (data, 'exception');
         try {
             const inputArgs = exchange.safeList (data, 'input');
             if (!isSync ()) {
                 const unifiedResult = await callExchangeMethodDynamically (exchange, method, this.sanitizeDataInput (inputArgs));
-                this.assertStaticResponseOutput (mockedExchange, skipKeys, unifiedResult, expectedResult);
-                this.assertStaticIsolatedPositions (mockedExchange, method, expectedResult);
+                if (expectedException === undefined) {
+                    this.assertStaticResponseOutput (mockedExchange, skipKeys, unifiedResult, expectedResult);
+                    this.assertStaticIsolatedPositions (mockedExchange, method, expectedResult);
+                }
             } else {
                 const unifiedResultSync = callExchangeMethodDynamicallySync (exchange, method, this.sanitizeDataInput (inputArgs));
-                this.assertStaticResponseOutput (mockedExchange, skipKeys, unifiedResultSync, expectedResult);
-                this.assertStaticIsolatedPositions (mockedExchange, method, expectedResult);
+                if (expectedException === undefined) {
+                    this.assertStaticResponseOutput (mockedExchange, skipKeys, unifiedResultSync, expectedResult);
+                    this.assertStaticIsolatedPositions (mockedExchange, method, expectedResult);
+                }
+            }
+            if (expectedException !== undefined) {
+                this.responseTestsFailed = true;
+                dump ('[TEST_FAILURE]' + '[' + this.lang + '][STATIC_RESPONSE]' + '[' + exchange.id + ']' + '[' + method + ']' + '[' + data['description'] + '] expected ' + expectedException + ' to be thrown');
             }
         }
         catch (e) {
-            this.responseTestsFailed = true;
-            const errorMessage = '[' + this.lang + '][STATIC_RESPONSE]' + '[' + exchange.id + ']' + '[' + method + ']' + '[' + data['description'] + ']' + exceptionMessage (e);
-            dump ('[TEST_FAILURE]' + errorMessage);
+            const thrownMessage = exceptionMessage (e);
+            const isExpectedException = (expectedException !== undefined) && this.exceptionClassMatches (thrownMessage, expectedException);
+            if (!isExpectedException) {
+                this.responseTestsFailed = true;
+                const errorMessage = '[' + this.lang + '][STATIC_RESPONSE]' + '[' + exchange.id + ']' + '[' + method + ']' + '[' + data['description'] + ']' + thrownMessage;
+                dump ('[TEST_FAILURE]' + errorMessage);
+            }
         }
         setFetchResponse (exchange, undefined); // reset state
         return true;
+    }
+
+    exceptionClassMatches (thrownMessage: string, exceptionName: string) {
+        // only the class name of the thrown error is matched, not its message or trace: python appends
+        // the traceback with source lines, so a TypeError raised on a 'raise InvalidOrder (...)' line
+        // carries the name too. the class name is on the first line in every language:
+        // js/python/rust/java '[Name]', go '[ccxtError]::[Name]::[...]', php '[ccxt\Name]', c# 'ccxt.Name: message'
+        const lines = thrownMessage.split ("\n");
+        const firstLine = lines[0];
+        const candidates = [ '[' + exceptionName + ']', '\\' + exceptionName + ']', 'ccxt.' + exceptionName + ':' ];
+        for (let i = 0; i < candidates.length; i++) {
+            if (firstLine.indexOf (candidates[i]) >= 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     wsRequestWasSent (exchange: any, url: string, id: string) {

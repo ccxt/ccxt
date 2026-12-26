@@ -2584,14 +2584,27 @@ impl Exchange {
         acc.unwrap_or(Value::Null)
     }
 
-    /// `parse_json(text)` — JSON parse. Mirrors CCXT `parseJson`, which
-    /// runs `onJsonResponse` first: when `quoteJsonNumbers` is on
-    /// (default), every object number VALUE is wrapped in quotes before
-    /// parsing so big integer ids (e.g. bingx's 18-digit `orderId`) and
-    /// precise decimals survive as strings instead of lossy f64/i64.
+    /// `parse_json(text)` — JSON parse. Mirrors CCXT `parseJson`. The text is
+    /// parsed as is first, so numbers stay numbers. Only when that document
+    /// carries an integer outside the safe range (beyond 2^53, e.g. bingx's
+    /// 18-digit `orderId`, detected by `has_unsafe_integer`) is the text
+    /// reparsed with every object number VALUE wrapped in quotes
+    /// (`quote_json_numbers`), so such ids survive as strings instead of
+    /// lossy f64/i64. An already parsed object/array is passed through.
     pub fn parse_json_value(&self, v: Value) -> Value {
         match v {
             Value::Str(s) => {
+                // like TS `parseJson`: a plain parse first, the numbers are
+                // requoted only when the document carries an integer beyond
+                // 2^53 (the only values a plain parse can lose), so numbers
+                // stay numbers and escaped json inside strings is not touched
+                let parsed = match serde_json::from_str::<serde_json::Value>(&s) {
+                    Ok(p) => p,
+                    Err(_) => return Value::Null,
+                };
+                if !has_unsafe_integer(&parsed) {
+                    return Value::from(parsed);
+                }
                 let prepared = quote_json_numbers(&s);
                 serde_json::from_str::<serde_json::Value>(&prepared).map(Value::from).unwrap_or(Value::Null)
             }
@@ -4315,6 +4328,26 @@ mod packb_tests {
     }
 }
 
+/// Mirrors TS `hasUnsafeInteger`: true when a number in the document is beyond
+/// `Number.MAX_SAFE_INTEGER` (2^53 - 1) in magnitude.
+fn has_unsafe_integer(v: &serde_json::Value) -> bool {
+    const MAX_SAFE: f64 = 9_007_199_254_740_991.0;
+    match v {
+        serde_json::Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                i.unsigned_abs() > MAX_SAFE as u64
+            } else if n.is_u64() {
+                true
+            } else {
+                n.as_f64().map(|f| f.abs() > MAX_SAFE).unwrap_or(false)
+            }
+        }
+        serde_json::Value::Array(a) => a.iter().any(has_unsafe_integer),
+        serde_json::Value::Object(m) => m.values().any(has_unsafe_integer),
+        _ => false,
+    }
+}
+
 /// Wrap JSON object number values in quotes before parsing so big integer ids
 /// and high-precision decimals survive as strings (matches TS `onJsonResponse`).
 fn quote_json_numbers(s: &str) -> String {
@@ -4384,5 +4417,13 @@ mod random_tests {
         assert_eq!(parsed.at("price").as_str(), Some("0.00010"));
         assert_eq!(parsed.at("arr").as_array().map(|a| a.len()), Some(2));
         assert_eq!(parsed.at("arr").as_array().and_then(|a| a.first()).and_then(Value::as_i64), Some(1));
+    }
+
+    #[test]
+    fn parse_json_value_keeps_safe_numbers_and_escaped_json_strings() {
+        let ex = Exchange::new(None);
+        let parsed = ex.parse_json_value(Value::from(r#"{"orderId":1656146426,"ClosingPrices":"{\"Daily\":61651.27}"}"#));
+        assert_eq!(parsed.at("orderId").as_i64(), Some(1656146426));
+        assert_eq!(parsed.at("ClosingPrices").as_str(), Some(r#"{"Daily":61651.27}"#));
     }
 }
