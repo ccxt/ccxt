@@ -30,7 +30,7 @@ public class SlimConcurrentList<T> : List<T>, IReadOnlyList<T>, IReadOnlyCollect
     /// The immutable view for readers that are not on the owner loop. Replaced wholesale
     /// by <see cref="Publish"/>, never edited in place.
     /// </summary>
-    public T[] Published
+    public virtual T[] Published
     {
         get { return _published; }
         set { _published = value ?? Array.Empty<T>(); }
@@ -42,7 +42,7 @@ public class SlimConcurrentList<T> : List<T>, IReadOnlyList<T>, IReadOnlyCollect
     /// </summary>
     public new T[] ToArray()
     {
-        return _published;
+        return this.Published;
     }
 
     /// <summary>

@@ -219,6 +219,9 @@ public class Tests
     {
         baseTestInstance.testWsOrderBookCopyAtomicity();
         baseTestInstance.testWsOrderBookSingleStore();
+        baseTestInstance.testWsOrderBookLazyFreeze();
+        baseTestInstance.testWsOrderBookFreezeRace();
+        baseTestInstance.testWsOrderBookSharedSides();
         baseTestInstance.testWsOrderBookSideCopyFidelity();
         Helper.Green(" [C#] OrderBook Copy() atomicity tests passed");
     }

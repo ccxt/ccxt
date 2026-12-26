@@ -33,9 +33,9 @@ public class OrderBookSide : SlimConcurrentList<object>, IOrderBookSide
 {
     IList<object> IOrderBookSide.this[int index] => (IList<object>)base[index];
     // Single owner: every mutator runs on the ws receive loop that owns the book.
-    // Nothing here takes a lock. After each mutation PublishSide() freezes this
-    // side into an immutable row array and asks the owning book to freeze the
-    // asks+bids pair, so a caller on another thread copies one consistent pair.
+    // Nothing here takes a lock. After each mutation PublishSide() tells the owning
+    // book, which freezes the asks+bids pair into immutable row arrays when it is next
+    // read, so a caller on another thread copies one consistent pair.
     internal OrderBook owner;
 
     // Set by every mutator; the owning book re-freezes this side only when it is set.
@@ -272,7 +272,7 @@ public class OrderBookSide : SlimConcurrentList<object>, IOrderBookSide
         if (this.Count > this._depth)
         {
             this.LimitCore();
-            this.Publish();
+            this.MarkDirty();
         }
     }
 
@@ -283,13 +283,60 @@ public class OrderBookSide : SlimConcurrentList<object>, IOrderBookSide
         if (this.owner != null)
         {
             // the owner refreshes and freezes both sides as one coherent pair
+            this.MarkDirty();
             this.owner.PublishRows();
+            if (this._shared)
+            {
+                this.owner.FreezeRows();
+            }
             return;
         }
         this.Publish();
     }
 
     internal decimal[] PublishedPrices = Array.Empty<decimal>();
+
+    // Two books hold this side. Neither lock covers the readers of the other book, so the
+    // rows of such a side are frozen by whoever changes them, after every change.
+    private bool _shared = false;
+
+    internal void Join(OrderBook book)
+    {
+        if (this.owner != null && this.owner != book)
+        {
+            this._shared = true;
+            this.MarkDirty();
+        }
+        this.owner = book;
+    }
+
+    // After a change: the rows have to be frozen again, by the owning book at the next read
+    internal void MarkDirty()
+    {
+        this._dirty = true;
+        if (this._shared)
+        {
+            this.Publish();
+            this._dirty = false;
+        }
+    }
+
+    // the last frozen rows as they are; the owning book reads these while it freezes the pair
+    internal object[] FrozenRows
+    {
+        get { return base.Published; }
+    }
+
+    // the book freezes its sides when somebody reads them, see OrderBook.PublishRows
+    public override object[] Published
+    {
+        get
+        {
+            this.owner?.FreezeRows();
+            return base.Published;
+        }
+        set { base.Published = value; }
+    }
 
     public override void Publish()
     {
