@@ -3090,7 +3090,9 @@ export default class bybit extends Exchange {
         const timestamp = this.safeInteger (response, 'time');
         const rows = [];
         for (let i = 0; i < tickerList.length; i++) {
-            rows.push (this.extend (tickerList[i], { 'timestamp': timestamp })); // will be removed inside the parser
+            if (this.safeString (tickerList[i], 'fundingRate') !== undefined) {
+                rows.push (this.extend (tickerList[i], { 'timestamp': timestamp })); // will be removed inside the parser
+            }
         }
         return this.parseFundingRates (rows, symbolsNormalized);
     }
