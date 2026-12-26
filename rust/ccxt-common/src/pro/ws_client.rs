@@ -825,6 +825,9 @@ async fn connect_via_proxy(
     let mut stream = tokio::net::TcpStream::connect((p_host, p_port))
         .await
         .map_err(|e| format!("[NetworkError] ws proxy connect {proxy}: {e}"))?;
+    // Nagle's algorithm off, as on the direct path. Not fatal: a socket that refuses the
+    // option is slower but usable, and a dead one fails in the write below.
+    let _ = stream.set_nodelay(true);
     let connect = format!(
         "CONNECT {host}:{port} HTTP/1.1\r\nHost: {host}:{port}\r\nProxy-Connection: Keep-Alive\r\n\r\n"
     );
@@ -910,7 +913,7 @@ pub async fn ensure_client_with_options(
         Ok(connector) => match proxy.as_deref().filter(|p| !p.is_empty()) {
             Some(p) => connect_via_proxy(url, headers, p, connector).await,
             None => match upgrade_request(url, headers) {
-                Ok(req) => tokio_tungstenite::connect_async_tls_with_config(req, None, false, connector)
+                Ok(req) => tokio_tungstenite::connect_async_tls_with_config(req, None, true, connector)
                     .await
                     .map(|(ws, _resp)| ws)
                     .map_err(|e| format!("[NetworkError] ws connect {url}: {e}")),
