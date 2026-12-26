@@ -1,5 +1,7 @@
 //! Every websocket ccxt opens has Nagle's algorithm off: with it on, the kernel holds
 //! a small write back until the previous one is acknowledged, a full round trip.
+//! The cost: a burst of about 100 or more small messages on one connection can end up to
+//! 20 ms later, because its first packets are no longer merged into full ones.
 //! The tests read the option from the client's own socket, so no timing is involved.
 #![cfg(unix)]
 
