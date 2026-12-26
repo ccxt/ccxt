@@ -78,16 +78,16 @@ public partial class BaseExchange
     public Int64? safeInteger(object obj, object key, object defaultValue = null) => SafeInteger(obj, key, defaultValue);
     public static Int64? SafeInteger(object obj, object key, object defaultValue = null)
     {
-        var res = SafeIntegerN(obj, new List<object> { key }, defaultValue);
+        var res = SafeIntegerValue(SafeValueAt(obj, key, defaultValue), defaultValue);
         return res == null ? null : res;
     }
 
     public Int64? safeInteger2(object obj, object key1, object key2, object defaultValue = null) => SafeIntegerN(obj, new List<object> { key1, key2 }, defaultValue);
 
-    public double? safeFloat(object obj, object key, object defaultValue = null) => safeFloatN(obj, new List<object> { key }, defaultValue);
+    public double? safeFloat(object obj, object key, object defaultValue = null) => SafeFloat(obj, key, defaultValue);
     public static double? SafeFloat(object obj, object key, object defaultValue = null)
     {
-        var res = SafeFloatN(obj, new List<object> { key }, defaultValue);
+        var res = SafeFloatValue(SafeValueAt(obj, key, defaultValue), defaultValue);
         return res == null ? null : res;
     }
 
@@ -135,9 +135,57 @@ public partial class BaseExchange
 
     public object safeValue2(object obj, object key1, object key2, object defaultValue = null) => safeValueN(obj, new List<object> { key1, key2 }, defaultValue);
 
-    public static object SafeValue(object obj, object key1, object defaultValue = null) => SafeValueN(obj, new List<object> { key1 }, defaultValue);
-    public object safeValue(object obj, object key1, object defaultValue = null) => safeValueN(obj, new List<object> { key1 }, defaultValue);
-    public T safeValue<T>(object obj, object key1) where T : class => safeValueN(obj, new List<object> { key1 }, null) as T;
+    public static object SafeValue(object obj, object key1, object defaultValue = null) => SafeValueAt(obj, key1, defaultValue);
+
+    // SafeValueN for one key: a hit in a map or a list is answered here, everything else by SafeValueN
+    private static object SafeValueAt(object obj, object key, object defaultValue)
+    {
+        if (obj is IDictionary<string, object> dict)
+        {
+            return (key != null && dict.TryGetValue(key as string ?? key.ToString(), out var member) && !IsMissing(member)) ? member : defaultValue;
+        }
+        if (key is int index && obj is List<object> list && index >= 0 && index < list.Count)
+        {
+            var item = list[index];
+            if (item != null)
+                return item;
+        }
+        return SafeValueN(obj, new List<object> { key }, defaultValue);
+    }
+
+    // value == null || value.ToString().Length == 0, without formatting the values that JSON is made of
+    private static bool IsMissing(object value)
+    {
+        switch (value)
+        {
+            case null:
+                return true;
+            case string text:
+                return text.Length == 0;
+            case long:
+            case double:
+            case bool:
+            case int:
+            case decimal:
+                return false;
+        }
+        var type = value.GetType();
+        return type != typeof(Dictionary<string, object>) && type != typeof(List<object>) && value.ToString().Length == 0;
+    }
+
+    // Int32.TryParse(key.ToString(), out index)
+    private static bool TryGetIndex(object key, out int index)
+    {
+        if (key is int number)
+        {
+            index = number;
+            return true;
+        }
+        return Int32.TryParse(key.ToString(), out index);
+    }
+
+    public object safeValue(object obj, object key1, object defaultValue = null) => SafeValueAt(obj, key1, defaultValue);
+    public T safeValue<T>(object obj, object key1) where T : class => SafeValueAt(obj, key1, null) as T;
 
 
     public string? safeStringUpper(object obj, object key, object defaultValue = null)
@@ -247,9 +295,13 @@ public partial class BaseExchange
     public Int64? safeIntegerN(object obj, List<object> keys, object defaultValue = null) => SafeIntegerN(obj, keys, defaultValue);
     private static Int64? SafeIntegerN(object obj, List<object> keys, object defaultValue = null)
     {
-        var result = SafeValueN(obj, keys, defaultValue);
+        return SafeIntegerValue(SafeValueN(obj, keys, defaultValue), defaultValue);
+    }
+
+    private static Int64? SafeIntegerValue(object result, object defaultValue)
+    {
         Int64? convertedDefaultValue = (defaultValue == null) ? null : Convert.ToInt64(defaultValue);
-        if (result == null || result.ToString().Length == 0)
+        if (IsMissing(result))
             return convertedDefaultValue;
         Int64? parsedValue = null;
         try
@@ -322,9 +374,12 @@ public partial class BaseExchange
     public double? safeFloatN(object obj, object keys, object defaultValue = null) => SafeFloatN(obj, keys as List<object>, defaultValue);
     private static double? SafeFloatN(object obj, List<object> keys, object defaultValue = null)
     {
-        defaultValue ??= null;
+        return SafeFloatValue(SafeValueN(obj, keys, defaultValue), defaultValue);
+    }
+
+    private static double? SafeFloatValue(object result, object defaultValue)
+    {
         double? convertedDefaultValue = (defaultValue == null) ? null : Convert.ToDouble(defaultValue, CultureInfo.InvariantCulture);
-        var result = SafeValueN(obj, keys, defaultValue);
         if (result == null)
             return convertedDefaultValue;
         double? parsedValue = null;
@@ -360,10 +415,8 @@ public partial class BaseExchange
                 if (key2 == null)
                     continue;
                 var key = key2.ToString();
-                if (dict.ContainsKey(key))
+                if (dict.TryGetValue(key, out var returnValue))
                 {
-
-                    var returnValue = dict[key];
                     // if (returnValue == null)
                     //     return defaultValue;
                     // if ((returnValue.GetType() == typeof(dict)))
@@ -374,7 +427,7 @@ public partial class BaseExchange
                     //     return returnValue;
                     // if ((returnValue.GetType() == typeof(Int64)))
                     //     return Convert.ToInt64(returnValue);
-                    if (returnValue == null || returnValue.ToString().Length == 0)
+                    if (IsMissing(returnValue))
                         continue;
 
                     return returnValue;
@@ -392,10 +445,9 @@ public partial class BaseExchange
                 if (key2 == null)
                     continue;
                 var key = key2.ToString();
-                if (dict.ContainsKey(key))
+                if (dict.TryGetValue(key, out var returnValue))
                 {
-                    var returnValue = dict[key];
-                    if (returnValue == null || returnValue.ToString().Length == 0)
+                    if (IsMissing(returnValue))
                         continue;
 
                     return returnValue;
@@ -409,7 +461,7 @@ public partial class BaseExchange
             var list = (IList<object>)obj;
             foreach (var key in keys)
             {
-                var sucess = Int32.TryParse(key.ToString(), out int keyInt);
+                var sucess = TryGetIndex(key, out int keyInt);
                 if (sucess == false)
                     continue;
                 if (list.ElementAtOrDefault(keyInt) != null)
@@ -432,7 +484,7 @@ public partial class BaseExchange
         {
             foreach (var key in keys)
             {
-                var sucess = Int32.TryParse(key.ToString(), out int keyInt);
+                var sucess = TryGetIndex(key, out int keyInt);
                 if (sucess == false)
                     continue;
                 if (keyInt >= 0 && keyInt < roList.Count && roList[keyInt] != null)
@@ -448,7 +500,7 @@ public partial class BaseExchange
             var list = (IList<string>)obj;
             foreach (var key in keys)
             {
-                var sucess = Int32.TryParse(key.ToString(), out int keyInt);
+                var sucess = TryGetIndex(key, out int keyInt);
                 if (sucess == false)
                     continue;
                 if (list.ElementAtOrDefault(keyInt) != null)
