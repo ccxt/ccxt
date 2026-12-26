@@ -1192,12 +1192,20 @@ export default class grvt extends Exchange {
         const selectedPriceType = this.safeString (paramsPaginate, 'priceType', 'last');
         request['type'] = this.safeString (priceTypeMap, selectedPriceType);
         if (limit !== undefined) {
-            request['limit'] = Math.min (limit, 1000);
+            request['limit'] = Math.min (limit, maxLimit);
         }
+        let paramsRange: Dict = paramsPaginate;
         if (since !== undefined) {
             request['start_time'] = this.numberToString (since * 1000000);
+            // the exchange returns the latest candles of the range, so the range has to end after limit candles
+            const duration = this.parseTimeframe (timeframe) * 1000;
+            const requestLimit = this.safeInteger (request, 'limit', maxLimit);
+            request['limit'] = requestLimit;
+            const endByLimit = this.sum (since, duration * requestLimit - 1);
+            const until = this.safeInteger2 (paramsPaginate, 'until', 'till', endByLimit);
+            paramsRange = this.extend (paramsPaginate, { 'until': Math.min (until, endByLimit) });
         }
-        const [ requestUntilOptionString, paramsUntilOptionString ] = this.handleUntilOptionString ('end_time', request, paramsPaginate, 1000000);
+        const [ requestUntilOptionString, paramsUntilOptionString ] = this.handleUntilOptionString ('end_time', request, paramsRange, 1000000);
         const response = await this.publicMarketPostFullV1Kline (this.extend (requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -3337,7 +3345,7 @@ export default class grvt extends Exchange {
     handleUntilOptionString (key: string, request: Dict, params: Dict = {}, multiplier: int = 1): [Dict, Dict] {
         const until = this.safeInteger2 (params, 'until', 'till');
         if (until !== undefined) {
-            request[key] = this.numberToString (this.parseToInt (until * multiplier));
+            request[key] = Precise.stringMul (this.numberToString (until), this.numberToString (multiplier)); // exact, nanoseconds do not fit into a float
             return [ request, this.omit (params, [ 'until', 'till' ]) ];
         }
         return [ request, params ];
