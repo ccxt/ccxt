@@ -545,6 +545,144 @@
                 }
             }
         ],
+        "fetchTickers": [
+            {
+                "description": "spot and perpetual, the perpetual pair BTC/USD-PERP is the market BTC/USD:USD",
+                "method": "fetchTickers",
+                "input": [
+                    [
+                        "BTC/USD",
+                        "BTC/USD:USD"
+                    ]
+                ],
+                "httpResponse": [
+                    {
+                        "timestamp": "1798283281",
+                        "open": "49875.10",
+                        "high": "50400.00",
+                        "low": "48623.11",
+                        "last": "49379.18",
+                        "volume": "1211.16564414",
+                        "vwap": "49549.34",
+                        "bid": "49385.35",
+                        "ask": "49385.36",
+                        "side": "0",
+                        "open_24": "50205.23",
+                        "percent_change_24": "-1.65",
+                        "market_type": "SPOT",
+                        "pair": "BTC/USD",
+                        "market": "BTC/USD"
+                    },
+                    {
+                        "timestamp": "1798283280",
+                        "open": "49876",
+                        "high": "50415",
+                        "low": "48647",
+                        "last": "49377",
+                        "volume": "3085.12880",
+                        "vwap": "49476",
+                        "bid": "49386",
+                        "ask": "49387",
+                        "side": "0",
+                        "open_24": "50218",
+                        "percent_change_24": "-1.67",
+                        "market_type": "PERPETUAL",
+                        "pair": "BTC/USD-PERP",
+                        "market": "BTC/USD-PERP",
+                        "index_price": "49378.32237619461",
+                        "mark_price": "49381.45162917",
+                        "open_interest": "597.09909",
+                        "open_interest_value": "29485619.8306564244553"
+                    }
+                ],
+                "parsedResponse": {
+                    "BTC/USD": {
+                        "symbol": "BTC/USD",
+                        "timestamp": 1798283281000,
+                        "datetime": "2026-12-26T11:08:01.000Z",
+                        "high": 50400,
+                        "low": 48623.11,
+                        "bid": 49385.35,
+                        "bidVolume": null,
+                        "ask": 49385.36,
+                        "askVolume": null,
+                        "vwap": 49549.34,
+                        "open": 49875.1,
+                        "close": 49379.18,
+                        "last": 49379.18,
+                        "previousClose": null,
+                        "change": -495.92,
+                        "percentage": -0.9943238209046197,
+                        "average": 49627.14,
+                        "baseVolume": 1211.16564414,
+                        "quoteVolume": 60012458.297811866,
+                        "info": {
+                            "timestamp": "1798283281",
+                            "open": "49875.10",
+                            "high": "50400.00",
+                            "low": "48623.11",
+                            "last": "49379.18",
+                            "volume": "1211.16564414",
+                            "vwap": "49549.34",
+                            "bid": "49385.35",
+                            "ask": "49385.36",
+                            "side": "0",
+                            "open_24": "50205.23",
+                            "percent_change_24": "-1.65",
+                            "market_type": "SPOT",
+                            "pair": "BTC/USD",
+                            "market": "BTC/USD"
+                        },
+                        "indexPrice": null,
+                        "markPrice": null
+                    },
+                    "BTC/USD:USD": {
+                        "symbol": "BTC/USD:USD",
+                        "timestamp": 1798283280000,
+                        "datetime": "2026-12-26T11:08:00.000Z",
+                        "high": 50415,
+                        "low": 48647,
+                        "bid": 49386,
+                        "bidVolume": null,
+                        "ask": 49387,
+                        "askVolume": null,
+                        "vwap": 49476,
+                        "open": 49876,
+                        "close": 49377,
+                        "last": 49377,
+                        "previousClose": null,
+                        "change": -499,
+                        "percentage": -1.0004811933595317,
+                        "average": 49626.5,
+                        "baseVolume": 3085.1288,
+                        "quoteVolume": 152639832.5088,
+                        "info": {
+                            "timestamp": "1798283280",
+                            "open": "49876",
+                            "high": "50415",
+                            "low": "48647",
+                            "last": "49377",
+                            "volume": "3085.12880",
+                            "vwap": "49476",
+                            "bid": "49386",
+                            "ask": "49387",
+                            "side": "0",
+                            "open_24": "50218",
+                            "percent_change_24": "-1.67",
+                            "market_type": "PERPETUAL",
+                            "pair": "BTC/USD-PERP",
+                            "market": "BTC/USD-PERP",
+                            "index_price": "49378.32237619461",
+                            "mark_price": "49381.45162917",
+                            "open_interest": "597.09909",
+                            "open_interest_value": "29485619.8306564244553"
+                        },
+                        "indexPrice": null,
+                        "markPrice": null
+                    }
+                }
+            }
+        ],
         "fetchOHLCV": [
             {
                 "description": "public spot ohlcv",
