@@ -1180,13 +1180,7 @@ func (this *BaseExchange) ParseJson(input any) any {
 	if !ok {
 		return nil
 	}
-	result := any(nil)
-	decoder := json.NewDecoder(strings.NewReader(jsonString))
-	decoder.UseNumber()
-	if err := decoder.Decode(&result); err != nil {
-		return nil
-	}
-	return normalizeNumbers(result)
+	return decodeJson(jsonString)
 }
 
 func normalizeNumbers(data any) any {
@@ -1202,16 +1196,7 @@ func normalizeNumbers(data any) any {
 		}
 		return v
 	case json.Number:
-		numStr := v.String()
-		if i, err := strconv.ParseInt(numStr, 10, 64); err == nil {
-			return i
-		}
-		if f, err := strconv.ParseFloat(numStr, 64); err == nil {
-			if strconv.FormatFloat(f, 'g', -1, 64) == numStr {
-				return f
-			}
-		}
-		return numStr
+		return normalizeJsonNumber(v.String())
 	default:
 		return v
 	}
