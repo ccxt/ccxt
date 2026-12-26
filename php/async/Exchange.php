@@ -100,6 +100,14 @@ class BaseExchange extends \ccxt\BaseExchange {
         );
     }
 
+    public function get_tcp_connector_options() {
+        // without this the kernel holds a small packet until the server has acknowledged the previous one (Nagle):
+        // the first request after a TLS 1.3 handshake then waits a whole round trip. curl sets the same by default
+        return array(
+            'tcp' => array('tcp_nodelay' => true),
+        );
+    }
+
     public function set_request_browser($connector) {
         $this->browser = (new React\Http\Browser($connector, Loop::get()))
             ->withRejectErrorResponse(false)
@@ -112,7 +120,7 @@ class BaseExchange extends \ccxt\BaseExchange {
             // explicitly use happy eyeballs for dual-stack IPv4/IPv6 connections
             // (supported since react/socket 1.12, enabled by default, composer.json pins 1.17)
             'happy_eyeballs' => true,
-        ), $this->get_tls_connector_options(), $connector_options), Loop::get());
+        ), $this->get_tcp_connector_options(), $this->get_tls_connector_options(), $connector_options), Loop::get());
         return $connector;
     }
 
@@ -149,13 +157,13 @@ class BaseExchange extends \ccxt\BaseExchange {
         $connection_options_for_proxy = null;
         if ($httpProxy) {
             if (!array_key_exists($httpProxy, $this->proxyDictionaries)) {
-                $instance = new \Clue\React\HttpProxy\ProxyConnector($httpProxy);
+                $instance = new \Clue\React\HttpProxy\ProxyConnector($httpProxy, new React\Socket\Connector($this->get_tcp_connector_options()));
                 $this->proxyDictionaries[$httpProxy] = ['tcp' => $instance, 'dns' => false];
             }
             $connection_options_for_proxy = $this->proxyDictionaries[$httpProxy];
         } else if ($httpsProxy) {
             if (!array_key_exists($httpsProxy, $this->proxyDictionaries)) {
-                $instance = new \Clue\React\HttpProxy\ProxyConnector($httpsProxy);
+                $instance = new \Clue\React\HttpProxy\ProxyConnector($httpsProxy, new React\Socket\Connector($this->get_tcp_connector_options()));
                 $this->proxyDictionaries[$httpsProxy] = ['tcp' => $instance, 'dns' => false];
             }
             $connection_options_for_proxy = $this->proxyDictionaries[$httpsProxy];
