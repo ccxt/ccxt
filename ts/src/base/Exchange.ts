@@ -282,6 +282,7 @@ export class BaseExchange {
     httpsAgent: LegacyAgent | undefined = undefined;
 
     minFundingAddressLength: number = 1;  // used in checkAddress
+    marketsCacheMinutes: int = 0;
     // alias -> unified network code; aliases are accepted as input but never returned
     networkAliases: Dictionary<string> = {
         'ETH': 'ERC20',
@@ -1505,6 +1506,12 @@ export class BaseExchange {
             }
             return this.markets;
         }
+        if (!reload) {
+            const [ marketsFromCache, currenciesFromCache ] = this.marketsCacheRead ();
+            if (marketsFromCache !== undefined) {
+                return this.setMarkets (marketsFromCache, currenciesFromCache);
+            }
+        }
         // only call if exchange API provides endpoint (true), thus avoid emulated versions ('emulated')
         const fetchCurrencies = this.has['fetchCurrencies'] === true;
         const currencies = fetchCurrencies ? await this.fetchCurrencies () : undefined;
@@ -1515,7 +1522,8 @@ export class BaseExchange {
         if ('cachedCurrencies' in this.options) {
             delete this.options['cachedCurrencies'];
         }
-        return this.setMarkets (markets, currencies);
+        this.marketsCacheSave (markets, currencies as any);
+        return this.setMarkets (markets, currencies as any);
     }
 
     /**
@@ -1535,7 +1543,11 @@ export class BaseExchange {
     async loadMarkets (reload: boolean = false, params: Dict = {}): Promise<Dictionary<Market>> {
         if ((reload && (this.reloadingMarkets !== true)) || (this.marketsLoading === undefined)) {
             this.reloadingMarkets = true;
-            this.marketsLoading = this.loadMarketsHelper (reload, params).then ((resolved) => {
+            const promise = async () => {
+                await functions.initFileSystem ();
+                return await this.loadMarketsHelper (reload, params);
+            };
+            this.marketsLoading = promise ().then ((resolved) => {
                 this.reloadingMarkets = false;
                 return resolved;
             }, (error) => {
@@ -3351,6 +3363,90 @@ export class BaseExchange {
         if (proxyAgentIsSet && proxyUrlIsSet) {
             throw new InvalidProxySettings (this.id + ' you have multiple conflicting proxy settings, please use only one from : proxyUrl, httpProxy, httpsProxy, socksProxy');
         }
+    }
+
+    marketsCacheFilePath (): string {
+        const sandboxFlag = this.isSandboxModeEnabled ? '_sandbox' : '';
+        const tempDir = this.getTempDir ();
+        // getTempDir () already ends with the platform separator
+        let apiKeyHash = '-auth';
+        if (this.valueIsDefined (this.apiKey)) {
+            apiKeyHash = '+auth';
+        }
+        let marketTypesString: string = '';
+        const fetchMarketsOptions = this.safeDict (this.options, 'fetchMarkets', {});
+        const marketTypesDict = this.safeDict (fetchMarketsOptions, 'types');
+        if (marketTypesDict !== undefined) {
+            marketTypesString = this.json (marketTypesDict);
+        } else {
+            const marketTypesList = this.safeList2 (fetchMarketsOptions, 'marketTypes', 'types');
+            if (marketTypesList !== undefined) {
+                marketTypesString = this.json (marketTypesList);
+            }
+        }
+        marketTypesString = this.sanitizeJsonToFilename (marketTypesString);
+        return tempDir + 'ccxt-cache-' + this.id + '-markets-currencies' + sandboxFlag + apiKeyHash + '-' + marketTypesString + '.ccxtfile';
+    }
+
+    marketsCacheRead (): [NullableList, NullableDict] {
+        // only read if user has enabled caching
+        // compare as strings, so int/float field typing doesn't diverge across transpiled languages
+        const cacheMinutesString = this.numberToString (this.marketsCacheMinutes);
+        if (Precise.stringGt (cacheMinutesString, '0')) {
+            const cacheFilePath = this.marketsCacheFilePath ();
+            if (this.existsFile (cacheFilePath)) {
+                const content = this.readFile (cacheFilePath) as string;
+                if (content !== undefined && content !== '' && content !== '{}') {
+                    try {
+                        const values = JSON.parse (content);
+                        const saveTimestamp = this.safeInteger (values, 'saveTimestamp');
+                        if (saveTimestamp !== undefined) {
+                            // if not expired
+                            const expirationMs = this.parseToInt (Precise.stringMul (cacheMinutesString, '60000'));
+                            const sumValue = this.sum (saveTimestamp, expirationMs);
+                            const compareToValue: int = (sumValue !== undefined) ? sumValue : 0;
+                            const currentMs = this.milliseconds ();
+                            if (saveTimestamp < currentMs && currentMs < compareToValue) {
+                                const markets = this.safeList (values, 'markets');
+                                const currencies = this.safeDict (values, 'currencies');
+                                return [ markets, currencies ];
+                            }
+                        }
+                    } catch (e) {
+                        // ignore JSON parse errors and treat as cache miss
+                        return [ undefined, undefined ];
+                    }
+                }
+            }
+        }
+        return [ undefined, undefined ];
+    }
+
+    marketsCacheSave (markets: List, currencies: Dict | undefined = undefined): void {
+        // only write if user has enabled caching
+        const cacheMinutesString = this.numberToString (this.marketsCacheMinutes);
+        if (Precise.stringGt (cacheMinutesString, '0')) {
+            const cacheFile = this.marketsCacheFilePath ();
+            const values = {
+                'saveTimestamp': this.milliseconds (),
+                'markets': markets,
+                'currencies': currencies,
+            };
+            // write cache file
+            this.writeFile (cacheFile, this.json (values));
+        }
+    }
+
+    sanitizeJsonToFilename (input: string): string {
+        let output = input;
+        output = output.replaceAll ('{', '_');
+        output = output.replaceAll ('}', '_');
+        output = output.replaceAll ('[', '_');
+        output = output.replaceAll (']', '_');
+        output = output.replaceAll ('"', '_');
+        output = output.replaceAll ('/', '_');
+        output = output.replaceAll (':', '_');
+        return output;
     }
 
     checkAddress (address: Str = undefined, code: Str = undefined, tag: Str = undefined): Str {

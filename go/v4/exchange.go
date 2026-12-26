@@ -191,6 +191,7 @@ type BaseExchange struct {
 	Pro       bool
 
 	MinFundingAddressLength int
+	MarketsCacheMinutes     int
 	NetworkAliases          map[string]any
 	MaxEntriesPerRequest    int
 

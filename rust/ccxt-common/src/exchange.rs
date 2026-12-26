@@ -378,6 +378,7 @@ pub struct Exchange {
 
     // rate limiting / connection
     pub timeout:                Value,
+    pub marketsCacheMinutes:    Value,
     pub rateLimit:              Value,
     pub enableRateLimit:        Value,
     pub rateLimiterAlgorithm:   Value,
@@ -725,6 +726,7 @@ impl Exchange {
             },
 
             timeout:              Value::Int(10_000),
+            marketsCacheMinutes:  Value::Int(0),
             rateLimit:            Value::Int(2_000),
             enableRateLimit:      Value::Bool(true),
             rateLimiterAlgorithm: Value::Str("leakyBucket".into()),

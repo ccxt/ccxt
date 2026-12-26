@@ -52,16 +52,16 @@ if (isNode) {
  * Get system temporary directory (Node.js only)
  * @returns Temporary directory path with trailing slash, or undefined
  */
-export function getTempDir(): string | undefined {
+export function getTempDir(): string {
     if (!isNode || osSyncModule === null) {
-        return undefined;
+        return '';
     }
     try {
         const tmpDir = pathSyncModule.resolve(osSyncModule.tmpdir());
         const sep = pathSyncModule ? pathSyncModule.sep : '/';
         return tmpDir.endsWith(sep) ? tmpDir : tmpDir + sep;
     } catch (e) {
-        return undefined;
+        return '';
     }
 }
 
