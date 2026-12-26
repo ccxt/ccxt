@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import requests
 from requests.adapters import HTTPAdapter
+from urllib3.connection import HTTPConnection
 
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 sys.path.append(root)
@@ -109,6 +110,66 @@ def check_user_session():
     assert exchange.session.get_adapter('https://exchange.invalid') is adapter
 
 
+def create_with_session_class(session_class):
+    module = sys.modules['ccxt.base.exchange']
+    original = module.Session
+    module.Session = session_class
+    try:
+        return ccxt.Exchange()
+    finally:
+        module.Session = original
+
+
+def check_patched_session():
+    class CustomAdapter(HTTPAdapter):
+        pass
+
+    tuned = HTTPAdapter(max_retries=3, pool_connections=7, pool_maxsize=50, pool_block=True)
+    tuned.custom = 'value'
+    custom = CustomAdapter()
+
+    class PatchedSession(requests.Session):
+        def __init__(self):
+            super().__init__()
+            self.mount('https://', tuned)
+            self.mount('https://custom.invalid', custom)
+
+    session = create_with_session_class(PatchedSession).session
+    assert list(session.adapters) == list(PatchedSession().adapters)
+    # an adapter class of the user is kept
+    assert session.get_adapter('https://custom.invalid') is custom
+    # a stock adapter keeps its settings and its connection pools, and is not changed itself
+    adapter = session.get_adapter('https://exchange.invalid')
+    assert type(adapter) is NoDelayProxyAdapter and type(tuned) is HTTPAdapter
+    assert adapter.__dict__ == tuned.__dict__
+    assert adapter.max_retries.total == 3 and adapter.poolmanager is tuned.poolmanager
+    pool = adapter.proxy_manager_for('http://127.0.0.1:1').connection_from_url('https://exchange.invalid')
+    assert pool.pool.maxsize == 50 and pool.block is True
+
+    # a replacement client without adapters still works
+    class NoAdapters:
+        def __init__(self):
+            self.headers = {}
+
+        def close(self):
+            pass
+
+    assert type(create_with_session_class(NoAdapters).session) is NoAdapters
+
+
+def check_default_socket_options():
+    # urllib3 does not apply this list to proxies, so options that a user adds to it must not get there
+    original = HTTPConnection.default_socket_options
+    HTTPConnection.default_socket_options = original + [(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)]
+    try:
+        manager = ccxt.Exchange().session.get_adapter('https://exchange.invalid').proxy_manager_for('http://127.0.0.1:1')
+        for url in ['http://exchange.invalid', 'https://exchange.invalid']:
+            options = manager.connection_from_url(url).conn_kw['socket_options']
+            assert list(options) == [(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)]
+    finally:
+        HTTPConnection.default_socket_options = original
+
+
 def test_proxy_nodelay():
     server = ThreadingHTTPServer(('127.0.0.1', 0), ProxyHandler)
     server.seen = []
@@ -127,6 +188,8 @@ def test_proxy_nodelay():
     check_adapter_defaults()
     check_socks_arguments()
     check_user_session()
+    check_patched_session()
+    check_default_socket_options()
     print('proxy TCP_NODELAY tests passed')
 
 

@@ -117,6 +117,13 @@ from typing import Any
 class NoDelayProxyAdapter(HTTPAdapter):
     """the default requests adapter, with Nagle's algorithm off on http(s) proxy connections too"""
 
+    @classmethod
+    def from_adapter(cls, adapter):
+        # shares the whole state, so that retries, pool settings and connection pools stay the same
+        result = cls.__new__(cls)
+        result.__dict__.update(adapter.__dict__)
+        return result
+
     def proxy_manager_for(self, proxy, **proxy_kwargs):
         # urllib3 sets TCP_NODELAY on direct and SOCKS connections, but not on connections to
         # an http(s) proxy. The headers and the body are separate writes, so there the body of
@@ -455,10 +462,12 @@ class BaseExchange(object):
             # so the default Session is already dual-stack (no family is forced here)
             self.session = Session()
             self.session.trust_env = self.requests_trust_env
-            for prefix, adapter in list(self.session.adapters.items()):
-                # a patched Session class can come with its own adapters, keep those
-                if type(adapter) is HTTPAdapter:
-                    self.session.mount(prefix, NoDelayProxyAdapter())
+            adapters = getattr(self.session, 'adapters', None)
+            if isinstance(adapters, dict):  # a patched Session class can have no adapters
+                for prefix, adapter in list(adapters.items()):
+                    # a patched Session class can come with its own adapter classes, keep those
+                    if type(adapter) is HTTPAdapter:
+                        adapters[prefix] = NoDelayProxyAdapter.from_adapter(adapter)
         self.logger = self.logger if self.logger else logging.getLogger(__name__)
 
     def __del__(self):
