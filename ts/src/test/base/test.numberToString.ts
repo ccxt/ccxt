@@ -25,6 +25,9 @@ function testNumberToString () {
     assert (exchange.numberToString (0.00000001) === '0.00000001');
     assert (exchange.numberToString (1e-7) === '0.0000001');
     assert (exchange.numberToString (-1e-7) === '-0.0000001');
+    // 15 significant digits are preserved
+    assert (exchange.numberToString (1234567.89012345) === '1234567.89012345');
+    assert (exchange.numberToString (-1234567.89012345) === '-1234567.89012345');
 }
 
 export default testNumberToString;
