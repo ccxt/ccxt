@@ -1993,16 +1993,6 @@ fn alloc_side_id() -> i64 {
     })
 }
 
-/// Clear (but keep) an existing side cell — used on reset so the id stays
-/// stable across reseeds instead of leaking a new cell each time.
-fn clear_side_cell(id: i64) {
-    store_op(move |s| {
-        let cell = s.sides.entry(id).or_default();
-        cell.entries.clear();
-        cell.hashmap.clear();
-    });
-}
-
 fn side_id_of(m: &HashMap<String, Value>) -> Option<i64> {
     match m.get("__side_id") { Some(Value::Int(n)) => Some(*n), _ => None }
 }
@@ -2160,13 +2150,17 @@ fn side_store_array(side: &Value, delta: Value) {
     with_side_cell(m, move |cell| cell_store_array(cell, &kind, is_bid, delta));
 }
 
-/// Store every list row of `deltas` on `side`, in order, as one store job:
-/// a job per row would take the store lock once per level.
+/// Replace the levels of `side` with the list rows of `deltas`, stored in order,
+/// as one store job: a reader sees the old side or the new one, and the store lock
+/// is not taken once per level. Without a list the side ends up empty.
 pub(crate) fn side_load(side: &Value, deltas: &Value) {
-    let (m, rows) = match (side, deltas) { (Value::Dict(d), Value::Arr(a)) => (d.as_ref(), Arc::clone(a)), _ => return };
+    let m = match side { Value::Dict(d) => d.as_ref(), _ => return };
+    let rows: &[Value] = match deltas { Value::Arr(a) => a, _ => &[] };
     let kind = side_kind(side).unwrap_or_default();
     let is_bid = side_is_bid(m);
     with_side_cell(m, move |cell| {
+        cell.entries.clear();
+        cell.hashmap.clear();
         for row in rows.iter() {
             if let Value::Arr(_) = row { cell_store_array(cell, &kind, is_bid, row.clone()); }
         }
@@ -2320,15 +2314,15 @@ fn book_reseed_sides(book: &mut Value, snapshot: &Value) {
             Some(Value::Int(n)) => *n,
             _ => i64::MAX / 2,
         };
-        // Rebuild bids/asks. Reuse the existing side's `__side_id` (clearing its
-        // backing cell) so repeated resets don't leak a fresh cell each time.
+        // Rebuild bids/asks. Reuse the existing side's `__side_id` (`side_load`
+        // clears its cell) so repeated resets don't leak a fresh cell each time.
         for (side_key, deltas, is_bid) in [
             ("bids", &bids_deltas, true),
             ("asks", &asks_deltas, false),
         ] {
             let sid = match book_m.get(side_key) {
                 Some(Value::Dict(d)) => match d.get("__side_id") {
-                    Some(Value::Int(n)) => { clear_side_cell(*n); *n }
+                    Some(Value::Int(n)) => *n,
                     _ => alloc_side_id(),
                 },
                 _ => alloc_side_id(),
@@ -2624,9 +2618,14 @@ mod side_load_tests {
     }
 
     #[test]
-    fn load_ignores_a_missing_side_or_list() {
+    fn load_accepts_a_missing_side_or_list() {
         let side = make_side_marker(KINDS[0], true, 100);
         for deltas in [Value::Null, Value::Int(1), Value::Map(HashMap::new()), Value::from(Vec::<Value>::new())] { side_load(&side, &deltas); }
+        assert_eq!(side.len(), 0);
+        // A reset without a list empties the side.
+        side_load(&side, &Value::from(vec![Value::from(vec![Value::Int(1), Value::Int(1)])]));
+        assert_eq!(side.len(), 1);
+        side_load(&side, &Value::Null);
         assert_eq!(side.len(), 0);
         side_load(&Value::Null, &Value::from(vec![Value::from(vec![Value::Int(1), Value::Int(1)])]));
     }
@@ -2661,7 +2660,7 @@ mod side_load_tests {
         let sides = [book.book_field("bids"), book.book_field("asks")];
         let writer = std::thread::spawn(move || for _ in 0..200 { book.reset(snapshot.clone()); });
         while !writer.is_finished() {
-            for side in &sides { assert!(matches!(side.len(), 0 | 50), "half-loaded side"); }
+            for side in &sides { assert_eq!(side.len(), 50, "half-loaded side"); }
         }
         writer.join().unwrap();
         for side in &sides { assert_eq!(side.len(), 50); }
