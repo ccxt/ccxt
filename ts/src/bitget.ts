@@ -1697,6 +1697,9 @@ export default class bitget extends Exchange {
                             '6h': '6H',
                             '12h': '12H',
                             '1d': '1D',
+                            '3d': '3Dutc',
+                            '1w': '1Wutc',
+                            '1M': '1Mutc',
                         },
                     },
                     // ### Timeframe settings ###
