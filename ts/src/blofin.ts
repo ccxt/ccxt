@@ -1105,7 +1105,9 @@ export default class blofin extends Exchange {
         }
         const until = this.safeInteger (query, 'until');
         if (until !== undefined) {
-            request['after'] = until;
+            // the exchange counts back from after, so with a limit until only caps the window
+            const after = this.safeInteger (request, 'after');
+            request['after'] = ((limit === undefined) || (after === undefined)) ? until : Math.min (after, until);
         }
         const price = this.safeString (query, 'price');
         const requestParams = this.extend (request, this.omit (query, [ 'until', 'price' ]));
