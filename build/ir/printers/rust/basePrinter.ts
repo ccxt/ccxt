@@ -24,7 +24,7 @@ const ASYNC_VIRTUAL = new Set([
     'fetch_tickers', 'fetch_trades', 'fetch_status', 'fetch_time', 'fetch_funding_rate', 'fetch_funding_rates',
     'fetch_funding_rate_history', 'fetch_funding_interval', 'fetch_funding_intervals', 'fetch_premium_index_ohlcv',
     'fetch_mark_price_ohlcv', 'fetch_position', 'fetch_positions', 'fetch_position_mode', 'fetch_position_adl_rank',
-    'fetch_positions_adl_rank', 'fetch_position_history', 'fetch_positions_history', 'fetch_leverage', 'fetch_leverages',
+    'fetch_positions_adl_rank', 'watch_position_adl_rank', 'watch_positions_adl_rank', 'fetch_position_history', 'fetch_positions_history', 'fetch_leverage', 'fetch_leverages',
     'fetch_leverage_tiers', 'fetch_deposit', 'fetch_deposits', 'fetch_withdrawal', 'fetch_withdrawals',
     'fetch_deposit_address', 'fetch_deposit_addresses', 'fetch_trading_fee', 'fetch_trading_fees', 'fetch_ledger',
     'transfer', 'withdraw', 'borrow_cross_margin', 'borrow_isolated_margin', 'repay_cross_margin', 'repay_isolated_margin',

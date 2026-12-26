@@ -3743,7 +3743,7 @@ export default class blofin extends Exchange {
         //     }
         //
         const marketId = this.safeString (info, 'instId');
-        const timestamp = this.safeIntegerOmitZero (info, 'createTime');
+        const timestamp = this.safeInteger2 (info, 'updateTime', 'createTime');
         return {
             'info': info,
             'symbol': this.safeSymbol (marketId, market, undefined, 'contract'),

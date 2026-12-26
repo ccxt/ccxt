@@ -8456,15 +8456,112 @@ Returns
 
 - A list of [auto de leverage structures](#auto-de-leverage)
 
+### Streaming position ADL ranks
+
+CCXT Pro exposes `watchPositionsADLRank (symbols, params)` and
+`watchPositionADLRank (symbol, params)` for authenticated position updates.
+Check `exchange.has` before use. The plural method returns the ranks in the
+next position message that actually contains a rank, not a complete current
+account snapshot. An empty or unrelated message is skipped. Exchanges may
+send position messages for reasons other than an ADL change, and need not
+send a message immediately when the rank changes.
+
+The single-position method requires `params.side` (`'long'` or `'short'`) or
+`params.positionId`, because a symbol can have multiple positions. BloFin
+and OKX require `positionId` even when `side` is provided, since positions
+can share a side. Use the plural method to discover position IDs. An update
+that does not match the selector is skipped. Bybit does not provide a
+position ID in this stream, so select its positions by side. These methods share the existing
+position subscription; closing or unsubscribing it also affects ADL watchers.
+
+Bybit, BloFin and OKX are supported. Bybit pushes on position/order events;
+BloFin and OKX also provide periodic position messages. An update reports the
+rank contained in that message, not a guarantee of current risk between pushes.
+Private position priority and public market risk are not interchangeable.
+
+### Streaming public ADL risk and events
+
+`watchADLRank (symbol, params)` watches public ADL risk on Gate and OKX.
+Gate returns native `rating` values `normal`, `warning`, or `adl_risk`;
+OKX returns `warning` or `adl` for the instrument family containing the
+selected contract. Neither supplies a numeric rank or risk percentage.
+Gate sends an initial snapshot only for elevated contracts and sends recovery
+to `normal` once. OKX sends elevated states only, with no recovery message.
+Acknowledgements and silence never establish normal risk.
+
+The event methods are:
+
+```text
+watchADLEvents (symbol, since, limit, params)
+watchADLEvent (symbol, params)
+watchMyADLEvents (symbol, since, limit, params)
+watchMyADLEvent (symbol, params)
+```
+
+Public and account events are deliberately separate. Check `exchange.has`
+before calling any method; support and authentication vary by exchange.
+The singular and plural methods have the same venue coverage:
+
+| Feed | Exchanges |
+| --- | --- |
+| Public ADL risk (`watchADLRank`) | Gate, OKX |
+| Public ADL events | Gate, OKX, Bybit, dYdX, Extended, Lighter |
+| Account ADL events | Gate, Bybit, Bitget, Deribit, dYdX, Extended, Lighter, Binance (including USD-M/COIN-M), Aster, Backpack |
+
+Account streams generally require credentials; dYdX instead subscribes to
+the public indexer's address/subaccount channel. Bitget uses the UTA
+`adl-notification` stream. Deribit reports ADL position transfers, not ordinary
+market trades, and its `side` identifies position direction. See each method's
+parameters for account selectors and settlement routing.
+
+Plural methods return a fresh message batch, filtered by millisecond `since`
+and `limit`, not a rolling history or a complete snapshot. Singular methods
+return the first event in the next nonempty batch; use the plural methods to
+avoid dropping other events in a multi-event frame. These methods share the
+underlying exchange subscriptions with other watchers where applicable.
+Closing or unsubscribing those streams also affects the ADL watchers.
+
+`type: 'warning'` identifies an elevated risk state, never an executed deleverage.
+`type: 'telemetry'` identifies Bybit's continuous `adlAlert` insurance-fund and
+drawdown snapshots, including healthy states, not proof of an active warning.
+`type: 'execution'` identifies
+ADL fills or account ADL transfer/notification records; the native `info`
+retains the distinction and the counterparty role. Ordinary liquidations and
+unfilled ADL order lifecycle updates are not ADL executions.
+
+### ADL Event Structure
+
+```javascript
+{
+    'info': { ... },                     // original decoded exchange record
+    'id': '12345',                       // native event/fill identifier, if available
+    'type': 'execution',                 // warning, telemetry or execution
+    'symbol': 'BTC/USDT:USDT',           // unified market symbol
+    'timestamp': 1699593511632,          // milliseconds
+    'datetime': '2023-11-10T05:18:31.632Z',
+    'side': 'sell',                      // execution side, if supplied
+    'price': 35000,                      // execution/transfer price, if supplied
+    'amount': 0.001,                     // base amount, when convertible
+    'rating': undefined,                 // native public risk state, if supplied
+}
+```
+
+Unavailable fields remain undefined. Warning metrics are retained in `info`
+without synthesizing executions, percentages, probabilities, or numeric ranks.
+Repeated warnings are valid updates; account notification replay and initial
+snapshots depend on the exchange.
+
 ### Auto De Leverage Stucture
 
 ```javascript
 {
     'info': { ... },                            // the original decoded JSON as is
     'symbol': 'BTC/USDT:USDT',                  // unified CCXT market symbol
+    'side': 'long',                             // optional position side, long or short
+    'positionId': '12345',                      // optional exchange position identifier
     'rank': 5,                                  // a quantile rank from 1 to 5 with 5 being the highest risk
-    'rating': 'high',                           // a string risk rating as either low, medium or high
-    'percent': 72.86,                           // the risk percentage with a higher percentage being a higher risk of auto de leverage
+    'rating': 'high',                           // risk rating; public streams may retain native exchange states
+    'percentage': 72.86,                        // the risk percentage with a higher percentage being a higher risk of auto de leverage
     'timestamp': 1699593511632,                 // unix timestamp in milliseconds
     'datetime': '2023-11-10T05:18:31.632Z',     // ISO8601 datetime with milliseconds
 }

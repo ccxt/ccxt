@@ -42,7 +42,7 @@ import { WsOrderBook, IndexedOrderBook, CountedOrderBook } from './ws/OrderBook.
 // ----------------------------------------------------------------------------
 //
 // import types
-import type { Market, Trade, FeeInterface, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, Currency, MinMax, IndexType, NullableIndexType, Int, OrderType, OrderSide, Position, FundingRate, DepositWithdrawFee, DepositWithdrawFees, LedgerEntry, BorrowInterest, OpenInterest, LeverageTier, TransferEntry, FundingRateHistory, Liquidation, FundingHistory, OrderRequest, MarginMode, Tickers, Greeks, Option, OptionChain, Str, Num, MarketInterface, CurrencyInterface, BalanceAccount, MarginModes, MarketType, Leverage, Leverages, LastPrice, LastPrices, Account, Strings, MarginModification, TradingFeeInterface, Currencies, TradingFees, Conversion, CancellationRequest, IsolatedBorrowRate, IsolatedBorrowRates, CrossBorrowRates, CrossBorrowRate, Dict, FundingRates, LeverageTiers, Bool, int, DepositAddress, LongShortRatio, OrderBooks, OpenInterests, ConstructorArgs, ADL, NullableDict, SubType, NestedDictionary, List, NullableList, Status, PositionModeInfo, MarginLoan, AllGreeks, DepositAddresses, OrderBookL3 } from './types.js';
+import type { Market, Trade, FeeInterface, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, Currency, MinMax, IndexType, NullableIndexType, Int, OrderType, OrderSide, Position, FundingRate, DepositWithdrawFee, DepositWithdrawFees, LedgerEntry, BorrowInterest, OpenInterest, LeverageTier, TransferEntry, FundingRateHistory, Liquidation, FundingHistory, OrderRequest, MarginMode, Tickers, Greeks, Option, OptionChain, Str, Num, MarketInterface, CurrencyInterface, BalanceAccount, MarginModes, MarketType, Leverage, Leverages, LastPrice, LastPrices, Account, Strings, MarginModification, TradingFeeInterface, Currencies, TradingFees, Conversion, CancellationRequest, IsolatedBorrowRate, IsolatedBorrowRates, CrossBorrowRates, CrossBorrowRate, Dict, FundingRates, LeverageTiers, Bool, int, DepositAddress, LongShortRatio, OrderBooks, OpenInterests, ConstructorArgs, ADL, ADLEvent, NullableDict, SubType, NestedDictionary, List, NullableList, Status, PositionModeInfo, MarginLoan, AllGreeks, DepositAddresses, OrderBookL3 } from './types.js';
 // ----------------------------------------------------------------------------
 // move this elsewhere.
 import { ArrayCache, ArrayCacheByTimestamp } from './ws/Cache.js';
@@ -2834,6 +2834,13 @@ export class BaseExchange {
                 'watchOrdersForSymbols': undefined,
                 'watchPosition': undefined,
                 'watchPositions': undefined,
+                'watchADLRank': undefined,
+                'watchPositionADLRank': undefined,
+                'watchPositionsADLRank': undefined,
+                'watchADLEvent': undefined,
+                'watchADLEvents': undefined,
+                'watchMyADLEvent': undefined,
+                'watchMyADLEvents': undefined,
                 'watchStatus': undefined,
                 'watchTicker': undefined,
                 'watchTickers': undefined,
@@ -6282,6 +6289,22 @@ export class BaseExchange {
         return this.filterByArrayPositions (result, 'symbol', symbolsNormalized);
     }
 
+    parsePositionADLRanks (positions: List): ADL[] {
+        const result: ADL[] = [];
+        for (let i = 0; i < positions.length; i++) {
+            const position = this.safeDict (positions, i, {});
+            const info = this.safeDict (position, 'info', {});
+            const rank = this.parseADLRank (info);
+            if ((rank['rank'] !== undefined) || (rank['rating'] !== undefined) || (rank['percentage'] !== undefined)) {
+                rank['symbol'] = this.safeString (position, 'symbol');
+                rank['side'] = this.safeString (position, 'side');
+                rank['positionId'] = this.safeString2 (info, 'positionId', 'posId', this.safeString (position, 'id'));
+                result.push (rank);
+            }
+        }
+        return result;
+    }
+
     parseAccounts (accounts: NullableList, params: Dict = {}): Account[] {
         const accountsArray = this.toArray (accounts);
         const result: Account[] = [];
@@ -7329,6 +7352,178 @@ export class BaseExchange {
             }
         } else {
             throw new NotSupported (this.id + ' fetchPositionsADLRank() is not supported yet');
+        }
+    }
+
+    /**
+     * @method
+     * @name Exchange#watchADLRank
+     * @description watch the public market-wide auto deleveraging rank
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API
+     * @returns {object} an auto deleveraging rank structure
+     */
+    async watchADLRank (symbol: string, params: Dict = {}): Promise<ADL> {
+        throw new NotSupported (this.id + ' watchADLRank() is not supported yet');
+    }
+
+    /**
+     * @method
+     * @name Exchange#watchADLEvents
+     * @description watch a fresh batch of public auto deleveraging warnings or executions
+     * @param {string} symbol unified market symbol
+     * @param {int} [since] earliest event timestamp in milliseconds
+     * @param {int} [limit] maximum number of events to return
+     * @param {object} [params] extra parameters specific to the exchange API
+     * @returns {object[]} a list of auto deleveraging event structures
+     */
+    async watchADLEvents (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
+        throw new NotSupported (this.id + ' watchADLEvents() is not supported yet');
+    }
+
+    /**
+     * @method
+     * @name Exchange#watchADLEvent
+     * @description watch the first public auto deleveraging event in the next nonempty batch
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API
+     * @returns {object} an auto deleveraging event structure
+     */
+    async watchADLEvent (symbol: string, params: Dict = {}): Promise<ADLEvent> {
+        if (this.safeBool (this.has, 'watchADLEvents', false) !== true) {
+            throw new NotSupported (this.id + ' watchADLEvent() is not supported yet');
+        }
+        while (true) {
+            const events = await this.watchADLEvents (symbol, undefined, undefined, params);
+            const eventsLength = events.length;
+            if (eventsLength > 0) {
+                return events[0];
+            }
+        }
+    }
+
+    /**
+     * @method
+     * @name Exchange#watchMyADLEvents
+     * @description watch a fresh batch of account auto deleveraging executions or notifications
+     * @param {string} [symbol] unified market symbol
+     * @param {int} [since] earliest event timestamp in milliseconds
+     * @param {int} [limit] maximum number of events to return
+     * @param {object} [params] extra parameters specific to the exchange API
+     * @returns {object[]} a list of auto deleveraging event structures
+     */
+    async watchMyADLEvents (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
+        throw new NotSupported (this.id + ' watchMyADLEvents() is not supported yet');
+    }
+
+    /**
+     * @method
+     * @name Exchange#watchMyADLEvent
+     * @description watch the first account auto deleveraging event in the next nonempty batch
+     * @param {string} [symbol] unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API
+     * @returns {object} an auto deleveraging event structure
+     */
+    async watchMyADLEvent (symbol: Str = undefined, params: Dict = {}): Promise<ADLEvent> {
+        if (this.safeBool (this.has, 'watchMyADLEvents', false) !== true) {
+            throw new NotSupported (this.id + ' watchMyADLEvent() is not supported yet');
+        }
+        while (true) {
+            const events = await this.watchMyADLEvents (symbol, undefined, undefined, params);
+            const eventsLength = events.length;
+            if (eventsLength > 0) {
+                return events[0];
+            }
+        }
+    }
+
+    /**
+     * @ignore
+     * @description resolve a fresh ADL event batch globally and by symbol
+     */
+    handleADLEvents (client: Client, events: ADLEvent[], isPrivate: boolean): void {
+        const eventsLength = events.length;
+        if (eventsLength === 0) {
+            return;
+        }
+        for (let i = 0; i < eventsLength; i++) {
+            events[i] = this.extend ({
+                'id': undefined,
+                'timestamp': undefined,
+                'datetime': undefined,
+                'side': undefined,
+                'price': undefined,
+                'amount': undefined,
+                'rating': undefined,
+            }, events[i]);
+        }
+        const messageHash = isPrivate ? 'myADLEvents' : 'adlEvents';
+        const bySymbol = this.groupBy (events, 'symbol');
+        const symbols = Object.keys (bySymbol);
+        for (let i = 0; i < symbols.length; i++) {
+            const symbol = symbols[i];
+            client.resolve (bySymbol[symbol], messageHash + ':' + symbol);
+        }
+        client.resolve (events, messageHash);
+    }
+
+    /**
+     * @method
+     * @name Exchange#watchPositionsADLRank
+     * @description watch private position auto deleveraging rank updates
+     * @param {string[]} [symbols] unified market symbols
+     * @param {object} [params] extra parameters specific to the exchange API
+     * @returns {object[]} a list of auto deleveraging rank structures
+     */
+    async watchPositionsADLRank (symbols: Strings = undefined, params: Dict = {}): Promise<ADL[]> {
+        throw new NotSupported (this.id + ' watchPositionsADLRank() is not supported yet');
+    }
+
+    /**
+     * @method
+     * @name Exchange#watchPositionADLRank
+     * @description watch the auto deleveraging rank for one private position
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API
+     * @param {string} [params.side] position side, long or short
+     * @param {string} [params.positionId] exchange position identifier
+     * @returns {object} an auto deleveraging rank structure
+     */
+    async watchPositionADLRank (symbol: string, params: Dict = {}): Promise<ADL> {
+        if (this.safeBool (this.has, 'watchPositionsADLRank', false) !== true) {
+            throw new NotSupported (this.id + ' watchPositionADLRank() is not supported yet');
+        }
+        const side = this.safeString (params, 'side');
+        const positionId = this.safeString (params, 'positionId');
+        if ((side === undefined) && (positionId === undefined)) {
+            throw new ArgumentsRequired (this.id + ' watchPositionADLRank() requires params.side or params.positionId');
+        }
+        if ((side !== undefined) && (side !== 'long') && (side !== 'short')) {
+            throw new BadRequest (this.id + ' watchPositionADLRank() side must be long or short');
+        }
+        const defaultRequirePositionId = this.safeBool2 (this.options, 'requirePositionId', 'defaultRequirePositionId', false);
+        const requirePositionId = this.safeBool2 (this.safeDict (this.options, 'watchPositionADLRank', {}), 'requirePositionId', 'defaultRequirePositionId', defaultRequirePositionId);
+        if ((requirePositionId === true) && (positionId === undefined)) {
+            throw new ArgumentsRequired (this.id + ' watchPositionADLRank() requires params.positionId because multiple positions can share a side');
+        }
+        await this.loadMarkets ();
+        const market = this.market (symbol);
+        const symbolResolved = market['symbol'];
+        const query = this.omit (params, [ 'side', 'positionId' ]);
+        while (true) {
+            const ranks = await this.watchPositionsADLRank ([ symbolResolved ], query);
+            for (let i = 0; i < ranks.length; i++) {
+                const rank = ranks[i];
+                if (((side === undefined) || (this.safeString (rank, 'side') === side)) && ((positionId === undefined) || (this.safeString (rank, 'positionId') === positionId))) {
+                    for (let j = i + 1; j < ranks.length; j++) {
+                        const other = ranks[j];
+                        if (((side === undefined) || (this.safeString (other, 'side') === side)) && ((positionId === undefined) || (this.safeString (other, 'positionId') === positionId))) {
+                            throw new BadRequest (this.id + ' watchPositionADLRank() selector matches multiple positions; specify positionId');
+                        }
+                    }
+                    return rank;
+                }
+            }
         }
     }
 

@@ -7,7 +7,7 @@ import binanceRest from '../binance.js';
 import { Precise } from '../base/Precise.js';
 import { ChecksumError, ArgumentsRequired, AuthenticationError, BadRequest, ExchangeError, NetworkError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Balances, BalanceAccount, Bool, Dict, Dictionary, Int, List, Liquidation, Market, Num, FeeString, NullableDict, NullableList, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
+import type { ADLEvent, Balances, BalanceAccount, Bool, Dict, Dictionary, Int, List, Liquidation, Market, Num, FeeString, NullableDict, NullableList, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
 import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 import { rsa } from '../base/functions/rsa.js';
 import { eddsa } from '../base/functions/crypto.js';
@@ -32,6 +32,8 @@ export default class binance extends binanceRest {
                 'watchMyLiquidationsForSymbols': true,
                 'watchBidsAsks': true,
                 'watchMyTrades': true,
+                'watchMyADLEvent': true,
+                'watchMyADLEvents': true,
                 'watchOHLCV': true,
                 'watchOHLCVForSymbols': true,
                 'watchOrderBook': true,
@@ -5723,11 +5725,68 @@ export default class binance extends binanceRest {
         return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
     }
 
+    /**
+     * @method
+     * @name binance#watchMyADLEvents
+     * @description watches account auto-deleveraging executions on futures user-data streams
+     * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/user-data-streams/Event-Order-Update
+     * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/user-data-streams/Event-Order-Update
+     * @param {string} [symbol] unified market symbol
+     * @param {int} [since] earliest event timestamp in milliseconds
+     * @param {int} [limit] maximum number of events
+     * @param {object} [params] extra exchange-specific parameters
+     * @param {string} [params.type] market type for symbol-less subscriptions
+     * @param {string} [params.subType] linear or inverse for symbol-less subscriptions
+     * @param {boolean} [params.portfolioMargin] use the portfolio margin account stream
+     * @returns {object[]} a list of ADL event structures
+     */
+    override async watchMyADLEvents (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
+        await this.loadMarkets ();
+        const market = (symbol === undefined) ? undefined : this.market (symbol);
+        const symbolResolved = (market === undefined) ? undefined : this.safeString (market, 'symbol');
+        const [ type, subType, query ] = this.resolveAuthType ('watchMyADLEvents', market, params);
+        if ((type !== 'linear') && (type !== 'inverse')) {
+            throw new NotSupported (this.id + ' watchMyADLEvents() supports futures markets only');
+        }
+        await this.authenticate (this.extend ({ 'type': type, 'subType': subType }, query));
+        const isPortfolioMargin = this.handleOptionBoolAndParams2 (query, 'watchMyADLEvents', 'papi', 'portfolioMargin', false)[0];
+        const urlType = (isPortfolioMargin) ? 'papi' : type;
+        const optionsType = this.safeDict (this.options, type, {});
+        const url = this.getPrivateWsUrl (urlType, this.safeString (optionsType, 'listenKey'));
+        const client = this.client (url);
+        this.setBalanceCache (client, type, isPortfolioMargin);
+        this.setPositionsCache (client, type, undefined, isPortfolioMargin);
+        const messageHash = (symbolResolved === undefined) ? 'myADLEvents' : 'myADLEvents:' + symbolResolved;
+        const events = await this.watch (url, messageHash, undefined, type) as ADLEvent[];
+        return this.filterBySymbolSinceLimit (events, symbolResolved, since, limit, true);
+    }
+
     handleMyTrade (client: Client, message: Dict): void {
         const messageHash = 'myTrades';
         const executionType = this.safeString (message, 'x');
         if (executionType === 'TRADE') {
             const trade = this.parseWsTrade (message);
+            if ((this.safeString (message, 'c') === 'adl_autoclose') && Precise.stringGt (this.safeString (message, 'l', '0'), '0')) {
+                const adlMarket = this.safeMarket (this.safeString (message, 's'), undefined, undefined, 'contract');
+                let amount = trade['amount'];
+                if (this.safeBool (adlMarket, 'inverse')) {
+                    const contracts = this.safeString (message, 'l');
+                    const contractSize = this.safeString (adlMarket, 'contractSize');
+                    const price = this.safeString (message, 'L');
+                    amount = this.parseNumber (Precise.stringDiv (Precise.stringMul (contracts, contractSize), price));
+                }
+                this.handleADLEvents (client, [ {
+                    'info': message,
+                    'id': trade['id'],
+                    'type': 'execution',
+                    'symbol': this.safeString (adlMarket, 'symbol'),
+                    'timestamp': trade['timestamp'],
+                    'datetime': trade['datetime'],
+                    'side': trade['side'],
+                    'price': trade['price'],
+                    'amount': amount,
+                } ], true);
+            }
             const orderId = this.safeString (trade, 'order');
             const tradeFee: Dict = this.extend ({}, this.safeDict (trade, 'fee', {}));
             const symbol = trade['symbol'];

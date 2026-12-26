@@ -1016,11 +1016,26 @@ export interface LongShortRatio {
 export interface ADL {
     info: any;
     symbol: Str;
+    side?: Str;
+    positionId?: Str;
     rank?: Int;
     rating?: Str;
     percentage?: Num;
     timestamp?: Int;
     datetime?: Str;
+}
+
+export interface ADLEvent {
+    info: any;
+    id: Str;
+    type: Str;
+    symbol: Str;
+    timestamp: Int;
+    datetime: Str;
+    side?: Str;
+    price?: Num;
+    amount?: Num;
+    rating?: Str;
 }
 
 export interface MarginModification {

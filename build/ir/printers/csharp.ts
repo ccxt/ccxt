@@ -525,6 +525,8 @@ const BASE_METHOD_CS_RETURN: Record<string, string> = {
 
 // BaseExchange.To* helpers that ACTUALLY exist in cs/ccxt/base/Exchange.TypedCores.cs & Exchange.TranspileHelpers.cs
 const BASE_TO_HELPERS: Record<string, string> = {
+    'ccxt.ADLEvent': 'ccxt.BaseExchange.ToADLEvent',
+    'List<ccxt.ADLEvent>': 'ccxt.BaseExchange.ToADLEventList',
     'ccxt.Balances': 'ccxt.BaseExchange.ToBalances',
     'List<MarketInterface>': 'ccxt.BaseExchange.ToMarketInterfaceList',
     'List<ccxt.MarketInterface>': 'ccxt.BaseExchange.ToMarketInterfaceList',
@@ -543,6 +545,8 @@ const BASE_TO_HELPERS: Record<string, string> = {
 
 // BaseExchange.From* helpers that exist in cs/ccxt/base/Exchange.TypedCores.cs
 const BASE_FROM_HELPERS: Record<string, string> = {
+    'ccxt.ADLEvent': 'ccxt.BaseExchange.FromADLEvent',
+    'List<ccxt.ADLEvent>': 'ccxt.BaseExchange.FromADLEventList',
     'List<ccxt.Account>': 'ccxt.BaseExchange.FromAccountList',
     'ccxt.Balances': 'ccxt.BaseExchange.FromBalances',
     'ccxt.Currencies': 'ccxt.BaseExchange.FromCurrencies',
@@ -763,6 +767,7 @@ function irTypeToCSharp(t: IRType, opts?: { nullableValue?: boolean; asParam?: b
             if (elem.name === 'Position') return 'List<ccxt.Position>';
             if (elem.name === 'OHLCV') return 'List<ccxt.OHLCV>';
             if (elem.name === 'ADL') return 'List<ccxt.ADL>';
+            if (elem.name === 'ADLEvent') return 'List<ccxt.ADLEvent>';
         }
         return opts?.asParam ? 'IList<object>' : 'List<object>';
     }
