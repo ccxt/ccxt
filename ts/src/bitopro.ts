@@ -923,7 +923,10 @@ export default class bitopro extends Exchange {
             request['to'] = toSeconds;
             request['from'] = toSeconds - (limitResolved * timeframeInSeconds);
         } else {
-            alignedSince = this.parseToInt (Math.floor (since / timeframeInMilliseconds)) * timeframeInMilliseconds;
+            if ((timeframe !== '1w') && (timeframe !== '1M')) {
+                // weeks start on a Monday and months on their first day, so those are counted from the first candle
+                alignedSince = this.parseToInt (Math.floor (since / timeframeInMilliseconds)) * timeframeInMilliseconds;
+            }
             const fromSeconds = Math.floor (since / 1000);
             request['from'] = fromSeconds;
             request['to'] = this.sum (fromSeconds, limitResolved * timeframeInSeconds);
@@ -970,19 +973,30 @@ export default class bitopro extends Exchange {
         }
         let i = 0;
         const candleLength = candles.length;
+        let previousTimestamp: Int = undefined;
         let resultLength: Int = 0;
         while ((resultLength < limit) && (i < candleLength)) {
             const candle = this.safeList (candles, i, []);
-            const candleTimestamp = this.safeInteger (candle, 0);
-            if (candleTimestamp === timestamp) {
-                result.push (candle);
-                i = i + 1;
-            } else {
+            const candleTimestamp = this.safeInteger (candle, 0, 0);
+            if (candleTimestamp > timestamp) {
                 // set open, high, low to close
                 const closeValue = this.safeNumber (copyFrom, 4);
                 result.push ([ timestamp, closeValue, closeValue, closeValue, closeValue, this.parseNumber ('0') ]);
+                timestamp = this.parseToInt (this.sum (timestamp, distanceInMs));
+            } else {
+                // every candle is taken as it comes and the next one is counted from it, a month isn't always as long as its timeframe
+                if (candleTimestamp === previousTimestamp) {
+                    // the exchange sends a few candles twice, once unfinished: the one with more volume is the whole one
+                    if (Precise.stringGt (this.safeString (candle, 5, '0'), this.safeString (copyFrom, 5, '0'))) {
+                        result[resultLength - 1] = candle;
+                    }
+                } else {
+                    result.push (candle);
+                }
+                previousTimestamp = candleTimestamp;
+                timestamp = this.parseToInt (this.sum (candleTimestamp, distanceInMs));
+                i = i + 1;
             }
-            timestamp = this.parseToInt (this.sum (timestamp, distanceInMs));
             resultLength = result.length;
             copyFrom = this.safeList (result, resultLength - 1, []);
         }
