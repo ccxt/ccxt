@@ -1,7 +1,7 @@
 //  ---------------------------------------------------------------------------
 
 import Exchange from './abstract/zeta.js';
-import { ArgumentsRequired, AuthenticationError, AccountSuspended, BadRequest, BadSymbol, ExchangeError, ExchangeNotAvailable, InsufficientFunds, InvalidOrder, MarketClosed, OrderNotFound, PermissionDenied, RateLimitExceeded, RequestTimeout } from './base/errors.js';
+import { ArgumentsRequired, AuthenticationError, AccountSuspended, BadRequest, BadSymbol, ExchangeError, ExchangeNotAvailable, InsufficientFunds, InvalidOrder, MarketClosed, NotSupported, OrderNotFound, PermissionDenied, RateLimitExceeded, RequestTimeout } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import type { Account, Balances, Bool, Dict, Int, Leverage, List, Market, NullableDict, Num, OHLCV, Order, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from './base/types.js';
 
@@ -15,6 +15,8 @@ import type { Account, Balances, Bool, Dict, Int, Leverage, List, Market, Nullab
  * (EUR/USD:USD, XAU/USD:USD, US30/USD:USD). The amount of an order is in lots and contractSize
  * is the size of one lot. The account to trade is the uid credential (or options['accountId']);
  * a key with exactly one account needs neither.
+ * The settle currency of a market is its profit currency (EUR/JPY:JPY), while MetaTrader books
+ * profit, margin and the balance in the deposit currency of the account, which fetchBalance reports.
  */
 export default class zeta extends Exchange {
     override describe (): Dict {
@@ -405,7 +407,7 @@ export default class zeta extends Exchange {
                 marketBaseId = baseId;
             }
         }
-        const quote = this.safeCurrencyCode (quoteId);
+        const quote = this.safeCurrencyCode (quoteId) as string;
         return this.safeMarketStructure ({
             'id': id,
             'symbol': base + '/' + quote + ':' + quote,
@@ -620,7 +622,7 @@ export default class zeta extends Exchange {
             if (until === undefined) {
                 // the first candles from since, the API returns the latest ones of a range
                 const duration = this.parseTimeframe (timeframe) * 1000;
-                until = this.sum (since, count * duration) - 1;
+                until = (this.sum (since, count * duration) as number) - 1;
             }
         }
         if (until !== undefined) {
@@ -712,6 +714,9 @@ export default class zeta extends Exchange {
             request['type'] = 'stop';
             request['price'] = this.parseToNumeric (this.priceToPrecision (market['symbol'], triggerPrice));
         } else if (type === 'limit') {
+            if (triggerPrice !== undefined) {
+                throw new NotSupported (this.id + ' createOrder() does not support stop-limit orders, use a market order with a triggerPrice for a stop order');
+            }
             if (price === undefined) {
                 throw new ArgumentsRequired (this.id + ' createOrder() requires a price argument for a limit order');
             }
@@ -1305,7 +1310,8 @@ export default class zeta extends Exchange {
             throw new ArgumentsRequired (this.id + ' fetchPosition() found ' + foundLength.toString () + ' positions on ' + symbol + ', set params["ticket"] or use fetchPositions()');
         }
         if (foundLength === 1) {
-            return found[0];
+            const onlyPosition = this.safeDict (found, 0);
+            return onlyPosition as Position;
         }
         const market: Market = this.market (symbol);
         return this.safePosition ({
@@ -1459,7 +1465,8 @@ export default class zeta extends Exchange {
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const access = api[0];
-        let url = this.urls['api'][access] + '/' + this.implodeParams (path, params);
+        const baseUrl: string = this.urls['api'][access];
+        let url = baseUrl + '/' + this.implodeParams (path, params);
         const idempotencyKey = this.safeString (params, 'idempotencyKey');
         const query: Dict = this.omit (params, this.arrayConcat (this.extractParams (path), [ 'idempotencyKey' ]));
         const headersValue: NullableDict = {};
@@ -1476,7 +1483,11 @@ export default class zeta extends Exchange {
                 url += '?' + this.urlencode (query);
             }
         } else {
-            bodyJson = this.json (query);
+            // an empty object, not an empty list (php encodes an empty array as [])
+            bodyJson = '{}';
+            if (Object.keys (query).length > 0) {
+                bodyJson = this.json (query);
+            }
             headersValue['Content-Type'] = 'application/json';
         }
         return { 'url': url, 'method': method, 'body': bodyJson, 'headers': headersValue };
