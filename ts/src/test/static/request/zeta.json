@@ -1,0 +1,202 @@
+{
+    "exchange": "zeta",
+    "options": {
+        "accountId": "11111111-1111-4111-8111-111111111111"
+    },
+    "skipKeys": [],
+    "outputType": "json",
+    "methods": {
+        "fetchTicker": [
+            {
+                "description": "fetchTicker",
+                "method": "fetchTicker",
+                "url": "https://zetaapi.cloud/v1/accounts/11111111-1111-4111-8111-111111111111/quotes?symbols=EURUSD",
+                "input": [
+                    "EUR/USD:USD"
+                ]
+            }
+        ],
+        "fetchTickers": [
+            {
+                "description": "fetchTickers of two symbols is one request",
+                "method": "fetchTickers",
+                "url": "https://zetaapi.cloud/v1/accounts/11111111-1111-4111-8111-111111111111/quotes?symbols=EURUSD%2CBTCUSD",
+                "input": [
+                    [
+                        "EUR/USD:USD",
+                        "BTC/USD:USD"
+                    ]
+                ]
+            }
+        ],
+        "fetchOHLCV": [
+            {
+                "description": "fetchOHLCV, the latest candles",
+                "method": "fetchOHLCV",
+                "url": "https://zetaapi.cloud/v1/accounts/11111111-1111-4111-8111-111111111111/candles?symbol=BTCUSD&timeframe=M5&limit=3",
+                "input": [
+                    "BTC/USD:USD",
+                    "5m",
+                    null,
+                    3
+                ]
+            },
+            {
+                "description": "fetchOHLCV with since asks for the first candles from since",
+                "method": "fetchOHLCV",
+                "url": "https://zetaapi.cloud/v1/accounts/11111111-1111-4111-8111-111111111111/candles?symbol=BTCUSD&timeframe=H1&limit=2&from=2026-12-26T22%3A00%3A00.000Z&to=2026-12-26T23%3A59%3A59.999Z",
+                "input": [
+                    "BTC/USD:USD",
+                    "1h",
+                    1798322400000,
+                    2
+                ]
+            }
+        ],
+        "fetchBalance": [
+            {
+                "description": "fetchBalance",
+                "method": "fetchBalance",
+                "url": "https://zetaapi.cloud/v1/accounts/11111111-1111-4111-8111-111111111111/info",
+                "input": []
+            }
+        ],
+        "fetchPositions": [
+            {
+                "description": "fetchPositions",
+                "method": "fetchPositions",
+                "url": "https://zetaapi.cloud/v1/accounts/11111111-1111-4111-8111-111111111111/positions",
+                "input": []
+            }
+        ],
+        "fetchOpenOrders": [
+            {
+                "description": "fetchOpenOrders",
+                "method": "fetchOpenOrders",
+                "url": "https://zetaapi.cloud/v1/accounts/11111111-1111-4111-8111-111111111111/orders",
+                "input": [
+                    "BTC/USD:USD"
+                ]
+            }
+        ],
+        "fetchMyTrades": [
+            {
+                "description": "fetchMyTrades with since and limit",
+                "method": "fetchMyTrades",
+                "url": "https://zetaapi.cloud/v1/accounts/11111111-1111-4111-8111-111111111111/history/deals?from=2026-12-26T22%3A00%3A00.000Z&limit=5",
+                "input": [
+                    "BTC/USD:USD",
+                    1798322400000,
+                    5
+                ]
+            }
+        ],
+        "createOrder": [
+            {
+                "description": "market order with attached stop loss and take profit, amount in lots",
+                "method": "createOrder",
+                "url": "https://zetaapi.cloud/v1/accounts/11111111-1111-4111-8111-111111111111/orders",
+                "input": [
+                    "EUR/USD:USD",
+                    "market",
+                    "buy",
+                    0.01,
+                    null,
+                    {
+                        "stopLoss": {
+                            "triggerPrice": 1.095
+                        },
+                        "takeProfit": {
+                            "triggerPrice": 1.115
+                        },
+                        "clientOrderId": "my-signal-42"
+                    }
+                ],
+                "output": "{\"symbol\":\"EURUSD\",\"side\":\"buy\",\"type\":\"market\",\"volume\":0.01,\"sl\":1.095,\"tp\":1.115,\"clientRef\":\"my-signal-42\"}"
+            },
+            {
+                "description": "limit order",
+                "method": "createOrder",
+                "url": "https://zetaapi.cloud/v1/accounts/11111111-1111-4111-8111-111111111111/orders",
+                "input": [
+                    "BTC/USD:USD",
+                    "limit",
+                    "buy",
+                    0.01,
+                    39512.62
+                ],
+                "output": "{\"symbol\":\"BTCUSD\",\"side\":\"buy\",\"type\":\"limit\",\"volume\":0.01,\"price\":39512.62}"
+            },
+            {
+                "description": "a market order with a triggerPrice is a stop order",
+                "method": "createOrder",
+                "url": "https://zetaapi.cloud/v1/accounts/11111111-1111-4111-8111-111111111111/orders",
+                "input": [
+                    "BTC/USD:USD",
+                    "market",
+                    "sell",
+                    0.02,
+                    null,
+                    {
+                        "triggerPrice": 45000
+                    }
+                ],
+                "output": "{\"symbol\":\"BTCUSD\",\"side\":\"sell\",\"type\":\"stop\",\"volume\":0.02,\"price\":45000}"
+            }
+        ],
+        "editOrder": [
+            {
+                "description": "editOrder changes the price of a pending order",
+                "method": "editOrder",
+                "url": "https://zetaapi.cloud/v1/accounts/11111111-1111-4111-8111-111111111111/orders/706620208",
+                "input": [
+                    "706620208",
+                    "BTC/USD:USD",
+                    "limit",
+                    "buy",
+                    null,
+                    39018.71
+                ],
+                "output": "{\"price\":39018.71}"
+            }
+        ],
+        "cancelOrder": [
+            {
+                "description": "cancelOrder",
+                "method": "cancelOrder",
+                "url": "https://zetaapi.cloud/v1/accounts/11111111-1111-4111-8111-111111111111/orders/706620208",
+                "input": [
+                    "706620208",
+                    "BTC/USD:USD"
+                ]
+            }
+        ],
+        "closePosition": [
+            {
+                "description": "closePosition by ticket, a part of it",
+                "method": "closePosition",
+                "url": "https://zetaapi.cloud/v1/accounts/11111111-1111-4111-8111-111111111111/positions/706619107/close",
+                "input": [
+                    "BTC/USD:USD",
+                    null,
+                    {
+                        "ticket": "706619107",
+                        "amount": 0.01
+                    }
+                ],
+                "output": "{\"volume\":0.01}"
+            }
+        ],
+        "fetchOrder": [
+            {
+                "description": "fetchOrder by the id of Zeta's record",
+                "method": "fetchOrder",
+                "url": "https://zetaapi.cloud/v1/accounts/11111111-1111-4111-8111-111111111111/orders/0b6f5f0e-6d0f-4d0c-a4c5-3f3a5f0f7a11",
+                "input": [
+                    "0b6f5f0e-6d0f-4d0c-a4c5-3f3a5f0f7a11",
+                    "EUR/USD:USD"
+                ]
+            }
+        ]
+    }
+}

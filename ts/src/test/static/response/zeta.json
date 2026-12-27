@@ -1,0 +1,1022 @@
+{
+    "exchange": "zeta",
+    "options": {
+        "accountId": "11111111-1111-4111-8111-111111111111"
+    },
+    "skipKeys": [],
+    "methods": {
+        "fetchTicker": [
+            {
+                "description": "fetchTicker has bid and ask, MetaTrader has no last price",
+                "method": "fetchTicker",
+                "input": [
+                    "EUR/USD:USD"
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "symbol": "EURUSD",
+                            "brokerSymbol": "EURUSDm",
+                            "bid": 1.0702,
+                            "ask": 1.0707,
+                            "spread": 50,
+                            "time": "2026-12-24T21:58:58.126Z"
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "symbol": "EUR/USD:USD",
+                    "timestamp": 1798149538126,
+                    "datetime": "2026-12-24T21:58:58.126Z",
+                    "high": null,
+                    "low": null,
+                    "bid": 1.0702,
+                    "bidVolume": null,
+                    "ask": 1.0707,
+                    "askVolume": null,
+                    "vwap": null,
+                    "open": null,
+                    "close": null,
+                    "last": null,
+                    "previousClose": null,
+                    "change": null,
+                    "percentage": null,
+                    "average": null,
+                    "baseVolume": null,
+                    "quoteVolume": null,
+                    "info": {
+                        "symbol": "EURUSD",
+                        "brokerSymbol": "EURUSDm",
+                        "bid": 1.0702,
+                        "ask": 1.0707,
+                        "spread": 50,
+                        "time": "2026-12-24T21:58:58.126Z"
+                    },
+                    "indexPrice": null,
+                    "markPrice": null
+                }
+            }
+        ],
+        "fetchBalance": [
+            {
+                "description": "fetchBalance: total is equity, used is margin, free is free margin",
+                "method": "fetchBalance",
+                "input": [],
+                "httpResponse": {
+                    "asOf": "2026-12-27T00:14:02.766Z",
+                    "stale": false,
+                    "data": {
+                        "balance": 500,
+                        "equity": 492.64,
+                        "margin": 10.5,
+                        "freeMargin": 482.14,
+                        "marginLevel": 4691.8,
+                        "profit": -7.36,
+                        "leverage": 2000,
+                        "currency": "USD",
+                        "isDemo": true
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "asOf": "2026-12-27T00:14:02.766Z",
+                        "stale": false,
+                        "data": {
+                            "balance": 500,
+                            "equity": 492.64,
+                            "margin": 10.5,
+                            "freeMargin": 482.14,
+                            "marginLevel": 4691.8,
+                            "profit": -7.36,
+                            "leverage": 2000,
+                            "currency": "USD",
+                            "isDemo": true
+                        }
+                    },
+                    "timestamp": 1798330442766,
+                    "datetime": "2026-12-27T00:14:02.766Z",
+                    "USD": {
+                        "free": 482.14,
+                        "used": 10.5,
+                        "total": 492.64
+                    },
+                    "free": {
+                        "USD": 482.14
+                    },
+                    "used": {
+                        "USD": 10.5
+                    },
+                    "total": {
+                        "USD": 492.64
+                    }
+                }
+            }
+        ],
+        "fetchOHLCV": [
+            {
+                "description": "fetchOHLCV uses the tick count when the broker reports no traded volume",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USD:USD",
+                    "5m",
+                    null,
+                    3
+                ],
+                "httpResponse": {
+                    "symbol": "BTCUSD",
+                    "brokerSymbol": "BTCUSDm",
+                    "timeframe": "M5",
+                    "truncated": false,
+                    "data": [
+                        {
+                            "time": "2026-12-27T00:00:00.000Z",
+                            "open": 49304.03,
+                            "high": 49329.41,
+                            "low": 49260.97,
+                            "close": 49260.97,
+                            "tickVolume": 395,
+                            "spread": 640,
+                            "volume": 0
+                        },
+                        {
+                            "time": "2026-12-27T00:05:00.000Z",
+                            "open": 49261.24,
+                            "high": 49313.77,
+                            "low": 49260.99,
+                            "close": 49307.47,
+                            "tickVolume": 350,
+                            "spread": 640,
+                            "volume": 0
+                        },
+                        {
+                            "time": "2026-12-27T00:10:00.000Z",
+                            "open": 49306.06,
+                            "high": 49395.46,
+                            "low": 49305.55,
+                            "close": 49380.51,
+                            "tickVolume": 324,
+                            "spread": 640,
+                            "volume": 0
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    [
+                        1798329600000,
+                        49304.03,
+                        49329.41,
+                        49260.97,
+                        49260.97,
+                        395.0
+                    ],
+                    [
+                        1798329900000,
+                        49261.24,
+                        49313.77,
+                        49260.99,
+                        49307.47,
+                        350.0
+                    ],
+                    [
+                        1798330200000,
+                        49306.06,
+                        49395.46,
+                        49305.55,
+                        49380.51,
+                        324.0
+                    ]
+                ]
+            }
+        ],
+        "fetchPositions": [
+            {
+                "description": "fetchPositions: a long and a short, amounts in lots",
+                "method": "fetchPositions",
+                "input": [],
+                "httpResponse": {
+                    "asOf": "2026-12-27T00:32:22.766Z",
+                    "stale": false,
+                    "data": [
+                        {
+                            "ticket": 706619107,
+                            "symbol": "BTCUSD",
+                            "brokerSymbol": "BTCUSDm",
+                            "side": "buy",
+                            "volume": 0.01,
+                            "openPrice": 49396.96,
+                            "currentPrice": 49389.92,
+                            "sl": 44450.93,
+                            "tp": null,
+                            "profit": -0.07,
+                            "swap": 0,
+                            "openTime": "2026-12-27T00:32:20.000Z",
+                            "comment": "",
+                            "magic": "5611857469292781570"
+                        },
+                        {
+                            "ticket": 706619200,
+                            "symbol": "EURUSD",
+                            "brokerSymbol": "EURUSDm",
+                            "side": "sell",
+                            "volume": 0.1,
+                            "openPrice": 1.0712,
+                            "currentPrice": 1.0707,
+                            "sl": null,
+                            "tp": 1.06,
+                            "profit": 5.0,
+                            "swap": -0.12,
+                            "openTime": "2026-12-24T10:00:00.000Z",
+                            "comment": "",
+                            "magic": "0"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "ticket": 706619107,
+                            "symbol": "BTCUSD",
+                            "brokerSymbol": "BTCUSDm",
+                            "side": "buy",
+                            "volume": 0.01,
+                            "openPrice": 49396.96,
+                            "currentPrice": 49389.92,
+                            "sl": 44450.93,
+                            "tp": null,
+                            "profit": -0.07,
+                            "swap": 0,
+                            "openTime": "2026-12-27T00:32:20.000Z",
+                            "comment": "",
+                            "magic": "5611857469292781570"
+                        },
+                        "id": "706619107",
+                        "symbol": "BTC/USD:USD",
+                        "timestamp": 1798331540000,
+                        "datetime": "2026-12-27T00:32:20.000Z",
+                        "lastUpdateTimestamp": null,
+                        "hedged": null,
+                        "side": "long",
+                        "contracts": 0.01,
+                        "contractSize": 1.0,
+                        "entryPrice": 49396.96,
+                        "markPrice": 49389.92,
+                        "notional": 493.8992,
+                        "leverage": null,
+                        "collateral": null,
+                        "initialMargin": null,
+                        "maintenanceMargin": null,
+                        "initialMarginPercentage": null,
+                        "maintenanceMarginPercentage": null,
+                        "unrealizedPnl": -0.07,
+                        "liquidationPrice": null,
+                        "marginMode": "cross",
+                        "marginRatio": null,
+                        "percentage": null,
+                        "stopLossPrice": 44450.93,
+                        "takeProfitPrice": null,
+                        "positionMargin": null
+                    },
+                    {
+                        "info": {
+                            "ticket": 706619200,
+                            "symbol": "EURUSD",
+                            "brokerSymbol": "EURUSDm",
+                            "side": "sell",
+                            "volume": 0.1,
+                            "openPrice": 1.0712,
+                            "currentPrice": 1.0707,
+                            "sl": null,
+                            "tp": 1.06,
+                            "profit": 5.0,
+                            "swap": -0.12,
+                            "openTime": "2026-12-24T10:00:00.000Z",
+                            "comment": "",
+                            "magic": "0"
+                        },
+                        "id": "706619200",
+                        "symbol": "EUR/USD:USD",
+                        "timestamp": 1798106400000,
+                        "datetime": "2026-12-24T10:00:00.000Z",
+                        "lastUpdateTimestamp": null,
+                        "hedged": null,
+                        "side": "short",
+                        "contracts": 0.1,
+                        "contractSize": 100000.0,
+                        "entryPrice": 1.0712,
+                        "markPrice": 1.0707,
+                        "notional": 10707.0,
+                        "leverage": null,
+                        "collateral": null,
+                        "initialMargin": null,
+                        "maintenanceMargin": null,
+                        "initialMarginPercentage": null,
+                        "maintenanceMarginPercentage": null,
+                        "unrealizedPnl": 5.0,
+                        "liquidationPrice": null,
+                        "marginMode": "cross",
+                        "marginRatio": null,
+                        "percentage": null,
+                        "stopLossPrice": null,
+                        "takeProfitPrice": 1.06,
+                        "positionMargin": null
+                    }
+                ]
+            }
+        ],
+        "fetchOpenOrders": [
+            {
+                "description": "fetchOpenOrders: a buy limit and a sell stop",
+                "method": "fetchOpenOrders",
+                "input": [
+                    "BTC/USD:USD"
+                ],
+                "httpResponse": {
+                    "asOf": "2026-12-27T00:36:13.856Z",
+                    "stale": false,
+                    "data": [
+                        {
+                            "ticket": 706620208,
+                            "symbol": "BTCUSD",
+                            "brokerSymbol": "BTCUSDm",
+                            "type": "buy_limit",
+                            "volume": 0.01,
+                            "price": 39512.62,
+                            "sl": 34573.54,
+                            "tp": null,
+                            "createdAt": "2026-12-27T00:36:11.000Z",
+                            "expiration": null,
+                            "comment": "",
+                            "magic": "5611857469292781570"
+                        },
+                        {
+                            "ticket": 706620311,
+                            "symbol": "BTCUSD",
+                            "brokerSymbol": "BTCUSDm",
+                            "type": "sell_stop",
+                            "volume": 0.02,
+                            "price": 45000,
+                            "sl": null,
+                            "tp": null,
+                            "createdAt": "2026-12-27T00:36:12.000Z",
+                            "expiration": null,
+                            "comment": "",
+                            "magic": "5611857469292781571"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "ticket": 706620208,
+                            "symbol": "BTCUSD",
+                            "brokerSymbol": "BTCUSDm",
+                            "type": "buy_limit",
+                            "volume": 0.01,
+                            "price": 39512.62,
+                            "sl": 34573.54,
+                            "tp": null,
+                            "createdAt": "2026-12-27T00:36:11.000Z",
+                            "expiration": null,
+                            "comment": "",
+                            "magic": "5611857469292781570"
+                        },
+                        "id": "706620208",
+                        "clientOrderId": null,
+                        "timestamp": 1798331771000,
+                        "datetime": "2026-12-27T00:36:11.000Z",
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": null,
+                        "symbol": "BTC/USD:USD",
+                        "type": "limit",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": null,
+                        "side": "buy",
+                        "price": 39512.62,
+                        "triggerPrice": null,
+                        "stopLossPrice": 34573.54,
+                        "takeProfitPrice": null,
+                        "amount": 0.01,
+                        "filled": 0.0,
+                        "remaining": 0.01,
+                        "average": null,
+                        "cost": 0.0,
+                        "status": "open",
+                        "fee": null,
+                        "trades": [],
+                        "fees": [],
+                        "stopPrice": null
+                    },
+                    {
+                        "info": {
+                            "ticket": 706620311,
+                            "symbol": "BTCUSD",
+                            "brokerSymbol": "BTCUSDm",
+                            "type": "sell_stop",
+                            "volume": 0.02,
+                            "price": 45000,
+                            "sl": null,
+                            "tp": null,
+                            "createdAt": "2026-12-27T00:36:12.000Z",
+                            "expiration": null,
+                            "comment": "",
+                            "magic": "5611857469292781571"
+                        },
+                        "id": "706620311",
+                        "clientOrderId": null,
+                        "timestamp": 1798331772000,
+                        "datetime": "2026-12-27T00:36:12.000Z",
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": null,
+                        "symbol": "BTC/USD:USD",
+                        "type": "market",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": null,
+                        "side": "sell",
+                        "price": null,
+                        "triggerPrice": 45000.0,
+                        "stopLossPrice": null,
+                        "takeProfitPrice": null,
+                        "amount": 0.02,
+                        "filled": 0.0,
+                        "remaining": 0.02,
+                        "average": null,
+                        "cost": null,
+                        "status": "open",
+                        "fee": null,
+                        "trades": [],
+                        "fees": [],
+                        "stopPrice": 45000.0
+                    }
+                ]
+            }
+        ],
+        "fetchMyTrades": [
+            {
+                "description": "fetchMyTrades",
+                "method": "fetchMyTrades",
+                "input": [
+                    "BTC/USD:USD"
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "ticket": 632120431,
+                            "order": 706584431,
+                            "positionId": 706582636,
+                            "symbol": "BTCUSD",
+                            "brokerSymbol": "BTCUSDm",
+                            "type": "sell",
+                            "entry": "out",
+                            "volume": 0.01,
+                            "price": 49285,
+                            "profit": 0.08,
+                            "commission": 0,
+                            "swap": 0,
+                            "fee": 0,
+                            "sl": null,
+                            "tp": null,
+                            "reason": "expert",
+                            "time": "2026-12-26T23:03:38.417Z",
+                            "comment": "z94380e74ddc7494d96a3bd48",
+                            "magic": "5279204919140448589"
+                        },
+                        {
+                            "ticket": 632131578,
+                            "order": 706596674,
+                            "positionId": 706596674,
+                            "symbol": "BTCUSD",
+                            "brokerSymbol": "BTCUSDm",
+                            "type": "buy",
+                            "entry": "in",
+                            "volume": 0.01,
+                            "price": 49286.93,
+                            "profit": 0,
+                            "commission": 0,
+                            "swap": 0,
+                            "fee": 0,
+                            "sl": null,
+                            "tp": null,
+                            "reason": "expert",
+                            "time": "2026-12-26T23:34:41.137Z",
+                            "comment": "zde152a2ab51a4002adaf7188",
+                            "magic": "5611857469292781570"
+                        },
+                        {
+                            "ticket": 632131587,
+                            "order": 706596683,
+                            "positionId": 706596674,
+                            "symbol": "BTCUSD",
+                            "brokerSymbol": "BTCUSDm",
+                            "type": "sell",
+                            "entry": "out",
+                            "volume": 0.01,
+                            "price": 49279.97,
+                            "profit": -0.07,
+                            "commission": 0,
+                            "swap": 0,
+                            "fee": 0,
+                            "sl": null,
+                            "tp": null,
+                            "reason": "expert",
+                            "time": "2026-12-26T23:34:42.409Z",
+                            "comment": "zab6acae4633a4291bb4b1acc",
+                            "magic": "5383680269070082705"
+                        },
+                        {
+                            "ticket": 632142368,
+                            "order": 706608493,
+                            "positionId": 706608493,
+                            "symbol": "BTCUSD",
+                            "brokerSymbol": "BTCUSDm",
+                            "type": "buy",
+                            "entry": "in",
+                            "volume": 0.01,
+                            "price": 49394,
+                            "profit": 0,
+                            "commission": 0,
+                            "swap": 0,
+                            "fee": 0,
+                            "sl": null,
+                            "tp": null,
+                            "reason": "expert",
+                            "time": "2026-12-27T00:14:16.693Z",
+                            "comment": "z7c8c63681b7641d783f001c9",
+                            "magic": "5172602109441827287"
+                        },
+                        {
+                            "ticket": 632142385,
+                            "order": 706608508,
+                            "positionId": 706608493,
+                            "symbol": "BTCUSD",
+                            "brokerSymbol": "BTCUSDm",
+                            "type": "sell",
+                            "entry": "out",
+                            "volume": 0.01,
+                            "price": 49380.51,
+                            "profit": -0.13,
+                            "commission": 0,
+                            "swap": 0,
+                            "fee": 0,
+                            "sl": null,
+                            "tp": null,
+                            "reason": "expert",
+                            "time": "2026-12-27T00:14:17.991Z",
+                            "comment": "z47afadec0ecd46838c31fcde",
+                            "magic": "4934532176364230275"
+                        }
+                    ],
+                    "truncated": true
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "ticket": 632120431,
+                            "order": 706584431,
+                            "positionId": 706582636,
+                            "symbol": "BTCUSD",
+                            "brokerSymbol": "BTCUSDm",
+                            "type": "sell",
+                            "entry": "out",
+                            "volume": 0.01,
+                            "price": 49285,
+                            "profit": 0.08,
+                            "commission": 0,
+                            "swap": 0,
+                            "fee": 0,
+                            "sl": null,
+                            "tp": null,
+                            "reason": "expert",
+                            "time": "2026-12-26T23:03:38.417Z",
+                            "comment": "z94380e74ddc7494d96a3bd48",
+                            "magic": "5279204919140448589"
+                        },
+                        "id": "632120431",
+                        "order": "706584431",
+                        "timestamp": 1798326218417,
+                        "datetime": "2026-12-26T23:03:38.417Z",
+                        "symbol": "BTC/USD:USD",
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 49285.0,
+                        "amount": 0.01,
+                        "cost": 492.85,
+                        "fee": {
+                            "currency": null,
+                            "cost": 0.0
+                        },
+                        "fees": [
+                            {
+                                "currency": null,
+                                "cost": 0.0
+                            }
+                        ]
+                    },
+                    {
+                        "info": {
+                            "ticket": 632131578,
+                            "order": 706596674,
+                            "positionId": 706596674,
+                            "symbol": "BTCUSD",
+                            "brokerSymbol": "BTCUSDm",
+                            "type": "buy",
+                            "entry": "in",
+                            "volume": 0.01,
+                            "price": 49286.93,
+                            "profit": 0,
+                            "commission": 0,
+                            "swap": 0,
+                            "fee": 0,
+                            "sl": null,
+                            "tp": null,
+                            "reason": "expert",
+                            "time": "2026-12-26T23:34:41.137Z",
+                            "comment": "zde152a2ab51a4002adaf7188",
+                            "magic": "5611857469292781570"
+                        },
+                        "id": "632131578",
+                        "order": "706596674",
+                        "timestamp": 1798328081137,
+                        "datetime": "2026-12-26T23:34:41.137Z",
+                        "symbol": "BTC/USD:USD",
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 49286.93,
+                        "amount": 0.01,
+                        "cost": 492.8693,
+                        "fee": {
+                            "currency": null,
+                            "cost": 0.0
+                        },
+                        "fees": [
+                            {
+                                "currency": null,
+                                "cost": 0.0
+                            }
+                        ]
+                    },
+                    {
+                        "info": {
+                            "ticket": 632131587,
+                            "order": 706596683,
+                            "positionId": 706596674,
+                            "symbol": "BTCUSD",
+                            "brokerSymbol": "BTCUSDm",
+                            "type": "sell",
+                            "entry": "out",
+                            "volume": 0.01,
+                            "price": 49279.97,
+                            "profit": -0.07,
+                            "commission": 0,
+                            "swap": 0,
+                            "fee": 0,
+                            "sl": null,
+                            "tp": null,
+                            "reason": "expert",
+                            "time": "2026-12-26T23:34:42.409Z",
+                            "comment": "zab6acae4633a4291bb4b1acc",
+                            "magic": "5383680269070082705"
+                        },
+                        "id": "632131587",
+                        "order": "706596683",
+                        "timestamp": 1798328082409,
+                        "datetime": "2026-12-26T23:34:42.409Z",
+                        "symbol": "BTC/USD:USD",
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 49279.97,
+                        "amount": 0.01,
+                        "cost": 492.7997,
+                        "fee": {
+                            "currency": null,
+                            "cost": 0.0
+                        },
+                        "fees": [
+                            {
+                                "currency": null,
+                                "cost": 0.0
+                            }
+                        ]
+                    },
+                    {
+                        "info": {
+                            "ticket": 632142368,
+                            "order": 706608493,
+                            "positionId": 706608493,
+                            "symbol": "BTCUSD",
+                            "brokerSymbol": "BTCUSDm",
+                            "type": "buy",
+                            "entry": "in",
+                            "volume": 0.01,
+                            "price": 49394,
+                            "profit": 0,
+                            "commission": 0,
+                            "swap": 0,
+                            "fee": 0,
+                            "sl": null,
+                            "tp": null,
+                            "reason": "expert",
+                            "time": "2026-12-27T00:14:16.693Z",
+                            "comment": "z7c8c63681b7641d783f001c9",
+                            "magic": "5172602109441827287"
+                        },
+                        "id": "632142368",
+                        "order": "706608493",
+                        "timestamp": 1798330456693,
+                        "datetime": "2026-12-27T00:14:16.693Z",
+                        "symbol": "BTC/USD:USD",
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 49394.0,
+                        "amount": 0.01,
+                        "cost": 493.94,
+                        "fee": {
+                            "currency": null,
+                            "cost": 0.0
+                        },
+                        "fees": [
+                            {
+                                "currency": null,
+                                "cost": 0.0
+                            }
+                        ]
+                    },
+                    {
+                        "info": {
+                            "ticket": 632142385,
+                            "order": 706608508,
+                            "positionId": 706608493,
+                            "symbol": "BTCUSD",
+                            "brokerSymbol": "BTCUSDm",
+                            "type": "sell",
+                            "entry": "out",
+                            "volume": 0.01,
+                            "price": 49380.51,
+                            "profit": -0.13,
+                            "commission": 0,
+                            "swap": 0,
+                            "fee": 0,
+                            "sl": null,
+                            "tp": null,
+                            "reason": "expert",
+                            "time": "2026-12-27T00:14:17.991Z",
+                            "comment": "z47afadec0ecd46838c31fcde",
+                            "magic": "4934532176364230275"
+                        },
+                        "id": "632142385",
+                        "order": "706608508",
+                        "timestamp": 1798330457991,
+                        "datetime": "2026-12-27T00:14:17.991Z",
+                        "symbol": "BTC/USD:USD",
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 49380.51,
+                        "amount": 0.01,
+                        "cost": 493.8051,
+                        "fee": {
+                            "currency": null,
+                            "cost": 0.0
+                        },
+                        "fees": [
+                            {
+                                "currency": null,
+                                "cost": 0.0
+                            }
+                        ]
+                    }
+                ]
+            }
+        ],
+        "createOrder": [
+            {
+                "description": "createOrder, a filled market order",
+                "method": "createOrder",
+                "input": [
+                    "EUR/USD:USD",
+                    "market",
+                    "buy",
+                    0.01
+                ],
+                "httpResponse": {
+                    "id": "0b6f5f0e-6d0f-4d0c-a4c5-3f3a5f0f7a11",
+                    "action": "place",
+                    "status": "filled",
+                    "symbol": "EURUSD",
+                    "brokerSymbol": "EURUSDm",
+                    "side": "buy",
+                    "type": "market",
+                    "volume": 0.01,
+                    "position": 706619107,
+                    "order": 706619107,
+                    "deal": 632152212,
+                    "fillPrice": 1.10566,
+                    "filledVolume": 0.01,
+                    "sl": 1.095,
+                    "tp": 1.115,
+                    "retcode": 10009,
+                    "error": null,
+                    "clientRef": "my-signal-42",
+                    "comment": null,
+                    "magic": "4987253541738926626",
+                    "createdAt": "2026-12-27T00:32:20.120Z",
+                    "updatedAt": "2026-12-27T00:32:20.611Z"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "id": "0b6f5f0e-6d0f-4d0c-a4c5-3f3a5f0f7a11",
+                        "action": "place",
+                        "status": "filled",
+                        "symbol": "EURUSD",
+                        "brokerSymbol": "EURUSDm",
+                        "side": "buy",
+                        "type": "market",
+                        "volume": 0.01,
+                        "position": 706619107,
+                        "order": 706619107,
+                        "deal": 632152212,
+                        "fillPrice": 1.10566,
+                        "filledVolume": 0.01,
+                        "sl": 1.095,
+                        "tp": 1.115,
+                        "retcode": 10009,
+                        "error": null,
+                        "clientRef": "my-signal-42",
+                        "comment": null,
+                        "magic": "4987253541738926626",
+                        "createdAt": "2026-12-27T00:32:20.120Z",
+                        "updatedAt": "2026-12-27T00:32:20.611Z"
+                    },
+                    "id": "706619107",
+                    "clientOrderId": "my-signal-42",
+                    "timestamp": 1798331540120,
+                    "datetime": "2026-12-27T00:32:20.120Z",
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": 1798331540611,
+                    "symbol": "EUR/USD:USD",
+                    "type": "market",
+                    "timeInForce": null,
+                    "postOnly": null,
+                    "reduceOnly": null,
+                    "side": "buy",
+                    "price": 1.10566,
+                    "triggerPrice": null,
+                    "stopLossPrice": 1.095,
+                    "takeProfitPrice": 1.115,
+                    "amount": 0.01,
+                    "filled": 0.01,
+                    "remaining": 0.0,
+                    "average": 1.10566,
+                    "cost": 1105.66,
+                    "status": "closed",
+                    "fee": null,
+                    "trades": [],
+                    "fees": [],
+                    "stopPrice": null
+                }
+            }
+        ],
+        "cancelOrder": [
+            {
+                "description": "cancelOrder reports canceled",
+                "method": "cancelOrder",
+                "input": [
+                    "706620208",
+                    "BTC/USD:USD"
+                ],
+                "httpResponse": {
+                    "id": "5f0c6f2a-7a43-4a55-9b53-0a8f1c1d2e3f",
+                    "action": "cancel",
+                    "status": "done",
+                    "symbol": "BTCUSD",
+                    "brokerSymbol": "BTCUSDm",
+                    "order": 706620208,
+                    "retcode": 10009,
+                    "error": null,
+                    "createdAt": "2026-12-27T00:37:20.120Z",
+                    "updatedAt": "2026-12-27T00:37:20.611Z"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "order": 706620208,
+                        "id": "5f0c6f2a-7a43-4a55-9b53-0a8f1c1d2e3f",
+                        "action": "cancel",
+                        "status": "done",
+                        "symbol": "BTCUSD",
+                        "brokerSymbol": "BTCUSDm",
+                        "retcode": 10009,
+                        "error": null,
+                        "createdAt": "2026-12-27T00:37:20.120Z",
+                        "updatedAt": "2026-12-27T00:37:20.611Z"
+                    },
+                    "id": "706620208",
+                    "clientOrderId": null,
+                    "timestamp": 1798331840120,
+                    "datetime": "2026-12-27T00:37:20.120Z",
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": 1798331840611,
+                    "symbol": "BTC/USD:USD",
+                    "type": null,
+                    "timeInForce": null,
+                    "postOnly": null,
+                    "reduceOnly": null,
+                    "side": null,
+                    "price": null,
+                    "triggerPrice": null,
+                    "stopLossPrice": null,
+                    "takeProfitPrice": null,
+                    "amount": null,
+                    "filled": null,
+                    "remaining": 0.0,
+                    "average": null,
+                    "cost": null,
+                    "status": "canceled",
+                    "fee": null,
+                    "trades": [],
+                    "fees": [],
+                    "stopPrice": null
+                }
+            }
+        ],
+        "closePosition": [
+            {
+                "description": "closePosition by ticket",
+                "method": "closePosition",
+                "input": [
+                    "BTC/USD:USD",
+                    "long",
+                    {
+                        "ticket": "706619107"
+                    }
+                ],
+                "httpResponse": {
+                    "id": "8d1b0f6e-2f2b-4c0e-9d0e-6c5e3b2a1f00",
+                    "action": "close",
+                    "status": "filled",
+                    "symbol": "BTCUSD",
+                    "brokerSymbol": "BTCUSDm",
+                    "volume": 0.01,
+                    "position": 706619107,
+                    "order": 706619173,
+                    "deal": 632152279,
+                    "fillPrice": 49396.5,
+                    "filledVolume": 0.01,
+                    "retcode": 10009,
+                    "error": null,
+                    "createdAt": "2026-12-27T00:32:30.120Z",
+                    "updatedAt": "2026-12-27T00:32:30.611Z"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "id": "8d1b0f6e-2f2b-4c0e-9d0e-6c5e3b2a1f00",
+                        "action": "close",
+                        "status": "filled",
+                        "symbol": "BTCUSD",
+                        "brokerSymbol": "BTCUSDm",
+                        "volume": 0.01,
+                        "position": 706619107,
+                        "order": 706619173,
+                        "deal": 632152279,
+                        "fillPrice": 49396.5,
+                        "filledVolume": 0.01,
+                        "retcode": 10009,
+                        "error": null,
+                        "createdAt": "2026-12-27T00:32:30.120Z",
+                        "updatedAt": "2026-12-27T00:32:30.611Z"
+                    },
+                    "id": "706619173",
+                    "clientOrderId": null,
+                    "timestamp": 1798331550120,
+                    "datetime": "2026-12-27T00:32:30.120Z",
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": 1798331550611,
+                    "symbol": "BTC/USD:USD",
+                    "type": null,
+                    "timeInForce": null,
+                    "postOnly": null,
+                    "reduceOnly": null,
+                    "side": "sell",
+                    "price": null,
+                    "triggerPrice": null,
+                    "stopLossPrice": null,
+                    "takeProfitPrice": null,
+                    "amount": 0.01,
+                    "filled": 0.01,
+                    "remaining": 0.0,
+                    "average": 49396.5,
+                    "cost": 493.965,
+                    "status": "closed",
+                    "fee": null,
+                    "trades": [],
+                    "fees": [],
+                    "stopPrice": null
+                }
+            }
+        ]
+    }
+}

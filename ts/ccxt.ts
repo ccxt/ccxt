@@ -152,6 +152,7 @@ import woofipro from  './src/woofipro.js'
 import xt from  './src/xt.js'
 import zaif from  './src/zaif.js'
 import zebpay from  './src/zebpay.js'
+import zeta from  './src/zeta.js'
 
 
 // pro exchanges
@@ -351,6 +352,7 @@ const exchanges = {
     'xt':                     xt,
     'zaif':                   zaif,
     'zebpay':                 zebpay,
+    'zeta':                   zeta,
 }
 
 const pro = {
@@ -730,7 +732,8 @@ export {
     woofipro,
     xt,
     zaif,
-    zebpay,    
+    zebpay,
+    zeta,    
 }
 
 export default ccxt;

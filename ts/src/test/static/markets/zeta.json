@@ -1,0 +1,372 @@
+{
+    "BTC/USD:USD": {
+        "id": "BTCUSD",
+        "lowercaseId": null,
+        "symbol": "BTC/USD:USD",
+        "base": "BTC",
+        "quote": "USD",
+        "settle": "USD",
+        "baseId": "BTC",
+        "quoteId": "USD",
+        "settleId": "USD",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": null,
+        "maker": null,
+        "contractSize": 1.0,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.01,
+            "price": 0.01
+        },
+        "limits": {
+            "leverage": {
+                "min": null,
+                "max": null
+            },
+            "amount": {
+                "min": 0.01,
+                "max": 200.0
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "symbol": "BTCUSD",
+            "brokerSymbol": "BTCUSDm",
+            "description": "Bitcoin vs US Dollar",
+            "digits": 2,
+            "point": 0.01,
+            "contractSize": 1,
+            "volumeMin": 0.01,
+            "volumeMax": 200,
+            "volumeStep": 0.01,
+            "stopsLevel": 0,
+            "tradable": true,
+            "currencyBase": "BTC",
+            "currencyProfit": "USD"
+        },
+        "tierBased": null,
+        "percentage": null
+    },
+    "EUR/USD:USD": {
+        "id": "EURUSD",
+        "lowercaseId": null,
+        "symbol": "EUR/USD:USD",
+        "base": "EUR",
+        "quote": "USD",
+        "settle": "USD",
+        "baseId": "EUR",
+        "quoteId": "USD",
+        "settleId": "USD",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": null,
+        "maker": null,
+        "contractSize": 100000.0,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.01,
+            "price": 1e-05
+        },
+        "limits": {
+            "leverage": {
+                "min": null,
+                "max": null
+            },
+            "amount": {
+                "min": 0.01,
+                "max": 200.0
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "symbol": "EURUSD",
+            "brokerSymbol": "EURUSDm",
+            "description": "Euro vs US Dollar",
+            "digits": 5,
+            "point": 1e-05,
+            "contractSize": 100000,
+            "volumeMin": 0.01,
+            "volumeMax": 200,
+            "volumeStep": 0.01,
+            "stopsLevel": 0,
+            "tradable": true,
+            "currencyBase": "EUR",
+            "currencyProfit": "USD"
+        },
+        "tierBased": null,
+        "percentage": null
+    },
+    "XAU/USD:USD": {
+        "id": "XAUUSD",
+        "lowercaseId": null,
+        "symbol": "XAU/USD:USD",
+        "base": "XAU",
+        "quote": "USD",
+        "settle": "USD",
+        "baseId": "XAU",
+        "quoteId": "USD",
+        "settleId": "USD",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": null,
+        "maker": null,
+        "contractSize": 100.0,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.01,
+            "price": 0.001
+        },
+        "limits": {
+            "leverage": {
+                "min": null,
+                "max": null
+            },
+            "amount": {
+                "min": 0.01,
+                "max": 200.0
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "symbol": "XAUUSD",
+            "brokerSymbol": "XAUUSDm",
+            "description": "Gold vs US Dollar",
+            "digits": 3,
+            "point": 0.001,
+            "contractSize": 100,
+            "volumeMin": 0.01,
+            "volumeMax": 200,
+            "volumeStep": 0.01,
+            "stopsLevel": 0,
+            "tradable": true,
+            "currencyBase": "XAU",
+            "currencyProfit": "USD"
+        },
+        "tierBased": null,
+        "percentage": null
+    },
+    "US30/USD:USD": {
+        "id": "US30",
+        "lowercaseId": null,
+        "symbol": "US30/USD:USD",
+        "base": "US30",
+        "quote": "USD",
+        "settle": "USD",
+        "baseId": "US30",
+        "quoteId": "USD",
+        "settleId": "USD",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": null,
+        "maker": null,
+        "contractSize": 1.0,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.01,
+            "price": 0.1
+        },
+        "limits": {
+            "leverage": {
+                "min": null,
+                "max": null
+            },
+            "amount": {
+                "min": 0.05,
+                "max": 500.0
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "symbol": "US30",
+            "brokerSymbol": "US30m",
+            "description": "US Wall Street 30 Index",
+            "digits": 1,
+            "point": 0.1,
+            "contractSize": 1,
+            "volumeMin": 0.05,
+            "volumeMax": 500,
+            "volumeStep": 0.01,
+            "stopsLevel": 0,
+            "tradable": true,
+            "currencyBase": "USD",
+            "currencyProfit": "USD"
+        },
+        "tierBased": null,
+        "percentage": null
+    },
+    "AAPL/USD:USD": {
+        "id": "AAPL",
+        "lowercaseId": null,
+        "symbol": "AAPL/USD:USD",
+        "base": "AAPL",
+        "quote": "USD",
+        "settle": "USD",
+        "baseId": "AAPL",
+        "quoteId": "USD",
+        "settleId": "USD",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": null,
+        "maker": null,
+        "contractSize": 100.0,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.01,
+            "price": 0.01
+        },
+        "limits": {
+            "leverage": {
+                "min": null,
+                "max": null
+            },
+            "amount": {
+                "min": 0.01,
+                "max": 10.0
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "symbol": "AAPL",
+            "brokerSymbol": "AAPLm",
+            "description": "Apple Inc.",
+            "digits": 2,
+            "point": 0.01,
+            "contractSize": 100,
+            "volumeMin": 0.01,
+            "volumeMax": 10,
+            "volumeStep": 0.01,
+            "stopsLevel": 0,
+            "tradable": true,
+            "currencyBase": "USD",
+            "currencyProfit": "USD"
+        },
+        "tierBased": null,
+        "percentage": null
+    }
+}
