@@ -83,7 +83,7 @@
             {
                 "description": "fetchMyTrades with since and limit",
                 "method": "fetchMyTrades",
-                "url": "https://zetaapi.cloud/v1/accounts/11111111-1111-4111-8111-111111111111/history/deals?from=2026-12-26T22%3A00%3A00.000Z&limit=5",
+                "url": "https://zetaapi.cloud/v1/accounts/11111111-1111-4111-8111-111111111111/history/deals?limit=1000&from=2026-12-26T22%3A00%3A00.000Z",
                 "input": [
                     "BTC/USD:USD",
                     1798322400000,
@@ -178,7 +178,7 @@
                 "url": "https://zetaapi.cloud/v1/accounts/11111111-1111-4111-8111-111111111111/positions/706619107/close",
                 "input": [
                     "BTC/USD:USD",
-                    null,
+                    "long",
                     {
                         "ticket": "706619107",
                         "amount": 0.01

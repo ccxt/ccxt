@@ -567,7 +567,7 @@
                             "magic": "4934532176364230275"
                         }
                     ],
-                    "truncated": true
+                    "truncated": false
                 },
                 "parsedResponse": [
                     {
@@ -932,7 +932,7 @@
                     "takeProfitPrice": null,
                     "amount": null,
                     "filled": null,
-                    "remaining": 0.0,
+                    "remaining": null,
                     "average": null,
                     "cost": null,
                     "status": "canceled",

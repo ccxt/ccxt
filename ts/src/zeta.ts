@@ -14,7 +14,8 @@ import type { Account, Balances, Bool, Dict, Int, Leverage, List, Market, Nullab
  * Every MetaTrader instrument is a margin contract without expiry, so markets are swap markets
  * (EUR/USD:USD, XAU/USD:USD, US30/USD:USD). The amount of an order is in lots and contractSize
  * is the size of one lot. The account to trade is the uid credential (or options['accountId']);
- * a key with exactly one account needs neither.
+ * a key with exactly one account needs neither. One instance holds the markets of one account,
+ * use an instance per account when the accounts are at different brokers.
  * The settle currency of a market is its profit currency (EUR/JPY:JPY), while MetaTrader books
  * profit, margin and the balance in the deposit currency of the account, which fetchBalance reports.
  */
@@ -390,21 +391,114 @@ export default class zeta extends Exchange {
         //     }
         //
         const data: List = this.safeList (response, 'data', []);
-        return this.parseMarkets (data);
+        // a broker can list one instrument several times (EURUSD, EURUSDm, EURUSD.pro) and Zeta names
+        // them all EURUSD; it trades the tradable one with the usual suffix of the account, so that
+        // row is the market
+        const suffixCounts: Dict = {};
+        for (let i = 0; i < data.length; i++) {
+            const row: Dict = data[i];
+            if (this.safeBool (row, 'tradable', false)) {
+                const suffix = this.symbolSuffix (row);
+                suffixCounts[suffix] = this.sum (this.safeInteger (suffixCounts, suffix, 0), 1);
+            }
+        }
+        let preferredSuffix = '';
+        let preferredCount = 0;
+        const suffixes = Object.keys (suffixCounts);
+        for (let i = 0; i < suffixes.length; i++) {
+            const suffixCount = this.safeInteger (suffixCounts, suffixes[i], 0) as number;
+            if (suffixCount > preferredCount) {
+                preferredCount = suffixCount;
+                preferredSuffix = suffixes[i];
+            }
+        }
+        const chosen: Dict = {};
+        const ids: string[] = [];
+        for (let i = 0; i < data.length; i++) {
+            const row: Dict = data[i];
+            const rowId = this.safeString (row, 'symbol');
+            const profitCurrency = this.safeString (row, 'currencyProfit', '');
+            if ((rowId === undefined) || (profitCurrency === '')) {
+                continue;
+            }
+            const existing = this.safeDict (chosen, rowId);
+            if (existing === undefined) {
+                chosen[rowId] = row;
+                ids.push (rowId);
+            } else if (this.symbolRank (row, preferredSuffix) < this.symbolRank (existing, preferredSuffix)) {
+                chosen[rowId] = row;
+            }
+        }
+        const result: Market[] = [];
+        const seen: Dict = {};
+        for (let i = 0; i < ids.length; i++) {
+            const row: Dict = chosen[ids[i]];
+            let parsed: Dict = this.parseMarketNamed (row, false) as Dict;
+            if (this.safeBool (seen, parsed['symbol'], false)) {
+                // two instruments would share a unified symbol, the later one keeps its MetaTrader name
+                parsed = this.parseMarketNamed (row, true) as Dict;
+            }
+            if (this.safeBool (seen, parsed['symbol'], false)) {
+                // and when that name is taken too, the name the broker gives it
+                parsed = this.parseMarketNamed (row, true, this.safeString (row, 'brokerSymbol')) as Dict;
+            }
+            if (this.safeBool (seen, parsed['symbol'], false)) {
+                continue;
+            }
+            seen[parsed['symbol']] = true;
+            result.push (parsed as Market);
+        }
+        return result;
+    }
+
+    symbolSuffix (row: Dict): string {
+        const name: string = this.safeString (row, 'symbol', '') as string;
+        const brokerName: string = this.safeString (row, 'brokerSymbol', name) as string;
+        const nameLength = name.length;
+        if (brokerName.slice (0, nameLength) === name) {
+            return brokerName.slice (nameLength);
+        }
+        return '';
+    }
+
+    symbolRank (row: Dict, preferredSuffix: string): number {
+        const brokerName: string = this.safeString (row, 'brokerSymbol', '') as string;
+        let rank: number = brokerName.length;
+        if (!this.safeBool (row, 'tradable', false)) {
+            rank = this.sum (rank, 10000) as number;
+        }
+        if (this.symbolSuffix (row) !== preferredSuffix) {
+            rank = this.sum (rank, 1000) as number;
+        }
+        return rank;
     }
 
     override parseMarket (market: Dict): Market {
-        const id = this.safeString (market, 'symbol') as string;
-        const baseId = this.safeString (market, 'currencyBase');
-        const quoteId = this.safeString (market, 'currencyProfit');
-        // EURUSD is the pair EUR/USD, an index or a share (US30, AAPL) is named by the instrument
+        return this.parseMarketNamed (market, false);
+    }
+
+    parseMarketNamed (market: Dict, plainName: boolean = false, baseName: Str = undefined): Market {
+        const id: string = this.safeString (market, 'symbol') as string;
+        const baseId: string = this.safeString (market, 'currencyBase', '') as string;
+        const quoteId: string = this.safeString (market, 'currencyProfit', '') as string;
+        // EURUSD is the pair EUR/USD and DOGEUSD the pair DOGE/USD, an index or a share (US30, AAPL)
+        // is named by the instrument
         let base = id;
         let marketBaseId = id;
-        if ((baseId !== undefined) && (quoteId !== undefined)) {
+        if (baseName !== undefined) {
+            base = baseName;
+        }
+        if (!plainName) {
+            const upperId = id.toUpperCase ();
+            const upperQuote = quoteId.toUpperCase ();
             const pair = baseId + quoteId;
-            if (id.toUpperCase () === pair.toUpperCase ()) {
+            const cut = id.length - quoteId.length;
+            if ((baseId !== '') && (upperId === pair.toUpperCase ())) {
                 base = this.safeCurrencyCode (baseId) as string;
                 marketBaseId = baseId;
+            } else if ((cut >= 2) && (upperQuote !== '') && (upperId.slice (cut) === upperQuote)) {
+                marketBaseId = id.slice (0, cut);
+                base = this.safeCurrencyCode (marketBaseId) as string;
             }
         }
         const quote = this.safeCurrencyCode (quoteId) as string;
@@ -605,7 +699,7 @@ export default class zeta extends Exchange {
         }
         const market: Market = this.market (symbol);
         const accountId = await this.getAccountId (params);
-        let until = this.safeInteger (params, 'until');
+        const until = this.safeInteger (params, 'until');
         const query: Dict = this.omit (params, [ 'accountId', 'until' ]);
         const request: Dict = {
             'id': accountId,
@@ -617,17 +711,26 @@ export default class zeta extends Exchange {
             count = Math.min (limit, 1000);
             request['limit'] = count;
         }
-        if (since !== undefined) {
-            request['from'] = this.iso8601 (since);
-            if (until === undefined) {
-                // the first candles from since, the API returns the latest ones of a range
-                const duration = this.parseTimeframe (timeframe) * 1000;
-                until = (this.sum (since, count * duration) as number) - 1;
+        if (since === undefined) {
+            if (until !== undefined) {
+                request['to'] = this.iso8601 (until);
             }
+            const latest = await this.privateGetV1AccountsIdCandles (this.extend (request, query));
+            const latestData: List = this.safeList (latest, 'data', []);
+            return this.parseOHLCVs (latestData, market, timeframe, since, limit);
         }
+        // the API answers the latest candles of a range, so the first candles from since are asked
+        // for as a range of that many candles
+        const duration = this.parseTimeframe (timeframe) * 1000;
+        const span = count * duration;
+        let cap = this.milliseconds ();
         if (until !== undefined) {
-            request['to'] = this.iso8601 (until);
+            cap = until;
         }
+        let rangeEnd = Math.min (cap, (this.sum (since, span) as number) - 1);
+        request['from'] = this.iso8601 (since);
+        request['to'] = this.iso8601 (rangeEnd);
+        request['limit'] = count;
         const response = await this.privateGetV1AccountsIdCandles (this.extend (request, query));
         //
         //     {
@@ -649,7 +752,32 @@ export default class zeta extends Exchange {
         //         ]
         //     }
         //
-        const data: List = this.safeList (response, 'data', []);
+        let data: List = this.safeList (response, 'data', []);
+        // a market that was closed in that range (a weekend, a night) answers fewer candles than
+        // exist after since: look further ahead, and narrow again when a wider range is cut off
+        let dataLength = data.length;
+        let multiplier = 8;
+        let widest = 1;
+        let tries = 0;
+        while ((dataLength < count) && (rangeEnd < cap) && (tries < 6)) {
+            tries = tries + 1;
+            const widerEnd = Math.min (cap, (this.sum (since, span * multiplier) as number) - 1);
+            request['to'] = this.iso8601 (widerEnd);
+            request['limit'] = 1000;
+            const wider = await this.privateGetV1AccountsIdCandles (this.extend (request, query));
+            if (this.safeBool (wider, 'truncated', false)) {
+                multiplier = multiplier / 2;
+                if (multiplier <= widest) {
+                    break;
+                }
+            } else {
+                data = this.safeList (wider, 'data', []);
+                dataLength = data.length;
+                rangeEnd = widerEnd;
+                widest = multiplier;
+                multiplier = multiplier * 8;
+            }
+        }
         return this.parseOHLCVs (data, market, timeframe, since, limit);
     }
 
@@ -686,9 +814,9 @@ export default class zeta extends Exchange {
      * @param {string} [params.clientOrderId] your own label, kept by Zeta and returned with the order
      * @param {string} [params.comment] the MetaTrader order comment, at most 31 characters
      * @param {int} [params.deviation] the largest slippage of a market order in points
-     * @param {string} [params.idempotencyKey] send an interrupted order again with the same key and it never trades twice
+     * @param {string} [params.idempotencyKey] 8 characters or more; after a timeout send the order again with the same key and it never trades twice. Without it every call gets a new key, so set it when you retry yourself
      * @param {string} [params.accountId] the Zeta account id
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}; status 'open' with the Zeta id as id means the broker has not answered yet, fetchOrder (id) tells
      */
     override async createOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
         if (this.markets === undefined) {
@@ -813,7 +941,10 @@ export default class zeta extends Exchange {
             request['tp'] = this.parseToNumeric (this.priceToPrecision (market['symbol'], takeProfitPrice));
         }
         const response = await this.privatePatchV1AccountsIdOrdersTicket (this.extend (request, query));
-        return this.parseOrder (response, market);
+        // the answer is the record of the change, the order itself is still pending
+        const order = this.parseOrder (this.extend ({ 'order': id }, response), market);
+        order['status'] = 'open';
+        return order;
     }
 
     /**
@@ -937,6 +1068,7 @@ export default class zeta extends Exchange {
      * @param {string} id the order id
      * @param {string} [symbol] unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.since] how far back to look for a filled order, 89 days by default
      * @param {string} [params.accountId] the Zeta account id
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
@@ -965,14 +1097,34 @@ export default class zeta extends Exchange {
                 return openOrder;
             }
         }
-        const trades = await this.fetchMyTrades (symbol, undefined, undefined, params);
-        const orderTrades: Trade[] = [];
-        const deals: List = [];
+        // the deals of the last 90 days, the longest range of one request
+        let since = this.safeInteger (params, 'since');
+        if (since === undefined) {
+            since = this.milliseconds () - 7689600000; // 89 days
+        }
+        const trades = await this.fetchMyTrades (symbol, since, undefined, this.omit (params, 'since'));
+        const matching: Trade[] = [];
+        let hasEntry = false;
         for (let i = 0; i < trades.length; i++) {
             const trade = trades[i];
             if (this.safeString (trade, 'order') === id) {
+                matching.push (trade);
+                const info = this.safeDict (trade, 'info', {});
+                if (this.safeString (info, 'entry') === 'in') {
+                    hasEntry = true;
+                }
+            }
+        }
+        // on MetaTrader 4 the opening and the closing row of a trade carry the same ticket,
+        // the order is the opening one
+        const orderTrades: Trade[] = [];
+        const deals: List = [];
+        for (let i = 0; i < matching.length; i++) {
+            const trade = matching[i];
+            const info = this.safeDict (trade, 'info', {});
+            if (!hasEntry || (this.safeString (info, 'entry') === 'in')) {
                 orderTrades.push (trade);
-                deals.push (this.safeDict (trade, 'info'));
+                deals.push (info);
             }
         }
         const orderTradesLength = orderTrades.length;
@@ -993,12 +1145,25 @@ export default class zeta extends Exchange {
         }, this.market (firstSymbol));
     }
 
-    parseOrderStatus (status: Str): Str {
-        // 'unknown' and 'sent' mean the broker has not answered yet, fetchOrder finds out
+    parseOrderStatus (status: Str, action: Str = undefined): Str {
+        if ((status === 'done') && (action !== undefined)) {
+            // 'done' is the outcome of a change or of a cancel, not of a fill
+            if (action.indexOf ('cancel') >= 0) {
+                return 'canceled';
+            }
+            if (action.indexOf ('modify') >= 0) {
+                return 'open';
+            }
+        }
+        // 'pending', 'sent' and 'unknown' mean the broker has not answered yet: the order may exist,
+        // fetchOrder with the same id finds out. A partial fill of a market order leaves no resting rest.
         const statuses: Dict = {
             'filled': 'closed',
-            'partially_filled': 'open',
+            'partially_filled': 'closed',
             'placed': 'open',
+            'pending': 'open',
+            'sent': 'open',
+            'unknown': 'open',
             'done': 'closed',
             'rejected': 'rejected',
             'cancelled': 'canceled',
@@ -1072,13 +1237,16 @@ export default class zeta extends Exchange {
             id = ticket;
             filled = '0';
             timeInForce = 'GTC';
+            if (this.safeString (order, 'expiration') !== undefined) {
+                timeInForce = 'GTD';
+            }
         } else {
             if (rawType === 'stop') {
                 type = 'market';
                 triggerPrice = price;
                 price = undefined;
             }
-            status = this.parseOrderStatus (this.safeString (order, 'status'));
+            status = this.parseOrderStatus (this.safeString (order, 'status'), this.safeString (order, 'action'));
             // the MetaTrader ticket when there is one, the number open orders and trades carry
             id = this.safeStringN (order, [ 'order', 'position', 'id' ]);
             filled = this.safeString (order, 'filledVolume');
@@ -1122,7 +1290,7 @@ export default class zeta extends Exchange {
      * @description fetch all executed deals of the account, deposits and other balance rows are left out
      * @see https://zetaapi.cloud/docs/api#account-data
      * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
+     * @param {int} [since] the earliest time in ms to fetch trades for, the last 7 days without it; 90 days from since at most
      * @param {int} [limit] the maximum number of trade structures to retrieve, 1000 at most
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch trades for
@@ -1140,17 +1308,23 @@ export default class zeta extends Exchange {
         const accountId = await this.getAccountId (params);
         const until = this.safeInteger (params, 'until');
         const query: Dict = this.omit (params, [ 'accountId', 'until' ]);
+        // the API cuts a range to its newest rows before any filter, so the most rows are asked for
+        // and symbol, since and limit are applied here
         const request: Dict = {
             'id': accountId,
+            'limit': 1000,
         };
+        let rangeEnd = until;
         if (since !== undefined) {
             request['from'] = this.iso8601 (since);
+            // one request covers 90 days at most
+            const longestEnd = (this.sum (since, 7776000000) as number) - 60000;
+            if ((rangeEnd === undefined) && (longestEnd < this.milliseconds ())) {
+                rangeEnd = longestEnd;
+            }
         }
-        if (until !== undefined) {
-            request['to'] = this.iso8601 (until);
-        }
-        if (limit !== undefined) {
-            request['limit'] = Math.min (limit, 1000);
+        if (rangeEnd !== undefined) {
+            request['to'] = this.iso8601 (rangeEnd);
         }
         const response = await this.privateGetV1AccountsIdHistoryDeals (this.extend (request, query));
         //
@@ -1181,7 +1355,22 @@ export default class zeta extends Exchange {
         //         "truncated": false
         //     }
         //
-        const data: List = this.safeList (response, 'data', []);
+        let data: List = this.safeList (response, 'data', []);
+        // a range with more rows answers its newest ones: page back to since
+        let truncated = this.safeBool (response, 'truncated', false);
+        let pages = 0;
+        while (truncated && (since !== undefined) && (pages < 20)) {
+            pages = pages + 1;
+            const earliest = this.parse8601 (this.safeString (this.safeDict (data, 0, {}), 'time'));
+            if (earliest === undefined) {
+                break;
+            }
+            request['to'] = this.iso8601 ((this.sum (earliest, -1) as number));
+            const older = await this.privateGetV1AccountsIdHistoryDeals (this.extend (request, query));
+            const olderData: List = this.safeList (older, 'data', []);
+            data = this.arrayConcat (olderData, data);
+            truncated = this.safeBool (older, 'truncated', false);
+        }
         const deals: List = [];
         for (let i = 0; i < data.length; i++) {
             const dealType = this.safeString (data[i], 'type');
@@ -1197,11 +1386,22 @@ export default class zeta extends Exchange {
         const marketResolved: Market = this.safeMarket (marketId, market);
         const timestamp = this.parse8601 (this.safeString (trade, 'time'));
         // the commission and the fee of a deal are in the account currency
+        // MetaTrader books a charge as a negative number, a fee cost is positive and a rebate negative
         const commission = this.safeNumber (trade, 'commission', 0);
         const fee = this.safeNumber (trade, 'fee', 0);
+        const charged = this.sum (commission, fee) as number;
+        let feeCost = 0;
+        if (charged !== 0) {
+            feeCost = 0 - charged;
+        }
+        // on MetaTrader 4 the closing row of a trade carries the ticket of the opening one
+        let id = this.safeString (trade, 'ticket');
+        if ((id !== undefined) && (this.safeString (trade, 'entry') === 'out') && (id === this.safeString (trade, 'positionId'))) {
+            id = id + '-out';
+        }
         return this.safeTrade ({
             'info': trade,
-            'id': this.safeString (trade, 'ticket'),
+            'id': id,
             'order': this.safeString (trade, 'order'),
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
@@ -1213,7 +1413,7 @@ export default class zeta extends Exchange {
             'amount': this.safeString (trade, 'volume'),
             'cost': undefined,
             'fee': {
-                'cost': Math.abs (this.sum (commission, fee)),
+                'cost': feeCost,
                 'currency': undefined,
             },
         }, marketResolved);
@@ -1363,7 +1563,7 @@ export default class zeta extends Exchange {
      * @description closes an open position, or a part of it
      * @see https://zetaapi.cloud/docs/api#trading
      * @param {string} symbol unified CCXT market symbol
-     * @param {string} [side] 'long' or 'short', to pick the position of that side
+     * @param {string} [side] 'long' or 'short' ('buy' or 'sell' mean the same), to pick the position of that side
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.ticket] the position to close when a hedging account holds several on the symbol
      * @param {float} [params.amount] how many lots to close, the whole position by default
@@ -1382,12 +1582,18 @@ export default class zeta extends Exchange {
         const idempotencyKey = this.safeString (params, 'idempotencyKey', this.uuid ());
         const query: Dict = this.omit (params, [ 'accountId', 'ticket', 'amount', 'idempotencyKey' ]);
         let positionSide: Str = side;
+        if (side === 'buy') {
+            positionSide = 'long';
+        } else if (side === 'sell') {
+            positionSide = 'short';
+        }
+        const wantedSide: Str = positionSide;
         if (ticket === undefined) {
             const positions = await this.fetchPositions ([ market['symbol'] ], { 'accountId': accountId });
             const found: Position[] = [];
             for (let i = 0; i < positions.length; i++) {
                 const position = positions[i];
-                if ((side === undefined) || (this.safeString (position, 'side') === side)) {
+                if ((wantedSide === undefined) || (this.safeString (position, 'side') === wantedSide)) {
                     found.push (position);
                 }
             }
@@ -1400,6 +1606,14 @@ export default class zeta extends Exchange {
             }
             ticket = this.safeString (found[0], 'id');
             positionSide = this.safeString (found[0], 'side');
+        } else if (positionSide === undefined) {
+            // the side of the position tells the side of the closing order
+            const held = await this.fetchPositions ([ market['symbol'] ], { 'accountId': accountId });
+            for (let i = 0; i < held.length; i++) {
+                if (this.safeString (held[i], 'id') === ticket) {
+                    positionSide = this.safeString (held[i], 'side');
+                }
+            }
         }
         const request: Dict = {
             'id': accountId,
@@ -1445,7 +1659,8 @@ export default class zeta extends Exchange {
      */
     override async closeAllPositions (params: Dict = {}): Promise<Order[]> {
         const symbol = this.safeString (params, 'symbol');
-        const query: Dict = this.omit (params, 'symbol');
+        // every close is its own order: one idempotency key or one amount cannot serve them all
+        const query: Dict = this.omit (params, [ 'symbol', 'idempotencyKey', 'amount' ]);
         let symbols: Strings = undefined;
         if (symbol !== undefined) {
             symbols = [ symbol ];
