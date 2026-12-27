@@ -756,10 +756,10 @@ export default class zeta extends Exchange {
         // a market that was closed in that range (a weekend, a night) answers fewer candles than
         // exist after since: look further ahead
         let dataLength = data.length;
-        let multiplier = 4;
+        let multiplier = 2;
         let shortest = 21600000; // six hours, then three days, twelve days, forty-eight days
         let tries = 0;
-        while ((dataLength < count) && (rangeEnd < cap) && (tries < 4)) {
+        while ((dataLength < count) && (rangeEnd < cap) && (tries < 6)) {
             tries = tries + 1;
             const width = Math.max (span * multiplier, shortest);
             const widerEnd = Math.min (cap, (this.sum (since, width) as number) - 1);
@@ -768,7 +768,7 @@ export default class zeta extends Exchange {
             let pageEnd = widerEnd;
             let complete = false;
             let pages = 0;
-            while (!complete && (pages < 5)) {
+            while (!complete && (pages < 8)) {
                 pages = pages + 1;
                 request['to'] = this.iso8601 (pageEnd);
                 request['limit'] = 1000;
@@ -783,16 +783,16 @@ export default class zeta extends Exchange {
                 }
             }
             if (!complete) {
-                // more candles than five pages hold: the first answer stands
+                // more candles than eight pages hold: the answer so far stands
                 break;
             }
             data = collected;
             dataLength = data.length;
             rangeEnd = widerEnd;
-            multiplier = multiplier * 4;
+            multiplier = multiplier * 2;
             shortest = shortest * ((tries === 1) ? 12 : 4);
         }
-        return this.parseOHLCVs (data, market, timeframe, since, limit);
+        return this.parseOHLCVs (data, market, timeframe, since, count);
     }
 
     override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
