@@ -754,29 +754,43 @@ export default class zeta extends Exchange {
         //
         let data: List = this.safeList (response, 'data', []);
         // a market that was closed in that range (a weekend, a night) answers fewer candles than
-        // exist after since: look further ahead, and narrow again when a wider range is cut off
+        // exist after since: look further ahead
         let dataLength = data.length;
-        let multiplier = 8;
-        let widest = 1;
+        let multiplier = 4;
+        let shortest = 21600000; // six hours, then three days, twelve days, forty-eight days
         let tries = 0;
-        while ((dataLength < count) && (rangeEnd < cap) && (tries < 6)) {
+        while ((dataLength < count) && (rangeEnd < cap) && (tries < 4)) {
             tries = tries + 1;
-            const widerEnd = Math.min (cap, (this.sum (since, span * multiplier) as number) - 1);
-            request['to'] = this.iso8601 (widerEnd);
-            request['limit'] = 1000;
-            const wider = await this.privateGetV1AccountsIdCandles (this.extend (request, query));
-            if (this.safeBool (wider, 'truncated', false)) {
-                multiplier = multiplier / 2;
-                if (multiplier <= widest) {
-                    break;
+            const width = Math.max (span * multiplier, shortest);
+            const widerEnd = Math.min (cap, (this.sum (since, width) as number) - 1);
+            // a wider range answers its latest 1000 candles: page back to since
+            let collected: List = [];
+            let pageEnd = widerEnd;
+            let complete = false;
+            let pages = 0;
+            while (!complete && (pages < 5)) {
+                pages = pages + 1;
+                request['to'] = this.iso8601 (pageEnd);
+                request['limit'] = 1000;
+                const wider = await this.privateGetV1AccountsIdCandles (this.extend (request, query));
+                const rows: List = this.safeList (wider, 'data', []);
+                collected = this.arrayConcat (rows, collected);
+                const earliest = this.parse8601 (this.safeString (this.safeDict (rows, 0, {}), 'time'));
+                if (!this.safeBool (wider, 'truncated', false) || (earliest === undefined)) {
+                    complete = true;
+                } else {
+                    pageEnd = (this.sum (earliest, -1) as number);
                 }
-            } else {
-                data = this.safeList (wider, 'data', []);
-                dataLength = data.length;
-                rangeEnd = widerEnd;
-                widest = multiplier;
-                multiplier = multiplier * 8;
             }
+            if (!complete) {
+                // more candles than five pages hold: the first answer stands
+                break;
+            }
+            data = collected;
+            dataLength = data.length;
+            rangeEnd = widerEnd;
+            multiplier = multiplier * 4;
+            shortest = shortest * ((tries === 1) ? 12 : 4);
         }
         return this.parseOHLCVs (data, market, timeframe, since, limit);
     }
@@ -1103,26 +1117,23 @@ export default class zeta extends Exchange {
             since = this.milliseconds () - 7689600000; // 89 days
         }
         const trades = await this.fetchMyTrades (symbol, since, undefined, this.omit (params, 'since'));
-        const matching: Trade[] = [];
         let hasEntry = false;
         for (let i = 0; i < trades.length; i++) {
             const trade = trades[i];
-            if (this.safeString (trade, 'order') === id) {
-                matching.push (trade);
-                const info = this.safeDict (trade, 'info', {});
-                if (this.safeString (info, 'entry') === 'in') {
-                    hasEntry = true;
-                }
+            const info = this.safeDict (trade, 'info', {});
+            if ((this.safeString (trade, 'order') === id) && (this.safeString (info, 'entry') === 'in')) {
+                hasEntry = true;
             }
         }
         // on MetaTrader 4 the opening and the closing row of a trade carry the same ticket,
         // the order is the opening one
         const orderTrades: Trade[] = [];
         const deals: List = [];
-        for (let i = 0; i < matching.length; i++) {
-            const trade = matching[i];
+        for (let i = 0; i < trades.length; i++) {
+            const trade = trades[i];
             const info = this.safeDict (trade, 'info', {});
-            if (!hasEntry || (this.safeString (info, 'entry') === 'in')) {
+            const isEntry = (this.safeString (info, 'entry') === 'in');
+            if ((this.safeString (trade, 'order') === id) && (!hasEntry || isEntry)) {
                 orderTrades.push (trade);
                 deals.push (info);
             }
