@@ -13,6 +13,56 @@
                   "BTC/JPY:JPY"
                 ]
             }
+        ],
+        "fetchTrades": [
+            {
+                "description": "BTC/JPY first two trades since timestamp in an ID window",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/JPY",
+                    1796993683723,
+                    2,
+                    {
+                        "after": 2659741936,
+                        "before": 2659741952
+                    }
+                ],
+                "url": "https://api.bitflyer.com/v1/getexecutions?product_code=BTC_JPY&count=100&after=2659741936&before=2659741952"
+            },
+            {
+                "description": "BTC/JPY latest two trades",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/JPY",
+                    null,
+                    2
+                ],
+                "url": "https://api.bitflyer.com/v1/getexecutions?product_code=BTC_JPY&count=2"
+            },
+            {
+                "description": "BTC/JPY:JPY first two trades since timestamp in an ID window",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/JPY:JPY",
+                    1796993831513,
+                    2,
+                    {
+                        "after": 2659743921,
+                        "before": 2659743930
+                    }
+                ],
+                "url": "https://api.bitflyer.com/v1/getexecutions?product_code=FX_BTC_JPY&count=100&after=2659743921&before=2659743930"
+            },
+            {
+                "description": "BTC/JPY:JPY latest two trades",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/JPY:JPY",
+                    null,
+                    2
+                ],
+                "url": "https://api.bitflyer.com/v1/getexecutions?product_code=FX_BTC_JPY&count=2"
+            }
         ]
     }
 }

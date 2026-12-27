@@ -1,0 +1,465 @@
+{
+    "exchange": "bitflyer",
+    "skipKeys": [],
+    "options": {},
+    "methods": {
+        "fetchTrades": [
+            {
+                "description": "BTC/JPY first two trades since timestamp in an ID window",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/JPY",
+                    1796993683723,
+                    2,
+                    {
+                        "after": 2659741936,
+                        "before": 2659741952
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "id": 2659741951,
+                        "side": "SELL",
+                        "price": 7530366,
+                        "size": 0.00129,
+                        "exec_date": "2026-12-11T12:57:08.77",
+                        "buy_child_order_acceptance_id": "JRF20261211-125702-005725",
+                        "sell_child_order_acceptance_id": "JRF20261211-125708-002563"
+                    },
+                    {
+                        "id": 2659741950,
+                        "side": "BUY",
+                        "price": 7534623,
+                        "size": 0.005,
+                        "exec_date": "2026-12-11T12:57:08.76",
+                        "buy_child_order_acceptance_id": "JRF20261211-125708-028614",
+                        "sell_child_order_acceptance_id": "JRF20261211-125705-006469"
+                    },
+                    {
+                        "id": 2659741949,
+                        "side": "SELL",
+                        "price": 7530365,
+                        "size": 0.00233,
+                        "exec_date": "2026-12-11T12:57:02.617",
+                        "buy_child_order_acceptance_id": "JRF20261211-125659-024662",
+                        "sell_child_order_acceptance_id": "JRF20261211-125702-006447"
+                    },
+                    {
+                        "id": 2659741947,
+                        "side": "BUY",
+                        "price": 7536027,
+                        "size": 0.00130065,
+                        "exec_date": "2026-12-11T12:55:45.727",
+                        "buy_child_order_acceptance_id": "JRF20261211-125545-005089",
+                        "sell_child_order_acceptance_id": "JRF20261211-125544-002929"
+                    },
+                    {
+                        "id": 2659741943,
+                        "side": "SELL",
+                        "price": 7533822,
+                        "size": 0.00453,
+                        "exec_date": "2026-12-11T12:55:09.967",
+                        "buy_child_order_acceptance_id": "JRF20261211-125508-024760",
+                        "sell_child_order_acceptance_id": "JRF20261211-125509-014756"
+                    },
+                    {
+                        "id": 2659741941,
+                        "side": "SELL",
+                        "price": 7536128,
+                        "size": 0.007915,
+                        "exec_date": "2026-12-11T12:55:03.067",
+                        "buy_child_order_acceptance_id": "JRF20261211-125501-024633",
+                        "sell_child_order_acceptance_id": "JRF20261211-125502-024675"
+                    },
+                    {
+                        "id": 2659741939,
+                        "side": "SELL",
+                        "price": 7536128,
+                        "size": 0.002139,
+                        "exec_date": "2026-12-11T12:55:02.87",
+                        "buy_child_order_acceptance_id": "JRF20261211-125501-024633",
+                        "sell_child_order_acceptance_id": "JRF20261211-125502-002485"
+                    },
+                    {
+                        "id": 2659741937,
+                        "side": "BUY",
+                        "price": 7541346,
+                        "size": 0.00390364,
+                        "exec_date": "2026-12-11T12:54:49.823",
+                        "buy_child_order_acceptance_id": "JRF20261211-125449-005441",
+                        "sell_child_order_acceptance_id": "JRF20261211-125448-005426"
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "id": 2659741937,
+                            "side": "BUY",
+                            "price": 7541346,
+                            "size": 0.00390364,
+                            "exec_date": "2026-12-11T12:54:49.823",
+                            "buy_child_order_acceptance_id": "JRF20261211-125449-005441",
+                            "sell_child_order_acceptance_id": "JRF20261211-125448-005426"
+                        },
+                        "id": "2659741937",
+                        "timestamp": 1796993689823,
+                        "datetime": "2026-12-11T12:54:49.823Z",
+                        "symbol": "BTC/JPY",
+                        "order": "JRF20261211-125449-005441",
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 7541346,
+                        "amount": 0.00390364,
+                        "cost": 29438.69989944,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "info": {
+                            "id": 2659741939,
+                            "side": "SELL",
+                            "price": 7536128,
+                            "size": 0.002139,
+                            "exec_date": "2026-12-11T12:55:02.87",
+                            "buy_child_order_acceptance_id": "JRF20261211-125501-024633",
+                            "sell_child_order_acceptance_id": "JRF20261211-125502-002485"
+                        },
+                        "id": "2659741939",
+                        "timestamp": 1796993702870,
+                        "datetime": "2026-12-11T12:55:02.870Z",
+                        "symbol": "BTC/JPY",
+                        "order": "JRF20261211-125502-002485",
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 7536128,
+                        "amount": 0.002139,
+                        "cost": 16119.777792,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            },
+            {
+                "description": "BTC/JPY latest two trades",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/JPY",
+                    null,
+                    2
+                ],
+                "httpResponse": [
+                    {
+                        "id": 2659741952,
+                        "side": "SELL",
+                        "price": 7530364,
+                        "size": 0.00153,
+                        "exec_date": "2026-12-11T12:57:11.063",
+                        "buy_child_order_acceptance_id": "JRF20261211-125540-027588",
+                        "sell_child_order_acceptance_id": "JRF20261211-125710-014782"
+                    },
+                    {
+                        "id": 2659741951,
+                        "side": "SELL",
+                        "price": 7530366,
+                        "size": 0.00129,
+                        "exec_date": "2026-12-11T12:57:08.77",
+                        "buy_child_order_acceptance_id": "JRF20261211-125702-005725",
+                        "sell_child_order_acceptance_id": "JRF20261211-125708-002563"
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "id": 2659741951,
+                            "side": "SELL",
+                            "price": 7530366,
+                            "size": 0.00129,
+                            "exec_date": "2026-12-11T12:57:08.77",
+                            "buy_child_order_acceptance_id": "JRF20261211-125702-005725",
+                            "sell_child_order_acceptance_id": "JRF20261211-125708-002563"
+                        },
+                        "id": "2659741951",
+                        "timestamp": 1796993828770,
+                        "datetime": "2026-12-11T12:57:08.770Z",
+                        "symbol": "BTC/JPY",
+                        "order": "JRF20261211-125708-002563",
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 7530366,
+                        "amount": 0.00129,
+                        "cost": 9714.17214,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "info": {
+                            "id": 2659741952,
+                            "side": "SELL",
+                            "price": 7530364,
+                            "size": 0.00153,
+                            "exec_date": "2026-12-11T12:57:11.063",
+                            "buy_child_order_acceptance_id": "JRF20261211-125540-027588",
+                            "sell_child_order_acceptance_id": "JRF20261211-125710-014782"
+                        },
+                        "id": "2659741952",
+                        "timestamp": 1796993831063,
+                        "datetime": "2026-12-11T12:57:11.063Z",
+                        "symbol": "BTC/JPY",
+                        "order": "JRF20261211-125710-014782",
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 7530364,
+                        "amount": 0.00153,
+                        "cost": 11521.45692,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            },
+            {
+                "description": "BTC/JPY:JPY first two trades since timestamp in an ID window",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/JPY:JPY",
+                    1796993831513,
+                    2,
+                    {
+                        "after": 2659743921,
+                        "before": 2659743930
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "id": 2659743929,
+                        "side": "BUY",
+                        "price": 7531339,
+                        "size": 0.00073216,
+                        "exec_date": "2026-12-11T12:57:31.42",
+                        "buy_child_order_acceptance_id": "JRF20261211-125731-005981",
+                        "sell_child_order_acceptance_id": "JRF20261211-125710-014776"
+                    },
+                    {
+                        "id": 2659743928,
+                        "side": "BUY",
+                        "price": 7531339,
+                        "size": 0.01798482,
+                        "exec_date": "2026-12-11T12:57:27.823",
+                        "buy_child_order_acceptance_id": "JRF20261211-125727-006708",
+                        "sell_child_order_acceptance_id": "JRF20261211-125710-014776"
+                    },
+                    {
+                        "id": 2659743927,
+                        "side": "BUY",
+                        "price": 7531325,
+                        "size": 0.02001518,
+                        "exec_date": "2026-12-11T12:57:27.823",
+                        "buy_child_order_acceptance_id": "JRF20261211-125727-006708",
+                        "sell_child_order_acceptance_id": "JRF20261211-125715-005863"
+                    },
+                    {
+                        "id": 2659743926,
+                        "side": "SELL",
+                        "price": 7530148,
+                        "size": 0.01,
+                        "exec_date": "2026-12-11T12:57:17.983",
+                        "buy_child_order_acceptance_id": "JRF20261211-125716-006629",
+                        "sell_child_order_acceptance_id": "JRF20261211-125717-024851"
+                    },
+                    {
+                        "id": 2659743925,
+                        "side": "BUY",
+                        "price": 7530310,
+                        "size": 0.124,
+                        "exec_date": "2026-12-11T12:57:15.63",
+                        "buy_child_order_acceptance_id": "JRF20261211-125715-024813",
+                        "sell_child_order_acceptance_id": "JRF20261211-125713-005843"
+                    },
+                    {
+                        "id": 2659743924,
+                        "side": "SELL",
+                        "price": 7529250,
+                        "size": 0.027,
+                        "exec_date": "2026-12-11T12:57:11.523",
+                        "buy_child_order_acceptance_id": "JRF20261211-125520-027587",
+                        "sell_child_order_acceptance_id": "JRF20261211-125711-024763"
+                    },
+                    {
+                        "id": 2659743923,
+                        "side": "SELL",
+                        "price": 7529250,
+                        "size": 0.043,
+                        "exec_date": "2026-12-11T12:57:11.513",
+                        "buy_child_order_acceptance_id": "JRF20261211-125520-027587",
+                        "sell_child_order_acceptance_id": "JRF20261211-125711-002609"
+                    },
+                    {
+                        "id": 2659743922,
+                        "side": "SELL",
+                        "price": 7529250,
+                        "size": 0.03,
+                        "exec_date": "2026-12-11T12:57:11.497",
+                        "buy_child_order_acceptance_id": "JRF20261211-125520-027587",
+                        "sell_child_order_acceptance_id": "JRF20261211-125711-005815"
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "id": 2659743923,
+                            "side": "SELL",
+                            "price": 7529250,
+                            "size": 0.043,
+                            "exec_date": "2026-12-11T12:57:11.513",
+                            "buy_child_order_acceptance_id": "JRF20261211-125520-027587",
+                            "sell_child_order_acceptance_id": "JRF20261211-125711-002609"
+                        },
+                        "id": "2659743923",
+                        "timestamp": 1796993831513,
+                        "datetime": "2026-12-11T12:57:11.513Z",
+                        "symbol": "BTC/JPY:JPY",
+                        "order": "JRF20261211-125711-002609",
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 7529250,
+                        "amount": 0.043,
+                        "cost": 323757.75,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "info": {
+                            "id": 2659743924,
+                            "side": "SELL",
+                            "price": 7529250,
+                            "size": 0.027,
+                            "exec_date": "2026-12-11T12:57:11.523",
+                            "buy_child_order_acceptance_id": "JRF20261211-125520-027587",
+                            "sell_child_order_acceptance_id": "JRF20261211-125711-024763"
+                        },
+                        "id": "2659743924",
+                        "timestamp": 1796993831523,
+                        "datetime": "2026-12-11T12:57:11.523Z",
+                        "symbol": "BTC/JPY:JPY",
+                        "order": "JRF20261211-125711-024763",
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 7529250,
+                        "amount": 0.027,
+                        "cost": 203289.75,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            },
+            {
+                "description": "BTC/JPY:JPY latest two trades",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/JPY:JPY",
+                    null,
+                    2
+                ],
+                "httpResponse": [
+                    {
+                        "id": 2659743930,
+                        "side": "SELL",
+                        "price": 7530731,
+                        "size": 0.0265593,
+                        "exec_date": "2026-12-11T12:57:39.033",
+                        "buy_child_order_acceptance_id": "JRF20261211-125738-024010",
+                        "sell_child_order_acceptance_id": "JRF20261211-125738-014041"
+                    },
+                    {
+                        "id": 2659743929,
+                        "side": "BUY",
+                        "price": 7531339,
+                        "size": 0.00073216,
+                        "exec_date": "2026-12-11T12:57:31.42",
+                        "buy_child_order_acceptance_id": "JRF20261211-125731-005981",
+                        "sell_child_order_acceptance_id": "JRF20261211-125710-014776"
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "id": 2659743929,
+                            "side": "BUY",
+                            "price": 7531339,
+                            "size": 0.00073216,
+                            "exec_date": "2026-12-11T12:57:31.42",
+                            "buy_child_order_acceptance_id": "JRF20261211-125731-005981",
+                            "sell_child_order_acceptance_id": "JRF20261211-125710-014776"
+                        },
+                        "id": "2659743929",
+                        "timestamp": 1796993851420,
+                        "datetime": "2026-12-11T12:57:31.420Z",
+                        "symbol": "BTC/JPY:JPY",
+                        "order": "JRF20261211-125731-005981",
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 7531339,
+                        "amount": 0.00073216,
+                        "cost": 5514.14516224,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "info": {
+                            "id": 2659743930,
+                            "side": "SELL",
+                            "price": 7530731,
+                            "size": 0.0265593,
+                            "exec_date": "2026-12-11T12:57:39.033",
+                            "buy_child_order_acceptance_id": "JRF20261211-125738-024010",
+                            "sell_child_order_acceptance_id": "JRF20261211-125738-014041"
+                        },
+                        "id": "2659743930",
+                        "timestamp": 1796993859033,
+                        "datetime": "2026-12-11T12:57:39.033Z",
+                        "symbol": "BTC/JPY:JPY",
+                        "order": "JRF20261211-125738-014041",
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 7530731,
+                        "amount": 0.0265593,
+                        "cost": 200010.9438483,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            }
+        ]
+    }
+}
