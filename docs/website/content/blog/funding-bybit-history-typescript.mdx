@@ -1,0 +1,61 @@
+---
+title: "How to download historical Bybit funding rates in TypeScript"
+description: "Read settled BTC perpetual funding rates with CCXT, display UTC settlement times and calculate a hypothetical funding cost in USDT."
+author: CCXT Team
+date: 2026-12-28T15:48:00Z
+tags: [tutorials, typescript, bybit, derivatives]
+---
+
+A funding rate displayed now won't tell you what a position cost to
+hold last week. Use `fetchFundingRateHistory` to retrieve past settlement
+events. Each event has a rate and a timestamp, so you can work with the
+actual observations even when the time between them changes.
+
+## Inspect the last 21 settlements
+
+Install `npm install ccxt` and `npm install -D tsx`. Save as `rates.mts`
+and run `npx tsx rates.mts`. The example uses public Bybit data and a
+hypothetical long position worth 10,000 USDT at every settlement.
+
+```typescript
+import ccxt from 'ccxt'
+
+const exchange = new ccxt.bybit()
+const notional = 10_000
+try {
+    const rows = await exchange.fetchFundingRateHistory('BTC/USDT:USDT', undefined, 21)
+    const events = new Map<number, number>()
+    for (const { timestamp, fundingRate } of rows) {
+        if (timestamp == null || fundingRate == null || !Number.isFinite(fundingRate)) {
+            throw new Error('Incomplete settlement')
+        }
+        events.set(timestamp, fundingRate)
+    }
+    if (!events.size) throw new Error('No settlements returned')
+    let net = 0
+    for (const [time, rate] of [...events].sort((a, b) => a[0] - b[0])) {
+        const cashFlow = -notional * rate
+        net += cashFlow
+        console.log(new Date(time).toISOString(),
+            (rate * 100).toFixed(5) + '%', cashFlow.toFixed(4), 'USDT')
+    }
+    console.log(events.size, 'settlements, net long cash flow', net.toFixed(4), 'USDT')
+} finally {
+    await exchange.close()
+}
+```
+
+## Check the sign and the time window
+
+A rate of 0.0001 equals 0.01%. At 10,000 USDT of exposure, the long pays
+1 USDT. A later rate of −0.00005 credits 0.50 USDT. Together those two
+events produce a cash flow of −0.50 USDT.
+
+Twenty-one settlements cover seven days of payments only on a schedule
+of three payments per day. Inspect the printed times before labeling
+a report. For an account reconciliation, use the actual position value
+at each settlement and compare with the account ledger. The public
+history has no knowledge of when you opened or closed a position.
+
+For a snapshot across venues, see
+[comparing current funding rates](/blog/compare-crypto-funding-rates-typescript).

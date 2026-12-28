@@ -1,0 +1,68 @@
+---
+title: "Bitget API vs CCXT in Python — how to get multiple crypto prices in one request"
+description: "Read BTC, ETH and SOL spot prices from a batch of Bitget tickers using direct REST and CCXT fetch_tickers."
+author: CCXT Team
+date: 2026-12-28T16:14:00Z
+tags: [tutorials, python, bitget, market-data]
+---
+
+A dashboard displays three spot prices. Making a separate ticker call for every card adds two avoidable round trips. Both implementations below fetch one batch of Bitget tickers and print the last trade price in USDT for each asset. The CCXT client may also request market metadata on first use.
+
+Install `python -m pip install requests ccxt`. Save the two scripts as `direct.py` and `unified.py` and run them with `python direct.py` and `python unified.py`.
+
+**57% fewer lines in this example.** The adapter matches market IDs to your symbols and parses `lastPr`.
+
+| Integration | Request | Nonblank lines |
+| --- | --- | ---: |
+| Direct REST | `GET /api/v2/spot/market/tickers` | 14 |
+| CCXT | `fetch_tickers(symbols)` | 6 |
+
+The counts include imports and cleanup.
+
+## Direct API calls
+
+```python
+import requests
+
+symbols = ["BTC/USDT", "ETH/USDT", "SOL/USDT"]
+response = requests.get(
+    "https://api.bitget.com/api/v2/spot/market/tickers",
+    timeout=10,
+)
+response.raise_for_status()
+body = response.json()
+if body["code"] != "00000":
+    raise RuntimeError(body["msg"])
+prices = {r["symbol"]: r["lastPr"] for r in body["data"]}
+for symbol in symbols:
+    value = prices.get(symbol.replace("/", ""))
+    print(symbol, float(value) if value else None)
+```
+
+## With CCXT
+
+```python
+import ccxt
+
+symbols = ["BTC/USDT", "ETH/USDT", "SOL/USDT"]
+exchange = ccxt.bitget()
+tickers = exchange.fetch_tickers(symbols)
+for symbol in symbols:
+    print(symbol, tickers.get(symbol, {}).get("last"))
+```
+
+### What CCXT handles for you
+
+- **Unified requests and responses** — Use the same `BTC/USDT` string in the symbol list and as a key in `tickers`. The numeric price is always in `last` when available.
+- **Rate limiting is enabled by default** — Keep one Bitget instance for the dashboard. Its limiter paces repeated batch requests even when several widgets share that client.
+- **API upgrades** — If Bitget renames `lastPr`, upgrade to the CCXT release that handles the new name. Each dashboard card can keep reading `last`.
+- **Custom parameters** — Select the spot market explicitly with `exchange.fetch_tickers(symbols, params={"type": "spot"})`.
+- **Raw exchange data** — Compare `tickers["BTC/USDT"]["last"]` with the original string in `tickers["BTC/USDT"]["info"]["lastPr"]`. To request just one native ticker, use `exchange.public_spot_get_v2_spot_market_tickers({"symbol": "BTCUSDT"})`.
+
+## Where the time savings come from
+
+Batching cuts the number of ticker requests in either implementation. CCXT saves integration work by matching Bitget's `BTCUSDT` to `BTC/USDT` and converting `lastPr` to a numeric `last`. Adding a fourth card only changes the symbols list.
+
+A symbol missing from the response prints `None`. A misspelled or unlisted input can instead raise `BadSymbol` during CCXT market lookup. Treat both as data issues before rendering the price. Substituting zero can turn a temporary outage into a false crash alert.
+
+The batch can include more markets than you display. When you need one quote, a single-symbol request may transfer less data. For a different use of the same batch, see [ranking Bitget pairs by turnover](/blog/tickers-bitget-python).

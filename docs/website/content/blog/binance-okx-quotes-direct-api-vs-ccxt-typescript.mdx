@@ -1,0 +1,76 @@
+---
+title: "Direct API calls vs CCXT — compare Binance and OKX bid and ask prices in TypeScript"
+description: "Read BTC/USDT quotes from two exchanges concurrently and compare separate Binance and OKX REST parsers with one CCXT order book function."
+author: CCXT Team
+date: 2026-12-28T16:18:00Z
+tags: [tutorials, typescript, binance, okx, market-data]
+---
+
+A second exchange changes more than the URL. Binance calls the market `BTCUSDT` and returns a book at the top level. OKX uses `BTC-USDT` and wraps its snapshot inside `data`. Both can answer the same question. What are the best bid and ask for BTC right now?
+
+We'll request five levels per side concurrently and print the first price from each side. Both versions stop if either request fails.
+
+Use Node.js 20 or newer. Run `npm install ccxt` and `npm install -D tsx`. Save the scripts as `direct.mts` and `unified.mts` and run `npx tsx direct.mts` and `npx tsx unified.mts`.
+
+**25% fewer lines in this example.** The same function reads both books, so adding a venue takes one constructor in the list.
+
+| Integration | Request | Nonblank lines |
+| --- | --- | ---: |
+| Direct REST | `GET /api/v3/depth · GET /api/v5/market/books` | 16 |
+| CCXT | `fetchOrderBook('BTC/USDT', 5)` | 12 |
+
+The counts include imports and cleanup.
+
+## Direct API calls
+
+```typescript
+type Book = { bids: string[][], asks: string[][] }
+async function get(url: string) {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(response.statusText)
+    return response.json()
+}
+const [binance, okx] = await Promise.all([
+    get('https://api.binance.com/api/v3/depth?symbol=BTCUSDT&limit=5'),
+    get('https://www.okx.com/api/v5/market/books?instId=BTC-USDT&sz=5'),
+])
+if (okx.code !== '0') throw new Error(okx.msg)
+function quote(venue: string, book: Book) {
+    if (!book.bids.length || !book.asks.length) throw new Error('Empty side')
+    return { venue, bid: Number(book.bids[0][0]), ask: Number(book.asks[0][0]) }
+}
+console.table([quote('binance', binance), quote('okx', okx.data[0])])
+```
+
+## With CCXT
+
+```typescript
+import ccxt from 'ccxt'
+
+const venues = [new ccxt.binance(), new ccxt.okx()]
+try {
+    const quotes = await Promise.all(venues.map(async exchange => {
+        const book = await exchange.fetchOrderBook('BTC/USDT', 5)
+        if (!book.bids.length || !book.asks.length) throw new Error('Empty side')
+        return { venue: exchange.id, bid: book.bids[0][0], ask: book.asks[0][0] }
+    }))
+    console.table(quotes)
+} finally {
+    await Promise.all(venues.map(exchange => exchange.close()))
+}
+```
+
+### What CCXT handles for you
+
+- **Unified requests and responses** — Pass `BTC/USDT` and a depth of five to both clients. Read the best prices from `book.bids[0][0]` and `book.asks[0][0]` after checking both sides.
+- **Rate limiting is enabled by default** — Each client paces its own requests. Keep both instances alive across refreshes so they retain their rate limit state.
+- **API upgrades** — If a venue moves its default depth endpoint, a CCXT update can handle the new route without changes to the quote table.
+- **Custom parameters** — On the OKX client, `exchange.fetchOrderBook('BTC/USDT', 5, { method: "publicGetMarketBooksFull" })` selects the full depth endpoint. Keep this override specific to OKX and review it when upgrading.
+
+## Try adding Bybit
+
+In the CCXT version, add `new ccxt.bybit()` to `venues`. The loop stays the same. With direct calls you also need the Bybit spot category, its symbol convention and a parser for the `b` and `a` arrays inside `result`.
+
+Both scripts overlap network waits with `Promise.all`. The direct script can start faster on a cold run because it already knows the native market IDs. For repeated comparisons, move the refresh loop inside `try` so each CCXT instance keeps its market cache.
+
+If you turn this display into [a spread alert](/blog/spread-alerts-binance-bybit-okx-python), compare one venue's ask to the other's bid and record how fresh each snapshot is.

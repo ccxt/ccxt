@@ -1,0 +1,81 @@
+---
+title: "Hyperliquid API vs CCXT in TypeScript — download 24 hourly BTC candles"
+description: "Compare a candleSnapshot request with CCXT fetchOHLCV and extract the last 24 complete hourly BTC perpetual candles on Hyperliquid."
+author: CCXT Team
+date: 2026-12-28T16:20:00Z
+tags: [tutorials, typescript, hyperliquid, ohlcv]
+---
+
+A daily report generated at 14:37 should end at 14:00 if it uses completed hourly candles. We'll use the same UTC window in both scripts and print the opening timestamp, close and volume of each BTC perpetual candle.
+
+Hyperliquid accepts a POST to the [info endpoint](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint) with a nested `candleSnapshot` request. CCXT derives the native coin from the perpetual symbol.
+
+Use Node.js 20 or newer. Run `npm install ccxt` and `npm install -D tsx`. Save the scripts as `direct.mts` and `unified.mts` and run `npx tsx direct.mts` and `npx tsx unified.mts`.
+
+**26% fewer lines in this example.** The adapter builds the snapshot request and orders the bars by opening time.
+
+| Integration | Request | Nonblank lines |
+| --- | --- | ---: |
+| Direct REST | `POST /info · candleSnapshot` | 19 |
+| CCXT | `fetchOHLCV('BTC/USDC:USDC', '1h', start, 24, { until: end - 1 })` | 14 |
+
+The counts include imports and cleanup.
+
+## Direct API calls
+
+```typescript
+type Candle = { t: number, c: string, v: string }
+const hour = 3_600_000
+const end = Math.floor(Date.now() / hour) * hour
+const start = end - 24 * hour
+const response = await fetch('https://api.hyperliquid.xyz/info', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+        type: 'candleSnapshot',
+        req: { coin: 'BTC', interval: '1h', startTime: start, endTime: end - 1 },
+    }),
+})
+if (!response.ok) throw new Error(response.statusText)
+const rows = await response.json() as Candle[]
+const bars = rows.filter(r => r.t >= start && r.t < end).sort((a, b) => a.t - b.t)
+if (bars.length !== 24 || bars.some((r, i) => r.t !== start + i * hour)) {
+    throw new Error('Incomplete day')
+}
+for (const bar of bars) console.log(bar.t, Number(bar.c), Number(bar.v))
+```
+
+## With CCXT
+
+```typescript
+import ccxt from 'ccxt'
+
+const hour = 3_600_000
+const end = Math.floor(Date.now() / hour) * hour
+const start = end - 24 * hour
+const exchange = new ccxt.hyperliquid()
+try {
+    const bars = await exchange.fetchOHLCV('BTC/USDC:USDC', '1h', start, 24, { until: end - 1 })
+    if (bars.length !== 24 || bars.some((r, i) => r[0] !== start + i * hour)) {
+        throw new Error('Incomplete day')
+    }
+    for (const [time, , , , close, volume] of bars) console.log(time, close, volume)
+} finally {
+    await exchange.close()
+}
+```
+
+### What CCXT handles for you
+
+- **Unified requests and responses** — Use the standard `fetchOHLCV` arguments for symbol, timeframe, start and limit. Every candle puts the close at index 4 and volume at index 5.
+- **Rate limiting is enabled by default** — Reuse a single client when requesting multiple windows. CCXT accounts for the cost of each candle snapshot as it schedules requests.
+- **API upgrades** — If Hyperliquid revises the snapshot payload, updating CCXT after the adapter is changed lets you keep the report’s existing time checks and column assignments.
+- **Custom parameters** — The final `{ until: end - 1 }` is the `params` object. CCXT maps that upper bound to the nested `endTime` field. Change it to select a different reporting window.
+
+## Which checks belong in the report?
+
+CCXT handles the HTTP method, request body, field conversion and chronological ordering. Your report still needs a definition of a complete day. Both scripts check every expected opening timestamp, so a duplicate hour cannot hide a missing one.
+
+The last accepted candle opens one hour before `end`. Setting the upper bound to one millisecond before `end` keeps the next candle outside the request. If you compare the scripts around an hour boundary, give both the same fixed `end` value to avoid shifting the window between runs.
+
+The same timestamp rule works when testing [a breakout above yesterday's high](/blog/breakout-hyperliquid-python).

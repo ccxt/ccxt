@@ -50,7 +50,11 @@ const config = {
   // Pretty Markdown URLs for AI agents: /docs/x.md -> the markdown route (server mode only).
   async rewrites() {
     if (process.env.NEXT_OUTPUT === 'export') return [];
-    return [{ source: '/docs/:path*.md', destination: '/llms.mdx/docs/:path*' }, ...posthogRewrites];
+    return [
+      { source: '/docs/:path*.md', destination: '/llms.mdx/docs/:path*' },
+      { source: '/blog/:slug.md', destination: '/llms.mdx/blog/:slug' },
+      ...posthogRewrites,
+    ];
   },
   ...(POSTHOG_ENABLED ? { skipTrailingSlashRedirect: true } : {}),
   // The home OG card used to be a route handler at /og/home; it is now a static file

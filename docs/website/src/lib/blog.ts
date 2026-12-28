@@ -23,13 +23,32 @@ export function getSortedPosts(): BlogPost[] {
   );
 }
 
-export function getTotalPages(): number {
-  return Math.max(1, Math.ceil(blog.getPages().length / POSTS_PER_PAGE));
+// Plain, serializable summary of a post: what the blog list (a client component,
+// which filters and paginates in the browser) needs, without the MDX body.
+export interface BlogListItem {
+  url: string;
+  title: string;
+  description: string;
+  author: string;
+  dateIso: string;
+  dateLabel: string;
+  tags: string[];
 }
 
-// 1-indexed page of the date-sorted post list; empty array past the end.
-export function getPostsPage(page: number): BlogPost[] {
-  return getSortedPosts().slice((page - 1) * POSTS_PER_PAGE, page * POSTS_PER_PAGE);
+export function getPostList(): BlogListItem[] {
+  return getSortedPosts().map((post) => ({
+    url: post.url,
+    title: post.data.title,
+    description: post.data.description ?? '',
+    author: post.data.author,
+    dateIso: new Date(post.data.date).toISOString(),
+    dateLabel: formatPostDate(post.data.date),
+    tags: post.data.tags,
+  }));
+}
+
+export function getTotalPages(): number {
+  return Math.max(1, Math.ceil(blog.getPages().length / POSTS_PER_PAGE));
 }
 
 // Absolute URL prefix for blog canonical/OG/RSS/sitemap links. The blog's public
@@ -40,6 +59,35 @@ export const blogAbsoluteBase = blogSiteUrl;
 // the RSS feed, and syndication (dev.to/Hashnode/Medium canonical_url).
 export function postCanonicalUrl(post: BlogPost): string {
   return `${blogAbsoluteBase}${post.url}`;
+}
+
+// Markdown version of a post, for AI agents: /blog/<slug>.md, linked from llms.txt.
+export function postMarkdownUrl(post: BlogPost): string {
+  return `${postCanonicalUrl(post)}.md`;
+}
+
+export async function getPostMarkdown(post: BlogPost): Promise<string> {
+  // the processed markdown carries fumadocs heading anchors ("## Title [#title]"): drop them
+  const body = (await post.data.getText('processed')).replace(/^(#{1,6} .*?) \[#[^\]\n]+\]$/gm, '$1');
+  const lines = [
+    `# ${post.data.title}`,
+    '',
+    ...(post.data.description ? [`> ${post.data.description}`, ''] : []),
+    `- Author: ${post.data.author}`,
+    `- Published: ${new Date(post.data.date).toISOString().slice(0, 10)}`,
+    ...(post.data.tags.length > 0 ? [`- Tags: ${post.data.tags.join(', ')}`] : []),
+    `- URL: ${postCanonicalUrl(post)}`,
+    '',
+    body.trim(),
+    '',
+  ];
+  return lines.join('\n');
+}
+
+// "## Blog" section of llms.txt: one markdown link per post, newest first.
+export function getBlogLlmsIndex(): string {
+  const links = getSortedPosts().map((post) => `- [${post.data.title}](${postMarkdownUrl(post)})`);
+  return ['## Blog', '', ...links].join('\n');
 }
 
 export function formatPostDate(date: Date | string): string {

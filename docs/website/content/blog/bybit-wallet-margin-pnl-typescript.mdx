@@ -1,0 +1,67 @@
+---
+title: "How to check Bybit wallet balances, margin used and unrealized PnL in TypeScript"
+description: "Build a Bybit Unified Trading Account report with CCXT fetchBalance. Print coin balances alongside USD equity, initial margin, maintenance margin and perpetual PnL."
+author: CCXT Team
+date: 2026-12-28T16:43:00Z
+tags: [tutorials, typescript, bybit, balances]
+---
+
+Use `bybit.fetchBalance({ accountType: 'UNIFIED' })` to build a Bybit portfolio report in one wallet query. CCXT gives you each coin's wallet quantity in `balance[coin].total`. The original account record in `balance.info` also contains the USD margin figures and unrealized perpetual PnL.
+
+Keep those two units separate. A BTC wallet balance of 0.02 and an initial margin of 350 USD belong in different columns.
+
+## Print a read-only account report
+
+Use a read-only Bybit key for a Unified Trading Account. Set `BYBIT_KEY` and `BYBIT_SECRET` in your environment. Keep the report private. This example targets account-wide values in cross margin mode. Some totals can be unavailable in other margin modes.
+
+Install `npm install ccxt` and `npm install -D tsx`. Save as `portfolio.mts` and run `npx tsx portfolio.mts`.
+
+```typescript
+import ccxt from 'ccxt'
+
+const bybit = new ccxt.bybit({
+    apiKey: process.env.BYBIT_KEY,
+    secret: process.env.BYBIT_SECRET,
+})
+
+function usd(value: unknown) {
+    if (value == null || String(value).trim() === '') return 'unavailable'
+    const n = Number(value)
+    return Number.isFinite(n) ? n.toFixed(2) : 'unavailable'
+}
+
+try {
+    const balance = await bybit.fetchBalance({ accountType: 'UNIFIED' })
+    const accounts = balance.info?.result?.list ?? []
+    const account = accounts.find(
+        (row: { accountType: string }) => row.accountType === 'UNIFIED'
+    )
+    if (!account) throw new Error('No unified wallet returned')
+
+    const coins = Object.keys(balance.total ?? {}).sort()
+    console.table(coins.map(coin => ({
+        coin,
+        wallet: balance[coin]?.total ?? 'unavailable',
+    })))
+    console.table({
+        equityUSD: usd(account.totalEquity),
+        initialMarginUSD: usd(account.totalInitialMargin),
+        maintenanceMarginUSD: usd(account.totalMaintenanceMargin),
+        perpetualPnlUSD: usd(account.totalPerpUPL),
+    })
+} finally {
+    await bybit.close()
+}
+```
+
+## Which number is margin used?
+
+For this report, **margin used** means Bybit's account-wide initial margin requirement. Maintenance margin is the separate requirement for keeping positions open. Neither number is the same as the quantity of coins reserved on a spot order.
+
+For example, a report might show 10,000 USD of equity, 1,200 USD of initial margin and −35 USD of unrealized perpetual PnL. Display the reported equity as it stands. Adding the −35 again would count that PnL twice. An empty string prints as `unavailable` so a missing figure cannot silently become zero.
+
+## From the wallet endpoint to CCXT
+
+The [Bybit implicit API](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api) exposes `GET /v5/account/wallet-balance` as `privateGetV5AccountWalletBalance`. The [unified balance method](https://docs.ccxt.com/docs/exchanges/bybit#fetchbalance) handles signing and rate limiting by default. Keep the client alive if you refresh the report.
+
+To narrow the coin list, pass `{ accountType: 'UNIFIED', coin: 'BTC,USDT' }`. The account totals still describe the account. The `info` record lets you inspect those native fields without another request. A CCXT update can absorb signing or endpoint changes, while direct reads of Bybit field names need review if the [wallet schema](https://bybit-exchange.github.io/docs/v5/account/wallet-balance) changes.

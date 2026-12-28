@@ -1,0 +1,82 @@
+---
+title: "How to sign and place a Hyperliquid perpetual limit order in TypeScript"
+description: "Use CCXT to preview a BTC perpetual order on Hyperliquid testnet, sign with an approved API wallet and submit a post-only limit buy."
+author: CCXT Team
+date: 2026-12-28T15:30:00Z
+tags: [tutorials, typescript, hyperliquid, orders]
+---
+
+Hyperliquid has two addresses you can easily mix up. Your trading account
+owns the positions. An approved API wallet can sign orders on its behalf.
+For this testnet example, give CCXT the trading account's public address
+as `walletAddress` and the approved testnet agent's signing key as
+`privateKey`. Keep the main wallet's private key out of the script.
+
+With CCXT you call `createOrder`. The Hyperliquid adapter resolves the
+asset ID, builds the order action, supplies a nonce and signs the action
+for the selected network. You do not need a separate HTTP client or a
+second signing step.
+
+## Preview a post-only BTC buy
+
+Install `npm install ccxt` and `npm install -D tsx`. Save as `perp.mts`
+and run `npx tsx perp.mts`. The default preview uses public testnet data.
+
+```typescript
+import ccxt from 'ccxt'
+
+const submit = process.env.SUBMIT_HL_TESTNET === 'yes'
+const walletAddress = process.env.HL_TESTNET_ACCOUNT
+const privateKey = process.env.HL_TESTNET_AGENT_KEY
+if (submit && (!walletAddress || !privateKey)) {
+    throw new Error('Missing testnet account or agent key')
+}
+const exchange = new ccxt.hyperliquid(submit ? { walletAddress, privateKey } : {})
+exchange.setSandboxMode(true)
+
+try {
+    const symbol = 'BTC/USDC:USDC'
+    await exchange.loadMarkets()
+    const market = exchange.market(symbol)
+    if (!market.swap || !market.linear || !market.contractSize) {
+        throw new Error('Expected a linear perpetual')
+    }
+    const book = await exchange.fetchOrderBook(symbol)
+    const bid = book.bids[0]?.[0]
+    if (bid == null || bid <= 0) throw new Error('No bid')
+    const price = Number(exchange.priceToPrecision(symbol, bid * 0.99))
+    const contracts = Number(exchange.amountToPrecision(
+        symbol, 0.001 / market.contractSize
+    ))
+    const value = contracts * market.contractSize * price
+    if (contracts <= 0 || value < (market.limits?.cost?.min ?? 0)) {
+        throw new Error('Check contract size and minimum value')
+    }
+    console.log({ symbol, contracts, price, value })
+    if (submit) {
+        const order = await exchange.createOrder(
+            symbol, 'limit', 'buy', contracts, price, { postOnly: true }
+        )
+        console.log('Testnet order', order.id, order.status)
+    }
+} finally {
+    await exchange.close()
+}
+```
+
+## Submit and verify the result
+
+Use a funded Hyperliquid testnet account and an API wallet approved on
+that network. Set `HL_TESTNET_ACCOUNT` and `HL_TESTNET_AGENT_KEY` in your
+environment, then set `SUBMIT_HL_TESTNET=yes` to sign and submit.
+The sandbox switch comes before any market requests so market metadata
+and the signature refer to the same network.
+
+The example targets 0.001 BTC of exposure, with a price 1% below the
+observed bid. The printed value is the order's notional in USDC. A
+post-only order that would immediately trade can be rejected. A resting
+order can fill later, even after the program exits. Check open orders
+and fills on testnet and cancel any unwanted remainder.
+
+If an agent can sign but a position query returns nothing, check which
+address you are reading. See [Hyperliquid's API wallet guide](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/nonces-and-api-wallets).
