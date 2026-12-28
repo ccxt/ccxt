@@ -3,37 +3,41 @@ set -euo pipefail
 
 # Non-systemd environments (containers, WSL1, Alpine/OpenRC)
 if ! command -v systemctl >/dev/null 2>&1; then
-  echo "systemd/systemctl not found. Neither chrony nor systemd-timesyncd can be managed automatically."
+  echo "systemd/systemctl not found. Please configure NTP manually."
   exit 1
 fi
 
+unit_exists() {
+  systemctl list-unit-files "$1.service" --no-legend 2>/dev/null | grep -q "^$1\.service"
+}
 
-# A) chrony-based distros (RHEL, Fedora, CentOS, Ubuntu 25.10+)
-if systemctl is-active --quiet chrony || systemctl is-active --quiet chronyd; then
+# chrony-based distros (RHEL, Fedora, CentOS, Ubuntu 25.10+)
+if unit_exists chrony || unit_exists chronyd; then
   command -v timedatectl >/dev/null 2>&1 && sudo timedatectl set-ntp true || true
+  SVC=$(unit_exists chrony && echo chrony || echo chronyd)
   CONF=$([ -f /etc/chrony/chrony.conf ] && echo /etc/chrony/chrony.conf || echo /etc/chrony.conf)
-  SVC=$(systemctl is-active --quiet chrony && echo chrony || echo chronyd)
 
   grep -q "time.cloudflare.com" "$CONF" || echo "server time.cloudflare.com iburst maxpoll 10" | sudo tee -a "$CONF"
+  sudo systemctl enable --now "$SVC"
   sudo systemctl restart "$SVC"
   sudo chronyc makestep
   chronyc tracking
 
-
-# B) systemd-timesyncd-based distros (Debian, older Ubuntu, Arch, etc.)
-elif systemctl is-active --quiet systemd-timesyncd; then
+# systemd-timesyncd-based distros (Debian, older Ubuntu, Arch, etc.)
+elif unit_exists systemd-timesyncd; then
   command -v timedatectl >/dev/null 2>&1 && sudo timedatectl set-ntp true || true
   sudo mkdir -p /etc/systemd/timesyncd.conf.d
   sudo tee /etc/systemd/timesyncd.conf.d/local.conf > /dev/null <<'EOF'
 [Time]
 NTP=time.cloudflare.com pool.ntp.org
-PollIntervalMaxSec=1200
+PollIntervalMaxSec=900
 EOF
+  sudo systemctl enable --now systemd-timesyncd
   sudo systemctl restart systemd-timesyncd
   timedatectl timesync-status
 
-# Unsupported or inactive NTP service
+# Unsupported or no supported NTP service installed
 else
-  echo "Neither chrony nor systemd-timesyncd is active."
+  echo "No supported NTP service (chrony or systemd-timesyncd) is installed."
   exit 1
 fi

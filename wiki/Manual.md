@@ -9477,7 +9477,7 @@ These issues can arise for several reasons:
 Your device’s system clock may not be properly synchronized with global time standards, leading to timestamp discrepancies.
 To resolve this, ensure your system clock is accurate to the millisecond. This should not be a one-time adjustment — configure your operating system to synchronize time periodically (e.g., every hour) to maintain accuracy.
 
-Below are OS-specific commands to automatically fix the problem (you can manually run commands from referenced files too, however oneliner handy commands might be useful for you). This scripts set automatic network time, using Cloudflare NTP server and forces immediate effect:
+Below are OS-specific one-liner commands to fix this problem (at first, check the file contents, you can also run the commands from the referenced files manually). These scripts enable automatic network time synchronization through Cloudflare NTP server:
 
 - **Fix for Linux** : `curl -fsSL https://raw.githubusercontent.com/ccxt/ccxt/master/build/utils/time-sync/auto-time-sync-linux.sh | bash`
 - **Fix for Mac**: `sudo systemsetup -setusingnetworktime on && sudo systemsetup -setnetworktimeserver time.cloudflare.com && sudo sntp -sS time.cloudflare.com`
