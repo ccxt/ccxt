@@ -6,8 +6,8 @@ sc.exe config w32time start= auto | Out-Null
 Start-Service w32time
 # Configure reliable NTP peers (Cloudflare + Windows)
 w32tm /config /syncfromflags:manual /manualpeerlist:"time.cloudflare.com,0x9 time.windows.com,0x9" /reliable:NO /update
-# Change sync interval from 7 days to 15 minutes (900 seconds)
-reg add "HKLM\SYSTEM\CurrentControlSet\Services\W32Time\TimeProviders\NtpClient" /v SpecialPollInterval /t REG_DWORD /d 900 /f
+# Change sync interval from 7 days to 60 minutes (3600 seconds)
+reg add "HKLM\SYSTEM\CurrentControlSet\Services\W32Time\TimeProviders\NtpClient" /v SpecialPollInterval /t REG_DWORD /d 3600 /f
 # Restart service and force immediate sync
 Restart-Service w32time
 w32tm /resync /force

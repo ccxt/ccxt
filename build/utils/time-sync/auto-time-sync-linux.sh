@@ -14,7 +14,7 @@ if systemctl is-active --quiet chrony || systemctl is-active --quiet chronyd; th
   CONF=$([ -f /etc/chrony/chrony.conf ] && echo /etc/chrony/chrony.conf || echo /etc/chrony.conf)
   SVC=$(systemctl is-active --quiet chrony && echo chrony || echo chronyd)
 
-  grep -q "time.cloudflare.com" "$CONF" || echo "server time.cloudflare.com iburst maxpoll 10" | sudo tee -a "$CONF"
+  grep -q "time.cloudflare.com" "$CONF" || echo "server time.cloudflare.com iburst maxpoll 12" | sudo tee -a "$CONF"
   sudo systemctl restart "$SVC"
   sudo chronyc makestep
   chronyc tracking
@@ -27,7 +27,7 @@ elif systemctl is-active --quiet systemd-timesyncd; then
   sudo tee /etc/systemd/timesyncd.conf.d/local.conf > /dev/null <<'EOF'
 [Time]
 NTP=time.cloudflare.com pool.ntp.org
-PollIntervalMaxSec=900
+PollIntervalMaxSec=3600
 EOF
   sudo systemctl restart systemd-timesyncd
   timedatectl timesync-status
