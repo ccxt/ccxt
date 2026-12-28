@@ -2,7 +2,7 @@
 
 Object.defineProperty(exports, '__esModule', { value: true });
 
-var StarknetExchange = require('../base/StarknetExchange.js');
+var StarknetExchange = require('../base/exchanges/StarknetExchange.js');
 
 // ----------------------------------------------------------------------------
 class Exchange extends StarknetExchange.StarknetExchange {

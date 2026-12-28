@@ -3,7 +3,7 @@ package io.github.ccxt.base;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.ccxt.Exchange;
+import io.github.ccxt.base.exchanges.MexcExchange;
 import io.github.ccxt.errors.BadResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
@@ -12,7 +12,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class MexcProtoTest {
-    private final Exchange exchange = new Exchange();
+    private final MexcExchange exchange = new MexcExchange();
     private static final HexFormat HEX = HexFormat.of();
 
     @Test

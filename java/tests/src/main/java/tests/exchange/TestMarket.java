@@ -72,6 +72,13 @@ public class TestMarket extends BaseTest {
         if ((market != null && market.containsKey("quanto"))) {
             ((Map<String, Object>) format).put("quanto", false);
         }
+        // Only validate these optional fields when the exchange supplies them.
+        if ((market != null && market.containsKey("cfd"))) {
+            ((Map<String, Object>) format).put("cfd", false);
+        }
+        if ((market != null && market.containsKey("product"))) {
+            ((Map<String, Object>) format).put("product", "crypto");
+        }
         // define locals
         Object spot = (market == null ? null : market.get("spot"));
         Object contract = (market == null ? null : market.get("contract"));
@@ -140,10 +147,10 @@ public class TestMarket extends BaseTest {
         List<Object> validSubTypes = new ArrayList<Object>(Arrays.asList("linear", "inverse", "quanto", (Object) null));
         TestSharedMethods.AssertInArray(exchange, skippedProperties, method, market, "subType", validSubTypes);
         // check if 'type' is consistent
-        List<Object> checkedTypes = new ArrayList<Object>(Arrays.asList("spot", "swap", "future", "option"));
+        List<Object> checkedTypes = new ArrayList<Object>(Arrays.asList("spot", "swap", "cfd", "future", "option"));
         for (int i = 0; i < checkedTypes.size(); i += 1) {
             Object type = (checkedTypes == null || i < 0 || i >= checkedTypes.size() ? null : checkedTypes.get(i));
-            if (Objects.equals((market == null ? null : market.get(type)), true)) {
+            if (Boolean.TRUE.equals(exchange.safeBool(market, type, false))) {
                 Assert(Objects.equals(type, (market == null ? null : market.get("type"))), ((((("market.type (" + (market == null ? null : market.get("type"))) + ") not equal to \"") + type) + "\"") + logText));
             }
         }
@@ -206,15 +213,15 @@ public class TestMarket extends BaseTest {
                 Assert((Objects.isNull((market == null ? null : market.get("settle"))) && Objects.isNull((market == null ? null : market.get("settleId")))), ("\"settle\" must be undefined when \"contract\" is false" + logText));
             }
         }
-        // future, swap and option should be mutually exclusive
-        if (Objects.equals((market == null ? null : market.get("future")), true)) {
-            Assert(((!Objects.equals((market == null ? null : market.get("swap")), true) && !Objects.equals((market == null ? null : market.get("option")), true)) && !(isIndex)), ("market swap and option must be false when \"future\" is true" + logText));
+        // future, swap, option and cfd should be mutually exclusive
+        if (Boolean.TRUE.equals(future)) {
+            Assert((((!(Boolean.TRUE.equals(swap)) && !(Boolean.TRUE.equals(option))) && !(isIndex)) && !(isCfd)), ("market swap, option, index and cfd must be false when \"future\" is true" + logText));
         } else {
-            if (Objects.equals((market == null ? null : market.get("swap")), true)) {
-                Assert((!Objects.equals(future, true) && !Objects.equals(option, true)), ("market future and option must be false when \"swap\" is true" + logText));
+            if (Boolean.TRUE.equals(swap)) {
+                Assert(((!(Boolean.TRUE.equals(future)) && !(Boolean.TRUE.equals(option))) && !(isCfd)), ("market future, option and cfd must be false when \"swap\" is true" + logText));
             } else {
-                if (Objects.equals((market == null ? null : market.get("option")), true)) {
-                    Assert((!Objects.equals(future, true) && !Objects.equals(swap, true)), ("market future and swap must be false when \"option\" is true" + logText));
+                if (Boolean.TRUE.equals(option)) {
+                    Assert(((!(Boolean.TRUE.equals(future)) && !(Boolean.TRUE.equals(swap))) && !(isCfd)), ("market future, swap and cfd must be false when \"option\" is true" + logText));
                 }
             }
         }
@@ -245,6 +252,7 @@ public class TestMarket extends BaseTest {
                 Assert((Objects.isNull((market == null ? null : market.get("expiry"))) && Objects.isNull((market == null ? null : market.get("expiryDatetime")))), ("\"expiry\" and \"expiryDatetime\" must be undefined when it is not future|option market" + logText));
             }
         }
+        // todo: check for cfd & swap, there should be no expiry unless skipped
         // check precisions
         List<String> precisionKeys = new ArrayList<>(((Map<String, Object>) (market == null ? null : market.get("precision"))).keySet());
         int precisionKeysLen = precisionKeys.size();

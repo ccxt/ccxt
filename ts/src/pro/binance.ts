@@ -3266,11 +3266,13 @@ export default class binance extends binanceRest {
                 });
                 // hoisted out of the delay call: the transpilers garble an inline
                 // dict literal nested inside a delay argument
-                let delayParams = paramsOmitted;
+                // carry the resolved type: keepAliveListenKey falls back to defaultType
+                // ('spot') otherwise, looks up the wrong options bucket and never renews
+                let delayParams = this.extend (paramsOmitted, { 'type': type });
                 if (isStock) {
                     delayParams = this.extend (paramsOmitted, { 'type': 'stock', 'defaultType': 'stock' });
                 } else if (isPortfolioMargin) {
-                    delayParams = this.extend (paramsOmitted, { 'portfolioMargin': true });
+                    delayParams = this.extend (paramsOmitted, { 'type': type, 'portfolioMargin': true });
                 }
                 this.delay (listenKeyRefreshRate, this.keepAliveListenKey, delayParams);
                 // settle the flight: client.resolve () removes the future from
@@ -3385,12 +3387,12 @@ export default class binance extends binanceRest {
             refreshRateKey = 'stockListenKeyRefreshRate';
         }
         const listenKeyRefreshRate = this.safeInteger (this.options, refreshRateKey, 1200000);
-        let delayParams = paramsOmitted;
+        // params had type omitted above - restore it so the next cycle routes back here
+        let delayParams = this.extend (paramsOmitted, { 'type': type });
         if (isStock) {
-            // params had type omitted above - restore it so the next cycle routes back here
             delayParams = this.extend (paramsOmitted, { 'type': 'stock' });
         } else if (isPortfolioMargin) {
-            delayParams = this.extend (paramsOmitted, { 'portfolioMargin': true });
+            delayParams = this.extend (paramsOmitted, { 'type': type, 'portfolioMargin': true });
         }
         for (let i = 0; i < clients.length; i++) {
             const clientEntry = this.safeDict (clients, i);

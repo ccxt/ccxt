@@ -6,7 +6,232 @@
     ],
     "options": {},
     "methods": {
+        "unWatchOHLCV": [
+            {
+                "description": "CrossEx US_STOCK_AAPL_USDT unsubscribe",
+                "input": [
+                    "AAPL.US/USD",
+                    "1m"
+                ],
+                "url": "wss://api.gateio.ws/ws/crossex/public",
+                "messages": [
+                    {
+                        "channel": "kline_1m",
+                        "event": "unsubscribe",
+                        "payload": [
+                            "US_STOCK_AAPL_USDT"
+                        ],
+                        "result": {
+                            "status": "success"
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "time": 0,
+                        "id": 1,
+                        "channel": "kline_1m",
+                        "event": "unsubscribe",
+                        "payload": [
+                            "US_STOCK_AAPL_USDT"
+                        ]
+                    }
+                ],
+                "sentSkipKeys": [
+                    "time",
+                    "id"
+                ],
+                "parsedResponse": true
+            }
+        ],
+        "watchBidsAsks": [
+            {
+                "description": "CrossEx US_STOCK_AAPL_USDT subscribe",
+                "input": [
+                    [
+                        "AAPL.US/USD"
+                    ]
+                ],
+                "url": "wss://api.gateio.ws/ws/crossex/public",
+                "messages": [
+                    {
+                        "channel": "order_book_1",
+                        "event": "subscribe",
+                        "payload": [
+                            "US_STOCK_AAPL_USDT"
+                        ],
+                        "result": {
+                            "status": "success"
+                        }
+                    },
+                    {
+                        "channel": "order_book_1",
+                        "event": "update",
+                        "result": {
+                            "s": "US_STOCK_AAPL_USDT",
+                            "b": [
+                                [
+                                    "329.60",
+                                    "0"
+                                ]
+                            ],
+                            "a": [
+                                [
+                                    "329.82",
+                                    "0"
+                                ]
+                            ],
+                            "ts": 1797588779046
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "time": 0,
+                        "id": 1,
+                        "channel": "order_book_1",
+                        "event": "subscribe",
+                        "payload": [
+                            "US_STOCK_AAPL_USDT"
+                        ]
+                    }
+                ],
+                "sentSkipKeys": [
+                    "time",
+                    "id"
+                ],
+                "parsedResponses": [
+                    {
+                        "AAPL.US/USD": {
+                            "symbol": "AAPL.US/USD",
+                            "timestamp": 1797588779046,
+                            "datetime": "2026-12-18T10:12:59.046Z",
+                            "open": null,
+                            "high": null,
+                            "low": null,
+                            "last": null,
+                            "bid": 329.6,
+                            "ask": 329.82,
+                            "info": {
+                                "s": "US_STOCK_AAPL_USDT",
+                                "b": [
+                                    [
+                                        "329.60",
+                                        "0"
+                                    ]
+                                ],
+                                "a": [
+                                    [
+                                        "329.82",
+                                        "0"
+                                    ]
+                                ],
+                                "ts": 1797588779046
+                            },
+                            "bidVolume": null,
+                            "askVolume": null,
+                            "close": null,
+                            "change": null,
+                            "percentage": null,
+                            "average": null,
+                            "vwap": null,
+                            "baseVolume": null,
+                            "quoteVolume": null,
+                            "previousClose": null,
+                            "indexPrice": null,
+                            "markPrice": null
+                        }
+                    }
+                ]
+            }
+        ],
         "watchTicker": [
+            {
+                "description": "CrossEx US_ETF_BTC_USDT subscribe",
+                "input": [
+                    "BTC.US/USD"
+                ],
+                "url": "wss://api.gateio.ws/ws/crossex/public",
+                "messages": [
+                    {
+                        "channel": "ticker",
+                        "event": "subscribe",
+                        "payload": ["US_STOCK_AAPL_USDT"],
+                        "error": { "code": 1000119, "message": "Subscription refused" },
+                        "result": { "status": "fail" }
+                    },
+                    {
+                        "channel": "ticker",
+                        "event": "subscribe",
+                        "payload": [
+                            "US_ETF_BTC_USDT"
+                        ],
+                        "result": {
+                            "status": "success"
+                        }
+                    },
+                    {
+                        "channel": "ticker",
+                        "event": "update",
+                        "result": {
+                            "s": "US_ETF_BTC_USDT",
+                            "lp": "20.36",
+                            "o": "20.00",
+                            "h": "21",
+                            "l": "19",
+                            "ts": 1797588779987
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "time": 0,
+                        "id": 1,
+                        "channel": "ticker",
+                        "event": "subscribe",
+                        "payload": [
+                            "US_ETF_BTC_USDT"
+                        ]
+                    }
+                ],
+                "sentSkipKeys": [
+                    "time",
+                    "id"
+                ],
+                "parsedResponses": [
+                    {
+                        "symbol": "BTC.US/USD",
+                        "timestamp": 1797588779987,
+                        "datetime": "2026-12-18T10:12:59.987Z",
+                        "open": 20,
+                        "high": 21,
+                        "low": 19,
+                        "last": 20.36,
+                        "bid": null,
+                        "ask": null,
+                        "info": {
+                            "s": "US_ETF_BTC_USDT",
+                            "lp": "20.36",
+                            "o": "20.00",
+                            "h": "21",
+                            "l": "19",
+                            "ts": 1797588779987
+                        },
+                        "bidVolume": null,
+                        "askVolume": null,
+                        "close": 20.36,
+                        "change": 0.36,
+                        "percentage": 1.8,
+                        "average": 20.18,
+                        "vwap": null,
+                        "baseVolume": null,
+                        "quoteVolume": null,
+                        "previousClose": null,
+                        "indexPrice": null,
+                        "markPrice": null
+                    }
+                ]
+            },
             {
                 "description": "linear swap ticker",
                 "input": [
@@ -352,6 +577,66 @@
             }
         ],
         "watchOHLCV": [
+            {
+                "description": "CrossEx US_STOCK_AAPL_USDT subscribe",
+                "input": [
+                    "AAPL.US/USD",
+                    "1m"
+                ],
+                "url": "wss://api.gateio.ws/ws/crossex/public",
+                "messages": [
+                    {
+                        "channel": "kline_1m",
+                        "event": "subscribe",
+                        "payload": [
+                            "US_STOCK_AAPL_USDT"
+                        ],
+                        "result": {
+                            "status": "success"
+                        }
+                    },
+                    {
+                        "channel": "kline_1m",
+                        "event": "update",
+                        "result": {
+                            "s": "US_STOCK_AAPL_USDT",
+                            "o": "326",
+                            "h": "330",
+                            "l": "325",
+                            "c": "329",
+                            "v": "1000",
+                            "t": 1797580740000
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "time": 0,
+                        "id": 1,
+                        "channel": "kline_1m",
+                        "event": "subscribe",
+                        "payload": [
+                            "US_STOCK_AAPL_USDT"
+                        ]
+                    }
+                ],
+                "sentSkipKeys": [
+                    "time",
+                    "id"
+                ],
+                "parsedResponses": [
+                    [
+                        [
+                            1797580740000,
+                            326,
+                            330,
+                            325,
+                            329,
+                            1000
+                        ]
+                    ]
+                ]
+            },
             {
                 "description": "linear swap ohlcv 1m",
                 "input": [
@@ -6943,6 +7228,41 @@
         ],
         "unWatchTicker": [
             {
+                "description": "CrossEx US_STOCK_AAPL_USDT unsubscribe",
+                "input": [
+                    "AAPL.US/USD"
+                ],
+                "url": "wss://api.gateio.ws/ws/crossex/public",
+                "messages": [
+                    {
+                        "channel": "ticker",
+                        "event": "unsubscribe",
+                        "payload": [
+                            "US_STOCK_AAPL_USDT"
+                        ],
+                        "result": {
+                            "status": "success"
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "time": 0,
+                        "id": 1,
+                        "channel": "ticker",
+                        "event": "unsubscribe",
+                        "payload": [
+                            "US_STOCK_AAPL_USDT"
+                        ]
+                    }
+                ],
+                "sentSkipKeys": [
+                    "time",
+                    "id"
+                ],
+                "parsedResponse": true
+            },
+            {
                 "description": "spot ticker unsubscribe acknowledgement",
                 "input": [
                     "BTC/USDT"
@@ -7082,6 +7402,43 @@
             }
         ],
         "unWatchBidsAsks": [
+            {
+                "description": "CrossEx US_STOCK_AAPL_USDT unsubscribe",
+                "input": [
+                    [
+                        "AAPL.US/USD"
+                    ]
+                ],
+                "url": "wss://api.gateio.ws/ws/crossex/public",
+                "messages": [
+                    {
+                        "channel": "order_book_1",
+                        "event": "unsubscribe",
+                        "payload": [
+                            "US_STOCK_AAPL_USDT"
+                        ],
+                        "result": {
+                            "status": "success"
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "time": 0,
+                        "id": 1,
+                        "channel": "order_book_1",
+                        "event": "unsubscribe",
+                        "payload": [
+                            "US_STOCK_AAPL_USDT"
+                        ]
+                    }
+                ],
+                "sentSkipKeys": [
+                    "time",
+                    "id"
+                ],
+                "parsedResponse": true
+            },
             {
                 "description": "spot book ticker unsubscribe acknowledgement",
                 "input": [

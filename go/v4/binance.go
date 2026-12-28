@@ -10611,6 +10611,17 @@ func (this *Binance) CreateOrderRequest(symbol *string, typeVar *string, side *s
 			request["icebergQty"] = this.AmountToPrecision(symbol, icebergAmount)
 		}
 	}
+	if isAlgoOrder != nil && *isAlgoOrder {
+		var triggerPriceType *string = this.SafeString(paramsStp, "triggerPriceType")
+		if triggerPriceType != nil {
+			var types map[string]any = map[string]any{
+				"last": "CONTRACT_PRICE",
+				"mark": "MARK_PRICE",
+			}
+			request["workingType"] = this.SafeString(types, triggerPriceType, triggerPriceType)
+			omitKeys = append(omitKeys, "triggerPriceType")
+		}
+	}
 	var requestParams map[string]any = this.OmitDict(paramsStp, omitKeys)
 	return this.Extend(request, requestParams)
 }
@@ -11387,6 +11398,7 @@ func (this *Binance) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
  * @param {boolean} [params.trigger] set to true if you would like to fetch portfolio margin account conditional orders
  * @param {boolean} [params.stock] set to true if you would like to fetch tokenized stock orders
  * @param {string} [params.subType] "linear" or "inverse"
+ * @param {boolean} [params.warnWithoutSymbol] whether to warn if symbol is not provided
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Binance) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
@@ -11430,7 +11442,9 @@ func (this *Binance) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *s
 	} else if !(stock) {
 		var warnWithoutSymbol *bool = this.SafeBool(SafeMapGet(this.Options, "fetchOpenOrders"), "warnWithoutSymbol")
 		var optValue *bool = this.SafeBool(this.Options, "warnOnFetchOpenOrdersWithoutSymbol") // for backward compatibility
-		if (optValue != nil && *optValue) || ((optValue == nil) && (warnWithoutSymbol != nil && *warnWithoutSymbol)) {
+		paramValue, paramsSymbolWarn := this.HandleParamBool(paramsMarginMode, "warnWithoutSymbol", nil)
+		paramsMarginMode = paramsSymbolWarn
+		if (paramValue == nil || *paramValue) && ((optValue != nil && *optValue) || ((optValue == nil) && (warnWithoutSymbol != nil && *warnWithoutSymbol))) {
 			panic(ExchangeError(this.Id + " fetchOpenOrders() WARNING: fetching open orders without specifying a symbol has stricter rate limits (10 times more for spot, 40 times more for other markets) compared to requesting with symbol argument. To acknowledge this warning, set " + this.Id + ".options[\"fetchOpenOrders\"][\"warnWithoutSymbol\"] = false to suppress this warning message."))
 		}
 	}
@@ -15631,12 +15645,15 @@ func (this *Binance) ParsePositionRisk(position map[string]any, optionalArgs ...
 	var notionalString *string = this.SafeString2(position, "notional", "notionalValue")
 	var notionalStringAbs *string = Precise.StringAbs(notionalString)
 	var maintenanceMarginPercentageString *string = nil
+	var ptr1 string = "0"
+	var maintenanceAmountString *string = &ptr1
 	for i := int64(0); i < int64(len(leverageBracket)); i++ {
 		bracket, _ := leverageBracket[i].([]any)
 		if Precise.StringLt(notionalStringAbs, this.SafeString(bracket, 0)) {
 			break
 		}
 		maintenanceMarginPercentageString = this.SafeString(bracket, 1)
+		maintenanceAmountString = this.SafeString(bracket, 2, "0")
 	}
 	var notional *float64 = this.ParseNumber(notionalStringAbs)
 	var contractsAbs *string = Precise.StringAbs(this.SafeString(position, "positionAmt"))
@@ -15648,22 +15665,22 @@ func (this *Binance) ParsePositionRisk(position map[string]any, optionalArgs ...
 	var collateralString *string = nil
 	var marginMode *string = this.SafeString(position, "marginType")
 	if (marginMode == nil) && (isolatedMarginString != nil) {
-		var tern1 string
+		var tern2 string
 		if Precise.StringEq(isolatedMarginString, "0") {
-			tern1 = "cross"
+			tern2 = "cross"
 		} else {
-			tern1 = "isolated"
+			tern2 = "isolated"
 		}
-		var ptr2 string = tern1
-		marginMode = &ptr2
+		var ptr3 string = tern2
+		marginMode = &ptr3
 	}
 	var side *string = nil
 	if Precise.StringGt(notionalString, "0") {
-		var ptr3 string = "long"
-		side = &ptr3
-	} else if Precise.StringLt(notionalString, "0") {
-		var ptr4 string = "short"
+		var ptr4 string = "long"
 		side = &ptr4
+	} else if Precise.StringLt(notionalString, "0") {
+		var ptr5 string = "short"
+		side = &ptr5
 	}
 	var entryPriceString *string = this.SafeString(position, "entryPrice")
 	var entryPrice *float64 = this.ParseNumber(entryPriceString)
@@ -15691,7 +15708,7 @@ func (this *Binance) ParsePositionRisk(position map[string]any, optionalArgs ...
 				var inner *string = Precise.StringMul(liquidationPriceString, onePlusMaintenanceMarginPercentageString)
 				var leftSide *string = Precise.StringAdd(inner, entryPriceSignString)
 				var quotePrecision int64 = int64(this.PrecisionFromString(this.SafeString2(precision, "quote", "price")))
-				collateralString = Precise.StringDiv(Precise.StringMul(leftSide, contractsAbs), "1", int(quotePrecision))
+				collateralString = Precise.StringDiv(Precise.StringSub(Precise.StringMul(leftSide, contractsAbs), maintenanceAmountString), "1", int(quotePrecision))
 			} else {
 				// walletBalance = (contracts * contractSize) * (±1/entryPrice - (±1 - mmp) / liquidationPrice)
 				var onePlusMaintenanceMarginPercentageString *string = nil
@@ -15705,7 +15722,7 @@ func (this *Binance) ParsePositionRisk(position map[string]any, optionalArgs ...
 				var leftSide *string = Precise.StringMul(contractsAbs, contractSizeString)
 				var rightSide *string = Precise.StringSub(Precise.StringDiv("1", entryPriceSignString), Precise.StringDiv(onePlusMaintenanceMarginPercentageString, liquidationPriceString))
 				var basePrecision int64 = int64(this.PrecisionFromString(this.SafeString(precision, "base")))
-				collateralString = Precise.StringDiv(Precise.StringMul(leftSide, rightSide), "1", int(basePrecision))
+				collateralString = Precise.StringDiv(Precise.StringSub(Precise.StringMul(leftSide, rightSide), maintenanceAmountString), "1", int(basePrecision))
 			}
 		}
 	} else {
@@ -15721,7 +15738,7 @@ func (this *Binance) ParsePositionRisk(position map[string]any, optionalArgs ...
 		timestamp = nil
 	}
 	var maintenanceMarginPercentage *float64 = this.ParseNumber(maintenanceMarginPercentageString)
-	var maintenanceMarginString *string = Precise.StringMul(maintenanceMarginPercentageString, notionalStringAbs)
+	var maintenanceMarginString *string = Precise.StringSub(Precise.StringMul(maintenanceMarginPercentageString, notionalStringAbs), maintenanceAmountString)
 	if maintenanceMarginString == nil {
 		// for a while, this new value was a backup to the existing calculations, but in future we might prioritize this
 		maintenanceMarginString = this.SafeString(position, "maintMargin")
@@ -15875,7 +15892,8 @@ func (this *Binance) loadLeverageBracketsBody(ch chan AsyncResult[map[string]any
 				bracket, _ := brackets[j].(map[string]any)
 				var floorValue *string = this.SafeString2(bracket, "notionalFloor", "qtyFloor")
 				var maintenanceMarginPercentage *string = this.SafeString(bracket, "maintMarginRatio")
-				result = append(result, []any{floorValue, maintenanceMarginPercentage})
+				var maintenanceAmount *string = this.SafeString(bracket, "cum")
+				result = append(result, []any{floorValue, maintenanceMarginPercentage, maintenanceAmount})
 			}
 			dict2, _ := SafeMapGet(this.Options, "leverageBrackets").(map[string]any)
 			if dict2 == nil {
@@ -22039,6 +22057,7 @@ func (this *Binance) FetchOrders(options ...FetchOrdersOptions) ([]Order, error)
  * @param {boolean} [params.trigger] set to true if you would like to fetch portfolio margin account conditional orders
  * @param {boolean} [params.stock] set to true if you would like to fetch tokenized stock orders
  * @param {string} [params.subType] "linear" or "inverse"
+ * @param {boolean} [params.warnWithoutSymbol] whether to warn if symbol is not provided
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Binance) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Order, error) {

@@ -2352,7 +2352,7 @@ class cryptocom extends cryptocom$1["default"] {
         const low = this.safeNumber(ticker, 'l');
         const bid = this.safeNumber(ticker, 'b');
         const ask = this.safeNumber(ticker, 'k');
-        const percentage = this.safeString(ticker, 'c');
+        const percentage = Precise["default"].stringMul(this.safeString(ticker, 'c'), '100');
         const baseVolume = this.safeString(ticker, 'v');
         const quoteVolume = (marketResolved['quote'] === 'USD') ? this.safeString(ticker, 'vv') : undefined;
         return this.safeTicker({

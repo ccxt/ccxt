@@ -7,7 +7,7 @@
 // surface; CI memory ceiling) and re-exported here at the root.
 
 pub use ccxt_base::{
-    error, value, types, params, exchange, precise, runtime, exchange_errors, exchange_stubs,
+    base, error, value, types, params, exchange, precise, runtime, exchange_errors, exchange_stubs,
     exchange_generated, exchanges, prediction, prediction_exchange, prediction_exchange_generated, pro,
     order_router, order_router_selftest,
 };

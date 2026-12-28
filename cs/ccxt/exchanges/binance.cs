@@ -5295,6 +5295,16 @@ public partial class binance : Exchange
                 request["icebergQty"] = this.amountToPrecision(symbol, icebergAmount);
             }
         }
+        if ((isAlgoOrder == true))
+        {
+            string triggerPriceType = this.safeString(paramsStp, "triggerPriceType");
+            if ((triggerPriceType != null))
+            {
+                Dictionary<string, object> types = new Dictionary<string, object>() { { "last", "CONTRACT_PRICE" }, { "mark", "MARK_PRICE" } };
+                request["workingType"] = this.safeString(types, triggerPriceType, triggerPriceType);
+                omitKeys.Add("triggerPriceType");
+            }
+        }
         Dictionary<string, object> requestParams = this.omit(paramsStp, omitKeys);
         return this.extend(request, requestParams);
     }
@@ -5923,6 +5933,7 @@ public partial class binance : Exchange
     * @param {boolean} [params.trigger] set to true if you would like to fetch portfolio margin account conditional orders
     * @param {boolean} [params.stock] set to true if you would like to fetch tokenized stock orders
     * @param {string} [params.subType] "linear" or "inverse"
+    * @param {boolean} [params.warnWithoutSymbol] whether to warn if symbol is not provided
     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
     */
     public async override Task<List<ccxt.Order>> FetchOpenOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
@@ -5960,7 +5971,9 @@ public partial class binance : Exchange
         {
             bool? warnWithoutSymbol = this.safeBool((this.options != null && this.options.ContainsKey("fetchOpenOrders") ? this.options["fetchOpenOrders"] : null), "warnWithoutSymbol");
             bool? optValue = this.safeBool(this.options, "warnOnFetchOpenOrdersWithoutSymbol");
-            if ((((optValue == true)) || (((optValue == null) && ((warnWithoutSymbol == true))))))
+            (bool? paramValue, IDictionary<string, object> paramsSymbolWarn) = this.handleParamBool(paramsMarginMode, "warnWithoutSymbol");
+            paramsMarginMode = paramsSymbolWarn;
+            if ((((paramValue != false)) && ((((optValue == true)) || (((optValue == null) && ((warnWithoutSymbol == true))))))))
             {
                 throw new ExchangeError((((this.id + " fetchOpenOrders() WARNING: fetching open orders without specifying a symbol has stricter rate limits (10 times more for spot, 40 times more for other markets) compared to requesting with symbol argument. To acknowledge this warning, set ") + this.id) + ".options[\"fetchOpenOrders\"][\"warnWithoutSymbol\"] = false to suppress this warning message."));
             }
@@ -9325,6 +9338,7 @@ public partial class binance : Exchange
         string notionalString = this.safeString2(position, "notional", "notionalValue");
         string notionalStringAbs = Precise.stringAbs(notionalString);
         string maintenanceMarginPercentageString = null;
+        string maintenanceAmountString = "0";
         for (int i = 0; i < (leverageBracket).Count; i++)
         {
             List<object> bracket = this.safeList(leverageBracket, i, new List<object>() {});
@@ -9333,6 +9347,7 @@ public partial class binance : Exchange
                 break;
             }
             maintenanceMarginPercentageString = this.safeString(bracket, 1);
+            maintenanceAmountString = this.safeString(bracket, 2, "0");
         }
         double? notional = this.parseNumber(notionalStringAbs);
         string contractsAbs = Precise.stringAbs(this.safeString(position, "positionAmt"));
@@ -9388,7 +9403,7 @@ public partial class binance : Exchange
                     string inner = Precise.stringMul(liquidationPriceString, onePlusMaintenanceMarginPercentageString);
                     string leftSide = Precise.stringAdd(inner, entryPriceSignString);
                     double quotePrecision = ((double)this.precisionFromString(this.safeString2(precision, "quote", "price")));
-                    collateralString = Precise.stringDiv(Precise.stringMul(leftSide, contractsAbs), "1", quotePrecision);
+                    collateralString = Precise.stringDiv(Precise.stringSub(Precise.stringMul(leftSide, contractsAbs), maintenanceAmountString), "1", quotePrecision);
                 }
                 else
                 {
@@ -9407,7 +9422,7 @@ public partial class binance : Exchange
                     string leftSide = Precise.stringMul(contractsAbs, contractSizeString);
                     string rightSide = Precise.stringSub(Precise.stringDiv("1", entryPriceSignString), Precise.stringDiv(onePlusMaintenanceMarginPercentageString, liquidationPriceString));
                     double basePrecision = ((double)this.precisionFromString(this.safeString(precision, "base")));
-                    collateralString = Precise.stringDiv(Precise.stringMul(leftSide, rightSide), "1", basePrecision);
+                    collateralString = Precise.stringDiv(Precise.stringSub(Precise.stringMul(leftSide, rightSide), maintenanceAmountString), "1", basePrecision);
                 }
             }
         }
@@ -9427,7 +9442,7 @@ public partial class binance : Exchange
             timestamp = null;
         }
         double? maintenanceMarginPercentage = this.parseNumber(maintenanceMarginPercentageString);
-        string maintenanceMarginString = Precise.stringMul(maintenanceMarginPercentageString, notionalStringAbs);
+        string maintenanceMarginString = Precise.stringSub(Precise.stringMul(maintenanceMarginPercentageString, notionalStringAbs), maintenanceAmountString);
         if ((maintenanceMarginString == null))
         {
             // for a while, this new value was a backup to the existing calculations, but in future we might prioritize this
@@ -9530,7 +9545,8 @@ public partial class binance : Exchange
                     IDictionary<string, object> bracket = this.safeDict(brackets, j);
                     string floorValue = this.safeString2(bracket, "notionalFloor", "qtyFloor");
                     string maintenanceMarginPercentage = this.safeString(bracket, "maintMarginRatio");
-                    result.Add(new List<object>() { floorValue, maintenanceMarginPercentage });
+                    string maintenanceAmount = this.safeString(bracket, "cum");
+                    result.Add(new List<object>() { floorValue, maintenanceMarginPercentage, maintenanceAmount });
                 }
                 IDictionary<string, object> leverageBracketsDict = this.safeDict(this.options, "leverageBrackets", new Dictionary<string, object>() {});
                 leverageBracketsDict[symbol] = result;

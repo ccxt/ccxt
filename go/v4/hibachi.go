@@ -1064,7 +1064,6 @@ func (this *Hibachi) OrderMessage(market map[string]any, nonce *int64, feeRate f
 			padded6 = strings.Repeat("0", int(16-int64(len(padded6)))) + padded6
 		}
 		var pricePadded string = padded6
-		// @ts-expect-error
 		encodedPrice = this.Base16ToBinary(pricePadded)
 	}
 	var message []byte = this.BinaryConcat(encodedNonce, encodedMarketId, encodedQuantity, encodedSide, encodedPrice, encodedFeeRate)

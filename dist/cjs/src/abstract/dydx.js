@@ -2,7 +2,7 @@
 
 Object.defineProperty(exports, '__esModule', { value: true });
 
-var DydxExchange = require('../base/DydxExchange.js');
+var DydxExchange = require('../base/exchanges/DydxExchange.js');
 
 // ----------------------------------------------------------------------------
 class Exchange extends DydxExchange.DydxExchange {

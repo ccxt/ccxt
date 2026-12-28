@@ -13,6 +13,7 @@ from ccxt.base.errors import ChecksumError
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
+from ccxt.base.precise import Precise
 
 
 class cryptocom(ccxt.async_support.cryptocom):
@@ -608,7 +609,7 @@ class cryptocom(ccxt.async_support.cryptocom):
         bidVolume = self.safe_number(ticker, 'bs')
         ask = self.safe_number(ticker, 'k')
         askVolume = self.safe_number(ticker, 'ks')
-        percentage = self.safe_string(ticker, 'c')
+        percentage = Precise.string_mul(self.safe_string(ticker, 'c'), '100')
         baseVolume = self.safe_string(ticker, 'v')
         quoteVolume = self.safe_string(ticker, 'vv') if (quote == 'USD') else None
         return self.safe_ticker({

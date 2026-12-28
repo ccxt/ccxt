@@ -47,7 +47,49 @@ public partial class BaseTest
         }
     }
 
-    public void helperTestInitSandbox()
+    public void helperTestInitSandboxProps()
+    {
+        // todo: sandbox for real exchanges
+        Dictionary<string, object> opts = new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+            ["sandbox"] = false,
+            ["testnet"] = false,
+            ["urls"] = new Dictionary<string, object> {
+                ["api"] = new Dictionary<string, object> {
+                    ["public"] = "https://example.com",
+                },
+                ["test"] = new Dictionary<string, object> {
+                    ["public"] = "https://testnet.org",
+                },
+            },
+        };
+        //
+        // CASE A: when sandbox is not enabled
+        //
+        ccxt.Exchange exchange3 = new ccxt.Exchange(opts);
+        helperTestSandboxState(((Exchange)exchange3), false);
+        exchange3.setSandboxMode(true);
+        helperTestSandboxState(((Exchange)exchange3), true);
+        //
+        // CASE B: when sandbox is enabled
+        //
+        opts["sandbox"] = true;
+        ccxt.Exchange exchange4 = new ccxt.Exchange(opts);
+        helperTestSandboxState(((Exchange)exchange4), true);
+        exchange4.setSandboxMode(false);
+        helperTestSandboxState(((Exchange)exchange4), false);
+        //
+        // same for `testnet`
+        //
+        opts["sandbox"] = false;
+        opts["testnet"] = true;
+        ccxt.Exchange exchange5 = new ccxt.Exchange(opts);
+        helperTestSandboxState(((Exchange)exchange5), true);
+        exchange5.setSandboxMode(false);
+        helperTestSandboxState(((Exchange)exchange5), false);
+    }
+
+    public void helperTestInitSandboxOpts()
     {
         // todo: sandbox for real exchanges
         Dictionary<string, object> opts = new Dictionary<string, object> {
@@ -89,6 +131,12 @@ public partial class BaseTest
         helperTestSandboxState(((Exchange)exchange5), true);
         exchange5.setSandboxMode(false);
         helperTestSandboxState(((Exchange)exchange5), false);
+    }
+
+    public void helperTestInitSandbox()
+    {
+        helperTestInitSandboxOpts();
+        helperTestInitSandboxProps();
     }
 
     public void helperTestInitMarket()

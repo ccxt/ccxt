@@ -21,15 +21,16 @@ use crate::pro::ws_client::{ClientHandle, Flight, ws_await_flight};
 use crate::runtime::*;
 use crate::types::*;
 use crate::value::*;
+use crate::base::exchanges::{StarknetExchange, StarknetExchangeBase};
 
 pub struct Extended {
-    pub exchange: Exchange,
+    pub exchange: StarknetExchange,
 }
 
 impl Extended {
     pub fn new(config: impl Into<Config>) -> Self {
         let config: Config = config.into();
-        let mut s = Self { exchange: Exchange::new(config.into_option()) };
+        let mut s = Self { exchange: StarknetExchange::new(config.into_option()) };
         s.init();
         s
     }
@@ -212,13 +213,18 @@ impl ExchangeBase for Extended {
     }
 }
 
+impl StarknetExchangeBase for Extended {
+    fn starknet_exchange(&self) -> &StarknetExchange { &self.exchange }
+    fn starknet_exchange_mut(&mut self) -> &mut StarknetExchange { &mut self.exchange }
+}
+
 impl Deref for Extended {
     type Target = Exchange;
-    fn deref(&self) -> &Self::Target { &self.exchange }
+    fn deref(&self) -> &Self::Target { Deref::deref(&self.exchange) }
 }
 
 impl DerefMut for Extended {
-    fn deref_mut(&mut self) -> &mut Self::Target { &mut self.exchange }
+    fn deref_mut(&mut self) -> &mut Self::Target { DerefMut::deref_mut(&mut self.exchange) }
 }
 
 impl Extended {

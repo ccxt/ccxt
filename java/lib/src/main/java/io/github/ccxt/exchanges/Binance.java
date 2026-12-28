@@ -4953,6 +4953,16 @@ public class Binance extends BinanceApi {
                 (request).put("icebergQty", this.amountToPrecision(symbol, icebergAmount));
             }
         }
+        if (Boolean.TRUE.equals(isAlgoOrder)) {
+            String triggerPriceType = this.safeString(paramsStp, "triggerPriceType");
+            if (((triggerPriceType) != null)) {
+                Map<String, Object> types = new HashMap<String, Object>();
+                types.put("last", "CONTRACT_PRICE");
+                types.put("mark", "MARK_PRICE");
+                (request).put("workingType", this.safeString(types, triggerPriceType, triggerPriceType));
+                (omitKeys).add("triggerPriceType");
+            }
+        }
         Map<String, Object> requestParams = this.omit(paramsStp, omitKeys);
         return this.extend(request, requestParams);
     }
@@ -5517,6 +5527,7 @@ public class Binance extends BinanceApi {
      * @param {boolean} [params.trigger] set to true if you would like to fetch portfolio margin account conditional orders
      * @param {boolean} [params.stock] set to true if you would like to fetch tokenized stock orders
      * @param {string} [params.subType] "linear" or "inverse"
+     * @param {boolean} [params.warnWithoutSymbol] whether to warn if symbol is not provided
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
@@ -5556,17 +5567,21 @@ public class Binance extends BinanceApi {
         } else if (!(Boolean.TRUE.equals(stock))) {
             Boolean warnWithoutSymbol = this.safeBool(((this.options) == null ? null : (this.options).get("fetchOpenOrders")), "warnWithoutSymbol", null);
             Boolean optValue = this.safeBool(this.options, "warnOnFetchOpenOrdersWithoutSymbol", null);
-            if ((((java.util.Objects.equals(optValue, true))) || ((((((optValue) == null)) && ((java.util.Objects.equals(warnWithoutSymbol, true)))))))) {
+            List<?> _arr3 = (List<?>) (this.handleParamBool(paramsMarginMode, "warnWithoutSymbol", null));
+            Boolean paramValue = (Boolean) ((_arr3 == null || 0 >= _arr3.size() ? null : _arr3.get(0)));
+            Map<String, Object> paramsSymbolWarn = (Map<String, Object>) (Object) ((_arr3 == null || 1 >= _arr3.size() ? null : _arr3.get(1)));
+            paramsMarginMode = paramsSymbolWarn;
+            if ((((!java.util.Objects.equals(paramValue, false))) && (((((java.util.Objects.equals(optValue, true))) || ((((((optValue) == null)) && ((java.util.Objects.equals(warnWithoutSymbol, true))))))))))) {
                 throw new ExchangeError((((this.id + " fetchOpenOrders() WARNING: fetching open orders without specifying a symbol has stricter rate limits (10 times more for spot, 40 times more for other markets) compared to requesting with symbol argument. To acknowledge this warning, set ") + this.id) + ".options[\"fetchOpenOrders\"][\"warnWithoutSymbol\"] = false to suppress this warning message."));
             }
         }
-        Pair<String, Map<String, Object>> _arr3 = this.handleMarketTypeAndParams("fetchOpenOrders", market, paramsMarginMode, "spot");
-        type = _arr3.first();
-        paramsMarginMode = _arr3.second();
-        String subType = null;
-        Pair<Object, Map<String, Object>> _arr4 = this.handleSubTypeAndParams("fetchOpenOrders", market, paramsMarginMode, null);
-        subType = (String) (_arr4.first());
+        Pair<String, Map<String, Object>> _arr4 = this.handleMarketTypeAndParams("fetchOpenOrders", market, paramsMarginMode, "spot");
+        type = _arr4.first();
         paramsMarginMode = _arr4.second();
+        String subType = null;
+        Pair<Object, Map<String, Object>> _arr5 = this.handleSubTypeAndParams("fetchOpenOrders", market, paramsMarginMode, null);
+        subType = (String) (_arr5.first());
+        paramsMarginMode = _arr5.second();
         paramsMarginMode = this.omit(paramsMarginMode, new ArrayList<String>(Arrays.asList("stop", "trigger", "conditional")));
         if (java.util.Objects.equals(type, "option")) {
             if (((since) != null)) {
@@ -8771,12 +8786,14 @@ public class Binance extends BinanceApi {
         String notionalString = this.safeString2(position, "notional", "notionalValue");
         String notionalStringAbs = Precise.stringAbs(notionalString);
         String maintenanceMarginPercentageString = null;
+        String maintenanceAmountString = "0";
         for (int i = 0; i < (int) ((long) (leverageBracket).size()); i++) {
             List<Object> bracket = this.safeList(leverageBracket, i, new ArrayList<Object>());
             if (Precise.stringLt(notionalStringAbs, this.safeString(bracket, 0L))) {
                 break;
             }
             maintenanceMarginPercentageString = this.safeString(bracket, 1L);
+            maintenanceAmountString = this.safeString(bracket, 2L, "0");
         }
         Double notional = this.parseNumber(notionalStringAbs);
         String contractsAbs = Precise.stringAbs(this.safeString(position, "positionAmt"));
@@ -8822,7 +8839,7 @@ public class Binance extends BinanceApi {
                     String inner = Precise.stringMul(liquidationPriceString, onePlusMaintenanceMarginPercentageString);
                     String leftSide = Precise.stringAdd(inner, entryPriceSignString);
                     Long quotePrecision = Long.valueOf(this.precisionFromString(this.safeString2(precision, "quote", "price")));
-                    collateralString = Precise.stringDiv(Precise.stringMul(leftSide, contractsAbs), "1", quotePrecision);
+                    collateralString = Precise.stringDiv(Precise.stringSub(Precise.stringMul(leftSide, contractsAbs), maintenanceAmountString), "1", quotePrecision);
                 } else {
                     // walletBalance = (contracts * contractSize) * (±1/entryPrice - (±1 - mmp) / liquidationPrice)
                     String onePlusMaintenanceMarginPercentageString2 = null;
@@ -8836,7 +8853,7 @@ public class Binance extends BinanceApi {
                     String leftSide2 = Precise.stringMul(contractsAbs, contractSizeString);
                     String rightSide = Precise.stringSub(Precise.stringDiv("1", entryPriceSignString2), Precise.stringDiv(onePlusMaintenanceMarginPercentageString2, liquidationPriceString));
                     Long basePrecision = Long.valueOf(this.precisionFromString(this.safeString(precision, "base")));
-                    collateralString = Precise.stringDiv(Precise.stringMul(leftSide2, rightSide), "1", basePrecision);
+                    collateralString = Precise.stringDiv(Precise.stringSub(Precise.stringMul(leftSide2, rightSide), maintenanceAmountString), "1", basePrecision);
                 }
             }
         } else {
@@ -8852,7 +8869,7 @@ public class Binance extends BinanceApi {
             timestamp = null;
         }
         Double maintenanceMarginPercentage = this.parseNumber(maintenanceMarginPercentageString);
-        String maintenanceMarginString = Precise.stringMul(maintenanceMarginPercentageString, notionalStringAbs);
+        String maintenanceMarginString = Precise.stringSub(Precise.stringMul(maintenanceMarginPercentageString, notionalStringAbs), maintenanceAmountString);
         if (((maintenanceMarginString) == null)) {
             // for a while, this new value was a backup to the existing calculations, but in future we might prioritize this
             maintenanceMarginString = this.safeString(position, "maintMargin");
@@ -8974,7 +8991,8 @@ public class Binance extends BinanceApi {
                     Map<String, Object> bracket = this.safeDict(brackets, j, null);
                     String floorValue = this.safeString2(bracket, "notionalFloor", "qtyFloor");
                     String maintenanceMarginPercentage = this.safeString(bracket, "maintMarginRatio");
-                    (result).add(new ArrayList<String>(Arrays.asList(floorValue, maintenanceMarginPercentage)));
+                    String maintenanceAmount = this.safeString(bracket, "cum");
+                    (result).add(new ArrayList<String>(Arrays.asList(floorValue, maintenanceMarginPercentage, maintenanceAmount)));
                 }
                 Map<String, Object> leverageBracketsDict = this.safeDict(this.options, "leverageBrackets", new HashMap<String, Object>());
                 (leverageBracketsDict).put(symbol, result);

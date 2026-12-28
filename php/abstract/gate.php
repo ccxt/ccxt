@@ -8,6 +8,60 @@ namespace ccxt\abstract;
 
 abstract class gate extends \ccxt\Exchange {
     /**
+     * @return array<string, mixed>
+     */
+    public function public_stock_get_symbols($params = array()) {
+        return $this->request('symbols', array('public', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function public_stock_get_symbols_detail($params = array()) {
+        return $this->request('symbols/detail', array('public', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function public_stock_get_market_symbol_orderbook($params = array()) {
+        return $this->request('market/{symbol}/orderbook', array('public', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function public_stock_get_exchanges($params = array()) {
+        return $this->request('exchanges', array('public', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function public_stock_get_fee_rate($params = array()) {
+        return $this->request('fee-rate', array('public', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function public_crossex_get_rule_symbols($params = array()) {
+        return $this->request('rule/symbols', array('public', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function public_crossex_get_rule_open_capacity($params = array()) {
+        return $this->request('rule/open_capacity', array('public', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function public_crossex_get_rule_risk_limits($params = array()) {
+        return $this->request('rule/risk_limits', array('public', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function public_crossex_get_transfers_coin($params = array()) {
+        return $this->request('transfers/coin', array('public', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
      * @return list<mixed>
      */
     public function public_wallet_get_currency_chains($params = array()) {
@@ -426,6 +480,366 @@ abstract class gate extends \ccxt\Exchange {
      */
     public function public_loan_get_multi_collateral_current_rate($params = array()) {
         return $this->request('multi_collateral/current_rate', array('public', 'loan'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_stock_get_users_assets($params = array()) {
+        return $this->request('users/assets', array('private', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_stock_get_orders($params = array()) {
+        return $this->request('orders', array('private', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_stock_get_orders_history($params = array()) {
+        return $this->request('orders/history', array('private', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_stock_get_orders_deals($params = array()) {
+        return $this->request('orders/deals', array('private', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_stock_get_positions($params = array()) {
+        return $this->request('positions', array('private', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_stock_get_transactions($params = array()) {
+        return $this->request('transactions', array('private', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_stock_get_users_balance_records($params = array()) {
+        return $this->request('users/balance-records', array('private', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_stock_post_orders($params = array()) {
+        return $this->request('orders', array('private', 'stock'), 'POST', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_stock_post_positions_close($params = array()) {
+        return $this->request('positions/close', array('private', 'stock'), 'POST', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_stock_post_transactions($params = array()) {
+        return $this->request('transactions', array('private', 'stock'), 'POST', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_stock_put_users_margin_feature($params = array()) {
+        return $this->request('users/margin-feature', array('private', 'stock'), 'PUT', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_stock_put_orders_order_id($params = array()) {
+        return $this->request('orders/{order_id}', array('private', 'stock'), 'PUT', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_stock_delete_orders($params = array()) {
+        return $this->request('orders', array('private', 'stock'), 'DELETE', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_stock_delete_orders_order_id($params = array()) {
+        return $this->request('orders/{order_id}', array('private', 'stock'), 'DELETE', $params, array("cost" => 4));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_crossex_get_transfers($params = array()) {
+        return $this->request('transfers', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_get_orders_order_id($params = array()) {
+        return $this->request('orders/{order_id}', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_get_accounts($params = array()) {
+        return $this->request('accounts', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_get_positions_leverage($params = array()) {
+        return $this->request('positions/leverage', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_get_margin_positions_leverage($params = array()) {
+        return $this->request('margin_positions/leverage', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_get_positions_margin_mode($params = array()) {
+        return $this->request('positions/margin_mode', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_crossex_get_interest_rate($params = array()) {
+        return $this->request('interest_rate', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_crossex_get_fee($params = array()) {
+        return $this->request('fee', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_crossex_get_positions($params = array()) {
+        return $this->request('positions', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_crossex_get_security_positions($params = array()) {
+        return $this->request('security_positions', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_crossex_get_margin_positions($params = array()) {
+        return $this->request('margin_positions', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_crossex_get_adl_rank($params = array()) {
+        return $this->request('adl_rank', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_crossex_get_open_orders($params = array()) {
+        return $this->request('open_orders', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_crossex_get_history_orders($params = array()) {
+        return $this->request('history_orders', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_crossex_get_history_positions($params = array()) {
+        return $this->request('history_positions', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_crossex_get_history_margin_positions($params = array()) {
+        return $this->request('history_margin_positions', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_crossex_get_history_margin_interests($params = array()) {
+        return $this->request('history_margin_interests', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_crossex_get_history_trades($params = array()) {
+        return $this->request('history_trades', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_crossex_get_account_book($params = array()) {
+        return $this->request('account_book', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_crossex_get_coin_discount_rate($params = array()) {
+        return $this->request('coin_discount_rate', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_crossex_get_market_tickers($params = array()) {
+        return $this->request('market/tickers', array('private', 'crossex'), 'GET', $params, array("cost" => 20));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_crossex_get_market_funding_info($params = array()) {
+        return $this->request('market/funding_info', array('private', 'crossex'), 'GET', $params, array("cost" => 20));
+    }
+    /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function private_crossex_get_prediction_rule_symbols($params = array()) {
+        return $this->request('prediction/rule/symbols', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function private_crossex_get_fund_accounts($params = array()) {
+        return $this->request('fund_accounts', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function private_crossex_get_fund_account_book($params = array()) {
+        return $this->request('fund_account_book', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_get_prediction_orders_order_id($params = array()) {
+        return $this->request('prediction/orders/{order_id}', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function private_crossex_get_prediction_open_orders($params = array()) {
+        return $this->request('prediction/open_orders', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function private_crossex_get_prediction_history_orders($params = array()) {
+        return $this->request('prediction/history_orders', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function private_crossex_get_prediction_history_trades($params = array()) {
+        return $this->request('prediction/history_trades', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function private_crossex_get_prediction_positions($params = array()) {
+        return $this->request('prediction/positions', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function private_crossex_get_prediction_history_positions($params = array()) {
+        return $this->request('prediction/history_positions', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_post_transfers($params = array()) {
+        return $this->request('transfers', array('private', 'crossex'), 'POST', $params, array("cost" => 20));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_post_orders($params = array()) {
+        return $this->request('orders', array('private', 'crossex'), 'POST', $params, array("cost" => 2));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_crossex_post_batch_cancel_orders($params = array()) {
+        return $this->request('batch_cancel_orders', array('private', 'crossex'), 'POST', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_post_convert_quote($params = array()) {
+        return $this->request('convert/quote', array('private', 'crossex'), 'POST', $params, array("cost" => 20));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_post_convert_orders($params = array()) {
+        return $this->request('convert/orders', array('private', 'crossex'), 'POST', $params, array("cost" => 20));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_post_positions_leverage($params = array()) {
+        return $this->request('positions/leverage', array('private', 'crossex'), 'POST', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_post_margin_positions_leverage($params = array()) {
+        return $this->request('margin_positions/leverage', array('private', 'crossex'), 'POST', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_post_position($params = array()) {
+        return $this->request('position', array('private', 'crossex'), 'POST', $params, array("cost" => 20));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_post_positions_margin_mode($params = array()) {
+        return $this->request('positions/margin_mode', array('private', 'crossex'), 'POST', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_post_positions_margin($params = array()) {
+        return $this->request('positions/margin', array('private', 'crossex'), 'POST', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_post_prediction_orders($params = array()) {
+        return $this->request('prediction/orders', array('private', 'crossex'), 'POST', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_put_orders_order_id($params = array()) {
+        return $this->request('orders/{order_id}', array('private', 'crossex'), 'PUT', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_put_accounts($params = array()) {
+        return $this->request('accounts', array('private', 'crossex'), 'PUT', $params, array("cost" => 12));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_delete_orders_order_id($params = array()) {
+        return $this->request('orders/{order_id}', array('private', 'crossex'), 'DELETE', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_crossex_delete_prediction_orders_order_id($params = array()) {
+        return $this->request('prediction/orders/{order_id}', array('private', 'crossex'), 'DELETE', $params, array("cost" => 2));
     }
     /**
      * @return array<string, mixed>
@@ -1508,6 +1922,12 @@ abstract class gate extends \ccxt\Exchange {
         return $this->request('{settle}/orders/{order_id}', array('private', 'futures'), 'PUT', $params, array("cost" => 1));
     }
     /**
+     * @return array<string, mixed>|string
+     */
+    public function private_futures_put_settle_price_orders_amend_order_id($params = array()) {
+        return $this->request('{settle}/price_orders/amend/{order_id}', array('private', 'futures'), 'PUT', $params, array("cost" => 1));
+    }
+    /**
      * @return array<string, mixed>
      */
     public function private_futures_put_settle_price_orders_order_id($params = array()) {
@@ -2290,6 +2710,12 @@ abstract class gate extends \ccxt\Exchange {
     /**
      * @return array<string, mixed>
      */
+    public function private_otc_get_stable_coin_order_detail($params = array()) {
+        return $this->request('stable_coin/order/detail', array('private', 'otc'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
     public function private_otc_get_stable_coin_order_list($params = array()) {
         return $this->request('stable_coin/order/list', array('private', 'otc'), 'GET', $params, array("cost" => 1));
     }
@@ -2376,6 +2802,60 @@ abstract class gate extends \ccxt\Exchange {
      */
     public function private_otc_post_upload_pre_upload($params = array()) {
         return $this->request('upload/pre_upload', array('private', 'otc'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function publicStockGetSymbols($params = array()) {
+        return $this->request('symbols', array('public', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function publicStockGetSymbolsDetail($params = array()) {
+        return $this->request('symbols/detail', array('public', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function publicStockGetMarketSymbolOrderbook($params = array()) {
+        return $this->request('market/{symbol}/orderbook', array('public', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function publicStockGetExchanges($params = array()) {
+        return $this->request('exchanges', array('public', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function publicStockGetFeeRate($params = array()) {
+        return $this->request('fee-rate', array('public', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function publicCrossexGetRuleSymbols($params = array()) {
+        return $this->request('rule/symbols', array('public', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function publicCrossexGetRuleOpenCapacity($params = array()) {
+        return $this->request('rule/open_capacity', array('public', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function publicCrossexGetRuleRiskLimits($params = array()) {
+        return $this->request('rule/risk_limits', array('public', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function publicCrossexGetTransfersCoin($params = array()) {
+        return $this->request('transfers/coin', array('public', 'crossex'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return list<mixed>
@@ -2796,6 +3276,366 @@ abstract class gate extends \ccxt\Exchange {
      */
     public function publicLoanGetMultiCollateralCurrentRate($params = array()) {
         return $this->request('multi_collateral/current_rate', array('public', 'loan'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateStockGetUsersAssets($params = array()) {
+        return $this->request('users/assets', array('private', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateStockGetOrders($params = array()) {
+        return $this->request('orders', array('private', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateStockGetOrdersHistory($params = array()) {
+        return $this->request('orders/history', array('private', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateStockGetOrdersDeals($params = array()) {
+        return $this->request('orders/deals', array('private', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateStockGetPositions($params = array()) {
+        return $this->request('positions', array('private', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateStockGetTransactions($params = array()) {
+        return $this->request('transactions', array('private', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateStockGetUsersBalanceRecords($params = array()) {
+        return $this->request('users/balance-records', array('private', 'stock'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateStockPostOrders($params = array()) {
+        return $this->request('orders', array('private', 'stock'), 'POST', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateStockPostPositionsClose($params = array()) {
+        return $this->request('positions/close', array('private', 'stock'), 'POST', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateStockPostTransactions($params = array()) {
+        return $this->request('transactions', array('private', 'stock'), 'POST', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateStockPutUsersMarginFeature($params = array()) {
+        return $this->request('users/margin-feature', array('private', 'stock'), 'PUT', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateStockPutOrdersOrderId($params = array()) {
+        return $this->request('orders/{order_id}', array('private', 'stock'), 'PUT', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateStockDeleteOrders($params = array()) {
+        return $this->request('orders', array('private', 'stock'), 'DELETE', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateStockDeleteOrdersOrderId($params = array()) {
+        return $this->request('orders/{order_id}', array('private', 'stock'), 'DELETE', $params, array("cost" => 4));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateCrossexGetTransfers($params = array()) {
+        return $this->request('transfers', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexGetOrdersOrderId($params = array()) {
+        return $this->request('orders/{order_id}', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexGetAccounts($params = array()) {
+        return $this->request('accounts', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexGetPositionsLeverage($params = array()) {
+        return $this->request('positions/leverage', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexGetMarginPositionsLeverage($params = array()) {
+        return $this->request('margin_positions/leverage', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexGetPositionsMarginMode($params = array()) {
+        return $this->request('positions/margin_mode', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateCrossexGetInterestRate($params = array()) {
+        return $this->request('interest_rate', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateCrossexGetFee($params = array()) {
+        return $this->request('fee', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateCrossexGetPositions($params = array()) {
+        return $this->request('positions', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateCrossexGetSecurityPositions($params = array()) {
+        return $this->request('security_positions', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateCrossexGetMarginPositions($params = array()) {
+        return $this->request('margin_positions', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateCrossexGetAdlRank($params = array()) {
+        return $this->request('adl_rank', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateCrossexGetOpenOrders($params = array()) {
+        return $this->request('open_orders', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateCrossexGetHistoryOrders($params = array()) {
+        return $this->request('history_orders', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateCrossexGetHistoryPositions($params = array()) {
+        return $this->request('history_positions', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateCrossexGetHistoryMarginPositions($params = array()) {
+        return $this->request('history_margin_positions', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateCrossexGetHistoryMarginInterests($params = array()) {
+        return $this->request('history_margin_interests', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateCrossexGetHistoryTrades($params = array()) {
+        return $this->request('history_trades', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateCrossexGetAccountBook($params = array()) {
+        return $this->request('account_book', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateCrossexGetCoinDiscountRate($params = array()) {
+        return $this->request('coin_discount_rate', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateCrossexGetMarketTickers($params = array()) {
+        return $this->request('market/tickers', array('private', 'crossex'), 'GET', $params, array("cost" => 20));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateCrossexGetMarketFundingInfo($params = array()) {
+        return $this->request('market/funding_info', array('private', 'crossex'), 'GET', $params, array("cost" => 20));
+    }
+    /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function privateCrossexGetPredictionRuleSymbols($params = array()) {
+        return $this->request('prediction/rule/symbols', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function privateCrossexGetFundAccounts($params = array()) {
+        return $this->request('fund_accounts', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function privateCrossexGetFundAccountBook($params = array()) {
+        return $this->request('fund_account_book', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexGetPredictionOrdersOrderId($params = array()) {
+        return $this->request('prediction/orders/{order_id}', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function privateCrossexGetPredictionOpenOrders($params = array()) {
+        return $this->request('prediction/open_orders', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function privateCrossexGetPredictionHistoryOrders($params = array()) {
+        return $this->request('prediction/history_orders', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function privateCrossexGetPredictionHistoryTrades($params = array()) {
+        return $this->request('prediction/history_trades', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function privateCrossexGetPredictionPositions($params = array()) {
+        return $this->request('prediction/positions', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function privateCrossexGetPredictionHistoryPositions($params = array()) {
+        return $this->request('prediction/history_positions', array('private', 'crossex'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexPostTransfers($params = array()) {
+        return $this->request('transfers', array('private', 'crossex'), 'POST', $params, array("cost" => 20));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexPostOrders($params = array()) {
+        return $this->request('orders', array('private', 'crossex'), 'POST', $params, array("cost" => 2));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateCrossexPostBatchCancelOrders($params = array()) {
+        return $this->request('batch_cancel_orders', array('private', 'crossex'), 'POST', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexPostConvertQuote($params = array()) {
+        return $this->request('convert/quote', array('private', 'crossex'), 'POST', $params, array("cost" => 20));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexPostConvertOrders($params = array()) {
+        return $this->request('convert/orders', array('private', 'crossex'), 'POST', $params, array("cost" => 20));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexPostPositionsLeverage($params = array()) {
+        return $this->request('positions/leverage', array('private', 'crossex'), 'POST', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexPostMarginPositionsLeverage($params = array()) {
+        return $this->request('margin_positions/leverage', array('private', 'crossex'), 'POST', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexPostPosition($params = array()) {
+        return $this->request('position', array('private', 'crossex'), 'POST', $params, array("cost" => 20));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexPostPositionsMarginMode($params = array()) {
+        return $this->request('positions/margin_mode', array('private', 'crossex'), 'POST', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexPostPositionsMargin($params = array()) {
+        return $this->request('positions/margin', array('private', 'crossex'), 'POST', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexPostPredictionOrders($params = array()) {
+        return $this->request('prediction/orders', array('private', 'crossex'), 'POST', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexPutOrdersOrderId($params = array()) {
+        return $this->request('orders/{order_id}', array('private', 'crossex'), 'PUT', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexPutAccounts($params = array()) {
+        return $this->request('accounts', array('private', 'crossex'), 'PUT', $params, array("cost" => 12));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexDeleteOrdersOrderId($params = array()) {
+        return $this->request('orders/{order_id}', array('private', 'crossex'), 'DELETE', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateCrossexDeletePredictionOrdersOrderId($params = array()) {
+        return $this->request('prediction/orders/{order_id}', array('private', 'crossex'), 'DELETE', $params, array("cost" => 2));
     }
     /**
      * @return array<string, mixed>
@@ -3878,6 +4718,12 @@ abstract class gate extends \ccxt\Exchange {
         return $this->request('{settle}/orders/{order_id}', array('private', 'futures'), 'PUT', $params, array("cost" => 1));
     }
     /**
+     * @return array<string, mixed>|string
+     */
+    public function privateFuturesPutSettlePriceOrdersAmendOrderId($params = array()) {
+        return $this->request('{settle}/price_orders/amend/{order_id}', array('private', 'futures'), 'PUT', $params, array("cost" => 1));
+    }
+    /**
      * @return array<string, mixed>
      */
     public function privateFuturesPutSettlePriceOrdersOrderId($params = array()) {
@@ -4656,6 +5502,12 @@ abstract class gate extends \ccxt\Exchange {
      */
     public function privateOtcGetOrderList($params = array()) {
         return $this->request('order/list', array('private', 'otc'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateOtcGetStableCoinOrderDetail($params = array()) {
+        return $this->request('stable_coin/order/detail', array('private', 'otc'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return array<string, mixed>

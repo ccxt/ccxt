@@ -82,6 +82,7 @@ class gate extends \ccxt\async\gate {
             'urls' => array(
                 'api' => array(
                     'ws' => 'wss://ws.gate.io/v4',
+                    'stockWs' => 'wss://api.gateio.ws/ws/crossex/public',
                     'spot' => 'wss://api.gateio.ws/ws/v4/',
                     'swap' => array(
                         'usdt' => 'wss://fx-ws.gateio.ws/v4/ws/usdt',
@@ -833,6 +834,7 @@ class gate extends \ccxt\async\gate {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
+         * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
          * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
          * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
          * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -854,6 +856,7 @@ class gate extends \ccxt\async\gate {
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
         /**
+         * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
          * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
          * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
          * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -874,6 +877,7 @@ class gate extends \ccxt\async\gate {
 
     private function do_un_watch_ticker(string $symbol, $params = array()) {
         /**
+         * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
          * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
          * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
          * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -892,6 +896,7 @@ class gate extends \ccxt\async\gate {
 
     private function do_un_watch_tickers(?array $symbols = null, $params = array()) {
         /**
+         * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
          * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
          * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
          * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -934,6 +939,7 @@ class gate extends \ccxt\async\gate {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
+         * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
          * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
          * @see https://www.gate.io/docs/developers/apiv4/ws/en/#order-book-channel
          * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
@@ -954,6 +960,7 @@ class gate extends \ccxt\async\gate {
 
     private function do_un_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
+         * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
          * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
          * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
          *
@@ -999,11 +1006,12 @@ class gate extends \ccxt\async\gate {
         list($callerMethodNameOption, $paramsCallerMethodName) = $this->handle_param_string($params, 'callerMethodName', $callerMethodName);
         $symbolsNormalized = $this->market_symbols($symbols, null, false);
         $market = $this->market($symbolsNormalized[0]);
-        $messageType = $this->get_type_by_market($market);
-        $marketIds = $this->market_ids($symbolsNormalized);
+        $stock = $this->is_gate_stock($market);
+        $marketIds = $this->ws_market_ids($symbolsNormalized, $stock);
         list($channelName, $paramsMethod) = $this->handle_option_string_and_params($paramsCallerMethodName, $callerMethodNameOption, 'method', '');
         $url = $this->get_url_by_market($market);
-        $channel = $messageType . '.' . $channelName;
+        $stockChannel = ($channelName === 'book_ticker') ? 'order_book_1' : 'ticker';
+        $channel = ($stock) ? $stockChannel : ($this->get_type_by_market($market) . '.' . $channelName);
         if ($callerMethodNameOption === null) {
             throw new ArgumentsRequired($this->id . ' requires a callerMethodName argument');
         }
@@ -1053,11 +1061,12 @@ class gate extends \ccxt\async\gate {
         }
         $symbolsNormalized = $this->market_symbols($symbols, null, false);
         $market = $this->market($symbolsNormalized[0]);
-        $messageType = $this->get_type_by_market($market);
-        $marketIds = $this->market_ids($symbolsNormalized);
+        $stock = $this->is_gate_stock($market);
+        $marketIds = $this->ws_market_ids($symbolsNormalized, $stock);
         list($channelName, $paramsMethod) = $this->handle_option_string_and_params($params, $callerMethodName, 'method', '');
         $url = $this->get_url_by_market($market);
-        $channel = $messageType . '.' . $channelName;
+        $stockChannel = ($channelName === 'book_ticker') ? 'order_book_1' : 'ticker';
+        $channel = ($stock) ? $stockChannel : ($this->get_type_by_market($market) . '.' . $channelName);
         $subMessageHashes = array();
         $messageHashes = array();
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
@@ -1145,7 +1154,7 @@ class gate extends \ccxt\async\gate {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols);
-        $marketIds = $this->market_ids($symbolsNormalized);
+        $marketIds = $this->ws_market_ids($symbolsNormalized, false);
         $market = $this->market($symbolsNormalized[0]);
         $messageType = $this->get_type_by_market($market);
         $channel = $messageType . '.trades';
@@ -1180,7 +1189,7 @@ class gate extends \ccxt\async\gate {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols);
-        $marketIds = $this->market_ids($symbolsNormalized);
+        $marketIds = $this->ws_market_ids($symbolsNormalized, false);
         $market = $this->market($symbolsNormalized[0]);
         $messageType = $this->get_type_by_market($market);
         $channel = $messageType . '.trades';
@@ -1264,6 +1273,7 @@ class gate extends \ccxt\async\gate {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
+         * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
          * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
          * @see https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
          * @see https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
@@ -1284,11 +1294,22 @@ class gate extends \ccxt\async\gate {
         $symbolValue = $market['symbol'];
         $marketId = $this->safe_string($market, 'id', '');
         $interval = $this->safe_string($this->timeframes, $timeframe, $timeframe);
-        $messageType = $this->get_type_by_market($market);
-        $channel = $messageType . '.candlesticks';
+        $stock = $this->is_gate_stock($market);
+        if ($stock && !in_array($interval, array(
+            '1m',
+            '5m',
+            '15m',
+            '30m',
+            '1h',
+            '4h',
+            '1d',
+        ), true)) {
+            throw new NotSupported($this->id . ' unsupported stock timeframe ' . $timeframe);
+        }
+        $channel = ($stock) ? ('kline_' . $interval) : ($this->get_type_by_market($market) . '.candlesticks');
+        $payload = ($stock) ? array($this->stock_ws_id($market)) : array($interval, $marketId);
         $messageHash = 'candles:' . $interval . ':' . $market['symbol'];
         $url = $this->get_url_by_market($market);
-        $payload = array($interval, $marketId);
         $ohlcv = Async\await($this->subscribe_public($url, $messageHash, $payload, $channel, $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
@@ -1303,6 +1324,7 @@ class gate extends \ccxt\async\gate {
 
     private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
+         * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
          * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
          * @see https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
          * @see https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
@@ -1320,8 +1342,20 @@ class gate extends \ccxt\async\gate {
         $symbolValue = $market['symbol'];
         $marketId = $this->safe_string($market, 'id', '');
         $interval = $this->safe_string($this->timeframes, $timeframe, $timeframe);
-        $messageType = $this->get_type_by_market($market);
-        $channel = $messageType . '.candlesticks';
+        $stock = $this->is_gate_stock($market);
+        if ($stock && !in_array($interval, array(
+            '1m',
+            '5m',
+            '15m',
+            '30m',
+            '1h',
+            '4h',
+            '1d',
+        ), true)) {
+            throw new NotSupported($this->id . ' unsupported stock timeframe ' . $timeframe);
+        }
+        $channel = ($stock) ? ('kline_' . $interval) : ($this->get_type_by_market($market) . '.candlesticks');
+        $payload = ($stock) ? array($this->stock_ws_id($market)) : array($interval, $marketId);
         $subMessageHash = 'candles:' . $interval . ':' . $symbolValue;
         $messageHash = 'unsubscribe:candles:' . $interval . ':' . $symbolValue;
         $url = $this->get_url_by_market($market);
@@ -1331,7 +1365,7 @@ class gate extends \ccxt\async\gate {
             'time' => $this->seconds(),
             'channel' => $channel,
             'event' => 'unsubscribe',
-            'payload' => array($interval, $marketId),
+            'payload' => $payload,
         );
         // mirrors the subscription shape base cleanCache() expects for ohlcv
         // (same pattern as binance unWatchOHLCVForSymbols), so the ohlcvs
@@ -1478,6 +1512,9 @@ class gate extends \ccxt\async\gate {
             $market = $this->market($symbol);
             $marketId = $this->safe_string($market, 'id', '');
         }
+        if ($this->is_gate_stock($market) || $this->safe_bool($params, 'stock', false)) {
+            throw new NotSupported($this->id . ' watchMyTrades does not support native stocks');
+        }
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('watchMyTrades', $market, $params);
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('watchMyTrades', $market, $paramsMarketType);
         $messageType = $this->get_supported_mapping($type, array(
@@ -1574,6 +1611,9 @@ class gate extends \ccxt\async\gate {
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
+        }
+        if ($this->safe_bool($params, 'stock', false)) {
+            throw new NotSupported($this->id . ' watchBalance does not support native stocks');
         }
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('watchBalance', null, $params);
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('watchBalance', null, $paramsMarketType);
@@ -1715,6 +1755,9 @@ class gate extends \ccxt\async\gate {
         $payload = array('!' . 'all');
         if (!$this->is_empty($symbolsNormalized)) {
             $market = $this->get_market_from_symbols($symbolsNormalized);
+        }
+        if ($this->is_gate_stock($market) || $this->safe_bool($params, 'stock', false)) {
+            throw new NotSupported($this->id . ' watchPositions does not support native stocks');
         }
         list($marketType, $marketQuery) = $this->handle_market_type_and_params('watchPositions', $market, $params);
         $query = $marketQuery;
@@ -1915,6 +1958,9 @@ class gate extends \ccxt\async\gate {
         }
         $type = null;
         $query = null;
+        if ($this->is_gate_stock($market) || $this->safe_bool($params, 'stock', false)) {
+            throw new NotSupported($this->id . ' watchOrders does not support native stocks');
+        }
         list($type, $query) = $this->handle_market_type_and_params('watchOrders', $market, $params);
         $typeId = $this->get_supported_mapping($type, array(
             'spot' => 'spot',
@@ -2096,6 +2142,9 @@ class gate extends \ccxt\async\gate {
         $market = $this->get_market_from_symbols($symbolsNormalized);
         $type = null;
         $query = null;
+        if ($this->is_gate_stock($market) || $this->safe_bool($params, 'stock', false)) {
+            throw new NotSupported($this->id . ' watchMyLiquidationsForSymbols does not support native stocks');
+        }
         list($type, $query) = $this->handle_market_type_and_params('watchMyLiquidationsForSymbols', $market, $params);
         $typeId = $this->get_supported_mapping($type, array(
             'future' => 'futures',
@@ -2427,6 +2476,100 @@ class gate extends \ccxt\async\gate {
         }
     }
 
+    public function handle_stock_message(Client $client, array $message): void {
+        /**
+         * @ignore
+         * route public CrossEx updates and acknowledgments by the full stock identifier
+         *
+         * @see https://www.gate.com/docs/developers/crossex/ws/en/
+         */
+        $event = $this->safe_string($message, 'event');
+        $channel = $this->safe_string($message, 'channel', '');
+        $candle = str_starts_with($channel, 'kline_');
+        $interval = $this->safe_string(explode('_', $channel), 1, '');
+        $result = $this->safe_dict($message, 'result', array());
+        $failed = ($this->safe_dict($message, 'error') !== null) || ($this->safe_string($result, 'status') === 'fail');
+        $marketId = $this->safe_string($result, 's', '');
+        $ids = $this->safe_list($message, 'payload', array($marketId));
+        // CrossEx echoes the payload instead of the request id on unsubscribe.
+        for ($i = 0; $i < count($ids); $i++) {
+            $stockId = $this->safe_string($ids, $i, '');
+            $ticker = $this->safe_string(explode('_', $stockId), 2);
+            $market = $this->safe_market($ticker, null, null, 'spot');
+            if (!$this->is_gate_stock($market) || ($this->stock_ws_id($market) !== $stockId)) {
+                continue;
+            }
+            $symbol = $market['symbol'];
+            $bidAsk = $channel === 'order_book_1';
+            $prefix = ($bidAsk) ? 'bidask' : 'ticker';
+            if ($candle) {
+                $prefix = 'candles:' . $interval;
+            }
+            $hash = $prefix . ':' . $symbol;
+            if ($failed) {
+                // CrossEx refusals have no request id. Only reject the named subscription.
+                $failedHash = ($event === 'unsubscribe') ? ('unsubscribe:' . $hash) : $hash;
+                if (!(is_array($client->subscriptions) && array_key_exists($failedHash ?? '', $client->subscriptions)) && !(is_array($client->futures) && array_key_exists($failedHash ?? '', $client->futures))) {
+                    continue;
+                }
+                if (is_array($client->subscriptions) && array_key_exists($failedHash ?? '', $client->subscriptions)) {
+                    unset($client->subscriptions[$failedHash]);
+                }
+                $client->reject(new ExchangeError($this->json($message)), $failedHash);
+                continue;
+            }
+            if ($event === 'unsubscribe') {
+                $unsubHash = 'unsubscribe:' . $hash;
+                $subscription = $this->safe_dict($client->subscriptions, $unsubHash);
+                $this->clean_unsubscription($client, $hash, $unsubHash);
+                $this->clean_cache($subscription);
+            } elseif ($event === 'update') {
+                if ($candle) {
+                    $byTimeframe = $this->safe_dict($this->ohlcvs, $symbol, array());
+                    if (!(is_array($byTimeframe) && array_key_exists($interval ?? '', $byTimeframe))) {
+                        $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
+                        $this->ohlcvs[$symbol] = $byTimeframe;
+                        $this->ohlcvs[$symbol][$interval] = new ArrayCacheByTimestamp($limit);
+                    }
+                    $cache = $this->ohlcvs[$symbol][$interval];
+                    $cache->append(array(
+                        $this->safe_integer($result, 't'),
+                        $this->safe_number($result, 'o'),
+                        $this->safe_number($result, 'h'),
+                        $this->safe_number($result, 'l'),
+                        $this->safe_number($result, 'c'),
+                        $this->safe_number($result, 'v'),
+                    ));
+                    $client->resolve($cache, $hash);
+                } else {
+                    $timestamp = $this->safe_integer($result, 'ts');
+                    $bids = $this->safe_list($result, 'b', array());
+                    $asks = $this->safe_list($result, 'a', array());
+                    $bid = $this->safe_list($bids, 0, array());
+                    $ask = $this->safe_list($asks, 0, array());
+                    $parsed = $this->safe_ticker(array(
+                        'symbol' => $symbol,
+                        'timestamp' => $timestamp,
+                        'datetime' => $this->iso8601($timestamp),
+                        'open' => $this->safe_string($result, 'o'),
+                        'high' => $this->safe_string($result, 'h'),
+                        'low' => $this->safe_string($result, 'l'),
+                        'last' => $this->safe_string($result, 'lp'),
+                        'bid' => $this->safe_string($bid, 0, $this->safe_string($result, 'bp')),
+                        'ask' => $this->safe_string($ask, 0, $this->safe_string($result, 'ap')),
+                        'info' => $result,
+                    ), $market);
+                    if ($bidAsk) {
+                        $this->bidsasks[$symbol] = $parsed;
+                    } else {
+                        $this->tickers[$symbol] = $parsed;
+                    }
+                    $client->resolve($parsed, $hash);
+                }
+            }
+        }
+    }
+
     public function handle_message(Client $client, array $message): void {
         //
         // subscribe
@@ -2517,6 +2660,10 @@ class gate extends \ccxt\async\gate {
         //        ]
         //    }
         //
+        if ($client->url === $this->safe_string($this->urls['api'], 'stockWs')) {
+            $this->handle_stock_message($client, $message);
+            return;
+        }
         if ($this->handle_error_message($client, $message) === true) {
             return;
         }
@@ -2574,7 +2721,46 @@ class gate extends \ccxt\async\gate {
         }
     }
 
+    public function stock_ws_id(?array $market): string {
+        /**
+         * @ignore
+         * CrossEx uses the USDT suffix even when prices are in the native listing currency
+         */
+        $info = $this->safe_dict($market, 'info', array());
+        $exchangeCode = $this->safe_string_upper($info, 'exchange', '');
+        if (!in_array($exchangeCode, array('US', 'HK', 'KR', 'JP'), true)) {
+            throw new NotSupported($this->id . ' CrossEx does not support ' . $exchangeCode);
+        }
+        $product = $this->safe_string_upper($market, 'product', 'STOCK');
+        $marketId = $this->safe_string($market, 'id', '');
+        return $exchangeCode . '_' . $product . '_' . $marketId . '_USDT';
+    }
+
+    public function ws_market_ids(array $symbols, bool $stock): array {
+        /**
+         * @ignore
+         * a single subscription cannot span the spot and CrossEx sockets
+         */
+        $ids = array();
+        for ($i = 0; $i < count($symbols); $i++) {
+            $market = $this->market($symbols[$i]);
+            if ($this->is_gate_stock($market) !== $stock) {
+                throw new NotSupported($this->id . ' use a separate stock ticker, bid/ask or OHLCV subscription');
+            }
+            $marketId = ($stock) ? $this->stock_ws_id($market) : $this->safe_string($market, 'id', '');
+            $ids[] = $marketId;
+        }
+        return $ids;
+    }
+
     public function get_url_by_market(?array $market): string {
+        if ($this->is_gate_stock($market)) {
+            $url = $this->safe_string($this->urls['api'], 'stockWs');
+            if ($url === null) {
+                throw new NotSupported($this->id . ' stock streams are unavailable in sandbox mode');
+            }
+            return $url;
+        }
         $marketType = $this->safe_string($market, 'type');
         if ($this->safe_bool($market, 'contract', false)) {
             $settleKey = ($this->safe_bool($market, 'linear', false)) ? 'usdt' : 'btc';
@@ -2586,6 +2772,9 @@ class gate extends \ccxt\async\gate {
     }
 
     public function get_type_by_market(?array $market): string {
+        if ($this->is_gate_stock($market)) {
+            throw new NotSupported($this->id . ' only ticker, bid/ask and OHLCV streams support native stocks');
+        }
         if ($this->safe_bool($market, 'spot', false)) {
             return 'spot';
         } elseif ($this->safe_bool($market, 'option', false)) {

@@ -135,7 +135,7 @@ class kraken(ccxt.async_support.kraken):
             },
         })
 
-    def order_request_ws(self, method: str, symbol: str, type: str, request: dict, orderParams: dict, amount: Num, price: Num = None, params: dict = {}) -> list:
+    def build_order_params_ws(self, method: str, symbol: str, type: OrderType, orderParams: dict, price: Num, params: dict) -> dict:
         isLimitOrder = type.endswith('limit')  # supporting limit, stop-loss-limit, take-profit-limit, etc
         if isLimitOrder:
             if price is None:
@@ -264,26 +264,23 @@ class kraken(ccxt.async_support.kraken):
                         orderParams['trigger_price'] = self.parse_to_numeric(trailingLimitAmountString)
                     else:
                         orderParams['trigger_price'] = self.parse_to_numeric(trailingLimitPercentString)
-        isCreateOrder = (method == 'createOrderWs')
-        paramsCreate = paramsPostOnly
-        if isCreateOrder:
-            paramsCreate = self.omit(paramsPostOnly, ['reduceOnly', 'timeInForce'])
-        paramsPreset = paramsCreate
-        if isCreateOrder and (isPresetStopLoss or isPresetTakeProfit):
-            paramsPreset = self.omit(paramsCreate, ['stopLoss', 'takeProfit'])
-        paramsOmitted = self.omit(paramsPreset, [
+        exchangeParams = self.omit(paramsPostOnly, [
             'clientOrderId',
             'cost',
-            'offset',
+            'postOnly',
+            'reduceOnly',
+            'timeInForce',
             'stopLossPrice',
             'takeProfitPrice',
+            'offset',
             'trailingAmount',
             'trailingPercent',
             'trailingLimitAmount',
             'trailingLimitPercent',
         ])
-        request['params'] = orderParams
-        return [request, paramsOmitted]
+        if isPresetStopLoss or isPresetTakeProfit:
+            exchangeParams = self.omit(exchangeParams, ['stopLoss', 'takeProfit'])
+        return self.deep_extend(orderParams, exchangeParams)
 
     async def create_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -314,11 +311,10 @@ class kraken(ccxt.async_support.kraken):
         }
         request = {
             'method': 'add_order',
-            'params': orderParams,
+            'params': self.build_order_params_ws('createOrderWs', symbol, type, orderParams, price, params),
             'req_id': requestId,
         }
-        requestValue, paramsValue = self.order_request_ws('createOrderWs', symbol, type, request, orderParams, amount, price, params)
-        return await self.watch(url, messageHash, self.extend(requestValue, paramsValue), messageHash)
+        return await self.watch(url, messageHash, request, messageHash)
 
     def handle_create_edit_order(self, client: Client, message: dict):
         #
@@ -379,11 +375,10 @@ class kraken(ccxt.async_support.kraken):
         }
         request = {
             'method': 'amend_order',
-            'params': orderParams,
+            'params': self.build_order_params_ws('editOrderWs', symbol, type, orderParams, price, params),
             'req_id': requestId,
         }
-        requestValue, paramsValue = self.order_request_ws('editOrderWs', symbol, type, request, orderParams, amount, price, params)
-        return await self.watch(url, messageHash, self.extend(requestValue, paramsValue), messageHash)
+        return await self.watch(url, messageHash, request, messageHash)
 
     async def cancel_orders_ws(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """

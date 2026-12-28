@@ -1040,7 +1040,10 @@ export default class kalshi extends Exchange {
         return { 'url': url, 'method': method, 'headers': headers, 'body': body };
     }
     handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
-        if ((code >= 400) && (response !== undefined) && (response !== null)) {
+        if ((response === undefined) || (response === null)) {
+            return undefined;
+        }
+        if (code >= 400) {
             const error = this.safeDict(response, 'error', {});
             const errorCode = this.safeString(error, 'code', this.safeString(response, 'code'));
             const feedback = this.id + ' ' + body;

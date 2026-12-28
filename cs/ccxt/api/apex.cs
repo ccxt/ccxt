@@ -7,7 +7,7 @@
 
 namespace ccxt;
 
-public partial class apex : Exchange
+public partial class apex : ZklinkExchange
 {
     public apex (object args = null): base(args) {}
 

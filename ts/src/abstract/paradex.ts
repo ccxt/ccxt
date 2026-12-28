@@ -6,7 +6,7 @@
 // -------------------------------------------------------------------------------
 
 import { Dict, List } from '../base/types.js';
-import { StarknetExchange as _Exchange } from '../base/StarknetExchange.js';
+import { StarknetExchange as _Exchange } from '../base/exchanges/StarknetExchange.js';
 
 abstract class Exchange extends _Exchange {
     publicGetBboMarket (params = {}): Promise<Dict> {

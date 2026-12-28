@@ -4237,7 +4237,11 @@ func (this *Binance) authenticateBody(ch chan ccxt.AsyncResult[*string], optiona
 			}))
 			// hoisted out of the delay call: the transpilers garble an inline
 			// dict literal nested inside a delay argument
-			var delayParams map[string]any = paramsOmitted
+			// carry the resolved type: keepAliveListenKey falls back to defaultType
+			// ('spot') otherwise, looks up the wrong options bucket and never renews
+			var delayParams map[string]any = this.Extend(paramsOmitted, map[string]any{
+				"type": typeVar,
+			})
 			if isStock {
 				delayParams = this.Extend(paramsOmitted, map[string]any{
 					"type":        "stock",
@@ -4245,6 +4249,7 @@ func (this *Binance) authenticateBody(ch chan ccxt.AsyncResult[*string], optiona
 				})
 			} else if isPortfolioMargin {
 				delayParams = this.Extend(paramsOmitted, map[string]any{
+					"type":            typeVar,
 					"portfolioMargin": true,
 				})
 			}
@@ -4425,14 +4430,17 @@ func (this *Binance) keepAliveListenKeyBody(ch chan ccxt.AsyncResult[bool], opti
 		refreshRateKey = &ptr9
 	}
 	var listenKeyRefreshRate int64 = *this.SafeInteger(this.Options, refreshRateKey, 1200000)
-	var delayParams map[string]any = paramsOmitted
+	// params had type omitted above - restore it so the next cycle routes back here
+	var delayParams map[string]any = this.Extend(paramsOmitted, map[string]any{
+		"type": typeVar,
+	})
 	if isStock {
-		// params had type omitted above - restore it so the next cycle routes back here
 		delayParams = this.Extend(paramsOmitted, map[string]any{
 			"type": "stock",
 		})
 	} else if isPortfolioMargin {
 		delayParams = this.Extend(paramsOmitted, map[string]any{
+			"type":            typeVar,
 			"portfolioMargin": true,
 		})
 	}

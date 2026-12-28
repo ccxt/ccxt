@@ -6,7 +6,7 @@
 // -------------------------------------------------------------------------------
 
 import { Dict, List } from '../base/types.js';
-import { MexcExchange as _Exchange } from '../base/MexcExchange.js';
+import { MexcExchange as _Exchange } from '../base/exchanges/MexcExchange.js';
 
 abstract class Exchange extends _Exchange {
     spotPublicGetAnnouncements (params = {}): Promise<Dict> {

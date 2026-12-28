@@ -6,7 +6,7 @@
 // -------------------------------------------------------------------------------
 
 import { Dict } from '../base/types.js';
-import { DydxExchange as _Exchange } from '../base/DydxExchange.js';
+import { DydxExchange as _Exchange } from '../base/exchanges/DydxExchange.js';
 
 abstract class Exchange extends _Exchange {
     publicGetV1Info (params = {}): Promise<Dict> {

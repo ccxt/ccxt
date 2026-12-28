@@ -746,6 +746,9 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin {
                 (client).resolve(new ArrayList<Object>(Arrays.asList(position)), ((channelName + ":") + this.safeString(position, "symbol", "")));
             }
         }
+        if (((channelName) != null)) {
+            (client).resolve(newPositions, channelName);
+        }
     }
 
     /**

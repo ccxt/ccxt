@@ -960,7 +960,8 @@ class alpaca(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: timestamp in ms of the latest candle to fetch
+        :param int [params.until]: inclusive timestamp in ms of the latest candle to fetch
+        :param str [params.page_token]: Alpaca cursor for the first historical bars request
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param int [params.paginationCalls]: the maximum number of requests while following next_page_token, default 10 — when the cap is reached the result is silently truncated to the pages already fetched, so raise it for long ranges, 10 requests cover roughly 30 days of 1h candles
         :param str [params.loc]: crypto location, default: us
@@ -991,7 +992,8 @@ class alpaca(Exchange, ImplicitAPI):
                 query = self.omit(query, 'until')
                 request['end'] = self.iso8601(until)
             request['timeframe'] = self.safe_string(self.timeframes, timeframe, timeframe)
-            response = await self.marketPublicGetV1beta3CryptoLocBars(self.extend(request, query))
+            barsRequest = self.extend(request, query)
+            response = await self.marketPublicGetV1beta3CryptoLocBars(barsRequest)
             #
             #    {
             #        "bars": {
@@ -1030,8 +1032,8 @@ class alpaca(Exchange, ImplicitAPI):
                     ohlcvsLength = len(ohlcvs)
                     if (pageToken is None) or ((limit is not None) and (ohlcvsLength >= limit)):
                         break
-                    request['page_token'] = pageToken
-                    response = await self.marketPublicGetV1beta3CryptoLocBars(self.extend(request, query))
+                    barsRequest['page_token'] = pageToken
+                    response = await self.marketPublicGetV1beta3CryptoLocBars(barsRequest)
                     bars = self.safe_dict(response, 'bars', {})
                     page = self.safe_list(bars, marketId, [])
                     pageLength = len(page)

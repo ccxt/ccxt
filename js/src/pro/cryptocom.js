@@ -9,6 +9,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import cryptocomRest from '../cryptocom.js';
 import { AuthenticationError, ArgumentsRequired, ChecksumError, ExchangeError, NetworkError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
+import { Precise } from '../base/Precise.js';
 //  ---------------------------------------------------------------------------
 export default class cryptocom extends cryptocomRest {
     describe() {
@@ -631,7 +632,7 @@ export default class cryptocom extends cryptocomRest {
         const bidVolume = this.safeNumber(ticker, 'bs');
         const ask = this.safeNumber(ticker, 'k');
         const askVolume = this.safeNumber(ticker, 'ks');
-        const percentage = this.safeString(ticker, 'c');
+        const percentage = Precise.stringMul(this.safeString(ticker, 'c'), '100');
         const baseVolume = this.safeString(ticker, 'v');
         const quoteVolume = (quote === 'USD') ? this.safeString(ticker, 'vv') : undefined;
         return this.safeTicker({

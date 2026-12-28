@@ -317,11 +317,11 @@ func (this *Latoken) Describe() map[string]any {
 		"precisionMode": TICK_SIZE,
 		"fees": map[string]any{
 			"trading": map[string]any{
-				"feeSide":    "get",
-				"tierBased":  false,
+				"feeSide":    "quote",
+				"tierBased":  true,
 				"percentage": true,
-				"maker":      this.ParseNumber("0.0049"),
-				"taker":      this.ParseNumber("0.0049"),
+				"maker":      this.ParseNumber("0.0059"),
+				"taker":      this.ParseNumber("0.0059"),
 			},
 		},
 		"commonCurrencies": map[string]any{

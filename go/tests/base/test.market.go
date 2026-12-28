@@ -50,42 +50,52 @@ func TestMarket(exchange ccxt.ICoreExchange, skippedProperties map[string]any, m
 		format["quanto"] = false
 	}
 	typed3, _ := market.(map[string]any)
-	spot := typed3["spot"]
-	typed4, _ := market.(map[string]any)
-	contract := typed4["contract"]
+	_, found4 := typed3["cfd"]
+	if found4 {
+		format["cfd"] = false
+	}
 	typed5, _ := market.(map[string]any)
-	swap := typed5["swap"]
-	typed6, _ := market.(map[string]any)
-	future := typed6["future"]
+	_, found6 := typed5["product"]
+	if found6 {
+		format["product"] = "crypto"
+	}
 	typed7, _ := market.(map[string]any)
-	option := typed7["option"]
+	spot := typed7["spot"]
+	typed8, _ := market.(map[string]any)
+	contract := typed8["contract"]
+	typed9, _ := market.(map[string]any)
+	swap := typed9["swap"]
+	typed10, _ := market.(map[string]any)
+	future := typed10["future"]
+	typed11, _ := market.(map[string]any)
+	option := typed11["option"]
 	cfd := exchange.SafeBool(market, "cfd")
-	condition9 := cfd != nil
-	if condition9 {
-		flag8 := cfd
-		condition9 = flag8 != nil && *flag8
+	condition13 := cfd != nil
+	if condition13 {
+		flag12 := cfd
+		condition13 = flag12 != nil && *flag12
 	}
-	isCfd := condition9
+	isCfd := condition13
 	index := exchange.SafeBool(market, "index")
-	condition11 := index != nil
-	if condition11 {
-		flag10 := index
-		condition11 = flag10 != nil && *flag10
-	}
-	isIndex := condition11
-	typed12, _ := market.(map[string]any)
-	linear := typed12["linear"]
-	typed13, _ := market.(map[string]any)
-	inverse := typed13["inverse"]
-	quanto := exchange.SafeBool(market, "quanto")
-	condition15 := quanto != nil
+	condition15 := index != nil
 	if condition15 {
-		flag14 := quanto
+		flag14 := index
 		condition15 = flag14 != nil && *flag14
 	}
-	isQuanto := condition15
+	isIndex := condition15
 	typed16, _ := market.(map[string]any)
-	isInactiveMarket := IsEqual(typed16["active"], false)
+	linear := typed16["linear"]
+	typed17, _ := market.(map[string]any)
+	inverse := typed17["inverse"]
+	quanto := exchange.SafeBool(market, "quanto")
+	condition19 := quanto != nil
+	if condition19 {
+		flag18 := quanto
+		condition19 = flag18 != nil && *flag18
+	}
+	isQuanto := condition19
+	typed20, _ := market.(map[string]any)
+	isInactiveMarket := IsEqual(typed20["active"], false)
 	emptyAllowedFor := []string{"margin"}
 	if !IsEqual(contract, true) {
 		emptyAllowedFor = append(emptyAllowedFor, "contractSize")
@@ -113,12 +123,12 @@ func TestMarket(exchange ccxt.ICoreExchange, skippedProperties map[string]any, m
 		emptyAllowedFor = append(emptyAllowedFor, "quote")
 	}
 	if IsEqual(exchange.SafeString(market, "type"), "prediction") {
-		typed17, _ := exchange.Omit(format, []any{"symbol"}).(map[string]any)
-		format = typed17
+		typed21, _ := exchange.Omit(format, []any{"symbol"}).(map[string]any)
+		format = typed21
 	}
 	AssertStructure(exchange, skippedProperties, method, market, format, emptyAllowedFor, false)
-	typed18, _ := market.(map[string]any)
-	if !IsEqual(typed18["type"], "prediction") {
+	typed22, _ := market.(map[string]any)
+	if !IsEqual(typed22["type"], "prediction") {
 		AssertSymbol(exchange, skippedProperties, method, market, "symbol", nil, true)
 	}
 	logText := LogTemplate(exchange, method, market)
@@ -132,25 +142,25 @@ func TestMarket(exchange ccxt.ICoreExchange, skippedProperties map[string]any, m
 	AssertInArray(exchange, skippedProperties, method, market, "product", validProducts, true)
 	validSubTypes := []any{"linear", "inverse", "quanto", nil}
 	AssertInArray(exchange, skippedProperties, method, market, "subType", validSubTypes, true)
-	checkedTypes := []string{"spot", "swap", "future", "option"}
+	checkedTypes := []string{"spot", "swap", "cfd", "future", "option"}
 	for i := 0; i < len(checkedTypes); i++ {
 		typeVar := checkedTypes[i]
-		typed19, _ := market.(map[string]any)
-		if IsEqual(typed19[typeVar], true) {
-			typed20, _ := market.(map[string]any)
-			typed21, _ := market.(map[string]any)
-			Assert(IsEqual(typeVar, typed20["type"]), "market.type ("+fmt.Sprint(typed21["type"])+") not equal to \""+typeVar+"\""+logText)
+		flag23 := exchange.SafeBool(market, typeVar, false)
+		if flag23 != nil && *flag23 {
+			typed24, _ := market.(map[string]any)
+			typed25, _ := market.(map[string]any)
+			Assert(IsEqual(typeVar, typed24["type"]), "market.type ("+fmt.Sprint(typed25["type"])+") not equal to \""+typeVar+"\""+logText)
 		}
 	}
 	if IsEqual(swap, true) || IsEqual(future, true) {
 		checkedSubTypes := []string{"linear", "inverse"}
 		for i := 0; i < len(checkedSubTypes); i++ {
 			subType := checkedSubTypes[i]
-			typed22, _ := market.(map[string]any)
-			if IsEqual(typed22[subType], true) {
-				typed23, _ := market.(map[string]any)
-				typed24, _ := market.(map[string]any)
-				Assert(IsEqual(subType, typed23["subType"]), "market.subType ("+fmt.Sprint(typed24["subType"])+") not equal to \""+subType+"\""+logText)
+			typed26, _ := market.(map[string]any)
+			if IsEqual(typed26[subType], true) {
+				typed27, _ := market.(map[string]any)
+				typed28, _ := market.(map[string]any)
+				Assert(IsEqual(subType, typed27["subType"]), "market.subType ("+fmt.Sprint(typed28["subType"])+") not equal to \""+subType+"\""+logText)
 			}
 		}
 	}
@@ -159,8 +169,8 @@ func TestMarket(exchange ccxt.ICoreExchange, skippedProperties map[string]any, m
 	} else {
 		AssertInArray(exchange, skippedProperties, method, market, "margin", []any{false, nil}, true)
 	}
-	typed25, _ := market.(map[string]any)
-	isPrediction := IsEqual(typed25["type"], "prediction")
+	typed29, _ := market.(map[string]any)
+	isPrediction := IsEqual(typed29["type"], "prediction")
 	if isPrediction {
 		Assert(!IsEqual(spot, true) && !IsEqual(contract, true) && !IsEqual(future, true) && !IsEqual(swap, true) && !IsEqual(option, true) && ((cfd == nil) || (*cfd != true)), "for prediction market, none of spot/contract/future/swap/option/cfd should be set"+logText)
 	} else {
@@ -180,144 +190,135 @@ func TestMarket(exchange ccxt.ICoreExchange, skippedProperties map[string]any, m
 			Assert(!IsEqual(linear, nil), "linear must be defined when \"contract\" is true"+logText)
 			Assert(!IsEqual(linear, inverse), "linear and inverse must not be the same"+logText)
 		}
-		_, found26 := skippedProperties["contractSize"]
-		Assert(found26 || (contractSize != nil), "\"contractSize\" must be defined when \"contract\" is true"+logText)
-		_, found27 := skippedProperties["contractSize"]
-		Assert(found27 || ccxt.Precise.StringGt(contractSize, "0"), "\"contractSize\" must be > 0 when \"contract\" is true"+logText)
-		_, found28 := skippedProperties["settle"]
-		condition32 := found28
-		if !condition32 {
-			typed29, _ := market.(map[string]any)
-			condition31 := !IsEqual(typed29["settle"], nil)
-			if condition31 {
-				typed30, _ := market.(map[string]any)
-				condition31 = !IsEqual(typed30["settleId"], nil)
+		_, found30 := skippedProperties["contractSize"]
+		Assert(found30 || (contractSize != nil), "\"contractSize\" must be defined when \"contract\" is true"+logText)
+		_, found31 := skippedProperties["contractSize"]
+		Assert(found31 || ccxt.Precise.StringGt(contractSize, "0"), "\"contractSize\" must be > 0 when \"contract\" is true"+logText)
+		_, found32 := skippedProperties["settle"]
+		condition36 := found32
+		if !condition36 {
+			typed33, _ := market.(map[string]any)
+			condition35 := !IsEqual(typed33["settle"], nil)
+			if condition35 {
+				typed34, _ := market.(map[string]any)
+				condition35 = !IsEqual(typed34["settleId"], nil)
 			}
-			condition32 = condition31
+			condition36 = condition35
 		}
-		Assert(condition32, "\"settle\" & \"settleId\" must be defined when \"contract\" is true"+logText)
+		Assert(condition36, "\"settle\" & \"settleId\" must be defined when \"contract\" is true"+logText)
 	} else {
 		if !IsEqual(contract, true) {
 			Assert(IsEqual(linear, nil) && IsEqual(inverse, nil) && (quanto == nil), "market linear and inverse (and quanto) must be undefined when \"contract\" is false"+logText)
 			Assert(contractSize == nil, "\"contractSize\" must be undefined when \"contract\" is false"+logText)
-			typed33, _ := market.(map[string]any)
-			condition35 := IsEqual(typed33["settle"], nil)
-			if condition35 {
-				typed34, _ := market.(map[string]any)
-				condition35 = IsEqual(typed34["settleId"], nil)
+			typed37, _ := market.(map[string]any)
+			condition39 := IsEqual(typed37["settle"], nil)
+			if condition39 {
+				typed38, _ := market.(map[string]any)
+				condition39 = IsEqual(typed38["settleId"], nil)
 			}
-			Assert(condition35, "\"settle\" must be undefined when \"contract\" is false"+logText)
+			Assert(condition39, "\"settle\" must be undefined when \"contract\" is false"+logText)
 		}
 	}
-	typed36, _ := market.(map[string]any)
-	if IsEqual(typed36["future"], true) {
-		typed37, _ := market.(map[string]any)
-		condition39 := !IsEqual(typed37["swap"], true)
-		if condition39 {
-			typed38, _ := market.(map[string]any)
-			condition39 = !IsEqual(typed38["option"], true)
-		}
-		Assert(condition39 && !isIndex, "market swap and option must be false when \"future\" is true"+logText)
+	if DerefScalar(future) == true {
+		Assert(!(DerefScalar(swap) == true) && !(DerefScalar(option) == true) && !isIndex && !isCfd, "market swap, option, index and cfd must be false when \"future\" is true"+logText)
 	} else {
-		typed40, _ := market.(map[string]any)
-		if IsEqual(typed40["swap"], true) {
-			Assert(!IsEqual(future, true) && !IsEqual(option, true), "market future and option must be false when \"swap\" is true"+logText)
+		if DerefScalar(swap) == true {
+			Assert(!(DerefScalar(future) == true) && !(DerefScalar(option) == true) && !isCfd, "market future, option and cfd must be false when \"swap\" is true"+logText)
 		} else {
-			typed41, _ := market.(map[string]any)
-			if IsEqual(typed41["option"], true) {
-				Assert(!IsEqual(future, true) && !IsEqual(swap, true), "market future and swap must be false when \"option\" is true"+logText)
+			if DerefScalar(option) == true {
+				Assert(!(DerefScalar(future) == true) && !(DerefScalar(swap) == true) && !isCfd, "market future, swap and cfd must be false when \"option\" is true"+logText)
 			}
 		}
 	}
 	if IsEqual(option, true) || IsEqual(future, true) {
+		typed40, _ := market.(map[string]any)
+		Assert(!IsEqual(typed40["expiry"], nil), "\"expiry\" must be defined when \"future\" is true"+logText)
+		typed41, _ := market.(map[string]any)
+		Assert(!IsEqual(typed41["expiryDatetime"], nil), "\"expiryDatetime\" must be defined when \"future\" is true"+logText)
 		typed42, _ := market.(map[string]any)
-		Assert(!IsEqual(typed42["expiry"], nil), "\"expiry\" must be defined when \"future\" is true"+logText)
+		isoString := exchange.Iso8601(typed42["expiry"])
 		typed43, _ := market.(map[string]any)
-		Assert(!IsEqual(typed43["expiryDatetime"], nil), "\"expiryDatetime\" must be defined when \"future\" is true"+logText)
 		typed44, _ := market.(map[string]any)
-		isoString := exchange.Iso8601(typed44["expiry"])
-		typed45, _ := market.(map[string]any)
-		typed46, _ := market.(map[string]any)
-		Assert(IsEqual(typed45["expiryDatetime"], isoString), "expiryDatetime (\""+fmt.Sprint(typed46["expiryDatetime"])+"\") must be equal to expiry in iso8601 format \""+StringValue(isoString)+"\""+logText)
+		Assert(IsEqual(typed43["expiryDatetime"], isoString), "expiryDatetime (\""+fmt.Sprint(typed44["expiryDatetime"])+"\") must be equal to expiry in iso8601 format \""+StringValue(isoString)+"\""+logText)
 		AssertGreater(exchange, skippedProperties, method, market, "expiry", "0", true)
 		if IsEqual(option, true) {
-			_, found47 := skippedProperties["strike"]
-			condition49 := found47
-			if !condition49 {
-				typed48, _ := market.(map[string]any)
-				condition49 = !IsEqual(typed48["strike"], nil)
+			_, found45 := skippedProperties["strike"]
+			condition47 := found45
+			if !condition47 {
+				typed46, _ := market.(map[string]any)
+				condition47 = !IsEqual(typed46["strike"], nil)
 			}
-			Assert(condition49, "\"strike\" must be defined when \"option\" is true"+logText)
+			Assert(condition47, "\"strike\" must be defined when \"option\" is true"+logText)
 			AssertGreater(exchange, skippedProperties, method, market, "strike", "0", true)
-			_, found50 := skippedProperties["optionType"]
-			condition52 := found50
-			if !condition52 {
-				typed51, _ := market.(map[string]any)
-				condition52 = !IsEqual(typed51["optionType"], nil)
+			_, found48 := skippedProperties["optionType"]
+			condition50 := found48
+			if !condition50 {
+				typed49, _ := market.(map[string]any)
+				condition50 = !IsEqual(typed49["optionType"], nil)
 			}
-			Assert(condition52, "\"optionType\" must be defined when \"option\" is true"+logText)
+			Assert(condition50, "\"optionType\" must be defined when \"option\" is true"+logText)
 			AssertInArray(exchange, skippedProperties, method, market, "optionType", []any{"put", "call"}, true)
 		} else {
-			typed53, _ := market.(map[string]any)
-			Assert(IsEqual(typed53["strike"], nil), "\"strike\" must be undefined when \"option\" is false"+logText)
-			typed54, _ := market.(map[string]any)
-			Assert(IsEqual(typed54["optionType"], nil), "\"optionType\" must be undefined when \"option\" is false"+logText)
+			typed51, _ := market.(map[string]any)
+			Assert(IsEqual(typed51["strike"], nil), "\"strike\" must be undefined when \"option\" is false"+logText)
+			typed52, _ := market.(map[string]any)
+			Assert(IsEqual(typed52["optionType"], nil), "\"optionType\" must be undefined when \"option\" is false"+logText)
 		}
 	} else {
 		if IsEqual(spot, true) {
-			typed55, _ := market.(map[string]any)
-			condition57 := IsEqual(typed55["expiry"], nil)
-			if condition57 {
-				typed56, _ := market.(map[string]any)
-				condition57 = IsEqual(typed56["expiryDatetime"], nil)
+			typed53, _ := market.(map[string]any)
+			condition55 := IsEqual(typed53["expiry"], nil)
+			if condition55 {
+				typed54, _ := market.(map[string]any)
+				condition55 = IsEqual(typed54["expiryDatetime"], nil)
 			}
-			Assert(condition57, "\"expiry\" and \"expiryDatetime\" must be undefined when it is not future|option market"+logText)
+			Assert(condition55, "\"expiry\" and \"expiryDatetime\" must be undefined when it is not future|option market"+logText)
 		}
 	}
-	typed58, _ := market.(map[string]any)
-	typed59, _ := typed58["precision"].(map[string]any)
-	keys60 := []string{}
-	for key := range typed59 {
-		keys60 = append(keys60, key)
+	typed56, _ := market.(map[string]any)
+	typed57, _ := typed56["precision"].(map[string]any)
+	keys58 := []string{}
+	for key := range typed57 {
+		keys58 = append(keys58, key)
 	}
-	precisionKeys := keys60
+	precisionKeys := keys58
 	precisionKeysLen := len(precisionKeys)
 	Assert(precisionKeysLen >= 2, "precision should have \"amount\" and \"price\" keys at least"+logText)
 	for i := 0; i < len(precisionKeys); i++ {
 		priceOrAmountKey := precisionKeys[i]
-		typed61, _ := market.(map[string]any)
-		isExclusivePair := IsEqual(typed61["baseId"], "BTC")
+		typed59, _ := market.(map[string]any)
+		isExclusivePair := IsEqual(typed59["baseId"], "BTC")
 		isNonSpot := !IsEqual(spot, true)
 		isPrice := priceOrAmountKey == "price"
-		typed62, _ := market.(map[string]any)
-		isTickSize5 := ccxt.Precise.StringEq("5", exchange.SafeString(typed62["precision"], priceOrAmountKey))
+		typed60, _ := market.(map[string]any)
+		isTickSize5 := ccxt.Precise.StringEq("5", exchange.SafeString(typed60["precision"], priceOrAmountKey))
 		if isNonSpot && isPrice && isExclusivePair && isTickSize5 {
 			continue
 		}
-		_, found63 := skippedProperties["precision"]
-		if !found63 {
-			typed64, _ := market.(map[string]any)
-			CheckPrecisionAccuracy(exchange, skippedProperties, method, typed64["precision"], priceOrAmountKey)
+		_, found61 := skippedProperties["precision"]
+		if !found61 {
+			typed62, _ := market.(map[string]any)
+			CheckPrecisionAccuracy(exchange, skippedProperties, method, typed62["precision"], priceOrAmountKey)
 		}
 	}
 	limits := exchange.SafeDict(market, "limits", map[string]any{})
-	typed65, _ := limits.(map[string]any)
-	keys66 := []string{}
-	for key := range typed65 {
-		keys66 = append(keys66, key)
+	typed63, _ := limits.(map[string]any)
+	keys64 := []string{}
+	for key := range typed63 {
+		keys64 = append(keys64, key)
 	}
-	limitsKeys := keys66
+	limitsKeys := keys64
 	limitsKeysLength := len(limitsKeys)
 	Assert(limitsKeysLength >= 3, "limits should have \"amount\", \"price\" and \"cost\" keys at least"+logText)
 	for i := 0; i < len(limitsKeys); i++ {
 		key := limitsKeys[i]
-		typed67, _ := limits.(map[string]any)
-		limitEntry := typed67[key]
+		typed65, _ := limits.(map[string]any)
+		limitEntry := typed65[key]
 		if isInactiveMarket {
 			continue
 		}
-		_, found68 := skippedProperties["limits"]
-		if !found68 {
+		_, found66 := skippedProperties["limits"]
+		if !found66 {
 			AssertGreaterOrEqual(exchange, skippedProperties, method, limitEntry, "min", "0", true)
 			AssertGreater(exchange, skippedProperties, method, limitEntry, "max", "0", true)
 			minString := exchange.SafeString(limitEntry, "min")
@@ -327,44 +328,44 @@ func TestMarket(exchange ccxt.ICoreExchange, skippedProperties map[string]any, m
 		}
 	}
 	if !isInactiveMarket && !isPrediction {
-		typed69, _ := market.(map[string]any)
-		typed70, _ := market.(map[string]any)
-		raw71 := DerefScalar(typed70["base"])
-		var arg72 *string
-		if raw71 != nil {
-			var val73 string = StringValue(raw71)
-			arg72 = &val73
+		typed67, _ := market.(map[string]any)
+		typed68, _ := market.(map[string]any)
+		raw69 := DerefScalar(typed68["base"])
+		var arg70 *string
+		if raw69 != nil {
+			var val71 string = StringValue(raw69)
+			arg70 = &val71
 		}
-		AssertValidCurrencyIdAndCode(exchange, skippedProperties, method, market, typed69["baseId"], arg72, true)
-		typed74, _ := market.(map[string]any)
-		typed75, _ := market.(map[string]any)
-		raw76 := DerefScalar(typed75["quote"])
-		var arg77 *string
-		if raw76 != nil {
-			var val78 string = StringValue(raw76)
-			arg77 = &val78
+		AssertValidCurrencyIdAndCode(exchange, skippedProperties, method, market, typed67["baseId"], arg70, true)
+		typed72, _ := market.(map[string]any)
+		typed73, _ := market.(map[string]any)
+		raw74 := DerefScalar(typed73["quote"])
+		var arg75 *string
+		if raw74 != nil {
+			var val76 string = StringValue(raw74)
+			arg75 = &val76
 		}
-		AssertValidCurrencyIdAndCode(exchange, skippedProperties, method, market, typed74["quoteId"], arg77, true)
-		typed79, _ := market.(map[string]any)
-		typed80, _ := market.(map[string]any)
-		raw81 := DerefScalar(typed80["settle"])
-		var arg82 *string
-		if raw81 != nil {
-			var val83 string = StringValue(raw81)
-			arg82 = &val83
+		AssertValidCurrencyIdAndCode(exchange, skippedProperties, method, market, typed72["quoteId"], arg75, true)
+		typed77, _ := market.(map[string]any)
+		typed78, _ := market.(map[string]any)
+		raw79 := DerefScalar(typed78["settle"])
+		var arg80 *string
+		if raw79 != nil {
+			var val81 string = StringValue(raw79)
+			arg80 = &val81
 		}
-		AssertValidCurrencyIdAndCode(exchange, skippedProperties, method, market, typed79["settleId"], arg82, true)
+		AssertValidCurrencyIdAndCode(exchange, skippedProperties, method, market, typed77["settleId"], arg80, true)
 	}
 	AssertTimestamp(exchange, skippedProperties, method, market, nil, "created", true)
-	_, found84 := skippedProperties["marginModes"]
-	if !found84 {
+	_, found82 := skippedProperties["marginModes"]
+	if !found82 {
 		marginModes := exchange.SafeDict(market, "marginModes", map[string]any{})
+		typed83, _ := marginModes.(map[string]any)
+		_, found84 := typed83["cross"]
+		Assert(found84, "marginModes should have \"cross\" key"+logText)
 		typed85, _ := marginModes.(map[string]any)
-		_, found86 := typed85["cross"]
-		Assert(found86, "marginModes should have \"cross\" key"+logText)
-		typed87, _ := marginModes.(map[string]any)
-		_, found88 := typed87["isolated"]
-		Assert(found88, "marginModes should have \"isolated\" key"+logText)
+		_, found86 := typed85["isolated"]
+		Assert(found86, "marginModes should have \"isolated\" key"+logText)
 		AssertInArray(exchange, skippedProperties, method, marginModes, "cross", []any{true, false, nil}, true)
 		AssertInArray(exchange, skippedProperties, method, marginModes, "isolated", []any{true, false, nil}, true)
 	}

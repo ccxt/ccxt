@@ -2,7 +2,7 @@
 
 Object.defineProperty(exports, '__esModule', { value: true });
 
-var ZklinkExchange = require('../base/ZklinkExchange.js');
+var ZklinkExchange = require('../base/exchanges/ZklinkExchange.js');
 
 // ----------------------------------------------------------------------------
 class Exchange extends ZklinkExchange.ZklinkExchange {

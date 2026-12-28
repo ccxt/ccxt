@@ -2456,7 +2456,7 @@ class cryptocom(Exchange, ImplicitAPI):
         low = self.safe_number(ticker, 'l')
         bid = self.safe_number(ticker, 'b')
         ask = self.safe_number(ticker, 'k')
-        percentage = self.safe_string(ticker, 'c')
+        percentage = Precise.string_mul(self.safe_string(ticker, 'c'), '100')
         baseVolume = self.safe_string(ticker, 'v')
         quoteVolume = self.safe_string(ticker, 'vv') if (marketResolved['quote'] == 'USD') else None
         return self.safe_ticker({

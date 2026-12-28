@@ -4831,6 +4831,14 @@ impl Binance {
                 { let __key = ("icebergQty").to_string(); let __item = Value::from(self.amount_to_precision(symbol, &(icebergAmount))); request.insert(__key, __item); }
             }
         }
+        if isAlgoOrder {
+            let mut triggerPriceType: Option<String> = self.safe_string_k_opt(&(paramsStp), "triggerPriceType", &[]);
+            if (triggerPriceType).is_some() {
+                let mut types: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("last".to_string(), Value::from("CONTRACT_PRICE")); __m.insert("mark".to_string(), Value::from("MARK_PRICE")); __m };
+                { let __key = ("workingType").to_string(); let __item = Value::from({ self.safe_string_opt(&(types), &(triggerPriceType), &[&(triggerPriceType)]) }); request.insert(__key, __item); }
+                Arc::make_mut(&mut omitKeys).push(Value::from("triggerPriceType"));
+            }
+        }
         let mut requestParams: Dict = self.omit_t(paramsStp, Value::Arr(omitKeys), &[]);
         return self.extend_t(Value::Map(request), &[&(requestParams)]);
     }
@@ -5357,17 +5365,21 @@ impl Binance {
             } else if !(stock) {
                 let warnWithoutSymbol: Option<bool> = self.safe_bool_k_opt(self.options.get("fetchOpenOrders").unwrap_or(&NULL), "warnWithoutSymbol", &[]);
                 let optValue: Option<bool> = self.safe_bool_k_opt(&(self.options), "warnOnFetchOpenOrdersWithoutSymbol", &[]);
-                if ((((optValue) == Some(true))) || ((((optValue).is_none()) && (((warnWithoutSymbol) == Some(true)))))) {
+                let (__d0_7, __d1_8) = self.handle_param_bool((if let Some(__d) = paramsMarginMode { Value::Dict(__d) } else { Value::Null }), Value::from("warnWithoutSymbol"), &[]);
+                let mut paramValue: Option<bool> = __d0_7;
+                let mut paramsSymbolWarn: Dict = __d1_8;
+                paramsMarginMode = Some(paramsSymbolWarn);
+                if ((((paramValue) != Some(false))) && (((((optValue) == Some(true))) || ((((optValue).is_none()) && (((warnWithoutSymbol) == Some(true)))))))) {
                     panic!("{}", exchange_error(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOpenOrders() WARNING: fetching open orders without specifying a symbol has stricter rate limits (10 times more for spot, 40 times more for other markets) compared to requesting with symbol argument. To acknowledge this warning, set ", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, ".options[\"fetchOpenOrders\"][\"warnWithoutSymbol\"] = false to suppress this warning message.")));
                 }
             }
-            let (__d0_7, __d1_8) = { let __br0 = (if let Some(__d) = paramsMarginMode { Value::Dict(__d) } else { Value::Null }); let __br1 = Value::from("spot"); self.handle_market_type_and_params(Value::from("fetchOpenOrders"), (market).as_ref(), &[&__br0, &__br1]) };
-            type_var = (__d0_7).as_text().map(Cow::into_owned);
-            paramsMarginMode = Some(__d1_8);
-            let mut subType: Option<String> = None;
-            let (__d0_9, __d1_10) = { let __br0 = (if let Some(__d) = paramsMarginMode { Value::Dict(__d) } else { Value::Null }); self.handle_sub_type_and_params(Value::from("fetchOpenOrders"), (market).as_ref(), &[&__br0]) };
-            subType = (__d0_9).as_text().map(Cow::into_owned);
+            let (__d0_9, __d1_10) = { let __br0 = (if let Some(__d) = paramsMarginMode { Value::Dict(__d) } else { Value::Null }); let __br1 = Value::from("spot"); self.handle_market_type_and_params(Value::from("fetchOpenOrders"), (market).as_ref(), &[&__br0, &__br1]) };
+            type_var = (__d0_9).as_text().map(Cow::into_owned);
             paramsMarginMode = Some(__d1_10);
+            let mut subType: Option<String> = None;
+            let (__d0_11, __d1_12) = { let __br0 = (if let Some(__d) = paramsMarginMode { Value::Dict(__d) } else { Value::Null }); self.handle_sub_type_and_params(Value::from("fetchOpenOrders"), (market).as_ref(), &[&__br0]) };
+            subType = (__d0_11).as_text().map(Cow::into_owned);
+            paramsMarginMode = Some(__d1_12);
             paramsMarginMode = Some(self.omit_t(paramsMarginMode, &["stop", "trigger", "conditional"], &[]));
             if (((type_var).as_deref()) == Some("option")) {
                 if (since).is_some() {
@@ -5376,34 +5388,34 @@ impl Binance {
                 if (limit).is_some() {
                     { let __key = ("limit").to_string(); let __item = Value::from(limit); request.insert(__key, __item); }
                 }
-                return Value::Arr({ let __arg_11: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("eapi_private_get_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_11, (market).as_ref(), &[&__br0, &__br1]) } });
+                return Value::Arr({ let __arg_13: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("eapi_private_get_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_13, (market).as_ref(), &[&__br0, &__br1]) } });
             } else if self.is_linear((type_var).as_deref().unwrap_or(""), (subType).as_deref()) {
                 if ((isPortfolioMargin) == Some(true)) {
                     if ((isConditional) == Some(true)) {
-                        return Value::Arr({ let __arg_12: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("papi_get_um_algo_open_algo_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_12, (market).as_ref(), &[&__br0, &__br1]) } });
+                        return Value::Arr({ let __arg_14: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("papi_get_um_algo_open_algo_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_14, (market).as_ref(), &[&__br0, &__br1]) } });
                     } else {
-                        return Value::Arr({ let __arg_13: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("papi_get_um_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_13, (market).as_ref(), &[&__br0, &__br1]) } });
+                        return Value::Arr({ let __arg_15: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("papi_get_um_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_15, (market).as_ref(), &[&__br0, &__br1]) } });
                     }
                 } else if ((isConditional) == Some(true)) {
-                    return Value::Arr({ let __arg_14: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("fapi_private_get_open_algo_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_14, (market).as_ref(), &[&__br0, &__br1]) } });
+                    return Value::Arr({ let __arg_16: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("fapi_private_get_open_algo_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_16, (market).as_ref(), &[&__br0, &__br1]) } });
                 } else {
-                    return Value::Arr({ let __arg_15: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("fapi_private_get_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_15, (market).as_ref(), &[&__br0, &__br1]) } });
+                    return Value::Arr({ let __arg_17: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("fapi_private_get_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_17, (market).as_ref(), &[&__br0, &__br1]) } });
                 }
             } else if self.is_inverse((type_var).as_deref().unwrap_or(""), (subType).as_deref()) {
                 if ((isPortfolioMargin) == Some(true)) {
                     if ((isConditional) == Some(true)) {
-                        return Value::Arr({ let __arg_16: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("papi_get_cm_conditional_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_16, (market).as_ref(), &[&__br0, &__br1]) } });
+                        return Value::Arr({ let __arg_18: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("papi_get_cm_conditional_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_18, (market).as_ref(), &[&__br0, &__br1]) } });
                     } else {
-                        return Value::Arr({ let __arg_17: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("papi_get_cm_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_17, (market).as_ref(), &[&__br0, &__br1]) } });
+                        return Value::Arr({ let __arg_19: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("papi_get_cm_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_19, (market).as_ref(), &[&__br0, &__br1]) } });
                     }
                 } else if ((isConditional) == Some(true)) {
-                    return Value::Arr({ let __arg_18: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("dapi_private_get_open_algo_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_18, (market).as_ref(), &[&__br0, &__br1]) } });
+                    return Value::Arr({ let __arg_20: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("dapi_private_get_open_algo_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_20, (market).as_ref(), &[&__br0, &__br1]) } });
                 } else {
-                    return Value::Arr({ let __arg_19: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("dapi_private_get_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_19, (market).as_ref(), &[&__br0, &__br1]) } });
+                    return Value::Arr({ let __arg_21: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("dapi_private_get_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_21, (market).as_ref(), &[&__br0, &__br1]) } });
                 }
             } else if (((((((type_var).as_deref()) == Some("margin"))) || ((marginMode).is_some()))) || (((isPortfolioMargin) == Some(true)))) {
                 if ((isPortfolioMargin) == Some(true)) {
-                    return Value::Arr({ let __arg_20: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("papi_get_margin_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_20, (market).as_ref(), &[&__br0, &__br1]) } });
+                    return Value::Arr({ let __arg_22: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("papi_get_margin_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_22, (market).as_ref(), &[&__br0, &__br1]) } });
                 } else {
                     if (((marginMode).as_deref()) == Some("isolated")) {
                         { let __key = ("isIsolated").to_string(); let __item = Value::from(true); request.insert(__key, __item); }
@@ -5411,12 +5423,12 @@ impl Binance {
                             panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOpenOrders() requires a symbol argument for isolated markets")));
                         }
                     }
-                    return Value::Arr({ let __arg_21: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("sapi_get_margin_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_21, (market).as_ref(), &[&__br0, &__br1]) } });
+                    return Value::Arr({ let __arg_23: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("sapi_get_margin_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_23, (market).as_ref(), &[&__br0, &__br1]) } });
                 }
             } else if stock {
-                return Value::Arr({ let __arg_22: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("sapi_get_equity_order_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_22, (market).as_ref(), &[&__br0, &__br1]) } });
+                return Value::Arr({ let __arg_24: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("sapi_get_equity_order_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_24, (market).as_ref(), &[&__br0, &__br1]) } });
             }
-            return Value::Arr({ let __arg_23: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("private_get_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_23, (market).as_ref(), &[&__br0, &__br1]) } });
+            return Value::Arr({ let __arg_25: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarginMode)])); self.call_method(Value::Str("private_get_open_orders".into()), &[&__a0]).await }; { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(__arg_25, (market).as_ref(), &[&__br0, &__br1]) } });
         }).await?))
     }
 
@@ -8207,6 +8219,7 @@ impl Binance {
         let mut notionalString: Option<String> = self.safe_string2_opt(position, Value::from("notional"), Value::from("notionalValue"), &[]);
         let mut notionalStringAbs: Option<String> = (if let Value::Str(__s) = Precise::stringAbs(&(notionalString)) { Some(__s.into_owned()) } else { None });
         let mut maintenanceMarginPercentageString: Option<String> = None;
+        let mut maintenanceAmountString: Option<String> = Some(("0").to_string());
         {
             let mut i: i64 = 0i64;
             let __end_1: i64 = ((leverageBracket).len() as i64);
@@ -8218,6 +8231,7 @@ impl Binance {
                     break;
                 }
                 maintenanceMarginPercentageString = self.safe_string_opt(&(bracket), &(1i64), &[]);
+                maintenanceAmountString = Some({ let __d: &str = "0"; self.safe_string_opt(&(bracket), &(2i64), &[&__d]).unwrap_or_default() });
             }
         }
         let notional: Option<f64> = self.parse_number_f64(&(notionalStringAbs));
@@ -8264,7 +8278,7 @@ impl Binance {
                     let mut inner: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&(liquidationPriceString), &(onePlusMaintenanceMarginPercentageString)) { Some(__s.into_owned()) } else { None });
                     let mut leftSide: Option<String> = (if let Value::Str(__s) = Precise::stringAdd(&(inner), &(entryPriceSignString)) { Some(__s.into_owned()) } else { None });
                     let quotePrecision: i64 = self.precision_from_string(Value::from(self.safe_string2_opt(&(precision), Value::from("quote"), Value::from("price"), &[])));
-                    collateralString = (if let Value::Str(__s) = Precise::stringDivPrec(&((if let Value::Str(__s) = Precise::stringMul(&(leftSide), &(contractsAbs)) { Some(__s.into_owned()) } else { None })), "1", &(Value::from(quotePrecision))) { Some(__s.into_owned()) } else { None });
+                    collateralString = (if let Value::Str(__s) = Precise::stringDivPrec(&((if let Value::Str(__s) = Precise::stringSub(&((if let Value::Str(__s) = Precise::stringMul(&(leftSide), &(contractsAbs)) { Some(__s.into_owned()) } else { None })), &(maintenanceAmountString)) { Some(__s.into_owned()) } else { None })), "1", &(Value::from(quotePrecision))) { Some(__s.into_owned()) } else { None });
                 } else {
                     // walletBalance = (contracts * contractSize) * (±1/entryPrice - (±1 - mmp) / liquidationPrice)
                     let mut onePlusMaintenanceMarginPercentageString: Option<String> = None;
@@ -8278,7 +8292,7 @@ impl Binance {
                     let mut leftSide: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&(contractsAbs), &(contractSizeString)) { Some(__s.into_owned()) } else { None });
                     let mut rightSide: Option<String> = (if let Value::Str(__s) = Precise::stringSub(&((if let Value::Str(__s) = Precise::stringDiv("1", &(entryPriceSignString)) { Some(__s.into_owned()) } else { None })), &((if let Value::Str(__s) = Precise::stringDiv(&(onePlusMaintenanceMarginPercentageString), &(liquidationPriceString)) { Some(__s.into_owned()) } else { None }))) { Some(__s.into_owned()) } else { None });
                     let basePrecision: i64 = self.precision_from_string(Value::from(self.safe_string_k_opt(&(precision), "base", &[])));
-                    collateralString = (if let Value::Str(__s) = Precise::stringDivPrec(&((if let Value::Str(__s) = Precise::stringMul(&(leftSide), &(rightSide)) { Some(__s.into_owned()) } else { None })), "1", &(Value::from(basePrecision))) { Some(__s.into_owned()) } else { None });
+                    collateralString = (if let Value::Str(__s) = Precise::stringDivPrec(&((if let Value::Str(__s) = Precise::stringSub(&((if let Value::Str(__s) = Precise::stringMul(&(leftSide), &(rightSide)) { Some(__s.into_owned()) } else { None })), &(maintenanceAmountString)) { Some(__s.into_owned()) } else { None })), "1", &(Value::from(basePrecision))) { Some(__s.into_owned()) } else { None });
                 }
             }
         } else {
@@ -8294,7 +8308,7 @@ impl Binance {
             timestamp = None;
         }
         let maintenanceMarginPercentage: Option<f64> = self.parse_number_f64(&(maintenanceMarginPercentageString));
-        let mut maintenanceMarginString: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&(maintenanceMarginPercentageString), &(notionalStringAbs)) { Some(__s.into_owned()) } else { None });
+        let mut maintenanceMarginString: Option<String> = (if let Value::Str(__s) = Precise::stringSub(&((if let Value::Str(__s) = Precise::stringMul(&(maintenanceMarginPercentageString), &(notionalStringAbs)) { Some(__s.into_owned()) } else { None })), &(maintenanceAmountString)) { Some(__s.into_owned()) } else { None });
         if (maintenanceMarginString).is_none() {
             // for a while, this new value was a backup to the existing calculations, but in future we might prioritize this
             maintenanceMarginString = self.safe_string_k_opt(position, "maintMargin", &[]);
@@ -8388,7 +8402,8 @@ impl Binance {
                             let mut bracket: Option<Dict> = self.safe_dict_or_o(&(brackets), &(j), Value::Null);
                             let mut floorValue: Option<String> = self.safe_string2_opt(&(bracket), Value::from("notionalFloor"), Value::from("qtyFloor"), &[]);
                             let mut maintenanceMarginPercentage: Option<String> = self.safe_string_k_opt(&(bracket), "maintMarginRatio", &[]);
-                            result.push(Value::Arr(Arc::new(vec![Value::from(floorValue), Value::from(maintenanceMarginPercentage)])));
+                            let mut maintenanceAmount: Option<String> = self.safe_string_k_opt(&(bracket), "cum", &[]);
+                            result.push(Value::Arr(Arc::new(vec![Value::from(floorValue), Value::from(maintenanceMarginPercentage), Value::from(maintenanceAmount)])));
                         }
                     }
                     let mut leverageBracketsDict: Dict = self.safe_dict_k_t(&(self.options), "leverageBrackets");

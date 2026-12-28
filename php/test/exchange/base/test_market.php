@@ -71,13 +71,20 @@ function test_market($exchange, $skipped_properties, $method, $market) {
     if (is_array($market) && array_key_exists('quanto', $market)) {
         $format['quanto'] = false; // whether the market is QUANTO or not
     }
+    // Only validate these optional fields when the exchange supplies them.
+    if (is_array($market) && array_key_exists('cfd', $market)) {
+        $format['cfd'] = false;
+    }
+    if (is_array($market) && array_key_exists('product', $market)) {
+        $format['product'] = 'crypto';
+    }
     // define locals
     $spot = $market['spot'];
     $contract = $market['contract'];
     $swap = $market['swap'];
     $future = $market['future'];
     $option = $market['option'];
-    $cfd = $exchange->safe_bool($market, 'cfd'); // todo mandatory
+    $cfd = $exchange->safe_bool($market, 'cfd'); // todo: mandatory
     $is_cfd = ($cfd !== null) && $cfd;
     $index = $exchange->safe_bool($market, 'index'); // todo: unify
     $is_index = ($index !== null) && $index;
@@ -159,16 +166,16 @@ function test_market($exchange, $skipped_properties, $method, $market) {
     $valid_sub_types = array('linear', 'inverse', 'quanto', null);
     assert_in_array($exchange, $skipped_properties, $method, $market, 'subType', $valid_sub_types);
     // check if 'type' is consistent
-    $checked_types = array('spot', 'swap', 'future', 'option'); // todo: cfd
+    $checked_types = array('spot', 'swap', 'cfd', 'future', 'option');
     for ($i = 0; $i < count($checked_types); $i++) {
         $type = $checked_types[$i];
-        if (($market)[$type] === true) {
+        if ($exchange->safe_bool($market, $type, false)) {
             assert($type === $market['type'], 'market.type (' . $market['type'] . ') not equal to "' . $type . '"' . $log_text);
         }
     }
     // check if 'subType' is consistent
     if (($swap === true) || ($future === true)) {
-        $checked_sub_types = array('linear', 'inverse');
+        $checked_sub_types = array('linear', 'inverse'); // todo: quanto
         for ($i = 0; $i < count($checked_sub_types); $i++) {
             $sub_type = $checked_sub_types[$i];
             if (($market)[$sub_type] === true) {
@@ -221,13 +228,13 @@ function test_market($exchange, $skipped_properties, $method, $market) {
         // settle should be undefined
         assert(($market['settle'] === null) && ($market['settleId'] === null), '"settle" must be undefined when "contract" is false' . $log_text);
     }
-    // future, swap and option should be mutually exclusive
-    if ($market['future'] === true) {
-        assert(($market['swap'] !== true) && ($market['option'] !== true) && (!$is_index), 'market swap and option must be false when "future" is true' . $log_text);
-    } elseif ($market['swap'] === true) {
-        assert(($future !== true) && ($option !== true), 'market future and option must be false when "swap" is true' . $log_text);
-    } elseif ($market['option'] === true) {
-        assert(($future !== true) && ($swap !== true), 'market future and swap must be false when "option" is true' . $log_text);
+    // future, swap, option and cfd should be mutually exclusive
+    if ($future) {
+        assert(!$swap && !$option && !$is_index && !$is_cfd, 'market swap, option, index and cfd must be false when "future" is true' . $log_text);
+    } elseif ($swap) {
+        assert(!$future && !$option && !$is_cfd, 'market future, option and cfd must be false when "swap" is true' . $log_text);
+    } elseif ($option) {
+        assert(!$future && !$swap && !$is_cfd, 'market future, swap and cfd must be false when "option" is true' . $log_text);
     }
     // check specific fields for options & futures
     if (($option === true) || ($future === true)) {
@@ -254,6 +261,7 @@ function test_market($exchange, $skipped_properties, $method, $market) {
         // otherwise, expiry needs to be undefined
         assert(($market['expiry'] === null) && ($market['expiryDatetime'] === null), '"expiry" and "expiryDatetime" must be undefined when it is not future|option market' . $log_text);
     }
+    // todo: check for cfd & swap, there should be no expiry unless skipped
     // check precisions
     $precision_keys = (is_array($market['precision']) ? array_keys($market['precision']) : array());
     $precision_keys_len = count($precision_keys);

@@ -6,7 +6,7 @@ namespace ccxt\abstract;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 
-abstract class paradex extends \ccxt\Exchange {
+abstract class paradex extends \ccxt\base\exchanges\StarknetExchange {
     /**
      * @return array<string, mixed>
      */

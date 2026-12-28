@@ -4,7 +4,7 @@
 
 # -----------------------------------------------------------------------------
 
-__version__ = '4.5.98'
+__version__ = '4.5.99'
 
 # -----------------------------------------------------------------------------
 
@@ -308,6 +308,8 @@ class BaseExchange(object):
     currencies = {}
     options = None  # Python does not allow to define properties in run-time with setattr
     isSandboxModeEnabled = False
+    sandbox = False  # for backward-compatibility
+    testnet = False  # alias of sandbox
     accounts = None
     positions = None
     positionsByType = None
@@ -1616,85 +1618,6 @@ class BaseExchange(object):
         return address_hex
 
     @staticmethod
-    def retrieve_stark_account (signature, accountClassHash, accountProxyClassHash):
-        from ccxt.static_dependencies.starknet.ccxt_utils import get_private_key_from_eth_signature
-        from ccxt.static_dependencies.starknet.hash.utils import private_to_stark_key
-        privateKey = get_private_key_from_eth_signature(signature)
-        publicKey = private_to_stark_key(privateKey)
-        calldata = [
-            int(accountClassHash, 16),
-            Exchange.extended_starknet_get_selector_from_name("initialize"),
-            2,
-            publicKey,
-            0,
-        ]
-
-        from ccxt.static_dependencies.starknet.hash.address import compute_address
-        address = compute_address(
-            class_hash=int(accountProxyClassHash, 16),
-            constructor_calldata=calldata,
-            salt=publicKey,
-        )
-        return {
-            'privateKey': privateKey,
-            'publicKey': hex(publicKey),
-            'address': hex(address)
-        }
-
-    @staticmethod
-    def starknet_encode_structured_data (domain, messageTypes, messageData, address):
-        from ccxt.static_dependencies.starknet.utils.typed_data import TypedData as TypedDataDataclass
-        types = list(messageTypes.keys())
-        if len(types) > 1:
-            raise NotSupported('starknetEncodeStructuredData only support single type')
-
-        request = {
-            'domain': domain,
-            'primaryType': types[0],
-            'types': Exchange.extend({
-                'StarkNetDomain': [
-                    {'name': "name", 'type': "felt"},
-                    {'name': "chainId", 'type': "felt"},
-                    {'name': "version", 'type': "felt"},
-                ],
-            }, messageTypes),
-            'message': messageData,
-        }
-        typedDataClass = TypedDataDataclass.from_dict(request)
-        msgHash = typedDataClass.message_hash(int(address, 16))
-        return msgHash
-
-    @staticmethod
-    def starknet_sign (msg_hash, pri):
-        # // TODO: unify to ecdsa
-        from ccxt.static_dependencies.starknet.hash.utils import message_signature
-        if isinstance(pri, str):
-            pri = int(pri, 16)
-        r, s = message_signature(msg_hash, pri)
-        return Exchange.json([hex(r), hex(s)])
-
-    @staticmethod
-    def extended_starknet_sign (msg_hash, pri):
-        from ccxt.static_dependencies.starknet.hash.utils import message_signature
-        if isinstance(msg_hash, str):
-            msg_hash = int(msg_hash, 0)
-        if isinstance(pri, str):
-            pri = int(pri, 16)
-        r, s = message_signature(msg_hash, pri)
-        return Exchange.json([hex(r), hex(s)])
-
-    @staticmethod
-    def extended_starknet_get_selector_from_name (name):
-        from ccxt.static_dependencies.starknet.hash.selector import get_selector_from_name
-        return get_selector_from_name(name)
-
-    @staticmethod
-    def extended_starknet_compute_poseidon_hash_on_elements (data):
-        values = [int(x, 0) if isinstance(x, str) else int(x) for x in data]
-        from ccxt.static_dependencies.starknet.hash.poseidon import poseidon_hash_many
-        return hex(poseidon_hash_many(values))
-
-    @staticmethod
     def packb(o):
         from ccxt.base.msgpack import packb
         return packb(o)
@@ -2286,210 +2209,8 @@ class BaseExchange(object):
     def binary_length(self, binary):
         return len(binary)
 
-    def get_zk_contract_signature_obj(self, seeds: str, params={}):
-        try:
-            import apexpro.zklink_sdk as zklink_sdk
-        except ImportError:
-            raise Exception('zklink_sdk is not installed, please do pip3 install apexomni-arm or apexomni-x86-mac or apexomni-x86-windows-linux')
-
-        slotId = self.safe_string(params, 'slotId')
-        nonceInt = int(self.remove0x_prefix(self.hash(self.encode(slotId), 'sha256', 'hex')), 16)
-
-        maxUint64 = 18446744073709551615
-        maxUint32 = 4294967295
-
-        slotId = (nonceInt % maxUint64) / maxUint32
-        nonce = nonceInt % maxUint32
-        accountId = int(self.safe_string(params, 'accountId'), 10) % maxUint32
-
-        priceStr = (Decimal(self.safe_string(params, 'price')) * Decimal(10) ** Decimal('18')).quantize(Decimal(0), rounding='ROUND_DOWN')
-        sizeStr = (Decimal(self.safe_string(params, 'size')) * Decimal(10) ** Decimal('18')).quantize(Decimal(0), rounding='ROUND_DOWN')
-
-        takerFeeRateStr = (Decimal(self.safe_string(params, 'takerFeeRate')) * Decimal(10000)).quantize(Decimal(0), rounding='ROUND_UP')
-        makerFeeRateStr = (Decimal(self.safe_string(params, 'makerFeeRate')) * Decimal(10000)).quantize(Decimal(0), rounding='ROUND_UP')
-
-        builder = zklink_sdk.ContractBuilder(
-            int(accountId), int(0), int(slotId), int(nonce), int(self.safe_number(params, 'pairId')),
-            sizeStr.__str__(), priceStr.__str__(), self.safe_string(params, 'direction') == "BUY",
-            int(takerFeeRateStr), int(makerFeeRateStr), False)
-
-
-        tx = zklink_sdk.Contract(builder)
-        seedsByte = bytes.fromhex(seeds.removeprefix('0x'))
-        signerSeed = zklink_sdk.ZkLinkSigner().new_from_seed(seedsByte)
-        auth_data = signerSeed.sign_musig(tx.get_bytes())
-        signature = auth_data.signature
-        return signature
-
-    def get_zk_transfer_signature_obj(self, seeds: str, params={}):
-        try:
-            import apexpro.zklink_sdk as zklink_sdk
-        except ImportError:
-            raise Exception('zklink_sdk is not installed, please do pip3 install apexomni-arm or apexomni-x86-mac or apexomni-x86-windows-linux')
-
-        nonce = self.safe_string(params, 'nonce', '0')
-        if self.safe_bool(params, 'isContract'):
-            formattedUint32 = '4294967295'
-            formattedNonce = int(self.remove0x_prefix(self.hash(self.encode(nonce), 'sha256', 'hex')), 16)
-            nonce = Precise.string_mod(str(formattedNonce), formattedUint32)
-
-        tx_builder = zklink_sdk.TransferBuilder(
-            int(self.safe_number(params, 'zkAccountId', 0)),
-            self.safe_string(params, 'receiverAddress'),
-            int(self.safe_number(params, 'subAccountId', 0)),
-            int(self.safe_number(params, 'receiverSubAccountId', 0)),
-            int(self.safe_number(params, 'tokenId', 0)),
-            self.safe_string(params, 'amount', '0'),
-            self.safe_string(params, 'fee', '0'),
-            self.parse_to_int(nonce),
-            int(self.safe_number(params, 'timestampSeconds', 0))
-        )
-
-        tx = zklink_sdk.Transfer(tx_builder)
-        seedsByte = bytes.fromhex(seeds.removeprefix('0x'))
-        signerSeed = zklink_sdk.ZkLinkSigner().new_from_seed(seedsByte)
-        auth_data = signerSeed.sign_musig(tx.get_bytes())
-        signature = auth_data.signature
-        return signature
-
     def is_binary_message(self, message):
         return isinstance(message, bytes) or isinstance(message, bytearray)
-
-    def retrieve_dydx_credentials(self, privateKey):
-        try:
-            import coincurve
-        except ImportError:
-            raise NotSupported(self.id + ' retrieve_dydx_credentials() requires the coincurve library, please install it with `pip install coincurve`')
-        clean_private_key = Exchange.remove0x_prefix(privateKey)
-        private_key_bytes = bytes.fromhex(clean_private_key)
-        private_key_obj = coincurve.PrivateKey(private_key_bytes)
-        public_key_bytes = private_key_obj.public_key.format(compressed=True)
-        return {
-            'privateKey': private_key_bytes,
-            'publicKey': public_key_bytes,
-        }
-
-    def load_dydx_protos(self):
-        return
-
-    def to_dydx_long(self, num):
-        return num
-
-    def encode_dydx_tx_for_simulation(self, message, memo, sequence, publicKey):
-        try:
-            from ccxt.static_dependencies.dydx_v4_client.cosmos.tx.signing.v1beta1.signing_pb2 import SignMode
-            from ccxt.static_dependencies.dydx_v4_client.cosmos.tx.v1beta1.tx_pb2 import (
-                AuthInfo,
-                ModeInfo,
-                SignerInfo,
-                Tx,
-                TxBody,
-            )
-            from ccxt.static_dependencies.dydx_v4_client.registry import (
-                encode_as_any,
-            )
-        except ImportError:
-            raise NotSupported(self.id + ' requires protobuf and pycryptodome to encode messages, please install it with `pip install "protobuf==5.29.5"` and `pycryptodome==3.18.0`')
-        messages = [
-            encode_as_any(
-                message,
-            )
-        ]
-        body = TxBody(
-            messages=messages,
-            memo=memo,
-        )
-        auth_info = AuthInfo(
-            signer_infos=[
-                SignerInfo(
-                    public_key=encode_as_any({
-                        'typeUrl': '/cosmos.crypto.secp256k1.PubKey',
-                        'value': publicKey,
-                    }),
-                    sequence=self.parse_to_int(sequence),
-                    mode_info=ModeInfo(single=ModeInfo.Single(mode=SignMode.SIGN_MODE_UNSPECIFIED))
-                )
-            ],
-            fee={},
-        )
-        tx = Tx(body=body, auth_info=auth_info, signatures=[b''])
-        return self.binary_to_base64(tx.SerializeToString())
-
-    def encode_dydx_tx_for_signing(self, message, memo, chainId, account, authenticators, fee=None):
-        try:
-            from ccxt.static_dependencies.dydx_v4_client.cosmos.tx.signing.v1beta1.signing_pb2 import SignMode
-            from ccxt.static_dependencies.dydx_v4_client.cosmos.tx.v1beta1.tx_pb2 import (
-                AuthInfo,
-                Fee,
-                ModeInfo,
-                SignDoc,
-                SignerInfo,
-                TxBody,
-            )
-            from ccxt.static_dependencies.dydx_v4_client.registry import (
-                encode_as_any,
-            )
-        except ImportError:
-            raise NotSupported(self.id + ' requires protobuf to encode messages, please install it with `pip install "protobuf==5.29.5"`')
-        if fee is None:
-            fee = {
-                'amount': [],
-                'gasLimit': 1000000,
-            }
-        non_critical_extension_options = []
-        if authenticators is not None:
-            non_critical_extension_options.append(encode_as_any({
-                'typeUrl': '/dydxprotocol.accountplus.TxExtension',
-                'value': {
-                    'selected_authenticators': authenticators
-                }
-            }))
-        messages = [
-            encode_as_any(
-                message
-            )
-        ]
-        sequence = self.milliseconds()
-        body = TxBody(
-            messages=messages,
-            memo=memo,
-            non_critical_extension_options=non_critical_extension_options,
-        )
-        auth_info = AuthInfo(
-            signer_infos=[
-                SignerInfo(
-                    public_key=encode_as_any({
-                        'typeUrl': '/cosmos.crypto.secp256k1.PubKey',
-                        'value': account['pub_key'],
-                    }),
-                    sequence=self.parse_to_int(sequence),
-                    mode_info=ModeInfo(single=ModeInfo.Single(mode=SignMode.SIGN_MODE_DIRECT))
-                )
-            ],
-            fee=Fee(amount=fee['amount'], gas_limit=fee['gasLimit']),
-        )
-        signDoc = SignDoc(
-            account_number=self.parse_to_int(account['account_number']),
-            auth_info_bytes=auth_info.SerializeToString(),
-            body_bytes=body.SerializeToString(),
-            chain_id=chainId,
-        )
-        signingHash = self.hash(signDoc.SerializeToString(), 'sha256', 'hex')
-        return [signingHash, signDoc]
-
-    def encode_dydx_tx_raw(self, signDoc, signature):
-        try:
-            from ccxt.static_dependencies.dydx_v4_client.cosmos.tx.v1beta1.tx_pb2 import (
-                TxRaw,
-            )
-        except ImportError:
-            raise NotSupported(self.id + ' requires protobuf to encode messages, please install it with `pip install "protobuf==5.29.5"`')
-        tx = TxRaw(
-            auth_info_bytes=signDoc.auth_info_bytes,
-            body_bytes=signDoc.body_bytes,
-            signatures=[self.base16ToBinary(signature)],
-        )
-        return '0x' + self.binary_to_base16(tx.SerializeToString())
 
     def lock_id(self):
         return None
@@ -3947,7 +3668,7 @@ class BaseExchange(object):
         if isSandbox:
             self.set_sandbox_mode(True)
         # compatibility for sandbox/testnet options in userConfig
-        if (self.safe_bool(userConfig, 'sandbox', False)) or (self.safe_bool(userConfig, 'testnet', False)):
+        if self.safe_bool(userConfig, 'sandbox', False) or self.safe_bool(userConfig, 'testnet', False):
             self.set_sandbox_mode(True)
 
     def has_autocorrect(self) -> None:
@@ -4333,14 +4054,24 @@ class BaseExchange(object):
             'expiryDatetime': None,
             'strike': None,
             'optionType': None,
-            'precision': {
+            'precision': None,
+            'limits': None,
+            'marginModes': None,
+            'created': None,
+            'info': None,
+        }
+        # Keep field order but allocate nested defaults only when the exchange omitted them.
+        result = self.extend(cleanStructure) if (market is None) else self.extend(cleanStructure, market)
+        if (market is None) or not ('precision' in market):
+            result['precision'] = {
                 'amount': None,
                 'price': None,
                 'cost': None,
                 'base': None,
                 'quote': None,
-            },
-            'limits': {
+            }
+        if (market is None) or not ('limits' in market):
+            result['limits'] = {
                 'leverage': {
                     'min': None,
                     'max': None,
@@ -4357,30 +4088,25 @@ class BaseExchange(object):
                     'min': None,
                     'max': None,
                 },
-            },
-            'marginModes': {
+            }
+        if (market is None) or not ('marginModes' in market):
+            result['marginModes'] = {
                 'cross': None,
                 'isolated': None,
-            },
-            'created': None,
-            'info': None,
-        }
-        if market is not None:
-            result = self.extend(cleanStructure, market)
-            # set undefined swap/future/etc
-            if self.safe_bool(result, 'spot', False):
-                if self.safe_bool(result, 'contract') is None:
-                    result['contract'] = False
-                if self.safe_bool(result, 'swap') is None:
-                    result['swap'] = False
-                if self.safe_bool(result, 'future') is None:
-                    result['future'] = False
-                if self.safe_bool(result, 'option') is None:
-                    result['option'] = False
-                if self.safe_bool(result, 'index') is None:
-                    result['index'] = False
-            return result
-        return self.extend(cleanStructure)
+            }
+        if self.safe_bool(result, 'spot', False):
+            # The merged structure already contains these keys, so check their types directly.
+            if not isinstance(result['contract'], bool):
+                result['contract'] = False
+            if not isinstance(result['swap'], bool):
+                result['swap'] = False
+            if not isinstance(result['future'], bool):
+                result['future'] = False
+            if not isinstance(result['option'], bool):
+                result['option'] = False
+            if not isinstance(result['index'], bool):
+                result['index'] = False
+        return result
 
     def set_markets(self, markets: object, currencies: object = None) -> dict[str, Market]:
         values = []
@@ -6324,9 +6050,14 @@ class BaseExchange(object):
         })
 
     def safe_market(self, marketId: Str = None, market: Market = None, delimiter: Str = None, marketType: Str = None) -> MarketInterface:
+        if (marketId is None) and (market is not None):
+            return market
         if marketId is not None:
-            if (self.markets_by_id is not None) and (marketId in self.markets_by_id):
-                markets = self.safe_list(self.markets_by_id, marketId, [])
+            # Look up known ids once, retaining the ambiguity checks for malformed entries.
+            markets = self.safe_list(self.markets_by_id, marketId)
+            if (markets is None) and (self.markets_by_id is not None) and (marketId in self.markets_by_id):
+                markets = []
+            if markets is not None:
                 numMarkets = len(markets)
                 if numMarkets == 1:
                     return markets[0]

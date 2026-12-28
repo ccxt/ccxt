@@ -44,7 +44,7 @@ func TestDecodeProtoMsg(t *testing.T) {
 		if err := json.Unmarshal([]byte(tc.want), &want); err != nil {
 			t.Fatal(err)
 		}
-		if got := new(BaseExchange).DecodeProtoMsg(wire); !reflect.DeepEqual(got, want) {
+		if got := new(MexcExchange).DecodeProtoMsg(wire); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: got %#v, want %#v", tc.wire, got, want)
 		}
 	}
@@ -62,7 +62,7 @@ func TestDecodeProtoMsgMalformed(t *testing.T) {
 					t.Errorf("%x: expected a protobuf decoding error", wire)
 				}
 			}()
-			new(BaseExchange).DecodeProtoMsg(wire)
+			new(MexcExchange).DecodeProtoMsg(wire)
 		}()
 	}
 }

@@ -28,6 +28,12 @@ pub fn testMarket(exchange: &Value, skippedProperties: Option<&Dict>, method: &s
     if market.is_some_and(|d| d.contains_key("quanto")) {
         { let __k = "quanto".to_string(); let __v = Value::Bool(false); if let Value::Dict(__d) = &mut format { Arc::make_mut(__d).insert(__k, __v); } };
     }
+    if market.is_some_and(|d| d.contains_key("cfd")) {
+        { let __k = "cfd".to_string(); let __v = Value::Bool(false); if let Value::Dict(__d) = &mut format { Arc::make_mut(__d).insert(__k, __v); } };
+    }
+    if market.is_some_and(|d| d.contains_key("product")) {
+        { let __k = "product".to_string(); let __v = Value::Str("crypto".into()); if let Value::Dict(__d) = &mut format { Arc::make_mut(__d).insert(__k, __v); } };
+    }
     let spot = market.and_then(|d| d.get("spot")).unwrap_or(&NULL);
     let contract = market.and_then(|d| d.get("contract")).unwrap_or(&NULL);
     let swap = market.and_then(|d| d.get("swap")).unwrap_or(&NULL);
@@ -86,10 +92,10 @@ pub fn testMarket(exchange: &Value, skippedProperties: Option<&Dict>, method: &s
     shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), Value::Str("product".into()), Value::Arr(validProducts)]);
     let validSubTypes = Arc::new(vec![Value::Str("linear".into()), Value::Str("inverse".into()), Value::Str("quanto".into()), Value::Null]);
     shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), Value::Str("subType".into()), Value::Arr(validSubTypes)]);
-    let checkedTypes = Arc::new(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into())]);
+    let checkedTypes = Arc::new(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("cfd".into()), Value::Str("future".into()), Value::Str("option".into())]);
     for i in 0i64..(checkedTypes.len() as i64) {
         let type_var = checkedTypes.get(i as usize).and_then(Value::as_str);
-        if (market.read(&Value::from(type_var)) == Value::Bool(true)) {
+        if (exchange.safe_bool_opt(market, type_var, &[Value::Bool(false)]) == Some(true)) {
             assert!((&Value::from(type_var) == &market.key_read("type")));
         }
     }
@@ -137,14 +143,14 @@ pub fn testMarket(exchange: &Value, skippedProperties: Option<&Dict>, method: &s
             assert!((matches!(market.and_then(|d| d.get("settle")).unwrap_or(&NULL), Value::Null) && matches!(market.and_then(|d| d.get("settleId")).unwrap_or(&NULL), Value::Null)));
         }
     }
-    if (market.key_read("future") == Value::Bool(true)) {
-        assert!((((market.key_read("swap") != Value::Bool(true)) && (market.key_read("option") != Value::Bool(true))) && !(isIndex)));
+    if Truthy::truthy(future) {
+        assert!((((!(Truthy::truthy(swap)) && !(Truthy::truthy(option))) && !(isIndex)) && !(isCfd)));
     } else {
-        if (market.key_read("swap") == Value::Bool(true)) {
-            assert!(((future.as_bool() != Some(true)) && (option.as_bool() != Some(true))));
+        if Truthy::truthy(swap) {
+            assert!(((!(Truthy::truthy(future)) && !(Truthy::truthy(option))) && !(isCfd)));
         } else {
-            if (market.key_read("option") == Value::Bool(true)) {
-                assert!(((future.as_bool() != Some(true)) && (swap.as_bool() != Some(true))));
+            if Truthy::truthy(option) {
+                assert!(((!(Truthy::truthy(future)) && !(Truthy::truthy(swap))) && !(isCfd)));
             }
         }
     }

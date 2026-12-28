@@ -6,7 +6,7 @@ namespace ccxt\abstract;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 
-abstract class dydx extends \ccxt\Exchange {
+abstract class dydx extends \ccxt\base\exchanges\DydxExchange {
     /**
      * @return array<string, mixed>
      */

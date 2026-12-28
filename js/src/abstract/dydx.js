@@ -5,7 +5,7 @@
 // EDIT THE CORRESPONDENT .ts FILE INSTEAD
 
 // -------------------------------------------------------------------------------
-import { DydxExchange as _Exchange } from '../base/DydxExchange.js';
+import { DydxExchange as _Exchange } from '../base/exchanges/DydxExchange.js';
 class Exchange extends _Exchange {
     indexerGetAddressesAddress(params = {}) {
         return this.request('addresses/{address}', ['indexer'], 'GET', params, { 'cost': 1 });

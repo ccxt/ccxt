@@ -7696,6 +7696,17 @@ export default class binance extends Exchange {
                 request['icebergQty'] = this.amountToPrecision (symbol, icebergAmount);
             }
         }
+        if (isAlgoOrder) {
+            const triggerPriceType = this.safeString (paramsStp, 'triggerPriceType');
+            if (triggerPriceType !== undefined) {
+                const types: Dict = {
+                    'last': 'CONTRACT_PRICE',
+                    'mark': 'MARK_PRICE',
+                };
+                request['workingType'] = this.safeString (types, triggerPriceType, triggerPriceType);
+                omitKeys.push ('triggerPriceType');
+            }
+        }
         const requestParams = this.omit (paramsStp, omitKeys);
         return this.extend (request, requestParams);
     }
@@ -8243,6 +8254,7 @@ export default class binance extends Exchange {
      * @param {boolean} [params.trigger] set to true if you would like to fetch portfolio margin account conditional orders
      * @param {boolean} [params.stock] set to true if you would like to fetch tokenized stock orders
      * @param {string} [params.subType] "linear" or "inverse"
+     * @param {boolean} [params.warnWithoutSymbol] whether to warn if symbol is not provided
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     override async fetchOpenOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
@@ -8272,7 +8284,9 @@ export default class binance extends Exchange {
         } else if (!stock) {
             const warnWithoutSymbol = this.safeBool (this.options['fetchOpenOrders'], 'warnWithoutSymbol');
             const optValue = this.safeBool (this.options, 'warnOnFetchOpenOrdersWithoutSymbol'); // for backward compatibility
-            if ((optValue === true) || (optValue === undefined && (warnWithoutSymbol === true))) {
+            const [ paramValue, paramsSymbolWarn ] = this.handleParamBool (paramsMarginMode, 'warnWithoutSymbol');
+            paramsMarginMode = paramsSymbolWarn;
+            if ((paramValue !== false) && ((optValue === true) || (optValue === undefined && (warnWithoutSymbol === true)))) {
                 throw new ExchangeError (this.id + ' fetchOpenOrders() WARNING: fetching open orders without specifying a symbol has stricter rate limits (10 times more for spot, 40 times more for other markets) compared to requesting with symbol argument. To acknowledge this warning, set ' + this.id + '.options["fetchOpenOrders"]["warnWithoutSymbol"] = false to suppress this warning message.');
             }
         }
@@ -11704,12 +11718,14 @@ export default class binance extends Exchange {
         const notionalString = this.safeString2 (position, 'notional', 'notionalValue');
         const notionalStringAbs = Precise.stringAbs (notionalString);
         let maintenanceMarginPercentageString: Str = undefined;
+        let maintenanceAmountString: Str = '0';
         for (let i = 0; i < leverageBracket.length; i++) {
             const bracket = this.safeList (leverageBracket, i, []);
             if (Precise.stringLt (notionalStringAbs, this.safeString (bracket, 0))) {
                 break;
             }
             maintenanceMarginPercentageString = this.safeString (bracket, 1);
+            maintenanceAmountString = this.safeString (bracket, 2, '0');
         }
         const notional = this.parseNumber (notionalStringAbs);
         const contractsAbs = Precise.stringAbs (this.safeString (position, 'positionAmt'));
@@ -11755,7 +11771,7 @@ export default class binance extends Exchange {
                     const inner = Precise.stringMul (liquidationPriceString, onePlusMaintenanceMarginPercentageString);
                     const leftSide = Precise.stringAdd (inner, entryPriceSignString);
                     const quotePrecision = this.precisionFromString (this.safeString2 (precision, 'quote', 'price'));
-                    collateralString = Precise.stringDiv (Precise.stringMul (leftSide, contractsAbs), '1', quotePrecision);
+                    collateralString = Precise.stringDiv (Precise.stringSub (Precise.stringMul (leftSide, contractsAbs), maintenanceAmountString), '1', quotePrecision);
                 } else {
                     // walletBalance = (contracts * contractSize) * (±1/entryPrice - (±1 - mmp) / liquidationPrice)
                     let onePlusMaintenanceMarginPercentageString: Str = undefined;
@@ -11769,7 +11785,7 @@ export default class binance extends Exchange {
                     const leftSide = Precise.stringMul (contractsAbs, contractSizeString);
                     const rightSide = Precise.stringSub (Precise.stringDiv ('1', entryPriceSignString), Precise.stringDiv (onePlusMaintenanceMarginPercentageString, liquidationPriceString));
                     const basePrecision = this.precisionFromString (this.safeString (precision, 'base'));
-                    collateralString = Precise.stringDiv (Precise.stringMul (leftSide, rightSide), '1', basePrecision);
+                    collateralString = Precise.stringDiv (Precise.stringSub (Precise.stringMul (leftSide, rightSide), maintenanceAmountString), '1', basePrecision);
                 }
             }
         } else {
@@ -11785,7 +11801,7 @@ export default class binance extends Exchange {
             timestamp = undefined;
         }
         const maintenanceMarginPercentage = this.parseNumber (maintenanceMarginPercentageString);
-        let maintenanceMarginString = Precise.stringMul (maintenanceMarginPercentageString, notionalStringAbs);
+        let maintenanceMarginString = Precise.stringSub (Precise.stringMul (maintenanceMarginPercentageString, notionalStringAbs), maintenanceAmountString);
         if (maintenanceMarginString === undefined) {
             // for a while, this new value was a backup to the existing calculations, but in future we might prioritize this
             maintenanceMarginString = this.safeString (position, 'maintMargin');
@@ -11894,7 +11910,8 @@ export default class binance extends Exchange {
                     const bracket = this.safeDict (brackets, j);
                     const floorValue = this.safeString2 (bracket, 'notionalFloor', 'qtyFloor');
                     const maintenanceMarginPercentage = this.safeString (bracket, 'maintMarginRatio');
-                    result.push ([ floorValue, maintenanceMarginPercentage ]);
+                    const maintenanceAmount = this.safeString (bracket, 'cum');
+                    result.push ([ floorValue, maintenanceMarginPercentage, maintenanceAmount ]);
                 }
                 const leverageBracketsDict = this.safeDict (this.options, 'leverageBrackets', {});
                 leverageBracketsDict[symbol] = result;
