@@ -374048,7 +374048,7 @@ class gemini extends _abstract_gemini_js__rspack_import_0/* ["default"] */.A {
         if (settle !== undefined) {
             symbol = base + '/' + quote + ':' + settle;
             swap = true;
-            contractSize = tickSize; // always same
+            contractSize = this.parseNumber('1'); // sizes are in the base currency
             linear = true; // always linear
             inverse = false;
         }
