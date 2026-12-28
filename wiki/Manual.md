@@ -9479,7 +9479,7 @@ To resolve this, ensure your system clock is accurate to the millisecond. This s
 
 Below are OS-specific one-liner commands to fix this problem (at first, check the file contents, you can also run the commands from the referenced files manually). These scripts enable automatic network time synchronization through Cloudflare NTP server:
 
-- **Fix for Linux** : `curl -fsSL https://raw.githubusercontent.com/ccxt/ccxt/master/build/utils/time-sync/auto-time-sync-linux.sh | bash`
+- **Fix for Linux** (requires `chrony` or `systemd-timesyncd`): `curl -fsSL https://raw.githubusercontent.com/ccxt/ccxt/master/build/utils/time-sync/auto-time-sync-linux.sh | bash`
 - **Fix for Mac**: `sudo systemsetup -setusingnetworktime on && sudo systemsetup -setnetworktimeserver time.cloudflare.com && sudo sntp -sS time.cloudflare.com`
 - **Fix for Windows** (Run in *Powershell* as admin): `irm https://raw.githubusercontent.com/ccxt/ccxt/master/build/utils/time-sync/auto-time-sync-windows.ps1 | iex`
 
