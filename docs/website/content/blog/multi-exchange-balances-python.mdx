@@ -1,0 +1,81 @@
+---
+title: "How to fetch balances from multiple crypto exchanges"
+description: "Read Binance Spot and Kraken balances with Python and CCXT. Separate free and locked funds, preserve missing values and flag incomplete results."
+author: CCXT Team
+date: 2026-12-28T13:45:00Z
+tags: [tutorials, python, balances, portfolio]
+---
+
+You have 1 ETH on Binance and 0.4 ETH on Kraken. A sell order on Binance
+reserves 0.3 ETH. A portfolio report should show 1.4 ETH in total, but a
+script checking how much is available on Binance should see only 0.7 ETH.
+
+CCXT's `fetch_balance()` exposes three views by currency. Use `free` for
+available funds, `used` for reserved funds and `total` for the reported
+balance. Keep the exchange name until you know which question you're answering.
+
+## Read two accounts with one function
+
+Install `python -m pip install ccxt`. Create separate read-only keys with
+balance access. Leave trading and withdrawals disabled. Set `BINANCE_API_KEY`,
+`BINANCE_SECRET`, `KRAKEN_API_KEY` and `KRAKEN_SECRET` in the process environment.
+Keep those values out of the source file and your logs.
+
+Save this as `balances.py` and run `python balances.py`. It reports BTC,
+ETH and USDT in their native units. Only run it where the output can stay private.
+
+```python
+import os
+from decimal import Decimal
+import ccxt
+
+coins = ("BTC", "ETH", "USDT")
+accounts = {"binance": ccxt.binance, "kraken": ccxt.kraken}
+totals = {coin: [] for coin in coins}
+failed = []
+
+for name, client in accounts.items():
+    prefix = name.upper()
+    try:
+        exchange = client({
+            "apiKey": os.environ[prefix + "_API_KEY"],
+            "secret": os.environ[prefix + "_SECRET"],
+        })
+        params = {"type": "spot"} if name == "binance" else {}
+        balance = exchange.fetch_balance(params)
+    except (KeyError, ccxt.BaseError) as error:
+        print(name, type(error).__name__)
+        failed.append(name)
+        continue
+
+    for coin in coins:
+        row = balance.get(coin) or {}
+        print(name, coin, *(f"{k}={row.get(k)}" for k in ("free", "used", "total")))
+        if row.get("total") is not None:
+            totals[coin].append(Decimal(str(row["total"])))
+
+for coin, values in totals.items():
+    if len(values) == len(accounts):
+        print(coin, "combined", sum(values))
+    else:
+        print(coin, "incomplete", len(values), "of", len(accounts), "reported")
+
+if failed:
+    raise SystemExit("Could not read " + ", ".join(failed))
+```
+
+## Why does the script say incomplete?
+
+An exchange can omit an asset with a zero balance. Another might return
+a total without a breakdown. A missing row and an explicit zero look
+different here on purpose. If Kraken reports zero ETH, Binance's 1 ETH
+is the combined balance. If Kraken times out, the script withholds that
+combined figure and exits with an error so a scheduled job can flag it.
+
+Check the account scope before comparing these figures with an exchange
+dashboard. For example, the Binance request reads the spot wallet. Funds
+moved to a futures wallet fall outside that snapshot.
+
+See [the API key checklist](/blog/api-key-security) for key management and
+[the portfolio tracker](/blog/multi-exchange-portfolio-tracker) for converting
+balances into one reporting currency.

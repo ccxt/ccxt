@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Rss } from 'lucide-react';
 import { InlineTOC } from 'fumadocs-ui/components/inline-toc';
+import { BlogTags } from '@/components/blog-tags';
 import { getMDXComponents } from '@/components/mdx';
 import { blog, blogAbsoluteBase, formatPostDate, postCanonicalUrl } from '@/lib/blog';
 import { appName, basePath } from '@/lib/shared';
@@ -45,9 +46,12 @@ export default async function BlogPost(props: PageProps<'/[lang]/blog/[slug]'>) 
           {page.data.description ? (
             <p className="mt-3 text-lg text-fd-muted-foreground">{page.data.description}</p>
           ) : null}
-          <p className="mt-4 border-b pb-6 text-sm text-fd-muted-foreground">
-            By <span className="font-medium text-fd-foreground">{page.data.author}</span>
-          </p>
+          <div className="mt-4 border-b pb-6">
+            <p className="text-sm text-fd-muted-foreground">
+              By <span className="font-medium text-fd-foreground">{page.data.author}</span>
+            </p>
+            <BlogTags tags={page.data.tags} className="mt-4" />
+          </div>
         </header>
         <div className="prose mt-8 min-w-0">
           {page.data.toc.length > 2 ? <InlineTOC items={page.data.toc} /> : null}

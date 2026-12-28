@@ -23,13 +23,32 @@ export function getSortedPosts(): BlogPost[] {
   );
 }
 
-export function getTotalPages(): number {
-  return Math.max(1, Math.ceil(blog.getPages().length / POSTS_PER_PAGE));
+// Plain, serializable summary of a post: what the blog list (a client component,
+// which filters and paginates in the browser) needs, without the MDX body.
+export interface BlogListItem {
+  url: string;
+  title: string;
+  description: string;
+  author: string;
+  dateIso: string;
+  dateLabel: string;
+  tags: string[];
 }
 
-// 1-indexed page of the date-sorted post list; empty array past the end.
-export function getPostsPage(page: number): BlogPost[] {
-  return getSortedPosts().slice((page - 1) * POSTS_PER_PAGE, page * POSTS_PER_PAGE);
+export function getPostList(): BlogListItem[] {
+  return getSortedPosts().map((post) => ({
+    url: post.url,
+    title: post.data.title,
+    description: post.data.description ?? '',
+    author: post.data.author,
+    dateIso: new Date(post.data.date).toISOString(),
+    dateLabel: formatPostDate(post.data.date),
+    tags: post.data.tags,
+  }));
+}
+
+export function getTotalPages(): number {
+  return Math.max(1, Math.ceil(blog.getPages().length / POSTS_PER_PAGE));
 }
 
 // Absolute URL prefix for blog canonical/OG/RSS/sitemap links. The blog's public

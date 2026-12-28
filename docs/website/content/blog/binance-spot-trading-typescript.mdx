@@ -1,0 +1,126 @@
+---
+title: "How to trade on Binance with TypeScript and CCXT"
+description: "Build a Binance Spot limit buy in TypeScript, round the price and quantity, and cancel any unfilled remainder after ten minutes on Spot Testnet."
+author: CCXT Team
+date: 2026-12-28T13:00:00Z
+tags: [tutorials, typescript, binance, orders]
+---
+
+Suppose you want to buy SOL at 2% below the latest trade and give the order
+ten minutes to fill. Two details decide whether your script handles that
+request correctly. Binance expects the quantity in SOL, and an order can
+be partially filled when your timer expires.
+
+This example uses the **Binance Spot Testnet**. The first run prints a
+preview. You'll need testnet credentials only if you choose to place a
+testnet order.
+
+## Set up the project
+
+With a current Node.js LTS release, create a directory and run the following
+commands.
+
+```bash
+npm init -y
+npm install ccxt
+npm install -D typescript tsx @types/node
+```
+
+Save the following as `binance.mts`. The `.mts` extension lets the file use
+ES modules and top-level `await` without changing your project settings.
+
+```typescript
+import ccxt from 'ccxt'
+import { setTimeout as wait } from 'node:timers/promises'
+
+const submit = process.env.SUBMIT_BINANCE_TESTNET === 'yes'
+const symbol = 'SOL/USDT'
+const budget = 50
+const exchange = new ccxt.binance({
+    options: { fetchMarkets: { types: ['spot'] } },
+    apiKey: submit ? process.env.BINANCE_TESTNET_KEY : undefined,
+    secret: submit ? process.env.BINANCE_TESTNET_SECRET : undefined,
+})
+exchange.setSandboxMode(true)
+
+try {
+    await exchange.loadMarkets()
+    const market = exchange.market(symbol)
+    if (!market.spot) throw new Error('Expected a spot market')
+
+    const { last } = await exchange.fetchTicker(symbol)
+    if (last == null || last <= 0) throw new Error('No last trade price')
+    const price = Number(exchange.priceToPrecision(symbol, last * 0.98))
+    const amount = Number(exchange.amountToPrecision(symbol, budget / price))
+    const cost = amount * price
+    if (amount < (market.limits?.amount?.min ?? 0) ||
+        cost < (market.limits?.cost?.min ?? 0)) {
+        throw new Error('Order is below the market minimum')
+    }
+    console.log({ symbol, last, price, amount, cost })
+
+    if (submit) {
+        const order = await exchange.createOrder(symbol, 'limit', 'buy', amount, price)
+        if (!order.id) throw new Error('Check testnet order history before retrying')
+        console.log('Testnet order ID', order.id)
+        const deadline = Date.now() + 10 * 60_000
+        let current = await exchange.fetchOrder(order.id, symbol)
+        while (current.status === 'open' && Date.now() < deadline) {
+            await wait(Math.min(15_000, Math.max(0, deadline - Date.now())))
+            current = await exchange.fetchOrder(order.id, symbol)
+        }
+        if (current.status === 'open') {
+            try {
+                await exchange.cancelOrder(order.id, symbol)
+            } catch (error) {
+                if (!(error instanceof ccxt.OrderNotFound)) throw error
+            }
+            current = await exchange.fetchOrder(order.id, symbol)
+        }
+        console.log('Final check', current.status, current.filled, current.remaining)
+        if (!['closed', 'canceled', 'expired', 'rejected'].includes(current.status ?? '')) {
+            throw new Error('Check the order in Binance Spot Testnet')
+        }
+    } else {
+        console.log('Preview only. No order sent.')
+    }
+} finally {
+    await exchange.close()
+}
+```
+
+Run `npx tsx binance.mts` to preview. The public price comes from testnet,
+so it can differ from the live market.
+
+## Why round the price first?
+
+At a hypothetical last price of 100 USDT, the limit is 98 USDT. Dividing
+50 by 98 gives about 0.510204 SOL. With an illustrative quantity step of
+0.01 SOL, the order would be for 0.51 SOL, worth 49.98 USDT before fees.
+Passing `50` as the amount would request **50 SOL**.
+
+The code loads the market's actual precision rules before doing that
+calculation. Minimum amount and minimum cost are separate checks. Testnet
+can still reject the order for other reasons, including insufficient funds
+or price filters.
+
+## Submit once and check what filled
+
+Use a dedicated [Binance Spot Testnet](https://testnet.binance.vision/)
+account. Set `BINANCE_TESTNET_KEY` and `BINANCE_TESTNET_SECRET` in your
+environment, then run `SUBMIT_BINANCE_TESTNET=yes npx tsx binance.mts`.
+Each invocation with that flag submits a new testnet order.
+
+The ten-minute deadline runs in your Node process. If the process exits or
+loses connectivity, the order can stay open. Save the ID and check the
+testnet account before retrying. For a persistent service, store the
+deadline and reconcile outstanding orders on startup.
+
+An order can fill between the status check and cancellation. That's why
+the script reads the order again even if cancellation reports
+`OrderNotFound`. A canceled order with a nonzero `filled` quantity means
+you already bought some SOL. Cancellation only removes the remainder.
+
+See the [Binance reference](/docs/exchanges/binance),
+[CCXT TypeScript examples](/docs/examples/ts) and
+[Binance Spot Testnet documentation](https://developers.binance.com/docs/binance-spot-api-docs/testnet).
