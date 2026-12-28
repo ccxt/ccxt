@@ -1499,7 +1499,7 @@ public class BaseExchange implements SharedExchangeSurface {
             }
 
             double missing = parsedX % numPrecisionDigits;
-            missing = Double.parseDouble(decimalToPrecisionImpl(missing, null, ROUND, 8, DECIMAL_PLACES, NO_PADDING));
+            missing = Double.parseDouble(decimalToPrecisionImpl(missing, null, ROUND, Math.max(newNumPrecisionDigits + 4, 8), DECIMAL_PLACES, NO_PADDING));
             String fpError = decimalToPrecisionImpl(missing / numPrecisionDigits, null, ROUND, Math.max(newNumPrecisionDigits, 8), DECIMAL_PLACES, NO_PADDING);
             int fpErrorResult = precisionFromStringImpl(fpError);
 
