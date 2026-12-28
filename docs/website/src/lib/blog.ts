@@ -61,6 +61,35 @@ export function postCanonicalUrl(post: BlogPost): string {
   return `${blogAbsoluteBase}${post.url}`;
 }
 
+// Markdown version of a post, for AI agents: /blog/<slug>.md, linked from llms.txt.
+export function postMarkdownUrl(post: BlogPost): string {
+  return `${postCanonicalUrl(post)}.md`;
+}
+
+export async function getPostMarkdown(post: BlogPost): Promise<string> {
+  // the processed markdown carries fumadocs heading anchors ("## Title [#title]"): drop them
+  const body = (await post.data.getText('processed')).replace(/^(#{1,6} .*?) \[#[^\]\n]+\]$/gm, '$1');
+  const lines = [
+    `# ${post.data.title}`,
+    '',
+    ...(post.data.description ? [`> ${post.data.description}`, ''] : []),
+    `- Author: ${post.data.author}`,
+    `- Published: ${new Date(post.data.date).toISOString().slice(0, 10)}`,
+    ...(post.data.tags.length > 0 ? [`- Tags: ${post.data.tags.join(', ')}`] : []),
+    `- URL: ${postCanonicalUrl(post)}`,
+    '',
+    body.trim(),
+    '',
+  ];
+  return lines.join('\n');
+}
+
+// "## Blog" section of llms.txt: one markdown link per post, newest first.
+export function getBlogLlmsIndex(): string {
+  const links = getSortedPosts().map((post) => `- [${post.data.title}](${postMarkdownUrl(post)})`);
+  return ['## Blog', '', ...links].join('\n');
+}
+
 export function formatPostDate(date: Date | string): string {
   return new Date(date).toLocaleDateString('en-US', {
     year: 'numeric',

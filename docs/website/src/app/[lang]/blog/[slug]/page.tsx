@@ -5,7 +5,7 @@ import { ArrowLeft, Rss } from 'lucide-react';
 import { InlineTOC } from 'fumadocs-ui/components/inline-toc';
 import { BlogTags } from '@/components/blog-tags';
 import { getMDXComponents } from '@/components/mdx';
-import { blog, blogAbsoluteBase, formatPostDate, postCanonicalUrl } from '@/lib/blog';
+import { blog, blogAbsoluteBase, formatPostDate, postCanonicalUrl, postMarkdownUrl } from '@/lib/blog';
 import { appName, basePath } from '@/lib/shared';
 
 // Render on demand, then cache (same policy as the docs pages).
@@ -78,6 +78,7 @@ export async function generateMetadata(props: PageProps<'/[lang]/blog/[slug]'>):
       canonical,
       types: {
         'application/rss+xml': [{ title: `${appName} Blog`, url: `${blogAbsoluteBase}/blog/rss.xml` }],
+        'text/markdown': postMarkdownUrl(page),
       },
     },
     openGraph: {
