@@ -15,8 +15,12 @@ CCXT provides a single, consistent API to interact with cryptocurrency exchanges
 
 ## Blog
 
-Tutorials and announcements, each in Markdown. New posts are listed at https://ccxt.com/blog.
+Tutorials and announcements. Every article has a Markdown version: append `.md` to its URL (`https://ccxt.com/blog/<slug>.md`). New posts are listed at https://ccxt.com/blog.
 
+- [How to align OKX historical funding rates with hourly perpetual candles in Python](https://ccxt.com/blog/okx-funding-hourly-candles-python.md)
+- [How to monitor Hyperliquid account equity and send a threshold alert in TypeScript](https://ccxt.com/blog/hyperliquid-equity-alert-typescript.md)
+- [How to check Bybit wallet balances, margin used and unrealized PnL in TypeScript](https://ccxt.com/blog/bybit-wallet-margin-pnl-typescript.md)
+- [How to list all active Binance USDT spot trading pairs in Python](https://ccxt.com/blog/binance-active-usdt-spot-pairs-python.md)
 - [How to check your Gate spot balance in TypeScript with CCXT](https://ccxt.com/blog/gate-spot-balance-typescript.md)
 - [How to read the Gate order book and calculate the spread in TypeScript](https://ccxt.com/blog/gate-order-book-typescript.md)
 - [How to get OHLCV candles from Gate in Python with CCXT](https://ccxt.com/blog/gate-ohlcv-python.md)
