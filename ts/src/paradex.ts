@@ -4025,7 +4025,7 @@ export default class paradex extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        // the summary takes one market or all of them, so the chain is cut from the whole venue
+        // v2 needs a base_asset when dated options are asked for, so the request covers one currency's chain
         const request: Dict = {
             'asset_kind': 'OPTION,PERP_OPTION',
             'base_asset': code,

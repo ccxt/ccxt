@@ -105,6 +105,14 @@ abstract class Exchange extends _Exchange {
         return this.request ('trades', [ 'public' ], 'GET', params, { 'cost': 1 });
     }
 
+    publicGetV2Markets (params = {}): Promise<Dict> {
+        return this.request ('v2/markets', [ 'public' ], 'GET', params, { 'cost': 1 });
+    }
+
+    publicGetV2MarketsSummary (params = {}): Promise<Dict> {
+        return this.request ('v2/markets/summary', [ 'public' ], 'GET', params, { 'cost': 1 });
+    }
+
     publicGetVaults (params = {}): Promise<Dict> {
         return this.request ('vaults', [ 'public' ], 'GET', params, { 'cost': 1 });
     }
