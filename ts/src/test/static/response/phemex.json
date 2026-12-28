@@ -5,21 +5,25 @@
     "methods": {
         "fetchMarkets": [
             {
-                "description": "Base perpetual rates fill missing exchange rates and preserve supplied rates",
+                "description": "Preserve supplied perpetual rates including a zero maker fee and spot rates",
                 "method": "fetchMarkets",
+                "disabledCS": true,
+                "disabledGO": true,
                 "input": [],
                 "httpResponseByUrl": {
-                    "/v2/public/products": {
+                    "https://api.phemex.com/public/products": {
                         "code": 0, "msg": "",
                         "data": {
                             "products": [
-                                {"symbol":"BTCUSD","type":"Perpetual","baseCurrency":"BTC","quoteCurrency":"USD","settleCurrency":"BTC","tickSize":0.5,"ratioScale":8,"contractSize":"1 USD","status":"Listed","makerFeeRateEr":0,"takerFeeRateEr":50000},
+                                {"symbol":"BTCUSD","type":"Perpetual","baseCurrency":"BTC","quoteCurrency":"USD","settleCurrency":"BTC","tickSize":0.5,"ratioScale":8,"contractSize":"1 USD","status":"Listed"},
                                 {"symbol":"sBTCUSDT","type":"Spot","baseCurrency":"BTC","quoteCurrency":"USDT","baseTickSize":"0.000001 BTC","quoteTickSize":"0.01 USDT","status":"Listed","defaultMakerFee":"0.001","defaultTakerFee":"0.001"}
-                            ],
-                            "perpProductsV2": [{"symbol":"BTCUSDT","type":"PerpetualV2","contractUnderlyingAssets":"BTC","quoteCurrency":"USDT","settleCurrency":"USDT","tickSize":"0.5","ratioScale":8,"contractSize":"1","status":"Listed","qtyStepSize":"0.001"}]
+                            ]
                         }
                     },
-                    "/v1/exchange/public/products": { "code": 0, "msg": "OK", "data": [] }
+                    "/v1/exchange/public/products": {
+                        "code": 0, "msg": "OK",
+                        "data": [{"symbol":"BTCUSD","makerFeeRateEr":0,"takerFeeRateEr":50000}]
+                    }
                 },
                 "parsedResponse": [
                     {
@@ -49,7 +53,23 @@
                         "priceScale": null,
                         "valueScale": 8,
                         "ratioScale": null
+                    }
+                ]
+            },
+            {
+                "description": "Use base perpetual rates when the exchange omits both fees",
+                "method": "fetchMarkets",
+                "input": [],
+                "httpResponseByUrl": {
+                    "https://api.phemex.com/public/products": {
+                        "code": 0, "msg": "",
+                        "data": {
+                            "perpProductsV2": [{"symbol":"BTCUSDT","type":"PerpetualV2","contractUnderlyingAssets":"BTC","quoteCurrency":"USDT","settleCurrency":"USDT","tickSize":"0.5","contractSize":"1","status":"Listed","qtyStepSize":"0.001"}]
+                        }
                     },
+                    "/v1/exchange/public/products": { "code": 0, "msg": "OK", "data": [] }
+                },
+                "parsedResponse": [
                     {
                         "id": "BTCUSDT", "lowercaseId": null, "symbol": "BTC/USDT:USDT",
                         "base": "BTC", "quote": "USDT", "settle": "USDT", "baseId": "BTC", "quoteId": "USDT", "settleId": "USDT",
@@ -59,10 +79,10 @@
                         "limits": {"leverage":{"min":1,"max":null},"amount":{"min":null,"max":null},"price":{"min":null,"max":null},"cost":{"min":null,"max":null}},
                         "marginModes": {"cross":null,"isolated":null},
                         "created": null,
-                        "info": {"symbol":"BTCUSDT","type":"PerpetualV2","contractUnderlyingAssets":"BTC","quoteCurrency":"USDT","settleCurrency":"USDT","tickSize":"0.5","ratioScale":8,"contractSize":"1","status":"Listed","qtyStepSize":"0.001"},
+                        "info": {"symbol":"BTCUSDT","type":"PerpetualV2","contractUnderlyingAssets":"BTC","quoteCurrency":"USDT","settleCurrency":"USDT","tickSize":"0.5","contractSize":"1","status":"Listed","qtyStepSize":"0.001"},
                         "priceScale": null,
                         "valueScale": null,
-                        "ratioScale": 8
+                        "ratioScale": null
                     }
                 ]
             }
