@@ -305,6 +305,7 @@ impl ExchangeBase for Hyperliquid {
                 "extract_type_from_delta" => Value::Arr(self.extract_type_from_delta(arg_list_borrow(args, 0))),
                 "format_vault_address" => { let __da0 = arg_ref(args, 0).as_text(); Value::from(self.format_vault_address(__da0.as_deref())) },
                 "handle_public_address" => { let __da0 = arg_ref(args, 0).as_text(); { let (__a, __b) = self.handle_public_address(__da0.as_deref().unwrap_or(""), arg_dict_borrow(args, 1)); Value::Array(vec![Value::from(__a), Value::Dict(__b)]) } },
+                "handle_optional_public_address" => { let __da0 = arg_ref(args, 0).as_text(); { let (__a, __b) = self.handle_optional_public_address(__da0.as_deref().unwrap_or(""), arg_dict_borrow(args, 1)); Value::Array(vec![Value::from(__a), Value::Dict(__b)]) } },
                 "coin_to_market_id" => { let __da0 = arg_ref(args, 0).as_text(); Value::from(self.coin_to_market_id(__da0.as_deref())) },
                 "handle_errors" => { let __da1 = arg_ref(args, 1).as_text(); let __da2 = arg_ref(args, 2).as_text(); let __da3 = arg_ref(args, 3).as_text(); let __da5 = arg_ref(args, 5).as_text(); let __da8 = arg_ref(args, 8).as_text(); (if let Some(__b) = self.handle_errors(arg_ref(args, 0).as_i64().unwrap_or(0), __da1.as_deref().unwrap_or(""), __da2.as_deref().unwrap_or(""), __da3.as_deref().unwrap_or(""), arg_dict_borrow(args, 4), __da5.as_deref().unwrap_or(""), arg_ref(args, 6), arg_opt_dict_borrow(args, 7), __da8.as_deref()) { Value::Bool(__b) } else { Value::Null }) },
                 "sign" => { let __da0 = arg_ref(args, 0).as_text(); let __da2 = arg_ref(args, 2).as_text(); Value::Dict(self.sign(__da0.as_deref().unwrap_or(""), arg_list_borrow(args, 1), __da2.as_deref().unwrap_or(""), arg_val(args, 3))) },
@@ -1478,15 +1479,59 @@ impl Hyperliquid {
         let mut limit: Option<i64> = limit;
         let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
-            let (__d0_1, __d1_2) = self.handle_public_address("fetchTrades", &(params));
+            let (__d0_1, __d1_2) = self.handle_optional_public_address("fetchTrades", &(params));
             let mut userAddress: Option<String> = __d0_1;
             let mut paramsPublicAddress: Dict = __d1_2;
+            let mut defaultMethod: String = ((if (userAddress).is_none() { "recentTrades" } else { "userFills" })).to_string();
+            let mut method: Option<String> = self.safe_string_opt({ let (__a, __b) = self.handle_option_and_params(&(paramsPublicAddress), Value::from("fetchTrades"), Value::from("method"), &[Value::from((defaultMethod).as_str())]); Value::Array(vec![__a, Value::Dict(__b)]) }, &(0i64), &[]);
+            let mut paramsMethod: Dict = self.safe_dict_or({ let (__a, __b) = self.handle_option_and_params(paramsPublicAddress, Value::from("fetchTrades"), Value::from("method"), &[Value::from(defaultMethod)]); Value::Array(vec![__a, Value::Dict(__b)]) }, &(1i64), Value::Null);
+            if (((((method).as_deref()) != Some("recentTrades"))) && ((userAddress).is_none())) {
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchTrades() requires a user parameter inside 'params' or the wallet address set")));
+            }
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let mut market: Option<Market> = None;
             if true {
                 market = Some(match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) });
+            }
+            if (((method).as_deref()) == Some("recentTrades")) {
+                if (market).is_none() {
+                    panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchTrades() requires a symbol argument for the market's public trades")));
+                }
+                let mut coin: Option<String> = (if (((if let Some(__m) = (market).as_ref() { Some(__m.swap) } else { None })) == Some(true)) { self.safe_string_k_opt(&(market), "baseName", &[]) } else { (if let Some(__s) = (if let Some(__m) = (market).as_ref() { __m.id.as_deref() } else { None }) { Some(__s.to_string()) } else { None }) });
+                let mut recentRequest: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("type".to_string(), Value::from("recentTrades")); __m.insert("coin".to_string(), Value::from(coin)); __m };
+                let mut recentResponse: Value = { let __a0 = Value::Dict(self.extend_t(Value::Map(recentRequest), &[&(paramsMethod)])); self.call_method(Value::Str("public_post_info".into()), &[&__a0]).await };
+                let mut recentTrades: List = self.info_list(&(recentResponse));
+                //
+                //     [
+                //         {
+                //             "coin": "ETH",
+                //             "side": "B",
+                //             "px": "1589.3",
+                //             "sz": "0.0157",
+                //             "time": 1798358636076,
+                //             "hash": "0xf571ec38731fbadff6eb044bdeb8fa01cf00041e0e12d9b2993a978b321394ca",
+                //             "tid": 14781995055106,
+                //             "users": [ "0x1111111111111111111111111111111111111111", "0x2222222222222222222222222222222222222222" ]
+                //         }
+                //     ]
+                //
+                // newest first, trades of one timestamp in reverse execution order and trade ids are not sequential,
+                // so the order is kept by parsing in reverse instead of sorting by timestamp and id
+                let recentLength: i64 = ((recentTrades).len() as i64);
+                let mut result: List = List::default();
+                {
+                    let mut i: i64 = 0i64;
+                    let __end_3: i64 = recentLength;
+                    let __step_4: i64 = 1i64;
+                    let mut __first_5 = true;
+                    while { if !__first_5 { i += __step_4; } __first_5 = false; i < __end_3 } {
+                        let mut recentTrade: Dict = self.safe_dict_or(&(recentTrades), &(((((recentLength) - (1i64))) - (i))), Value::Null);
+                        Arc::make_mut(&mut result).push(Value::Dict((Self::__slot_parse_trade(self, Value::Dict(recentTrade), (market).as_ref())).unwrap_or_default()));
+                    }
+                }
+                return Value::Arr(self.filter_by_symbol_since_limit(result, (if let Some(__m) = (market).as_ref() { Some(__m.symbol.as_str()) } else { None }), since, limit, &[]));
             }
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("user".to_string(), Value::from(userAddress)); __m };
             if (since).is_some() {
@@ -1495,8 +1540,8 @@ impl Hyperliquid {
             } else {
                 { let __key = ("type").to_string(); let __item = Value::from("userFills"); request.insert(__key, __item); }
             }
-            let until: Option<i64> = self.safe_integer_k_i64(&(paramsPublicAddress), "until");
-            let mut paramsOmitted: Dict = self.omit_t(paramsPublicAddress, &["until"], &[]);
+            let until: Option<i64> = self.safe_integer_k_i64(&(paramsMethod), "until");
+            let mut paramsOmitted: Dict = self.omit_t(paramsMethod, &["until"], &[]);
             if (until).is_some() {
                 { let __key = ("endTime").to_string(); let __item = Value::from(until); request.insert(__key, __item); }
             }
@@ -5312,6 +5357,16 @@ impl Hyperliquid {
     }
 
     pub fn handle_public_address(&self, methodName: &str, params: &Dict) -> (Option<String>, Dict) {
+        let (__d0_1, __d1_2) = self.handle_optional_public_address(methodName, params);
+        let mut user: Option<String> = __d0_1;
+        let mut paramsAddress: Dict = __d1_2;
+        if (user).is_none() {
+            panic!("{}", arguments_required(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", methodName, "() requires a user parameter inside 'params' or the wallet address set")));
+        }
+        return { let __v = &(Arc::new(vec![Value::from(user), Value::Dict(paramsAddress)])); let __a = KeyRead::read(&__v, &Value::Int(0)).as_text().map(Cow::into_owned); let __b = if let Value::Dict(__d) = KeyRead::read(&__v, &Value::Int(1)) { __d } else { Dict::default() }; (__a, __b) };
+    }
+
+    pub fn handle_optional_public_address(&self, methodName: &str, params: &Dict) -> (Option<String>, Dict) {
         let (__d0_1, __d1_2) = self.handle_option_string_and_params2(params, Value::from(methodName), Value::from("user"), Value::from("subAccountAddress"), &[]);
         let mut userAux: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
         let mut paramsUser: Dict = __d1_2;
@@ -5324,7 +5379,7 @@ impl Hyperliquid {
         if (((self.walletAddress).is_some()) && ((((self.walletAddress).as_deref()) != Some("")))) {
             return { let __v = &(Arc::new(vec![Value::from((self.walletAddress).as_deref()), Value::Dict(paramsAddress)])); let __a = KeyRead::read(&__v, &Value::Int(0)).as_text().map(Cow::into_owned); let __b = if let Value::Dict(__d) = KeyRead::read(&__v, &Value::Int(1)) { __d } else { Dict::default() }; (__a, __b) };
         }
-        panic!("{}", arguments_required(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", methodName, "() requires a user parameter inside 'params' or the wallet address set")));
+        return { let __v = &(Arc::new(vec![Value::Null, Value::Dict(paramsAddress)])); let __a = KeyRead::read(&__v, &Value::Int(0)).as_text().map(Cow::into_owned); let __b = if let Value::Dict(__d) = KeyRead::read(&__v, &Value::Int(1)) { __d } else { Dict::default() }; (__a, __b) };
     }
 
     pub fn coin_to_market_id(&self, coin: Option<&str>) -> Option<String> {
