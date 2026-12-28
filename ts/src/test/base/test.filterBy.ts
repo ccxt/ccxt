@@ -42,6 +42,28 @@ function testFilterBy () {
     }
     const selected = exchange.filterByArray (rows, 'symbol', symbols, false);
     testSharedMethods.assertDeepEqual (exchange, undefined, 'testFilterByArray', selected, expected);
+    // A limit of 0 must return no entries on every path, not the whole array.
+    const ascending = [
+        { 'timestamp': 1 },
+        { 'timestamp': 2 },
+        { 'timestamp': 3 },
+    ];
+    const descending = [
+        { 'timestamp': 3 },
+        { 'timestamp': 2 },
+        { 'timestamp': 1 },
+    ];
+    testSharedMethods.assertDeepEqual (exchange, undefined, 'testFilterByLimitZeroAscending', exchange.filterByLimit (ascending, 0), []);
+    testSharedMethods.assertDeepEqual (exchange, undefined, 'testFilterByLimitZeroDescending', exchange.filterByLimit (descending, 0), []);
+    testSharedMethods.assertDeepEqual (exchange, undefined, 'testFilterByLimitZeroFromStartAscending', exchange.filterByLimit (ascending, 0, 'timestamp', true), []);
+    testSharedMethods.assertDeepEqual (exchange, undefined, 'testFilterByLimitZeroFromStartDescending', exchange.filterByLimit (descending, 0, 'timestamp', true), []);
+    testSharedMethods.assertDeepEqual (exchange, undefined, 'testFilterBySinceLimitZeroTail', exchange.filterBySinceLimit (ascending, undefined, 0, 'timestamp', true), []);
+    testSharedMethods.assertDeepEqual (exchange, undefined, 'testFilterBySinceLimitZero', exchange.filterBySinceLimit (ascending, undefined, 0), []);
+    testSharedMethods.assertDeepEqual (exchange, undefined, 'testFilterByValueSinceLimitZeroTail', exchange.filterByValueSinceLimit (ascending, 'symbol', undefined, undefined, 0, 'timestamp', true), []);
+    testSharedMethods.assertDeepEqual (exchange, undefined, 'testFilterByValueSinceLimitZero', exchange.filterByValueSinceLimit (ascending, 'symbol', undefined, undefined, 0), []);
+    // A positive or undefined limit keeps its existing behaviour.
+    testSharedMethods.assertDeepEqual (exchange, undefined, 'testFilterByLimitTwo', exchange.filterByLimit (ascending, 2), [ { 'timestamp': 2 }, { 'timestamp': 3 } ]);
+    testSharedMethods.assertDeepEqual (exchange, undefined, 'testFilterByLimitUndefined', exchange.filterByLimit (ascending, undefined), ascending);
 }
 
 export default testFilterBy;

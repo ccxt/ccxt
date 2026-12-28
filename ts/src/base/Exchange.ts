@@ -3387,6 +3387,9 @@ export class BaseExchange {
     }
 
     filterByLimit (array: List, limit: Int = undefined, key: IndexType = 'timestamp', fromStart: boolean = false): List {
+        if (limit === 0) {
+            return [];
+        }
         if (limit !== undefined && limit !== null) {
             const arrayLength = array.length;
             if (arrayLength > 0) {
@@ -3412,7 +3415,7 @@ export class BaseExchange {
     }
 
     filterBySinceLimit (array: object[] | undefined, since: Int = undefined, limit: Int = undefined, key: IndexType = 'timestamp', tail: boolean = false): List {
-        if (array === undefined) {
+        if (array === undefined || limit === 0) {
             return [];
         }
         const sinceIsDefined = since !== undefined && since !== null;
@@ -3438,6 +3441,9 @@ export class BaseExchange {
     }
 
     filterByValueSinceLimit (array: object[] | undefined, field: IndexType, value: Str = undefined, since: Int = undefined, limit: Int = undefined, key: string = 'timestamp', tail: boolean = false): List {
+        if (limit === 0) {
+            return [];
+        }
         const valueIsDefined = this.valueIsDefined (value);
         const sinceIsDefined = since !== undefined && since !== null;
         const parsedArray: List = this.toArray (array);
