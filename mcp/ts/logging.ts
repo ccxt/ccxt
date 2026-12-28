@@ -7,12 +7,38 @@
 export type LogLevel = 'debug' | 'info' | 'warning' | 'error';
 
 let redactor: (text: string) => string = (text) => text;
+let stderrBroken = false;
+
+// When a stdio host disconnects abruptly, the stderr pipe closes and subsequent writes
+// emit EPIPE. Without an error listener and broken-pipe guard, stderr EPIPE turns into
+// an uncaughtException whose handler logs back to stderr in an infinite 100% CPU loop.
+process.stderr.on ('error', () => {
+    stderrBroken = true;
+});
+process.stderr.on ('close', () => {
+    stderrBroken = true;
+});
+
+function safeStderrWrite (text: string): void {
+    if (stderrBroken || !process.stderr.writable || process.stderr.destroyed) {
+        return;
+    }
+    try {
+        process.stderr.write (text, (err) => {
+            if (err) {
+                stderrBroken = true;
+            }
+        });
+    } catch (e) {
+        stderrBroken = true;
+    }
+}
 
 // stray library output (ccxt included) could carry secret material, so the reroute also
 // runs every line through the redactor once it is wired up
 const stderrWrite = (...args: any[]) => {
     const line = args.map ((arg) => ((typeof arg === 'string') ? arg : safeStringify (arg))).join (' ');
-    process.stderr.write (redactor (line) + '\n');
+    safeStderrWrite (redactor (line) + '\n');
 };
 
 console.log = stderrWrite;
@@ -27,7 +53,7 @@ export function setLogRedactor (fn: (text: string) => string): void {
 
 export function log (level: LogLevel, message: string, data?: any): void {
     const line = data === undefined ? message : message + ' ' + safeStringify (data);
-    process.stderr.write ('[ccxt-mcp] [' + level + '] ' + redactor (line) + '\n');
+    safeStderrWrite ('[ccxt-mcp] [' + level + '] ' + redactor (line) + '\n');
 }
 
 function safeStringify (value: any): string {
