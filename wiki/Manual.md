@@ -9475,7 +9475,48 @@ These issues can arise for several reasons:
 
 #### 1. System Clock Desynchronization
 Your device’s system clock may not be properly synchronized with global time standards, leading to timestamp discrepancies.
-To resolve this, ensure your system clock is accurate to the millisecond. This should not be a one-time adjustment — configure your operating system to synchronize time periodically (e.g., every hour) to maintain accuracy.
+To resolve this, ensure your system clock is accurate to the millisecond. This should not be a one-time adjustment — configure your operating system to synchronize time periodically (e.g., every hour) to maintain accuracy. For Windows OS:
+
+
+- **Fix for Linux**
+
+```bash
+# Enable automatic NTP sync
+sudo timedatectl set-ntp true
+# Configure reliable NTP servers and a 15-minute (900s) max poll interval
+sudo mkdir -p /etc/systemd/timesyncd.conf.d
+sudo tee /etc/systemd/timesyncd.conf.d/local.conf > /dev/null <<'EOF'
+[Time]
+NTP=time.cloudflare.com pool.ntp.org
+PollIntervalMaxSec=900
+EOF
+# Restart service to apply changes
+sudo systemctl restart systemd-timesyncd
+```
+
+- **Fix for Mac**
+```
+# Enable automatic network time and set Cloudflare NTP server
+sudo systemsetup -setusingnetworktime on
+sudo systemsetup -setnetworktimeserver time.cloudflare.com
+# Force an immediate sync
+sudo sntp -sS time.cloudflare.com
+```
+
+- **Fix for Windows**
+```powershell
+# Set Windows Time service to start automatically and start it
+sc.exe config w32time start= auto
+Start-Service w32time
+# Configure reliable NTP peers (Cloudflare + Windows)
+w32tm /config /syncfromflags:manual /manualpeerlist:"time.cloudflare.com,0x9 time.windows.com,0x9" /reliable:NO /update
+# Change sync interval from 7 days to 15 minutes (900 seconds)
+reg add "HKLM\SYSTEM\CurrentControlSet\Services\W32Time\TimeProviders\NtpClient" /v SpecialPollInterval /t REG_DWORD /d 900 /f
+# Restart service and force immediate sync
+Restart-Service w32time
+w32tm /resync /force
+```
+
 
 #### 2. Network Latency or Delayed Requests
 If your device’s clock is correctly synchronized but network delays cause requests to take longer than the exchange’s accepted window (commonly around `5` seconds, though this varies by exchange), your request may be rejected.
