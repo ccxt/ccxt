@@ -18,7 +18,7 @@ if unit_exists chrony || unit_exists chronyd; then
   SVC=$(unit_exists chrony && echo chrony || echo chronyd)
   CONF=$([ -f /etc/chrony/chrony.conf ] && echo /etc/chrony/chrony.conf || echo /etc/chrony.conf)
 
-  grep -q "time.cloudflare.com" "$CONF" || echo "server time.cloudflare.com iburst maxpoll 10" | sudo tee -a "$CONF"
+  grep -qE '^[[:space:]]*(server|pool)[[:space:]]+time\.cloudflare\.com' "$CONF" || echo "server time.cloudflare.com iburst maxpoll 10" | sudo tee -a "$CONF"
   sudo systemctl enable --now "$SVC"
   sudo systemctl restart "$SVC"
   sudo chronyc makestep
