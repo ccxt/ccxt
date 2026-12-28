@@ -9475,7 +9475,7 @@ These issues can arise for several reasons:
 
 #### 1. System Clock Desynchronization
 Your device’s system clock may not be properly synchronized with global time standards, leading to timestamp discrepancies.
-To resolve this, ensure your system clock is accurate to the millisecond. This should not be a one-time adjustment — configure your operating system to synchronize time periodically (e.g., every hour) to maintain accuracy. For Windows OS:
+To resolve this, ensure your system clock is accurate to the millisecond. This should not be a one-time adjustment — configure your operating system to synchronize time periodically (e.g., every hour) to maintain accuracy.
 
 
 - **Fix for Linux**
