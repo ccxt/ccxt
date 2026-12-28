@@ -964,33 +964,75 @@ export default class foxbit extends Exchange {
     /**
      * @ignore
      * @method
-     * @name foxbit#orderTypeToRequest
-     * @description validates an order type and converts it to the exchange order type, a limit or market order with a trigger price is a stop order
+     * @name foxbit#createOrderRequest
+     * @description helper function to build the request of an order
+     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market', 'limit', 'stop_market', 'stop_limit', 'instant'
-     * @param {float} [triggerPrice] the trigger price of the order
-     * @returns {string} the exchange order type
+     * @param {string} side 'buy' or 'sell'
+     * @param {float} amount how much you want to trade in units of the base currency
+     * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} request to be sent to the exchange
      */
-    orderTypeToRequest (type: string, triggerPrice: Num = undefined): string {
-        const typeValue = type.toUpperCase ();
-        if (typeValue !== 'LIMIT' && typeValue !== 'MARKET' && typeValue !== 'STOP_MARKET' && typeValue !== 'STOP_LIMIT' && typeValue !== 'INSTANT') {
-            throw new InvalidOrder ('Invalid order type: ' + typeValue + '. Must be one of: limit, market, stop_market, stop_limit, instant.');
+    createOrderRequest (symbol: Str, type: Str, side: Str, amount: Num, price: Num = undefined, params: Dict = {}): Dict {
+        if (type === undefined) {
+            throw new ArgumentsRequired (this.id + ' createOrder() requires a type argument');
         }
-        if (triggerPrice === undefined) {
-            if (typeValue === 'STOP_MARKET' || typeValue === 'STOP_LIMIT') {
-                throw new InvalidOrder ('Invalid order type: ' + typeValue + '. Must have triggerPrice.');
+        if (side === undefined) {
+            throw new ArgumentsRequired (this.id + ' createOrder() requires a side argument');
+        }
+        const market = this.market (symbol);
+        const timeInForce = this.safeStringUpper (params, 'timeInForce');
+        const postOnly = this.safeBool (params, 'postOnly', false);
+        const triggerPrice = this.safeNumber2 (params, 'triggerPrice', 'stopPrice');
+        let uppercaseType = type.toUpperCase ();
+        if (uppercaseType !== 'LIMIT' && uppercaseType !== 'MARKET' && uppercaseType !== 'STOP_MARKET' && uppercaseType !== 'STOP_LIMIT' && uppercaseType !== 'INSTANT') {
+            throw new InvalidOrder (this.id + ' createOrder() does not support ' + type + ' orders, the type must be one of limit, market, stop_market, stop_limit, instant');
+        }
+        if (triggerPrice !== undefined) {
+            if (uppercaseType === 'INSTANT') {
+                throw new InvalidOrder (this.id + ' createOrder() does not support a triggerPrice parameter for ' + type + ' orders');
             }
-            return typeValue;
+            if (uppercaseType === 'LIMIT') {
+                uppercaseType = 'STOP_LIMIT';
+            } else if (uppercaseType === 'MARKET') {
+                uppercaseType = 'STOP_MARKET';
+            }
+        } else if (uppercaseType === 'STOP_MARKET' || uppercaseType === 'STOP_LIMIT') {
+            throw new InvalidOrder (this.id + ' createOrder() requires a triggerPrice parameter for ' + type + ' orders');
         }
-        if (typeValue === 'INSTANT') {
-            throw new InvalidOrder ('Invalid order type: ' + typeValue + '. Does not support triggerPrice.');
+        const request: Dict = {
+            'market_symbol': market['id'],
+            'side': side.toUpperCase (),
+            'type': uppercaseType,
+        };
+        if (timeInForce !== undefined) {
+            if (timeInForce === 'PO') {
+                request['post_only'] = true;
+            } else {
+                request['time_in_force'] = timeInForce;
+            }
         }
-        if (typeValue === 'LIMIT') {
-            return 'STOP_LIMIT';
+        if (postOnly) {
+            request['post_only'] = true;
         }
-        if (typeValue === 'MARKET') {
-            return 'STOP_MARKET';
+        if (triggerPrice !== undefined) {
+            request['stop_price'] = this.priceToPrecision (symbol, triggerPrice);
         }
-        return typeValue;
+        if (uppercaseType === 'INSTANT') {
+            request['amount'] = this.priceToPrecision (symbol, amount);
+        } else {
+            request['quantity'] = this.amountToPrecision (symbol, amount);
+        }
+        if (uppercaseType === 'LIMIT' || uppercaseType === 'STOP_LIMIT') {
+            request['price'] = this.priceToPrecision (symbol, price);
+        }
+        const clientOrderId = this.safeString (params, 'clientOrderId');
+        if (clientOrderId !== undefined) {
+            request['client_order_id'] = clientOrderId;
+        }
+        const paramsOmitted: Dict = this.omit (params, [ 'timeInForce', 'postOnly', 'triggerPrice', 'stopPrice', 'clientOrderId' ]);
+        return this.extend (request, paramsOmitted);
     }
 
     /**
@@ -1015,43 +1057,8 @@ export default class foxbit extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const timeInForce = this.safeStringUpper (params, 'timeInForce');
-        const postOnly = this.safeBool (params, 'postOnly', false);
-        const triggerPrice = this.safeNumber (params, 'triggerPrice');
-        const typeValue = this.orderTypeToRequest (type, triggerPrice);
-        this.checkRequiredArgument ('createOrder', side, 'side');
-        const request: Dict = {
-            'market_symbol': market['id'],
-            'side': side.toUpperCase (),
-            'type': typeValue,
-        };
-        if (timeInForce !== undefined) {
-            if (timeInForce === 'PO') {
-                request['post_only'] = true;
-            } else {
-                request['time_in_force'] = timeInForce;
-            }
-        }
-        if (postOnly) {
-            request['post_only'] = true;
-        }
-        if (triggerPrice !== undefined) {
-            request['stop_price'] = this.priceToPrecision (symbol, triggerPrice);
-        }
-        if (typeValue === 'INSTANT') {
-            request['amount'] = this.priceToPrecision (symbol, amount);
-        } else {
-            request['quantity'] = this.amountToPrecision (symbol, amount);
-        }
-        if (typeValue === 'LIMIT' || typeValue === 'STOP_LIMIT') {
-            request['price'] = this.priceToPrecision (symbol, price);
-        }
-        const clientOrderId = this.safeString (params, 'clientOrderId');
-        if (clientOrderId !== undefined) {
-            request['client_order_id'] = clientOrderId;
-        }
-        const paramsOmitted: Dict = this.omit (params, [ 'timeInForce', 'postOnly', 'triggerPrice', 'clientOrderId' ]);
-        const response = await this.v3PrivatePostOrders (this.extend (request, paramsOmitted));
+        const request = this.createOrderRequest (symbol, type, side, amount, price, params);
+        const response = await this.v3PrivatePostOrders (request);
         // {
         //     "id": 1234567890,
         //     "sn": "OKMAKSDHRVVREK",
@@ -1077,42 +1084,13 @@ export default class foxbit extends Exchange {
         for (let i = 0; i < orders.length; i++) {
             const order = this.safeDict (orders, i);
             const symbol = this.safeString (order, 'symbol');
-            const market = this.market (symbol);
-            let orderParams: Dict = this.safeDict (order, 'params', {});
-            const timeInForce = this.safeStringUpper (orderParams, 'timeInForce');
-            const postOnly = this.safeBool (orderParams, 'postOnly', false);
-            const triggerPrice = this.safeNumber (orderParams, 'triggerPrice');
-            const type = this.orderTypeToRequest (this.safeString (order, 'type', ''), triggerPrice);
-            const request: Dict = {
-                'market_symbol': market['id'],
-                'side': this.safeStringUpper (order, 'side'),
-                'type': type,
-            };
-            if (timeInForce !== undefined) {
-                if (timeInForce === 'PO') {
-                    request['post_only'] = true;
-                } else {
-                    request['time_in_force'] = timeInForce;
-                }
-                orderParams = this.omit (orderParams, 'timeInForce');
-            }
-            if (postOnly) {
-                request['post_only'] = true;
-                orderParams = this.omit (orderParams, 'postOnly');
-            }
-            if (triggerPrice !== undefined) {
-                request['stop_price'] = this.priceToPrecision (symbol, triggerPrice);
-                orderParams = this.omit (orderParams, 'triggerPrice');
-            }
-            if (type === 'INSTANT') {
-                request['amount'] = this.priceToPrecision (symbol, this.safeString (order, 'amount'));
-            } else {
-                request['quantity'] = this.amountToPrecision (symbol, this.safeString (order, 'amount'));
-            }
-            if (type === 'LIMIT' || type === 'STOP_LIMIT') {
-                request['price'] = this.priceToPrecision (symbol, this.safeString (order, 'price'));
-            }
-            ordersRequests.push (this.extend (request, orderParams));
+            const type = this.safeString (order, 'type');
+            const side = this.safeString (order, 'side');
+            const amount = this.safeNumber (order, 'amount');
+            const price = this.safeNumber (order, 'price');
+            const orderParams = this.safeDict (order, 'params', {});
+            const orderRequest = this.createOrderRequest (symbol, type, side, amount, price, orderParams);
+            ordersRequests.push (orderRequest);
         }
         const createOrdersRequest = { 'data': ordersRequests };
         const response = await this.v3PrivatePostOrdersBatch (this.extend (createOrdersRequest, params));
