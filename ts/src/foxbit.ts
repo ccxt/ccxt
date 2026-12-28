@@ -962,18 +962,50 @@ export default class foxbit extends Exchange {
     }
 
     /**
+     * @ignore
+     * @method
+     * @name foxbit#orderTypeToRequest
+     * @description validates an order type and converts it to the exchange order type, a limit or market order with a trigger price is a stop order
+     * @param {string} type 'market', 'limit', 'stop_market', 'stop_limit', 'instant'
+     * @param {float} [triggerPrice] the trigger price of the order
+     * @returns {string} the exchange order type
+     */
+    orderTypeToRequest (type: string, triggerPrice: Num = undefined): string {
+        const typeValue = type.toUpperCase ();
+        if (typeValue !== 'LIMIT' && typeValue !== 'MARKET' && typeValue !== 'STOP_MARKET' && typeValue !== 'STOP_LIMIT' && typeValue !== 'INSTANT') {
+            throw new InvalidOrder ('Invalid order type: ' + typeValue + '. Must be one of: limit, market, stop_market, stop_limit, instant.');
+        }
+        if (triggerPrice === undefined) {
+            if (typeValue === 'STOP_MARKET' || typeValue === 'STOP_LIMIT') {
+                throw new InvalidOrder ('Invalid order type: ' + typeValue + '. Must have triggerPrice.');
+            }
+            return typeValue;
+        }
+        if (typeValue === 'INSTANT') {
+            throw new InvalidOrder ('Invalid order type: ' + typeValue + '. Does not support triggerPrice.');
+        }
+        if (typeValue === 'LIMIT') {
+            return 'STOP_LIMIT';
+        }
+        if (typeValue === 'MARKET') {
+            return 'STOP_MARKET';
+        }
+        return typeValue;
+    }
+
+    /**
      * @method
      * @name foxbit#createOrder
      * @description Create an order with the specified characteristics
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_create
      * @param {string} symbol unified symbol of the market to create an order in
-     * @param {string} type 'market', 'limit', 'stop_market', 'stop_limit', 'instant'
+     * @param {string} type 'market', 'limit', 'stop_market', 'stop_limit', 'instant', a 'market' or 'limit' order with params.triggerPrice is sent as a stop order
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] "GTC", "FOK", "IOC", "PO"
-     * @param {float} [params.triggerPrice] The time in force for the order. One of GTC, FOK, IOC, PO. See .features or foxbit's doc to see more details.
+     * @param {float} [params.triggerPrice] the price at which a stop order is triggered, required for 'stop_market' and 'stop_limit', not supported for 'instant'
      * @param {bool} [params.postOnly] true or false whether the order is post-only
      * @param {string} [params.clientOrderId] a unique identifier for the order
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
@@ -983,24 +1015,16 @@ export default class foxbit extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const typeValue: OrderType = type.toUpperCase ();
-        if (typeValue !== 'LIMIT' && typeValue !== 'MARKET' && typeValue !== 'STOP_MARKET' && typeValue !== 'STOP_LIMIT' && typeValue !== 'INSTANT') {
-            throw new InvalidOrder ('Invalid order type: ' + typeValue + '. Must be one of: limit, market, stop_market, stop_limit, instant.');
-        }
         const timeInForce = this.safeStringUpper (params, 'timeInForce');
         const postOnly = this.safeBool (params, 'postOnly', false);
         const triggerPrice = this.safeNumber (params, 'triggerPrice');
+        const typeValue = this.orderTypeToRequest (type, triggerPrice);
         this.checkRequiredArgument ('createOrder', side, 'side');
         const request: Dict = {
             'market_symbol': market['id'],
             'side': side.toUpperCase (),
             'type': typeValue,
         };
-        if (typeValue === 'STOP_MARKET' || typeValue === 'STOP_LIMIT') {
-            if (triggerPrice === undefined) {
-                throw new InvalidOrder ('Invalid order type: ' + typeValue + '. Must have triggerPrice.');
-            }
-        }
         if (timeInForce !== undefined) {
             if (timeInForce === 'PO') {
                 request['post_only'] = true;
@@ -1054,24 +1078,16 @@ export default class foxbit extends Exchange {
             const order = this.safeDict (orders, i);
             const symbol = this.safeString (order, 'symbol');
             const market = this.market (symbol);
-            const type = this.safeStringUpper (order, 'type', '');
             let orderParams: Dict = this.safeDict (order, 'params', {});
-            if (type !== 'LIMIT' && type !== 'MARKET' && type !== 'STOP_MARKET' && type !== 'STOP_LIMIT' && type !== 'INSTANT') {
-                throw new InvalidOrder ('Invalid order type: ' + type + '. Must be one of: limit, market, stop_market, stop_limit, instant.');
-            }
             const timeInForce = this.safeStringUpper (orderParams, 'timeInForce');
             const postOnly = this.safeBool (orderParams, 'postOnly', false);
             const triggerPrice = this.safeNumber (orderParams, 'triggerPrice');
+            const type = this.orderTypeToRequest (this.safeString (order, 'type', ''), triggerPrice);
             const request: Dict = {
                 'market_symbol': market['id'],
                 'side': this.safeStringUpper (order, 'side'),
                 'type': type,
             };
-            if (type === 'STOP_MARKET' || type === 'STOP_LIMIT') {
-                if (triggerPrice === undefined) {
-                    throw new InvalidOrder ('Invalid order type: ' + type + '. Must have triggerPrice.');
-                }
-            }
             if (timeInForce !== undefined) {
                 if (timeInForce === 'PO') {
                     request['post_only'] = true;
