@@ -873,6 +873,14 @@ public partial class BaseExchange
         {
             result["index"] = typed.index;
         }
+        if (typed.cfd != null)
+        {
+            result["cfd"] = typed.cfd;
+        }
+        if (typed.tokenized != null)
+        {
+            result["tokenized"] = typed.tokenized;
+        }
         if (typed.stock != null)
         {
             result["stock"] = typed.stock;
