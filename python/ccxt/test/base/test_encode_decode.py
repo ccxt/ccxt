@@ -23,7 +23,6 @@ def test_encode():
     decoded = exchange.decode(encoded)
     assert decoded == input, 'decoded should be equal to input, got ' + decoded + ' instead of ' + input
 
-
 def test_decode():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
@@ -32,7 +31,6 @@ def test_decode():
     encoded = exchange.encode(input)
     decoded = exchange.decode(encoded)
     assert decoded == input, 'decoded should be equal to input, got ' + decoded + ' instead of ' + input
-
 
 def test_encode_decode():
     test_encode()

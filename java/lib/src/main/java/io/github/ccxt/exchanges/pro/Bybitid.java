@@ -12,88 +12,21 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
-public class Bybitid extends io.github.ccxt.exchanges.Bybitid
-{
-   public Bybitid () {
-       super();
-   }
+public class Bybitid extends io.github.ccxt.exchanges.Bybitid {
+    public Bybitid() {
+        super();
+    }
 
-   public Bybitid (Object options) {
-       super(options);
-   }
+    public Bybitid(Object options) {
+        super(options);
+    }
 
-    public Map<String, Object> describe()
-    {
+    public Map<String, Object> describe() {
         // eslint-disable-next-line new-cap
-        var restInstance = new io.github.ccxt.exchanges.Bybitid();
-        Map<String, Object> restDescribe = restInstance.describe();
-        Map<String, Object> parentWsDescribe = new io.github.ccxt.exchanges.pro.Binance().describeData();
-        Map<String,Object> extended = this.deepExtend(restDescribe, parentWsDescribe);
-        return this.deepExtend(extended, new HashMap<String, Object>() {{
-            put( "id", "bybitid" );
-            put( "name", "Bybit Indonesia" );
-            put( "countries", new ArrayList<Object>(Arrays.asList("ID")) );
-            put( "hostname", "bybit.id" );
-            put( "certified", false );
-            put( "urls", new HashMap<String, Object>() {{
-                put( "api", new HashMap<String, Object>() {{
-                    put( "ws", new HashMap<String, Object>() {{
-                        put( "public", new HashMap<String, Object>() {{
-                            put( "spot", "wss://stream.{hostname}/v5/public/spot" );
-                            put( "inverse", "wss://stream.{hostname}/v5/public/inverse" );
-                            put( "option", "wss://stream.{hostname}/v5/public/option" );
-                            put( "linear", "wss://stream.{hostname}/v5/public/linear" );
-                        }} );
-                        put( "private", new HashMap<String, Object>() {{
-                            put( "spot", new HashMap<String, Object>() {{
-                                put( "unified", "wss://stream.{hostname}/v5/private" );
-                                put( "nonUnified", "wss://stream.{hostname}/spot/private/v3" );
-                            }} );
-                            put( "contract", "wss://stream.{hostname}/v5/private" );
-                            put( "usdc", "wss://stream.{hostname}/trade/option/usdc/private/v1" );
-                            put( "trade", "wss://stream.{hostname}/v5/trade" );
-                        }} );
-                    }} );
-                }} );
-                put( "test", new HashMap<String, Object>() {{
-                    put( "ws", new HashMap<String, Object>() {{
-                        put( "public", new HashMap<String, Object>() {{
-                            put( "spot", "wss://stream-testnet.{hostname}/v5/public/spot" );
-                            put( "inverse", "wss://stream-testnet.{hostname}/v5/public/inverse" );
-                            put( "linear", "wss://stream-testnet.{hostname}/v5/public/linear" );
-                            put( "option", "wss://stream-testnet.{hostname}/v5/public/option" );
-                        }} );
-                        put( "private", new HashMap<String, Object>() {{
-                            put( "spot", new HashMap<String, Object>() {{
-                                put( "unified", "wss://stream-testnet.{hostname}/v5/private" );
-                                put( "nonUnified", "wss://stream-testnet.{hostname}/spot/private/v3" );
-                            }} );
-                            put( "contract", "wss://stream-testnet.{hostname}/v5/private" );
-                            put( "usdc", "wss://stream-testnet.{hostname}/trade/option/usdc/private/v1" );
-                            put( "trade", "wss://stream-testnet.{hostname}/v5/trade" );
-                        }} );
-                    }} );
-                }} );
-                put( "demotrading", new HashMap<String, Object>() {{
-                    put( "ws", new HashMap<String, Object>() {{
-                        put( "public", new HashMap<String, Object>() {{
-                            put( "spot", "wss://stream.{hostname}/v5/public/spot" );
-                            put( "inverse", "wss://stream.{hostname}/v5/public/inverse" );
-                            put( "option", "wss://stream.{hostname}/v5/public/option" );
-                            put( "linear", "wss://stream.{hostname}/v5/public/linear" );
-                        }} );
-                        put( "private", new HashMap<String, Object>() {{
-                            put( "spot", new HashMap<String, Object>() {{
-                                put( "unified", "wss://stream-demo.{hostname}/v5/private" );
-                                put( "nonUnified", "wss://stream-demo.{hostname}/spot/private/v3" );
-                            }} );
-                            put( "contract", "wss://stream-demo.{hostname}/v5/private" );
-                            put( "usdc", "wss://stream-demo.{hostname}/trade/option/usdc/private/v1" );
-                            put( "trade", "wss://stream-demo.{hostname}/v5/trade" );
-                        }} );
-                    }} );
-                }} );
-            }} );
-        }});
+        io.github.ccxt.exchanges.Bybitid restInstance = new io.github.ccxt.exchanges.Bybitid();
+        Map<String, Object> restDescribe = (restInstance).describe();
+        Map<String, Object> parentWsDescribe = new io.github.ccxt.exchanges.pro.Bybit().describeData();
+        Map<String, Object> extended = this.deepExtend(restDescribe, parentWsDescribe);
+        return this.deepExtend(extended, new HashMap<String, Object>() {{ put("id", "bybitid"); put("name", "Bybit Indonesia"); put("countries", new ArrayList<String>(Arrays.asList("ID"))); put("hostname", "bybit.id"); put("certified", false); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("spot", "wss://stream.{hostname}/v5/public/spot"); put("inverse", "wss://stream.{hostname}/v5/public/inverse"); put("option", "wss://stream.{hostname}/v5/public/option"); put("linear", "wss://stream.{hostname}/v5/public/linear"); }}); put("private", new HashMap<String, Object>() {{ put("spot", new HashMap<String, Object>() {{ put("unified", "wss://stream.{hostname}/v5/private"); put("nonUnified", "wss://stream.{hostname}/spot/private/v3"); }}); put("contract", "wss://stream.{hostname}/v5/private"); put("usdc", "wss://stream.{hostname}/trade/option/usdc/private/v1"); put("trade", "wss://stream.{hostname}/v5/trade"); }}); }}); }}); put("test", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("spot", "wss://stream-testnet.{hostname}/v5/public/spot"); put("inverse", "wss://stream-testnet.{hostname}/v5/public/inverse"); put("linear", "wss://stream-testnet.{hostname}/v5/public/linear"); put("option", "wss://stream-testnet.{hostname}/v5/public/option"); }}); put("private", new HashMap<String, Object>() {{ put("spot", new HashMap<String, Object>() {{ put("unified", "wss://stream-testnet.{hostname}/v5/private"); put("nonUnified", "wss://stream-testnet.{hostname}/spot/private/v3"); }}); put("contract", "wss://stream-testnet.{hostname}/v5/private"); put("usdc", "wss://stream-testnet.{hostname}/trade/option/usdc/private/v1"); put("trade", "wss://stream-testnet.{hostname}/v5/trade"); }}); }}); }}); put("demotrading", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("spot", "wss://stream.{hostname}/v5/public/spot"); put("inverse", "wss://stream.{hostname}/v5/public/inverse"); put("option", "wss://stream.{hostname}/v5/public/option"); put("linear", "wss://stream.{hostname}/v5/public/linear"); }}); put("private", new HashMap<String, Object>() {{ put("spot", new HashMap<String, Object>() {{ put("unified", "wss://stream-demo.{hostname}/v5/private"); put("nonUnified", "wss://stream-demo.{hostname}/spot/private/v3"); }}); put("contract", "wss://stream-demo.{hostname}/v5/private"); put("usdc", "wss://stream-demo.{hostname}/trade/option/usdc/private/v1"); put("trade", "wss://stream-demo.{hostname}/v5/trade"); }}); }}); }}); }}); }});
     }
 }

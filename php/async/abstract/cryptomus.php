@@ -10,349 +10,349 @@ abstract class cryptomus extends \ccxt\async\Exchange {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_v2_user_api_exchange_markets($params = array()) {
+    public function public_get_v2_user_api_exchange_markets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/exchange/markets', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_v2_user_api_exchange_markets_price($params = array()) {
+    public function public_get_v2_user_api_exchange_markets_price($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/exchange/markets/price', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_v1_exchange_market_assets($params = array()) {
+    public function public_get_v1_exchange_market_assets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/exchange/market/assets', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_v1_exchange_market_order_book_currencypair($params = array()) {
+    public function public_get_v1_exchange_market_order_book_currencypair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/exchange/market/order-book/{currencyPair}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_v1_exchange_market_trades_currencypair($params = array()) {
+    public function public_get_v1_exchange_market_trades_currencypair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/exchange/market/trades/{currencyPair}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v2_user_api_exchange_orders($params = array()) {
+    public function private_get_v2_user_api_exchange_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/exchange/orders', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v2_user_api_exchange_orders_history($params = array()) {
+    public function private_get_v2_user_api_exchange_orders_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/exchange/orders/history', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v2_user_api_exchange_account_balance($params = array()) {
+    public function private_get_v2_user_api_exchange_account_balance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/exchange/account/balance', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v2_user_api_exchange_account_tariffs($params = array()) {
+    public function private_get_v2_user_api_exchange_account_tariffs($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/exchange/account/tariffs', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v2_user_api_payment_services($params = array()) {
+    public function private_get_v2_user_api_payment_services($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/payment/services', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v2_user_api_payout_services($params = array()) {
+    public function private_get_v2_user_api_payout_services($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/payout/services', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v2_user_api_transaction_list($params = array()) {
+    public function private_get_v2_user_api_transaction_list($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/transaction/list', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v2_user_api_balance($params = array()) {
+    public function private_get_v2_user_api_balance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/balance', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v2_user_api_convert_direction_list($params = array()) {
+    public function private_get_v2_user_api_convert_direction_list($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/convert/direction-list', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v2_user_api_convert_order_list($params = array()) {
+    public function private_get_v2_user_api_convert_order_list($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/convert/order-list', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v2_user_api_aml_check_balance($params = array()) {
+    public function private_get_v2_user_api_aml_check_balance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/aml/check/balance', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v2_user_api_aml_check_currencies($params = array()) {
+    public function private_get_v2_user_api_aml_check_currencies($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/aml/check/currencies', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v2_user_api_aml_check_packages($params = array()) {
+    public function private_get_v2_user_api_aml_check_packages($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/aml/check/packages', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v2_user_api_aml_check_request($params = array()) {
+    public function private_get_v2_user_api_aml_check_request($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/aml/check/request', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v2_user_api_aml_check_request_id($params = array()) {
+    public function private_get_v2_user_api_aml_check_request_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/aml/check/request/{id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_v2_user_api_exchange_orders($params = array()) {
+    public function private_post_v2_user_api_exchange_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/exchange/orders', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_v2_user_api_exchange_orders_market($params = array()) {
+    public function private_post_v2_user_api_exchange_orders_market($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/exchange/orders/market', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_v2_user_api_convert($params = array()) {
+    public function private_post_v2_user_api_convert($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/convert', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_v2_user_api_convert_calculate($params = array()) {
+    public function private_post_v2_user_api_convert_calculate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/convert/calculate', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_v2_user_api_convert_limit($params = array()) {
+    public function private_post_v2_user_api_convert_limit($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/convert/limit', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_v2_user_api_aml_check_request($params = array()) {
+    public function private_post_v2_user_api_aml_check_request($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/aml/check/request', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_v2_user_api_aml_check_request_id_report_send($params = array()) {
+    public function private_post_v2_user_api_aml_check_request_id_report_send($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/aml/check/request/{id}/report/send', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_delete_v2_user_api_exchange_orders_orderid($params = array()) {
+    public function private_delete_v2_user_api_exchange_orders_orderid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/exchange/orders/{orderId}', array('private'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_delete_v2_user_api_convert_orderuuid($params = array()) {
+    public function private_delete_v2_user_api_convert_orderuuid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/convert/{orderUuid}', array('private'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetV2UserApiExchangeMarkets($params = array()) {
+    public function publicGetV2UserApiExchangeMarkets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/exchange/markets', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetV2UserApiExchangeMarketsPrice($params = array()) {
+    public function publicGetV2UserApiExchangeMarketsPrice($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/exchange/markets/price', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetV1ExchangeMarketAssets($params = array()) {
+    public function publicGetV1ExchangeMarketAssets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/exchange/market/assets', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetV1ExchangeMarketOrderBookCurrencyPair($params = array()) {
+    public function publicGetV1ExchangeMarketOrderBookCurrencyPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/exchange/market/order-book/{currencyPair}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetV1ExchangeMarketTradesCurrencyPair($params = array()) {
+    public function publicGetV1ExchangeMarketTradesCurrencyPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/exchange/market/trades/{currencyPair}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV2UserApiExchangeOrders($params = array()) {
+    public function privateGetV2UserApiExchangeOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/exchange/orders', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV2UserApiExchangeOrdersHistory($params = array()) {
+    public function privateGetV2UserApiExchangeOrdersHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/exchange/orders/history', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV2UserApiExchangeAccountBalance($params = array()) {
+    public function privateGetV2UserApiExchangeAccountBalance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/exchange/account/balance', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV2UserApiExchangeAccountTariffs($params = array()) {
+    public function privateGetV2UserApiExchangeAccountTariffs($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/exchange/account/tariffs', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV2UserApiPaymentServices($params = array()) {
+    public function privateGetV2UserApiPaymentServices($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/payment/services', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV2UserApiPayoutServices($params = array()) {
+    public function privateGetV2UserApiPayoutServices($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/payout/services', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV2UserApiTransactionList($params = array()) {
+    public function privateGetV2UserApiTransactionList($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/transaction/list', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV2UserApiBalance($params = array()) {
+    public function privateGetV2UserApiBalance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/balance', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV2UserApiConvertDirectionList($params = array()) {
+    public function privateGetV2UserApiConvertDirectionList($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/convert/direction-list', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV2UserApiConvertOrderList($params = array()) {
+    public function privateGetV2UserApiConvertOrderList($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/convert/order-list', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV2UserApiAmlCheckBalance($params = array()) {
+    public function privateGetV2UserApiAmlCheckBalance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/aml/check/balance', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV2UserApiAmlCheckCurrencies($params = array()) {
+    public function privateGetV2UserApiAmlCheckCurrencies($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/aml/check/currencies', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV2UserApiAmlCheckPackages($params = array()) {
+    public function privateGetV2UserApiAmlCheckPackages($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/aml/check/packages', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV2UserApiAmlCheckRequest($params = array()) {
+    public function privateGetV2UserApiAmlCheckRequest($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/aml/check/request', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV2UserApiAmlCheckRequestId($params = array()) {
+    public function privateGetV2UserApiAmlCheckRequestId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/aml/check/request/{id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostV2UserApiExchangeOrders($params = array()) {
+    public function privatePostV2UserApiExchangeOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/exchange/orders', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostV2UserApiExchangeOrdersMarket($params = array()) {
+    public function privatePostV2UserApiExchangeOrdersMarket($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/exchange/orders/market', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostV2UserApiConvert($params = array()) {
+    public function privatePostV2UserApiConvert($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/convert', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostV2UserApiConvertCalculate($params = array()) {
+    public function privatePostV2UserApiConvertCalculate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/convert/calculate', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostV2UserApiConvertLimit($params = array()) {
+    public function privatePostV2UserApiConvertLimit($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/convert/limit', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostV2UserApiAmlCheckRequest($params = array()) {
+    public function privatePostV2UserApiAmlCheckRequest($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/aml/check/request', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostV2UserApiAmlCheckRequestIdReportSend($params = array()) {
+    public function privatePostV2UserApiAmlCheckRequestIdReportSend($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/aml/check/request/{id}/report/send', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateDeleteV2UserApiExchangeOrdersOrderId($params = array()) {
+    public function privateDeleteV2UserApiExchangeOrdersOrderId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/exchange/orders/{orderId}', array('private'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateDeleteV2UserApiConvertOrderUuid($params = array()) {
+    public function privateDeleteV2UserApiConvertOrderUuid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v2/user-api/convert/{orderUuid}', array('private'), 'DELETE', $params, array("cost" => 1));
     }
 }

@@ -6,8 +6,7 @@ import "github.com/ccxt/ccxt/go/v4"
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 func TestBorrowRate(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, requestedCode any) {
-	entryMap, _ := entry.(map[string]any)
-	var format map[string]any = map[string]any{
+	format := map[string]any{
 		"info":      map[string]any{},
 		"currency":  "USDT",
 		"timestamp": 1638230400000,
@@ -17,9 +16,8 @@ func TestBorrowRate(exchange ccxt.ICoreExchange, skippedProperties map[string]an
 	}
 	AssertStructure(exchange, skippedProperties, method, entry, format, nil, false)
 	AssertTimestampAndDatetime(exchange, skippedProperties, method, entry, nil, "timestamp", true)
-	AssertCurrencyCode(exchange, skippedProperties, method, entry, entryMap["currency"], requestedCode, true)
-	//
-	// Assert (borrowRate['period'] === 86400000 || borrowRate['period'] === 3600000) // Milliseconds in an hour or a day
+	typed1, _ := entry.(map[string]any)
+	AssertCurrencyCode(exchange, skippedProperties, method, entry, typed1["currency"], requestedCode, true)
 	AssertGreater(exchange, skippedProperties, method, entry, "period", "0", true)
 	AssertGreater(exchange, skippedProperties, method, entry, "rate", "0", true)
 }

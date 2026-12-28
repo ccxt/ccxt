@@ -195,6 +195,63 @@ class Exchange extends Exchange$1["default"] {
     privatePostEarnAllocations(params = {}) {
         return this.request('Earn/Allocations', ['private'], 'POST', params, { 'cost': 3 });
     }
+    privatePostGetClosedStrategies(params = {}) {
+        return this.request('GetClosedStrategies', ['private'], 'POST', params, { 'cost': 3 });
+    }
+    privatePostGetOpenStrategies(params = {}) {
+        return this.request('GetOpenStrategies', ['private'], 'POST', params, { 'cost': 3 });
+    }
+    privatePostListAccountTransfers(params = {}) {
+        return this.request('ListAccountTransfers', ['private'], 'POST', params, { 'cost': 3 });
+    }
+    privatePostQueryStrategies(params = {}) {
+        return this.request('QueryStrategies', ['private'], 'POST', params, { 'cost': 3 });
+    }
+    fundingGetV1FeesMethodId(params = {}) {
+        return this.request('v1/fees/{method_id}', ['funding'], 'GET', params, { 'cost': 3 });
+    }
+    fundingGetV1Addresses(params = {}) {
+        return this.request('v1/addresses', ['funding'], 'GET', params, { 'cost': 3 });
+    }
+    fundingGetV1AssetsDirection(params = {}) {
+        return this.request('v1/assets/{direction}', ['funding'], 'GET', params, { 'cost': 3 });
+    }
+    fundingGetV2DepositAddresses(params = {}) {
+        return this.request('v2/deposit/addresses', ['funding'], 'GET', params, { 'cost': 3 });
+    }
+    fundingGetV1LimitsDepositAssetClassAsset(params = {}) {
+        return this.request('v1/limits/deposit/{asset_class}/{asset}', ['funding'], 'GET', params, { 'cost': 3 });
+    }
+    fundingGetV1Deposits(params = {}) {
+        return this.request('v1/deposits', ['funding'], 'GET', params, { 'cost': 3 });
+    }
+    fundingGetV1MethodsDirection(params = {}) {
+        return this.request('v1/methods/{direction}', ['funding'], 'GET', params, { 'cost': 3 });
+    }
+    fundingGetV1Networks(params = {}) {
+        return this.request('v1/networks', ['funding'], 'GET', params, { 'cost': 3 });
+    }
+    fundingGetV1LimitsWithdrawalAssetClassAsset(params = {}) {
+        return this.request('v1/limits/withdrawal/{asset_class}/{asset}', ['funding'], 'GET', params, { 'cost': 3 });
+    }
+    fundingGetV1Withdrawals(params = {}) {
+        return this.request('v1/withdrawals', ['funding'], 'GET', params, { 'cost': 3 });
+    }
+    fundingPostV1Addresses(params = {}) {
+        return this.request('v1/addresses', ['funding'], 'POST', params, { 'cost': 3 });
+    }
+    fundingPostV1Withdrawals(params = {}) {
+        return this.request('v1/withdrawals', ['funding'], 'POST', params, { 'cost': 3 });
+    }
+    fundingPutV1DepositAddress(params = {}) {
+        return this.request('v1/deposit/address', ['funding'], 'PUT', params, { 'cost': 3 });
+    }
+    fundingPutV1AddressesId(params = {}) {
+        return this.request('v1/addresses/{id}', ['funding'], 'PUT', params, { 'cost': 3 });
+    }
+    fundingDeleteV1AddressesId(params = {}) {
+        return this.request('v1/addresses/{id}', ['funding'], 'DELETE', params, { 'cost': 3 });
+    }
 }
 
 exports["default"] = Exchange;

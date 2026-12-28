@@ -10,6 +10,8 @@ sys.path.append(root + '/python')
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 # ----------------------------------------------------------------------------
+import asyncio
+import ccxt.async_support as ccxt  # noqa: E402
 
 
 async def example():
@@ -36,9 +38,7 @@ async def example():
                 print(prefix, key, 'does not exist in', exchange_2.id, 'as opposed to', exchange_1.id)
             elif exchange_1.has[key] != exchange_2.has[key]:
                 print(prefix, key, '> ', exchange_2.id, ':', exchange_2.has[key], ',', exchange_1.id, ':', exchange_1.has[key])
-
     await exchange_1.close()
     await exchange_2.close()
-
 
 asyncio.run(example())

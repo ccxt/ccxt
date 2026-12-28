@@ -7,8 +7,8 @@ namespace ccxt\async;
 
 use Exception; // a common import
 use ccxt\async\abstract\ndax as Exchange;
-use ccxt\ExchangeError;
 use ccxt\AuthenticationError;
+use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -20,7 +20,7 @@ class ndax extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'ndax',
             'name' => 'NDAX',
-            'countries' => array( 'CA' ), // Canada
+            'countries' => array('CA'),
             'rateLimit' => 1000,
             'pro' => true,
             'has' => array(
@@ -158,125 +158,331 @@ class ndax extends Exchange {
                     'private' => 'https://api.ndax.io:8443/AP',
                 ),
                 'www' => 'https://ndax.io',
-                'doc' => array(
-                    'https://apidoc.ndax.io/',
-                ),
+                'doc' => array('https://apidoc.ndax.io/'),
                 'fees' => 'https://ndax.io/fees',
                 'referral' => 'https://one.ndax.io/bfQiSL',
             ),
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'Activate2FA' => array( 'cost' => 1 ),
-                        'Authenticate2FA' => array( 'cost' => 1 ),
-                        'AuthenticateUser' => array( 'cost' => 1 ),
-                        'EnableXP2FA' => array( 'cost' => 1 ),
-                        'GetL2Snapshot' => array( 'cost' => 1 ),
-                        'GetLevel1' => array( 'cost' => 1 ),
-                        'GetValidate2FARequiredEndpoints' => array( 'cost' => 1 ),
-                        'LogOut' => array( 'cost' => 1 ),
-                        'GetTickerHistory' => array( 'cost' => 1 ),
-                        'GetProduct' => array( 'cost' => 1 ),
-                        'GetProducts' => array( 'cost' => 1 ),
-                        'GetInstrument' => array( 'cost' => 1 ),
-                        'GetInstruments' => array( 'cost' => 1 ),
-                        'GetEarliestTickTime' => array( 'cost' => 1 ),
-                        'Ping' => array( 'cost' => 1 ),
-                        'assets' => array( 'cost' => 1 ),
-                        'orderbook' => array( 'cost' => 1 ),
-                        'ticker' => array( 'cost' => 1 ),
-                        'summary' => array( 'cost' => 1 ),
-                        'trades' => array( 'cost' => 1 ), // undocumented
-                        'GetLastTrades' => array( 'cost' => 1 ), // undocumented
-                        'ConfirmWithdraw' => array( 'cost' => 1 ),
-                        'SubscribeLevel1' => array( 'cost' => 1 ),
-                        'SubscribeLevel2' => array( 'cost' => 1 ),
-                        'SubscribeTicker' => array( 'cost' => 1 ),
-                        'SubscribeTrades' => array( 'cost' => 1 ),
-                        'SubscribeBlockTrades' => array( 'cost' => 1 ),
-                        'UnsubscribeBlockTrades' => array( 'cost' => 1 ),
-                        'UnsubscribeLevel1' => array( 'cost' => 1 ),
-                        'UnsubscribeLevel2' => array( 'cost' => 1 ),
-                        'UnsubscribeTicker' => array( 'cost' => 1 ),
-                        'UnsubscribeTrades' => array( 'cost' => 1 ),
-                        'Authenticate' => array( 'cost' => 1 ), // undocumented
+                        'Activate2FA' => array(
+                            'cost' => 1,
+                        ),
+                        'Authenticate2FA' => array(
+                            'cost' => 1,
+                        ),
+                        'AuthenticateUser' => array(
+                            'cost' => 1,
+                        ),
+                        'EnableXP2FA' => array(
+                            'cost' => 1,
+                        ),
+                        'GetL2Snapshot' => array(
+                            'cost' => 1,
+                        ),
+                        'GetLevel1' => array(
+                            'cost' => 1,
+                        ),
+                        'GetValidate2FARequiredEndpoints' => array(
+                            'cost' => 1,
+                        ),
+                        'LogOut' => array(
+                            'cost' => 1,
+                        ),
+                        'GetTickerHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'GetProduct' => array(
+                            'cost' => 1,
+                        ),
+                        'GetProducts' => array(
+                            'cost' => 1,
+                        ),
+                        'GetInstrument' => array(
+                            'cost' => 1,
+                        ),
+                        'GetInstruments' => array(
+                            'cost' => 1,
+                        ),
+                        'GetEarliestTickTime' => array(
+                            'cost' => 1,
+                        ),
+                        'Ping' => array(
+                            'cost' => 1,
+                        ),
+                        'assets' => array(
+                            'cost' => 1,
+                        ),
+                        'orderbook' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'summary' => array(
+                            'cost' => 1,
+                        ),
+                        'trades' => array(
+                            'cost' => 1,
+                        ),
+                        'GetLastTrades' => array(
+                            'cost' => 1,
+                        ),
+                        'ConfirmWithdraw' => array(
+                            'cost' => 1,
+                        ),
+                        'SubscribeLevel1' => array(
+                            'cost' => 1,
+                        ),
+                        'SubscribeLevel2' => array(
+                            'cost' => 1,
+                        ),
+                        'SubscribeTicker' => array(
+                            'cost' => 1,
+                        ),
+                        'SubscribeTrades' => array(
+                            'cost' => 1,
+                        ),
+                        'SubscribeBlockTrades' => array(
+                            'cost' => 1,
+                        ),
+                        'UnsubscribeBlockTrades' => array(
+                            'cost' => 1,
+                        ),
+                        'UnsubscribeLevel1' => array(
+                            'cost' => 1,
+                        ),
+                        'UnsubscribeLevel2' => array(
+                            'cost' => 1,
+                        ),
+                        'UnsubscribeTicker' => array(
+                            'cost' => 1,
+                        ),
+                        'UnsubscribeTrades' => array(
+                            'cost' => 1,
+                        ),
+                        'Authenticate' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'GetUserAccountInfos' => array( 'cost' => 1 ),
-                        'GetUserAccounts' => array( 'cost' => 1 ),
-                        'GetUserAffiliateCount' => array( 'cost' => 1 ),
-                        'GetUserAffiliateTag' => array( 'cost' => 1 ),
-                        'GetUserConfig' => array( 'cost' => 1 ),
-                        'GetAllUnredactedUserConfigsForUser' => array( 'cost' => 1 ),
-                        'GetUnredactedUserConfigByKey' => array( 'cost' => 1 ),
-                        'GetUserDevices' => array( 'cost' => 1 ),
-                        'GetUserReportTickets' => array( 'cost' => 1 ),
-                        'GetUserReportWriterResultRecords' => array( 'cost' => 1 ),
-                        'GetAccountInfo' => array( 'cost' => 1 ),
-                        'GetAccountPositions' => array( 'cost' => 1 ),
-                        'GetAllAccountConfigs' => array( 'cost' => 1 ),
-                        'GetTreasuryProductsForAccount' => array( 'cost' => 1 ),
-                        'GetAccountTrades' => array( 'cost' => 1 ),
-                        'GetAccountTransactions' => array( 'cost' => 1 ),
-                        'GetOpenTradeReports' => array( 'cost' => 1 ),
-                        'GetAllOpenTradeReports' => array( 'cost' => 1 ),
-                        'GetTradesHistory' => array( 'cost' => 1 ),
-                        'GetOpenOrders' => array( 'cost' => 1 ),
-                        'GetOpenQuotes' => array( 'cost' => 1 ),
-                        'GetOrderFee' => array( 'cost' => 1 ),
-                        'GetOrderHistory' => array( 'cost' => 1 ),
-                        'GetOrdersHistory' => array( 'cost' => 1 ),
-                        'GetOrderStatus' => array( 'cost' => 1 ),
-                        'GetOmsFeeTiers' => array( 'cost' => 1 ),
-                        'GetAccountDepositTransactions' => array( 'cost' => 1 ),
-                        'GetAccountWithdrawTransactions' => array( 'cost' => 1 ),
-                        'GetAllDepositRequestInfoTemplates' => array( 'cost' => 1 ),
-                        'GetDepositInfo' => array( 'cost' => 1 ),
-                        'GetDepositRequestInfoTemplate' => array( 'cost' => 1 ),
-                        'GetDeposits' => array( 'cost' => 1 ),
-                        'GetDepositTicket' => array( 'cost' => 1 ),
-                        'GetDepositTickets' => array( 'cost' => 1 ),
-                        'GetOMSWithdrawFees' => array( 'cost' => 1 ),
-                        'GetWithdrawFee' => array( 'cost' => 1 ),
-                        'GetWithdraws' => array( 'cost' => 1 ),
-                        'GetWithdrawTemplate' => array( 'cost' => 1 ),
-                        'GetWithdrawTemplateTypes' => array( 'cost' => 1 ),
-                        'GetWithdrawTicket' => array( 'cost' => 1 ),
-                        'GetWithdrawTicketAttachment' => array( 'cost' => 1 ),
-                        'GetWithdrawTickets' => array( 'cost' => 1 ),
-                        'GetDepositTicketAttachment' => array( 'cost' => 1 ),
+                        'GetUserAccountInfos' => array(
+                            'cost' => 1,
+                        ),
+                        'GetUserAccounts' => array(
+                            'cost' => 1,
+                        ),
+                        'GetUserAffiliateCount' => array(
+                            'cost' => 1,
+                        ),
+                        'GetUserAffiliateTag' => array(
+                            'cost' => 1,
+                        ),
+                        'GetUserConfig' => array(
+                            'cost' => 1,
+                        ),
+                        'GetAllUnredactedUserConfigsForUser' => array(
+                            'cost' => 1,
+                        ),
+                        'GetUnredactedUserConfigByKey' => array(
+                            'cost' => 1,
+                        ),
+                        'GetUserDevices' => array(
+                            'cost' => 1,
+                        ),
+                        'GetUserReportTickets' => array(
+                            'cost' => 1,
+                        ),
+                        'GetUserReportWriterResultRecords' => array(
+                            'cost' => 1,
+                        ),
+                        'GetAccountInfo' => array(
+                            'cost' => 1,
+                        ),
+                        'GetAccountPositions' => array(
+                            'cost' => 1,
+                        ),
+                        'GetAllAccountConfigs' => array(
+                            'cost' => 1,
+                        ),
+                        'GetTreasuryProductsForAccount' => array(
+                            'cost' => 1,
+                        ),
+                        'GetAccountTrades' => array(
+                            'cost' => 1,
+                        ),
+                        'GetAccountTransactions' => array(
+                            'cost' => 1,
+                        ),
+                        'GetOpenTradeReports' => array(
+                            'cost' => 1,
+                        ),
+                        'GetAllOpenTradeReports' => array(
+                            'cost' => 1,
+                        ),
+                        'GetTradesHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'GetOpenOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'GetOpenQuotes' => array(
+                            'cost' => 1,
+                        ),
+                        'GetOrderFee' => array(
+                            'cost' => 1,
+                        ),
+                        'GetOrderHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'GetOrdersHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'GetOrderStatus' => array(
+                            'cost' => 1,
+                        ),
+                        'GetOmsFeeTiers' => array(
+                            'cost' => 1,
+                        ),
+                        'GetAccountDepositTransactions' => array(
+                            'cost' => 1,
+                        ),
+                        'GetAccountWithdrawTransactions' => array(
+                            'cost' => 1,
+                        ),
+                        'GetAllDepositRequestInfoTemplates' => array(
+                            'cost' => 1,
+                        ),
+                        'GetDepositInfo' => array(
+                            'cost' => 1,
+                        ),
+                        'GetDepositRequestInfoTemplate' => array(
+                            'cost' => 1,
+                        ),
+                        'GetDeposits' => array(
+                            'cost' => 1,
+                        ),
+                        'GetDepositTicket' => array(
+                            'cost' => 1,
+                        ),
+                        'GetDepositTickets' => array(
+                            'cost' => 1,
+                        ),
+                        'GetOMSWithdrawFees' => array(
+                            'cost' => 1,
+                        ),
+                        'GetWithdrawFee' => array(
+                            'cost' => 1,
+                        ),
+                        'GetWithdraws' => array(
+                            'cost' => 1,
+                        ),
+                        'GetWithdrawTemplate' => array(
+                            'cost' => 1,
+                        ),
+                        'GetWithdrawTemplateTypes' => array(
+                            'cost' => 1,
+                        ),
+                        'GetWithdrawTicket' => array(
+                            'cost' => 1,
+                        ),
+                        'GetWithdrawTicketAttachment' => array(
+                            'cost' => 1,
+                        ),
+                        'GetWithdrawTickets' => array(
+                            'cost' => 1,
+                        ),
+                        'GetDepositTicketAttachment' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'AddUserAffiliateTag' => array( 'cost' => 1 ),
-                        'AddDepositTicketAttachment' => array( 'cost' => 1 ),
-                        'AddWithdrawTicketAttachment' => array( 'cost' => 1 ),
-                        'CancelUserReport' => array( 'cost' => 1 ),
-                        'RegisterNewDevice' => array( 'cost' => 1 ),
-                        'SubscribeAccountEvents' => array( 'cost' => 1 ),
-                        'UpdateUserAffiliateTag' => array( 'cost' => 1 ),
-                        'GenerateTradeActivityReport' => array( 'cost' => 1 ),
-                        'GenerateTransactionActivityReport' => array( 'cost' => 1 ),
-                        'GenerateTreasuryActivityReport' => array( 'cost' => 1 ),
-                        'ScheduleTradeActivityReport' => array( 'cost' => 1 ),
-                        'ScheduleTransactionActivityReport' => array( 'cost' => 1 ),
-                        'ScheduleTreasuryActivityReport' => array( 'cost' => 1 ),
-                        'CancelAllOrders' => array( 'cost' => 1 ),
-                        'CancelOrder' => array( 'cost' => 1 ),
-                        'CancelQuote' => array( 'cost' => 1 ),
-                        'CancelReplaceOrder' => array( 'cost' => 1 ),
-                        'CreateQuote' => array( 'cost' => 1 ),
-                        'ModifyOrder' => array( 'cost' => 1 ),
-                        'SendOrder' => array( 'cost' => 1 ),
-                        'SubmitBlockTrade' => array( 'cost' => 1 ),
-                        'UpdateQuote' => array( 'cost' => 1 ),
-                        'CancelWithdraw' => array( 'cost' => 1 ),
-                        'CreateDepositTicket' => array( 'cost' => 1 ),
-                        'CreateWithdrawTicket' => array( 'cost' => 1 ),
-                        'SubmitDepositTicketComment' => array( 'cost' => 1 ),
-                        'SubmitWithdrawTicketComment' => array( 'cost' => 1 ),
-                        'GetOrderHistoryByOrderId' => array( 'cost' => 1 ),
+                        'AddUserAffiliateTag' => array(
+                            'cost' => 1,
+                        ),
+                        'AddDepositTicketAttachment' => array(
+                            'cost' => 1,
+                        ),
+                        'AddWithdrawTicketAttachment' => array(
+                            'cost' => 1,
+                        ),
+                        'CancelUserReport' => array(
+                            'cost' => 1,
+                        ),
+                        'RegisterNewDevice' => array(
+                            'cost' => 1,
+                        ),
+                        'SubscribeAccountEvents' => array(
+                            'cost' => 1,
+                        ),
+                        'UpdateUserAffiliateTag' => array(
+                            'cost' => 1,
+                        ),
+                        'GenerateTradeActivityReport' => array(
+                            'cost' => 1,
+                        ),
+                        'GenerateTransactionActivityReport' => array(
+                            'cost' => 1,
+                        ),
+                        'GenerateTreasuryActivityReport' => array(
+                            'cost' => 1,
+                        ),
+                        'ScheduleTradeActivityReport' => array(
+                            'cost' => 1,
+                        ),
+                        'ScheduleTransactionActivityReport' => array(
+                            'cost' => 1,
+                        ),
+                        'ScheduleTreasuryActivityReport' => array(
+                            'cost' => 1,
+                        ),
+                        'CancelAllOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'CancelOrder' => array(
+                            'cost' => 1,
+                        ),
+                        'CancelQuote' => array(
+                            'cost' => 1,
+                        ),
+                        'CancelReplaceOrder' => array(
+                            'cost' => 1,
+                        ),
+                        'CreateQuote' => array(
+                            'cost' => 1,
+                        ),
+                        'ModifyOrder' => array(
+                            'cost' => 1,
+                        ),
+                        'SendOrder' => array(
+                            'cost' => 1,
+                        ),
+                        'SubmitBlockTrade' => array(
+                            'cost' => 1,
+                        ),
+                        'UpdateQuote' => array(
+                            'cost' => 1,
+                        ),
+                        'CancelWithdraw' => array(
+                            'cost' => 1,
+                        ),
+                        'CreateDepositTicket' => array(
+                            'cost' => 1,
+                        ),
+                        'CreateWithdrawTicket' => array(
+                            'cost' => 1,
+                        ),
+                        'SubmitDepositTicketComment' => array(
+                            'cost' => 1,
+                        ),
+                        'SubmitWithdrawTicketComment' => array(
+                            'cost' => 1,
+                        ),
+                        'GetOrderHistoryByOrderId' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -291,10 +497,9 @@ class ndax extends Exchange {
                             'last' => true,
                             'mark' => false,
                             'index' => false,
-                            // bid & ask
                         ),
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         // todo
                         'timeInForce' => array(
@@ -309,14 +514,14 @@ class ndax extends Exchange {
                         'marketBuyByCost' => false,
                         'marketBuyRequiresPrice' => false,
                         'selfTradePrevention' => false,
-                        'iceberg' => true, // todo
+                        'iceberg' => true,
                     ),
                     'createOrders' => null,
                     'fetchMyTrades' => array(
                         'marginMode' => false,
-                        'limit' => 100, // todo
-                        'daysBack' => 100000, // todo
-                        'untilDays' => 100000, // todo
+                        'limit' => 100,
+                        'daysBack' => 100000,
+                        'untilDays' => 100000,
                         'symbolRequired' => false,
                     ),
                     'fetchOrder' => array(
@@ -370,17 +575,16 @@ class ndax extends Exchange {
                 // these credentials are required for signIn() and withdraw()
                 'login' => true,
                 'password' => true,
-                // 'twofa': true,
             ),
             'precisionMode' => TICK_SIZE,
             'exceptions' => array(
                 'exact' => array(
-                    'Not_Enough_Funds' => '\\ccxt\\InsufficientFunds', // {"status":"Rejected","errormsg":"Not_Enough_Funds","errorcode":101}
-                    'Server Error' => '\\ccxt\\ExchangeError', // {"result":false,"errormsg":"Server Error","errorcode":102,"detail":null}
-                    'Resource Not Found' => '\\ccxt\\OrderNotFound', // {"result":false,"errormsg":"Resource Not Found","errorcode":104,"detail":null}
+                    'Not_Enough_Funds' => '\\ccxt\\InsufficientFunds',
+                    'Server Error' => '\\ccxt\\ExchangeError',
+                    'Resource Not Found' => '\\ccxt\\OrderNotFound',
                 ),
                 'broad' => array(
-                    'Invalid InstrumentId' => '\\ccxt\\BadSymbol', // {"result":false,"errormsg":"Invalid InstrumentId: 10000","errorcode":100,"detail":null}
+                    'Invalid InstrumentId' => '\\ccxt\\BadSymbol',
                     'This endpoint requires 2FACode along with the payload' => '\\ccxt\\AuthenticationError',
                 ),
             ),
@@ -417,7 +621,7 @@ class ndax extends Exchange {
          * @see https://apidoc.ndax.io/#ping
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-status-structure status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         $response = Async\await($this->publicGetPing($params));
         //
@@ -426,8 +630,9 @@ class ndax extends Exchange {
         //     }
         //
         $message = $this->safe_string($response, 'msg');
+        $status = ($message === 'PONG') ? 'ok' : 'error';
         return array(
-            'status' => ($message === 'PONG') ? 'ok' : 'error',
+            'status' => $status,
             'updated' => null,
             'eta' => null,
             'url' => null,
@@ -446,14 +651,14 @@ class ndax extends Exchange {
          * @see https://apidoc.ndax.io/#authenticate2fa
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return $response from exchange
+         * @return response from exchange
          */
         $this->check_required_credentials();
         if ($this->login === null || $this->password === null) {
             throw new AuthenticationError($this->id . ' signIn() requires exchange.login, exchange.password');
         }
         $request = array(
-            'grant_type' => 'client_credentials', // the only supported value
+            'grant_type' => 'client_credentials',
         );
         $response = Async\await($this->publicGetAuthenticate($this->extend($request, $params)));
         //
@@ -639,7 +844,7 @@ class ndax extends Exchange {
         return $this->parse_markets($response);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'InstrumentId');
         // const lowercaseId = this.safeStringLower (market, 'symbol');
         $baseId = $this->safe_string($market, 'Product1');
@@ -703,9 +908,9 @@ class ndax extends Exchange {
         ));
     }
 
-    public function parse_order_book(mixed $orderbook, mixed $symbol, ?int $timestamp = null, $bidsKey = 'bids', $asksKey = 'asks', int|string $priceKey = 6, int|string $amountKey = 8, int|string $countOrIdKey = 2) {
+    public function parse_order_book(mixed $orderbook, ?string $symbol, ?int $timestamp = null, $bidsKey = 'bids', $asksKey = 'asks', mixed $priceKey = 6, mixed $amountKey = 8, mixed $countOrIdKey = 2): array {
         $nonce = $this->safe_integer($this->safe_list($orderbook, 0), 0);
-        $latestTimestamp = $this->safe_integer(array( $timestamp ), 0);
+        $latestTimestamp = $this->safe_integer(array($timestamp), 0);
         $result = array(
             'symbol' => $symbol,
             'bids' => array(),
@@ -752,10 +957,10 @@ class ndax extends Exchange {
          *
          * @see https://apidoc.ndax.io/#getl2snapshot
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -766,7 +971,7 @@ class ndax extends Exchange {
         $request = array(
             'omsId' => $omsId,
             'InstrumentId' => $market['id'],
-            'Depth' => $limitValue, // default 100
+            'Depth' => $limitValue,
         );
         $response = Async\await($this->publicGetGetL2Snapshot($this->extend($request, $params)));
         //
@@ -861,9 +1066,9 @@ class ndax extends Exchange {
             'high' => $this->safe_string_2($ticker, 'SessionHigh', 'highest_price_24h'),
             'low' => $this->safe_string_2($ticker, 'SessionLow', 'lowest_price_24h'),
             'bid' => $this->safe_string_2($ticker, 'BestBid', 'highest_bid'),
-            'bidVolume' => null, // this.safeNumber (ticker, 'BidQty'), always shows 0
+            'bidVolume' => null,
             'ask' => $this->safe_string_2($ticker, 'BestOffer', 'lowest_ask'),
-            'askVolume' => null, // this.safeNumber (ticker, 'AskQty'), always shows 0
+            'askVolume' => null,
             'vwap' => null,
             'open' => $open,
             'close' => $last,
@@ -888,9 +1093,9 @@ class ndax extends Exchange {
          *
          * @see https://apidoc.ndax.io/#cmc-summary
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -921,13 +1126,13 @@ class ndax extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://apidoc.ndax.io/#getlevel1
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -1002,11 +1207,11 @@ class ndax extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://apidoc.ndax.io/#gettickerhistory
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -1036,7 +1241,7 @@ class ndax extends Exchange {
             if ($limit === null) {
                 $request['ToDate'] = $this->ymdhms($now);
             } else {
-                $toMs = $this->sum($since, $duration * $limit * 1000);
+                $toMs = ($since + ($duration * $limit * 1000));
                 $request['ToDate'] = $this->ymdhms($toMs);
             }
         }
@@ -1171,7 +1376,7 @@ class ndax extends Exchange {
         $takerOrMaker = null;
         $fee = array();
         $type = null;
-        if ((gettype($trade) === 'array' && array_keys($trade) === array_keys(array_keys($trade)))) {
+        if (gettype($trade) === 'array' && array_is_list($trade)) {
             $priceString = $this->safe_string($trade, 3);
             $amountString = $this->safe_string($trade, 2);
             $timestamp = $this->safe_integer($trade, 6);
@@ -1229,12 +1434,12 @@ class ndax extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -1270,7 +1475,7 @@ class ndax extends Exchange {
          * @see https://apidoc.ndax.io/#getuseraccounts
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=account-structure account structures~ indexed by the account type
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=account-structure account structures} indexed by the account type
          */
         if (($this->login === null) || ($this->login === '')) {
             throw new AuthenticationError($this->id . ' fetchAccounts() requires exchange.login email credential');
@@ -1332,7 +1537,7 @@ class ndax extends Exchange {
          * @see https://apidoc.ndax.io/#getaccountpositions
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -1341,7 +1546,7 @@ class ndax extends Exchange {
         Async\await($this->load_accounts());
         $defaultAccountId = $this->safe_integer_2($this->options, 'accountId', 'AccountId', $this->parse_to_int($this->safe_string($this->safe_dict($this->accounts, 0), 'id')));
         $accountId = $this->safe_integer_2($params, 'accountId', 'AccountId', $defaultAccountId);
-        $paramsOmitted = $this->omit($params, array( 'accountId', 'AccountId' ));
+        $paramsOmitted = $this->omit($params, array('accountId', 'AccountId'));
         $request = array(
             'omsId' => $omsId,
             'AccountId' => $accountId,
@@ -1397,7 +1602,7 @@ class ndax extends Exchange {
             'MarginRelinquish' => 'trade',
             'MarginQuoteHold' => 'trade',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_ledger_entry(array $item, ?array $currency = null): array {
@@ -1467,11 +1672,11 @@ class ndax extends Exchange {
          *
          * @see https://apidoc.ndax.io/#getaccounttransactions
          *
-         * @param {string} [$code] unified $currency $code, default is null
-         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is null
-         * @param {int} [$limit] max number of ledger entries to return, default is null
+         * @param {string} [$code] unified currency code, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [$limit] max number of ledger entries to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -1480,7 +1685,7 @@ class ndax extends Exchange {
         Async\await($this->load_accounts());
         $defaultAccountId = $this->safe_integer_2($this->options, 'accountId', 'AccountId', $this->parse_to_int($this->safe_string($this->safe_dict($this->accounts, 0), 'id')));
         $accountId = $this->safe_integer_2($params, 'accountId', 'AccountId', $defaultAccountId);
-        $paramsOmitted = $this->omit($params, array( 'accountId', 'AccountId' ));
+        $paramsOmitted = $this->omit($params, array('accountId', 'AccountId'));
         $request = array(
             'omsId' => $omsId,
             'AccountId' => $accountId,
@@ -1634,15 +1839,15 @@ class ndax extends Exchange {
          *
          * @see https://apidoc.ndax.io/#sendorder
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] the $price at which a trigger order would be triggered
-         * @param {string} [$params->clientOrderId] a unique id for the order
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {float} [$params.triggerPrice] the price at which a trigger order would be triggered
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -1652,7 +1857,7 @@ class ndax extends Exchange {
         $defaultAccountId = $this->safe_integer_2($this->options, 'accountId', 'AccountId', $this->parse_to_int($this->safe_string($this->safe_dict($this->accounts, 0), 'id')));
         $accountId = $this->safe_integer_2($params, 'accountId', 'AccountId', $defaultAccountId);
         $clientOrderId = $this->safe_integer_2($params, 'ClientOrderId', 'clientOrderId');
-        $orderType = $this->safe_integer($this->safe_dict($this->options, 'orderTypes', array()), $this->capitalize($type));
+        $orderType = $this->safe_integer($this->options['orderTypes'], $this->capitalize($type));
         $triggerPrice = $this->safe_string($params, 'triggerPrice');
         if ($triggerPrice !== null) {
             if ($type === 'market') {
@@ -1661,15 +1866,17 @@ class ndax extends Exchange {
                 $orderType = 4;
             }
         }
-        $paramsOmitted = $this->omit($params, array( 'accountId', 'AccountId', 'clientOrderId', 'ClientOrderId', 'triggerPrice' ));
+        $paramsOmitted = $this->omit($params, array('accountId', 'AccountId', 'clientOrderId', 'ClientOrderId', 'triggerPrice'));
         $market = $this->market($symbol);
         $orderSide = ($side === 'buy') ? 0 : 1;
         $amountString = $this->amount_to_precision($symbol, $amount);
+        $instrumentId = $this->parse_to_int($market['id']);
+        $quantity = ($amountString === null) ? null : $this->parse_number($amountString);
         $request = array(
-            'InstrumentId' => $this->parse_to_int($market['id']),
+            'InstrumentId' => $instrumentId,
             'omsId' => $omsId,
             'AccountId' => $accountId,
-            'TimeInForce' => 1, // 0 Unknown, 1 GTC by default, 2 OPG execute as close to opening price as possible, 3 IOC immediate or canceled,  4 FOK fill-or-kill, 5 GTX good 'til executed, 6 GTD good 'til date
+            'TimeInForce' => 1,
             // 'ClientOrderId': clientOrderId, // defaults to 0
             // If this order is order A, OrderIdOCO refers to the order ID of an order B (which is not the order being created by this call).
             // If order B executes, then order A created by this call is canceled.
@@ -1677,11 +1884,9 @@ class ndax extends Exchange {
             // See CancelReplaceOrder and ModifyOrder.
             // 'OrderIdOCO': 0, // The order ID if One Cancels the Other.
             // 'UseDisplayQuantity': false, // If you enter a Limit order with a reserve, you must set UseDisplayQuantity to true
-            'Side' => $orderSide, // 0 Buy, 1 Sell, 2 Short, 3 unknown an error condition
-            'Quantity' => ($amountString === null) ? null : $this->parse_number($amountString),
-            'OrderType' => $orderType, // 0 Unknown, 1 Market, 2 Limit, 3 StopMarket, 4 StopLimit, 5 TrailingStopMarket, 6 TrailingStopLimit, 7 BlockTrade
-            // 'PegPriceType': 3, // 1 Last, 2 Bid, 3 Ask, 4 Midpoint
-            // 'LimitPrice': parseFloat (this.priceToPrecision (symbol, price)),
+            'Side' => $orderSide,
+            'Quantity' => $quantity,
+            'OrderType' => $orderType,
         );
         // If OrderType=1 (Market), Side=0 (Buy), and LimitPrice is supplied, the Market order will execute up to the value specified
         if ($price !== null) {
@@ -1714,14 +1919,14 @@ class ndax extends Exchange {
          *
          * @see https://apidoc.ndax.io/#cancelreplaceorder
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} [$amount] how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -1731,16 +1936,19 @@ class ndax extends Exchange {
         $defaultAccountId = $this->safe_integer_2($this->options, 'accountId', 'AccountId', $this->parse_to_int($this->safe_string($this->safe_dict($this->accounts, 0), 'id')));
         $accountId = $this->safe_integer_2($params, 'accountId', 'AccountId', $defaultAccountId);
         $clientOrderId = $this->safe_integer_2($params, 'ClientOrderId', 'clientOrderId');
-        $paramsOmitted = $this->omit($params, array( 'accountId', 'AccountId', 'clientOrderId', 'ClientOrderId' ));
+        $paramsOmitted = $this->omit($params, array('accountId', 'AccountId', 'clientOrderId', 'ClientOrderId'));
         $market = $this->market($symbol);
         $orderSide = ($side === 'buy') ? 0 : 1;
         $amountString = $this->amount_to_precision($symbol, $amount);
+        $orderIdToReplace = $this->parse_to_int($id);
+        $instrumentId = $this->parse_to_int($market['id']);
+        $quantity = ($amountString === null) ? null : $this->parse_number($amountString);
         $request = array(
-            'OrderIdToReplace' => $this->parse_to_int($id),
-            'InstrumentId' => $this->parse_to_int($market['id']),
+            'OrderIdToReplace' => $orderIdToReplace,
+            'InstrumentId' => $instrumentId,
             'omsId' => $omsId,
             'AccountId' => $accountId,
-            'TimeInForce' => 1, // 0 Unknown, 1 GTC by default, 2 OPG execute as close to opening price as possible, 3 IOC immediate or canceled,  4 FOK fill-or-kill, 5 GTX good 'til executed, 6 GTD good 'til date
+            'TimeInForce' => 1,
             // 'ClientOrderId': clientOrderId, // defaults to 0
             // If this order is order A, OrderIdOCO refers to the order ID of an order B (which is not the order being created by this call).
             // If order B executes, then order A created by this call is canceled.
@@ -1748,11 +1956,9 @@ class ndax extends Exchange {
             // See CancelReplaceOrder and ModifyOrder.
             // 'OrderIdOCO': 0, // The order ID if One Cancels the Other.
             // 'UseDisplayQuantity': false, // If you enter a Limit order with a reserve, you must set UseDisplayQuantity to true
-            'Side' => $orderSide, // 0 Buy, 1 Sell, 2 Short, 3 unknown an error condition
-            'Quantity' => ($amountString === null) ? null : $this->parse_number($amountString),
-            'OrderType' => $this->safe_integer($this->safe_dict($this->options, 'orderTypes', array()), $this->capitalize($type)), // 0 Unknown, 1 Market, 2 Limit, 3 StopMarket, 4 StopLimit, 5 TrailingStopMarket, 6 TrailingStopLimit, 7 BlockTrade
-            // 'PegPriceType': 3, // 1 Last, 2 Bid, 3 Ask, 4 Midpoint
-            // 'LimitPrice': parseFloat (this.priceToPrecision (symbol, price)),
+            'Side' => $orderSide,
+            'Quantity' => $quantity,
+            'OrderType' => $this->safe_integer($this->options['orderTypes'], $this->capitalize($type)),
         );
         // If OrderType=1 (Market), Side=0 (Buy), and LimitPrice is supplied, the Market order will execute up to the value specified
         if ($price !== null) {
@@ -1783,11 +1989,11 @@ class ndax extends Exchange {
          *
          * @see https://apidoc.ndax.io/#gettradeshistory
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -1796,19 +2002,10 @@ class ndax extends Exchange {
         Async\await($this->load_accounts());
         $defaultAccountId = $this->safe_integer_2($this->options, 'accountId', 'AccountId', $this->parse_to_int($this->safe_string($this->safe_dict($this->accounts, 0), 'id')));
         $accountId = $this->safe_integer_2($params, 'accountId', 'AccountId', $defaultAccountId);
-        $paramsOmitted = $this->omit($params, array( 'accountId', 'AccountId' ));
+        $paramsOmitted = $this->omit($params, array('accountId', 'AccountId'));
         $request = array(
             'omsId' => $omsId,
             'AccountId' => $accountId,
-            // 'InstrumentId': market['id'],
-            // 'TradeId': 123, // If you specify TradeId, GetTradesHistory can return all states for a single trade
-            // 'OrderId': 456, // If specified, the call returns all trades associated with the order
-            // 'UserId': integer. The ID of the logged-in user. If not specified, the call returns trades associated with the users belonging to the default account for the logged-in user of this OMS.
-            // 'StartTimeStamp': long integer. The historical date and time at which to begin the trade report, in POSIX format. If not specified, reverts to the start date of this account on the trading venue.
-            // 'EndTimeStamp': long integer. Date at which to end the trade report, in POSIX format.
-            // 'Depth': integer. In this case, the count of trades to return, counting from the StartIndex. If Depth is not specified, returns all trades between BeginTimeStamp and EndTimeStamp, beginning at StartIndex.
-            // 'StartIndex': 0 // from the most recent trade 0 and moving backwards in time
-            // 'ExecutionId': 123, // The ID of the individual buy or sell execution. If not specified, returns all.
         );
         $market = null;
         if ($symbol !== null) {
@@ -1878,9 +2075,9 @@ class ndax extends Exchange {
          *
          * @see https://apidoc.ndax.io/#cancelallorders
          *
-         * @param {string} [$symbol] unified $market $symbol, only orders in the $market of this $symbol are cancelled when $symbol is not null
+         * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -1889,7 +2086,7 @@ class ndax extends Exchange {
         Async\await($this->load_accounts());
         $defaultAccountId = $this->safe_integer_2($this->options, 'accountId', 'AccountId', $this->parse_to_int($this->safe_string($this->safe_dict($this->accounts, 0), 'id')));
         $accountId = $this->safe_integer_2($params, 'accountId', 'AccountId', $defaultAccountId);
-        $paramsOmitted = $this->omit($params, array( 'accountId', 'AccountId' ));
+        $paramsOmitted = $this->omit($params, array('accountId', 'AccountId'));
         $request = array(
             'omsId' => $omsId,
             'AccountId' => $accountId,
@@ -1920,15 +2117,15 @@ class ndax extends Exchange {
 
     private function do_cancel_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         * cancels an open $order
+         * cancels an open order
          *
          * @see https://apidoc.ndax.io/#cancelorder
          *
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $symbol of the $market the $order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] a unique $id for the $order
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -1944,7 +2141,6 @@ class ndax extends Exchange {
         }
         $request = array(
             'omsId' => $omsId,
-            // 'AccountId': accountId,
         );
         $clientOrderId = $this->safe_integer_2($params, 'clientOrderId', 'ClOrderId');
         if ($clientOrderId !== null) {
@@ -1952,7 +2148,7 @@ class ndax extends Exchange {
         } else {
             $request['OrderId'] = $this->parse_to_int($id);
         }
-        $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'ClOrderId' ));
+        $paramsOmitted = $this->omit($params, array('clientOrderId', 'ClOrderId'));
         $response = Async\await($this->privatePostCancelOrder($this->extend($request, $paramsOmitted)));
         $order = $this->parse_order($response, $market);
         return $this->extend($order, array(
@@ -1971,11 +2167,11 @@ class ndax extends Exchange {
          *
          * @see https://apidoc.ndax.io/#getopenorders
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -1984,7 +2180,7 @@ class ndax extends Exchange {
         Async\await($this->load_accounts());
         $defaultAccountId = $this->safe_integer_2($this->options, 'accountId', 'AccountId', $this->parse_to_int($this->safe_string($this->safe_dict($this->accounts, 0), 'id')));
         $accountId = $this->safe_integer_2($params, 'accountId', 'AccountId', $defaultAccountId);
-        $paramsOmitted = $this->omit($params, array( 'accountId', 'AccountId' ));
+        $paramsOmitted = $this->omit($params, array('accountId', 'AccountId'));
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
@@ -2057,11 +2253,11 @@ class ndax extends Exchange {
          *
          * @see https://apidoc.ndax.io/#getorderhistory
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -2070,19 +2266,10 @@ class ndax extends Exchange {
         Async\await($this->load_accounts());
         $defaultAccountId = $this->safe_integer_2($this->options, 'accountId', 'AccountId', $this->parse_to_int($this->safe_string($this->safe_dict($this->accounts, 0), 'id')));
         $accountId = $this->safe_integer_2($params, 'accountId', 'AccountId', $defaultAccountId);
-        $paramsOmitted = $this->omit($params, array( 'accountId', 'AccountId' ));
+        $paramsOmitted = $this->omit($params, array('accountId', 'AccountId'));
         $request = array(
             'omsId' => $omsId,
             'AccountId' => $accountId,
-            // 'ClientOrderId': clientOrderId,
-            // 'OriginalOrderId': id,
-            // 'OriginalClientOrderId': long integer,
-            // 'UserId': integer,
-            // 'InstrumentId': market['id'],
-            // 'StartTimestamp': since,
-            // 'EndTimestamp': this.milliseconds (),
-            // 'Depth': limit,
-            // 'StartIndex': 0,
         );
         $market = null;
         if ($symbol !== null) {
@@ -2159,10 +2346,10 @@ class ndax extends Exchange {
          *
          * @see https://apidoc.ndax.io/#getorderstatus
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -2171,7 +2358,7 @@ class ndax extends Exchange {
         Async\await($this->load_accounts());
         $defaultAccountId = $this->safe_integer_2($this->options, 'accountId', 'AccountId', $this->parse_to_int($this->safe_string($this->safe_dict($this->accounts, 0), 'id')));
         $accountId = $this->safe_integer_2($params, 'accountId', 'AccountId', $defaultAccountId);
-        $paramsOmitted = $this->omit($params, array( 'accountId', 'AccountId' ));
+        $paramsOmitted = $this->omit($params, array('accountId', 'AccountId'));
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
@@ -2239,16 +2426,16 @@ class ndax extends Exchange {
 
     private function do_fetch_order_trades(string $id, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all the $trades made from a single order
+         * fetch all the trades made from a single order
          *
          * @see https://apidoc.ndax.io/#getorderhistorybyorderid
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades to retrieve
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -2329,10 +2516,10 @@ class ndax extends Exchange {
 
     private function do_fetch_deposit_address(string $code, $params = array()) {
         /**
-         * fetch the deposit address for a $currency associated with this account
-         * @param {string} $code unified $currency $code
+         * fetch the deposit address for a currency associated with this account
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -2341,7 +2528,7 @@ class ndax extends Exchange {
         Async\await($this->load_accounts());
         $defaultAccountId = $this->safe_integer_2($this->options, 'accountId', 'AccountId', $this->parse_to_int($this->safe_string($this->safe_dict($this->accounts, 0), 'id')));
         $accountId = $this->safe_integer_2($params, 'accountId', 'AccountId', $defaultAccountId);
-        $paramsOmitted = $this->omit($params, array( 'accountId', 'AccountId' ));
+        $paramsOmitted = $this->omit($params, array('accountId', 'AccountId'));
         $currency = $this->currency($code);
         $request = array(
             'omsId' => $omsId,
@@ -2408,9 +2595,9 @@ class ndax extends Exchange {
     private function do_create_deposit_address(string $code, $params = array()) {
         /**
          * create a currency deposit address
-         * @param {string} $code unified currency $code of the currency for the deposit address
+         * @param {string} $code unified currency code of the currency for the deposit address
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         $request = array(
             'GenerateNewKey' => true,
@@ -2428,11 +2615,11 @@ class ndax extends Exchange {
          *
          * @see https://apidoc.ndax.io/#getdeposits
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] not used by ndax fetchDeposits
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -2441,7 +2628,7 @@ class ndax extends Exchange {
         Async\await($this->load_accounts());
         $defaultAccountId = $this->safe_integer_2($this->options, 'accountId', 'AccountId', $this->parse_to_int($this->safe_string($this->safe_dict($this->accounts, 0), 'id')));
         $accountId = $this->safe_integer_2($params, 'accountId', 'AccountId', $defaultAccountId);
-        $paramsOmitted = $this->omit($params, array( 'accountId', 'AccountId' ));
+        $paramsOmitted = $this->omit($params, array('accountId', 'AccountId'));
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -2479,7 +2666,11 @@ class ndax extends Exchange {
         //        ...
         //    ]"
         //
-        if (gettype($response) === 'string') {
+        return $this->parse_deposits_response($response, $currency, $since, $limit);
+    }
+
+    public function parse_deposits_response(mixed $response, ?array $currency, ?int $since, ?int $limit): array {
+        if (is_string($response)) {
             return $this->parse_transactions($this->to_array(json_decode($response, $as_associative_array = true)), $currency, $since, $limit);
         }
         return $this->parse_transactions($response, $currency, $since, $limit);
@@ -2495,11 +2686,11 @@ class ndax extends Exchange {
          *
          * @see https://apidoc.ndax.io/#getwithdraws
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -2508,7 +2699,7 @@ class ndax extends Exchange {
         Async\await($this->load_accounts());
         $defaultAccountId = $this->safe_integer_2($this->options, 'accountId', 'AccountId', $this->parse_to_int($this->safe_string($this->safe_dict($this->accounts, 0), 'id')));
         $accountId = $this->safe_integer_2($params, 'accountId', 'AccountId', $defaultAccountId);
-        $paramsOmitted = $this->omit($params, array( 'accountId', 'AccountId' ));
+        $paramsOmitted = $this->omit($params, array('accountId', 'AccountId'));
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -2548,46 +2739,46 @@ class ndax extends Exchange {
     public function parse_transaction_status_by_type(?string $status = null, ?string $type = null): ?string {
         $statusesByType = array(
             'deposit' => array(
-                'New' => 'pending', // new ticket awaiting operator review
-                'AdminProcessing' => 'pending', // an admin is looking at the ticket
-                'Accepted' => 'pending', // an admin accepts the ticket
-                'Rejected' => 'rejected', // admin rejects the ticket
-                'SystemProcessing' => 'pending', // automatic processing; an unlikely status for a deposit
-                'FullyProcessed' => 'ok', // the deposit has concluded
-                'Failed' => 'failed', // the deposit has failed for some reason
-                'Pending' => 'pending', // Account Provider has set status to pending
-                'Confirmed' => 'pending', // Account Provider confirms the deposit
-                'AmlProcessing' => 'pending', // anti-money-laundering process underway
-                'AmlAccepted' => 'pending', // anti-money-laundering process successful
-                'AmlRejected' => 'rejected', // deposit did not stand up to anti-money-laundering process
-                'AmlFailed' => 'failed', // anti-money-laundering process failed/did not complete
-                'LimitsAccepted' => 'pending', // deposit meets limits for fiat or crypto asset
-                'LimitsRejected' => 'rejected', // deposit does not meet limits for fiat or crypto asset
+                'New' => 'pending',
+                'AdminProcessing' => 'pending',
+                'Accepted' => 'pending',
+                'Rejected' => 'rejected',
+                'SystemProcessing' => 'pending',
+                'FullyProcessed' => 'ok',
+                'Failed' => 'failed',
+                'Pending' => 'pending',
+                'Confirmed' => 'pending',
+                'AmlProcessing' => 'pending',
+                'AmlAccepted' => 'pending',
+                'AmlRejected' => 'rejected',
+                'AmlFailed' => 'failed',
+                'LimitsAccepted' => 'pending',
+                'LimitsRejected' => 'rejected',
             ),
             'withdrawal' => array(
-                'New' => 'pending', // awaiting operator review
-                'AdminProcessing' => 'pending', // An admin is looking at the ticket
-                'Accepted' => 'pending', // withdrawal will proceed
-                'Rejected' => 'rejected', // admin or automatic rejection
-                'SystemProcessing' => 'pending', // automatic processing underway
-                'FullyProcessed' => 'ok', // the withdrawal has concluded
-                'Failed' => 'failed', // the withdrawal failed for some reason
-                'Pending' => 'pending', // the admin has placed the withdrawal in pending status
-                'Pending2Fa' => 'pending', // user must click 2-factor authentication confirmation link
-                'AutoAccepted' => 'pending', // withdrawal will be automatically processed
-                'Delayed' => 'pending', // waiting for funds to be allocated for the withdrawal
-                'UserCanceled' => 'canceled', // withdraw canceled by user or Superuser
-                'AdminCanceled' => 'canceled', // withdraw canceled by Superuser
-                'AmlProcessing' => 'pending', // anti-money-laundering process underway
-                'AmlAccepted' => 'pending', // anti-money-laundering process complete
-                'AmlRejected' => 'rejected', // withdrawal did not stand up to anti-money-laundering process
-                'AmlFailed' => 'failed', // withdrawal did not complete anti-money-laundering process
-                'LimitsAccepted' => 'pending', // withdrawal meets limits for fiat or crypto asset
-                'LimitsRejected' => 'rejected', // withdrawal does not meet limits for fiat or crypto asset
-                'Submitted' => 'pending', // withdrawal sent to Account Provider; awaiting blockchain confirmation
-                'Confirmed' => 'pending', // Account Provider confirms that withdrawal is on the blockchain
-                'ManuallyConfirmed' => 'pending', // admin has sent withdrawal via wallet or admin function directly; marks ticket as FullyProcessed; debits account
-                'Confirmed2Fa' => 'pending', // user has confirmed withdraw via 2-factor authentication.
+                'New' => 'pending',
+                'AdminProcessing' => 'pending',
+                'Accepted' => 'pending',
+                'Rejected' => 'rejected',
+                'SystemProcessing' => 'pending',
+                'FullyProcessed' => 'ok',
+                'Failed' => 'failed',
+                'Pending' => 'pending',
+                'Pending2Fa' => 'pending',
+                'AutoAccepted' => 'pending',
+                'Delayed' => 'pending',
+                'UserCanceled' => 'canceled',
+                'AdminCanceled' => 'canceled',
+                'AmlProcessing' => 'pending',
+                'AmlAccepted' => 'pending',
+                'AmlRejected' => 'rejected',
+                'AmlFailed' => 'failed',
+                'LimitsAccepted' => 'pending',
+                'LimitsRejected' => 'rejected',
+                'Submitted' => 'pending',
+                'Confirmed' => 'pending',
+                'ManuallyConfirmed' => 'pending',
+                'Confirmed2Fa' => 'pending',
             ),
         );
         $statuses = ($type === null) ? array() : $this->safe_dict($statusesByType, $type, array());
@@ -2671,7 +2862,10 @@ class ndax extends Exchange {
         $transactionStatus = $this->safe_string($transaction, 'TicketStatus');
         $fee = array();
         if ($feeCost !== null) {
-            $fee = array( 'currency' => $code, 'cost' => $feeCost );
+            $fee = array(
+                'currency' => $code,
+                'cost' => $feeCost,
+            );
         }
         return array(
             'info' => $transaction,
@@ -2704,12 +2898,12 @@ class ndax extends Exchange {
     private function do_withdraw(string $code, float $amount, string $address, $params = array()) {
         /**
          * make a withdrawal
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         $tagWithdrawTag = $this->safe_string($params, 'tag');
         $paramsWithdrawTag = $this->omit($params, 'tag');
@@ -2729,7 +2923,7 @@ class ndax extends Exchange {
         Async\await($this->load_accounts());
         $defaultAccountId = $this->safe_integer_2($this->options, 'accountId', 'AccountId', $this->parse_to_int($this->safe_string($this->safe_dict($this->accounts, 0), 'id')));
         $accountId = $this->safe_integer_2($paramsWithdrawTag, 'accountId', 'AccountId', $defaultAccountId);
-        $paramsOmitted = $this->omit($paramsWithdrawTag, array( 'accountId', 'AccountId' ));
+        $paramsOmitted = $this->omit($paramsWithdrawTag, array('accountId', 'AccountId'));
         $currency = $this->currency($code);
         $withdrawTemplateTypesRequest = array(
             'omsId' => $omsId,
@@ -2778,7 +2972,7 @@ class ndax extends Exchange {
         $withdrawTemplate = $this->extend(array(), json_decode($template, $as_associative_array = true));
         $withdrawTemplate['ExternalAddress'] = $address;
         if ($tagWithdrawTag !== null) {
-            if (is_array($withdrawTemplate) && array_key_exists('Memo' ?? '', $withdrawTemplate)) {
+            if (is_array($withdrawTemplate) && array_key_exists('Memo', $withdrawTemplate)) {
                 $withdrawTemplate['Memo'] = $tagWithdrawTag;
             }
         }
@@ -2818,14 +3012,12 @@ class ndax extends Exchange {
                 $auth64 = base64_encode($auth);
                 $headersSigned = array(
                     'Authorization' => 'Basic ' . $auth64,
-                    // 'Content-Type': 'application/json',
                 );
             } elseif ($path === 'Authenticate2FA') {
                 $pending2faToken = $this->safe_string($this->options, 'pending2faToken');
                 if ($pending2faToken !== null) {
                     $headersSigned = array(
                         'Pending2FaToken' => $pending2faToken,
-                        // 'Content-Type': 'application/json',
                     );
                     $query = $this->omit($query, 'pending2faToken');
                 }
@@ -2838,7 +3030,7 @@ class ndax extends Exchange {
             $sessionToken = $this->safe_string($this->options, 'sessionToken');
             $isPost = ($method === 'POST');
             if ($sessionToken === null) {
-                $nonce = (string) $this->nonce();
+                $nonce = ((string) $this->nonce());
                 $auth = $nonce . $this->uid . $this->apiKey;
                 $signature = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256');
                 if ($isPost) {
@@ -2869,15 +3061,18 @@ class ndax extends Exchange {
             }
             if ($isPost) {
                 $bodySigned = $this->json($query);
-            } else {
-                if (count($query) > 0) {
-                    $url .= '?' . $this->urlencode($query);
-                }
+            } elseif (count($query) > 0) {
+                $url .= '?' . $this->urlencode($query);
             }
         }
         $headersResolved = $headersSigned;
         $bodyResolved = $bodySigned;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResolved,
+            'headers' => $headersResolved,
+        );
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {

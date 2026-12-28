@@ -1140,8 +1140,8 @@ export default class revolutx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeValue(response, 'data', {});
-        const orderData = Array.isArray(data) ? this.safeDict(data, 0, {}) : this.safeDict(response, 'data', {});
+        const orders = this.safeList(response, 'data');
+        const orderData = (orders !== undefined) ? this.safeDict(orders, 0, {}) : this.safeDict(response, 'data', {});
         const venueOrderId = this.safeString(orderData, 'venue_order_id');
         const state = this.safeString(orderData, 'state');
         const order = this.parseOrder(this.extend(orderData, {
@@ -1577,8 +1577,8 @@ export default class revolutx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeValue(response, 'data', {});
-        const orderData = Array.isArray(data) ? this.safeDict(data, 0, {}) : this.safeDict(response, 'data', {});
+        const orders = this.safeList(response, 'data');
+        const orderData = (orders !== undefined) ? this.safeDict(orders, 0, {}) : this.safeDict(response, 'data', {});
         const newVenueOrderId = this.safeString(orderData, 'venue_order_id');
         const state = this.safeString(orderData, 'state');
         const order = this.parseOrder(this.extend(orderData, {

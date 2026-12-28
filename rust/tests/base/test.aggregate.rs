@@ -2,56 +2,51 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testAggregate() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    assert!(Value::Int(exchange.milliseconds()).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN));
-    // @SKIP_START_GO
-    let bids: Value = Value::from(vec![Value::from(vec![Value::Float(789.1), Value::Float(111.05)]), Value::from(vec![Value::Float(789.1), Value::Float(111.05)]), Value::from(vec![Value::Float(123.3), Value::Float(456.2)]), Value::from(vec![Value::Float(784.2), Value::Float(111.05)]), Value::from(vec![Value::Float(789.1), Value::Float(111.05)])]);
-    let expectedBids: Value = Value::from(vec![Value::from(vec![Value::Float(123.3), Value::Float(456.2)]), Value::from(vec![Value::Float(784.2), Value::Float(111.05)]), Value::from(vec![Value::Float(789.1), Value::Float(333.15)])]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("aggregate".into()), exchange.aggregate(exchange.sort_by(bids, Value::Int(0), &[])).clone(), expectedBids]);
-    let asks: Value = Value::from(vec![Value::from(vec![Value::Float(123.2), Value::Float(456.2)]), Value::from(vec![Value::Float(784.2), Value::Float(222.44)]), Value::from(vec![Value::Float(789.1), Value::Float(111.01)])]);
-    let expectedAsks: Value = Value::from(vec![Value::from(vec![Value::Float(123.2), Value::Float(456.2)]), Value::from(vec![Value::Float(784.2), Value::Float(222.44)]), Value::from(vec![Value::Float(789.1), Value::Float(111.01)])]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("aggregate".into()), exchange.aggregate(exchange.sort_by(asks, Value::Int(0), &[])).clone(), expectedAsks]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("aggregate".into()), exchange.aggregate(Value::from(vec![])).clone(), Value::from(vec![])]);
-    // Test 1: Simple aggregation - same price combined
-    let result1: Value = exchange.aggregate(Value::from(vec![Value::from(vec![Value::Float(100.2), Value::Float(1.01)]), Value::from(vec![Value::Float(101.5), Value::Float(2.01)]), Value::from(vec![Value::Float(100.2), Value::Float(0.5)])]));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testAggregate".into()), result1, Value::from(vec![Value::from(vec![Value::Float(100.2), Value::Float(1.51)]), Value::from(vec![Value::Float(101.5), Value::Float(2.01)])]).clone()]);
-    // Test 2: With extra fields (should be ignored)
-    let result2: Value = exchange.aggregate(Value::from(vec![Value::from(vec![Value::Float(100.2), Value::Float(1.01), Value::Str("extra".into())]), Value::from(vec![Value::Float(101.5), Value::Float(2.01), Value::Str("data".into()), Value::Str("more".into())])]));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testAggregate".into()), result2, Value::from(vec![Value::from(vec![Value::Float(100.2), Value::Float(1.01)]), Value::from(vec![Value::Float(101.5), Value::Float(2.01)])]).clone()]);
-    // Test 3: Zero volumes should be skipped
-    let result3: Value = exchange.aggregate(Value::from(vec![Value::from(vec![Value::Float(100.2), Value::Float(1.01)]), Value::from(vec![Value::Float(101.5), Value::Int(0)]), Value::from(vec![Value::Float(102.4), Value::Float(2.01)])]));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testAggregate".into()), result3, Value::from(vec![Value::from(vec![Value::Float(100.2), Value::Float(1.01)]), Value::from(vec![Value::Float(102.4), Value::Float(2.01)])]).clone()]);
-    // Test 4: Empty array
-    let result4: Value = exchange.aggregate(Value::from(vec![]));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testAggregate".into()), result4, Value::from(vec![])]);
-    // Test 5: Single entry
-    let result5: Value = exchange.aggregate(Value::from(vec![Value::from(vec![Value::Float(100.2), Value::Float(1.01)])]));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testAggregate".into()), result5, Value::from(vec![Value::from(vec![Value::Float(100.2), Value::Float(1.01)])]).clone()]);
-    // Test 6: Many same prices aggregated
-    let result6: Value = exchange.aggregate(Value::from(vec![Value::from(vec![Value::Float(100.2), Value::Float(0.12)]), Value::from(vec![Value::Float(100.2), Value::Float(0.2)]), Value::from(vec![Value::Float(100.2), Value::Float(0.3)]), Value::from(vec![Value::Float(100.2), Value::Float(0.4)])]));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testAggregate".into()), result6, Value::from(vec![Value::from(vec![Value::Float(100.2), Value::Float(1.02)])]).clone()]);
-    // Test 7: All zero volumes - empty result
-    let result7: Value = exchange.aggregate(Value::from(vec![Value::from(vec![Value::Float(100.2), Value::Int(0)]), Value::from(vec![Value::Float(101.5), Value::Int(0)]), Value::from(vec![Value::Float(102.4), Value::Int(0)])]));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testAggregate".into()), result7, Value::from(vec![])]);
-    // // Test 8: Preserves order of first occurrence
-    // const result8 = exchange.aggregate ([ [ 103, 1.0 ], [ 101.5, 1.0 ], [ 102.4, 1.0 ], [ 101.5, 0.5 ] ]);
-    // testSharedMethods.assertDeepEqual (exchange, undefined, 'testAggregate', result8, [ [ 103, 1.0 ], [ 101.5, 1.5 ], [ 102.4, 1.0 ] ]);
-    // Test 9: Decimal prices
-    let result9: Value = exchange.aggregate(Value::from(vec![Value::from(vec![Value::Float(100.5), Value::Float(1.04)]), Value::from(vec![Value::Float(100.5), Value::Float(2.04)]), Value::from(vec![Value::Float(101.5), Value::Float(1.05)])]));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testAggregate".into()), result9, Value::from(vec![Value::from(vec![Value::Float(100.5), Value::Float(3.08)]), Value::from(vec![Value::Float(101.5), Value::Float(1.05)])]).clone()]);
-    // Test 10: Mixed zero and non-zero for same price
-    let result10: Value = exchange.aggregate(Value::from(vec![Value::from(vec![Value::Float(100.2), Value::Float(1.04)]), Value::from(vec![Value::Float(100.2), Value::Int(0)]), Value::from(vec![Value::Float(100.2), Value::Float(2.04)])]));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testAggregate".into()), result10, Value::from(vec![Value::from(vec![Value::Float(100.2), Value::Float(3.08)])]).clone()]);
-    // @SKIP_END_GO
-    Value::from(exchange.uuid(&[])); // placeholder for astt
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    assert!((exchange.milliseconds() > 0i64));
+    let bids = Arc::new(vec![Value::Array(vec![Value::Float(789.1f64), Value::Float(111.05f64)]), Value::Array(vec![Value::Float(789.1f64), Value::Float(111.05f64)]), Value::Array(vec![Value::Float(123.3f64), Value::Float(456.2f64)]), Value::Array(vec![Value::Float(784.2f64), Value::Float(111.05f64)]), Value::Array(vec![Value::Float(789.1f64), Value::Float(111.05f64)])]);
+    let expectedBids = Arc::new(vec![Value::Array(vec![Value::Float(123.3f64), Value::Float(456.2f64)]), Value::Array(vec![Value::Float(784.2f64), Value::Float(111.05f64)]), Value::Array(vec![Value::Float(789.1f64), Value::Float(333.15f64)])]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("aggregate".into()), exchange.aggregate(exchange.sort_by(&bids, Value::Int(0i64), &[])), Value::Arr(expectedBids)]);
+    let asks = Arc::new(vec![Value::Array(vec![Value::Float(123.2f64), Value::Float(456.2f64)]), Value::Array(vec![Value::Float(784.2f64), Value::Float(222.44f64)]), Value::Array(vec![Value::Float(789.1f64), Value::Float(111.01f64)])]);
+    let expectedAsks = Arc::new(vec![Value::Array(vec![Value::Float(123.2f64), Value::Float(456.2f64)]), Value::Array(vec![Value::Float(784.2f64), Value::Float(222.44f64)]), Value::Array(vec![Value::Float(789.1f64), Value::Float(111.01f64)])]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("aggregate".into()), exchange.aggregate(exchange.sort_by(&asks, Value::Int(0i64), &[])), Value::Arr(expectedAsks)]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("aggregate".into()), exchange.aggregate(Value::Array(Vec::<Value>::new())), Value::Array(Vec::<Value>::new())]);
+    let result1 = exchange.aggregate(Value::Array(vec![Value::Array(vec![Value::Float(100.2f64), Value::Float(1.01f64)]), Value::Array(vec![Value::Float(101.5f64), Value::Float(2.01f64)]), Value::Array(vec![Value::Float(100.2f64), Value::Float(0.5f64)])]));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testAggregate".into()), result1, Value::Array(vec![Value::Array(vec![Value::Float(100.2f64), Value::Float(1.51f64)]), Value::Array(vec![Value::Float(101.5f64), Value::Float(2.01f64)])])]);
+    let result2 = exchange.aggregate(Value::Array(vec![Value::Array(vec![Value::Float(100.2f64), Value::Float(1.01f64), Value::Str("extra".into())]), Value::Array(vec![Value::Float(101.5f64), Value::Float(2.01f64), Value::Str("data".into()), Value::Str("more".into())])]));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testAggregate".into()), result2, Value::Array(vec![Value::Array(vec![Value::Float(100.2f64), Value::Float(1.01f64)]), Value::Array(vec![Value::Float(101.5f64), Value::Float(2.01f64)])])]);
+    let result3 = exchange.aggregate(Value::Array(vec![Value::Array(vec![Value::Float(100.2f64), Value::Float(1.01f64)]), Value::Array(vec![Value::Float(101.5f64), Value::Int(0i64)]), Value::Array(vec![Value::Float(102.4f64), Value::Float(2.01f64)])]));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testAggregate".into()), result3, Value::Array(vec![Value::Array(vec![Value::Float(100.2f64), Value::Float(1.01f64)]), Value::Array(vec![Value::Float(102.4f64), Value::Float(2.01f64)])])]);
+    let result4 = exchange.aggregate(Value::Array(Vec::<Value>::new()));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testAggregate".into()), result4, Value::Array(Vec::<Value>::new())]);
+    let result5 = exchange.aggregate(Value::Array(vec![Value::Array(vec![Value::Float(100.2f64), Value::Float(1.01f64)])]));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testAggregate".into()), result5, Value::Array(vec![Value::Array(vec![Value::Float(100.2f64), Value::Float(1.01f64)])])]);
+    let result6 = exchange.aggregate(Value::Array(vec![Value::Array(vec![Value::Float(100.2f64), Value::Float(0.12f64)]), Value::Array(vec![Value::Float(100.2f64), Value::Float(0.2f64)]), Value::Array(vec![Value::Float(100.2f64), Value::Float(0.3f64)]), Value::Array(vec![Value::Float(100.2f64), Value::Float(0.4f64)])]));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testAggregate".into()), result6, Value::Array(vec![Value::Array(vec![Value::Float(100.2f64), Value::Float(1.02f64)])])]);
+    let result7 = exchange.aggregate(Value::Array(vec![Value::Array(vec![Value::Float(100.2f64), Value::Int(0i64)]), Value::Array(vec![Value::Float(101.5f64), Value::Int(0i64)]), Value::Array(vec![Value::Float(102.4f64), Value::Int(0i64)])]));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testAggregate".into()), result7, Value::Array(Vec::<Value>::new())]);
+    let result9 = exchange.aggregate(Value::Array(vec![Value::Array(vec![Value::Float(100.5f64), Value::Float(1.04f64)]), Value::Array(vec![Value::Float(100.5f64), Value::Float(2.04f64)]), Value::Array(vec![Value::Float(101.5f64), Value::Float(1.05f64)])]));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testAggregate".into()), result9, Value::Array(vec![Value::Array(vec![Value::Float(100.5f64), Value::Float(3.08f64)]), Value::Array(vec![Value::Float(101.5f64), Value::Float(1.05f64)])])]);
+    let result10 = exchange.aggregate(Value::Array(vec![Value::Array(vec![Value::Float(100.2f64), Value::Float(1.04f64)]), Value::Array(vec![Value::Float(100.2f64), Value::Int(0i64)]), Value::Array(vec![Value::Float(100.2f64), Value::Float(2.04f64)])]));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testAggregate".into()), result10, Value::Array(vec![Value::Array(vec![Value::Float(100.2f64), Value::Float(3.08f64)])])]);
+    exchange.uuid(&[]);
 }

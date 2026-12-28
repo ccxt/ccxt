@@ -566,7 +566,7 @@ class gemini extends gemini$1["default"] {
     async fetchMarketsFromWeb(params = {}) {
         const data = await this.fetchWebEndpoint('fetchMarkets', 'webGetRestApi', false, '<h1 id="symbols-and-minimums">Symbols and minimums</h1>');
         const error = this.id + ' fetchMarketsFromWeb() the API doc HTML markup has changed, breaking the parser of order limits and precision info for markets.';
-        if (typeof data !== 'string') {
+        if (data === undefined) {
             throw new errors.NotSupported(error);
         }
         const tables = data.split('tbody>');
@@ -716,7 +716,7 @@ class gemini extends gemini$1["default"] {
         //     ]
         //
         const result = [];
-        const options = this.safeDict(this.options, 'fetchMarketsFromAPI', {});
+        const options = this.options['fetchMarketsFromAPI'];
         const brokenPairs = this.safeList(this.options, 'brokenPairs', []);
         const marketIds = [];
         let allMarketIds = [];
@@ -860,7 +860,7 @@ class gemini extends gemini$1["default"] {
             const marketIdUpper = marketId.toUpperCase();
             const isPerp = (marketIdUpper.indexOf('PERP') >= 0);
             const marketIdWithoutPerp = marketIdUpper.replace('PERP', '');
-            const conflictingMarkets = this.safeDict(this.options, 'conflictingMarkets', {});
+            const conflictingMarkets = this.options['conflictingMarkets'];
             const lowerCaseId = marketIdWithoutPerp.toLowerCase();
             if (lowerCaseId in conflictingMarkets) {
                 const conflictingMarket = conflictingMarkets[lowerCaseId];
@@ -2027,12 +2027,12 @@ class gemini extends gemini$1["default"] {
             await this.loadMarkets();
         }
         const currency = this.currency(code);
-        const codeValue = this.safeString(currency, 'code', '');
+        const codeValue = currency['code'];
         const [networkCode, paramsNetworkCode] = this.handleNetworkCodeAndParams(params);
         if (networkCode === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' fetchDepositAddresses() requires a network parameter');
         }
-        const networkId = this.networkCodeToId(networkCode, this.safeString(currency, 'code'));
+        const networkId = this.networkCodeToId(networkCode, currency['code']);
         const request = {
             'network': networkId,
         };
@@ -2104,7 +2104,7 @@ class gemini extends gemini$1["default"] {
         const result = this.safeString(response, 'result');
         if (result === 'error') {
             const reasonInner = this.safeString(response, 'reason');
-            const message = this.safeString(response, 'message');
+            const message = this.safeString(response, 'message', '');
             const feedback = this.id + ' ' + message;
             this.throwExactlyMatchedException(this.exceptions['exact'], reasonInner, feedback);
             this.throwExactlyMatchedException(this.exceptions['exact'], message, feedback);

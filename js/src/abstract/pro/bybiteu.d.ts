@@ -198,6 +198,8 @@ declare abstract class bybit extends _bybit {
     privateGetV5FiatTradeQuery(params?: {}): Promise<Dict>;
     privateGetV5FiatQueryTradeHistory(params?: {}): Promise<Dict>;
     privateGetV5FiatBalanceQuery(params?: {}): Promise<Dict>;
+    privateGetV5ComplianceAppealList(params?: {}): Promise<Dict>;
+    privateGetV5ComplianceAppealDetail(params?: {}): Promise<Dict>;
     privateGetV5UserQuerySubMembers(params?: {}): Promise<Dict>;
     privateGetV5UserQueryApi(params?: {}): Promise<Dict>;
     privateGetV5UserSubApikeys(params?: {}): Promise<Dict>;
@@ -379,6 +381,9 @@ declare abstract class bybit extends _bybit {
     privatePostV5AssetCovertSmallBalanceExecute(params?: {}): Promise<Dict>;
     privatePostV5FiatQuoteApply(params?: {}): Promise<Dict>;
     privatePostV5FiatTradeExecute(params?: {}): Promise<Dict>;
+    privatePostV5ComplianceAppealCommit(params?: {}): Promise<Dict>;
+    privatePostV5FileGetFileUploadSign(params?: {}): Promise<Dict>;
+    privatePostV5FileReportFileUpload(params?: {}): Promise<Dict>;
     privatePostV5UserCreateSubMember(params?: {}): Promise<Dict>;
     privatePostV5UserCreateSubApi(params?: {}): Promise<Dict>;
     privatePostV5UserFrozenSubMember(params?: {}): Promise<Dict>;

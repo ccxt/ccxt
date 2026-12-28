@@ -6,15 +6,15 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.mudrex import ImplicitAPI
 from ccxt.base.types import Balances, Bool, Int, Leverage, MarginModification, Market, Num, Order, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import NullResponse
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.precise import Precise
 
 
@@ -25,7 +25,7 @@ class mudrex(Exchange, ImplicitAPI):
             'id': 'mudrex',
             'name': 'Mudrex',
             'countries': ['IN'],
-            'rateLimit': 100,  # 10 req/s default
+            'rateLimit': 100,
             'version': 'v1',
             'pro': True,
             'certified': False,
@@ -104,47 +104,100 @@ class mudrex(Exchange, ImplicitAPI):
             'api': {
                 'market': {
                     'get': {
-                        'price/kline': {'cost': 1},
-                        'price/mark-kline': {'cost': 1},
+                        'price/kline': {
+                            'cost': 1,
+                        },
+                        'price/mark-kline': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'public': {
-                    'get': {
-                    },
+                    'get': {},
                 },
                 'private': {
                     'get': {
-                        'futures': {'cost': 1},
-                        'futures/{asset_id}': {'cost': 1},
-                        'wallet/funds': {'cost': 5},
-                        'futures/funds': {'cost': 5},
-                        'futures/transactions': {'cost': 1},
-                        'futures/orders': {'cost': 1},
-                        'futures/orders/history': {'cost': 1},
-                        'futures/orders/{order_id}': {'cost': 1},
-                        'futures/positions': {'cost': 1},
-                        'futures/positions/history': {'cost': 1},
-                        'futures/fee/history': {'cost': 1},
-                        'futures/{asset_id}/leverage': {'cost': 2},
-                        'futures/positions/{position_id}/liq-price': {'cost': 1},
+                        'futures': {
+                            'cost': 1,
+                        },
+                        'futures/{asset_id}': {
+                            'cost': 1,
+                        },
+                        'wallet/funds': {
+                            'cost': 5,
+                        },
+                        'futures/funds': {
+                            'cost': 5,
+                        },
+                        'futures/transactions': {
+                            'cost': 1,
+                        },
+                        'futures/orders': {
+                            'cost': 1,
+                        },
+                        'futures/orders/history': {
+                            'cost': 1,
+                        },
+                        'futures/orders/{order_id}': {
+                            'cost': 1,
+                        },
+                        'futures/positions': {
+                            'cost': 1,
+                        },
+                        'futures/positions/history': {
+                            'cost': 1,
+                        },
+                        'futures/fee/history': {
+                            'cost': 1,
+                        },
+                        'futures/{asset_id}/leverage': {
+                            'cost': 2,
+                        },
+                        'futures/positions/{position_id}/liq-price': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'wallet/futures/transfer': {'cost': 5},
-                        'futures/transfers/inr': {'cost': 5},
-                        'futures/{asset_id}/order': {'cost': 2},
-                        'futures/positions/{position_id}/close': {'cost': 2},
-                        'futures/positions/{position_id}/close/partial': {'cost': 2},
-                        'futures/positions/{position_id}/reverse': {'cost': 2},
-                        'futures/positions/{position_id}/add-margin': {'cost': 2},
-                        'futures/positions/{position_id}/riskorder': {'cost': 2},
-                        'futures/{asset_id}/leverage': {'cost': 2},
+                        'wallet/futures/transfer': {
+                            'cost': 5,
+                        },
+                        'futures/transfers/inr': {
+                            'cost': 5,
+                        },
+                        'futures/{asset_id}/order': {
+                            'cost': 2,
+                        },
+                        'futures/positions/{position_id}/close': {
+                            'cost': 2,
+                        },
+                        'futures/positions/{position_id}/close/partial': {
+                            'cost': 2,
+                        },
+                        'futures/positions/{position_id}/reverse': {
+                            'cost': 2,
+                        },
+                        'futures/positions/{position_id}/add-margin': {
+                            'cost': 2,
+                        },
+                        'futures/positions/{position_id}/riskorder': {
+                            'cost': 2,
+                        },
+                        'futures/{asset_id}/leverage': {
+                            'cost': 2,
+                        },
                     },
                     'patch': {
-                        'futures/orders/{order_id}': {'cost': 1},
-                        'futures/positions/{position_id}/riskorder': {'cost': 2},
+                        'futures/orders/{order_id}': {
+                            'cost': 1,
+                        },
+                        'futures/positions/{position_id}/riskorder': {
+                            'cost': 2,
+                        },
                     },
                     'delete': {
-                        'futures/orders/{order_id}': {'cost': 2},
+                        'futures/orders/{order_id}': {
+                            'cost': 2,
+                        },
                     },
                 },
             },
@@ -187,8 +240,7 @@ class mudrex(Exchange, ImplicitAPI):
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
-        apiUrls = self.safe_dict(self.urls, 'api', {})
-        base = self.safe_string(apiUrls, apiName)
+        base = self.safe_string(self.urls['api'], apiName)
         if base is None:
             raise ExchangeError(self.id + ' unknown API namespace: ' + apiName)
         url = base + '/' + self.implode_params(path, params)
@@ -207,16 +259,33 @@ class mudrex(Exchange, ImplicitAPI):
                 isSymbol = self.safe_string(query, 'is_symbol')
                 if isSymbol is not None:
                     query = self.omit(query, 'is_symbol')
-                    url += '?' + self.urlencode({'is_symbol': isSymbol})
+                    url += '?' + self.urlencode({
+                        'is_symbol': isSymbol,
+                    })
                 if (methodUpper == 'DELETE') and self.is_empty(query):
-                    return {'url': url, 'method': methodUpper, 'body': None, 'headers': requestHeaders}
+                    return {
+                        'url': url,
+                        'method': methodUpper,
+                        'body': None,
+                        'headers': requestHeaders,
+                    }
                 bodyStr = self.json(query)
-                return {'url': url, 'method': methodUpper, 'body': bodyStr, 'headers': requestHeaders}
+                return {
+                    'url': url,
+                    'method': methodUpper,
+                    'body': bodyStr,
+                    'headers': requestHeaders,
+                }
         if not self.is_empty(query):
             url += '?' + self.urlencode(query)
-        return {'url': url, 'method': methodUpper, 'body': None, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': methodUpper,
+            'body': None,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         success = self.safe_bool(response, 'success', True)
@@ -241,7 +310,7 @@ class mudrex(Exchange, ImplicitAPI):
             raise ExchangeError(msg)
         return None
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         #     [ 1782984660, 60681, 60797.6, 60671.8, 60693.3, 275.741 ]
         #     [ timestampInSeconds, open, high, low, close, volume ]
@@ -300,11 +369,8 @@ class mudrex(Exchange, ImplicitAPI):
             endTime = self.parse_to_int(until / 1000)
         request['start_time'] = startTime
         request['end_time'] = endTime
-        response: dict
-        if priceType == 'mark':
-            response = self.marketGetPriceMarkKline(self.extend(request, paramsOmitted))
-        else:
-            response = self.marketGetPriceKline(self.extend(request, paramsOmitted))
+        requestParams = self.extend(request, paramsOmitted)
+        response = self.marketGetPriceMarkKline(requestParams) if (priceType == 'mark') else self.marketGetPriceKline(requestParams)
         #
         #     {
         #         "success": true,
@@ -333,7 +399,9 @@ class mudrex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
-        return self.fetch_ohlcv(symbol, timeframe, since, limit, self.extend(params, {'price': 'mark'}))
+        return self.fetch_ohlcv(symbol, timeframe, since, limit, self.extend(params, {
+            'price': 'mark',
+        }))
 
     def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -383,7 +451,7 @@ class mudrex(Exchange, ImplicitAPI):
                 continue
             m = self.safe_market(sym)
             symbol = self.safe_string(m, 'symbol', '')
-            if symbols is not None and not self.in_array(symbol, symbols):
+            if symbols is not None and (symbol not in symbols):
                 continue
             resultTickers[symbol] = self.parse_ticker(self.safe_dict(rows, i, {}), m)
         return self.filter_by_array_tickers(resultTickers, 'symbol', symbols)
@@ -429,8 +497,11 @@ class mudrex(Exchange, ImplicitAPI):
         offset = 0
         pageLimit = 100
         paging = True
-        while(paging):
-            q = self.extend({'limit': pageLimit, 'offset': offset}, params)
+        while paging:
+            q = self.extend({
+                'limit': pageLimit,
+                'offset': offset,
+            }, params)
             response = self.privateGetFutures(q)
             dataDict = self.safe_dict(response, 'data')
             items = []
@@ -455,7 +526,7 @@ class mudrex(Exchange, ImplicitAPI):
                 paging = False
             else:
                 # this.sum keeps the offset numeric across the php transpile, see https://github.com/ccxt/ccxt/pull/29684
-                offset = self.sum(offset, pageLimit)
+                offset = (offset + pageLimit)
         result = []
         for i in range(0, len(aggregated)):
             result.append(self.parse_market(aggregated[i]))
@@ -493,8 +564,8 @@ class mudrex(Exchange, ImplicitAPI):
             'contract': True,
             'linear': True,
             'inverse': False,
-            'taker': self.safe_number(self.fees['trading'], 'taker'),
-            'maker': self.safe_number(self.fees['trading'], 'maker'),
+            'taker': self.fees['trading']['taker'],
+            'maker': self.fees['trading']['maker'],
             'contractSize': self.safe_number(asset, 'contract_size', 1),
             'expiry': None,
             'expiryDatetime': None,
@@ -529,7 +600,7 @@ class mudrex(Exchange, ImplicitAPI):
         https://docs.trade.mudrex.com/docs
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'swap'(default) or 'spot' - which wallet balance to fetch
+        :param str [params.type]: 'swap' (default) or 'spot' - which wallet balance to fetch
         :param str [params.trade_currency]: the settlement currency to query the balance for
         :returns dict: a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
         """
@@ -539,21 +610,21 @@ class mudrex(Exchange, ImplicitAPI):
         requested = self.safe_string_n(paramsMarketType, ['trade_currency', 'tradeCurrency', 'currency'])
         paramsOmitted = self.omit(paramsMarketType, ['trade_currency', 'tradeCurrency', 'currency'])
         request = {}
-        response = None
         if type == 'spot':
             if requested is not None:
                 request['currency'] = requested
-            response = self.privateGetWalletFunds(self.extend(request, paramsOmitted))
-        else:
-            if requested is not None:
-                request['trade_currency'] = requested
-            response = self.privateGetFuturesFunds(self.extend(request, paramsOmitted))
+        elif requested is not None:
+            request['trade_currency'] = requested
+        requestParams = self.extend(request, paramsOmitted)
+        response = self.privateGetWalletFunds(requestParams) if (type == 'spot') else self.privateGetFuturesFunds(requestParams)
         currency = requested
         if currency is None:
             currency = 'USDT'
         if response is None:
             raise NullResponse(self.id + ' fetchBalance() returned empty response')
-        return self.parse_balance(self.extend(response, {'currency': currency}))
+        return self.parse_balance(self.extend(response, {
+            'currency': currency,
+        }))
 
     def parse_balance(self, response: dict) -> Balances:
         data = self.safe_dict(response, 'data', {})
@@ -601,7 +672,7 @@ class mudrex(Exchange, ImplicitAPI):
             'shortLeverage': self.safe_number(data, 'leverage'),
         }
 
-    def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
@@ -610,7 +681,7 @@ class mudrex(Exchange, ImplicitAPI):
         :param float leverage: the rate of leverage
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.marginType]: 'ISOLATED'(default) or 'CROSSED'
+        :param str [params.marginType]: 'ISOLATED' (default) or 'CROSSED'
         :returns dict: response from the exchange
         """
         if symbol is None:
@@ -639,16 +710,16 @@ class mudrex(Exchange, ImplicitAPI):
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
         :param float amount: how much you want to trade in units of the base currency
-        :param float [price]: the price to fulfill the order, in units of the quote currency(also required for market orders on self exchange)
+        :param float [price]: the price to fulfill the order, in units of the quote currency (also required for market orders on this exchange)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.leverage]: leverage for the order, required if setLeverage() was not called beforehand
         :param bool [params.reduceOnly]: True if the order is reduce only
-        :param dict [params.takeProfit]: *takeProfit object in params* containing the trigger price of the take-profit order attached to self order
+        :param dict [params.takeProfit]: *takeProfit object in params* containing the trigger price of the take-profit order attached to this order
         :param float [params.takeProfit.triggerPrice]: take profit trigger price
-        :param dict [params.stopLoss]: *stopLoss object in params* containing the trigger price of the stop-loss order attached to self order
+        :param dict [params.stopLoss]: *stopLoss object in params* containing the trigger price of the stop-loss order attached to this order
         :param float [params.stopLoss.triggerPrice]: stop loss trigger price
-        :param float [params.takeProfitPrice]: the trigger price for a standalone take-profit order on an existing position(requires params.positionId)
-        :param float [params.stopLossPrice]: the trigger price for a standalone stop-loss order on an existing position(requires params.positionId)
+        :param float [params.takeProfitPrice]: the trigger price for a standalone take-profit order on an existing position (requires params.positionId)
+        :param float [params.stopLossPrice]: the trigger price for a standalone stop-loss order on an existing position (requires params.positionId)
         :param str [params.positionId]: the id of the position the standalone stopLossPrice/takeProfitPrice order is attached to
         :param str [params.trade_currency]: the settlement currency for the order
         :returns dict: an [order structure](https://docs.ccxt.com/#/?id=order-structure)
@@ -680,14 +751,16 @@ class mudrex(Exchange, ImplicitAPI):
         lev = self.safe_integer(params, 'leverage', 1)
         if (type == 'market') and (price is None):
             raise ArgumentsRequired(self.id + ' createOrder() requires a price argument for market orders')
+        orderType = 'LONG' if (side == 'buy') else 'SHORT'
+        triggerType = 'MARKET' if (type == 'market') else 'LIMIT'
         request = {
             'asset_id': market['id'],
             'is_symbol': 1,
             'leverage': self.number_to_string(lev),
             'quantity': self.amount_to_precision(symbol, amount),
             'order_price': self.price_to_precision(symbol, price),
-            'order_type': 'LONG' if (side == 'buy') else 'SHORT',
-            'trigger_type': 'MARKET' if (type == 'market') else 'LIMIT',
+            'order_type': orderType,
+            'trigger_type': triggerType,
             'reduce_only': self.safe_bool(params, 'reduceOnly', False),
         }
         # mudrex only supports take-profit / stop-loss orders attached to the position-opening order
@@ -703,7 +776,10 @@ class mudrex(Exchange, ImplicitAPI):
         response = self.privatePostFuturesAssetIdOrder(self.extend(request, orderParams))
         data = self.safe_dict(response, 'data', response)
         # the create response omits the order/trigger type, so parse a merged copy - the base derivations, like timeInForce, need to see them - then keep the untouched raw payload under info
-        merged = self.extend(data, {'order_type': request['order_type'], 'trigger_type': request['trigger_type']})
+        merged = self.extend(data, {
+            'order_type': request['order_type'],
+            'trigger_type': request['trigger_type'],
+        })
         order = self.parse_order(merged, market)
         order['info'] = data
         return order
@@ -865,7 +941,7 @@ class mudrex(Exchange, ImplicitAPI):
 
     def fetch_orders_by_state(self, state: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
- @ignore
+        @ignore
         fetches a list of orders filtered by their state
         :param str state: the state of the orders to fetch
         :param str [symbol]: unified market symbol
@@ -880,11 +956,7 @@ class mudrex(Exchange, ImplicitAPI):
         if limit is not None:
             q['limit'] = limit
         request = self.extend(q, params)
-        response: dict
-        if state == 'closed':
-            response = self.privateGetFuturesOrdersHistory(request)
-        else:
-            response = self.privateGetFuturesOrders(request)
+        response = self.privateGetFuturesOrdersHistory(request) if (state == 'closed') else self.privateGetFuturesOrders(request)
         rows = self.safe_list(response, 'data', [])
         market = None
         if symbol is not None:
@@ -1039,7 +1111,7 @@ class mudrex(Exchange, ImplicitAPI):
             'contractSize': self.safe_number(marketResolved, 'contractSize'),
             'entryPrice': self.safe_number(position, 'entry_price'),
             'markPrice': None,
-            'lastPrice': self.safe_number(position, 'closed_price'),  # exit price for closed positions
+            'lastPrice': self.safe_number(position, 'closed_price'),
             'notional': notional,
             'leverage': self.safe_integer(position, 'leverage'),
             'positionMargin': self.parse_number(initialMargin),
@@ -1049,7 +1121,7 @@ class mudrex(Exchange, ImplicitAPI):
             'maintenanceMargin': self.safe_number(position, 'maintenance_margin'),
             'maintenanceMarginPercentage': None,
             'unrealizedPnl': None,
-            'realizedPnl': self.safe_number(position, 'pnl'),  # realized pnl for closed positions
+            'realizedPnl': self.safe_number(position, 'pnl'),
             'liquidationPrice': self.safe_number(position, 'liquidation_price'),
             'marginMode': 'isolated',
             'percentage': None,
@@ -1158,8 +1230,8 @@ class mudrex(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch trades for, applied client-side
         :param int [limit]: the maximum number of trade structures to retrieve, further pages are requested until the limit is satisfied, the history ends or the page cap is reached
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.trade_currency]: the settlement currency to filter trades by, 'USDT'(default) or 'INR'
-        :param int [params.paginationCalls]: the maximum number of pages to request(default 10) - a symbol with few or no recent fills can exhaust the cap and return fewer than limit trades
+        :param str [params.trade_currency]: the settlement currency to filter trades by, 'USDT' (default) or 'INR'
+        :param int [params.paginationCalls]: the maximum number of pages to request (default 10) - a symbol with few or no recent fills can exhaust the cap and return fewer than limit trades
         :returns Trade[]: a list of [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
         """
         if self.markets is None:
@@ -1175,7 +1247,7 @@ class mudrex(Exchange, ImplicitAPI):
         calls = 0
         offset = 0
         paging = True
-        while(paging):
+        while paging:
             request = {}
             if (limit is not None) and (limit > 0):
                 request['limit'] = pageSize
@@ -1188,7 +1260,7 @@ class mudrex(Exchange, ImplicitAPI):
                 allRows.append(entry)
                 if self.safe_string(entry, 'fee_type') == 'TRANSACTION':
                     # count only rows the client-side symbol filter keeps, otherwise a symbol-filtered call under-returns
-                    if (market is None) or (self.safe_string(entry, 'symbol') == self.safe_string(market, 'id')):
+                    if (market is None) or (self.safe_string(entry, 'symbol') == market['id']):
                         transactionsCount = transactionsCount + 1
             calls = calls + 1
             paging = False
@@ -1196,7 +1268,7 @@ class mudrex(Exchange, ImplicitAPI):
             if (limit is not None) and (dataLength == pageSize):
                 if (transactionsCount < limit) and (calls < maxCalls):
                     # this.sum keeps the offset numeric across the php transpile, see https://github.com/ccxt/ccxt/pull/29684
-                    offset = self.sum(offset, pageSize)
+                    offset = (offset + pageSize)
                     paging = True
         # a REBATE row is a partial refund of one fill's TRANSACTION fee, matched by symbol, time and notional - each rebate is consumed once, so equal fills sharing a key net exactly one refund apiece
         rebateKeys = []
@@ -1226,7 +1298,9 @@ class mudrex(Exchange, ImplicitAPI):
             if rebate is None:
                 rows.append(transactions[i])
             else:
-                rows.append(self.extend(transactions[i], {'rebate_amount': rebate}))
+                rows.append(self.extend(transactions[i], {
+                    'rebate_amount': rebate,
+                }))
         return self.parse_trades(rows, market, since, limit)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
@@ -1323,11 +1397,8 @@ class mudrex(Exchange, ImplicitAPI):
             tradeCurrency = self.safe_string_2(params, 'trade_currency', 'tradeCurrency')
             if tradeCurrency == 'INR':
                 useInr = True
-        response: dict
-        if useInr:
-            response = self.privatePostFuturesTransfersInr(self.extend(body, params))
-        else:
-            response = self.privatePostWalletFuturesTransfer(self.extend(body, params))
+        requestParams = self.extend(body, params)
+        response = self.privatePostFuturesTransfersInr(requestParams) if (useInr) else self.privatePostWalletFuturesTransfer(requestParams)
         data = self.safe_dict(response, 'data', response)
         return {
             'info': response,

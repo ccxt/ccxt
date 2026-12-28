@@ -21,11 +21,10 @@ def test_proxies(exchange, skipped_properties):
     test_proxy_for_exceptions(exchange, skipped_properties)
     return True
 
-
 def test_proxy_url(exchange, skipped_properties):
     method = 'proxyUrl'
     proxy_server_ip = '5.75.153.75'
-    [proxy_url, http_proxy, https_proxy, socks_proxy] = test_shared_methods.remove_proxy_options(exchange, skipped_properties)
+    proxy_url, http_proxy, https_proxy, socks_proxy = test_shared_methods.remove_proxy_options(exchange, skipped_properties)
     exchange.proxy_url = 'http://' + proxy_server_ip + ':8090/proxy_url.php?caller=https://ccxt.com&url='
     encoded_colon = '%3A'
     encoded_slash = '%2F'
@@ -36,11 +35,10 @@ def test_proxy_url(exchange, skipped_properties):
     test_shared_methods.set_proxy_options(exchange, skipped_properties, proxy_url, http_proxy, https_proxy, socks_proxy)
     return True
 
-
 def test_http_proxy(exchange, skipped_properties):
     method = 'httpProxy'
     proxy_server_ip = '5.75.153.75'
-    [proxy_url, http_proxy, https_proxy, socks_proxy] = test_shared_methods.remove_proxy_options(exchange, skipped_properties)
+    proxy_url, http_proxy, https_proxy, socks_proxy = test_shared_methods.remove_proxy_options(exchange, skipped_properties)
     exchange.http_proxy = 'http://' + proxy_server_ip + ':8911'
     ip_check_url = 'https://api.ipify.org/'
     response = exchange.fetch(ip_check_url)
@@ -49,12 +47,28 @@ def test_http_proxy(exchange, skipped_properties):
     test_shared_methods.set_proxy_options(exchange, skipped_properties, proxy_url, http_proxy, https_proxy, socks_proxy)
     return True
 
-
 # with the below method we test out all variations of possible proxy options, so at least 2 of them should be set together, and such cases must throw exception
 def test_proxy_for_exceptions(exchange, skipped_properties):
     method = 'testProxyForExceptions'
-    [proxy_url, http_proxy, https_proxy, socks_proxy] = test_shared_methods.remove_proxy_options(exchange, skipped_properties)
-    possible_options_array = ['proxyUrl', 'proxyUrlCallback', 'proxy_url', 'proxy_url_callback', 'httpProxy', 'httpProxyCallback', 'http_proxy', 'http_proxy_callback', 'httpsProxy', 'httpsProxyCallback', 'https_proxy', 'https_proxy_callback', 'socksProxy', 'socksProxyCallback', 'socks_proxy', 'socks_proxy_callback']
+    proxy_url, http_proxy, https_proxy, socks_proxy = test_shared_methods.remove_proxy_options(exchange, skipped_properties)
+    possible_options_array = [
+        'proxyUrl',
+        'proxyUrlCallback',
+        'proxy_url',
+        'proxy_url_callback',
+        'httpProxy',
+        'httpProxyCallback',
+        'http_proxy',
+        'http_proxy_callback',
+        'httpsProxy',
+        'httpsProxyCallback',
+        'https_proxy',
+        'https_proxy_callback',
+        'socksProxy',
+        'socksProxyCallback',
+        'socks_proxy',
+        'socks_proxy_callback',
+    ]
     for i in range(0, len(possible_options_array)):
         for j in range(0, len(possible_options_array)):
             if j != i:

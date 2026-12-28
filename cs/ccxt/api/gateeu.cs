@@ -11,6 +11,69 @@ public partial class gateeu : gate
 {
     public gateeu (object args = null): base(args) {}
 
+    /// <summary>Calls the publicStockGetSymbols endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> publicStockGetSymbols (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("publicStockGetSymbols",parameters);
+    }
+
+    /// <summary>Calls the publicStockGetSymbolsDetail endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> publicStockGetSymbolsDetail (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("publicStockGetSymbolsDetail",parameters);
+    }
+
+    /// <summary>Calls the publicStockGetMarketSymbolOrderbook endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> publicStockGetMarketSymbolOrderbook (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("publicStockGetMarketSymbolOrderbook",parameters);
+    }
+
+    /// <summary>Calls the publicStockGetExchanges endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> publicStockGetExchanges (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("publicStockGetExchanges",parameters);
+    }
+
+    /// <summary>Calls the publicStockGetFeeRate endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> publicStockGetFeeRate (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("publicStockGetFeeRate",parameters);
+    }
+
+    /// <summary>Calls the publicCrossexGetRuleSymbols endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> publicCrossexGetRuleSymbols (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("publicCrossexGetRuleSymbols",parameters);
+    }
+
+    /// <summary>Calls the publicCrossexGetRuleOpenCapacity endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> publicCrossexGetRuleOpenCapacity (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("publicCrossexGetRuleOpenCapacity",parameters);
+    }
+
+    /// <summary>Calls the publicCrossexGetRuleRiskLimits endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> publicCrossexGetRuleRiskLimits (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("publicCrossexGetRuleRiskLimits",parameters);
+    }
+
+    /// <summary>Calls the publicCrossexGetTransfersCoin endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> publicCrossexGetTransfersCoin (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("publicCrossexGetTransfersCoin",parameters);
+    }
+
     /// <summary>Calls the publicWalletGetCurrencyChains endpoint.</summary>
     /// <returns>a JSON array</returns>
     public async Task<List<object>> publicWalletGetCurrencyChains (object parameters = null)
@@ -499,6 +562,426 @@ public partial class gateeu : gate
     public async Task<List<object>> publicLoanGetMultiCollateralCurrentRate (object parameters = null)
     {
         return await this.callAsync<List<object>> ("publicLoanGetMultiCollateralCurrentRate",parameters);
+    }
+
+    /// <summary>Calls the privateStockGetUsersAssets endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateStockGetUsersAssets (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateStockGetUsersAssets",parameters);
+    }
+
+    /// <summary>Calls the privateStockGetOrders endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateStockGetOrders (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateStockGetOrders",parameters);
+    }
+
+    /// <summary>Calls the privateStockGetOrdersHistory endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateStockGetOrdersHistory (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateStockGetOrdersHistory",parameters);
+    }
+
+    /// <summary>Calls the privateStockGetOrdersDeals endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateStockGetOrdersDeals (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateStockGetOrdersDeals",parameters);
+    }
+
+    /// <summary>Calls the privateStockGetPositions endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateStockGetPositions (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateStockGetPositions",parameters);
+    }
+
+    /// <summary>Calls the privateStockGetTransactions endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateStockGetTransactions (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateStockGetTransactions",parameters);
+    }
+
+    /// <summary>Calls the privateStockGetUsersBalanceRecords endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateStockGetUsersBalanceRecords (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateStockGetUsersBalanceRecords",parameters);
+    }
+
+    /// <summary>Calls the privateStockPostOrders endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateStockPostOrders (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateStockPostOrders",parameters);
+    }
+
+    /// <summary>Calls the privateStockPostPositionsClose endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateStockPostPositionsClose (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateStockPostPositionsClose",parameters);
+    }
+
+    /// <summary>Calls the privateStockPostTransactions endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateStockPostTransactions (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateStockPostTransactions",parameters);
+    }
+
+    /// <summary>Calls the privateStockPutUsersMarginFeature endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateStockPutUsersMarginFeature (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateStockPutUsersMarginFeature",parameters);
+    }
+
+    /// <summary>Calls the privateStockPutOrdersOrderId endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateStockPutOrdersOrderId (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateStockPutOrdersOrderId",parameters);
+    }
+
+    /// <summary>Calls the privateStockDeleteOrders endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateStockDeleteOrders (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateStockDeleteOrders",parameters);
+    }
+
+    /// <summary>Calls the privateStockDeleteOrdersOrderId endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateStockDeleteOrdersOrderId (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateStockDeleteOrdersOrderId",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetTransfers endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateCrossexGetTransfers (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateCrossexGetTransfers",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetOrdersOrderId endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexGetOrdersOrderId (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexGetOrdersOrderId",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetAccounts endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexGetAccounts (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexGetAccounts",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetPositionsLeverage endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexGetPositionsLeverage (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexGetPositionsLeverage",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetMarginPositionsLeverage endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexGetMarginPositionsLeverage (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexGetMarginPositionsLeverage",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetPositionsMarginMode endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexGetPositionsMarginMode (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexGetPositionsMarginMode",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetInterestRate endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateCrossexGetInterestRate (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateCrossexGetInterestRate",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetFee endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateCrossexGetFee (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateCrossexGetFee",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetPositions endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateCrossexGetPositions (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateCrossexGetPositions",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetSecurityPositions endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateCrossexGetSecurityPositions (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateCrossexGetSecurityPositions",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetMarginPositions endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateCrossexGetMarginPositions (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateCrossexGetMarginPositions",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetAdlRank endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateCrossexGetAdlRank (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateCrossexGetAdlRank",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetOpenOrders endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateCrossexGetOpenOrders (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateCrossexGetOpenOrders",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetHistoryOrders endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateCrossexGetHistoryOrders (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateCrossexGetHistoryOrders",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetHistoryPositions endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateCrossexGetHistoryPositions (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateCrossexGetHistoryPositions",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetHistoryMarginPositions endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateCrossexGetHistoryMarginPositions (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateCrossexGetHistoryMarginPositions",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetHistoryMarginInterests endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateCrossexGetHistoryMarginInterests (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateCrossexGetHistoryMarginInterests",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetHistoryTrades endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateCrossexGetHistoryTrades (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateCrossexGetHistoryTrades",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetAccountBook endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateCrossexGetAccountBook (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateCrossexGetAccountBook",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetCoinDiscountRate endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateCrossexGetCoinDiscountRate (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateCrossexGetCoinDiscountRate",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetMarketTickers endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateCrossexGetMarketTickers (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateCrossexGetMarketTickers",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetMarketFundingInfo endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateCrossexGetMarketFundingInfo (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateCrossexGetMarketFundingInfo",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetPredictionRuleSymbols endpoint.</summary>
+    /// <returns>a JSON object or a JSON array, so this endpoint keeps object</returns>
+    public async Task<object> privateCrossexGetPredictionRuleSymbols (object parameters = null)
+    {
+        return await this.callAsync<object> ("privateCrossexGetPredictionRuleSymbols",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetFundAccounts endpoint.</summary>
+    /// <returns>a JSON object or a JSON array, so this endpoint keeps object</returns>
+    public async Task<object> privateCrossexGetFundAccounts (object parameters = null)
+    {
+        return await this.callAsync<object> ("privateCrossexGetFundAccounts",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetFundAccountBook endpoint.</summary>
+    /// <returns>a JSON object or a JSON array, so this endpoint keeps object</returns>
+    public async Task<object> privateCrossexGetFundAccountBook (object parameters = null)
+    {
+        return await this.callAsync<object> ("privateCrossexGetFundAccountBook",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetPredictionOrdersOrderId endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexGetPredictionOrdersOrderId (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexGetPredictionOrdersOrderId",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetPredictionOpenOrders endpoint.</summary>
+    /// <returns>a JSON object or a JSON array, so this endpoint keeps object</returns>
+    public async Task<object> privateCrossexGetPredictionOpenOrders (object parameters = null)
+    {
+        return await this.callAsync<object> ("privateCrossexGetPredictionOpenOrders",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetPredictionHistoryOrders endpoint.</summary>
+    /// <returns>a JSON object or a JSON array, so this endpoint keeps object</returns>
+    public async Task<object> privateCrossexGetPredictionHistoryOrders (object parameters = null)
+    {
+        return await this.callAsync<object> ("privateCrossexGetPredictionHistoryOrders",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetPredictionHistoryTrades endpoint.</summary>
+    /// <returns>a JSON object or a JSON array, so this endpoint keeps object</returns>
+    public async Task<object> privateCrossexGetPredictionHistoryTrades (object parameters = null)
+    {
+        return await this.callAsync<object> ("privateCrossexGetPredictionHistoryTrades",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetPredictionPositions endpoint.</summary>
+    /// <returns>a JSON object or a JSON array, so this endpoint keeps object</returns>
+    public async Task<object> privateCrossexGetPredictionPositions (object parameters = null)
+    {
+        return await this.callAsync<object> ("privateCrossexGetPredictionPositions",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexGetPredictionHistoryPositions endpoint.</summary>
+    /// <returns>a JSON object or a JSON array, so this endpoint keeps object</returns>
+    public async Task<object> privateCrossexGetPredictionHistoryPositions (object parameters = null)
+    {
+        return await this.callAsync<object> ("privateCrossexGetPredictionHistoryPositions",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexPostTransfers endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexPostTransfers (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexPostTransfers",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexPostOrders endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexPostOrders (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexPostOrders",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexPostBatchCancelOrders endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateCrossexPostBatchCancelOrders (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("privateCrossexPostBatchCancelOrders",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexPostConvertQuote endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexPostConvertQuote (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexPostConvertQuote",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexPostConvertOrders endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexPostConvertOrders (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexPostConvertOrders",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexPostPositionsLeverage endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexPostPositionsLeverage (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexPostPositionsLeverage",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexPostMarginPositionsLeverage endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexPostMarginPositionsLeverage (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexPostMarginPositionsLeverage",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexPostPosition endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexPostPosition (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexPostPosition",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexPostPositionsMarginMode endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexPostPositionsMarginMode (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexPostPositionsMarginMode",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexPostPositionsMargin endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexPostPositionsMargin (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexPostPositionsMargin",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexPostPredictionOrders endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexPostPredictionOrders (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexPostPredictionOrders",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexPutOrdersOrderId endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexPutOrdersOrderId (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexPutOrdersOrderId",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexPutAccounts endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexPutAccounts (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexPutAccounts",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexDeleteOrdersOrderId endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexDeleteOrdersOrderId (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexDeleteOrdersOrderId",parameters);
+    }
+
+    /// <summary>Calls the privateCrossexDeletePredictionOrdersOrderId endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateCrossexDeletePredictionOrdersOrderId (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateCrossexDeletePredictionOrdersOrderId",parameters);
     }
 
     /// <summary>Calls the privateWithdrawalsPostWithdrawals endpoint.</summary>
@@ -1761,6 +2244,13 @@ public partial class gateeu : gate
         return await this.callAsync<Dictionary<string, object>> ("privateFuturesPutSettleOrdersOrderId",parameters);
     }
 
+    /// <summary>Calls the privateFuturesPutSettlePriceOrdersAmendOrderId endpoint.</summary>
+    /// <returns>a JSON object or a JSON scalar, so this endpoint keeps object</returns>
+    public async Task<object> privateFuturesPutSettlePriceOrdersAmendOrderId (object parameters = null)
+    {
+        return await this.callAsync<object> ("privateFuturesPutSettlePriceOrdersAmendOrderId",parameters);
+    }
+
     /// <summary>Calls the privateFuturesPutSettlePriceOrdersOrderId endpoint.</summary>
     /// <returns>a JSON object</returns>
     public async Task<Dictionary<string, object>> privateFuturesPutSettlePriceOrdersOrderId (object parameters = null)
@@ -2669,6 +3159,13 @@ public partial class gateeu : gate
     public async Task<Dictionary<string, object>> privateOtcGetOrderList (object parameters = null)
     {
         return await this.callAsync<Dictionary<string, object>> ("privateOtcGetOrderList",parameters);
+    }
+
+    /// <summary>Calls the privateOtcGetStableCoinOrderDetail endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateOtcGetStableCoinOrderDetail (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateOtcGetStableCoinOrderDetail",parameters);
     }
 
     /// <summary>Calls the privateOtcGetStableCoinOrderList endpoint.</summary>

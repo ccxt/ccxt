@@ -19,13 +19,13 @@ function test_margin_modification($exchange, $skipped_properties, $method, $entr
         'symbol' => 'ADA/USDT:USDT',
         'status' => 'ok',
     );
-    $empty_allowed_for = ['status', 'symbol', 'code', 'total', 'amount'];
+    $empty_allowed_for = array('status', 'symbol', 'code', 'total', 'amount');
     assert_structure($exchange, $skipped_properties, $method, $entry, $format, $empty_allowed_for);
-    assert_currency_code($exchange, $skipped_properties, $method, $entry, $entry['code']);
+    assert_currency_code($exchange, $skipped_properties, $method, $entry, ($entry)['code']);
     //
     assert_greater_or_equal($exchange, $skipped_properties, $method, $entry, 'amount', '0');
     assert_greater_or_equal($exchange, $skipped_properties, $method, $entry, 'total', '0');
-    assert_in_array($exchange, $skipped_properties, $method, $entry, 'type', ['add', 'reduce', 'set']);
-    assert_in_array($exchange, $skipped_properties, $method, $entry, 'status', ['ok', 'pending', 'canceled', 'failed']);
+    assert_in_array($exchange, $skipped_properties, $method, $entry, 'type', array('add', 'reduce', 'set'));
+    assert_in_array($exchange, $skipped_properties, $method, $entry, 'status', array('ok', 'pending', 'canceled', 'failed'));
     assert_symbol($exchange, $skipped_properties, $method, $entry, 'symbol');
 }

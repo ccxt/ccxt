@@ -1,0 +1,2 @@
+{"log":"{\"level\":50,\"time\":1796306410000,\"pid\":7,\"hostname\":\"x\",\"msg\":\"request failed\",\"req\":{\"method\":\"GET\",\"url\":\"/api/chat?key=sk-or-v1-abcdefghijklmnopqrstuvwx\",\"remoteAddress\":\"203.0.113.50\"},\"headers\":{\"authorization\":\"Bearer abc.def\"}}\n","stream":"stdout","attrs":{"tag":"ccxt-docs-3005"},"time":"2026-12-03T14:00:10.000000000Z"}
+{"log":"{\"level\":20,\"msg\":\"debug noise\"}\n","stream":"stdout","attrs":{"tag":"ccxt-docs-3005"},"time":"2026-12-03T14:00:10.100000000Z"}

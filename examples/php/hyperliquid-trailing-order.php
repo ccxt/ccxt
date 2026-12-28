@@ -22,7 +22,7 @@ function example() {
             'walletAddress' => 'MY_WALLET_ADDRESS',
             'privateKey' => 'MY_PRIVATE_KEY',
         ));
-        \React\Async\await($exchange->load_markets());
+        Async\await($exchange->load_markets());
         $symbol = 'SOL/USDC:USDC';
         $order_type = 'market';
         $side = 'sell';
@@ -34,17 +34,16 @@ function example() {
             'reduceOnly' => true,
         );
         try {
-            $order = \React\Async\await($exchange->create_order($symbol, $order_type, $side, $amount, $price, $params));
+            $order = Async\await($exchange->create_order($symbol, $order_type, $side, $amount, $price, $params));
             var_dump($order);
-            $open_orders = \React\Async\await($exchange->fetch_open_orders($symbol));
+            $open_orders = Async\await($exchange->fetch_open_orders($symbol));
             var_dump($open_orders);
-            $canceled = \React\Async\await($exchange->cancel_order($order['id'], $symbol));
+            $canceled = Async\await($exchange->cancel_order($order['id'], $symbol));
             var_dump($canceled);
-        } catch(Exception $e) {
+        } catch (Exception $e) {
             var_dump(((string) $e));
         }
     }) ();
 }
 
-
-\React\Async\await(example());
+Async\await(example());

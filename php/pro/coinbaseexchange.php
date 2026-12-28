@@ -6,11 +6,11 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
 use ccxt\ArgumentsRequired;
-use ccxt\BadRequest;
+use ccxt\ExchangeError;
 use ccxt\BadSymbol;
+use ccxt\BadRequest;
+use ccxt\AuthenticationError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -22,7 +22,7 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
-                'watchOHLCV' => false, // missing on the exchange side
+                'watchOHLCV' => false,
                 'watchOrderBook' => true,
                 'watchOrderBookForSymbols' => true,
                 'watchTicker' => true,
@@ -31,7 +31,7 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
                 'watchTradesForSymbols' => true,
                 'watchMyTradesForSymbols' => true,
                 'watchBalance' => false,
-                'watchStatus' => false, // for now
+                'watchStatus' => false,
                 'watchOrders' => true,
                 'watchOrdersForSymbols' => true,
                 'watchMyTrades' => true,
@@ -56,7 +56,7 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
         $this->check_required_credentials();
         $path = '/users/self/verify';
         $nonce = $this->nonce();
-        $payload = (string) $nonce . 'GET' . $path;
+        $payload = ((string) $nonce) . 'GET' . $path;
         $signature = $this->hmac($this->encode($payload), base64_decode($this->secret), 'sha256', 'base64');
         return array(
             'timestamp' => $nonce,
@@ -66,7 +66,7 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
         );
     }
 
-    public function subscribe(string $name, ?string $symbol = null, ?string $messageHashStart = null, $params = array()) {
+    public function subscribe(string $name, ?string $symbol = null, ?string $messageHashStart = null, $params = array()): PromiseInterface {
         return Async\async(self::do_subscribe(...))($name, $symbol, $messageHashStart, $params);
     }
 
@@ -87,26 +87,24 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
             $productIds[] = $marketId;
         }
         $messageHash = $messageHashStart . $messageHashEnd;
-        $url = $this->safe_string($this->urls['api'], 'ws');
+        $url = $this->urls['api']['ws'];
         if ($url === null) {
             throw new ExchangeError($this->id . ' urls.api.ws is not set');
         }
-        if (is_array($params) && array_key_exists('signature' ?? '', $params)) {
+        if (is_array($params) && array_key_exists('signature', $params)) {
             // need to distinguish between public trades and user trades
             $url = $url . '?';
         }
         $subscribe = array(
             'type' => 'subscribe',
             'product_ids' => $productIds,
-            'channels' => array(
-                $name,
-            ),
+            'channels' => array($name),
         );
         $request = $this->extend($subscribe, $params);
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
 
-    public function subscribe_multiple(string $name, array $symbols = array(), ?string $messageHashStart = null, $params = array()) {
+    public function subscribe_multiple(string $name, array $symbols = array(), ?string $messageHashStart = null, $params = array()): PromiseInterface {
         return Async\async(self::do_subscribe_multiple(...))($name, $symbols, $messageHashStart, $params);
     }
 
@@ -124,24 +122,22 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $symbol = $symbolsNormalized[$i];
             $market = $this->market($symbol);
-            $marketId = $this->safe_string($market, 'id', '');
+            $marketId = $market['id'];
             $productIds[] = $marketId;
-            $messageHashes[] = $messageHashStart . ':' . $this->safe_string($market, 'symbol', '');
+            $messageHashes[] = $messageHashStart . ':' . $market['symbol'];
         }
-        $url = $this->safe_string($this->urls['api'], 'ws');
+        $url = $this->urls['api']['ws'];
         if ($url === null) {
             throw new ExchangeError($this->id . ' urls.api.ws is not set');
         }
-        if (is_array($params) && array_key_exists('signature' ?? '', $params)) {
+        if (is_array($params) && array_key_exists('signature', $params)) {
             // need to distinguish between public trades and user trades
             $url = $url . '?';
         }
         $subscribe = array(
             'type' => 'subscribe',
             'product_ids' => $productIds,
-            'channels' => array(
-                $name,
-            ),
+            'channels' => array($name),
         );
         $request = $this->extend($subscribe, $params);
         return Async\await($this->watch_multiple($url, $messageHashes, $request, $messageHashes));
@@ -154,9 +150,9 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
          * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $name = 'ticker';
         return Async\await($this->subscribe($name, $symbol, $name, $params));
@@ -168,11 +164,11 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * watches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
-         * @param {string[]} [$symbols] unified symbol of the market to fetch the $ticker for
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
+         * @param {string[]} [$symbols] unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->channel] the $channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @param {string} [$params.channel] the channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -204,12 +200,12 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the market to fetch $trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -230,12 +226,12 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular symbol
-         * @param {string[]} $symbols unified symbol of the market to fetch $trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $symbolsLength = count($symbols);
         if ($symbolsLength === 0) {
@@ -262,12 +258,12 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
-         * @param {string} $symbol unified market $symbol of the market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * watches information on multiple trades made by the user
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' watchMyTrades() requires a symbol argument');
@@ -292,12 +288,12 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
 
     private function do_watch_my_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
-         * @param {string[]} $symbols unified symbol of the market to fetch $trades for
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * watches information on multiple trades made by the user
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         $symbolsNormalized = $this->market_symbols($symbols, null, false);
         if ($this->markets === null) {
@@ -321,12 +317,12 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
 
     private function do_watch_orders_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
-         * @param {string[]} $symbols unified symbol of the market to fetch $orders for
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * watches information on multiple orders made by the user
+         * @param {string[]} $symbols unified symbol of the market to fetch orders for
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -350,12 +346,12 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
-         * @param {string} $symbol unified market $symbol of the market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * watches information on multiple orders made by the user
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new BadSymbol($this->id . ' watchMyTrades requires a symbol');
@@ -381,10 +377,10 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
     private function do_watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()) {
         /**
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         $symbolsLength = count($symbols);
         if ($symbolsLength === 0) {
@@ -404,9 +400,7 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
         $subscribe = array(
             'type' => 'subscribe',
             'product_ids' => $marketIds,
-            'channels' => array(
-                $name,
-            ),
+            'channels' => array($name),
         );
         $request = $this->extend($subscribe, $params);
         $subscription = array(
@@ -426,10 +420,10 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
     private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         $name = 'level2';
         if ($this->markets === null) {
@@ -440,17 +434,13 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
         $url = $this->urls['api']['ws'];
         $subscribe = array(
             'type' => 'subscribe',
-            'product_ids' => array(
-                $market['id'],
-            ),
-            'channels' => array(
-                $name,
-            ),
+            'product_ids' => array($market['id']),
+            'channels' => array($name),
         );
         $request = $this->extend($subscribe, $params);
         $subscription = array(
             'messageHash' => $messageHash,
-            'symbol' => $this->safe_string($market, 'symbol'),
+            'symbol' => $market['symbol'],
             'marketId' => $market['id'],
             'limit' => $limit,
         );
@@ -476,20 +466,23 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
         $marketId = $this->safe_string($message, 'product_id');
         if ($marketId !== null) {
             $trade = $this->parse_ws_trade($message);
-            $symbol = $this->safe_string($trade, 'symbol');
+            $symbol = $this->safe_string($trade, 'symbol', '');
             // the exchange sends type = 'match'
             // but requires 'matches' upon subscribing
             // therefore we resolve 'matches' here instead of 'match'
             $type = 'matches';
             $messageHash = $type . ':' . $marketId;
-            $tradesArray = $this->safe_value($this->trades, $symbol);
-            if ($tradesArray === null) {
+            if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
                 $tradesLimit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-                $tradesArray = new ArrayCache($tradesLimit);
-                if ($symbol !== null) {
-                    $this->trades[$symbol] = $tradesArray;
+                $cache = new ArrayCache($tradesLimit);
+                if ($symbol === '') {
+                    $cache->append($trade);
+                    $client->resolve($cache, $messageHash);
+                    return $message;
                 }
+                $this->trades[$symbol] = $cache;
             }
+            $tradesArray = $this->trades[$symbol];
             $tradesArray->append($trade);
             $client->resolve($tradesArray, $messageHash);
         }
@@ -612,7 +605,7 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
         return $this->safe_string($statuses, $status, 'open');
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         // Order is created
         //
@@ -710,7 +703,7 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
             $previousOrders = $this->safe_dict($orders->hashmap, $symbol, array());
             $previousOrder = $this->safe_dict($previousOrders, $orderId);
             if ($previousOrder === null) {
-                $previousOrder = $this->safe_dict_n($previousOrders, array( $makerOrderId, $takerOrderId ));
+                $previousOrder = $this->safe_dict_n($previousOrders, array($makerOrderId, $takerOrderId));
             }
             if ($previousOrder === null) {
                 $parsed = $this->parse_ws_order($message);
@@ -726,7 +719,7 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
                 if (($previousSequence === null) || ($sequence > $previousSequence)) {
                     if ($type === 'match') {
                         $trade = $this->parse_ws_trade($message);
-                        $previousTrades = $this->array_concat($this->safe_list($previousOrder, 'trades', array()), array( $trade ));
+                        $previousTrades = array_merge($this->safe_list($previousOrder, 'trades', array()), array($trade));
                         $previousOrder['trades'] = $previousTrades;
                         $previousOrder['lastTradeTimestamp'] = $this->safe_integer($trade, 'timestamp');
                         $totalCost = '0';
@@ -765,7 +758,7 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
                     } elseif (($type === 'received') || ($type === 'done')) {
                         $info = $this->extend($previousInfo, $message);
                         $order = $this->parse_ws_order($info);
-                        $keys = is_array($order) ? array_keys($order) : array();
+                        $keys = (is_array($order) ? array_keys($order) : array());
                         // update the reference
                         $orderUpdates = array();
                         for ($i = 0; $i < count($keys); $i++) {
@@ -860,7 +853,7 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
         $marketId = $this->safe_string($message, 'product_id');
         if ($marketId !== null) {
             $ticker = $this->parse_ticker($message);
-            $symbol = $this->safe_string($ticker, 'symbol');
+            $symbol = $ticker['symbol'];
             if ($symbol !== null) {
                 $this->tickers[$symbol] = $ticker;
             }
@@ -926,19 +919,19 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
         ));
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $price = $this->safe_number($delta, 0);
         $amount = $this->safe_number($delta, 1);
         $bookside->store($price, $amount);
     }
 
-    public function handle_deltas(mixed $bookside, array $deltas) {
+    public function handle_deltas(mixed $bookside, array $deltas): void {
         for ($i = 0; $i < count($deltas); $i++) {
             $this->handle_delta($bookside, $deltas[$i]);
         }
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // first message (snapshot)
         //
@@ -972,30 +965,34 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
         $messageHash = $name . ':' . $this->safe_string($market, 'id', '');
         $subscription = $this->safe_dict($client->subscriptions, $messageHash, array());
         $limit = $this->safe_integer($subscription, 'limit');
-        if ($type === 'snapshot') {
-            if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
-                $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
+        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+            if ($type !== 'snapshot') {
+                return;
             }
-            $orderbook = $this->orderbooks[$symbol];
+            $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
+        }
+        $orderbook = $this->orderbooks[$symbol];
+        if ($type === 'snapshot') {
             $snapshot = $this->parse_order_book($message, $symbol);
             $orderbook->reset($snapshot);
             $client->resolve($orderbook, $messageHash);
         } elseif ($type === 'l2update') {
-            $orderbook = $this->orderbooks[$symbol];
             $timestamp = $this->parse8601($this->safe_string($message, 'time'));
             $changes = $this->safe_list($message, 'changes', array());
-            $sides = array(
-                'sell' => 'asks',
-                'buy' => 'bids',
-            );
             for ($i = 0; $i < count($changes); $i++) {
                 $change = $this->safe_list($changes, $i);
-                $key = $this->safe_string($change, 0);
-                $side = $this->safe_string($sides, $key);
+                $side = $this->safe_string($change, 0);
                 $price = $this->safe_number($change, 1);
                 $amount = $this->safe_number($change, 2);
-                $bookside = $this->safe_value($orderbook, $side);
-                $bookside->store($price, $amount);
+                if ($side === 'sell') {
+                    $asks = $orderbook['asks'];
+                    $asks->store($price, $amount);
+                } elseif ($side === 'buy') {
+                    $bids = $orderbook['bids'];
+                    $bids->store($price, $amount);
+                } else {
+                    throw new ExchangeError($this->id . ' invalid order book side');
+                }
             }
             $orderbook['timestamp'] = $timestamp;
             $orderbook['datetime'] = $this->iso8601($timestamp);
@@ -1038,7 +1035,7 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
         $reason = $this->safe_string($message, 'reason', '');
         try {
             if ($errMsg === 'Authentication Failed') {
-                throw new AuthenticationError('Authentication failed => ' . $reason);
+                throw new AuthenticationError('Authentication failed: ' . $reason);
             } else {
                 throw new ExchangeError($this->id . ' ' . $reason);
             }
@@ -1048,7 +1045,7 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         $type = $this->safe_string($message, 'type');
         $methods = array(
             'snapshot' => array($this, 'handle_order_book'),
@@ -1062,18 +1059,16 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
             'error' => array($this, 'handle_error_message'),
         );
         $authenticated = str_ends_with($client->url, '?');
-        $method = $this->safe_value($methods, $type);
-        if ($method === null) {
-            if ($type === 'match') {
-                if ($authenticated) {
-                    $this->handle_my_trade($client, $message);
-                    $this->handle_order($client, $message);
-                } else {
-                    $this->handle_trade($client, $message);
-                }
-            }
-        } else {
+        if (($type !== null) && (is_array($methods) && array_key_exists($type ?? '', $methods))) {
+            $method = $methods[$type];
             $method($client, $message);
+        } elseif ($type === 'match') {
+            if ($authenticated) {
+                $this->handle_my_trade($client, $message);
+                $this->handle_order($client, $message);
+            } else {
+                $this->handle_trade($client, $message);
+            }
         }
     }
 }

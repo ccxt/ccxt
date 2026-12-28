@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Rss } from 'lucide-react';
+import { SiDiscord, SiTelegram, SiX } from 'react-icons/si';
 import { InlineTOC } from 'fumadocs-ui/components/inline-toc';
 import { getMDXComponents } from '@/components/mdx';
 import { blog, blogAbsoluteBase, formatPostDate, postCanonicalUrl } from '@/lib/blog';
@@ -9,6 +10,28 @@ import { appName, basePath } from '@/lib/shared';
 
 // Render on demand, then cache (same policy as the docs pages).
 export const revalidate = false;
+
+// Brand marks and colors of the official channels (same links as the contact page).
+const SOCIALS = [
+  {
+    href: 'https://x.com/ccxt_official',
+    label: 'Follow on X',
+    icon: <SiX className="size-3.5" aria-hidden />,
+    className: 'bg-black ring-1 ring-white/20',
+  },
+  {
+    href: 'https://t.me/ccxt_chat',
+    label: 'Telegram',
+    icon: <SiTelegram className="size-3.5" aria-hidden />,
+    className: 'bg-[#26A5E4]',
+  },
+  {
+    href: 'https://discord.gg/ccxt',
+    label: 'Discord',
+    icon: <SiDiscord className="size-3.5" aria-hidden />,
+    className: 'bg-[#5865F2]',
+  },
+];
 
 export default async function BlogPost(props: PageProps<'/[lang]/blog/[slug]'>) {
   const params = await props.params;
@@ -53,6 +76,25 @@ export default async function BlogPost(props: PageProps<'/[lang]/blog/[slug]'>) 
           {page.data.toc.length > 2 ? <InlineTOC items={page.data.toc} /> : null}
           <MDX components={getMDXComponents()} />
         </div>
+        <footer className="mt-12 border-t pt-6">
+          <p className="text-sm text-fd-muted-foreground">
+            Questions or feedback? Check our X page or reach out to us on Telegram or Discord.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {SOCIALS.map((social) => (
+              <a
+                key={social.href}
+                href={social.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-85 ${social.className}`}
+              >
+                {social.icon}
+                {social.label}
+              </a>
+            ))}
+          </div>
+        </footer>
       </article>
     </main>
   );

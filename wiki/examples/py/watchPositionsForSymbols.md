@@ -17,9 +17,7 @@ async def example():
     while True:
         trades = await exchange.watch_positions(symbols)
         print(trades)
-
     await exchange.close()
-
 
 asyncio.run(example())
 

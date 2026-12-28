@@ -7,14 +7,14 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testParsePrecision()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            Assert((exchange.parsePrecision("15") == "0.000000000000001"));
-            Assert((exchange.parsePrecision("1") == "0.1"));
-            Assert((exchange.parsePrecision("0") == "1"));
-            Assert((exchange.parsePrecision("-5") == "100000"));
-        }
+    public void testParsePrecision()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        Assert((exchange.parsePrecision("15") == "0.000000000000001"));
+        Assert((exchange.parsePrecision("1") == "0.1"));
+        Assert((exchange.parsePrecision("0") == "1"));
+        Assert((exchange.parsePrecision("-5") == "100000"));
+    }
 }

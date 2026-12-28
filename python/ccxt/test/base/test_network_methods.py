@@ -43,7 +43,6 @@ def helper_test_network_code_to_id(networks_map):
     assert exchange.network_code_to_id('Xyz') == 'Xyz'
     assert exchange.network_code_to_id('Xyz', 'SAMPLECOIN') == 'Xyz'
 
-
 def helper_test_network_id_to_code(networks_map):
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
@@ -70,8 +69,7 @@ def helper_test_network_id_to_code(networks_map):
     assert exchange.network_id_to_code('Xyz') == 'Xyz'
     assert exchange.network_id_to_code('Xyz', 'SAMPLECOIN') == 'Xyz'
 
-
-def helper_test_networkAliases():
+def helper_test_network_aliases():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
         'options': {
@@ -97,7 +95,6 @@ def helper_test_networkAliases():
     assert not ('BTC' in exchange.networkAliases)
     assert exchange.network_id_to_code('ETH') == 'ERC20'
 
-
 def test_network_methods():
     # keyed by alias vs keyed by unified code: both must behave identically
     dict1 = {
@@ -120,4 +117,4 @@ def test_network_methods():
     helper_test_network_code_to_id(dict2)
     helper_test_network_id_to_code(dict1)
     helper_test_network_id_to_code(dict2)
-    helper_test_networkAliases()
+    helper_test_network_aliases()

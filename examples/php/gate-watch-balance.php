@@ -16,31 +16,26 @@ use React\Async;
 use React\Promise;
 
 
-'use strict';
-
-
-var_dump('CCXT Version:', $ccxt->version); // eslint-disable-line import/no-named-as-default-member
-
-
 function main() {
     return Async\async(function () {
         $exchange = new \ccxt\pro\gate(array(
             'apiKey' => 'YOUR_API_KEY',
             'secret' => 'YOUR_SECRET',
         ));
-        \React\Async\await($exchange->load_markets());
+        Async\await($exchange->load_markets());
         $exchange->verbose = true;
         while (true) {
             try {
-                $response = \React\Async\await($exchange->watch_balance());
+                $response = Async\await($exchange->watch_balance());
                 var_dump(new Date(), $response);
-            } catch(Exception $e) {
+            } catch (Exception $e) {
                 var_dump($e);
-                \React\Async\await($exchange->sleep(1000));
+                Async\await($exchange->sleep(1000));
             }
         }
     }) ();
 }
 
+var_dump('CCXT Version:', \ccxt\Exchange::VERSION); // eslint-disable-line import/no-named-as-default-member
 
 main();

@@ -1,5 +1,5 @@
 import Exchange from './abstract/kucoin.js';
-import type { ADL, Account, Balances, Bool, BorrowInterest, CrossBorrowRate, Currencies, Currency, CurrencyInterface, DepositAddress, Dict, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, LedgerEntry, Leverage, LeverageTier, LeverageTiers, MarginMode, MarginModification, Market, NullableDict, Num, OHLCV, OpenInterest, OpenInterests, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry, int, DepositWithdrawFee, DepositWithdrawFees, Status, PositionModeInfo, MarginLoan, DepositAddresses } from './base/types.js';
+import type { ADL, Account, BalanceAccount, Balances, Bool, BorrowInterest, CrossBorrowRate, Currencies, Currency, CurrencyInterface, DepositAddress, Dict, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, LedgerEntry, Leverage, LeverageTier, LeverageTiers, List, MarginMode, MarginModification, Market, NullableDict, Num, OHLCV, OpenInterest, OpenInterests, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry, int, DepositWithdrawFee, DepositWithdrawFees, Status, PositionModeInfo, MarginLoan, DepositAddresses } from './base/types.js';
 /**
  * @class kucoin
  * @augments Exchange
@@ -31,6 +31,7 @@ export default class kucoin extends Exchange {
      * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
     fetchStatus(params?: Dict): Promise<Status>;
+    parseServerStatus(response: Dict): Status;
     /**
      * @method
      * @name kucoin#fetchMarkets
@@ -86,11 +87,7 @@ export default class kucoin extends Exchange {
      * @param {object} params extra parameters specific to the exchange API endpoint
      * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    fetchTransactionFee(code: string, params?: Dict): Promise<{
-        info: Dict;
-        withdraw: Dict;
-        deposit: {};
-    }>;
+    fetchTransactionFee(code: string, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name kucoin#fetchDepositWithdrawFee
@@ -102,7 +99,7 @@ export default class kucoin extends Exchange {
      * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
     fetchDepositWithdrawFee(code: string, params?: Dict): Promise<DepositWithdrawFee>;
-    parseDepositWithdrawFee(fee: any, currency?: Currency): any;
+    parseDepositWithdrawFee(fee: NullableDict, currency?: Currency): DepositWithdrawFee;
     isFuturesMethod(methodName: string, params: Dict): boolean;
     parseSpotOrUtaTicker(ticker: Dict, market?: Market): Ticker;
     parseTicker(ticker: Dict, market?: Market): Ticker;
@@ -123,6 +120,7 @@ export default class kucoin extends Exchange {
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
+    parseSpotOrUtaTickers(response: Dict, symbolsNormalized: Strings): Tickers;
     fetchContractTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
     /**
      * @method
@@ -158,7 +156,7 @@ export default class kucoin extends Exchange {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchMarkPrice(symbol: string, params?: Dict): Promise<Ticker>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: List, market?: Market): OHLCV;
     /**
      * @method
      * @name kucoin#fetchOHLCV
@@ -281,6 +279,7 @@ export default class kucoin extends Exchange {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     fetchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
+    parseKucoinOrderBook(response: Dict, symbol: string, level: int): OrderBook;
     checkTriggerPrices(params: Dict): void;
     /**
      * @method
@@ -353,8 +352,9 @@ export default class kucoin extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createSpotOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
+    submitSpotOrder(orderRequest: Dict, testOrder: boolean, isMarginOrder: boolean, isTriggerOrder: boolean, useSync: boolean, hf: boolean): Promise<Dict>;
     createSpotOrderRequest(symbol: Str, type: Str, side: Str, amount: Num, price?: Num, params?: Dict): Dict;
-    marketOrderAmountToPrecision(symbol: Str, amount: any): string;
+    marketOrderAmountToPrecision(symbol: Str, amount: string | number): string;
     /**
      * @method
      * @name kucoin#createContractOrder
@@ -393,6 +393,7 @@ export default class kucoin extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createContractOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
+    submitContractOrder(orderRequest: Dict, testOrder: boolean, hasTpOrSlOrder: boolean): Promise<Dict>;
     createContractOrderRequest(symbol: Str, type: Str, side: Str, amount: Num, price?: Num, params?: Dict): Dict;
     /**
      * @method
@@ -495,6 +496,7 @@ export default class kucoin extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createSpotOrders(orders: OrderRequest[], params?: Dict): Promise<Order[]>;
+    submitSpotOrders(request: Dict, useSync: boolean, hf: boolean): Promise<Dict>;
     /**
      * @method
      * @name kucoin#createContractOrders
@@ -572,6 +574,7 @@ export default class kucoin extends Exchange {
      * @returns Response from the exchange
      */
     cancelSpotOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
+    parseSpotOrderCancellation(response: Dict): Order;
     /**
      * @method
      * @name kucoin#cancelContractOrder
@@ -638,6 +641,7 @@ export default class kucoin extends Exchange {
      * @returns Response from the exchange
      */
     cancelAllSpotOrders(symbol?: Str, params?: Dict): Promise<Order[]>;
+    cancelAllSpotOrdersRequest(request: Dict, trigger: boolean, isMarginOrders: boolean, hf: boolean, hasSymbol: boolean): Promise<Dict>;
     /**
      * @method
      * @name kucoin#cancelAllContractOrders
@@ -713,6 +717,7 @@ export default class kucoin extends Exchange {
      * @returns An [array of order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchSpotOrdersByStatus(status: string, symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
+    parseSpotOrdersByStatus(response: Dict, market: Market, since: Int, limit: Int): Order[];
     /**
      * @method
      * @name kucoin#fetchContractOrdersByStatus
@@ -850,6 +855,7 @@ export default class kucoin extends Exchange {
      * @returns An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchSpotOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
+    fetchSpotOrderResponse(request: Dict, byClientOrderId: boolean, trigger: boolean, isMarginOrder: boolean, hf: boolean): Promise<Dict>;
     /**
      * @method
      * @name kucoin#fetchContractOrder
@@ -998,6 +1004,7 @@ export default class kucoin extends Exchange {
      * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
     fetchTradingFee(symbol: string, params?: Dict): Promise<TradingFeeInterface>;
+    parseTradingFeeResponse(response: Dict, entry: NullableDict, market: Market): TradingFeeInterface;
     /**
      * @method
      * @name kucoin#withdraw
@@ -1067,7 +1074,7 @@ export default class kucoin extends Exchange {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     fetchContractWithdrawals(code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Transaction[]>;
-    parseBalanceHelper(entry: Dict): import("./base/types.js").BalanceAccount;
+    parseBalanceHelper(entry: Dict): BalanceAccount;
     /**
      * @method
      * @name kucoin#fetchBalance
@@ -1086,6 +1093,7 @@ export default class kucoin extends Exchange {
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     fetchBalance(params?: Dict): Promise<Balances>;
+    fetchClassicBalanceResponse(request: Dict, isolated: boolean, cross: boolean): Promise<Dict>;
     /**
      * @method
      * @name kucoin#fetchContractBalance
@@ -1184,15 +1192,9 @@ export default class kucoin extends Exchange {
      * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
     fetchLedger(code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<LedgerEntry[]>;
-    calculateRateLimiterCost(api: string[], method: string, path: string, params: any, config?: Dict): any;
-    parseBorrowRate(info: any, currency?: Currency): {
-        currency: Str;
-        rate: number;
-        period: number;
-        timestamp: Int;
-        datetime: string | undefined;
-        info: any;
-    };
+    fetchLedgerResponse(request: Dict, uta: boolean, hf: boolean, isMargin: boolean, isContract: boolean): Promise<Dict>;
+    calculateRateLimiterCost(api: string[], method: string, path: string, params: Dict, config?: Dict): Num;
+    parseBorrowRate(info: unknown, currency?: Currency): CrossBorrowRate;
     /**
      * @method
      * @name kucoin#fetchBorrowInterest
@@ -1237,7 +1239,7 @@ export default class kucoin extends Exchange {
      * @returns {object[]} an array of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
      */
     fetchBorrowRateHistory(code: string, since?: Int, limit?: Int, params?: Dict): Promise<Dict[]>;
-    parseBorrowRateHistories(response: any[], codes: Strings, since: Int, limit: Int): Dict;
+    parseBorrowRateHistories(response: Dict[], codes: Strings, since: Int, limit: Int): Dict;
     /**
      * @method
      * @name kucoin#fetchCrossBorrowRate
@@ -1334,7 +1336,7 @@ export default class kucoin extends Exchange {
      * @param {string} [params.code] *uta margin only* the unified currency code for the margin to set the leverage for
      * @returns {object} response from the exchange
      */
-    setLeverage(leverage: int, symbol?: Str, params?: Dict): Promise<Dict | Leverage>;
+    setLeverage(leverage: int, symbol?: Str, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name kucoin#setContractLeverage
@@ -1567,7 +1569,7 @@ export default class kucoin extends Exchange {
      * @returns {object} a [leverage tiers structure]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}
      */
     fetchMarketLeverageTiers(symbol: string, params?: Dict): Promise<LeverageTier[]>;
-    parseMarketLeverageTiers(info: any, market?: Market): LeverageTier[];
+    parseMarketLeverageTiers(info: List, market?: Market): LeverageTier[];
     /**
      * @method
      * @name kucoin#fetchLeverageTiers
@@ -1607,7 +1609,7 @@ export default class kucoin extends Exchange {
     /**
      * @method
      * @name kucoin#isUTAEnabled
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-account-mode
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-account-mode
      * @description returns true or false so the user can check if unified account is enabled
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true if unified account is enabled, false otherwise
@@ -1616,7 +1618,7 @@ export default class kucoin extends Exchange {
     getDepositAddressesVersion(): string;
     setDepositAddressesVersion(version: string): void;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
     /**
      * @method
      * @name kucoin#fetchTransfers

@@ -13,6 +13,7 @@ var time = require('../functions/time.js');
 require('../functions/throttle.js');
 require('../functions/io.js');
 var base = require('@scure/base');
+var dynamicImport = require('../functions/dynamicImport.js');
 
 // ----------------------------------------------------------------------------
 // websocket decompression backends are resolved once at startup so the message
@@ -21,7 +22,7 @@ var base = require('@scure/base');
 let gunzipSync = undefined;
 let inflateRawSync = undefined;
 if (platform.isNode) {
-    Promise.resolve().then(function () { return require(/* webpackIgnore: true */ 'node:zlib'); }).then((mod) => { gunzipSync = mod.gunzipSync; inflateRawSync = mod.inflateRawSync; }).catch(() => { });
+    dynamicImport.dynamicImport('node:zlib').then((mod) => { gunzipSync = mod.gunzipSync; inflateRawSync = mod.inflateRawSync; }).catch(() => { });
 }
 else {
     Promise.resolve().then(function () { return require(/* webpackMode: "eager" */ 'fflate'); }).then((mod) => { gunzipSync = mod.gunzipSync; inflateRawSync = mod.inflateSync; }).catch(() => { });

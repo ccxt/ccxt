@@ -3,24 +3,7 @@
 Object.defineProperty(exports, '__esModule', { value: true });
 
 var errors = require('./errors.js');
-
-function _interopNamespace(e) {
-    if (e && e.__esModule) return e;
-    var n = Object.create(null);
-    if (e) {
-        Object.keys(e).forEach(function (k) {
-            if (k !== 'default') {
-                var d = Object.getOwnPropertyDescriptor(e, k);
-                Object.defineProperty(n, k, d.get ? d : {
-                    enumerable: true,
-                    get: function () { return e[k]; }
-                });
-            }
-        });
-    }
-    n["default"] = e;
-    return Object.freeze(n);
-}
+var dynamicImport = require('./functions/dynamicImport.js');
 
 // ----------------------------------------------------------------------------
 //  ---------------------------------------------------------------------------
@@ -1231,7 +1214,7 @@ class OrderRouter {
         //  nor Node's own global one can set request headers. Imported dynamically so a browser
         //  bundle that never calls watchRoute does not pull it in.
         try {
-            const loaded = await Promise.resolve().then(function () { return /*#__PURE__*/_interopNamespace(require('ws')); });
+            const loaded = await dynamicImport.dynamicImport('ws');
             this.webSocketImpl = (loaded['default'] !== undefined) ? loaded['default'] : loaded;
             return this.webSocketImpl;
         }

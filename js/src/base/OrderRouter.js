@@ -48,6 +48,7 @@
 //  funds-transfer endpoint anywhere in it, deliberately and permanently.
 //  ---------------------------------------------------------------------------
 import { ArgumentsRequired, AuthenticationError, BadRequest, ExchangeError, ExchangeNotAvailable, InsufficientFunds, NotSupported, PermissionDenied, RateLimitExceeded, RequestTimeout } from './errors.js';
+import { dynamicImport } from './functions/dynamicImport.js';
 //  ---------------------------------------------------------------------------
 //  Static text for every violation and verdict code. Kept out of the methods so
 //  that a port can copy the table verbatim and a reviewer can diff two languages
@@ -1256,7 +1257,7 @@ class OrderRouter {
         //  nor Node's own global one can set request headers. Imported dynamically so a browser
         //  bundle that never calls watchRoute does not pull it in.
         try {
-            const loaded = await import('ws');
+            const loaded = await dynamicImport('ws');
             this.webSocketImpl = (loaded['default'] !== undefined) ? loaded['default'] : loaded;
             return this.webSocketImpl;
         }

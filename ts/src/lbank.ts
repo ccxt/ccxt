@@ -8,7 +8,7 @@ import { ExchangeError, InvalidAddress, DuplicateOrderId, InsufficientFunds, Inv
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
 import { rsa } from './base/functions/rsa.js';
-import type { Balances, Currency, Dictionary, Currencies, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, int, DepositAddress, FundingRates, FundingRate, Fee, FeeString, NullableDict, List, DepositWithdrawFees, Endpoint, Bool } from './base/types.js';
+import type { BalanceAccount, Balances, Currency, Dictionary, Currencies, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, int, DepositAddress, FundingRates, FundingRate, Fee, FeeString, NullableDict, List, DepositWithdrawFees, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -387,12 +387,7 @@ export default class lbank extends Exchange {
      */
     override async fetchTime (params: Dict = {}): Promise<Int> {
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTime', undefined, params);
-        let response: Dict;
-        if (type === 'swap') {
-            response = await this.contractPublicGetCfdOpenApiV1PubGetTime (paramsMarketType);
-        } else {
-            response = await this.spotPublicGetTimestamp (paramsMarketType);
-        }
+        const response: Dict = (type === 'swap') ? await this.contractPublicGetCfdOpenApiV1PubGetTime (paramsMarketType) : await this.spotPublicGetTimestamp (paramsMarketType);
         //
         // spot
         //
@@ -464,7 +459,7 @@ export default class lbank extends Exchange {
         const result: Dict = {};
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const chains = grouped[key];
+            const chains: Dict[] = grouped[key];
             const id = this.safeString (this.safeDict (chains, 0, {}), 'assetCode'); // first member is guaranteed
             const code = this.safeCurrencyCode (id);
             const networks: Dict = {};
@@ -775,7 +770,7 @@ export default class lbank extends Exchange {
         const symbol = this.safeSymbol (marketId, market);
         const tickerData = this.safeDict (ticker, 'ticker', {});
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const data = (this.safeBool (marketResolved, 'contract', false)) ? ticker : tickerData;
+        const data = (marketResolved['contract']) ? ticker : tickerData;
         return this.safeTicker ({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -814,8 +809,8 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const marketSymbol: string = this.safeString (market, 'symbol', '');
-        if (this.safeBool (market, 'swap', false)) {
+        const marketSymbol: string = market['symbol'];
+        if (market['swap']) {
             const responseForSwap = await this.fetchTickers ([ marketSymbol ], params);
             const swapTicker = this.safeDict (responseForSwap, marketSymbol);
             return swapTicker as Ticker;
@@ -872,16 +867,10 @@ export default class lbank extends Exchange {
                 market = this.market (symbolsNormalized[0]);
             }
         }
-        const request: Dict = {};
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTickers', market, params);
-        let response: Dict;
-        if (type === 'swap') {
-            request['productGroup'] = 'SwapU';
-            response = await this.contractPublicGetCfdOpenApiV1PubMarketData (this.extend (request, paramsMarketType));
-        } else {
-            request['symbol'] = 'all';
-            response = await this.spotPublicGetTicker24hr (this.extend (request, paramsMarketType));
-        }
+        const request: Dict = (type === 'swap') ? { 'productGroup': 'SwapU' } : { 'symbol': 'all' };
+        const query: Dict = this.extend (request, paramsMarketType);
+        const response: Dict = (type === 'swap') ? await this.contractPublicGetCfdOpenApiV1PubMarketData (query) : await this.spotPublicGetTicker24hr (query);
         //
         // spot
         //
@@ -952,14 +941,10 @@ export default class lbank extends Exchange {
             'symbol': market['id'],
         };
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOrderBook', market, params);
-        let response: Dict;
-        if (type === 'swap') {
-            request['depth'] = limitResolved;
-            response = await this.contractPublicGetCfdOpenApiV1PubMarketOrder (this.extend (request, paramsMarketType));
-        } else {
-            request['size'] = limitResolved;
-            response = await this.spotPublicGetDepth (this.extend (request, paramsMarketType));
-        }
+        const limitKey = (type === 'swap') ? 'depth' : 'size';
+        request[limitKey] = limitResolved;
+        const query: Dict = this.extend (request, paramsMarketType);
+        const response: Dict = (type === 'swap') ? await this.contractPublicGetCfdOpenApiV1PubMarketOrder (query) : await this.spotPublicGetDepth (query);
         //
         // spot
         //
@@ -1010,7 +995,7 @@ export default class lbank extends Exchange {
         //
         const orderbook = this.safeDict (response, 'data', {});
         const timestamp = this.milliseconds ();
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             return this.parseOrderBook (orderbook, market['symbol'], timestamp, 'bids', 'asks', 'price', 'volume');
         }
         return this.parseOrderBook (orderbook, market['symbol'], timestamp, 'bids', 'asks');
@@ -1148,16 +1133,12 @@ export default class lbank extends Exchange {
         } else {
             request['size'] = 600; // max
         }
-        const options = this.safeDict (this.options, 'fetchTrades', {});
+        const options: Dict = this.options['fetchTrades'];
         const defaultMethod = this.safeString (options, 'method', 'spotPublicGetTrades');
         const method = this.safeString (params, 'method', defaultMethod);
         const paramsOmitted: Dict = this.omit (params, 'method');
-        let response: Dict;
-        if (method === 'spotPublicGetSupplementTrades') {
-            response = await this.spotPublicGetSupplementTrades (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.spotPublicGetTrades (this.extend (request, paramsOmitted));
-        }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (method === 'spotPublicGetSupplementTrades') ? await this.spotPublicGetSupplementTrades (query) : await this.spotPublicGetTrades (query);
         //
         //      {
         //          "result":"true",
@@ -1178,7 +1159,7 @@ export default class lbank extends Exchange {
         return this.parseTrades (trades, market, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //   [
         //     1482311500, // timestamp
@@ -1217,7 +1198,8 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const limitResolved = this.parseToInt ((limit === undefined) ? 100 : Math.min (limit, 2000));
+        const cappedLimit = (limit === undefined) ? 100 : Math.min (limit, 2000);
+        const limitResolved = this.parseToInt (cappedLimit);
         const duration = this.parseTimeframe (timeframe);
         const now = this.milliseconds ();
         const defaultSince = now - (duration * 1000 * limitResolved);
@@ -1354,7 +1336,7 @@ export default class lbank extends Exchange {
             for (let i = 0; i < currencies.length; i++) {
                 const currencyId = currencies[i];
                 const code = this.safeCurrencyCode (currencyId);
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['used'] = this.safeString (used, currencyId);
                 account['free'] = this.safeString (free, currencyId);
                 if (code !== undefined) {
@@ -1370,7 +1352,7 @@ export default class lbank extends Exchange {
                 const item = this.safeDict (balances, i);
                 const currencyId = this.safeString (item, 'asset');
                 const codeInner = this.safeCurrencyCode (currencyId);
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['free'] = this.safeString (item, 'free');
                 account['used'] = this.safeString (item, 'locked');
                 if (codeInner !== undefined) {
@@ -1444,7 +1426,7 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const marketSymbol: string = this.safeString (market, 'symbol', '');
+        const marketSymbol: string = market['symbol'];
         const responseForSwap = await this.fetchFundingRates ([ marketSymbol ], params);
         const fundingRate = this.safeDict (responseForSwap, market['symbol']);
         return fundingRate as FundingRate;
@@ -1509,17 +1491,10 @@ export default class lbank extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const options = this.safeDict (this.options, 'fetchBalance', {});
+        const options: Dict = this.options['fetchBalance'];
         const defaultMethod = this.safeString (options, 'method', 'spotPrivatePostSupplementUserInfo');
         const method = this.safeString (params, 'method', defaultMethod);
-        let response: Dict;
-        if (method === 'spotPrivatePostSupplementUserInfoAccount') {
-            response = await this.spotPrivatePostSupplementUserInfoAccount ();
-        } else if (method === 'spotPrivatePostUserInfo') {
-            response = await this.spotPrivatePostUserInfo ();
-        } else {
-            response = await this.spotPrivatePostSupplementUserInfo ();
-        }
+        const response: Dict = await this.fetchBalanceByMethod (method);
         //
         //    {
         //        "result": "true",
@@ -1556,6 +1531,16 @@ export default class lbank extends Exchange {
             throw new NullResponse (this.id + ' fetchBalance() returned empty response');
         }
         return balanceResult;
+    }
+
+    async fetchBalanceByMethod (method: string): Promise<Dict> {
+        if (method === 'spotPrivatePostSupplementUserInfoAccount') {
+            return await this.spotPrivatePostSupplementUserInfoAccount ();
+        }
+        if (method === 'spotPrivatePostUserInfo') {
+            return await this.spotPrivatePostUserInfo ();
+        }
+        return await this.spotPrivatePostSupplementUserInfo ();
     }
 
     parseTradingFee (fee: Dict, market: Market = undefined): TradingFeeInterface {
@@ -1636,7 +1621,7 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         params['createMarketBuyOrderRequiresPrice'] = false;
@@ -1718,16 +1703,12 @@ export default class lbank extends Exchange {
         if (clientOrderId !== undefined) {
             request['custom_id'] = clientOrderId;
         }
-        const options = this.safeDict (this.options, 'createOrder', {});
+        const options: Dict = this.options['createOrder'];
         const defaultMethod = this.safeString (options, 'method', 'spotPrivatePostSupplementCreateOrder');
         const method = this.safeString (paramsRequest, 'method', defaultMethod);
         const paramsOmitted: Dict = this.omit (paramsRequest, 'method');
-        let response: Dict;
-        if (method === 'spotPrivatePostCreateOrder') {
-            response = await this.spotPrivatePostCreateOrder (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.spotPrivatePostSupplementCreateOrder (this.extend (request, paramsOmitted));
-        }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (method === 'spotPrivatePostCreateOrder') ? await this.spotPrivatePostCreateOrder (query) : await this.spotPrivatePostSupplementCreateOrder (query);
         //
         //      {
         //          "result":true,
@@ -1921,7 +1902,7 @@ export default class lbank extends Exchange {
         }
         let method = this.safeString (params, 'method');
         if (method === undefined) {
-            const options = this.safeDict (this.options, 'fetchOrder', {});
+            const options: Dict = this.options['fetchOrder'];
             method = this.safeString (options, 'method', 'fetchOrderSupplement');
         }
         if (method === 'fetchOrderSupplement') {
@@ -2281,9 +2262,9 @@ export default class lbank extends Exchange {
     }
 
     getNetworkCodeForCurrency (currencyCode: Str, params: Dict): Str {
-        const defaultNetworks = this.safeDict (this.options, 'defaultNetworks');
+        const defaultNetworks: Dict = this.options['defaultNetworks'];
         const defaultNetwork = this.safeStringUpper (defaultNetworks, currencyCode);
-        const networks = this.safeDict (this.options, 'networks', {});
+        const networks: Dict = this.options['networks'];
         const networkParam = this.safeStringUpper (params, 'network', defaultNetwork); // accepts unified codes and aliases
         const networkCode = (networkParam !== undefined) ? this.safeString (this.networkAliases, networkParam, networkParam) : undefined;
         return this.safeString (networks, networkCode, networkCode);
@@ -2303,17 +2284,14 @@ export default class lbank extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const options = this.safeDict (this.options, 'fetchDepositAddress', {});
+        const options: Dict = this.options['fetchDepositAddress'];
         const defaultMethod = this.safeString (options, 'method', 'fetchDepositAddressDefault');
         const method = this.safeString (params, 'method', defaultMethod);
         const paramsOmitted: Dict = this.omit (params, 'method');
-        let response: Dict;
         if (method === 'fetchDepositAddressSupplement') {
-            response = await this.fetchDepositAddressSupplement (code, paramsOmitted);
-        } else {
-            response = await this.fetchDepositAddressDefault (code, paramsOmitted);
+            return await this.fetchDepositAddressSupplement (code, paramsOmitted);
         }
-        return response as DepositAddress;
+        return await this.fetchDepositAddressDefault (code, paramsOmitted);
     }
 
     async fetchDepositAddressDefault (code: string, params: Dict = {}): Promise<DepositAddress> {
@@ -2364,7 +2342,7 @@ export default class lbank extends Exchange {
         const request: Dict = {
             'coin': currency['id'],
         };
-        const networks = this.safeDict (this.options, 'networks');
+        const networks: Dict = this.options['networks'];
         let network = this.safeStringUpper (params, 'network');
         if (network !== undefined) {
             network = this.safeString (this.networkAliases, network, network);
@@ -2442,7 +2420,7 @@ export default class lbank extends Exchange {
             network = this.safeString (this.networkAliases, network, network);
         }
         const paramsOmitted2: Dict = this.omit (paramsOmitted, [ 'network', 'networkName' ]);
-        const networks = this.safeDict (this.options, 'networks');
+        const networks: Dict = this.options['networks'];
         const networkId = this.safeString (networks, network, network);
         if (networkId !== undefined) {
             request['networkName'] = networkId;
@@ -2700,7 +2678,7 @@ export default class lbank extends Exchange {
         }
         const isAuthorized = this.checkRequiredCredentials (false);
         if (isAuthorized) {
-            const options = this.safeDict (this.options, 'fetchTransactionFees', {});
+            const options: Dict = this.options['fetchTransactionFees'];
             const defaultMethod = this.safeString (options, 'method', 'fetchPrivateTransactionFees');
             const method = this.safeString (params, 'method', defaultMethod);
             const paramsOmitted: Dict = this.omit (params, 'method');
@@ -2857,7 +2835,7 @@ export default class lbank extends Exchange {
         }
         const isAuthorized = this.checkRequiredCredentials (false);
         if (isAuthorized) {
-            const options = this.safeDict (this.options, 'fetchDepositWithdrawFees', {});
+            const options: Dict = this.options['fetchDepositWithdrawFees'];
             const defaultMethod = this.safeString (options, 'method', 'fetchPrivateDepositWithdrawFees');
             const method = this.safeString (params, 'method', defaultMethod);
             const paramsOmitted: Dict = this.omit (params, 'method');
@@ -3006,7 +2984,7 @@ export default class lbank extends Exchange {
         return result;
     }
 
-    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): any {
+    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): Dict {
         //
         // * only used for fetchPrivateDepositWithdrawFees
         //
@@ -3069,7 +3047,7 @@ export default class lbank extends Exchange {
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const paramsOmitted: Dict = this.omit (params, this.extractParams (path));
-        const apiUrl = this.safeString (this.urls['api'], 'rest');
+        const apiUrl: Str = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
@@ -3078,7 +3056,7 @@ export default class lbank extends Exchange {
         if (api[0] === 'spot') {
             url += '.do';
         } else {
-            const contractUrl = this.safeString (this.urls['api'], 'contract');
+            const contractUrl: Str = this.urls['api']['contract'];
             if (contractUrl === undefined) {
                 throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
             }
@@ -3151,7 +3129,7 @@ export default class lbank extends Exchange {
         return pem + '-----END PRIVATE KEY-----';
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             throw new NullResponse (this.id + ' parseBalance() returned empty response');
         }

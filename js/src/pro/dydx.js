@@ -49,9 +49,9 @@ export default class dydx extends dydxRest {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         const market = this.market(symbol);
-        const messageHash = 'trade:' + this.safeString(market, 'symbol', '');
+        const messageHash = 'trade:' + market['symbol'];
         const request = {
             'type': 'subscribe',
             'channel': 'v4_trades',
@@ -77,9 +77,9 @@ export default class dydx extends dydxRest {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         const market = this.market(symbol);
-        const messageHash = 'trade:' + this.safeString(market, 'symbol', '');
+        const messageHash = 'trade:' + market['symbol'];
         const request = {
             'type': 'unsubscribe',
             'channel': 'v4_trades',
@@ -115,11 +115,16 @@ export default class dydx extends dydxRest {
         const symbol = this.safeString(market, 'symbol', '');
         const content = this.safeDict(message, 'contents');
         const rawTrades = this.safeList(content, 'trades', []);
-        let stored = this.safeValue(this.trades, symbol);
+        const tradesBySymbol = this.trades;
+        let stored = undefined;
+        if (symbol in tradesBySymbol) {
+            stored = tradesBySymbol[symbol];
+        }
         if (stored === undefined) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
             stored = new ArrayCache(limit);
-            this.trades[symbol] = stored;
+            tradesBySymbol[symbol] = stored;
+            this.trades = tradesBySymbol;
         }
         const parsedTrades = this.parseTrades(rawTrades, market);
         for (let i = 0; i < parsedTrades.length; i++) {
@@ -171,9 +176,9 @@ export default class dydx extends dydxRest {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         const market = this.market(symbol);
-        const messageHash = 'orderbook:' + this.safeString(market, 'symbol', '');
+        const messageHash = 'orderbook:' + market['symbol'];
         const request = {
             'type': 'subscribe',
             'channel': 'v4_orderbook',
@@ -195,9 +200,9 @@ export default class dydx extends dydxRest {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         const market = this.market(symbol);
-        const messageHash = 'orderbook:' + this.safeString(market, 'symbol', '');
+        const messageHash = 'orderbook:' + market['symbol'];
         const request = {
             'type': 'unsubscribe',
             'channel': 'v4_orderbook',
@@ -233,18 +238,24 @@ export default class dydx extends dydxRest {
         const market = this.safeMarket(marketId);
         const symbol = this.safeString(market, 'symbol', '');
         const content = this.safeDict(message, 'contents');
-        let orderbook = this.safeValue(this.orderbooks, symbol);
+        const orderbooks = this.orderbooks;
+        let orderbook = undefined;
+        if (symbol in orderbooks) {
+            orderbook = orderbooks[symbol];
+        }
         if (orderbook === undefined) {
             orderbook = this.orderBook();
         }
-        orderbook['symbol'] = symbol;
+        const orderbookDict = orderbook;
+        orderbookDict['symbol'] = symbol;
         const asks = this.safeList(content, 'asks', []);
         const bids = this.safeList(content, 'bids', []);
-        this.handleDeltas(orderbook['asks'], asks);
-        this.handleDeltas(orderbook['bids'], bids);
-        orderbook['nonce'] = this.safeInteger(message, 'message_id');
+        this.handleDeltas(orderbookDict['asks'], asks);
+        this.handleDeltas(orderbookDict['bids'], bids);
+        orderbookDict['nonce'] = this.safeInteger(message, 'message_id');
         const messageHash = 'orderbook:' + symbol;
-        this.orderbooks[symbol] = orderbook;
+        orderbooks[symbol] = orderbook;
+        this.orderbooks = orderbooks;
         client.resolve(orderbook, messageHash);
     }
     handleDelta(bookside, delta) {
@@ -274,9 +285,9 @@ export default class dydx extends dydxRest {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         const market = this.market(symbol);
-        const messageHash = 'ohlcv:' + this.safeString(market, 'symbol', '');
+        const messageHash = 'ohlcv:' + market['symbol'];
         const resolution = this.safeString(this.timeframes, timeframe, timeframe);
         const request = {
             'type': 'subscribe',
@@ -305,9 +316,9 @@ export default class dydx extends dydxRest {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         const market = this.market(symbol);
-        const messageHash = 'ohlcv:' + this.safeString(market, 'symbol', '');
+        const messageHash = 'ohlcv:' + market['symbol'];
         const resolution = this.safeString(this.timeframes, timeframe, timeframe);
         const request = {
             'type': 'unsubscribe',
@@ -375,17 +386,28 @@ export default class dydx extends dydxRest {
         const marketId = this.safeString(part, 0);
         const market = this.safeMarket(marketId);
         const symbol = this.safeString(market, 'symbol', '');
-        const content = this.safeDict(message, 'contents');
+        const content = this.safeDict(message, 'contents', {});
         const candles = this.safeList(content, 'candles');
         const messageHash = 'ohlcv:' + symbol;
         const ohlcv = this.safeDict(candles, 0, content);
         const parsed = this.parseOHLCV(ohlcv, market);
-        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-        let stored = this.safeValue(this.ohlcvs[symbol], timeframe);
+        const ohlcvsBySymbol = this.ohlcvs;
+        const symbolOhlcvs = this.safeDict(ohlcvsBySymbol, symbol, {});
+        let stored = undefined;
+        if ((timeframe !== undefined) && (timeframe in symbolOhlcvs)) {
+            stored = symbolOhlcvs[timeframe];
+        }
         if (stored === undefined) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
             stored = new ArrayCacheByTimestamp(limit);
-            this.ohlcvs[symbol][timeframe] = stored;
+            const updatedSymbolOhlcvs = this.extend(symbolOhlcvs, {});
+            updatedSymbolOhlcvs[timeframe] = stored;
+            ohlcvsBySymbol[symbol] = updatedSymbolOhlcvs;
+            this.ohlcvs = ohlcvsBySymbol;
+        }
+        else {
+            ohlcvsBySymbol[symbol] = symbolOhlcvs;
+            this.ohlcvs = ohlcvsBySymbol;
         }
         stored.append(parsed);
         client.resolve(stored, messageHash);
@@ -416,14 +438,14 @@ export default class dydx extends dydxRest {
         }
         if (type !== undefined) {
             const topic = this.safeString(message, 'channel');
-            const methods = {
-                'v4_trades': this.handleTrades,
-                'v4_orderbook': this.handleOrderBook,
-                'v4_candles': this.handleOHLCV,
-            };
-            const method = this.safeValue(methods, topic);
-            if (method !== undefined) {
-                method.call(this, client, message);
+            if (topic === 'v4_trades') {
+                this.handleTrades(client, message);
+            }
+            else if (topic === 'v4_orderbook') {
+                this.handleOrderBook(client, message);
+            }
+            else if (topic === 'v4_candles') {
+                this.handleOHLCV(client, message);
             }
         }
     }

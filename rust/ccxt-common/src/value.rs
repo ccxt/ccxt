@@ -115,12 +115,22 @@ impl Value {
     pub fn as_map(&self)   -> Option<&HashMap<String, Value>> {
         if let Value::Dict(m) = self { Some(&**m) } else { None }
     }
+    pub fn as_dict(&self) -> Option<&Dict> {
+        if let Value::Dict(m) = self { Some(m) } else { None }
+    }
     /// The value under `key` of a dict, borrowed; `NULL` for a missing key or a non-dict.
     pub fn at(&self, key: &str) -> &Value {
         self.as_map().and_then(|m| m.get(key)).unwrap_or(&NULL)
     }
+    /// The element at `idx` of an array, borrowed; `NULL` for negative, out-of-bounds, or a non-array.
+    pub fn at_idx(&self, idx: i64) -> &Value {
+        usize::try_from(idx).ok().and_then(|i| self.as_array()?.get(i)).unwrap_or(&NULL)
+    }
     pub fn as_array(&self) -> Option<&Vec<Value>> {
         if let Value::Arr(a) = self { Some(&**a) } else { None }
+    }
+    pub fn as_list(&self) -> Option<&List> {
+        if let Value::Arr(a) = self { Some(a) } else { None }
     }
     /// `None` for `Null`, else display text of each array element (empty for a non-array).
     pub fn to_opt_str_vec(&self) -> Option<Vec<String>> {
@@ -200,6 +210,7 @@ impl From<f64>     for Value { fn from(f: f64)    -> Self { Value::Float(f) } }
 impl From<bool>    for Value { fn from(b: bool)   -> Self { Value::Bool(b) } }
 impl From<Option<i64>> for Value { fn from(n: Option<i64>) -> Self { n.map_or(Value::Null, Value::Int) } }
 impl From<Option<f64>> for Value { fn from(n: Option<f64>) -> Self { n.map_or(Value::Null, Value::Float) } }
+impl From<Option<bool>> for Value { fn from(b: Option<bool>) -> Self { b.map_or(Value::Null, Value::Bool) } }
 impl From<Option<&str>> for Value { fn from(s: Option<&str>) -> Self { s.map_or(Value::Null, Value::from) } }
 impl From<Option<String>> for Value { fn from(s: Option<String>) -> Self { s.map_or(Value::Null, Value::from) } }
 impl From<&Option<String>> for Value { fn from(s: &Option<String>) -> Self { s.as_deref().map_or(Value::Null, Value::from) } }
@@ -417,6 +428,7 @@ impl Bytes {
 impl From<Bytes> for Value { fn from(b: Bytes) -> Self { Value::Arr(b.0) } }
 impl From<&Bytes> for Value { fn from(b: &Bytes) -> Self { Value::Arr(Arc::clone(&b.0)) } }
 impl From<Option<Bytes>> for Value { fn from(b: Option<Bytes>) -> Self { b.map_or(Value::Null, Value::from) } }
+impl From<&Option<Bytes>> for Value { fn from(b: &Option<Bytes>) -> Self { b.as_ref().map_or(Value::Null, Value::from) } }
 
 /// The rows argument of the base `filter_by_*` helpers: any `Value` by value, or a shared list / ws cache
 /// handle by reference (an Arc bump of the same list or marker, read by `to_array` as before).
@@ -441,12 +453,56 @@ impl Rows for &List {
     fn rows(self) -> Value { Value::from(self) }
     fn absent(&self) -> bool { false }
 }
+impl Rows for Vec<Value> {
+    fn rows(self) -> Value { Value::Array(self) }
+    fn absent(&self) -> bool { false }
+}
+impl Rows for &Vec<Value> {
+    fn rows(self) -> Value { Value::Array(self.clone()) }
+    fn absent(&self) -> bool { false }
+}
+impl Rows for Dict {
+    fn rows(self) -> Value { Value::Dict(self) }
+    fn absent(&self) -> bool { false }
+}
 impl Rows for &Dict {
     fn rows(self) -> Value { Value::from(self) }
     fn absent(&self) -> bool { false }
 }
+impl Rows for &HashMap<String, Value> {
+    fn rows(self) -> Value { Value::Map(self.clone()) }
+    fn absent(&self) -> bool { false }
+}
+impl Rows for Option<Dict> {
+    fn rows(self) -> Value { self.map_or(Value::Null, Value::Dict) }
+    fn absent(&self) -> bool { self.is_none() }
+}
+impl Rows for &Option<Dict> {
+    fn rows(self) -> Value { Value::from(self) }
+    fn absent(&self) -> bool { self.is_none() }
+}
+impl Rows for Option<&Dict> {
+    fn rows(self) -> Value { Value::from(self) }
+    fn absent(&self) -> bool { self.is_none() }
+}
+impl Rows for &Option<&Dict> {
+    fn rows(self) -> Value { Value::from(*self) }
+    fn absent(&self) -> bool { self.is_none() }
+}
+impl Rows for Option<List> {
+    fn rows(self) -> Value { self.map_or(Value::Null, Value::Arr) }
+    fn absent(&self) -> bool { self.is_none() }
+}
 impl Rows for &Option<List> {
     fn rows(self) -> Value { Value::from(self) }
+    fn absent(&self) -> bool { self.is_none() }
+}
+impl Rows for Option<&List> {
+    fn rows(self) -> Value { Value::from(self) }
+    fn absent(&self) -> bool { self.is_none() }
+}
+impl Rows for &Option<&List> {
+    fn rows(self) -> Value { Value::from(*self) }
     fn absent(&self) -> bool { self.is_none() }
 }
 
@@ -587,6 +643,10 @@ impl KeyRead for &Option<List> {
     fn key_read(&self, _key: &str) -> Value { Value::Null }
     fn read(&self, key: &Value) -> Value { self.as_ref().map_or(Value::Null, |a| <&[Value] as KeyRead>::read(&a.as_slice(), key)) }
 }
+impl KeyRead for Option<&List> {
+    fn key_read(&self, _key: &str) -> Value { Value::Null }
+    fn read(&self, key: &Value) -> Value { self.map_or(Value::Null, |a| <&[Value] as KeyRead>::read(&a.as_slice(), key)) }
+}
 /// A market reads its own map, as the boxed record did.
 impl KeyRead for &crate::types::Market {
     fn key_read(&self, key: &str) -> Value { <Value as KeyRead>::key_read(&self.raw, key) }
@@ -669,17 +729,103 @@ impl MergeOperands for &[&Option<Dict>; 1] {
     fn for_each_map(self, mut f: impl FnMut(&HashMap<String, Value>)) { if let Some(m) = self[0] { f(m) } }
     fn for_each_operand(self, mut f: impl FnMut(Value)) { f(Value::from(self[0])) }
 }
+impl MergeOperands for &[Option<&Dict>; 1] {
+    fn for_each_map(self, mut f: impl FnMut(&HashMap<String, Value>)) { if let Some(m) = self[0] { f(m) } }
+    fn for_each_operand(self, mut f: impl FnMut(Value)) { f(Value::from(self[0])) }
+}
+impl MergeOperands for &[&Option<&Dict>; 1] {
+    fn for_each_map(self, mut f: impl FnMut(&HashMap<String, Value>)) { if let Some(m) = self[0] { f(m) } }
+    fn for_each_operand(self, mut f: impl FnMut(Value)) { f(Value::from(*self[0])) }
+}
+
+/// Apply normalized fields in order, preserving unknown keys and detaching
+/// shared inputs. Reuse existing key storage when overwriting a field.
+pub fn with_fields<const N: usize>(fields: [(&str, Value); N], input: impl ExtendHead) -> Dict {
+    let mut result = input.into_dict_head();
+    let map = Arc::make_mut(&mut result);
+    for (key, value) in fields {
+        if let Some(slot) = map.get_mut(key) {
+            *slot = value;
+        } else {
+            map.insert(key.to_owned(), value);
+        }
+    }
+    map.shift_remove("__ws_sub_ref");
+    map.shift_remove("__ws_subs_url");
+    result
+}
+
+#[cfg(test)]
+#[test]
+fn normalized_fields_preserve_order_and_detach_shared_input() {
+    let input = Value::from(serde_json::json!({"extra": 1, "last": 2, "__ws_sub_ref": "x"}));
+    let fields = [("last", Value::Int(3)), ("open", Value::Int(4))];
+    let updated = with_fields(fields, &input);
+    assert_eq!(updated.keys().map(String::as_str).collect::<Vec<_>>(), ["extra", "last", "open"]);
+    assert_eq!(updated["last"], Value::Int(3));
+    assert_eq!(input.at("last"), &Value::Int(2));
+    assert!(input.as_map().unwrap().contains_key("__ws_sub_ref"));
+}
+
+/// Static key lists borrow their strings and never allocate a Vec or Arc.
+/// Runtime key lists can also contain numeric indices and other boxed keys.
+pub trait LookupKeys {
+    fn lookup_keys(&self) -> impl Iterator<Item = Value> + '_;
+}
+impl LookupKeys for Value {
+    fn lookup_keys(&self) -> impl Iterator<Item = Value> + '_ {
+        self.as_array().into_iter().flatten().cloned()
+    }
+}
+impl<const N: usize> LookupKeys for [&'static str; N] {
+    fn lookup_keys(&self) -> impl Iterator<Item = Value> + '_ {
+        self.iter().map(|&s| Value::Str(s.into()))
+    }
+}
 
 /// The first operand of `extend`: a `Value` or a dict local (owned or lent); the map is copied only when shared.
-pub trait ExtendHead { fn into_head(self) -> HashMap<String, Value>; }
-impl ExtendHead for Value { fn into_head(self) -> HashMap<String, Value> { if let Value::Dict(m) = self { Arc::try_unwrap(m).unwrap_or_else(|x| (*x).clone()) } else { HashMap::new() } } }
-impl ExtendHead for &Value { fn into_head(self) -> HashMap<String, Value> { if let Value::Dict(m) = self { (**m).clone() } else { HashMap::new() } } }
-impl ExtendHead for Dict { fn into_head(self) -> HashMap<String, Value> { Arc::try_unwrap(self).unwrap_or_else(|x| (*x).clone()) } }
-impl ExtendHead for &Dict { fn into_head(self) -> HashMap<String, Value> { (**self).clone() } }
+pub trait ExtendHead {
+    fn into_head(self) -> HashMap<String, Value>;
+    fn into_dict_head(self) -> Dict where Self: Sized { Arc::new(self.into_head()) }
+}
+impl ExtendHead for Value {
+    fn into_head(self) -> HashMap<String, Value> { if let Value::Dict(m) = self { Arc::try_unwrap(m).unwrap_or_else(|x| (*x).clone()) } else { HashMap::new() } }
+    fn into_dict_head(self) -> Dict { if let Value::Dict(m) = self { m } else { Dict::default() } }
+}
+impl ExtendHead for &Value {
+    fn into_head(self) -> HashMap<String, Value> { if let Value::Dict(m) = self { (**m).clone() } else { HashMap::new() } }
+    fn into_dict_head(self) -> Dict { if let Value::Dict(m) = self { Arc::clone(m) } else { Dict::default() } }
+}
+impl ExtendHead for Dict {
+    fn into_head(self) -> HashMap<String, Value> { Arc::try_unwrap(self).unwrap_or_else(|x| (*x).clone()) }
+    fn into_dict_head(self) -> Dict { self }
+}
+impl ExtendHead for &Dict {
+    fn into_head(self) -> HashMap<String, Value> { (**self).clone() }
+    fn into_dict_head(self) -> Dict { Arc::clone(self) }
+}
 /// ral-43c: an optional map (`safeDict` with no default, a nil-declared endpoint answer): `None` merges onto an empty map,
 /// exactly as the boxed `Value::Null` head did.
-impl ExtendHead for Option<Dict> { fn into_head(self) -> HashMap<String, Value> { self.map(ExtendHead::into_head).unwrap_or_default() } }
-impl ExtendHead for &Option<Dict> { fn into_head(self) -> HashMap<String, Value> { self.as_ref().map(ExtendHead::into_head).unwrap_or_default() } }
+impl ExtendHead for Option<Dict> {
+    fn into_head(self) -> HashMap<String, Value> { self.map(ExtendHead::into_head).unwrap_or_default() }
+    fn into_dict_head(self) -> Dict { self.unwrap_or_default() }
+}
+impl ExtendHead for &Option<Dict> {
+    fn into_head(self) -> HashMap<String, Value> { self.as_ref().map(ExtendHead::into_head).unwrap_or_default() }
+    fn into_dict_head(self) -> Dict { self.as_ref().map_or_else(Dict::default, Arc::clone) }
+}
+impl ExtendHead for Option<&Dict> {
+    fn into_head(self) -> HashMap<String, Value> { self.map(|m| (**m).clone()).unwrap_or_default() }
+    fn into_dict_head(self) -> Dict { self.map_or_else(Dict::default, Arc::clone) }
+}
+impl ExtendHead for &Option<&Dict> {
+    fn into_head(self) -> HashMap<String, Value> { (*self).into_head() }
+    fn into_dict_head(self) -> Dict { (*self).into_dict_head() }
+}
+impl ExtendHead for HashMap<String, Value> {
+    fn into_head(self) -> HashMap<String, Value> { self }
+    fn into_dict_head(self) -> Dict { Arc::new(self) }
+}
 /// A map local lent as the head: copied here, exactly as the boxed `Value::Map(x.clone())` head was.
 impl ExtendHead for &HashMap<String, Value> { fn into_head(self) -> HashMap<String, Value> { self.clone() } }
 impl ExtendHead for &&mut HashMap<String, Value> { fn into_head(self) -> HashMap<String, Value> { (**self).clone() } }
@@ -707,6 +853,10 @@ impl OmitSource for Dict { fn into_operand(self) -> Value { Value::Dict(self) } 
 /// answers `Value::Null` exactly as the boxed Null passed through `omit`; `Some(m)` drops keys from the shared map.
 impl OmitSource for Option<Dict> { fn into_operand(self) -> Value { self.map(Value::Dict).unwrap_or(Value::Null) } }
 impl OmitSource for &Option<Dict> { fn into_operand(self) -> Value { self.as_ref().map(|m| Value::Dict(Arc::clone(m))).unwrap_or(Value::Null) } }
+impl OmitSource for Option<&Dict> { fn into_operand(self) -> Value { Value::from(self) } }
+impl OmitSource for &Option<&Dict> { fn into_operand(self) -> Value { Value::from(*self) } }
+impl OmitSource for HashMap<String, Value> { fn into_operand(self) -> Value { Value::Map(self) } }
+impl OmitSource for &HashMap<String, Value> { fn into_operand(self) -> Value { Value::Map(self.clone()) } }
 /// The keys `omit` drops: a `Value` (one string, or a list whose string items are keys; anything else drops nothing),
 /// or a literal key list printed as `&["a", "b"]`.
 pub trait OmitKeys { fn for_each_key(self, f: impl FnMut(&str)); }
@@ -733,11 +883,160 @@ impl From<&Option<List>> for Value { fn from(a: &Option<List>) -> Self { match a
 impl From<&Option<Dict>> for Value { fn from(m: &Option<Dict>) -> Self { match m { Some(d) => Value::Dict(Arc::clone(d)), None => Value::Null } } }
 /// An optional borrowed row slot: the shared map for `Some`, `Value::Null` for a missing row.
 impl From<Option<&Dict>> for Value { fn from(m: Option<&Dict>) -> Self { m.map_or(Value::Null, |d| Value::Dict(Arc::clone(d))) } }
+impl From<&Option<&Dict>> for Value { fn from(m: &Option<&Dict>) -> Self { Value::from(*m) } }
+impl From<Option<&List>> for Value { fn from(a: Option<&List>) -> Self { a.map_or(Value::Null, |l| Value::Arr(Arc::clone(l))) } }
+impl From<&Option<&List>> for Value { fn from(a: &Option<&List>) -> Self { Value::from(*a) } }
+impl From<&HashMap<String, Value>> for Value { fn from(m: &HashMap<String, Value>) -> Self { Value::Map(m.clone()) } }
+impl From<&Vec<Value>> for Value { fn from(a: &Vec<Value>) -> Self { Value::Array(a.clone()) } }
 /// A ws hash or key slot reads a `Value` key as its string (any other variant is no key).
 impl<'a> From<&'a Value> for Option<&'a str> { fn from(v: &'a Value) -> Self { v.as_str() } }
 
 /// The shared `Null` a borrowed read answers for a missing key.
 pub static NULL: Value = Value::Null;
+
+// ── Dynamic argument extraction helpers (`call_dynamic` / `dispatch_ws_handler`) ──
+
+#[inline]
+pub fn arg_ref(args: &[Value], idx: usize) -> &Value {
+    args.get(idx).unwrap_or(&NULL)
+}
+
+#[inline]
+pub fn arg_ref_ref<'a>(args: &[&'a Value], idx: usize) -> &'a Value {
+    args.get(idx).copied().unwrap_or(&NULL)
+}
+
+#[inline]
+pub fn arg_val(args: &[Value], idx: usize) -> Value {
+    args.get(idx).cloned().unwrap_or(Value::Null)
+}
+
+#[inline]
+pub fn arg_val_ref(args: &[&Value], idx: usize) -> Value {
+    args.get(idx).copied().cloned().unwrap_or(Value::Null)
+}
+
+#[inline]
+pub fn empty_dict() -> &'static Dict {
+    static EMPTY: std::sync::LazyLock<Dict> = std::sync::LazyLock::new(Dict::default);
+    &EMPTY
+}
+
+#[inline]
+pub fn empty_list() -> &'static List {
+    static EMPTY: std::sync::LazyLock<List> = std::sync::LazyLock::new(List::default);
+    &EMPTY
+}
+
+#[inline]
+pub fn arg_opt_dict_borrow(args: &[Value], idx: usize) -> Option<&Dict> {
+    if let Some(Value::Dict(d)) = args.get(idx) { Some(d) } else { None }
+}
+
+#[inline]
+pub fn arg_opt_dict_borrow_ref<'a>(args: &[&'a Value], idx: usize) -> Option<&'a Dict> {
+    if let Some(Value::Dict(d)) = args.get(idx).copied() { Some(d) } else { None }
+}
+
+#[inline]
+pub fn arg_dict_borrow(args: &[Value], idx: usize) -> &Dict {
+    arg_opt_dict_borrow(args, idx).unwrap_or_else(|| empty_dict())
+}
+
+#[inline]
+pub fn arg_dict_borrow_ref<'a>(args: &[&'a Value], idx: usize) -> &'a Dict {
+    arg_opt_dict_borrow_ref(args, idx).unwrap_or_else(|| empty_dict())
+}
+
+#[inline]
+pub fn arg_opt_list_borrow(args: &[Value], idx: usize) -> Option<&List> {
+    if let Some(Value::Arr(a)) = args.get(idx) { Some(a) } else { None }
+}
+
+#[inline]
+pub fn arg_opt_list_borrow_ref<'a>(args: &[&'a Value], idx: usize) -> Option<&'a List> {
+    if let Some(Value::Arr(a)) = args.get(idx).copied() { Some(a) } else { None }
+}
+
+#[inline]
+pub fn arg_list_borrow(args: &[Value], idx: usize) -> &List {
+    arg_opt_list_borrow(args, idx).unwrap_or_else(|| empty_list())
+}
+
+#[inline]
+pub fn arg_list_borrow_ref<'a>(args: &[&'a Value], idx: usize) -> &'a List {
+    arg_opt_list_borrow_ref(args, idx).unwrap_or_else(|| empty_list())
+}
+
+#[inline]
+pub fn arg_opt_dict(args: &[Value], idx: usize) -> Option<Dict> {
+    if let Some(Value::Dict(d)) = args.get(idx) { Some(Arc::clone(d)) } else { None }
+}
+
+#[inline]
+pub fn arg_opt_dict_ref(args: &[&Value], idx: usize) -> Option<Dict> {
+    if let Some(Value::Dict(d)) = args.get(idx).copied() { Some(Arc::clone(d)) } else { None }
+}
+
+#[inline]
+pub fn arg_dict(args: &[Value], idx: usize) -> Dict {
+    arg_opt_dict(args, idx).unwrap_or_default()
+}
+
+#[inline]
+pub fn arg_dict_ref(args: &[&Value], idx: usize) -> Dict {
+    arg_opt_dict_ref(args, idx).unwrap_or_default()
+}
+
+#[inline]
+pub fn arg_opt_list(args: &[Value], idx: usize) -> Option<List> {
+    if let Some(Value::Arr(a)) = args.get(idx) { Some(Arc::clone(a)) } else { None }
+}
+
+#[inline]
+pub fn arg_opt_list_ref(args: &[&Value], idx: usize) -> Option<List> {
+    if let Some(Value::Arr(a)) = args.get(idx).copied() { Some(Arc::clone(a)) } else { None }
+}
+
+#[inline]
+pub fn arg_list(args: &[Value], idx: usize) -> List {
+    arg_opt_list(args, idx).unwrap_or_default()
+}
+
+#[inline]
+pub fn arg_list_ref(args: &[&Value], idx: usize) -> List {
+    arg_opt_list_ref(args, idx).unwrap_or_default()
+}
+
+#[inline]
+pub fn arg_opt_bytes(args: &[Value], idx: usize) -> Option<Bytes> {
+    arg_opt_list(args, idx).map(Bytes)
+}
+
+#[inline]
+pub fn arg_opt_bytes_ref(args: &[&Value], idx: usize) -> Option<Bytes> {
+    arg_opt_list_ref(args, idx).map(Bytes)
+}
+
+#[inline]
+pub fn arg_bytes(args: &[Value], idx: usize) -> Bytes {
+    arg_opt_bytes(args, idx).unwrap_or_default()
+}
+
+#[inline]
+pub fn arg_bytes_ref(args: &[&Value], idx: usize) -> Bytes {
+    arg_opt_bytes_ref(args, idx).unwrap_or_default()
+}
+
+impl crate::Params {
+    #[inline]
+    pub fn from_arg(args: &[Value], idx: usize) -> Self {
+        match args.get(idx) {
+            Some(v @ Value::Dict(d)) if !d.is_empty() => Self::from(v.clone()),
+            _ => Self::none(),
+        }
+    }
+}
 
 /// Access a value in a map by string key, or array by integer key encoded as
 /// a `Value::Str` / `Value::Int`. Returns `Value::Null` on miss.
@@ -765,9 +1064,18 @@ fn get_value_boxed(obj: &Value, key: &Value) -> Value {
 // ── safeXxx helpers (mirrors Exchange.ts safe helpers) ─────────────────────
 
 pub fn safe_string(obj: &Value, key: &str, default: Option<&str>) -> Option<String> {
-    let v = get_value_boxed(obj, &Value::Str(key.to_owned().into()));
+    string_or_default(get_value_boxed(obj, &Value::Str(key.to_owned().into())), default)
+}
+
+// Typed structures use literal field names. Keep the same cache/live lookup
+// semantics without allocating the key or copying an already owned string.
+pub(crate) fn safe_string_static(obj: &Value, key: &'static str, default: Option<&str>) -> Option<String> {
+    string_or_default(get_value_boxed(obj, &Value::Str(key.into())), default)
+}
+
+fn string_or_default(v: Value, default: Option<&str>) -> Option<String> {
     match v {
-        Value::Str(s)  => Some(s.to_string()),
+        Value::Str(s)  => Some(s.into_owned()),
         Value::Int(n)  => Some(n.to_string()),
         Value::Float(f)=> Some(f.to_string()),
         // Booleans are not strings/finite numbers → TS `safeString` returns the
@@ -1663,7 +1971,7 @@ pub(crate) fn cache_entries(v: &Value) -> Option<List> {
 
 /// If `m` is a shared book and `k` a meta key, write `v` to the book store and
 /// return true (the caller should skip its own Dict insert); else false.
-fn try_book_meta_write(m: &HashMap<String, Value>, k: &str, v: &Value) -> bool {
+pub fn try_book_meta_write(m: &HashMap<String, Value>, k: &str, v: &Value) -> bool {
     if is_book_meta_key(k) {
         if let Some(id) = book_id_of(m) { book_meta_set(id, k, v.clone()); return true; }
     }
@@ -2629,5 +2937,78 @@ mod omit_opt_dict_source_tests {
         assert!(matches!(p.as_ref().and_then(|x| x.get("a")), Some(Value::Int(1))));
         let Value::Dict(moved) = omit(p, Value::Str("b".into())) else { panic!("map") };
         assert!(moved.get("b").is_none() && moved.get("a").is_some());
+    }
+}
+
+#[cfg(test)]
+mod zero_clone_arg_and_container_tests {
+    use super::*;
+
+    #[test]
+    fn at_idx_handles_bounds_negative_and_non_arrays() {
+        let arr = Value::from(vec![Value::Int(10), Value::Str("ok".into())]);
+        assert_eq!(arr.at_idx(0), &Value::Int(10));
+        assert_eq!(arr.at_idx(1), &Value::Str("ok".into()));
+        assert_eq!(arr.at_idx(-1), &NULL);
+        assert_eq!(arr.at_idx(2), &NULL);
+        assert_eq!(Value::Int(5).at_idx(0), &NULL);
+    }
+
+    #[test]
+    fn container_traits_cover_borrowed_and_owned_maps_and_lists() {
+        let list: List = Arc::new(vec![Value::Int(7)]);
+        let opt_list_ref: Option<&List> = Some(&list);
+        let none_list_ref: Option<&List> = None;
+        assert_eq!(Value::from(opt_list_ref), Value::Arr(Arc::clone(&list)));
+        assert_eq!(Value::from(none_list_ref), Value::Null);
+        assert_eq!(KeyRead::read(&opt_list_ref, &Value::Int(0)), Value::Int(7));
+        assert_eq!(KeyRead::read(&none_list_ref, &Value::Int(0)), Value::Null);
+        assert!(!Rows::absent(&opt_list_ref));
+        assert!(Rows::absent(&none_list_ref));
+
+        let mut map = HashMap::new();
+        map.insert("k".to_string(), Value::Int(1));
+        assert!(!Rows::absent(&(&map)));
+        assert_eq!(OmitSource::into_operand(&map), Value::from(serde_json::json!({"k": 1})));
+        let dict_head = ExtendHead::into_dict_head(map);
+        assert_eq!(dict_head.get("k"), Some(&Value::Int(1)));
+
+        let vec_rows = vec![Value::Int(1), Value::Int(2)];
+        assert!(!Rows::absent(&(&vec_rows)));
+        assert_eq!(Rows::rows(vec_rows).len(), 2);
+    }
+
+    #[test]
+    fn arg_extraction_helpers_and_params_from_arg() {
+        let mut m = HashMap::new();
+        m.insert("a".to_string(), Value::Int(1));
+        let d: Dict = Arc::new(m);
+        let l: List = Arc::new(vec![Value::Int(65)]);
+        let empty_d: Dict = Dict::default();
+        let args = [Value::Dict(Arc::clone(&d)), Value::Arr(Arc::clone(&l)), Value::Dict(empty_d), Value::Null];
+        let refs: Vec<&Value> = args.iter().collect();
+
+        assert_eq!(arg_ref(&args, 0).at("a"), &Value::Int(1));
+        assert_eq!(arg_ref(&args, 9), &NULL);
+        assert_eq!(arg_ref_ref(&refs, 0).at("a"), &Value::Int(1));
+        assert_eq!(arg_val(&args, 9), Value::Null);
+        assert_eq!(arg_val_ref(&refs, 1), Value::Arr(Arc::clone(&l)));
+        assert!(Arc::ptr_eq(&arg_dict(&args, 0), &d));
+        assert!(Arc::ptr_eq(&arg_dict_ref(&refs, 0), &d));
+        assert!(arg_opt_dict(&args, 1).is_none());
+        assert!(arg_opt_dict_ref(&refs, 3).is_none());
+        assert!(Arc::ptr_eq(&arg_list(&args, 1), &l));
+        assert!(Arc::ptr_eq(&arg_list_ref(&refs, 1), &l));
+        assert!(arg_opt_list(&args, 0).is_none());
+        assert_eq!(arg_bytes(&args, 1), Bytes(Arc::clone(&l)));
+        assert_eq!(arg_bytes_ref(&refs, 1), Bytes(Arc::clone(&l)));
+        assert!(arg_opt_bytes(&args, 0).is_none());
+        assert!(arg_opt_bytes_ref(&refs, 9).is_none());
+
+        let p0 = crate::Params::from_arg(&args, 0);
+        assert_eq!(p0.len(), 1);
+        assert!(crate::Params::from_arg(&args, 2).is_empty());
+        assert!(crate::Params::from_arg(&args, 3).is_empty());
+        assert!(crate::Params::from_arg(&args, 9).is_empty());
     }
 }

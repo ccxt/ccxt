@@ -7,13 +7,10 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.mercado import ImplicitAPI
 import hashlib
 from ccxt.base.types import Balances, Bool, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import InvalidOrder
-from ccxt.base.decimal_to_precision import ROUND
-from ccxt.base.decimal_to_precision import DECIMAL_PLACES
-from ccxt.base.decimal_to_precision import TICK_SIZE
-from ccxt.base.decimal_to_precision import PAD_WITH_ZERO
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
+from ccxt.base.decimal_to_precision import DECIMAL_PLACES, PAD_WITH_ZERO, ROUND, TICK_SIZE
 from ccxt.base.precise import Precise
 
 
@@ -23,7 +20,7 @@ class mercado(Exchange, ImplicitAPI):
         return self.deep_extend(super(mercado, self).describe(), {
             'id': 'mercado',
             'name': 'Mercado Bitcoin',
-            'countries': ['BR'],  # Brazil
+            'countries': ['BR'],
             'rateLimit': 1000,
             'version': 'v3',
             'has': {
@@ -141,57 +138,104 @@ class mercado(Exchange, ImplicitAPI):
                     'v4Private': 'https://api.mercadobitcoin.net/api/v4',
                 },
                 'www': 'https://www.mercadobitcoin.com.br',
-                'doc': [
-                    'https://www.mercadobitcoin.com.br/api-doc',
-                    'https://www.mercadobitcoin.com.br/trade-api',
-                ],
+                'doc': ['https://www.mercadobitcoin.com.br/api-doc', 'https://www.mercadobitcoin.com.br/trade-api'],
             },
             'api': {
                 'public': {
                     'get': {
-                        'coins': {'cost': 1},
-                        '{coin}/orderbook/': {'cost': 1},
-                        '{coin}/ticker/': {'cost': 1},
-                        '{coin}/trades/': {'cost': 1},
-                        '{coin}/trades/{from}/': {'cost': 1},
-                        '{coin}/trades/{from}/{to}': {'cost': 1},
-                        '{coin}/day-summary/{year}/{month}/{day}/': {'cost': 1},
+                        'coins': {
+                            'cost': 1,
+                        },
+                        '{coin}/orderbook/': {
+                            'cost': 1,
+                        },
+                        '{coin}/ticker/': {
+                            'cost': 1,
+                        },
+                        '{coin}/trades/': {
+                            'cost': 1,
+                        },
+                        '{coin}/trades/{from}/': {
+                            'cost': 1,
+                        },
+                        '{coin}/trades/{from}/{to}': {
+                            'cost': 1,
+                        },
+                        '{coin}/day-summary/{year}/{month}/{day}/': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'post': {
-                        'cancel_order': {'cost': 1},
-                        'get_account_info': {'cost': 1},
-                        'get_order': {'cost': 1},
-                        'get_withdrawal': {'cost': 1},
-                        'list_system_messages': {'cost': 1},
-                        'list_orders': {'cost': 1},
-                        'list_orderbook': {'cost': 1},
-                        'place_buy_order': {'cost': 1},
-                        'place_sell_order': {'cost': 1},
-                        'place_market_buy_order': {'cost': 1},
-                        'place_market_sell_order': {'cost': 1},
-                        'withdraw_coin': {'cost': 1},
+                        'cancel_order': {
+                            'cost': 1,
+                        },
+                        'get_account_info': {
+                            'cost': 1,
+                        },
+                        'get_order': {
+                            'cost': 1,
+                        },
+                        'get_withdrawal': {
+                            'cost': 1,
+                        },
+                        'list_system_messages': {
+                            'cost': 1,
+                        },
+                        'list_orders': {
+                            'cost': 1,
+                        },
+                        'list_orderbook': {
+                            'cost': 1,
+                        },
+                        'place_buy_order': {
+                            'cost': 1,
+                        },
+                        'place_sell_order': {
+                            'cost': 1,
+                        },
+                        'place_market_buy_order': {
+                            'cost': 1,
+                        },
+                        'place_market_sell_order': {
+                            'cost': 1,
+                        },
+                        'withdraw_coin': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'v4Public': {
                     'get': {
-                        '{coin}/candle/': {'cost': 1},
+                        '{coin}/candle/': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'v4PublicNet': {
                     'get': {
-                        'candles': {'cost': 1},
+                        'candles': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'v4Private': {
                     'post': {
-                        'accounts': {'cost': 1},
-                        'accounts/{accountId}/{symbol}/transfers/internal': {'cost': 1},
-                        'oauth2/token': {'cost': 1},
+                        'accounts': {
+                            'cost': 1,
+                        },
+                        'accounts/{accountId}/{symbol}/transfers/internal': {
+                            'cost': 1,
+                        },
+                        'oauth2/token': {
+                            'cost': 1,
+                        },
                     },
                     'patch': {
-                        'accounts/{accountId}/wallet/{symbol}/deposits/{depositId}': {'cost': 1},
+                        'accounts/{accountId}/wallet/{symbol}/deposits/{depositId}': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -224,13 +268,13 @@ class mercado(Exchange, ImplicitAPI):
                         'timeInForce': {
                             'IOC': False,
                             'FOK': False,
-                            'PO': True,  # todo
+                            'PO': True,
                             'GTD': False,
                         },
                         'hedged': False,
                         'trailing': False,
                         'leverage': False,
-                        'marketBuyByCost': True,  # todo
+                        'marketBuyByCost': True,
                         'marketBuyRequiresPrice': True,
                         'selfTradePrevention': False,
                         'iceberg': False,
@@ -238,9 +282,9 @@ class mercado(Exchange, ImplicitAPI):
                     'createOrders': None,
                     'fetchMyTrades': {
                         'marginMode': False,
-                        'limit': None,  # todo
-                        'daysBack': 100000,  # todo
-                        'untilDays': 100000,  # todo
+                        'limit': None,
+                        'daysBack': 100000,
+                        'untilDays': 100000,
                         'symbolRequired': True,
                     },
                     'fetchOrder': {
@@ -311,7 +355,7 @@ class mercado(Exchange, ImplicitAPI):
         #     ]
         #
         result = []
-        amountLimits = self.safe_dict(self.options, 'limits', {})
+        amountLimits = self.options['limits']
         coins = self.to_array(response)
         for i in range(0, len(coins)):
             coin = self.safe_string(coins, i, '')
@@ -375,7 +419,7 @@ class mercado(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -516,19 +560,22 @@ class mercado(Exchange, ImplicitAPI):
         if since is not None:
             request['from'] = self.parse_to_int(since / 1000)
         to = self.safe_integer(params, 'to')
-        response = None
         if (since is not None) and (to is not None):
             response = self.publicGetCoinTradesFromTo(self.extend(request, params))
+            return self.parse_trades(response, market, since, limit)
         elif since is not None:
             response = self.publicGetCoinTradesFrom(self.extend(request, params))
+            return self.parse_trades(response, market, since, limit)
         else:
             response = self.publicGetCoinTrades(self.extend(request, params))
-        return self.parse_trades(response, market, since, limit)
+            return self.parse_trades(response, market, since, limit)
 
     def parse_balance(self, response: dict) -> Balances:
         data = self.safe_dict(response, 'response_data', {})
         balances = self.safe_dict(data, 'balance', {})
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         currencyIds = list(balances.keys())
         for i in range(0, len(currencyIds)):
             currencyId = currencyIds[i]
@@ -567,34 +614,35 @@ class mercado(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        precisionSymbol = self.safe_string(market, 'symbol', '')
+        precisionSymbol = market['symbol']
         request = {
             'coin_pair': market['id'],
         }
-        response = None
-        if type == 'limit':
-            request['limit_price'] = self.price_to_precision(precisionSymbol, price)
-            request['quantity'] = self.amount_to_precision(precisionSymbol, amount)
-            if side == 'buy':
-                response = self.privatePostPlaceBuyOrder(self.extend(request, params))
-            else:
-                response = self.privatePostPlaceSellOrder(self.extend(request, params))
-        else:
-            if side == 'buy':
-                if price is None:
-                    raise InvalidOrder(self.id + ' createOrder() requires the price argument with market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount')
-                amountString = self.number_to_string(amount)
-                priceString = self.number_to_string(price)
-                request['cost'] = self.price_to_precision(precisionSymbol, self.parse_to_numeric(Precise.string_mul(amountString, priceString)))
-                response = self.privatePostPlaceMarketBuyOrder(self.extend(request, params))
-            else:
-                request['quantity'] = self.amount_to_precision(precisionSymbol, amount)
-                response = self.privatePostPlaceMarketSellOrder(self.extend(request, params))
+        response = self.submit_order(request, precisionSymbol, type, side, amount, price, params)
         # TODO: replace this with a call to parseOrder for unification
         return self.safe_order({
             'info': response,
             'id': self.safe_string(self.safe_dict(self.safe_dict(response, 'response_data'), 'order'), 'order_id'),
         }, market)
+
+    def submit_order(self, request: dict, precisionSymbol: str, type: OrderType, side: OrderSide, amount: float, price: Num, params: dict = {}) -> dict:
+        if type == 'limit':
+            request['limit_price'] = self.price_to_precision(precisionSymbol, price)
+            request['quantity'] = self.amount_to_precision(precisionSymbol, amount)
+            if side == 'buy':
+                return self.privatePostPlaceBuyOrder(self.extend(request, params))
+            else:
+                return self.privatePostPlaceSellOrder(self.extend(request, params))
+        elif side == 'buy':
+            if price is None:
+                raise InvalidOrder(self.id + ' createOrder() requires the price argument with market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount')
+            amountString = self.number_to_string(amount)
+            priceString = self.number_to_string(price)
+            request['cost'] = self.price_to_precision(precisionSymbol, self.parse_to_numeric(Precise.string_mul(amountString, priceString)))
+            return self.privatePostPlaceMarketBuyOrder(self.extend(request, params))
+        else:
+            request['quantity'] = self.amount_to_precision(precisionSymbol, amount)
+            return self.privatePostPlaceMarketSellOrder(self.extend(request, params))
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -702,7 +750,9 @@ class mercado(Exchange, ImplicitAPI):
         rawTrades = []
         for i in range(0, len(operations)):
             # operations carry no side, parseTrade reads it from 'type' like in public trades
-            rawTrades.append(self.extend(operations[i], {'type': side}))
+            rawTrades.append(self.extend(operations[i], {
+                'type': side,
+            }))
         symbol = self.safe_string(marketResolved, 'symbol')
         return self.safe_order({
             'info': order,
@@ -846,7 +896,7 @@ class mercado(Exchange, ImplicitAPI):
             'info': transaction,
         }
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         return [
             self.safe_integer(ohlcv, 0),
             self.safe_number(ohlcv, 1),
@@ -871,13 +921,13 @@ class mercado(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'resolution': self.safe_string(self.timeframes, timeframe, timeframe),
-            'symbol': self.safe_string(market, 'base', '') + '-' + self.safe_string(market, 'quote', ''),  # exceptional endpoint, that needs custom symbol syntax
+            'symbol': market['base'] + '-' + market['quote'],
         }
         # set some default limit, as it's required if user doesn't provide it
         limitResolved = 100 if (limit is None) else limit
         if since is not None:
             request['from'] = self.parse_to_int(since / 1000)
-            request['to'] = self.sum(request['from'], limitResolved * self.parse_timeframe(timeframe))
+            request['to'] = ((request['from'] if isinstance(request['from'], (int, float)) else 0) + (limitResolved * self.parse_timeframe(timeframe)))
         else:
             to = self.seconds()
             request['to'] = to
@@ -925,7 +975,7 @@ class mercado(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'coin_pair': market['id'],
-            'status_list': '[2]',  # open only
+            'status_list': '[2]',
         }
         response = self.privatePostListOrders(self.extend(request, params))
         responseData = self.safe_dict(response, 'response_data', {})
@@ -955,7 +1005,7 @@ class mercado(Exchange, ImplicitAPI):
         ordersRaw = self.safe_list(responseData, 'orders', [])
         orders = self.parse_orders(ordersRaw, market, since, limit)
         trades = self.orders_to_trades(orders)
-        return self.filter_by_symbol_since_limit(trades, self.safe_string(market, 'symbol'), since, limit)
+        return self.filter_by_symbol_since_limit(trades, market['symbol'], since, limit)
 
     def orders_to_trades(self, orders: list[Order]) -> list[Trade]:
         result = []
@@ -973,7 +1023,7 @@ class mercado(Exchange, ImplicitAPI):
         apiName = api[0]
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/'
         query = self.omit(params, self.extract_params(path))
         isPublic = (apiName == 'public') or (apiName == 'v4Public') or (apiName == 'v4PublicNet')
@@ -1004,9 +1054,14 @@ class mercado(Exchange, ImplicitAPI):
         requestHeaders = privateHeaders
         if isPublic:
             requestHeaders = None
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         #

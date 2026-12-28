@@ -125,6 +125,7 @@ export default class hyperliquid extends Exchange {
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
+    requestTickerMarkets(hip3: boolean, type: Str, params?: Dict): Promise<Market[]>;
     /**
      * @method
      * @name hyperliquid#fetchFundingRate
@@ -164,7 +165,7 @@ export default class hyperliquid extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name hyperliquid#fetchTrades
@@ -182,14 +183,14 @@ export default class hyperliquid extends Exchange {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     fetchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
-    amountToPrecision(symbol: Str, amount: any): string;
-    priceToPrecision(symbol: Str, price: any): Str;
-    hashMessage(message: any): string;
+    amountToPrecision(symbol: Str, amount: Str | Num): string;
+    priceToPrecision(symbol: Str, price: Str | Num): Str;
+    hashMessage(message: string | Uint8Array): string;
     signHash(hash: string, privateKey: string): Dict;
-    signMessage(message: any, privateKey: string): Dict;
-    constructPhantomAgent(hash: any, isTestnet?: boolean): Dict;
-    actionHash(action: any, vaultAddress: Str, nonce: any, expiresAfter?: Int): Uint8Array<ArrayBufferLike>;
-    signL1Action(action: any, nonce: any, vaultAdress?: Str, expiresAfter?: Int): Dict;
+    signMessage(message: string | Uint8Array, privateKey: string): Dict;
+    constructPhantomAgent(hash: Uint8Array, isTestnet?: boolean): Dict;
+    actionHash(action: Dict, vaultAddress: Str, nonce: int, expiresAfter?: Int): Uint8Array;
+    signL1Action(action: Dict, nonce: int, vaultAdress?: Str, expiresAfter?: Int): Dict;
     signUserSignedAction(messageTypes: Dict, message: Dict): Dict;
     buildUsdSendSig(message: Dict): Dict;
     buildUsdClassSendSig(message: Dict): Dict;
@@ -214,6 +215,7 @@ export default class hyperliquid extends Exchange {
      * @returns {bool} enableUnifiedMargin
      */
     isUnifiedEnabled(method: string, address?: Str, shouldRefresh?: boolean, params?: Dict): Promise<[Bool, Dict]>;
+    parseUserAbstraction(response: Dict | List | Str, fallback: Bool): Bool;
     /**
      * @method
      * @name hyperliquid#setUserAbstraction
@@ -254,7 +256,7 @@ export default class hyperliquid extends Exchange {
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, also required for market orders, which are sent with a limit price derived from it
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] 'Gtc', 'Ioc', 'Alo'
      * @param {bool} [params.postOnly] true or false whether the order is post-only
@@ -573,7 +575,7 @@ export default class hyperliquid extends Exchange {
      * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
     fetchMyLiquidations(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Liquidation[]>;
-    parseLiquidation(liquidation: any, market?: Market): Liquidation;
+    parseLiquidation(liquidation: Dict | List, market?: Market): Liquidation;
     /**
      * @method
      * @name hyperliquid#fetchPosition
@@ -626,7 +628,7 @@ export default class hyperliquid extends Exchange {
      * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
      */
     fetchLeverageTiers(symbols?: Strings, params?: Dict): Promise<LeverageTiers>;
-    parseMarketLeverageTiers(info: any, market?: Market): LeverageTier[];
+    parseMarketLeverageTiers(info: Dict, market?: Market): LeverageTier[];
     /**
      * @method
      * @name hyperliquid#fetchLeverage
@@ -817,6 +819,16 @@ export default class hyperliquid extends Exchange {
      * @returns {object} a response object
      */
     reserveRequestWeight(weight: Num, params?: Dict): Promise<Dict>;
+    /**
+     * @method
+     * @name hyperliquid#setFundingPremiumFormulas
+     * @description sets the funding premium formula of one or more assets of a HIP-3 perp dex, the request must be signed by the deployer of the dex or by one of its sub-deployers
+     * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions
+     * @param {object} formulas a dictionary with the unified symbol or the exchange-specific asset name (eg: 'xyz:AAPL') as key and the formula as value, either 'impactMid' (or 'm', the default of the exchange) or 'impactSpread' (or 's')
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a response object
+     */
+    setFundingPremiumFormulas(formulas: Dict, params?: Dict): Promise<Dict>;
     buildApproveAgentSig(message: Dict): Dict;
     /**
      * @method
@@ -1048,7 +1060,7 @@ export default class hyperliquid extends Exchange {
      * @returns {string} the unified currency code
      */
     tokenIndexToCurrencyCode(tokenIndex: Str): Str;
-    parseBorrowRate(info: any, currency?: Currency): Dict;
+    parseBorrowRate(info: Dict | List, currency?: Currency): Dict;
     /**
      * @method
      * @name hyperliquid#fetchBorrowInterest
@@ -1078,9 +1090,9 @@ export default class hyperliquid extends Exchange {
     formatVaultAddress(address?: Str): Str;
     handlePublicAddress(methodName: string, params: Dict): [Str, Dict];
     coinToMarketId(coin: Str): Str;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | string | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    calculateRateLimiterCost(api: string[], method: string, path: string, params: Dict, config?: Dict): any;
+    calculateRateLimiterCost(api: string[], method: string, path: string, params: Dict, config?: Dict): Num;
     parseCreateEditOrderArgs(id: Str, symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): [Dict, Dict];
     /**
      * @ignore

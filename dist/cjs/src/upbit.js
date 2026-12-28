@@ -541,8 +541,8 @@ class upbit extends upbit$1["default"] {
         if ((base === undefined) || (quote === undefined)) {
             return undefined;
         }
-        const tradingFeesByQuoteCurrency = this.safeDict(this.options, 'tradingFeesByQuoteCurrency', {});
-        const tradingFees = this.safeDict(this.fees, 'trading', {});
+        const tradingFeesByQuoteCurrency = this.options['tradingFeesByQuoteCurrency'];
+        const tradingFees = this.fees['trading'];
         return this.safeMarketStructure({
             'id': id,
             'symbol': base + '/' + quote,
@@ -814,7 +814,6 @@ class upbit extends upbit$1["default"] {
             await this.loadMarkets();
         }
         const symbolsNormalized = this.marketSymbols(symbols);
-        let tickers = [];
         if (symbolsNormalized === undefined) {
             // ticker/all returns every market of the requested quote currencies with a single request
             const quoteIds = [];
@@ -837,18 +836,16 @@ class upbit extends upbit$1["default"] {
             const request = {
                 'quote_currencies': quoteCurrencies,
             };
-            tickers = await this.publicGetTickerAll(this.extend(request, params));
+            return this.parseTickers(await this.publicGetTickerAll(this.extend(request, params)), symbolsNormalized);
         }
-        else {
-            const ids = this.marketIds(symbolsNormalized);
-            const promises = [];
-            const queries = this.idsQueryStrings(ids); // the url is limited to about 8000 characters once the commas are percent-encoded
-            for (let i = 0; i < queries.length; i++) {
-                promises.push(this.publicGetTicker(this.extend({ 'markets': this.safeString(queries, i, '') }, params)));
-            }
-            const responses = await Promise.all(promises);
-            tickers = this.arraysConcat(responses);
+        const ids = this.marketIds(symbolsNormalized);
+        const promises = [];
+        const queries = this.idsQueryStrings(ids); // the url is limited to about 8000 characters once the commas are percent-encoded
+        for (let i = 0; i < queries.length; i++) {
+            promises.push(this.publicGetTicker(this.extend({ 'markets': this.safeString(queries, i, '') }, params)));
         }
+        const responses = await Promise.all(promises);
+        const tickers = this.arraysConcat(this.toArray(responses));
         //
         //     [ {                market: "BTC-ETH",
         //                    "trade_date": "20181122",
@@ -947,7 +944,8 @@ class upbit extends upbit$1["default"] {
             timestamp = this.parse8601(this.safeString(trade, 'created_at'));
         }
         let side = undefined;
-        const askOrBid = this.safeStringLower2(trade, 'ask_bid', 'side', '');
+        const tradeSide = this.safeString2(trade, 'ask_bid', 'side', '');
+        const askOrBid = tradeSide.toLowerCase();
         if (askOrBid === 'ask') {
             side = 'sell';
         }
@@ -1178,19 +1176,11 @@ class upbit extends upbit$1["default"] {
             'timeframe': timeframeValue,
             'count': limitResolved,
         };
-        let response;
         if (since !== undefined) {
             // convert `since` to `to` value
             request['to'] = this.iso8601(this.sum(since, timeframePeriod * limitResolved * 1000));
         }
-        if (timeframeValue === 'minutes') {
-            const numMinutes = Math.round(timeframePeriod / 60);
-            request['unit'] = numMinutes;
-            response = await this.publicGetCandlesTimeframeUnit(this.extend(request, params));
-        }
-        else {
-            response = await this.publicGetCandlesTimeframe(this.extend(request, params));
-        }
+        const response = await this.requestCandlesByTimeframe(timeframeValue, timeframePeriod, request, params);
         //
         //     [
         //         {
@@ -1223,6 +1213,14 @@ class upbit extends upbit$1["default"] {
         //
         const ohlcvs = this.toArray(response);
         return this.parseOHLCVs(ohlcvs, market, timeframe, since, limitResolved);
+    }
+    async requestCandlesByTimeframe(timeframeValue, timeframePeriod, request, params) {
+        if (timeframeValue === 'minutes') {
+            const numMinutes = Math.round(timeframePeriod / 60);
+            request['unit'] = numMinutes;
+            return await this.publicGetCandlesTimeframeUnit(this.extend(request, params));
+        }
+        return await this.publicGetCandlesTimeframe(this.extend(request, params));
     }
     calcOrderPrice(symbol, amount = undefined, price = undefined, params = {}) {
         let quoteAmount = undefined;
@@ -1358,13 +1356,10 @@ class upbit extends upbit$1["default"] {
         if (this.safeString(request, 'ord_type') === 'best' && timeInForce === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' createOrder() requires a timeInForce parameter for best type orders');
         }
-        let response;
         const paramsRequest = this.omit(paramsOrdType, ['timeInForce', 'time_in_force', 'postOnly', 'clientOrderId', 'cost', 'selfTradePrevention', 'smp_type', 'test']);
         if (test) {
-            response = await this.privatePostOrdersTest(this.extend(request, paramsRequest));
-        }
-        else {
-            response = await this.privatePostOrders(this.extend(request, paramsRequest));
+            const order = await this.privatePostOrdersTest(this.extend(request, paramsRequest));
+            return this.parseOrder(order);
         }
         //
         //     {
@@ -1386,6 +1381,7 @@ class upbit extends upbit$1["default"] {
         //         "trades_count": 0
         //     }
         //
+        const response = await this.privatePostOrders(this.extend(request, paramsRequest));
         return this.parseOrder(response);
     }
     /**
@@ -2300,7 +2296,7 @@ class upbit extends upbit$1["default"] {
         }
         const response = await this.privateGetDepositsCoinAddress(this.extend({
             'currency': currency['id'],
-            'net_type': this.networkCodeToId(networkCode, this.safeString(currency, 'code')),
+            'net_type': this.networkCodeToId(networkCode, currency['code']),
         }, paramsNetworkCode));
         //
         //    {
@@ -2375,7 +2371,6 @@ class upbit extends upbit$1["default"] {
         const request = {
             'amount': amount,
         };
-        let response;
         if (code !== 'KRW') {
             this.checkAddress(address, code, tagResolved);
             // 2023-05-23 Change to required parameters for digital assets
@@ -2390,10 +2385,8 @@ class upbit extends upbit$1["default"] {
             if (tagResolved !== undefined) {
                 request['secondary_address'] = tagResolved;
             }
-            response = await this.privatePostWithdrawsCoin(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.privatePostWithdrawsKrw(this.extend(request, paramsTag));
+            const withdrawal = await this.privatePostWithdrawsCoin(this.extend(request, paramsOmitted));
+            return this.parseTransaction(withdrawal);
         }
         //
         //     {
@@ -2409,6 +2402,7 @@ class upbit extends upbit$1["default"] {
         //         "krw_amount": "80420.0"
         //     }
         //
+        const response = await this.privatePostWithdrawsKrw(this.extend(request, paramsTag));
         return this.parseTransaction(response);
     }
     nonce() {
@@ -2459,7 +2453,8 @@ class upbit extends upbit$1["default"] {
             const token = rsa.jwt(request, this.encode(this.secret), sha2_js.sha256);
             headers['Authorization'] = 'Bearer ' + token;
         }
-        return { 'url': url, 'method': method, 'body': requestBody, 'headers': (apiName === 'private') ? headers : undefined };
+        const requestHeaders = (apiName === 'private') ? headers : undefined;
+        return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
     handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {

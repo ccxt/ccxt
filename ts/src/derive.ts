@@ -5,7 +5,7 @@ import { keccak_256 as keccak } from '@noble/hashes/sha3.js';
 import { secp256k1 } from '@noble/curves/secp256k1.js';
 import Exchange from './abstract/derive.js';
 import { Precise } from './base/Precise.js';
-import type { NullableDict, Dict, List, Currencies, Transaction, Currency, CurrencyInterface, FundingHistory, Market, Bool, Str, Strings, Ticker, Int, int, Trade, OrderType, OrderSide, Num, FundingRateHistory, FundingRate, Balances, Order, Position, Endpoint, OHLCV, OpenInterest, Account, TransferEntry, Greeks, Option, BorrowInterest } from './base/types.js';
+import type { NullableDict, Dict, List, Currencies, Transaction, Fee, Currency, CurrencyInterface, FundingHistory, NullableList, Market, Bool, Str, Strings, Ticker, Int, int, Trade, OrderType, OrderSide, Num, FundingRateHistory, FundingRate, Balances, Order, Position, Endpoint, OHLCV, OpenInterest, Account, TransferEntry, Greeks, Option, BorrowInterest } from './base/types.js';
 import { BadRequest, InvalidOrder, ExchangeError, OrderNotFound, ArgumentsRequired, InsufficientFunds, RateLimitExceeded, AuthenticationError } from './base/errors.js';
 import { ecdsa } from './base/functions/crypto.js';
 import { TICK_SIZE, TRUNCATE, DECIMAL_PLACES } from './base/functions/number.js';
@@ -519,7 +519,7 @@ export default class derive extends Exchange {
         });
     }
 
-    override setSandboxMode (enable: boolean) {
+    override setSandboxMode (enable: boolean): void {
         super.setSandboxMode (enable);
         this.options['sandboxMode'] = enable;
     }
@@ -859,7 +859,7 @@ export default class derive extends Exchange {
             expiry = this.safeTimestamp (optionDetails, 'expiry');
             strike = this.safeNumber (optionDetails, 'strike'); // strikes can be fractional, e.g. XRP-20261225-0_5-P is a 0.5 strike
             optionLetter = this.safeString (optionDetails, 'option_type');
-            if (settle !== undefined) {
+            if ((settle !== undefined) && (expiry !== undefined) && (strike !== undefined) && (optionLetter !== undefined)) {
                 symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry) + '-' + this.numberToString (strike) + '-' + optionLetter;
             }
             if (optionLetter === 'P') {
@@ -988,7 +988,7 @@ export default class derive extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'contract', false)) {
+        if (!market['contract']) {
             throw new BadRequest (this.id + ' fetchOpenInterest() supports contract markets only');
         }
         const request: Dict = {
@@ -1061,7 +1061,7 @@ export default class derive extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'option', false)) {
+        if (!market['option']) {
             throw new BadRequest (this.id + ' fetchGreeks() supports option markets only');
         }
         const request: Dict = {
@@ -1152,7 +1152,7 @@ export default class derive extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'option', false)) {
+        if (!market['option']) {
             throw new BadRequest (this.id + ' fetchOption() supports option markets only');
         }
         const request: Dict = {
@@ -1631,10 +1631,9 @@ export default class derive extends Exchange {
             'start_timestamp': start,
             'end_timestamp': end,
         };
-        let response = undefined;
         if (priceType === 'index') {
             request['currency'] = market['baseId'];
-            response = await this.publicPostGetIndexChartData (this.extend (request, paramsOmitted));
+            const indexResponse: Dict = await this.publicPostGetIndexChartData (this.extend (request, paramsOmitted));
             //
             //     {
             //         "id": "310e67cd-b53c-4bb7-9ec5-886515e8fa4f",
@@ -1651,9 +1650,11 @@ export default class derive extends Exchange {
             //         ]
             //     }
             //
+            const indexCandles: Dict[] = this.safeList (indexResponse, 'result', []);
+            return this.parseOHLCVs (indexCandles, market, timeframe, since, limit);
         } else {
             request['instrument_name'] = market['id'];
-            response = await this.publicPostGetTradingviewChartData (this.extend (request, paramsOmitted));
+            const response: Dict = await this.publicPostGetTradingviewChartData (this.extend (request, paramsOmitted));
             //
             //     {
             //         "id": "da5c0d45-4ab1-4c78-9def-20d40deae699",
@@ -1671,12 +1672,12 @@ export default class derive extends Exchange {
             //         ]
             //     }
             //
+            const result = this.safeList (response, 'result', []);
+            return this.parseOHLCVs (result, market, timeframe, since, limit);
         }
-        const result = this.safeList (response, 'result', []);
-        return this.parseOHLCVs (result, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         return [
             this.safeTimestamp (ohlcv, 'timestamp'),
             this.safeNumber (ohlcv, 'open_price'),
@@ -1836,7 +1837,7 @@ export default class derive extends Exchange {
             });
         }
         const sorted = this.sortBy (rates, 'timestamp');
-        return this.filterBySymbolSinceLimit (sorted, this.safeString (market, 'symbol'), since, limit) as FundingRateHistory[];
+        return this.filterBySymbolSinceLimit (sorted, market['symbol'], since, limit) as FundingRateHistory[];
     }
 
     /**
@@ -1964,7 +1965,7 @@ export default class derive extends Exchange {
 
     signHash (hash: string, privateKey: string): string {
         this.checkRequiredCredentials ();
-        const signature = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
+        const signature: Dict = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
         const r = this.safeString (signature, 'r', '');
         const s = this.safeString (signature, 's', '');
         const v = this.intToBase16 (this.sum (27, signature['v']));
@@ -2000,7 +2001,7 @@ export default class derive extends Exchange {
      * @param {float} [params.max_fee] *required* the maximum fee you are willing to pay for the order
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    override async createOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}) {
+    override async createOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -2100,12 +2101,7 @@ export default class derive extends Exchange {
         }
         request['signature'] = signature;
         const paramsOmitted = this.omit (paramsDeriveWalletAddress, [ 'reduceOnly', 'reduce_only', 'timeInForce', 'time_in_force', 'postOnly', 'test', 'clientOrderId', 'stopPrice', 'triggerPrice', 'trigger_price', 'stopLossPrice', 'takeProfitPrice', 'trigger_price_type' ]);
-        let response: Dict;
-        if (test) {
-            response = await this.privatePostOrderDebug (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privatePostOrder (this.extend (request, paramsOmitted));
-        }
+        const response: Dict = await this.submitOrder (test === true, this.extend (request, paramsOmitted));
         //
         //     {
         //         "id": "dd0fe5ec-043c-41ab-95e1-fc2421c6fc10",
@@ -2161,6 +2157,13 @@ export default class derive extends Exchange {
         return order;
     }
 
+    async submitOrder (test: boolean, request: Dict): Promise<Dict> {
+        if (test === true) {
+            return await this.privatePostOrderDebug (request);
+        }
+        return await this.privatePostOrder (request);
+    }
+
     /**
      * @method
      * @name derive#editOrder
@@ -2176,7 +2179,7 @@ export default class derive extends Exchange {
      * @param {string} [params.subaccount_id] *required* the subaccount id
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    override async editOrder (id: string, symbol: string, type: OrderType, side: OrderSide, amount: Num = undefined, price: Num = undefined, params: Dict = {}) {
+    override async editOrder (id: string, symbol: string, type: OrderType, side: OrderSide, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Promise<Order> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -2368,19 +2371,7 @@ export default class derive extends Exchange {
         const clientOrderIdUnified = this.safeString (paramsOmitted, 'clientOrderId');
         const clientOrderIdExchangeSpecific = this.safeString (paramsOmitted, 'label', clientOrderIdUnified);
         const isByClientOrder = clientOrderIdExchangeSpecific !== undefined;
-        let response: Dict;
-        if (isByClientOrder) {
-            request['label'] = clientOrderIdExchangeSpecific;
-            const paramsLabel: Dict = this.omit (paramsOmitted, [ 'clientOrderId', 'label' ]);
-            response = await this.privatePostCancelByLabel (this.extend (request, paramsLabel));
-        } else {
-            request['order_id'] = id;
-            if (isTrigger) {
-                response = await this.privatePostCancelTriggerOrder (this.extend (request, paramsOmitted));
-            } else {
-                response = await this.privatePostCancel (this.extend (request, paramsOmitted));
-            }
-        }
+        const response = await this.requestOrderCancellation (id, clientOrderIdExchangeSpecific, isTrigger === true, request, paramsOmitted);
         //
         //     {
         //         "id": "1765272a-2d4d-4761-8e05-64061d64dc9c",
@@ -2431,6 +2422,19 @@ export default class derive extends Exchange {
         return this.extend (this.parseOrder (order, market), extendParams) as Order;
     }
 
+    async requestOrderCancellation (id: string, label: Str, trigger: boolean, request: Dict, params: Dict = {}): Promise<Dict> {
+        if (label !== undefined) {
+            request['label'] = label;
+            const paramsLabel: Dict = this.omit (params, [ 'clientOrderId', 'label' ]);
+            return await this.privatePostCancelByLabel (this.extend (request, paramsLabel));
+        }
+        request['order_id'] = id;
+        if (trigger === true) {
+            return await this.privatePostCancelTriggerOrder (this.extend (request, params));
+        }
+        return await this.privatePostCancel (this.extend (request, params));
+    }
+
     /**
      * @method
      * @name derive#cancelAllOrders
@@ -2454,13 +2458,12 @@ export default class derive extends Exchange {
         const request: Dict = {
             'subaccount_id': subaccountId,
         };
-        let response: Dict;
         if (market !== undefined) {
             request['instrument_name'] = market['id'];
-            response = await this.privatePostCancelByInstrument (this.extend (request, paramsDeriveSubaccountId));
-        } else {
-            response = await this.privatePostCancelAll (this.extend (request, paramsDeriveSubaccountId));
+            const canceled: Dict = await this.privatePostCancelByInstrument (this.extend (request, paramsDeriveSubaccountId));
+            return [ this.safeOrder ({ 'info': canceled }) ];
         }
+        const response: Dict = await this.privatePostCancelAll (this.extend (request, paramsDeriveSubaccountId));
         //
         //     {
         //         "id": "dda90de6-30d5-4bb1-8c3b-cdaa23e9e718",
@@ -2638,12 +2641,18 @@ export default class derive extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        let response: Dict;
-        if (isTrigger) {
-            response = await this.privatePostGetTriggerOrders (this.extend (request, paramsDeriveSubaccountId));
-        } else {
-            response = await this.privatePostGetOpenOrders (this.extend (request, paramsDeriveSubaccountId));
+        const orders = await this.requestOpenOrders (isTrigger === true, this.extend (request, paramsDeriveSubaccountId));
+        const parsedOrders = this.parseOrders (orders, market);
+        return this.filterBySymbolSinceLimit (parsedOrders, symbol, since, limit) as Order[];
+    }
+
+    async requestOpenOrders (trigger: boolean, request: Dict): Promise<Dict[]> {
+        if (trigger === true) {
+            const triggerResponse: Dict = await this.privatePostGetTriggerOrders (request);
+            const triggerResult = this.safeDict (triggerResponse, 'result');
+            return this.safeList (triggerResult, 'orders', []);
         }
+        const response: Dict = await this.privatePostGetOpenOrders (request);
         //
         //     {
         //         "id": "aca80354-f6fe-4862-bbbd-7982f774914e",
@@ -2692,9 +2701,7 @@ export default class derive extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'result');
-        const orders: Dict[] = this.safeList (data, 'orders', []);
-        const parsedOrders = this.parseOrders (orders, market);
-        return this.filterBySymbolSinceLimit (parsedOrders, symbol, since, limit) as Order[];
+        return this.safeList (data, 'orders', []);
     }
 
     /**
@@ -3601,7 +3608,7 @@ export default class derive extends Exchange {
         return this.parseBalanceList (result);
     }
 
-    parseBalanceList (response: any): Balances {
+    parseBalanceList (response: NullableList): Balances {
         const result: Dict = {
             'info': response,
         };
@@ -3670,7 +3677,8 @@ export default class derive extends Exchange {
         }
         const fromId = this.parseToInt (fromAccount);
         // the destination is optional on the subaccount-creation path, an undefined must not reach the int conversion
-        const toId = this.parseToInt ((toAccount === undefined) ? 0 : toAccount);
+        const toAccountValue = (toAccount === undefined) ? 0 : toAccount;
+        const toId = this.parseToInt (toAccountValue);
         const amountString = this.numberToString (amount);
         const maxFeeUsd = this.safeString (params, 'max_fee_usd', '0');
         const newSubaccountManager = this.safeInteger (params, 'new_subaccount_manager', 0);
@@ -3894,7 +3902,7 @@ export default class derive extends Exchange {
         return this.filterByCurrencySinceLimit (sorted, code, since, limit);
     }
 
-    override parseBorrowRate (info: any, currency: Currency = undefined): Dict {
+    override parseBorrowRate (info: Dict | List, currency: Currency = undefined): Dict {
         const timestamp = this.safeInteger (info, 'timestamp');
         const borrowApy = this.safeDict (info, 'borrow_apy', {});
         return {
@@ -4212,7 +4220,7 @@ export default class derive extends Exchange {
             txId = undefined;
         }
         const feeCost = this.safeNumber (transaction, 'fee');
-        let fee = undefined;
+        let fee: Fee = undefined;
         if (feeCost !== undefined) {
             fee = {
                 'cost': feeCost,
@@ -4221,6 +4229,7 @@ export default class derive extends Exchange {
         }
         // withdrawal rows carry the recipient address, deposit rows carry l1_sender/wallet instead
         const addressTo = this.safeString (transaction, 'recipient');
+        const transactionType = (addressTo !== undefined) ? 'withdrawal' : 'deposit';
         return {
             'info': transaction,
             'id': this.safeString2 (transaction, 'operation_id', 'transaction_id'),
@@ -4233,7 +4242,7 @@ export default class derive extends Exchange {
             'tag': undefined,
             'tagFrom': undefined,
             'tagTo': undefined,
-            'type': (addressTo !== undefined) ? 'withdrawal' : 'deposit',
+            'type': transactionType,
             'amount': this.safeNumber (transaction, 'amount'),
             'currency': code,
             'status': this.parseTransactionStatus (this.safeString2 (transaction, 'batch_status', 'tx_status')),
@@ -4266,7 +4275,7 @@ export default class derive extends Exchange {
     }
 
     handleDeriveSubaccountId (methodName: string, params: Dict): [Int, Dict] {
-        const [ derivesubAccountId, paramsSubaccountId ] = this.handleOptionAndParams (params, methodName, 'subaccount_id');
+        const [ derivesubAccountId, paramsSubaccountId ]: [Int | Str, Dict] = this.handleOptionAndParams (params, methodName, 'subaccount_id');
         if ((derivesubAccountId !== undefined) && (derivesubAccountId !== '')) {
             // the venue rejects a string subaccount_id ("expected i64"), so coerce early
             const subaccountIdInt = this.parseToInt (derivesubAccountId);
@@ -4301,7 +4310,7 @@ export default class derive extends Exchange {
         throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires the walletAddress credential, a deriveWalletAddress parameter inside \'params\', or exchange.options[\'deriveWalletAddress\'] = ADDRESS.');
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

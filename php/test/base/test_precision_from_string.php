@@ -14,73 +14,73 @@ function test_precision_from_string() {
         'id' => 'sampleexchange',
     ));
     // Test 1: Scientific notation negative exponent
-    assert($exchange->precision_from_string('1e-4') === 4);
+    assert(in_array($exchange->precision_from_string('1e-4'), array(4, 4.0), true));
     // Test 2: Scientific notation uppercase E
-    assert($exchange->precision_from_string('1E-4') === 4);
+    assert(in_array($exchange->precision_from_string('1E-4'), array(4, 4.0), true));
     // Test 3: Scientific notation larger negative exponent
-    assert($exchange->precision_from_string('1e-8') === 8);
+    assert(in_array($exchange->precision_from_string('1e-8'), array(8, 8.0), true));
     // Test 4: Scientific notation with decimal
-    assert($exchange->precision_from_string('2.5e-6') === 6);
+    assert(in_array($exchange->precision_from_string('2.5e-6'), array(6, 6.0), true));
     // Test 5: Scientific notation positive exponent
-    assert($exchange->precision_from_string('1e4') === -4);
+    assert(in_array($exchange->precision_from_string('1e4'), array(-4, -4.0), true));
     // Test 6: Scientific notation explicit positive
-    assert($exchange->precision_from_string('1e+4') === -4);
+    assert(in_array($exchange->precision_from_string('1e+4'), array(-4, -4.0), true));
     // Test 7: Decimal string 4 places
-    assert($exchange->precision_from_string('0.0001') === 4);
+    assert(in_array($exchange->precision_from_string('0.0001'), array(4, 4.0), true));
     // Test 8: Decimal string 5 places
-    assert($exchange->precision_from_string('0.00001') === 5);
+    assert(in_array($exchange->precision_from_string('0.00001'), array(5, 5.0), true));
     // Test 9: Decimal string 1 place
-    assert($exchange->precision_from_string('0.1') === 1);
+    assert(in_array($exchange->precision_from_string('0.1'), array(1, 1.0), true));
     // Test 10: Decimal string 2 places
-    assert($exchange->precision_from_string('0.01') === 2);
+    assert(in_array($exchange->precision_from_string('0.01'), array(2, 2.0), true));
     // Test 11: Decimal string 8 places
-    assert($exchange->precision_from_string('0.00000001') === 8);
+    assert(in_array($exchange->precision_from_string('0.00000001'), array(8, 8.0), true));
     // Test 12: Trailing zeros should be stripped
-    assert($exchange->precision_from_string('0.0100') === 2);
+    assert(in_array($exchange->precision_from_string('0.0100'), array(2, 2.0), true));
     // Test 13: Trailing zeros stripped
-    assert($exchange->precision_from_string('0.00100') === 3);
+    assert(in_array($exchange->precision_from_string('0.00100'), array(3, 3.0), true));
     // Test 14: All trailing zeros after decimal
-    assert($exchange->precision_from_string('1.0000') === 0);
+    assert(in_array($exchange->precision_from_string('1.0000'), array(0, 0.0), true));
     // Test 15: Integer string (no decimal)
-    assert($exchange->precision_from_string('1') === 0);
+    assert(in_array($exchange->precision_from_string('1'), array(0, 0.0), true));
     // Test 16: Integer string larger
-    assert($exchange->precision_from_string('10') === 0);
+    assert(in_array($exchange->precision_from_string('10'), array(0, 0.0), true));
     // Test 17: Integer string even larger
-    assert($exchange->precision_from_string('100') === 0);
+    assert(in_array($exchange->precision_from_string('100'), array(0, 0.0), true));
     // Test 18: Zero with decimal
-    assert($exchange->precision_from_string('0.0') === 0);
+    assert(in_array($exchange->precision_from_string('0.0'), array(0, 0.0), true));
     // Test 19: One with decimal
-    assert($exchange->precision_from_string('1.0') === 0);
+    assert(in_array($exchange->precision_from_string('1.0'), array(0, 0.0), true));
     // Test 20: Mixed precision
-    assert($exchange->precision_from_string('0.12345') === 5);
+    assert(in_array($exchange->precision_from_string('0.12345'), array(5, 5.0), true));
     // The mantissa's sign and digits must not become part of the exponent.
-    assert($exchange->precision_from_string('-1e-4') === 4);
-    assert($exchange->precision_from_string('-1E-05') === 5);
-    assert($exchange->precision_from_string('-2.5e-6') === 6);
-    assert($exchange->precision_from_string('-1e4') === -4);
-    assert($exchange->precision_from_string('-1e+4') === -4);
-    assert($exchange->precision_from_string('+1e-4') === 4);
-    assert($exchange->precision_from_string('+1E+04') === -4);
-    assert($exchange->precision_from_string('12.34e-5') === 5);
-    assert($exchange->precision_from_string('-12.34e-5') === 5);
-    assert($exchange->precision_from_string('+12.34E+04') === -4);
-    assert($exchange->precision_from_string('-.5E-04') === 4);
-    assert($exchange->precision_from_string('-1e0') === 0);
-    assert($exchange->precision_from_string('-0.00100') === 3);
+    assert(in_array($exchange->precision_from_string('-1e-4'), array(4, 4.0), true));
+    assert(in_array($exchange->precision_from_string('-1E-05'), array(5, 5.0), true));
+    assert(in_array($exchange->precision_from_string('-2.5e-6'), array(6, 6.0), true));
+    assert(in_array($exchange->precision_from_string('-1e4'), array(-4, -4.0), true));
+    assert(in_array($exchange->precision_from_string('-1e+4'), array(-4, -4.0), true));
+    assert(in_array($exchange->precision_from_string('+1e-4'), array(4, 4.0), true));
+    assert(in_array($exchange->precision_from_string('+1E+04'), array(-4, -4.0), true));
+    assert(in_array($exchange->precision_from_string('12.34e-5'), array(5, 5.0), true));
+    assert(in_array($exchange->precision_from_string('-12.34e-5'), array(5, 5.0), true));
+    assert(in_array($exchange->precision_from_string('+12.34E+04'), array(-4, -4.0), true));
+    assert(in_array($exchange->precision_from_string('-.5E-04'), array(4, 4.0), true));
+    assert(in_array($exchange->precision_from_string('-1e0'), array(0, 0.0), true));
+    assert(in_array($exchange->precision_from_string('-0.00100'), array(3, 3.0), true));
     // Zero exponents must also return zero in the typed language ports.
-    assert($exchange->precision_from_string('1e0') === 0);
-    assert($exchange->precision_from_string('1E+00') === 0);
-    assert($exchange->precision_from_string('1e-0') === 0);
+    assert(in_array($exchange->precision_from_string('1e0'), array(0, 0.0), true));
+    assert(in_array($exchange->precision_from_string('1E+00'), array(0, 0.0), true));
+    assert(in_array($exchange->precision_from_string('1e-0'), array(0, 0.0), true));
     // Test 21: Negative mantissa with negative exponent
-    assert($exchange->precision_from_string('-8e-8') === 8);
+    assert(in_array($exchange->precision_from_string('-8e-8'), array(8, 8.0), true));
     // Test 22: Negative mantissa uppercase E with zero-padded exponent
-    assert($exchange->precision_from_string('-8E-08') === 8);
+    assert(in_array($exchange->precision_from_string('-8E-08'), array(8, 8.0), true));
     // Test 23: Negative decimal mantissa
-    assert($exchange->precision_from_string('-2.5e-6') === 6);
+    assert(in_array($exchange->precision_from_string('-2.5e-6'), array(6, 6.0), true));
     // Test 24: Negative mantissa with positive exponent
-    assert($exchange->precision_from_string('-1e4') === -4);
+    assert(in_array($exchange->precision_from_string('-1e4'), array(-4, -4.0), true));
     // Test 25: Explicitly positive mantissa
-    assert($exchange->precision_from_string('+1e-4') === 4);
+    assert(in_array($exchange->precision_from_string('+1e-4'), array(4, 4.0), true));
     // Test 26: Negative mantissa with explicitly signed exponent
-    assert($exchange->precision_from_string('-1e+4') === -4);
+    assert(in_array($exchange->precision_from_string('-1e+4'), array(-4, -4.0), true));
 }

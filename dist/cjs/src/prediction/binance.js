@@ -370,13 +370,16 @@ class binance extends binance$1["default"] {
         if (this.markets === undefined) {
             this.markets = this.createSafeDictionary();
         }
-        let rawTopics = [];
+        const rawTopics = [];
         if (allQueriesLength > 0) {
-            rawTopics = await this.fetchEventsByQuery(allQueries, fetchCap, rest);
+            const matches = await this.fetchEventsByQuery(allQueries, fetchCap, rest);
+            for (let i = 0; i < matches.length; i++) {
+                rawTopics.push(matches[i]);
+            }
         }
         else if (eventId !== undefined) {
             const detail = await this.fetchRawTopicDetail(eventId, rest);
-            rawTopics = [detail];
+            rawTopics.push(detail);
         }
         else {
             const listingRequest = {};
@@ -405,7 +408,10 @@ class binance extends binance$1["default"] {
                 }
             }
             const listed = await this.fetchRawTopics(fetchCap, this.extend(listingRequest, rest));
-            rawTopics = await this.completeRawTopics(listed);
+            const topics = await this.completeRawTopics(listed);
+            for (let i = 0; i < topics.length; i++) {
+                rawTopics.push(topics[i]);
+            }
         }
         const rawTopicsLength = rawTopics.length;
         const result = [];
@@ -566,10 +572,11 @@ class binance extends binance$1["default"] {
         if (status !== undefined) {
             resolved = (status === 'RESOLVED') || (status === 'SETTLED');
         }
+        const eventSlug = (slug !== undefined) ? this.shortenSlug(slug) : undefined;
         return {
             'id': topicId,
             'slug': slug,
-            'event': (slug !== undefined) ? this.shortenSlug(slug) : undefined,
+            'event': eventSlug,
             'title': title,
             'description': this.safeString(rawTopic, 'description'),
             'markets': marketsList,
@@ -648,7 +655,8 @@ class binance extends binance$1["default"] {
             const rawOutcome = this.safeDict(rawOutcomes, oi);
             const label = this.safeStringUpper(rawOutcome, 'name');
             const tokenId = this.safeString(rawOutcome, 'tokenId');
-            const outcomeHandle = marketSymbol + ':' + label;
+            const labelStr = (label !== undefined) ? label : '';
+            const outcomeHandle = marketSymbol + ':' + labelStr;
             const price = this.safeString(rawOutcome, 'price');
             let winnerRaw = undefined;
             let settleFractionRaw = undefined;
@@ -984,8 +992,10 @@ class binance extends binance$1["default"] {
             const outcome = this.safeStringUpper(order, 'outcome');
             const market = this.safeMarket(marketId);
             const marketName = this.safeString(market, 'market', marketId);
-            const outcomeKey = marketName + ':' + outcome;
-            outcomeObjResolved = this.safeOutcome(outcomeKey);
+            if ((marketName !== undefined) && (outcome !== undefined)) {
+                const outcomeKey = marketName + ':' + outcome;
+                outcomeObjResolved = this.safeOutcome(outcomeKey);
+            }
         }
         const side = this.safeStringLower(order, 'side');
         const timestamp = this.safeInteger(order, 'createTime');
@@ -1340,8 +1350,10 @@ class binance extends binance$1["default"] {
             const outcome = this.safeStringUpper(position, 'outcomeName');
             const market = this.safeMarket(marketId);
             const marketName = this.safeString(market, 'market', marketId);
-            const outcomeKey = marketName + ':' + outcome;
-            outcomeObjResolved = this.safeOutcome(outcomeKey);
+            if ((marketName !== undefined) && (outcome !== undefined)) {
+                const outcomeKey = marketName + ':' + outcome;
+                outcomeObjResolved = this.safeOutcome(outcomeKey);
+            }
         }
         const timestamp = this.safeInteger(position, 'createdTime');
         const totalCost = this.parseNumber(this.safeString(position, 'totalCost'));
@@ -1509,8 +1521,10 @@ class binance extends binance$1["default"] {
             const outcome = this.safeStringUpper(trade, 'outcome');
             const market = this.safeMarket(marketId);
             const marketName = this.safeString(market, 'market', marketId);
-            const outcomeKey = marketName + ':' + outcome;
-            outcomeObjResolved = this.safeOutcome(outcomeKey);
+            if ((marketName !== undefined) && (outcome !== undefined)) {
+                const outcomeKey = marketName + ':' + outcome;
+                outcomeObjResolved = this.safeOutcome(outcomeKey);
+            }
         }
         const timestamp = this.safeInteger(trade, 'createTime');
         const filled = this.safeString(trade, 'filledShareQty');
@@ -1898,10 +1912,9 @@ class binance extends binance$1["default"] {
      */
     sign(path, api = ['sapi'], method = 'GET', params = {}) {
         const apiGroup = api[0];
-        const baseUrls = this.safeDict(this.urls, 'api', {});
-        let baseUrl = this.safeString(baseUrls, apiGroup, '');
+        let baseUrl = this.safeString(this.urls['api'], apiGroup, '');
         if (baseUrl === '') {
-            baseUrl = this.safeString(baseUrls, 'sapi', '');
+            baseUrl = this.urls['api']['sapi'];
         }
         let url = baseUrl + '/' + this.implodeParams(path, params);
         const query = this.omit(params, this.extractParams(path));

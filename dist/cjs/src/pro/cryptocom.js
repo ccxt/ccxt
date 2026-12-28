@@ -6,6 +6,7 @@ var sha2_js = require('@noble/hashes/sha2.js');
 var cryptocom$1 = require('../cryptocom.js');
 var errors = require('../base/errors.js');
 var Cache = require('../base/ws/Cache.js');
+var Precise = require('../base/Precise.js');
 
 // ----------------------------------------------------------------------------
 //  ---------------------------------------------------------------------------
@@ -411,12 +412,11 @@ class cryptocom extends cryptocom$1["default"] {
         const symbolSpecificMessageHash = this.safeString(message, 'subscription');
         const market = this.safeMarket(marketId);
         const symbol = this.safeString(market, 'symbol', '');
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new Cache.ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new Cache.ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         const data = this.safeList(message, 'data', []);
         const dataLength = data.length;
         if (dataLength === 0) {
@@ -424,7 +424,7 @@ class cryptocom extends cryptocom$1["default"] {
         }
         const parsedTrades = this.parseTrades(data, market);
         for (let j = 0; j < parsedTrades.length; j++) {
-            stored.append(this.safeDict(parsedTrades, j));
+            stored.append(parsedTrades[j]);
         }
         const channelName = this.safeString(message, 'channel', '');
         const marketIdName = this.safeString(message, 'instrument_name', '');
@@ -451,7 +451,7 @@ class cryptocom extends cryptocom$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
+            symbolResolved = market['symbol'];
         }
         let messageHash = 'user.trade';
         if (market !== undefined) {
@@ -593,7 +593,7 @@ class cryptocom extends cryptocom$1["default"] {
         for (let i = 0; i < data.length; i++) {
             const ticker = this.safeDict(data, i, {});
             const parsed = this.parseWsTicker(ticker, market);
-            const symbol = this.safeString(parsed, 'symbol');
+            const symbol = parsed['symbol'];
             if (symbol !== undefined) {
                 this.tickers[symbol] = parsed;
             }
@@ -623,26 +623,37 @@ class cryptocom extends cryptocom$1["default"] {
         const marketResolved = this.safeMarket(marketId, market, '_');
         const quote = this.safeString(marketResolved, 'quote');
         const last = this.safeString(ticker, 'a');
+        const symbol = marketResolved['symbol'];
+        const datetime = this.iso8601(timestamp);
+        const high = this.safeNumber(ticker, 'h');
+        const low = this.safeNumber(ticker, 'l');
+        const bid = this.safeNumber(ticker, 'b');
+        const bidVolume = this.safeNumber(ticker, 'bs');
+        const ask = this.safeNumber(ticker, 'k');
+        const askVolume = this.safeNumber(ticker, 'ks');
+        const percentage = Precise["default"].stringMul(this.safeString(ticker, 'c'), '100');
+        const baseVolume = this.safeString(ticker, 'v');
+        const quoteVolume = (quote === 'USD') ? this.safeString(ticker, 'vv') : undefined;
         return this.safeTicker({
-            'symbol': marketResolved['symbol'],
+            'symbol': symbol,
             'timestamp': timestamp,
-            'datetime': this.iso8601(timestamp),
-            'high': this.safeNumber(ticker, 'h'),
-            'low': this.safeNumber(ticker, 'l'),
-            'bid': this.safeNumber(ticker, 'b'),
-            'bidVolume': this.safeNumber(ticker, 'bs'),
-            'ask': this.safeNumber(ticker, 'k'),
-            'askVolume': this.safeNumber(ticker, 'ks'),
+            'datetime': datetime,
+            'high': high,
+            'low': low,
+            'bid': bid,
+            'bidVolume': bidVolume,
+            'ask': ask,
+            'askVolume': askVolume,
             'vwap': undefined,
             'open': undefined,
             'close': last,
             'last': last,
             'previousClose': undefined,
             'change': undefined,
-            'percentage': this.safeString(ticker, 'c'),
+            'percentage': percentage,
             'average': undefined,
-            'baseVolume': this.safeString(ticker, 'v'),
-            'quoteVolume': (quote === 'USD') ? this.safeString(ticker, 'vv') : undefined,
+            'baseVolume': baseVolume,
+            'quoteVolume': quoteVolume,
             'info': ticker,
         }, marketResolved);
     }
@@ -779,18 +790,19 @@ class cryptocom extends cryptocom$1["default"] {
         const symbol = market['symbol'];
         const interval = this.safeString(message, 'interval');
         const timeframe = this.findTimeframe(interval);
-        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-        let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
-        if (stored === undefined) {
-            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            stored = new Cache.ArrayCacheByTimestamp(limit);
-            if (symbol !== undefined && timeframe !== undefined) {
-                this.ohlcvs[symbol][timeframe] = stored;
-            }
+        if ((symbol === undefined) || (timeframe === undefined)) {
+            return;
         }
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
+            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new Cache.ArrayCacheByTimestamp(limit);
+        }
+        const stored = this.ohlcvs[symbol][timeframe];
         const data = this.safeList(message, 'data', []);
         for (let i = 0; i < data.length; i++) {
-            const tick = this.safeDict(data, i);
+            const tick = this.safeDict(data, i, {});
             const parsed = this.parseOHLCV(tick, market);
             stored.append(parsed);
         }
@@ -815,7 +827,7 @@ class cryptocom extends cryptocom$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
+            symbolResolved = market['symbol'];
         }
         let messageHash = 'user.order';
         if (market !== undefined) {
@@ -1349,8 +1361,8 @@ class cryptocom extends cryptocom$1["default"] {
             // channel might be user.order.BTC_USDT
             this.handleOrders(client, result);
         }
-        const method = this.safeValue(methods, channel);
-        if (method !== undefined) {
+        if ((channel !== undefined) && (channel in methods)) {
+            const method = methods[channel];
             method.call(this, client, result);
         }
     }
@@ -1404,8 +1416,8 @@ class cryptocom extends cryptocom$1["default"] {
             'subscribe': this.handleSubscribe,
             'unsubscribe': this.handleUnsubscribe,
         };
-        const callMethod = this.safeValue(methods, method);
-        if (callMethod !== undefined) {
+        if ((method !== undefined) && (method in methods)) {
+            const callMethod = methods[method];
             callMethod.call(this, client, message);
         }
     }
@@ -1415,7 +1427,7 @@ class cryptocom extends cryptocom$1["default"] {
         const client = this.client(url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture(messageHash);
-        const authenticated = this.safeValue(client.subscriptions, messageHash);
+        const authenticated = this.safeBool(client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const method = 'public/auth';
             const nonceValue = this.incrementingNonce();
@@ -1441,12 +1453,16 @@ class cryptocom extends cryptocom$1["default"] {
         //
         //  { id: 1648132625434, method: "public/auth", code: 0 }
         //
-        const future = this.safeValue(client.futures, 'authenticated');
-        future.resolve(true);
+        const messageHash = 'authenticated';
+        if (messageHash in client.futures) {
+            const future = client.futures[messageHash];
+            future.resolve(true);
+        }
     }
     handleUnsubscribe(client, message) {
         const id = this.safeString(message, 'id');
-        const keys = Object.keys(client.subscriptions);
+        const subscriptionsByHash = client.subscriptions;
+        const keys = Object.keys(subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const messageHash = keys[i];
             if (!(messageHash in client.subscriptions)) {
@@ -1454,7 +1470,7 @@ class cryptocom extends cryptocom$1["default"] {
                 // the previous iteration can have deleted the messageHash from the subscriptions
             }
             if (messageHash.startsWith('unsubscribe')) {
-                const subscription = this.safeValue(client.subscriptions, messageHash);
+                const subscription = this.safeDict(client.subscriptions, messageHash);
                 const subId = this.safeString(subscription, 'id');
                 if (id !== subId) {
                     continue;

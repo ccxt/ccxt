@@ -567,9 +567,15 @@ class cryptocom extends cryptocom$1["default"] {
             // sub-accounts can't access this endpoint
             return {};
         }
-        let response = {};
+        const response = await this.requestCurrencyNetworks(paramsSkipFetchCurrencies);
+        const resultData = this.safeDict(response, 'result', {});
+        const currencyMap = this.safeDict(resultData, 'currency_map', {});
+        const enhancedArray = this.addKeyInArrayItems(currencyMap, '_coin_id');
+        return this.parseCurrencies(enhancedArray);
+    }
+    async requestCurrencyNetworks(params = {}) {
         try {
-            response = await this.v1PrivatePostPrivateGetCurrencyNetworks(paramsSkipFetchCurrencies);
+            return await this.v1PrivatePostPrivateGetCurrencyNetworks(params);
         }
         catch (e) {
             const erString = this.exceptionMessage(e);
@@ -624,10 +630,6 @@ class cryptocom extends cryptocom$1["default"] {
         //        }
         //    }
         //
-        const resultData = this.safeDict(response, 'result', {});
-        const currencyMap = this.safeDict(resultData, 'currency_map', {});
-        const enhancedArray = this.addKeyInArrayItems(currencyMap, '_coin_id');
-        return this.parseCurrencies(enhancedArray);
     }
     parseCurrency(currency) {
         const id = this.safeString(currency, '_coin_id');
@@ -1572,13 +1574,17 @@ class cryptocom extends cryptocom$1["default"] {
         //       } ]
         //   }
         //
-        const result = this.safeValue(response, 'result', []);
+        const ordersList = this.safeList(response, 'result');
+        if (ordersList !== undefined) {
+            return this.parseOrders(ordersList);
+        }
+        const result = this.safeDict(response, 'result', {});
         const listId = this.safeString(result, 'list_id');
         if (listId !== undefined) {
             const ocoOrders = [{ 'order_id': listId }];
             return this.parseOrders(ocoOrders);
         }
-        return this.parseOrders(result);
+        return this.parseOrders(this.addKeyInArrayItems(result, 'id'));
     }
     createAdvancedOrderRequest(symbol, type, side, amount, price = undefined, params = {}) {
         if (type === undefined) {
@@ -2340,15 +2346,24 @@ class cryptocom extends cryptocom$1["default"] {
         const marketId = this.safeString(ticker, 'i');
         const marketResolved = this.safeMarket(marketId, market, '_');
         const last = this.safeString(ticker, 'a');
+        const symbol = marketResolved['symbol'];
+        const datetime = this.iso8601(timestamp);
+        const high = this.safeNumber(ticker, 'h');
+        const low = this.safeNumber(ticker, 'l');
+        const bid = this.safeNumber(ticker, 'b');
+        const ask = this.safeNumber(ticker, 'k');
+        const percentage = Precise["default"].stringMul(this.safeString(ticker, 'c'), '100');
+        const baseVolume = this.safeString(ticker, 'v');
+        const quoteVolume = (marketResolved['quote'] === 'USD') ? this.safeString(ticker, 'vv') : undefined;
         return this.safeTicker({
-            'symbol': marketResolved['symbol'],
+            'symbol': symbol,
             'timestamp': timestamp,
-            'datetime': this.iso8601(timestamp),
-            'high': this.safeNumber(ticker, 'h'),
-            'low': this.safeNumber(ticker, 'l'),
-            'bid': this.safeNumber(ticker, 'b'),
+            'datetime': datetime,
+            'high': high,
+            'low': low,
+            'bid': bid,
             'bidVolume': undefined,
-            'ask': this.safeNumber(ticker, 'k'),
+            'ask': ask,
             'askVolume': undefined,
             'vwap': undefined,
             'open': undefined,
@@ -2356,10 +2371,10 @@ class cryptocom extends cryptocom$1["default"] {
             'last': last,
             'previousClose': undefined,
             'change': undefined,
-            'percentage': this.safeString(ticker, 'c'),
+            'percentage': percentage,
             'average': undefined,
-            'baseVolume': this.safeString(ticker, 'v'),
-            'quoteVolume': (marketResolved['quote'] === 'USD') ? this.safeString(ticker, 'vv') : undefined,
+            'baseVolume': baseVolume,
+            'quoteVolume': quoteVolume,
             'info': ticker,
         }, marketResolved);
     }
@@ -3099,7 +3114,7 @@ class cryptocom extends cryptocom$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'swap', false)) {
+        if (!market['swap']) {
             throw new errors.BadSymbol(this.id + ' fetchFundingRate() supports swap contracts only');
         }
         const request = {
@@ -3187,7 +3202,7 @@ class cryptocom extends cryptocom$1["default"] {
             return await this.fetchPaginatedCallDynamic('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 1000);
         }
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'swap', false)) {
+        if (!market['swap']) {
             throw new errors.BadSymbol(this.id + ' fetchFundingRateHistory() supports swap contracts only');
         }
         const request = {
@@ -3238,7 +3253,7 @@ class cryptocom extends cryptocom$1["default"] {
             });
         }
         const sorted = this.sortBy(rates, 'timestamp');
-        return this.filterBySymbolSinceLimit(sorted, this.safeString(market, 'symbol'), since, limit);
+        return this.filterBySymbolSinceLimit(sorted, market['symbol'], since, limit);
     }
     /**
      * @method
@@ -3362,14 +3377,16 @@ class cryptocom extends cryptocom$1["default"] {
         const symbol = this.safeSymbol(marketId, marketResolved, undefined, 'contract');
         const timestamp = this.safeInteger(position, 'update_timestamp_ms');
         const amount = this.safeString(position, 'quantity');
+        const datetime = this.iso8601(timestamp);
+        const side = Precise["default"].stringGt(amount, '0') ? 'long' : 'short';
         return this.safePosition({
             'info': position,
             'id': undefined,
             'symbol': symbol,
             'timestamp': timestamp,
-            'datetime': this.iso8601(timestamp),
+            'datetime': datetime,
             'hedged': undefined,
-            'side': Precise["default"].stringGt(amount, '0') ? 'long' : 'short',
+            'side': side,
             'contracts': this.parseNumber(Precise["default"].stringAbs(amount)),
             'contractSize': marketResolved['contractSize'],
             'entryPrice': undefined,
@@ -3411,8 +3428,8 @@ class cryptocom extends cryptocom$1["default"] {
         for (let i = 0; i < paramsKeys.length; i++) {
             const key = this.safeString(paramsKeys, i, '');
             returnString += key;
-            const value = objectDict[key];
-            if (Array.isArray(value)) {
+            const value = this.safeList(objectDict, key);
+            if (value !== undefined) {
                 for (let j = 0; j < value.length; j++) {
                     const itemString = this.safeString(value, j, '');
                     if (itemString !== '') {
@@ -3434,7 +3451,7 @@ class cryptocom extends cryptocom$1["default"] {
                     }
                 }
                 else {
-                    const jsonValue = this.json(value);
+                    const jsonValue = this.json(objectDict[key]);
                     if (jsonValue !== '""') {
                         returnString += jsonValue;
                     }
@@ -3462,7 +3479,7 @@ class cryptocom extends cryptocom$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const precisionSymbol = this.safeString(market, 'symbol', '');
+        const precisionSymbol = market['symbol'];
         const request = {
             'instrument_name': market['id'],
             'type': 'MARKET',
@@ -3573,7 +3590,7 @@ class cryptocom extends cryptocom$1["default"] {
         for (let i = 0; i < this.symbols.length; i++) {
             const symbol = this.safeString(this.symbols, i, '');
             const market = this.market(symbol);
-            const isSwap = this.safeBool(market, 'swap', false);
+            const isSwap = market['swap'];
             let takerFeeKey = 'effective_spot_taker_rate_bps';
             if (isSwap) {
                 takerFeeKey = 'effective_deriv_taker_rate_bps';

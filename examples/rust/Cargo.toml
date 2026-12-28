@@ -13,6 +13,7 @@ ccxt-pro = { path = "../../rust/ccxt-pro", optional = true, default-features = f
 ] }
 ccxt-prediction = { path = "../../rust/ccxt-prediction", default-features = false, features = ["kalshi", "polymarket"] }
 tokio = { version = "1", features = ["full"] }
+serde_json = "1"
 futures = "0.3"
 mimalloc = { version = "0.1", default-features = false, optional = true }
 
@@ -52,6 +53,10 @@ required-features = ["all-venues"]
 [[bin]]
 name = "bench_parse_markets"
 path = "src/bench_parse_markets.rs"
+
+# src/ob_bench.rs is not built: it drives the order book through runtime functions the library
+# no longer exposes (ccxt::get_value, Value::List) and needs porting before its [[bin]] entry
+# can come back.
 
 [[bin]]
 name = "binance_typed"
@@ -95,11 +100,6 @@ debug = 0
 [[bin]]
 name = "iexchange_demo"
 path = "src/iexchange_demo.rs"
-
-# Order-book update micro-benchmark (no network).
-[[bin]]
-name = "ob_bench"
-path = "src/ob_bench.rs"
 
 # Unified error handling around createOrder / cancelOrder: provokes a series of
 # failures and routes each through one hierarchy-based policy function.

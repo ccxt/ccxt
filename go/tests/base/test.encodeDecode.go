@@ -8,25 +8,23 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestEncode() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	var input string = "encode-test"
-	var encoded string = exchange.Encode(input)
-	var decoded string = exchange.Decode(encoded)
-	assert((decoded == input), "decoded should be equal to input, got "+decoded+" instead of "+input)
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	input := "encode-test"
+	encoded := exchange.Encode(input)
+	decoded := exchange.Decode(encoded)
+	Assert(decoded == input, "decoded should be equal to input, got "+decoded+" instead of "+input)
 }
+
 func TestDecode() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	var input string = "decode-test"
-	var encoded string = exchange.Encode(input)
-	var decoded string = exchange.Decode(encoded)
-	assert((decoded == input), "decoded should be equal to input, got "+decoded+" instead of "+input)
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	input := "decode-test"
+	encoded := exchange.Encode(input)
+	decoded := exchange.Decode(encoded)
+	Assert(decoded == input, "decoded should be equal to input, got "+decoded+" instead of "+input)
 }
+
 func TestEncodeDecode() {
 	TestEncode()
 	TestDecode()

@@ -135,6 +135,21 @@ func GetArgMap(args []any, index int, def map[string]any) map[string]any {
 	return def
 }
 
+// GetArgList returns the []any the caller passed (widening typed slices like []string), or def when absent.
+func GetArgList(args []any, index int, def []any) []any {
+	val, ok := goArgValue(args, index)
+	if !ok {
+		return def
+	}
+	if res, isList := val.([]any); isList {
+		return res
+	}
+	if widened := listValueToTypedSlice(val); widened != nil {
+		return widened
+	}
+	return def
+}
+
 // GetArgStringSlice returns the []string the caller passed, or def when the argument is absent.
 func GetArgStringSlice(args []any, index int, def []string) []string {
 	val, ok := goArgValue(args, index)

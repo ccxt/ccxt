@@ -8,8 +8,8 @@ from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById,
 from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Str, Ticker, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import NotSupported
+from ccxt.base.errors import AuthenticationError
 
 
 class blockchaincom(ccxt.async_support.blockchaincom):
@@ -43,10 +43,8 @@ class blockchaincom(ccxt.async_support.blockchaincom):
                     'noOriginHeader': False,
                 },
             },
-            'streaming': {
-            },
-            'exceptions': {
-            },
+            'streaming': {},
+            'exceptions': {},
             'timeframes': {
                 '1m': '60',
                 '5m': '300',
@@ -68,7 +66,7 @@ class blockchaincom(ccxt.async_support.blockchaincom):
         """
         await self.authenticate(params)
         messageHash = 'balance'
-        url = self.safe_string(self.urls['api'], 'ws', '')
+        url = self.urls['api']['ws']
         subscribe = {
             'action': 'subscribe',
             'channel': 'balances',
@@ -146,7 +144,7 @@ class blockchaincom(ccxt.async_support.blockchaincom):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         interval = self.safe_string(self.timeframes, timeframe, timeframe)
         messageHash = 'ohlcv:' + symbolValue
         subscribe = {
@@ -156,7 +154,7 @@ class blockchaincom(ccxt.async_support.blockchaincom):
             'granularity': self.parse_number(interval),
         }
         request = self.deep_extend(subscribe, params)
-        url = self.safe_string(self.urls['api'], 'ws', '')
+        url = self.urls['api']['ws']
         ohlcv = await self.watch(url, messageHash, request, messageHash, request)
         limitResolved = limit
         if self.newUpdates:
@@ -194,12 +192,14 @@ class blockchaincom(ccxt.async_support.blockchaincom):
             timeframeId = self.safe_string(request, 'granularity')
             timeframe = self.find_timeframe(timeframeId)
             ohlcv = self.safe_list(message, 'price', [])
-            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-            stored = self.safe_value(self.ohlcvs[symbol], timeframe)
-            if stored is None:
+            if timeframe is None:
+                return
+            symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+            if not (timeframe in symbolOhlcvs):
                 limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-                stored = ArrayCacheByTimestamp(limit)
-                self.ohlcvs[symbol][timeframe] = stored
+                self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+                self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
+            stored = self.ohlcvs[symbol][timeframe]
             stored.append(ohlcv)
             client.resolve(stored, messageHash)
         elif event != 'subscribed':
@@ -218,8 +218,8 @@ class blockchaincom(ccxt.async_support.blockchaincom):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
-        url = self.safe_string(self.urls['api'], 'ws', '')
+        symbolValue = market['symbol']
+        url = self.urls['api']['ws']
         messageHash = 'ticker:' + symbolValue
         subscribe = {
             'action': 'subscribe',
@@ -325,8 +325,8 @@ class blockchaincom(ccxt.async_support.blockchaincom):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
-        url = self.safe_string(self.urls['api'], 'ws', '')
+        symbolValue = market['symbol']
+        url = self.urls['api']['ws']
         messageHash = 'trades:' + symbolValue
         subscribe = {
             'action': 'subscribe',
@@ -366,14 +366,12 @@ class blockchaincom(ccxt.async_support.blockchaincom):
         symbol = self.safe_symbol(marketId)
         market = self.safe_market(marketId)
         messageHash = 'trades:' + symbol
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbol] = ArrayCache(limit)
+        stored = self.trades[symbol]
         parsed = self.parse_ws_trade(message, market)
         stored.append(parsed)
-        self.trades[symbol] = stored
         client.resolve(stored, messageHash)
 
     def parse_ws_trade(self, trade: dict, market: Market = None) -> Trade:
@@ -426,8 +424,8 @@ class blockchaincom(ccxt.async_support.blockchaincom):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
-        url = self.safe_string(self.urls['api'], 'ws', '')
+            symbolResolved = market['symbol']
+        url = self.urls['api']['ws']
         message = {
             'action': 'subscribe',
             'channel': 'trading',
@@ -575,7 +573,9 @@ class blockchaincom(ccxt.async_support.blockchaincom):
         tradeId = self.safe_string(order, 'tradeId')
         trades = []
         if tradeId != '0':
-            trades.append({'id': tradeId})
+            trades.append({
+                'id': tradeId,
+            })
         return self.safe_order({
             'id': self.safe_string(order, 'orderID'),
             'clientOrderId': self.safe_string(order, 'clOrdID'),
@@ -583,7 +583,7 @@ class blockchaincom(ccxt.async_support.blockchaincom):
             'timestamp': self.parse8601(datetime),
             'status': self.parse_ws_order_status(status),
             'symbol': self.safe_symbol(marketId, marketResolved),
-            'type': self.safe_string(order, 'ordType'),  # limit, market, stop, stopLimit, trailingStop, fillOrKill
+            'type': self.safe_string(order, 'ordType'),
             'timeInForce': self.safe_string(order, 'timeInForce'),
             'postOnly': self.safe_string(order, 'execInst') == 'ALO',
             'side': self.safe_string(order, 'side'),
@@ -618,20 +618,20 @@ class blockchaincom(ccxt.async_support.blockchaincom):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://exchange.blockchain.com/api/#l2-order-book
 
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
-        :param dictConstructor [params]: extra parameters specific to the exchange API endpoint
+        :param objectConstructor [params]: extra parameters specific to the exchange API endpoint
         :param str [params.type]: accepts l2 or l3 for level 2 or level 3 order book
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        url = self.safe_string(self.urls['api'], 'ws', '')
+        url = self.urls['api']['ws']
         type = self.safe_string(params, 'type', 'l2')
         paramsOmitted = self.omit(params, 'type')
         messageHash = 'orderbook:' + symbol + ':' + type
@@ -693,7 +693,7 @@ class blockchaincom(ccxt.async_support.blockchaincom):
         orderbook = self.orderbooks[symbol]
         if event == 'snapshot':
             snapshot = self.parse_order_book(message, symbol, timestamp, 'bids', 'asks', 'px', 'qty', 'num')
-            orderbook.reset(snapshot)
+            (orderbook).reset(snapshot)
         elif event == 'updated':
             asks = self.safe_list(message, 'asks', [])
             bids = self.safe_list(message, 'bids', [])
@@ -705,11 +705,11 @@ class blockchaincom(ccxt.async_support.blockchaincom):
             raise NotSupported(self.id + ' watchOrderBook() does not support ' + event + ' yet')
         client.resolve(orderbook, messageHash)
 
-    def handle_delta(self, bookside: object, delta: object):
+    def handle_delta(self, bookside: object, delta: dict):
         bookArray = self.parse_order_book_bid_ask(delta, 'px', 'qty', 'num')
         bookside.storeArray(bookArray)
 
-    def handle_deltas(self, bookside: object, deltas: list[object]):
+    def handle_deltas(self, bookside: object, deltas: list):
         for i in range(0, len(deltas)):
             self.handle_delta(bookside, deltas[i])
 
@@ -744,16 +744,15 @@ class blockchaincom(ccxt.async_support.blockchaincom):
         event = self.safe_string(message, 'event')
         if event != 'subscribed':
             raise AuthenticationError(self.id + ' received an authentication error: ' + self.json(message))
-        future = self.safe_value(client.futures, 'authenticated')
-        if future is not None:
-            future.resolve(True)
+        if 'authenticated' in client.futures:
+            client.reusableFuture('authenticated').resolve(True)
 
-    async def authenticate(self, params: dict = {}):
-        url = self.safe_string(self.urls['api'], 'ws', '')
+    async def authenticate(self, params: dict = {}) -> bool:
+        url = self.urls['api']['ws']
         client = self.client(url)
         messageHash = 'authenticated'
         future = client.reusableFuture(messageHash)
-        isAuthenticated = self.safe_value(client.subscriptions, messageHash)
+        isAuthenticated = self.safe_bool(client.subscriptions, messageHash)
         if isAuthenticated is None:
             self.check_required_credentials()
             request = {

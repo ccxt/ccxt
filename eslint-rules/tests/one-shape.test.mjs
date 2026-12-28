@@ -20,8 +20,10 @@ test ('one-shape', () => {
             ok ("let url = '/api/' + symbol;\nurl = url + '?x=1';\nreturn url;"),
             ok ("const query = this.omit (params, 'type');\nif (typeof query === 'object') {\n    return query;\n}\nreturn undefined;"),
             { code: wrap ("let response = undefined;\nif (symbol) {\n    response = await this.a ();\n}\nreturn response;"), options: [ { baseline: { 'file.ts': 1 } } ], filename: 'file.ts' },
+            { code: "export class BaseExchange { safeList (d: any, k: any) { const v = this.safeValue (d, k); if (Array.isArray (v)) { return v; } return undefined; } }", options: opts, filename: 'ts/src/base/Exchange.ts' },
         ],
         invalid: [
+            { code: "export class BaseExchange { otherMethod (d: any, k: any) { const v = this.safeValue (d, k); if (Array.isArray (v)) { return v; } return undefined; } }", options: opts, filename: 'ts/src/base/Exchange.ts', errors: [ { messageId: 'shapeTest' } ] },
             bad ("let response = undefined;\nif (symbol !== undefined) {\n    response = await this.privateGetOrder (params);\n} else {\n    response = await this.privateGetOrders (params);\n}\nreturn response;", 'seededEndpoint'),
             bad ("let response: Dict = {};\nif (symbol === 'x') {\n    response = await this.publicGetA (params);\n}\nreturn response;", 'mixedKinds'),
             bad ("let trades: List = [];\ntrades = await this.publicGetTrades (params);\nreturn trades;", 'mixedKinds'),

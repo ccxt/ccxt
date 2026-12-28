@@ -2,31 +2,30 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testOpenInterest(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value) {
-    let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
-            m.insert("openInterestAmount".to_string(), exchange.parse_number(Value::Str("3544581864.598".into()), &[]));
-            m.insert("openInterestValue".to_string(), exchange.parse_number(Value::Str("3544581864.598".into()), &[]));
-            m.insert("timestamp".to_string(), Value::Int(1649373600000));
-            m.insert("datetime".to_string(), Value::Str("2022-04-07T23:20:00.000Z".into()));
-            m.insert("info".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-        m
-    });
-    let emptyAllowedFor: Value = Value::from(vec![Value::Str("symbol".into()), Value::Str("timestamp".into()), Value::Str("openInterestAmount".into()), Value::Str("openInterestValue".into()), Value::Str("datetime".into())]);
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format, emptyAllowedFor]);
-    crate::tests_support::shared::assert_symbol(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("symbol".into())]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone()]);
-    //
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("openInterestAmount".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method, entry, Value::Str("openInterestValue".into()), Value::Str("0".into())]);
+pub fn testOpenInterest(exchange: &Value, skippedProperties: Option<&Dict>, method: &str, entry: Option<&Dict>) {
+    let format = Arc::new(IndexMap::from([("symbol".to_string(), Value::Str("BTC/USDT".into())), ("openInterestAmount".to_string(), exchange.parse_number("3544581864.598", &[])), ("openInterestValue".to_string(), exchange.parse_number("3544581864.598", &[])), ("timestamp".to_string(), Value::Int(1649373600000i64)), ("datetime".to_string(), Value::Str("2022-04-07T23:20:00.000Z".into())), ("info".to_string(), Value::Map(IndexMap::new()))]));
+    let emptyAllowedFor = Arc::new(vec![Value::Str("symbol".into()), Value::Str("timestamp".into()), Value::Str("openInterestAmount".into()), Value::Str("openInterestValue".into()), Value::Str("datetime".into())]);
+    shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
+    shared::assert_symbol(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("symbol".into())]);
+    shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry)]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("openInterestAmount".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("openInterestValue".into()), Value::Str("0".into())]);
 }

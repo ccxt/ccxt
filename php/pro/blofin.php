@@ -6,9 +6,9 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
-use ccxt\ArgumentsRequired;
 use ccxt\NotSupported;
+use ccxt\ArgumentsRequired;
+use ccxt\ExchangeError;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
@@ -73,12 +73,12 @@ class blofin extends \ccxt\async\blofin {
             ),
             'streaming' => array(
                 'ping' => array($this, 'ping'),
-                'keepAlive' => 25000, // 30 seconds max
+                'keepAlive' => 25000,
             ),
         ));
     }
 
-    public function ping(Client $client) {
+    public function ping(Client $client): string {
         return 'ping';
     }
 
@@ -88,18 +88,18 @@ class blofin extends \ccxt\async\blofin {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://docs.blofin.com/index.html#ws-trades-channel
          *
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $params['callerMethodName'] = 'watchTrades';
-        return Async\await($this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params));
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $params));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -108,15 +108,15 @@ class blofin extends \ccxt\async\blofin {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a list of $symbols
+         * get the list of most recent trades for a list of symbols
          *
-         * @see https://docs.blofin.com/index.html#ws-$trades-channel
+         * @see https://docs.blofin.com/index.html#ws-trades-channel
          *
-         * @param {string[]} $symbols unified symbol of the market to fetch $trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -138,16 +138,16 @@ class blofin extends \ccxt\async\blofin {
 
     private function do_un_watch_trades(string $symbol, $params = array()) {
         /**
-         * unWatches the list of most recent trades for a particular $symbol
+         * unWatches the list of most recent trades for a particular symbol
          *
          * @see https://docs.blofin.com/index.html#ws-trades-channel
          *
-         * @param {string} $symbol unified $symbol of the market to unwatch trades for
+         * @param {string} $symbol unified symbol of the market to unwatch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
         $params['callerMethodName'] = 'unWatchTrades';
-        return Async\await($this->un_watch_trades_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_trades_for_symbols(array($symbol), $params));
     }
 
     public function un_watch_trades_for_symbols(array $symbols, $params = array()): PromiseInterface {
@@ -156,18 +156,18 @@ class blofin extends \ccxt\async\blofin {
 
     private function do_un_watch_trades_for_symbols(array $symbols, $params = array()) {
         /**
-         * unWatches the list of most recent trades for a list of $symbols
+         * unWatches the list of most recent trades for a list of symbols
          *
          * @see https://docs.blofin.com/index.html#ws-trades-channel
          *
-         * @param {string[]} $symbols unified $symbols of the markets to unwatch trades for
+         * @param {string[]} $symbols unified symbols of the markets to unwatch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
         return Async\await($this->unsubscribe_multiple_wrapper('trades', 'unWatchTradesForSymbols', $symbols, $params));
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //     {
         //       arg: {
@@ -190,12 +190,11 @@ class blofin extends \ccxt\async\blofin {
             $rawTrade = $this->safe_dict($data, $i, array());
             $trade = $this->parse_ws_trade($rawTrade);
             $symbol = $this->safe_string($trade, 'symbol', '');
-            $stored = $this->safe_value($this->trades, $symbol);
-            if ($stored === null) {
+            if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
                 $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-                $stored = new ArrayCache($limit);
-                $this->trades[$symbol] = $stored;
+                $this->trades[$symbol] = new ArrayCache($limit);
             }
+            $stored = $this->trades[$symbol];
             $stored->append($trade);
             if ($channelName !== null) {
                 $messageHash = $channelName . ':' . $symbol;
@@ -218,13 +217,13 @@ class blofin extends \ccxt\async\blofin {
          *
          * @see https://docs.blofin.com/index.html#ws-order-book-channel
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         $params['callerMethodName'] = 'watchOrderBook';
-        return Async\await($this->watch_order_book_for_symbols(array( $symbol ), $limit, $params));
+        return Async\await($this->watch_order_book_for_symbols(array($symbol), $limit, $params));
     }
 
     public function watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()): PromiseInterface {
@@ -237,11 +236,11 @@ class blofin extends \ccxt\async\blofin {
          *
          * @see https://docs.blofin.com/index.html#ws-order-book-channel
          *
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->depth] the type of order book to subscribe to, default is 'depth/increase100', also accepts 'depth5' or 'depth20' or depth50
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {string} [$params.depth] the type of order book to subscribe to, default is 'depth/increase100', also accepts 'depth5' or 'depth20' or depth50
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -256,7 +255,7 @@ class blofin extends \ccxt\async\blofin {
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //   {
         //     arg: {
@@ -310,19 +309,19 @@ class blofin extends \ccxt\async\blofin {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://docs.blofin.com/index.html#ws-tickers-channel
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $params['callerMethodName'] = 'watchTicker';
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
-        $result = Async\await($this->watch_tickers(array( $symbolValue ), $params));
-        return $this->safe_value($result, $symbolValue);
+        $symbolValue = $market['symbol'];
+        $result = Async\await($this->watch_tickers(array($symbolValue), $params));
+        return $this->safe_dict($result, $symbolValue);
     }
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -331,13 +330,13 @@ class blofin extends \ccxt\async\blofin {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * watches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
          *
-         * @see https://docs.blofin.com/index.html#ws-$tickers-channel
+         * @see https://docs.blofin.com/index.html#ws-tickers-channel
          *
-         * @param {string[]} $symbols unified symbol of the market to fetch the $ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($symbols === null) {
             throw new ArgumentsRequired($this->id . ' watchTickers() requires a list of symbols');
@@ -355,7 +354,7 @@ class blofin extends \ccxt\async\blofin {
         return $this->filter_by_array($this->tickers, 'symbol', $tickerSymbols);
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         // message
         //
@@ -376,10 +375,10 @@ class blofin extends \ccxt\async\blofin {
         for ($i = 0; $i < count($data); $i++) {
             $ticker = $this->parse_ticker($this->safe_dict($data, $i, array()));
             $symbol = $this->safe_string($ticker, 'symbol', '');
-            $this->tickers[$symbol] = $ticker;
+            $this->tickers[($symbol)] = $ticker;
             if ($channelName !== null) {
                 $messageHash = $channelName . ':' . $symbol;
-                $client->resolve($this->tickers[$symbol], $messageHash);
+                $client->resolve($this->tickers[($symbol)], $messageHash);
             }
         }
     }
@@ -390,13 +389,13 @@ class blofin extends \ccxt\async\blofin {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * watches best bid & ask for $symbols
+         * watches best bid & ask for symbols
          *
-         * @see https://docs.blofin.com/index.html#ws-$tickers-$channel
+         * @see https://docs.blofin.com/index.html#ws-tickers-channel
          *
-         * @param {string[]} $symbols unified symbol of the $market to fetch the $ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -430,13 +429,13 @@ class blofin extends \ccxt\async\blofin {
         return $this->filter_by_array($this->bidsasks, 'symbol', $symbolsList);
     }
 
-    public function handle_bid_ask(Client $client, array $message) {
+    public function handle_bid_ask(Client $client, array $message): void {
         $data = $this->safe_list($message, 'data');
         for ($i = 0; $i < count($data); $i++) {
             $ticker = $this->parse_ws_bid_ask($this->safe_dict($data, $i, array()));
             $symbol = $this->safe_string($ticker, 'symbol', '');
             $messageHash = 'bidask:' . $symbol;
-            $this->bidsasks[$symbol] = $ticker;
+            $this->bidsasks[($symbol)] = $ticker;
             $client->resolve($ticker, $messageHash);
         }
     }
@@ -465,7 +464,7 @@ class blofin extends \ccxt\async\blofin {
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -473,12 +472,14 @@ class blofin extends \ccxt\async\blofin {
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $params['callerMethodName'] = 'watchOHLCV';
-        $result = Async\await($this->watch_ohlcv_for_symbols(array( array( $symbol, $timeframe ) ), $since, $limit, $params));
+        $result = Async\await($this->watch_ohlcv_for_symbols(array(
+            array($symbol, $timeframe),
+        ), $since, $limit, $params));
         $symbolResult = $this->safe_dict($result, $symbol, array());
         return $this->safe_list($symbolResult, $timeframe, array());
     }
 
-    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
+    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_ohlcv_for_symbols(...))($symbolsAndTimeframes, $since, $limit, $params);
     }
 
@@ -490,21 +491,18 @@ class blofin extends \ccxt\async\blofin {
          *
          * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of $candles to fetch
+         * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {int[][]} A list of $candles ordered as timestamp, open, high, low, close, volume
+         * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $symbolsLength = count($symbolsAndTimeframes);
         if ($symbolsLength === 0 || $this->safe_list($symbolsAndTimeframes, 0) === null) {
-            throw new ArgumentsRequired($this->id . " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]");
+            throw new ArgumentsRequired($this->id . ' watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [[\'BTC/USDT\', \'1m\'], [\'LTC/USDT\', \'5m\']]');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $result = Async\await($this->watch_multiple_wrapper(true, 'candle', 'watchOHLCVForSymbols', $symbolsAndTimeframes, $params));
-        $symbol = $this->safe_string($result, 0, '');
-        $timeframe = $this->safe_string($result, 1, '');
-        $candles = $this->safe_value($result, 2);
+        list($symbol, $timeframe, $candles) = Async\await($this->watch_multiple_wrapper(true, 'candle', 'watchOHLCVForSymbols', $symbolsAndTimeframes, $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $candles->getLimit($symbol, $limit);
@@ -523,13 +521,15 @@ class blofin extends \ccxt\async\blofin {
          *
          * @see https://docs.blofin.com/index.html#ws-candlesticks-channel
          *
-         * @param {string} $symbol unified $symbol of the market to unwatch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to unwatch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
         $params['callerMethodName'] = 'unWatchOHLCV';
-        return Async\await($this->un_watch_ohlcv_for_symbols(array( array( $symbol, $timeframe ) ), $params));
+        return Async\await($this->un_watch_ohlcv_for_symbols(array(
+            array($symbol, $timeframe),
+        ), $params));
     }
 
     public function un_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, $params = array()): PromiseInterface {
@@ -547,13 +547,13 @@ class blofin extends \ccxt\async\blofin {
          * @return {any} status of the unwatch request
          */
         $symbolsLength = count($symbolsAndTimeframes);
-        if ($symbolsLength === 0 || (gettype($symbolsAndTimeframes[0]) !== 'array' || array_keys($symbolsAndTimeframes[0]) !== array_keys(array_keys($symbolsAndTimeframes[0])))) {
-            throw new ArgumentsRequired($this->id . " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]");
+        if ($symbolsLength === 0 || !(gettype($symbolsAndTimeframes[0]) === 'array' && array_is_list($symbolsAndTimeframes[0]))) {
+            throw new ArgumentsRequired($this->id . ' unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [[\'BTC/USDT\', \'1m\'], [\'LTC/USDT\', \'5m\']]');
         }
         return Async\await($this->unsubscribe_multiple_wrapper('candle', 'unWatchOHLCVForSymbols', $symbolsAndTimeframes, $params));
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         // message
         //
@@ -573,21 +573,24 @@ class blofin extends \ccxt\async\blofin {
         $marketId = $this->safe_string($arg, 'instId');
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
-        $interval = str_replace('candle', '', $channelName);
+        $interval = str_replace('candle', '', ($channelName));
         $unifiedTimeframe = $this->find_timeframe($interval);
-        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-        $stored = $this->safe_value($this->ohlcvs[$symbol], $unifiedTimeframe);
-        if ($stored === null) {
-            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            $this->ohlcvs[$symbol][$unifiedTimeframe] = $stored;
+        if ($unifiedTimeframe === null) {
+            return;
         }
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($unifiedTimeframe ?? '', $symbolOhlcvs))) {
+            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+            $this->ohlcvs[$symbol][$unifiedTimeframe] = new ArrayCacheByTimestamp($limit);
+        }
+        $stored = $this->ohlcvs[$symbol][$unifiedTimeframe];
         for ($i = 0; $i < count($data); $i++) {
-            $candle = $this->safe_list($data, $i);
+            $candle = $this->safe_list($data, $i, array());
             $parsed = $this->parse_ohlcv($candle, $market);
             $stored->append($parsed);
         }
-        $resolveData = array( $symbol, $unifiedTimeframe, $stored );
+        $resolveData = array($symbol, $unifiedTimeframe, $stored);
         $messageHash = 'candle' . $interval . ':' . $symbol;
         $client->resolve($resolveData, $messageHash);
     }
@@ -603,7 +606,7 @@ class blofin extends \ccxt\async\blofin {
          * @see https://docs.blofin.com/index.html#ws-account-channel
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -617,13 +620,13 @@ class blofin extends \ccxt\async\blofin {
         $sub = array(
             'channel' => 'account',
         );
-        $request = $this->get_subscription_request(array( $sub ));
+        $request = $this->get_subscription_request(array($sub));
         $typeUrls = $this->safe_dict($this->urls['api']['ws'], $marketType, array());
         $url = $this->safe_string($typeUrls, 'private');
         return Async\await($this->watch($url, $messageHash, $this->deep_extend($request, $paramsMarketType), $messageHash));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //     {
         //         arg: {
@@ -643,11 +646,11 @@ class blofin extends \ccxt\async\blofin {
         $this->balance[$marketType] = $this->safe_dict($this->balance, $marketType, array());
         $parsed = $this->parse_ws_balance($message);
         $marketBalance = $this->safe_dict($this->balance, $marketType, array());
-        $reserved = array( 'free', 'used', 'total' );
-        $keys = is_array($parsed) ? array_keys($parsed) : array();
+        $reserved = array('free', 'used', 'total');
+        $keys = (is_array($parsed) ? array_keys($parsed) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            if ($this->in_array($key, $reserved)) {
+            if (in_array($key, $reserved, true)) {
                 continue;
             }
             $marketBalance[$key] = $parsed[$key];
@@ -673,17 +676,17 @@ class blofin extends \ccxt\async\blofin {
          * @see https://docs.blofin.com/index.html#ws-order-channel
          * @see https://docs.blofin.com/index.html#ws-algo-orders-channel
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] set to true for trigger orders
+         * @param {boolean} [$params.trigger] set to true for trigger orders
          * @return {array[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure
          */
         $params['callerMethodName'] = 'watchOrders';
         if ($symbol !== null) {
             Async\await($this->load_markets());
-            return Async\await($this->watch_orders_for_symbols(array( $this->symbol($symbol) ), $since, $limit, $params));
+            return Async\await($this->watch_orders_for_symbols(array($this->symbol($symbol)), $since, $limit, $params));
         }
         return Async\await($this->watch_orders_for_symbols(array(), $since, $limit, $params));
     }
@@ -694,16 +697,16 @@ class blofin extends \ccxt\async\blofin {
 
     private function do_watch_orders_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user across multiple $symbols
+         * watches information on multiple orders made by the user across multiple symbols
          *
-         * @see https://docs.blofin.com/index.html#ws-order-$channel
-         * @see https://docs.blofin.com/index.html#ws-algo-$orders-$channel
+         * @see https://docs.blofin.com/index.html#ws-order-channel
+         * @see https://docs.blofin.com/index.html#ws-algo-orders-channel
          *
          * @param {string[]} $symbols
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] set to true for $trigger $orders
+         * @param {boolean} [$params.trigger] set to true for trigger orders
          * @return {array[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure
          */
         Async\await($this->authenticate());
@@ -711,7 +714,7 @@ class blofin extends \ccxt\async\blofin {
             Async\await($this->load_markets());
         }
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger');
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
         $channel = 'orders';
         if ($trigger === true) {
             $channel = 'orders-algo';
@@ -731,7 +734,6 @@ class blofin extends \ccxt\async\blofin {
                 $countSymbol = $unifiedSymbols[0];
             }
         }
-        $newest = $orders;
         $limitResolved = $limit;
         if ($this->newUpdates) {
             if ($countSymbol !== null) {
@@ -742,17 +744,16 @@ class blofin extends \ccxt\async\blofin {
                 $newCount = $orders->getLimit(null, null);
                 if ($newCount === 0) {
                     // another watcher already took the count, and a limit of 0 would return the whole cache
-                    $newest = array();
-                } else {
-                    $newest = $this->filter_by_since_limit($orders, null, $newCount, 'timestamp', true);
+                    return array();
                 }
+                $newest = $this->filter_by_since_limit($orders, null, $newCount, 'timestamp', true);
+                return $this->filter_by_symbols_since_limit($newest, $requestedSymbols, $since, $limit, true);
             }
         }
-        $requested = $this->filter_by_array($newest, 'symbol', $requestedSymbols, false);
-        return $this->filter_by_since_limit($requested, $since, $limitResolved, 'timestamp', true);
+        return $this->filter_by_symbols_since_limit($orders, $requestedSymbols, $since, $limitResolved, true);
     }
 
-    public function handle_orders(Client $client, array $message) {
+    public function handle_orders(Client $client, array $message): void {
         //
         //     {
         //         action: 'update',
@@ -795,11 +796,10 @@ class blofin extends \ccxt\async\blofin {
 
     private function do_watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.blofin.com/index.html#ws-positions-channel
          *
          * watch all open positions
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {int} [$since] the earliest time in ms to fetch positions for
          * @param {int} [$limit] the maximum number of positions to retrieve
          * @param {array} $params extra parameters specific to the exchange API endpoint
@@ -816,7 +816,7 @@ class blofin extends \ccxt\async\blofin {
         return $this->filter_by_symbols_since_limit($this->positions, $symbols, $since, $limit);
     }
 
-    public function handle_positions(Client $client, array $message) {
+    public function handle_positions(Client $client, array $message): void {
         //
         //     {
         //         arg: { channel: 'positions' },
@@ -838,8 +838,11 @@ class blofin extends \ccxt\async\blofin {
             $newPositions[] = $position;
             $cache->append($position);
             if ($channelName !== null) {
-                $client->resolve($position, $channelName . ':' . $this->safe_string($position, 'symbol', ''));
+                $client->resolve(array($position), $channelName . ':' . $this->safe_string($position, 'symbol', ''));
             }
+        }
+        if ($channelName !== null) {
+            $client->resolve($newPositions, $channelName);
         }
     }
 
@@ -853,9 +856,9 @@ class blofin extends \ccxt\async\blofin {
          *
          * @see https://docs.blofin.com/index.html#ws-funding-rate-channel
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -867,13 +870,13 @@ class blofin extends \ccxt\async\blofin {
             'channel' => 'funding-rate',
             'instId' => $market['id'],
         );
-        $request = $this->get_subscription_request(array( $requestParams ));
+        $request = $this->get_subscription_request(array($requestParams));
         $typeUrls = $this->safe_dict($this->urls['api']['ws'], $marketType, array());
         $url = $this->safe_string($typeUrls, 'public');
         return Async\await($this->watch($url, $messageHash, $this->deep_extend($request, $paramsMarketType), $messageHash));
     }
 
-    public function handle_funding_rate(Client $client, array $message) {
+    public function handle_funding_rate(Client $client, array $message): void {
         //
         //     {
         //         "arg": {
@@ -893,16 +896,16 @@ class blofin extends \ccxt\async\blofin {
         $first = $this->safe_dict($data, 0, array());
         $fundingRate = $this->parse_funding_rate($first);
         $symbol = $this->safe_string($fundingRate, 'symbol', '');
-        $this->fundingRates[$symbol] = $fundingRate;
+        $this->fundingRates[($symbol)] = $fundingRate;
         $messageHash = 'fundingRate:' . $symbol;
         $client->resolve($fundingRate, $messageHash);
     }
 
-    public function watch_multiple_wrapper(bool $isPublic, string $channelName, string $callerMethodName, mixed $symbolsArray = null, $params = array()) {
+    public function watch_multiple_wrapper(bool $isPublic, string $channelName, string $callerMethodName, ?array $symbolsArray = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_multiple_wrapper(...))($isPublic, $channelName, $callerMethodName, $symbolsArray, $params);
     }
 
-    private function do_watch_multiple_wrapper(bool $isPublic, string $channelName, string $callerMethodName, mixed $symbolsArray = null, $params = array()) {
+    private function do_watch_multiple_wrapper(bool $isPublic, string $channelName, string $callerMethodName, ?array $symbolsArray = null, $params = array()) {
         // underlier method for all watch-multiple symbols
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -910,7 +913,7 @@ class blofin extends \ccxt\async\blofin {
         list($callerMethodNameOption, $paramsCallerMethodName) = $this->handle_param_string($params, 'callerMethodName', $callerMethodName);
         // if OHLCV method are being called, then symbols would be symbolsAndTimeframes (multi-dimensional) array
         $isOHLCV = ($channelName === 'candle');
-        $symbolsRaw = $isOHLCV ? $this->get_list_from_array_index($symbolsArray, 0) : $symbolsArray;
+        $symbolsRaw = ($isOHLCV && ($symbolsArray !== null)) ? $this->get_list_from_array_index($symbolsArray, 0) : $symbolsArray;
         $symbols = $this->market_symbols($symbolsRaw, null, true, true);
         $firstMarket = null;
         $firstSymbol = $this->safe_string($symbols, 0);
@@ -927,7 +930,7 @@ class blofin extends \ccxt\async\blofin {
         $rawSubscriptions = array();
         $messageHashes = array();
         $symbolsLength = ($symbols === null) ? 0 : count($symbols);
-        if ($symbolsLength > 0) {
+        if (($symbols !== null) && ($symbolsLength > 0)) {
             for ($i = 0; $i < count($symbols); $i++) {
                 $current = $symbols[$i];
                 $market = null;
@@ -945,15 +948,21 @@ class blofin extends \ccxt\async\blofin {
                     'instId' => $market['id'],
                 );
                 $rawSubscriptions[] = $topic;
-                $messageHashes[] = $channel . ':' . $this->safe_string($market, 'symbol', '');
+                $messageHashes[] = $channel . ':' . $market['symbol'];
             }
         } else {
-            $rawSubscriptions[] = array( 'channel' => $channelName );
+            $rawSubscriptions[] = array(
+                'channel' => $channelName,
+            );
             $messageHashes[] = $channelName;
         }
         // private channel are difference, they only need plural channel name for multiple symbols
-        if ($this->in_array($channelName, array( 'orders', 'orders-algo', 'positions' ))) {
-            $rawSubscriptions = array( array( 'channel' => $channelName ) );
+        if (in_array($channelName, array('orders', 'orders-algo', 'positions'), true)) {
+            $rawSubscriptions = array(
+                array(
+                    'channel' => $channelName,
+                ),
+            );
         }
         $request = $this->get_subscription_request($rawSubscriptions);
         $privateOrPublic = 'private';
@@ -965,11 +974,11 @@ class blofin extends \ccxt\async\blofin {
         return Async\await($this->watch_multiple($url, $messageHashes, $this->deep_extend($request, $paramsMarketType), $messageHashes));
     }
 
-    public function unsubscribe_multiple_wrapper(string $channelName, string $callerMethodName, mixed $symbolsArray, $params = array()): PromiseInterface {
+    public function unsubscribe_multiple_wrapper(string $channelName, string $callerMethodName, array $symbolsArray, $params = array()): PromiseInterface {
         return Async\async(self::do_unsubscribe_multiple_wrapper(...))($channelName, $callerMethodName, $symbolsArray, $params);
     }
 
-    private function do_unsubscribe_multiple_wrapper(string $channelName, string $callerMethodName, mixed $symbolsArray, $params = array()) {
+    private function do_unsubscribe_multiple_wrapper(string $channelName, string $callerMethodName, array $symbolsArray, $params = array()) {
         // underlier method for the public unWatch* methods, sends the same topics as watchMultipleWrapper
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1008,13 +1017,11 @@ class blofin extends \ccxt\async\blofin {
             'op' => 'unsubscribe',
             'args' => $topics,
         );
-        $wsUrls = $this->safe_dict($this->urls['api'], 'ws');
-        $typeUrls = $this->safe_dict($wsUrls, 'swap');
-        $url = $this->safe_string($typeUrls, 'public', '');
+        $url = $this->urls['api']['ws']['swap']['public'];
         return Async\await($this->watch_multiple($url, $messageHashes, $this->deep_extend($request, $paramsMarketType), $messageHashes));
     }
 
-    public function handle_unsubscription(Client $client, array $message) {
+    public function handle_unsubscription(Client $client, array $message): void {
         //
         //     {
         //         "event": "unsubscribe",
@@ -1031,14 +1038,22 @@ class blofin extends \ccxt\async\blofin {
         $symbol = $market['symbol'];
         $subMessageHash = $channel . ':' . $symbol;
         if ($channel === 'trades') {
-            $this->clean_cache(array( 'topic' => 'trades', 'symbols' => array( $symbol ) ));
+            $this->clean_cache(array(
+                'topic' => 'trades',
+                'symbols' => array($symbol),
+            ));
             $unsubHash = 'unsubscribe:' . $subMessageHash;
             $this->clean_unsubscription($client, $subMessageHash, $unsubHash);
         } elseif (str_starts_with($channel, 'candle')) {
             $interval = str_replace('candle', '', $channel);
             $timeframe = $this->find_timeframe($interval);
             if ($timeframe !== null) {
-                $this->clean_cache(array( 'topic' => 'ohlcv', 'symbolsAndTimeframes' => array( array( $symbol, $timeframe ) ) ));
+                $this->clean_cache(array(
+                    'topic' => 'ohlcv',
+                    'symbolsAndTimeframes' => array(
+                        array($symbol, $timeframe),
+                    ),
+                ));
             }
             $unsubHash = 'unsubscribe:' . $subMessageHash;
             $this->clean_unsubscription($client, $subMessageHash, $unsubHash);
@@ -1052,13 +1067,13 @@ class blofin extends \ccxt\async\blofin {
         );
     }
 
-    public function handle_text_message(Client $client, string $message) {
+    public function handle_text_message(Client $client, string $message): void {
         if ($message === 'pong') {
             $client->lastPong = $this->milliseconds();
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         //
         // message examples
         //
@@ -1077,7 +1092,7 @@ class blofin extends \ccxt\async\blofin {
             'trades' => array($this, 'handle_trades'),
             'books' => array($this, 'handle_order_book'),
             'tickers' => array($this, 'handle_ticker'),
-            'candle' => array($this, 'handle_ohlcv'), // candle1m, candle5m, etc
+            'candle' => array($this, 'handle_ohlcv'),
             // private
             'account' => array($this, 'handle_balance'),
             'orders' => array($this, 'handle_orders'),
@@ -1085,7 +1100,6 @@ class blofin extends \ccxt\async\blofin {
             'positions' => array($this, 'handle_positions'),
             'funding-rate' => array($this, 'handle_funding_rate'),
         );
-        $method = null;
         $event = $this->safe_string($message, 'event');
         if ($event === 'subscribe') {
             return;
@@ -1093,24 +1107,28 @@ class blofin extends \ccxt\async\blofin {
             $this->handle_unsubscription($client, $message);
             return;
         } elseif ($event === 'login') {
-            $future = $this->safe_value($client->futures, 'authenticate_hash');
-            $future->resolve(true);
+            if (is_array($client->futures) && array_key_exists('authenticate_hash', $client->futures)) {
+                $future = $client->futures['authenticate_hash'];
+                $future->resolve(true);
+            }
             return;
         } elseif ($event === 'error') {
-            throw new ExchangeError($this->id . ' error => ' . $this->json($message));
+            throw new ExchangeError($this->id . ' error: ' . $this->json($message));
         }
         $arg = $this->safe_dict($message, 'arg');
         $channelName = $this->safe_string($arg, 'channel');
-        $method = $this->safe_value($methods, $channelName);
-        if (($method === null) && (mb_strpos($channelName, 'candle') !== false)) {
-            $method = $methods['candle'];
+        if ($channelName === null) {
+            return;
         }
-        if ($method !== null) {
+        if (is_array($methods) && array_key_exists($channelName ?? '', $methods)) {
+            $method = $methods[$channelName];
             $method($client, $message);
+        } elseif (mb_strpos($channelName, 'candle') !== false) {
+            $this->handle_ohlcv($client, $message);
         }
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
@@ -1122,10 +1140,10 @@ class blofin extends \ccxt\async\blofin {
         $url = $this->safe_string($typeUrls, 'private');
         $client = $this->client($url);
         $future = $client->reusableFuture($messageHash);
-        $authenticated = $this->safe_value($client->subscriptions, $messageHash);
+        $authenticated = $this->safe_bool($client->subscriptions, $messageHash);
         if ($authenticated === null) {
             $milliseconds = $this->milliseconds();
-            $timestamp = (string) $milliseconds;
+            $timestamp = ((string) $milliseconds);
             $nonce = 'n_' . $timestamp;
             $auth = '/users/self/verify' . 'GET' . $timestamp . '' . $nonce;
             $signature = base64_encode($this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256'));

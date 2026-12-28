@@ -6,7 +6,7 @@ import Exchange from './abstract/cryptomus.js';
 import { ArgumentsRequired, BadSymbol, ExchangeError, InsufficientFunds, InvalidOrder } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type{ Balances, Currencies, Dict, Dictionary, int, Int, Market, Num, Order, OrderBook, OrderType, OrderSide, Str, Ticker, Trade, TradingFees, Fee, List, Endpoint, NullableDict, Bool } from './base/types.js';
+import type { BalanceAccount, Balances, Currencies, Dict, Dictionary, int, Int, Market, Num, Order, OrderBook, OrderType, OrderSide, Str, Ticker, Trade, TradingFees, Fee, List, Endpoint, NullableDict, Bool } from './base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -342,7 +342,7 @@ export default class cryptomus extends Exchange {
         if ((base === undefined) || (quote === undefined)) {
             return undefined;
         }
-        const fees = this.safeDict (this.fees, 'trading');
+        const fees: Dict = this.fees['trading'];
         return this.safeMarketStructure ({
             'id': marketId,
             'symbol': base + '/' + quote,
@@ -700,7 +700,7 @@ export default class cryptomus extends Exchange {
             const balanceEntry = this.safeDict (balance, i);
             const currencyId = this.safeString (balanceEntry, 'ticker');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (balanceEntry, 'available');
             account['used'] = this.safeString (balanceEntry, 'held');
             if (code !== undefined) {
@@ -747,7 +747,6 @@ export default class cryptomus extends Exchange {
         const paramsCost: Dict = this.omit (paramsOmitted, 'cost');
         const costParam = this.safeString (paramsOmitted, 'cost');
         let cost: Str = costParam;
-        let response: Dict;
         if (type === 'market') {
             const requiresPriceAndParams = this.handleOptionBoolAndParams (paramsCost, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
             let paramsMarket = paramsCost;
@@ -769,23 +768,24 @@ export default class cryptomus extends Exchange {
             } else {
                 request['quantity'] = amountToString;
             }
-            response = await this.privatePostV2UserApiExchangeOrdersMarket (this.extend (request, paramsMarket));
+            //
+            //     {
+            //         "order_id": "01JEXAFCCC5ZVJPZAAHHDKQBMG"
+            //     }
+            //
+            const response: Dict = await this.privatePostV2UserApiExchangeOrdersMarket (this.extend (request, paramsMarket));
+            return this.parseOrder (response, market);
         } else if (type === 'limit') {
             if (price === undefined) {
                 throw new ArgumentsRequired (this.id + ' createOrder() requires a price parameter for a ' + type + ' order');
             }
             request['quantity'] = amountToString;
             request['price'] = price;
-            response = await this.privatePostV2UserApiExchangeOrders (this.extend (request, paramsCost));
+            const response: Dict = await this.privatePostV2UserApiExchangeOrders (this.extend (request, paramsCost));
+            return this.parseOrder (response, market);
         } else {
             throw new ArgumentsRequired (this.id + ' createOrder() requires a type parameter (limit or market)');
         }
-        //
-        //     {
-        //         "order_id": "01JEXAFCCC5ZVJPZAAHHDKQBMG"
-        //     }
-        //
-        return this.parseOrder (response, market);
     }
 
     /**
@@ -1151,7 +1151,7 @@ export default class cryptomus extends Exchange {
         return result;
     }
 
-    parseFeeTiers (feeTiers: any[], market: Market = undefined): Dict {
+    parseFeeTiers (feeTiers: List, market: Market = undefined): Dict {
         const takerFees: List = [];
         const makerFees: List = [];
         for (let i = 0; i < feeTiers.length; i++) {
@@ -1209,7 +1209,7 @@ export default class cryptomus extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }

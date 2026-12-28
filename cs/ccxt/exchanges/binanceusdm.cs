@@ -7,53 +7,20 @@ public partial class binanceusdm : binance
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() {
-            { "id", "binanceusdm" },
-            { "name", "Binance USDⓈ-M" },
-            { "urls", new Dictionary<string, object>() {
-                { "logo", "https://github.com/user-attachments/assets/871cbea7-eebb-4b28-b260-c1c91df0487a" },
-                { "doc", new List<object>() {"https://binance-docs.github.io/apidocs/futures/en/", "https://binance-docs.github.io/apidocs/spot/en", "https://developers.binance.com/en"} },
-            } },
-            { "has", new Dictionary<string, object>() {
-                { "CORS", null },
-                { "spot", false },
-                { "margin", false },
-                { "swap", true },
-                { "future", true },
-                { "option", null },
-                { "createStopMarketOrder", true },
-            } },
-            { "options", new Dictionary<string, object>() {
-                { "fetchMarkets", new Dictionary<string, object>() {
-                    { "types", new List<object>() {"linear"} },
-                } },
-                { "defaultType", "swap" },
-                { "defaultSubType", "linear" },
-                { "leverageBrackets", null },
-                { "marginTypes", new Dictionary<string, object>() {} },
-                { "marginModes", new Dictionary<string, object>() {} },
-            } },
-            { "exceptions", new Dictionary<string, object>() {
-                { "exact", new Dictionary<string, object>() {
-                    { "-5021", typeof(InvalidOrder) },
-                    { "-5022", typeof(InvalidOrder) },
-                    { "-5028", typeof(InvalidOrder) },
-                } },
-            } },
-        });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "binanceusdm" }, { "name", "Binance USDⓈ-M" }, { "urls", new Dictionary<string, object>() { { "logo", "https://github.com/user-attachments/assets/871cbea7-eebb-4b28-b260-c1c91df0487a" }, { "doc", new List<object>() { "https://binance-docs.github.io/apidocs/futures/en/", "https://binance-docs.github.io/apidocs/spot/en", "https://developers.binance.com/en" } } } }, { "has", new Dictionary<string, object>() { { "CORS", null }, { "spot", false }, { "margin", false }, { "swap", true }, { "future", true }, { "option", null }, { "createStopMarketOrder", true } } }, { "options", new Dictionary<string, object>() { { "fetchMarkets", new Dictionary<string, object>() { { "types", new List<object>() { "linear" } } } }, { "defaultType", "swap" }, { "defaultSubType", "linear" }, { "leverageBrackets", null }, { "marginTypes", new Dictionary<string, object>() {} }, { "marginModes", new Dictionary<string, object>() {} } } }, { "exceptions", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() { { "-5021", typeof(InvalidOrder) }, { "-5022", typeof(InvalidOrder) }, { "-5028", typeof(InvalidOrder) } } } } } });
     }
 
-    public async virtual Task<ccxt.TransferEntry> TransferIn(string code, object amount, IDictionary<string, object>? parameters = null)
+    public async virtual Task<ccxt.TransferEntry> TransferIn(string code, double amount, IDictionary<string, object> parameters = null)
     {
+        parameters ??= new Dictionary<string, object>();
         // transfer from spot wallet to usdm futures wallet
-        parameters ??= new Dictionary<string, object>();
-        return new ccxt.TransferEntry(await this.futuresTransfer(code, amount, 1, parameters));
+        return new ccxt.TransferEntry(await this.futuresTransfer(code, amount, 1L, parameters));
     }
 
-    public async virtual Task<ccxt.TransferEntry> TransferOut(string code, double amount, IDictionary<string, object>? parameters = null)
+    public async virtual Task<ccxt.TransferEntry> TransferOut(string code, double amount, IDictionary<string, object> parameters = null)
     {
-        // transfer from usdm futures wallet to spot wallet
         parameters ??= new Dictionary<string, object>();
-        return new ccxt.TransferEntry(await this.futuresTransfer(code, amount, 2, parameters));
+        // transfer from usdm futures wallet to spot wallet
+        return new ccxt.TransferEntry(await this.futuresTransfer(code, amount, 2L, parameters));
     }
 }

@@ -6,9 +6,9 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
 use ccxt\BadRequest;
+use ccxt\AuthenticationError;
+use ccxt\ExchangeError;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
@@ -68,7 +68,7 @@ class deepcoin extends \ccxt\async\deepcoin {
                 'listenKey' => null,
                 'listenKeyExpiryTimestamp' => null,
                 'authenticate' => array(
-                    'method' => 'privateGetDeepcoinListenkeyExtend', // refresh existing listen key or 'privateGetDeepcoinListenkeyAcquire' - get a new one
+                    'method' => 'privateGetDeepcoinListenkeyExtend',
                 ),
                 'timeframes' => array(
                     '1m' => '1m',
@@ -102,25 +102,24 @@ class deepcoin extends \ccxt\async\deepcoin {
         $url = $client->url;
         if (mb_strpos($url, 'private') !== false) {
             $client->lastPong = $this->milliseconds();
-            // prevent automatic disconnects on private channel
         }
         return 'ping';
     }
 
-    public function handle_pong(Client $client, string $message) {
+    public function handle_pong(Client $client, string $message): void {
         $client->lastPong = $this->milliseconds();
     }
 
     public function request_id(): int {
         $this->lock_id();
         $previousValue = $this->safe_integer($this->options, 'lastRequestId', 0);
-        $newValue = $this->sum($previousValue, 1);
+        $newValue = ($previousValue + 1);
         $this->options['lastRequestId'] = $newValue;
         $this->unlock_id();
         return $newValue;
     }
 
-    public function create_public_request(array $market, float $requestId, string $topicID, string $suffix = '', bool $unWatch = false): array {
+    public function create_public_request(?array $market, int $requestId, string $topicID, string $suffix = '', bool $unWatch = false): array {
         $marketId = $this->safe_string($market, 'symbol', ''); // spot markets use symbol with slash
         if ($this->safe_string($market, 'type') === 'swap') {
             $marketId = $this->safe_string($market, 'baseId', '') . $this->safe_string($market, 'quoteId', ''); // swap markets use symbol without slash
@@ -134,18 +133,18 @@ class deepcoin extends \ccxt\async\deepcoin {
                 'Action' => $action,
                 'FilterValue' => 'DeepCoin_' . $marketId . $suffix,
                 'LocalNo' => $requestId,
-                'ResumeNo' => -1, // -1 from the end, 0 from the beginning
+                'ResumeNo' => -1,
                 'TopicID' => $topicID,
             ),
         );
         return $request;
     }
 
-    public function watch_public(array $market, string $messageHash, string $topicID, $params = array(), string $suffix = ''): PromiseInterface {
+    public function watch_public(?array $market, string $messageHash, string $topicID, $params = array(), string $suffix = ''): PromiseInterface {
         return Async\async(self::do_watch_public(...))($market, $messageHash, $topicID, $params, $suffix);
     }
 
-    private function do_watch_public(array $market, string $messageHash, string $topicID, $params = array(), string $suffix = '') {
+    private function do_watch_public(?array $market, string $messageHash, string $topicID, $params = array(), string $suffix = '') {
         $marketType = $this->safe_string($market, 'type', '');
         $url = $this->safe_string($this->urls['api']['ws']['public'], $marketType, '');
         $requestId = $this->request_id();
@@ -170,13 +169,13 @@ class deepcoin extends \ccxt\async\deepcoin {
         if ($existingSubscription === null) {
             throw new BadRequest($this->id . ' no subscription for ' . $messageHash);
         }
-        $subId = $this->safe_integer($existingSubscription, 'id');
+        $subId = $this->safe_integer($existingSubscription, 'id', 0);
         $request = $this->create_public_request($market, $subId, $topicID, $suffix, true); // unsubscribe message uses the same id as the original subscribe message
         $unsubHash = 'unsubscribe::' . $messageHash;
         $subscriptionExtended = $this->extend($subscription, array(
             'subHash' => $messageHash,
             'unsubHash' => $unsubHash,
-            'symbols' => array( $market['symbol'] ),
+            'symbols' => array($market['symbol']),
             'id' => $requestId,
         ));
         return Async\await($this->watch($url, $unsubHash, $this->deep_extend($request, $params), $unsubHash, $subscriptionExtended));
@@ -189,7 +188,7 @@ class deepcoin extends \ccxt\async\deepcoin {
     private function do_watch_private(string $messageHash, $params = array()) {
         Async\await($this->authenticate());
         $listenKey = $this->safe_string($this->options, 'listenKey', '');
-        return Async\await($this->watch($this->safe_string($this->urls['api']['ws'], 'private', '') . '?listenKey=' . $listenKey, $messageHash, null, 'private', $params));
+        return Async\await($this->watch(($this->urls['api']['ws']['private']) . '?listenKey=' . $listenKey, $messageHash, null, 'private', $params));
     }
 
     public function authenticate($params = array()): PromiseInterface {
@@ -218,23 +217,25 @@ class deepcoin extends \ccxt\async\deepcoin {
             $listenKeyExpiryTimestamp = $this->safe_integer($this->options, 'listenKeyExpiryTimestamp', $time);
             $expired = ($time - $listenKeyExpiryTimestamp) > 60000; // 1 minute before expiry
             $listenKey = $this->safe_string($this->options, 'listenKey');
-            $response = null;
-            if ($listenKey === null) {
-                $response = Async\await($this->privateGetDeepcoinListenkeyAcquire($params));
-            } elseif ($expired) {
-                $method = $this->safe_string($this->options, 'method', 'privateGetDeepcoinListenkeyExtend');
-                $getNewKey = ($method === 'privateGetDeepcoinListenkeyAcquire');
-                if ($getNewKey) {
+            $data = null;
+            if (($listenKey === null) || $expired) {
+                $acquire = ($listenKey === null) || ($this->safe_string($this->options, 'method', 'privateGetDeepcoinListenkeyExtend') === 'privateGetDeepcoinListenkeyAcquire');
+                if ($acquire) {
                     $response = Async\await($this->privateGetDeepcoinListenkeyAcquire($params));
+                    if ($response !== null) {
+                        $data = $this->safe_dict($response, 'data', array());
+                    }
                 } else {
                     $request = array(
                         'listenkey' => $listenKey,
                     );
                     $response = Async\await($this->privateGetDeepcoinListenkeyExtend($this->extend($request, $params)));
+                    if ($response !== null) {
+                        $data = $this->safe_dict($response, 'data', array());
+                    }
                 }
             }
-            if ($response !== null) {
-                $data = $this->safe_dict($response, 'data', array());
+            if ($data !== null) {
                 $listenKey = $this->safe_string($data, 'listenkey');
                 if ($listenKey === null) {
                     // reject the flight BEFORE any cache write: a hollow 200
@@ -270,19 +271,19 @@ class deepcoin extends \ccxt\async\deepcoin {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://www.deepcoin.com/docs/publicWS/latestMarketData
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $messageHash = 'ticker' . '::' . $this->safe_string($market, 'symbol', '');
+        $messageHash = 'ticker' . '::' . $market['symbol'];
         return Async\await($this->watch_public($market, $messageHash, '7', $params));
     }
 
@@ -292,26 +293,26 @@ class deepcoin extends \ccxt\async\deepcoin {
 
     private function do_un_watch_ticker(string $symbol, $params = array()) {
         /**
-         * unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://www.deepcoin.com/docs/publicWS/latestMarketData
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $messageHash = 'ticker' . '::' . $this->safe_string($market, 'symbol', '');
+        $messageHash = 'ticker' . '::' . $market['symbol'];
         $subscription = array(
             'topic' => 'ticker',
         );
         return Async\await($this->un_watch_public($market, $messageHash, '7', $params, $subscription));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //     a: 'PO',
         //     m: 'Success',
@@ -421,21 +422,21 @@ class deepcoin extends \ccxt\async\deepcoin {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made in a $market
+         * watches information on multiple trades made in a market
          *
          * @see https://www.deepcoin.com/docs/publicWS/lastTransactions
          *
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
+         * @param {string} $symbol unified market symbol of the market trades were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $messageHash = 'trades' . '::' . $this->safe_string($market, 'symbol', '');
+        $messageHash = 'trades' . '::' . $market['symbol'];
         $trades = Async\await($this->watch_public($market, $messageHash, '2', $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
@@ -444,32 +445,32 @@ class deepcoin extends \ccxt\async\deepcoin {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function un_watch_trades(string $symbol, $params = array()) {
+    public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_trades(...))($symbol, $params);
     }
 
     private function do_un_watch_trades(string $symbol, $params = array()) {
         /**
-         * unWatches the list of most recent trades for a particular $symbol
+         * unWatches the list of most recent trades for a particular symbol
          *
          * @see https://www.deepcoin.com/docs/publicWS/lastTransactions
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $messageHash = 'trades' . '::' . $this->safe_string($market, 'symbol', '');
+        $messageHash = 'trades' . '::' . $market['symbol'];
         $subscription = array(
             'topic' => 'trades',
         );
         return Async\await($this->un_watch_public($market, $messageHash, '2', $params, $subscription));
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //     {
         //         "a": "PMT",
@@ -496,17 +497,19 @@ class deepcoin extends \ccxt\async\deepcoin {
         $marketId = $this->safe_string($data, 'I');
         $market = $this->safe_market($marketId, null, '/');
         $symbol = $this->safe_symbol($marketId, $market);
-        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
+        $tradesBySymbol = $this->trades;
+        if (!(is_array($tradesBySymbol) && array_key_exists($symbol ?? '', $tradesBySymbol))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $this->trades[$symbol] = new ArrayCache($limit);
+            $tradesBySymbol[$symbol] = new ArrayCache($limit);
+            $this->trades = $tradesBySymbol;
         }
-        $strored = $this->trades[$symbol];
+        $stored = $tradesBySymbol[$symbol];
         if ($data !== null) {
             $trade = $this->parse_ws_trade($data, $market);
-            $strored->append($trade);
+            $stored->append($trade);
         }
         $messageHash = 'trades' . '::' . $symbol;
-        $client->resolve($strored, $messageHash);
+        $client->resolve($stored, $messageHash);
     }
 
     public function parse_ws_trade(array $trade, ?array $market = null): array {
@@ -576,7 +579,7 @@ class deepcoin extends \ccxt\async\deepcoin {
             '0' => 'buy',
             '1' => 'sell',
         );
-        return $this->safe_string($sides, $direction, $direction);
+        return $this->safe_string($sides, ($direction), $direction);
     }
 
     public function handle_taker_or_maker(?string $matchRole): ?string {
@@ -584,7 +587,7 @@ class deepcoin extends \ccxt\async\deepcoin {
             '0' => 'maker',
             '1' => 'taker',
         );
-        return $this->safe_string($roles, $matchRole, $matchRole);
+        return $this->safe_string($roles, ($matchRole), $matchRole);
     }
 
     public function watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -593,11 +596,11 @@ class deepcoin extends \ccxt\async\deepcoin {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://www.deepcoin.com/docs/publicWS/KLines
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} [$timeframe] the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -608,8 +611,8 @@ class deepcoin extends \ccxt\async\deepcoin {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
-        $timeframes = $this->safe_dict($this->options, 'timeframes', array());
+        $symbolValue = $market['symbol'];
+        $timeframes = $this->options['timeframes'];
         $interval = $this->safe_string($timeframes, $timeframe, $timeframe);
         $messageHash = 'ohlcv' . '::' . $symbolValue . '::' . $timeframe;
         $suffix = '_' . $interval;
@@ -627,11 +630,11 @@ class deepcoin extends \ccxt\async\deepcoin {
 
     private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.backpack.exchange/#tag/Streams/Public/K-Line
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} [$timeframe] the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
@@ -640,19 +643,21 @@ class deepcoin extends \ccxt\async\deepcoin {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
-        $timeframes = $this->safe_dict($this->options, 'timeframes', array());
+        $symbolValue = $market['symbol'];
+        $timeframes = $this->options['timeframes'];
         $interval = $this->safe_string($timeframes, $timeframe, $timeframe);
         $messageHash = 'ohlcv' . '::' . $symbolValue . '::' . $timeframe;
         $suffix = '_' . $interval;
         $subscription = array(
             'topic' => 'ohlcv',
-            'symbolsAndTimeframes' => array( array( $symbolValue, $timeframe ) ),
+            'symbolsAndTimeframes' => array(
+                array($symbolValue, $timeframe),
+            ),
         );
         return Async\await($this->un_watch_public($market, $messageHash, '11', $params, $subscription, $suffix));
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "a": "PK",
@@ -684,20 +689,23 @@ class deepcoin extends \ccxt\async\deepcoin {
         $symbol = $this->safe_symbol($marketId, $market);
         $interval = $this->safe_string($data, 'P');
         $timeframe = $this->find_timeframe($interval);
-        if (!(is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
-            $this->ohlcvs[$symbol] = array();
-        }
-        if (!(is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol]))) {
+        $ohlcvsBySymbol = $this->ohlcvs;
+        $symbolOhlcvs = $this->safe_dict($ohlcvsBySymbol, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists(($timeframe) ?? '', $symbolOhlcvs))) {
             $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
+            $symbolOhlcvs[($timeframe)] = new ArrayCacheByTimestamp($limit);
+            $ohlcvsBySymbol[$symbol] = $symbolOhlcvs;
+            $this->ohlcvs = $ohlcvsBySymbol;
         }
-        $stored = $this->ohlcvs[$symbol][$timeframe];
+        $stored = $symbolOhlcvs[($timeframe)];
         if ($data !== null) {
             $ohlcv = $this->parse_ws_ohlcv($data, $market);
             $stored->append($ohlcv);
         }
-        $messageHash = 'ohlcv' . '::' . $symbol . '::' . $timeframe;
-        $client->resolve($stored, $messageHash);
+        if ($timeframe !== null) {
+            $messageHash = 'ohlcv' . '::' . $symbol . '::' . $timeframe;
+            $client->resolve($stored, $messageHash);
+        }
     }
 
     public function parse_ws_ohlcv(mixed $ohlcv, ?array $market = null): array {
@@ -734,17 +742,17 @@ class deepcoin extends \ccxt\async\deepcoin {
          *
          * @see https://www.deepcoin.com/docs/publicWS/25LevelIncrementalMarketData
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->aggregation] price aggregation level of the book, e.g. '0.1' or '0.0001', defaults to the market's price tick size
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {string} [$params.aggregation] price aggregation level of the book, e.g. '0.1' or '0.0001', defaults to the market's price tick size
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $messageHash = 'orderbook' . '::' . $this->safe_string($market, 'symbol', '');
+        $messageHash = 'orderbook' . '::' . $market['symbol'];
         list($suffix, $paramsValue) = $this->order_book_suffix($market, 'watchOrderBook', $params);
         $orderbook = Async\await($this->watch_public($market, $messageHash, '25', $paramsValue, $suffix));
         return $orderbook->limit();
@@ -762,14 +770,14 @@ class deepcoin extends \ccxt\async\deepcoin {
          *
          * @param {string} $symbol unified array of symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->aggregation] price aggregation level the book was subscribed with, defaults to the market's price tick size
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {string} [$params.aggregation] price aggregation level the book was subscribed with, defaults to the market's price tick size
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $messageHash = 'orderbook' . '::' . $this->safe_string($market, 'symbol', '');
+        $messageHash = 'orderbook' . '::' . $market['symbol'];
         list($suffix, $paramsValue) = $this->order_book_suffix($market, 'unWatchOrderBook', $params);
         $subscription = array(
             'topic' => 'orderbook',
@@ -777,7 +785,7 @@ class deepcoin extends \ccxt\async\deepcoin {
         return Async\await($this->un_watch_public($market, $messageHash, '25', $paramsValue, $subscription, $suffix));
     }
 
-    public function order_book_suffix(array $market, string $methodName, $params = array()): array {
+    public function order_book_suffix(?array $market, string $methodName, $params = array()): array {
         // the 25-level book is published per price-aggregation level and the
         // level is part of the FilterValue ('DeepCoin_BTC/USDT_0.1'). the
         // venue only serves the levels that exist for that market, from the
@@ -790,9 +798,8 @@ class deepcoin extends \ccxt\async\deepcoin {
         // itself was accepted on 116 and 117 of them, and the handful whose
         // tick was rejected accepted the next coarser level
         $symbol = $this->safe_string($market, 'symbol', '');
-        $aggregation = null;
-        $paramsAggregation = null;
-        list($aggregation, $paramsAggregation) = $this->handle_option_string_and_params($params, $methodName, 'aggregation');
+        list($aggregationOption, $paramsAggregation) = $this->handle_option_string_and_params($params, $methodName, 'aggregation');
+        $aggregation = $aggregationOption;
         if ($aggregation === null) {
             $precision = $this->safe_dict($market, 'precision', array());
             $tickSize = $this->safe_number($precision, 'price');
@@ -801,10 +808,10 @@ class deepcoin extends \ccxt\async\deepcoin {
             }
             $aggregation = $this->number_to_string($tickSize);
         }
-        return array( '_' . $aggregation, $paramsAggregation );
+        return array('_' . $aggregation, $paramsAggregation);
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     {
         //         "a": "PMO",
@@ -827,10 +834,12 @@ class deepcoin extends \ccxt\async\deepcoin {
         $marketId = $this->safe_string($data, 'I');
         $market = $this->safe_market($marketId, null, '/');
         $symbol = $this->safe_symbol($marketId, $market);
-        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
-            $this->orderbooks[$symbol] = $this->order_book();
+        $orderbooks = $this->orderbooks;
+        if (!(is_array($orderbooks) && array_key_exists($symbol ?? '', $orderbooks))) {
+            $orderbooks[$symbol] = $this->order_book();
+            $this->orderbooks = $orderbooks;
         }
-        $orderbook = $this->orderbooks[$symbol];
+        $orderbook = $orderbooks[$symbol];
         $type = $this->safe_string($message, 't');
         if ($this->safe_integer($orderbook, 'timestamp') === null) {
             if ($type === 'f') {
@@ -847,14 +856,15 @@ class deepcoin extends \ccxt\async\deepcoin {
         }
     }
 
-    public function handle_order_book_snapshot(Client $client, array $message) {
+    public function handle_order_book_snapshot(Client $client, array $message): void {
         $entries = $this->safe_list($message, 'r', array());
         $first = $this->safe_dict($entries, 0, array());
         $data = $this->safe_dict($first, 'd', array());
         $marketId = $this->safe_string($data, 'I');
         $market = $this->safe_market($marketId, null, '/');
         $symbol = $this->safe_symbol($marketId, $market);
-        $orderbook = $this->orderbooks[$symbol];
+        $orderbooks = $this->orderbooks;
+        $orderbook = $orderbooks[$symbol];
         $bids = array();
         $asks = array();
         for ($i = 0; $i < count($entries); $i++) {
@@ -865,10 +875,10 @@ class deepcoin extends \ccxt\async\deepcoin {
             $volume = $this->safe_number($entryData, 'V');
             if ($side === '0') {
                 // bid
-                $bids[] = array( $price, $volume );
+                $bids[] = array($price, $volume);
             } elseif ($side === '1') {
                 // ask
-                $asks[] = array( $price, $volume );
+                $asks[] = array($price, $volume);
             }
         }
         $orderedEntries = array(
@@ -888,7 +898,7 @@ class deepcoin extends \ccxt\async\deepcoin {
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function handle_order_book_message(Client $client, array $message, mixed $orderbook) {
+    public function handle_order_book_message(Client $client, array $message, mixed $orderbook): void {
         //     {
         //         "a": "PMO",
         //         "t": "i", // i - update, f - snapshot
@@ -914,10 +924,11 @@ class deepcoin extends \ccxt\async\deepcoin {
         }
     }
 
-    public function handle_book_delta(mixed $orderbook, mixed $entry) {
+    public function handle_book_delta(mixed $orderbook, mixed $entry): void {
         $data = $this->safe_dict($entry, 'd', array());
-        $bids = $orderbook['bids'];
-        $asks = $orderbook['asks'];
+        $book = $orderbook;
+        $bids = $book['bids'];
+        $asks = $book['asks'];
         $side = $this->safe_string($data, 'D');
         $price = $this->safe_number($data, 'P');
         $volume = $this->safe_number($data, 'V');
@@ -936,15 +947,15 @@ class deepcoin extends \ccxt\async\deepcoin {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
          * @see https://www.deepcoin.com/docs/privateWS/Trade
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $messageHash = 'myTrades';
         if ($this->markets === null) {
@@ -963,7 +974,7 @@ class deepcoin extends \ccxt\async\deepcoin {
         return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_my_trade(Client $client, array $message) {
+    public function handle_my_trade(Client $client, array $message): void {
         //
         //     {
         //         "action": "PushTrade",
@@ -1021,15 +1032,15 @@ class deepcoin extends \ccxt\async\deepcoin {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://www.deepcoin.com/docs/privateWS/order
          *
-         * @param {string} $symbol unified market $symbol of the market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $messageHash = 'orders';
         if ($this->markets === null) {
@@ -1048,7 +1059,7 @@ class deepcoin extends \ccxt\async\deepcoin {
         return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         //     {
         //         "action": "PushOrder",
@@ -1160,7 +1171,7 @@ class deepcoin extends \ccxt\async\deepcoin {
             '4' => 'open',
             '6' => 'canceled',
         );
-        return $this->safe_string($statuses, $status, $status);
+        return $this->safe_string($statuses, ($status), $status);
     }
 
     public function watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1169,13 +1180,13 @@ class deepcoin extends \ccxt\async\deepcoin {
 
     private function do_watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watch all open $positions
+         * watch all open positions
          *
          * @see https://www.deepcoin.com/docs/privateWS/Position
          *
-         * @param {string[]} [$symbols] list of unified market $symbols to watch $positions for
-         * @param {int} [$since] the earliest time in ms to fetch $positions for
-         * @param {int} [$limit] the maximum number of $positions to retrieve
+         * @param {string[]} [$symbols] list of unified market symbols to watch positions for
+         * @param {int} [$since] the earliest time in ms to fetch positions for
+         * @param {int} [$limit] the maximum number of positions to retrieve
          * @param {array} $params extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of {@link https://docs.ccxt.com/en/latest/manual.html#position-structure position structure}
          */
@@ -1196,15 +1207,15 @@ class deepcoin extends \ccxt\async\deepcoin {
         } else {
             $messageHashes[] = $messageHash;
         }
-        $url = $this->safe_string($this->urls['api']['ws'], 'private', '') . '?listenKey=' . $listenKey;
-        $positions = Async\await($this->watch_multiple($url, $messageHashes, $params, array( 'private' )));
+        $url = ($this->urls['api']['ws']['private']) . '?listenKey=' . $listenKey;
+        $positions = Async\await($this->watch_multiple($url, $messageHashes, $params, array('private')));
         if ($this->newUpdates) {
             return $positions;
         }
         return $this->filter_by_symbols_since_limit($this->positions, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function handle_position(Client $client, array $message) {
+    public function handle_position(Client $client, array $message): void {
         //
         //     {
         //         "action": "PushPosition",
@@ -1320,13 +1331,13 @@ class deepcoin extends \ccxt\async\deepcoin {
         return $this->safe_string($modes, $marginMode, $marginMode);
     }
 
-    public function handle_text_message(Client $client, string $message) {
+    public function handle_text_message(Client $client, string $message): void {
         if ($message === 'pong') {
             $this->handle_pong($client, $message);
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         $m = $this->safe_string($message, 'm');
         if (($m !== null) && ($m !== 'Success')) {
             $this->handle_error_message($client, $message);
@@ -1351,7 +1362,7 @@ class deepcoin extends \ccxt\async\deepcoin {
         }
     }
 
-    public function handle_subscription_status(Client $client, array $message) {
+    public function handle_subscription_status(Client $client, array $message): void {
         //
         //     {
         //         "a": "RecvTopicAction",
@@ -1384,7 +1395,7 @@ class deepcoin extends \ccxt\async\deepcoin {
         }
     }
 
-    public function handle_un_subscription(Client $client, array $subscription) {
+    public function handle_un_subscription(Client $client, array $subscription): void {
         $subHash = $this->safe_string($subscription, 'subHash');
         $unsubHash = $this->safe_string($subscription, 'unsubHash');
         $this->clean_unsubscription($client, $subHash, $unsubHash);

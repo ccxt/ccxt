@@ -16,7 +16,7 @@ function test_watch_ohlcv($exchange, $skipped_properties, $symbol) {
         $method = 'watchOHLCV';
         $now = $exchange->milliseconds();
         $ends = $now + 15000;
-        $timeframe_keys = is_array($exchange->timeframes) ? array_keys($exchange->timeframes) : array();
+        $timeframe_keys = (is_array($exchange->timeframes) ? array_keys($exchange->timeframes) : array());
         assert(count($timeframe_keys) > 0, $exchange->id . ' ' . $method . ' - no timeframes found');
         // prefer 1m timeframe if available, otherwise return the first one
         $chosen_timeframe_key = '1m';
@@ -33,11 +33,11 @@ function test_watch_ohlcv($exchange, $skipped_properties, $symbol) {
             $success = true;
             $start_time = $exchange->milliseconds();
             try {
-                $response = \React\Async\await($exchange->watch_ohlcv($symbol, $chosen_timeframe_key, $since, $limit));
+                $response = Async\await($exchange->watch_ohlcv($symbol, $chosen_timeframe_key, $since, $limit));
                 if ($response === null) {
-                    throw new Exception($exchange->id . ' watch returned undefined response');
+                    throw new \Exception($exchange->id . ' watch returned undefined response');
                 }
-            } catch(\Throwable $e) {
+            } catch (\Throwable $e) {
                 if (!is_temporary_failure($e)) {
                     throw $e;
                 }
@@ -47,7 +47,7 @@ function test_watch_ohlcv($exchange, $skipped_properties, $symbol) {
             if (($success) && ($response !== null)) {
                 assert_non_emtpy_array($exchange, $skipped_properties, $method, $response, $symbol);
                 for ($i = 0; $i < count($response); $i++) {
-                    test_ohlcv($exchange, $skipped_properties, $method, $exchange->safe_list($response, $i, []), $symbol, $now);
+                    test_ohlcv($exchange, $skipped_properties, $method, $exchange->safe_list($response, $i, array()), $symbol, $now);
                 }
                 if (($now - $start_time) > $max_idle_time) {
                     $idle = true;

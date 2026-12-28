@@ -54,6 +54,7 @@ Exchange::$exchanges = array(
     'derive',
     'dydx',
     'extended',
+    'foxbit',
     'gate',
     'gateeu',
     'gemini',

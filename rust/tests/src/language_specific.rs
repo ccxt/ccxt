@@ -19,7 +19,7 @@
 #![allow(unused_must_use, unused_variables, dead_code)]
 
 use ccxt::Value;
-use ccxt::{Binance, Myokx, Binanceusdm};
+use ccxt::{Binance, Bitget, Myokx, Binanceusdm};
 use ccxt::types::*;
 // The typed unified methods an alias venue inherits (binanceusdm `fetch_ticker`) live on this trait.
 use ccxt::ExchangeBase;
@@ -103,8 +103,35 @@ pub fn test_types_rest() -> Result<(), String> {
 }
 
 
+/// A sandbox config and a call through `ExchangeBase` must both reach the venue's own
+/// `setSandboxMode`: binance sets `options.sandboxMode`, okx also sets the
+/// `x-simulated-trading` header, and myokx inherits okx's override through its parent.
+pub fn test_sandbox_mode_reaches_venue_override() -> Result<(), String> {
+    use crate::assert_eq_msg;
+    let sandbox_mode = |options: &ccxt::value::Dict| options.get("sandboxMode").cloned().unwrap_or(Value::Null);
+    let simulated = |headers: &Value| headers.as_map().and_then(|h| h.get("x-simulated-trading")).cloned().unwrap_or(Value::Null);
+
+    let binance = Binance::new(ccxt::Config::new().sandbox(true));
+    assert_eq_msg!(sandbox_mode(&binance.options), Value::Bool(true), "binance: Config::sandbox must run binance's setSandboxMode");
+
+    // bitget's override only sets the option; running only the base body broke urls.api (#31453).
+    let bitget = Bitget::new(ccxt::Config::new().sandbox(true));
+    assert_eq_msg!(sandbox_mode(&bitget.options), Value::Bool(true), "bitget: Config::sandbox must run bitget's setSandboxMode");
+    assert_eq_msg!(bitget.urls.get("api").map(|api| api.as_map().is_some()), Some(true), "bitget: Config::sandbox must keep urls.api a dict");
+
+    let mut myokx = Myokx::new(ccxt::Config::new().sandbox(true));
+    assert_eq_msg!(sandbox_mode(&myokx.options), Value::Bool(true), "myokx: Config::sandbox must run okx's setSandboxMode");
+    assert_eq_msg!(simulated(&myokx.headers), Value::from("1"), "myokx: Config::sandbox must set the simulated-trading header");
+    ExchangeBase::set_sandbox_mode(&mut myokx, false).map_err(|e| e.to_string())?;
+    assert_eq_msg!(sandbox_mode(&myokx.options), Value::Bool(false), "myokx: set_sandbox_mode(false) must clear the option");
+    assert_eq_msg!(simulated(&myokx.headers), Value::Null, "myokx: set_sandbox_mode(false) must remove the header");
+    Ok(())
+}
+
+
 pub fn run() -> Result<(), String> {
     test_types_rest()?;
+    test_sandbox_mode_reaches_venue_override()?;
     Ok(())
 }
 
@@ -112,6 +139,43 @@ pub fn run() -> Result<(), String> {
 pub async fn run_async() -> Result<(), String> {
     test_ws_initialization().await?;
     test_response_mock_reset().await?;
+    test_integer_request_fields().await?;
+    test_ws_matched_error()?;
+    Ok(())
+}
+
+// Numeric fixture comparisons cannot distinguish an integer token from a JSON float.
+async fn test_integer_request_fields() -> Result<(), String> {
+    let symbol = "BTC/USDT:USDT";
+    let mut ex = ccxt::Grvt::new(Value::from(serde_json::json!({
+        "markets": [{"id": "BTC_USDT_Perp", "symbol": symbol, "base": "BTC", "quote": "USDT", "swap": true}]
+    })));
+    let check = |body: &Value, key: &str, expected: i64| -> Result<(), String> {
+        let json: serde_json::Value = serde_json::from_str(body.as_str().unwrap_or_default()).map_err(|e| e.to_string())?;
+        crate::assert_eq_msg!(json[key].as_i64(), Some(expected), format!("grvt: {key} in {body}"));
+        Ok(())
+    };
+    ex.mock_response = Value::from(serde_json::json!({"result": {"instrument": "BTC_USDT_Perp", "bids": [], "asks": []}}));
+    ex.fetch_order_book(symbol, None, Value::Null).await.map_err(|e| e.to_string())?;
+    check(&ex.last_request_body, "depth", 100)?;
+    ex.mock_response = Value::from(serde_json::json!({"result": []}));
+    ex.fetch_trades(symbol, None, Some(12000), Value::Null).await.map_err(|e| e.to_string())?;
+    check(&ex.last_request_body, "limit", 1000)?;
+    ex.fetch_ohlcv(symbol, Some("1m"), None, Some(50), Value::Null).await.map_err(|e| e.to_string())?;
+    check(&ex.last_request_body, "limit", 50)
+}
+
+fn test_ws_matched_error() -> Result<(), String> {
+    use ccxt_pro::pro::ws_client;
+    let ex = ccxt_pro::Kraken::new(None);
+    let url = "wss://kraken-error.invalid";
+    ws_client::mock_setup(url);
+    let client = ws_client::ClientHandle::from_value(&ws_client::client_value(url));
+    let message = [("req_id".into(), Value::Int(7)), ("error".into(), Value::from("Already subscribed"))];
+    let success = ex.handle_error_message(&client, &std::sync::Arc::new(message.into_iter().collect()));
+    let rejected = client.has_rejection("7");
+    ws_client::drop_client(url);
+    crate::assert_true!(!success && rejected, "kraken: matched errors must reject the request without unwinding the handler");
     Ok(())
 }
 

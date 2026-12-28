@@ -1,0 +1,2 @@
+{"log":"[ccxt-mcp] [warning] slow exchange response {\"exchange\":\"binance\",\"ms\":4200}\n","stream":"stderr","attrs":{"tag":"ccxt-mcp-8098-hosted-1"},"time":"2026-12-03T14:00:09.123456789Z"}
+{"log":"[ccxt-mcp] [debug] noisy debug line\n","stream":"stderr","attrs":{"tag":"ccxt-mcp-8098-hosted-1"},"time":"2026-12-03T14:00:09.223456789Z"}

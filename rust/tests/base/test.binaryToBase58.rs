@@ -2,43 +2,42 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
-fn helperStrToBinary5(mut exchange: ccxt::exchange::Exchange, mut str_val: Value) -> Value {
-    return Value::from(exchange.base64_to_binary(Value::from(exchange.string_to_base64(str_val, &[])), &[]));
-
-    Value::Null
+fn helperStrToBinary5(exchange: &Exchange, str: Option<&str>) -> Value {
+    return Value::from(exchange.base64_to_binary(exchange.string_to_base64(str, &[]), &[]));
 }
 pub fn testBinaryToBase58() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    assert!((exchange.parse_number(Value::Null, &[]) == Value::Null));
-    // @SKIP_START_GO
-    // Test 1: Simple string
-    let binary1: Value = helperStrToBinary5(exchange.clone_self(), Value::Str("hello".into()));
-    assert!((Value::from(exchange.binary_to_base58(binary1, &[])).as_str() == Some("Cn8eVZg")));
-    // Test 2: String with space
-    let binary2: Value = helperStrToBinary5(exchange.clone_self(), Value::Str("hello world".into()));
-    assert!((Value::from(exchange.binary_to_base58(binary2, &[])).as_str() == Some("StV1DL6CwTryKyV")));
-    // Test 3: Short string
-    let binary3: Value = helperStrToBinary5(exchange.clone_self(), Value::Str("test".into()));
-    assert!((Value::from(exchange.binary_to_base58(binary3, &[])).as_str() == Some("3yZe7d")));
-    // Test 4: Single byte
-    let binary4: Value = helperStrToBinary5(exchange.clone_self(), Value::Str("a".into()));
-    assert!((Value::from(exchange.binary_to_base58(binary4, &[])).as_str() == Some("2g")));
-    // Test 5: Two bytes
-    let binary5: Value = helperStrToBinary5(exchange.clone_self(), Value::Str("ab".into()));
-    assert!((Value::from(exchange.binary_to_base58(binary5, &[])).as_str() == Some("8Qq")));
-    // Test 6: Three bytes
-    let binary6: Value = helperStrToBinary5(exchange.clone_self(), Value::Str("abc".into()));
-    assert!((Value::from(exchange.binary_to_base58(binary6, &[])).as_str() == Some("ZiCa")));
-    // Test 7: JSON-like binary
-    let binary7: Value = helperStrToBinary5(exchange.clone_self(), Value::Str("{\"key\":\"value\"}".into()));
-    assert!((Value::from(exchange.binary_to_base58(binary7, &[])).as_str() == Some("4SoiMiEYtTt5tPdi81Fik")));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    assert!(matches!(&exchange.parse_number(&NULL, &[]), Value::Null));
+    let binary1 = helperStrToBinary5(&*exchange, Some("hello"));
+    assert!((exchange.binary_to_base58(binary1, &[]).as_str() == "Cn8eVZg"));
+    let binary2 = helperStrToBinary5(&*exchange, Some("hello world"));
+    assert!((exchange.binary_to_base58(binary2, &[]).as_str() == "StV1DL6CwTryKyV"));
+    let binary3 = helperStrToBinary5(&*exchange, Some("test"));
+    assert!((exchange.binary_to_base58(binary3, &[]).as_str() == "3yZe7d"));
+    let binary4 = helperStrToBinary5(&*exchange, Some("a"));
+    assert!((exchange.binary_to_base58(binary4, &[]).as_str() == "2g"));
+    let binary5 = helperStrToBinary5(&*exchange, Some("ab"));
+    assert!((exchange.binary_to_base58(binary5, &[]).as_str() == "8Qq"));
+    let binary6 = helperStrToBinary5(&*exchange, Some("abc"));
+    assert!((exchange.binary_to_base58(binary6, &[]).as_str() == "ZiCa"));
+    let binary7 = helperStrToBinary5(&*exchange, Some("{\"key\":\"value\"}"));
+    assert!((exchange.binary_to_base58(binary7, &[]).as_str() == "4SoiMiEYtTt5tPdi81Fik"));
 }

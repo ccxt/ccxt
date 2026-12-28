@@ -23,8 +23,14 @@ def test_order_book(exchange, skipped_properties, method, orderbook, symbol):
         }, skipped_properties)
     format = {
         'symbol': 'ETH/BTC',
-        'asks': [[exchange.parse_number('1.24'), exchange.parse_number('0.453')], [exchange.parse_number('1.25'), exchange.parse_number('0.157')]],
-        'bids': [[exchange.parse_number('1.23'), exchange.parse_number('0.123')], [exchange.parse_number('1.22'), exchange.parse_number('0.543')]],
+        'asks': [
+            [exchange.parse_number('1.24'), exchange.parse_number('0.453')],
+            [exchange.parse_number('1.25'), exchange.parse_number('0.157')],
+        ],
+        'bids': [
+            [exchange.parse_number('1.23'), exchange.parse_number('0.123')],
+            [exchange.parse_number('1.22'), exchange.parse_number('0.543')],
+        ],
         'timestamp': 1504224000000,
         'datetime': '2017-09-01T00:00:00',
         'nonce': 134234234,

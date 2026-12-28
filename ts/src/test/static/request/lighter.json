@@ -117,6 +117,22 @@
                 "output": null
             },
             {
+                "description": "public account trades omit the signer key index",
+                "method": "fetchMyTrades",
+                "forceCheckKeys": ["account_index"],
+                "url": "https://mainnet.zklighter.elliot.ai/api/v1/trades?sort_by=timestamp&limit=2&account_index=713041",
+                "input": [
+                    null,
+                    null,
+                    2,
+                    {
+                        "accountIndex": 713041,
+                        "apiKeyIndex": 30
+                    }
+                ],
+                "output": null
+            },
+            {
                 "description": "my trades with until",
                 "method": "fetchMyTrades",
                 "url": "https://mainnet.zklighter.elliot.ai/api/v1/trades?sort_by=timestamp&limit=2&account_index=715085&market_id=35&from=1768189847017",

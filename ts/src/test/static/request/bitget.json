@@ -54,7 +54,7 @@
             {
                 "description": "fetchFundingIntervals with params",
                 "method": "fetchFundingIntervals",
-                "url": "https://api.bitget.com/api/v2/mix/market/current-fund-rate?productType=COIN-FUTURES",
+                "url": "https://api.bitget.com/api/v3/market/current-fund-rate?category=COIN-FUTURES",
                 "input": [
                     null,
                     {
@@ -605,6 +605,22 @@
                     }
                 ],
                 "output": { "category": "SPOT", "symbol": "BTCUSDT", "orderType": "limit", "qty": "0.001", "price": "50000", "timeInForce": "gtc", "side": "buy" }
+            },
+            {
+                "description": "uta coin-futures createOrder",
+                "method": "createOrder",
+                "url": "https://api.bitget.com/api/v3/trade/place-order",
+                "input": [
+                    "BTC/USD:BTC",
+                    "limit",
+                    "buy",
+                    10,
+                    50000,
+                    {
+                        "uta": true
+                    }
+                ],
+                "output": { "category": "COIN-FUTURES", "symbol": "BTCUSD_CM", "orderType": "limit", "qty": "10", "price": "50000", "timeInForce": "gtc", "side": "buy" }
             },
             {
                 "description": "uta swap createOrder with posSide param",
@@ -1699,17 +1715,18 @@
                 "output": { "symbol": "ADAUSDT", "marginCoin": "USDT", "leverage": "15", "productType": "USDT-FUTURES" }
             },
             {
-                "description": "Set inverse isolated leverage",
+                "description": "uta inverse isolated leverage",
                 "method": "setLeverage",
-                "url": "https://api.bitget.com/api/v2/mix/account/set-leverage",
+                "url": "https://api.bitget.com/api/v3/account/set-leverage",
                 "input": [
                     20,
                     "BTC/USD:BTC",
                     {
-                        "holdSide": "long"
+                        "holdSide": "long",
+                        "uta": true
                     }
                 ],
-                "output": { "symbol": "BTCUSD", "marginCoin": "BTC", "leverage": "20", "productType": "COIN-FUTURES", "holdSide": "long" }
+                "output": { "symbol": "BTCUSD_CM", "leverage": "20", "coin": "BTC", "category": "COIN-FUTURES", "holdSide": "long" }
             },
             {
                 "description": "uta swap setLeverage",
@@ -3343,6 +3360,15 @@
                 ]
             },
             {
+                "description": "coin-futures ticker uses v3 endpoint in default mode",
+                "method": "fetchTicker",
+                "url": "https://api.bitget.com/api/v3/market/tickers?symbol=BTCUSD_CM&category=COIN-FUTURES",
+                "input": [
+                    "BTC/USD:BTC"
+                ],
+                "output": null
+            },
+            {
                 "description": "tokenized stock fetchTicker",
                 "method": "fetchTicker",
                 "url": "https://api.bitget.com/api/v3/market/tickers?symbol=RGOOGLUSDT&category=SPOT",
@@ -3422,13 +3448,38 @@
                 ]
             },
             {
+                "description": "spot tickers with inverse as the default contract subtype",
+                "method": "fetchTickers",
+                "url": "https://api.bitget.com/api/v2/spot/market/tickers",
+                "input": [
+                    null,
+                    {
+                        "type": "spot"
+                    }
+                ],
+                "options": {
+                    "defaultSubType": "inverse"
+                }
+            },
+            {
                 "description": "subType inverse",
                 "method": "fetchTickers",
-                "url": "https://api.bitget.com/api/v2/mix/market/tickers?productType=COIN-FUTURES",
+                "url": "https://api.bitget.com/api/v3/market/tickers?category=COIN-FUTURES",
                 "input": [
                     null,
                     {
                         "subType": "inverse"
+                    }
+                ]
+            },
+            {
+                "description": "explicit coin-futures product type without symbols",
+                "method": "fetchTickers",
+                "url": "https://api.bitget.com/api/v3/market/tickers?category=COIN-FUTURES",
+                "input": [
+                    null,
+                    {
+                        "productType": "COIN-FUTURES"
                     }
                 ]
             },

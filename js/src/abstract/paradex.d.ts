@@ -1,5 +1,5 @@
 import { Dict, List } from '../base/types.js';
-import { Exchange as _Exchange } from '../base/Exchange.js';
+import { StarknetExchange as _Exchange } from '../base/exchanges/StarknetExchange.js';
 declare abstract class Exchange extends _Exchange {
     publicGetBboMarket(params?: {}): Promise<Dict>;
     publicGetBboMarketInteractive(params?: {}): Promise<Dict>;

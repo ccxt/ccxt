@@ -84,28 +84,32 @@ class grvt extends grvt$1["default"] {
         if (this.handleErrorMessage(client, message) === true) {
             return;
         }
-        const methods = {
-            'v1.ticker.s': this.handleTicker,
-            'v1.ticker.d': this.handleTicker,
-            'v1.mini.d': this.handleTicker,
-            'v1.mini.s': this.handleTicker,
-            'v1.trade': this.handleTrades,
-            'v1.candle': this.handleOHLCV,
-            'v1.book.s': this.handleOrderBook,
-            'v1.book.d': this.handleOrderBook,
-            'v1.fill': this.handleMyTrade,
-            'v1.position': this.handlePosition,
-            'v1.order': this.handleOrder,
-        };
         const methodName = this.safeString(message, 'method');
         if (methodName === 'subscribe') {
             // return from confirmation
             return;
         }
         const channel = this.safeString(message, 'stream');
-        const method = this.safeValue(methods, channel);
-        if (method !== undefined) {
-            method.call(this, client, message);
+        if ((channel === 'v1.ticker.s') || (channel === 'v1.ticker.d') || (channel === 'v1.mini.d') || (channel === 'v1.mini.s')) {
+            this.handleTicker(client, message);
+        }
+        else if (channel === 'v1.trade') {
+            this.handleTrades(client, message);
+        }
+        else if (channel === 'v1.candle') {
+            this.handleOHLCV(client, message);
+        }
+        else if ((channel === 'v1.book.s') || (channel === 'v1.book.d')) {
+            this.handleOrderBook(client, message);
+        }
+        else if (channel === 'v1.fill') {
+            this.handleMyTrade(client, message);
+        }
+        else if (channel === 'v1.position') {
+            this.handlePosition(client, message);
+        }
+        else if (channel === 'v1.order') {
+            this.handleOrder(client, message);
         }
     }
     async subscribeMultiple(messageHashes, request, rawHashes, publicOrPrivate = true) {
@@ -641,7 +645,7 @@ class grvt extends grvt$1["default"] {
                 },
             };
             this.extendExchangeOptions(defaultOptions);
-            this.client(this.safeString(this.urls['api']['ws'], 'privateTrading'));
+            this.client(this.urls['api']['ws']['privateTrading']);
         }
     }
     /**

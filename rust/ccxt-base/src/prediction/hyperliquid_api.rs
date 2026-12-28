@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::hyperliquid::Hyperliquid;
 use crate::exchange::ExchangeRuntime;
 

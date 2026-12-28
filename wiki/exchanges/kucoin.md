@@ -2856,7 +2856,7 @@ returns true or false so the user can check if unified account is enabled
 **Kind**: instance method of [<code>kucoin</code>](#kucoin)  
 **Returns**: <code>boolean</code> - true if unified account is enabled, false otherwise
 
-**See**: https://www.kucoin.com/docs-new/rest/ua/get-account-mode  
+**See**: https://www.kucoin.com/docs-new/v2/rest/ua/get-account-mode  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |

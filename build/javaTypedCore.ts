@@ -6,13 +6,30 @@
  */
 
 import * as fs from 'fs';
+import * as path from 'path';
+import { fileURLToPath } from 'node:url';
 import {
     parseMethodsFromTS, toPredictionMethods, predictionTierExcludeNames,
     PREDICTION_EXCHANGE_METHODS, PREDICTION_BASE_TS, isWsApi,
 } from './generateJavaWrappers.js';
 import type { MethodInfo } from './generateJavaWrappers.js';
 import { nativeTypedList } from './javaUtilImports.js';
-import { javaIsTypedMapDto } from './java-local-types.js';
+
+const JAVA_TYPED_MAP_DTO_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'java', 'lib', 'src', 'main', 'java', 'io', 'github', 'ccxt', 'types');
+const javaTypedMapDtoCache = new Map<string, boolean>();
+
+export function javaIsTypedMapDto(name: string): boolean {
+    const cached = javaTypedMapDtoCache.get(name);
+    if (cached !== undefined) return cached;
+    let ok: boolean;
+    try {
+        ok = new RegExp(`\\bclass ${name} extends TypedMap\\b`).test(fs.readFileSync(path.join(JAVA_TYPED_MAP_DTO_DIR, `${name}.java`), 'utf8'));
+    } catch {
+        ok = false;
+    }
+    javaTypedMapDtoCache.set(name, ok);
+    return ok;
+}
 
 export type JavaTier = 'rest' | 'ws' | 'prediction';
 
@@ -153,7 +170,7 @@ export function coreConverter(m: MethodInfo): string {
     return `io.github.ccxt.types.${m.javaReturnType}::new`;
 }
 
-/** Static helper every generated async lambda is passed to (ast-transpiler java `asyncSupplier`); it defaults to VIRTUAL_EXECUTOR. */
+/** Static helper every generated async lambda is passed to (Java `asyncSupplier`); it defaults to VIRTUAL_EXECUTOR. */
 export const JAVA_ASYNC_SUPPLIER = 'BaseExchange.supplyAsync';
 /** Import that makes JAVA_ASYNC_SUPPLIER resolve outside package io.github.ccxt. */
 export const JAVA_ASYNC_SUPPLIER_IMPORT = 'import io.github.ccxt.BaseExchange;';
@@ -288,7 +305,7 @@ function declaredReturnTypes(source: string): Map<string, string> {
 }
 
 let baseExchangeReturnCache: Map<string, string> | undefined;
-/** Declared returns of the on-disk BaseExchange.java (single-spelling names only), read once. */
+/** Declared returns of the on-disk BaseExchange.java and base/exchanges/*.java (single-spelling names only), read once. */
 function baseExchangeDeclaredReturns(): Map<string, string> {
     if (baseExchangeReturnCache === undefined) {
         let content = '';
@@ -296,6 +313,16 @@ function baseExchangeDeclaredReturns(): Map<string, string> {
             content = fs.readFileSync('./java/lib/src/main/java/io/github/ccxt/BaseExchange.java', 'utf8');
         } catch (e) {
             content = '';
+        }
+        const subDir = './java/lib/src/main/java/io/github/ccxt/base/exchanges';
+        try {
+            for (const entry of fs.readdirSync(subDir)) {
+                if (entry.endsWith('.java')) {
+                    content += '\n' + fs.readFileSync(path.join(subDir, entry), 'utf8');
+                }
+            }
+        } catch (e) {
+            // ignore if directory absent
         }
         baseExchangeReturnCache = declaredReturnTypes(content);
     }

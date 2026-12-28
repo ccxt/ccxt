@@ -22,7 +22,7 @@ function test_trading_fee($exchange, $skipped_properties, $method, $symbol, $ent
         'maker' => $exchange->parse_number('0.002'),
         'taker' => $exchange->parse_number('0.003'),
     );
-    $empty_allowed_for = ['tierBased', 'percentage', 'symbol'];
+    $empty_allowed_for = array('tierBased', 'percentage', 'symbol');
     assert_structure($exchange, $skipped_properties, $method, $entry, $format, $empty_allowed_for);
     assert_symbol($exchange, $skipped_properties, $method, $entry, 'symbol', $symbol);
 }

@@ -6,8 +6,7 @@ import "github.com/ccxt/ccxt/go/v4"
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 func TestMarginModification(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any) {
-	entryMap, _ := entry.(map[string]any)
-	var format map[string]any = map[string]any{
+	format := map[string]any{
 		"info":   map[string]any{},
 		"type":   "add",
 		"amount": exchange.ParseNumber("0.1"),
@@ -16,10 +15,10 @@ func TestMarginModification(exchange ccxt.ICoreExchange, skippedProperties map[s
 		"symbol": "ADA/USDT:USDT",
 		"status": "ok",
 	}
-	var emptyAllowedFor []any = []any{"status", "symbol", "code", "total", "amount"}
+	emptyAllowedFor := []string{"status", "symbol", "code", "total", "amount"}
 	AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor, false)
-	AssertCurrencyCode(exchange, skippedProperties, method, entry, entryMap["code"], nil, true)
-	//
+	typed1, _ := entry.(map[string]any)
+	AssertCurrencyCode(exchange, skippedProperties, method, entry, typed1["code"], nil, true)
 	AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", "0", true)
 	AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "total", "0", true)
 	AssertInArray(exchange, skippedProperties, method, entry, "type", []any{"add", "reduce", "set"}, true)

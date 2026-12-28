@@ -37,7 +37,7 @@ export default class xt extends Exchange {
     fetchMarkets(params?: Dict): Promise<Market[]>;
     fetchSpotMarkets(params?: Dict): Promise<Market[]>;
     fetchSwapAndFutureMarkets(params?: Dict): Promise<Market[]>;
-    parseMarkets(markets: List): List;
+    parseMarkets(markets: List): Market[];
     parseMarket(market: Dict): Market;
     /**
      * @method
@@ -55,7 +55,8 @@ export default class xt extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    fetchOHLCVResponse(market: Market, request: Dict): Promise<Dict>;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name xt#fetchOrderBook
@@ -68,6 +69,7 @@ export default class xt extends Exchange {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-book-structure}
      */
     fetchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
+    fetchOrderBookResponse(market: Market, request: Dict): Promise<Dict>;
     /**
      * @method
      * @name xt#fetchTicker
@@ -79,6 +81,7 @@ export default class xt extends Exchange {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure}
      */
     fetchTicker(symbol: string, params?: Dict): Promise<Ticker>;
+    fetchTickerResponse(market: Market, request: Dict): Promise<Dict>;
     /**
      * @method
      * @name xt#fetchTickers
@@ -90,6 +93,7 @@ export default class xt extends Exchange {
      * @returns {object} an array of [ticker structures]{@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure}
      */
     fetchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
+    fetchTickersResponse(marketType: Str, subType: Str, request: Dict): Promise<Dict>;
     /**
      * @method
      * @name xt#fetchBidsAsks
@@ -101,6 +105,7 @@ export default class xt extends Exchange {
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure}
      */
     fetchBidsAsks(symbols?: Strings, params?: Dict): Promise<Tickers>;
+    fetchBidsAsksResponse(isInverse: boolean, isLinear: boolean, request: Dict): Promise<Dict>;
     parseTicker(ticker: Dict, market?: Market): Ticker;
     /**
      * @method
@@ -115,6 +120,7 @@ export default class xt extends Exchange {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/en/latest/manual.html?#public-trades}
      */
     fetchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
+    fetchTradesResponse(market: Market, request: Dict): Promise<Dict>;
     /**
      * @method
      * @name xt#fetchMyTrades
@@ -128,6 +134,7 @@ export default class xt extends Exchange {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/en/latest/manual.html?#public-trades}
      */
     fetchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
+    fetchMyTradesResponse(market: Market, request: Dict, limit: Int, params?: Dict): Promise<Dict>;
     parseTrade(trade: Dict, market?: Market): Trade;
     /**
      * @method
@@ -139,6 +146,7 @@ export default class xt extends Exchange {
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/en/latest/manual.html?#balance-structure}
      */
     fetchBalance(params?: Dict): Promise<Balances>;
+    fetchBalanceResponse(subType: Str, isContractWallet: boolean, params?: Dict): Promise<Dict>;
     parseBalanceList(response: List): Balances;
     /**
      * @method
@@ -181,8 +189,9 @@ export default class xt extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
      */
     createOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
-    createSpotOrder(symbol: string, type: OrderType, side: OrderSide, amount: any, price?: Num, params?: Dict): Promise<Order>;
-    createContractOrder(symbol: string, type: OrderType, side: OrderSide, amount: any, price?: Num, params?: Dict): Promise<Order>;
+    createSpotOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
+    createContractOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
+    createContractOrderResponse(market: Market, symbol: string, orderType: OrderType, side: OrderSide, request: Dict, price: Num, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name xt#fetchOrder
@@ -201,6 +210,7 @@ export default class xt extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
      */
     fetchOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
+    fetchOrderResponse(orderId: string, market: Market, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name xt#fetchOrders
@@ -218,7 +228,9 @@ export default class xt extends Exchange {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
      */
     fetchOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
+    fetchOrdersResponse(market: Market, request: Dict, params?: Dict): Promise<Dict>;
     fetchOrdersByStatus(status: string, symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
+    fetchOrdersByStatusResponse(status: string, marketType: Str, subType: Str, trailing: boolean, request: Dict, limit?: Int, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name xt#fetchOpenOrders
@@ -294,6 +306,7 @@ export default class xt extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
      */
     cancelOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
+    cancelOrderResponse(orderId: string, marketType: Str, subType: Str, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name xt#cancelAllOrders
@@ -311,6 +324,7 @@ export default class xt extends Exchange {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
      */
     cancelAllOrders(symbol?: Str, params?: Dict): Promise<Order[]>;
+    cancelAllOrdersResponse(market: Market, request: Dict, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name xt#cancelOrders
@@ -438,7 +452,7 @@ export default class xt extends Exchange {
      * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}
      */
     fetchLeverageTiers(symbols?: Strings, params?: Dict): Promise<LeverageTiers>;
-    parseLeverageTiers(response: any, symbols?: Strings, marketIdKey?: Str): LeverageTiers;
+    parseLeverageTiers(response: List, symbols?: Strings, marketIdKey?: Str): LeverageTiers;
     /**
      * @method
      * @name xt#fetchMarketLeverageTiers
@@ -449,7 +463,7 @@ export default class xt extends Exchange {
      * @returns {object} a [leverage tiers structure]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}
      */
     fetchMarketLeverageTiers(symbol: string, params?: Dict): Promise<LeverageTier[]>;
-    parseMarketLeverageTiers(info: any, market?: Market): LeverageTier[];
+    parseMarketLeverageTiers(info: NullableDict, market?: Market): LeverageTier[];
     /**
      * @method
      * @name xt#fetchFundingRateHistory
@@ -623,11 +637,6 @@ export default class xt extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     editOrder(id: string, symbol: string, type: OrderType, side: OrderSide, amount?: Num, price?: Num, params?: Dict): Promise<Order>;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
-    sign(path: string, api?: string[], method?: string, params?: Dict): {
-        url: string;
-        method: string;
-        body: Str;
-        headers: Dict;
-    };
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
+    sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
 }

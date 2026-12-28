@@ -7,18 +7,18 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testUrlencodeWithArrayRepeat()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            Dictionary<string, object> dict2 = new Dictionary<string, object>() {
-                { "a", 1 },
-                { "product_ids", new List<object>() {"AA", "BB"} },
-            };
-            string expected2a = "a=1&product_ids=AA&product_ids=BB";
-            string expected2b = "product_ids=AA&product_ids=BB&a=1";
-            string result2 = exchange.urlencodeWithArrayRepeat(dict2);
-            Assert((result2 == expected2a) || (result2 == expected2b), ((((("urlencodeWithArrayRepeat: expected " + expected2a) + " or ") + expected2b) + " but got ") + result2));
-        }
+    public void testUrlencodeWithArrayRepeat()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        Dictionary<string, object> dict2 = new Dictionary<string, object> {
+            ["a"] = 1,
+            ["product_ids"] = new List<object> {"AA", "BB"},
+        };
+        string expected2a = "a=1&product_ids=AA&product_ids=BB";
+        string expected2b = "product_ids=AA&product_ids=BB&a=1";
+        string result2 = exchange.urlencodeWithArrayRepeat(dict2);
+        Assert(((result2 == expected2a) || (result2 == expected2b)), ((((("urlencodeWithArrayRepeat: expected " + expected2a) + " or ") + expected2b) + " but got ") + result2));
+    }
 }

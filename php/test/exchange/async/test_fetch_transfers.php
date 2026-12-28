@@ -14,7 +14,7 @@ include_once PATH_TO_CCXT . '/test/exchange/base/test_transfer.php';
 function test_fetch_transfers($exchange, $skipped_properties, $code) {
     return Async\async(function () use ($exchange, $skipped_properties, $code) {
         $method = 'fetchTransfers';
-        $transfers = \React\Async\await($exchange->fetch_transfers($code));
+        $transfers = Async\await($exchange->fetch_transfers($code));
         assert_non_emtpy_array($exchange, $skipped_properties, $method, $transfers, $code);
         for ($i = 0; $i < count($transfers); $i++) {
             test_transfer($exchange, $skipped_properties, $method, $transfers[$i], $code);

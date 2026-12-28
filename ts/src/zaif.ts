@@ -6,7 +6,7 @@ import Exchange from './abstract/zaif.js';
 import { ExchangeError, BadRequest } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE, ROUND, DECIMAL_PLACES, PAD_WITH_ZERO } from './base/functions/number.js';
-import type { Balances, Currency, Dict, NullableDict, Int, List, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction, int, Fee, Endpoint, Bool } from './base/types.js';
+import type { BalanceAccount, Balances, Currency, Dict, NullableDict, Int, List, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction, int, Fee, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -347,7 +347,7 @@ export default class zaif extends Exchange {
             const currencyId = currencyIds[i];
             const code = this.safeCurrencyCode (currencyId);
             const balance = this.safeString (funds, currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = balance;
             account['total'] = balance;
             if (deposit !== undefined) {
@@ -575,9 +575,10 @@ export default class zaif extends Exchange {
             throw new ExchangeError (this.id + ' createOrder() allows limit orders only');
         }
         const market = this.market (symbol);
+        const action = (side === 'buy') ? 'bid' : 'ask';
         const request: Dict = {
             'currency_pair': market['id'],
-            'action': (side === 'buy') ? 'bid' : 'ask',
+            'action': action,
             'amount': amount,
             'price': price,
         };
@@ -854,7 +855,7 @@ export default class zaif extends Exchange {
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiName = api[0];
-        const baseApiUrl = this.safeString (this.urls['api'], 'rest');
+        const baseApiUrl: Str = this.urls['api']['rest'];
         if (baseApiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
@@ -888,7 +889,7 @@ export default class zaif extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }

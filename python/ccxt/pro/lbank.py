@@ -7,10 +7,10 @@ import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Str, Ticker, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import BadRequest
 from ccxt.base.errors import NotSupported
 from ccxt.base.errors import NetworkError
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import ExchangeError
 
 
 class lbank(ccxt.async_support.lbank):
@@ -56,16 +56,14 @@ class lbank(ccxt.async_support.lbank):
                     },
                 },
             },
-            'streaming': {
-            },
-            'exceptions': {
-            },
+            'streaming': {},
+            'exceptions': {},
         })
 
     def request_id(self) -> int:
         self.lock_id()
         previousValue = self.safe_integer(self.options, 'requestId', 0)
-        newValue = self.sum(previousValue, 1)
+        newValue = (previousValue + 1)
         self.options['requestId'] = newValue
         self.unlock_id()
         return newValue
@@ -73,13 +71,13 @@ class lbank(ccxt.async_support.lbank):
     def check_contract_market(self, market: Market, methodName: str):
         # the spot ws rejects futures ids and lbank's contract ws protocol is not published,
         # see https://github.com/ccxt/ccxt/issues/26864
-        if (market is not None) and (self.safe_bool(market, 'contract', False)):
+        if (market is not None) and (market['contract']):
             marketType = self.safe_string(market, 'type', '')
             raise NotSupported(self.id + ' ' + methodName + '() does not support ' + marketType + ' markets yet')
 
-    async def un_subscribe(self, subHash: str, request: dict, subscription: dict, params: dict = {}):
+    async def un_subscribe(self, subHash: str, request: dict, subscription: dict, params: dict = {}) -> bool:
         """
- @ignore
+        @ignore
         sends an unsubscribe request and drops the subscription and its cache
         :param str subHash: the messageHash the watch method subscribed with
         :param dict request: the unsubscribe request
@@ -105,7 +103,6 @@ class lbank(ccxt.async_support.lbank):
 
     async def fetch_ohlcv_ws(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
         https://www.lbank.com/en-US/docs/index.html#request-amp-subscription-instruction
 
         watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
@@ -121,7 +118,7 @@ class lbank(ccxt.async_support.lbank):
         market = self.market(symbol)
         self.check_contract_market(market, 'fetchOHLCVWs')
         url = self.urls['api']['ws']
-        watchOHLCVOptions = self.safe_dict(self.options, 'watchOHLCV', {})
+        watchOHLCVOptions = self.options['watchOHLCV']
         timeframes = self.safe_dict(watchOHLCVOptions, 'timeframes', {})
         timeframeId = self.safe_string(timeframes, timeframe, timeframe)
         messageHash = 'fetchOHLCV:' + market['symbol'] + ':' + timeframeId
@@ -142,7 +139,6 @@ class lbank(ccxt.async_support.lbank):
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
         https://www.lbank.com/en-US/docs/index.html#subscription-of-k-line-data
 
         watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
@@ -157,7 +153,7 @@ class lbank(ccxt.async_support.lbank):
             await self.load_markets()
         market = self.market(symbol)
         self.check_contract_market(market, 'watchOHLCV')
-        watchOHLCVOptions = self.safe_dict(self.options, 'watchOHLCV', {})
+        watchOHLCVOptions = self.options['watchOHLCV']
         timeframes = self.safe_dict(watchOHLCVOptions, 'timeframes', {})
         timeframeId = self.safe_string(timeframes, timeframe, timeframe)
         messageHash = 'ohlcv:' + market['symbol'] + ':' + timeframeId
@@ -175,22 +171,21 @@ class lbank(ccxt.async_support.lbank):
             limitResolved = ohlcv.getLimit(symbol, limit)
         return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
 
-    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> object:
+    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> bool:
         """
-
         https://www.lbank.com/en-US/docs/index.html#subscription-of-k-line-data
 
         unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
         :param str symbol: unified symbol of the market to unwatch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns boolean: True once the unsubscribe request has been sent(lbank does not acknowledge it)
+        :returns boolean: True once the unsubscribe request has been sent (lbank does not acknowledge it)
         """
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
         self.check_contract_market(market, 'unWatchOHLCV')
-        watchOHLCVOptions = self.safe_dict(self.options, 'watchOHLCV', {})
+        watchOHLCVOptions = self.options['watchOHLCV']
         timeframes = self.safe_dict(watchOHLCVOptions, 'timeframes', {})
         timeframeId = self.safe_string(timeframes, timeframe)
         if timeframeId is None:
@@ -203,9 +198,11 @@ class lbank(ccxt.async_support.lbank):
         }
         subscription = {
             'topic': 'ohlcv',
-            'symbolsAndTimeframes': [[market['symbol'], timeframe]],
+            'symbolsAndTimeframes': [
+                [market['symbol'], timeframe],
+            ],
         }
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         return await self.un_subscribe('ohlcv:' + symbolValue + ':' + timeframeId, request, subscription, params)
 
     def handle_ohlcv(self, client: Client, message: dict):
@@ -262,7 +259,7 @@ class lbank(ccxt.async_support.lbank):
         #
         marketId = self.safe_string(message, 'pair')
         symbol = self.safe_symbol(marketId, None, '_')
-        watchOHLCVOptions = self.safe_dict(self.options, 'watchOHLCV', {})
+        watchOHLCVOptions = self.options['watchOHLCV']
         timeframes = self.safe_dict(watchOHLCVOptions, 'timeframes', {})
         records = self.safe_list(message, 'records')
         timeframeId = ''
@@ -270,19 +267,19 @@ class lbank(ccxt.async_support.lbank):
         if records is not None:
             timeframeId = self.safe_string(message, 'kbar', '')
             messageHash = 'fetchOHLCV:' + symbol + ':' + timeframeId
-        else:  # from subscription
+        else:
             timeframeId = self.safe_string(self.safe_dict(message, 'kbar', {}), 'slot', '')
             messageHash = 'ohlcv:' + symbol + ':' + timeframeId
             if not (messageHash in client.subscriptions):
                 # a candle lbank pushed before it processed an unWatchOHLCV, which it does not acknowledge
                 return
         timeframe = self.find_timeframe(timeframeId, timeframes)
-        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-        stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
-        if stored is None:
+        symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+        if not (timeframe in symbolOhlcvs):
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-            stored = ArrayCacheByTimestamp(limit)
-            self.ohlcvs[symbol][timeframe] = stored
+            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+            self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
+        stored = self.ohlcvs[symbol][timeframe]
         if records is not None:
             rawOHLCV = self.safe_list(records, 0, [])
             parsed = [
@@ -310,7 +307,6 @@ class lbank(ccxt.async_support.lbank):
 
     async def fetch_ticker_ws(self, symbol: str, params: dict = {}) -> Ticker:
         """
-
         https://www.lbank.com/en-US/docs/index.html#request-amp-subscription-instruction
 
         fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
@@ -335,7 +331,6 @@ class lbank(ccxt.async_support.lbank):
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
-
         https://www.lbank.com/en-US/docs/index.html#market
 
         watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
@@ -469,7 +464,6 @@ class lbank(ccxt.async_support.lbank):
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://www.lbank.com/en-US/docs/index.html#trade-record
 
         get the list of most recent trades for a particular symbol
@@ -495,15 +489,14 @@ class lbank(ccxt.async_support.lbank):
         result = self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
         return self.sort_by(result, 'timestamp')  # needed bcz of https://github.com/ccxt/ccxt/actions/runs/21364685870/job/61493905690?pr=27750#step:11:1067
 
-    async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> bool:
         """
-
         https://www.lbank.com/en-US/docs/index.html#trade-record
 
         unWatches the list of most recent trades for a particular symbol
         :param str symbol: unified symbol of the market to unwatch trades for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns boolean: True once the unsubscribe request has been sent(lbank does not acknowledge it)
+        :returns boolean: True once the unsubscribe request has been sent (lbank does not acknowledge it)
         """
         if self.markets is None:
             await self.load_markets()
@@ -518,7 +511,7 @@ class lbank(ccxt.async_support.lbank):
             'topic': 'trades',
             'symbols': [market['symbol']],
         }
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         return await self.un_subscribe('trades:' + symbolValue, request, subscription, params)
 
     def handle_trades(self, client: Client, message: dict):
@@ -556,21 +549,19 @@ class lbank(ccxt.async_support.lbank):
         if (rawTrade is not None) and not (subHash in client.subscriptions):
             # a trade lbank pushed before it processed an unWatchTrades, which it does not acknowledge
             return
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbol] = ArrayCache(limit)
+        stored = self.trades[symbol]
         rawTrades = self.safe_list(message, 'trades', [rawTrade])
         for i in range(0, len(rawTrades)):
             trade = self.parse_ws_trade(rawTrades[i], market)
             trade['symbol'] = symbol
             stored.append(trade)
-        self.trades[symbol] = stored
         messageHash = 'trades:' + symbol
-        client.resolve(self.trades[symbol], messageHash)
+        client.resolve(stored, messageHash)
         messageHash = 'fetchTrades:' + symbol
-        client.resolve(self.trades[symbol], messageHash)
+        client.resolve(stored, messageHash)
 
     def parse_ws_trade(self, trade: dict | list, market: Market = None) -> Trade:
         #
@@ -594,7 +585,7 @@ class lbank(ccxt.async_support.lbank):
         if timestamp is None:
             timestamp = self.parse8601(datetime)
         rawSide = self.safe_string_2(trade, 'direction', 3)
-        parts = rawSide.split('_')
+        parts = (rawSide).split('_')
         firstPart = self.safe_string(parts, 0)
         secondPart = self.safe_string(parts, 1)
         side = firstPart
@@ -619,7 +610,6 @@ class lbank(ccxt.async_support.lbank):
 
     async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://www.lbank.com/en-US/docs/index.html#update-subscribed-orders
 
         get the list of trades associated with the user
@@ -765,11 +755,11 @@ class lbank(ccxt.async_support.lbank):
 
     def parse_ws_order_status(self, status: Str) -> Str:
         statuses = {
-            '-1': 'canceled',  # Withdrawn
-            '0': 'open',   # Unsettled
-            '1': 'open',   # Partial sale
-            '2': 'closed',  # Completed
-            '4': 'closed',  # Withrawing
+            '-1': 'canceled',
+            '0': 'open',
+            '1': 'open',
+            '2': 'closed',
+            '4': 'closed',
         }
         return self.safe_string(statuses, status, status)
 
@@ -830,10 +820,9 @@ class lbank(ccxt.async_support.lbank):
 
     async def fetch_order_book_ws(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-
         https://www.lbank.com/en-US/docs/index.html#request-amp-subscription-instruction
 
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int|None limit: the maximum amount of order book entries to return
         :param dict params: extra parameters specific to the exchange API endpoint
@@ -858,10 +847,9 @@ class lbank(ccxt.async_support.lbank):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-
         https://www.lbank.com/en-US/docs/index.html#market-depth
 
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int|None limit: the maximum amount of order book entries to return
         :param dict params: extra parameters specific to the exchange API endpoint
@@ -1005,8 +993,8 @@ class lbank(ccxt.async_support.lbank):
             'orderUpdate': self.handle_orders,
             'assetUpdate': self.handle_balance,
         }
-        handler = self.safe_value(handlers, type)
-        if handler is not None:
+        if (type is not None) and (type in handlers):
+            handler = handlers[type]
             handler(client, message)
 
     async def authenticate(self, params: dict = {}) -> Str:
@@ -1038,7 +1026,7 @@ class lbank(ccxt.async_support.lbank):
                     raise ExchangeError(self.id + ' failed to get subscribe key')
                 client.subscriptions['authenticated'] = {
                     'key': self.safe_string(response, 'data'),
-                    'expires': self.sum(now, 3300000),  # SubscribeKey lasts one hour, refresh it every 55 minutes
+                    'expires': (now + 3300000),
                 }
             else:
                 expires = self.safe_integer(authenticated, 'expires', 0)
@@ -1055,7 +1043,7 @@ class lbank(ccxt.async_support.lbank):
                         raise ExchangeError(self.id + ' failed to refresh the SubscribeKey')
                     client.subscriptions['authenticated'] = {
                         'key': self.safe_string(authenticated, 'key'),
-                        'expires': self.sum(now, 3300000),  # SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                        'expires': (now + 3300000),
                     }
             # settle the flight through the client so that every write to the
             # futures map happens inside the base class

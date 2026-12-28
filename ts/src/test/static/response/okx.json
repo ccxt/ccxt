@@ -10119,6 +10119,43 @@
                 }
             }
         ],
+        "addMargin": [
+            {
+                "description": "add margin to an inverse swap position",
+                "method": "addMargin",
+                "input": [
+                    "BTC/USD:BTC",
+                    0.0001
+                ],
+                "httpResponse": {
+                    "code": "0",
+                    "data": [
+                        {
+                            "amt": "0.0001",
+                            "instId": "BTC-USD-SWAP",
+                            "type": "add"
+                        }
+                    ],
+                    "msg": ""
+                },
+                "parsedResponse": {
+                    "info": {
+                        "amt": "0.0001",
+                        "instId": "BTC-USD-SWAP",
+                        "type": "add"
+                    },
+                    "symbol": "BTC/USD:BTC",
+                    "type": "add",
+                    "marginMode": "isolated",
+                    "amount": 0.0001,
+                    "code": "BTC",
+                    "total": null,
+                    "status": "ok",
+                    "timestamp": null,
+                    "datetime": null
+                }
+            }
+        ],
         "fetchLedger": [
             {
                 "description": "fetch ledger",

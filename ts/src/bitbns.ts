@@ -6,7 +6,7 @@ import Exchange from './abstract/bitbns.js';
 import { ExchangeError, ArgumentsRequired, InsufficientFunds, OrderNotFound, BadRequest, BadSymbol } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Currency, Dict, NullableDict, Int, List, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, int, DepositAddress, Fee, FeeString, Status, Endpoint, Bool } from './base/types.js';
+import type { BalanceAccount, Balances, Currency, Dict, NullableDict, Int, List, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, int, DepositAddress, Fee, FeeString, Status, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -311,7 +311,7 @@ export default class bitbns extends Exchange {
             // INR markets don't need a _INR prefix
             let uppercaseId: Str = baseId;
             if (usdt) {
-                uppercaseId = (baseId + '_' + quoteId);
+                uppercaseId = (baseId + '_USDT');
             }
             result.push ({
                 'id': id,
@@ -533,7 +533,7 @@ export default class bitbns extends Exchange {
                 const usedCurrencyId = this.safeString (parts, 1, '');
                 let currencyId = this.safeString (parts, 1);
                 // note that "Money" stands for INR - the only fiat in bitbns
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['free'] = this.safeString (data, key);
                 account['used'] = this.safeString (data, 'inorder' + usedCurrencyId);
                 if (currencyId === 'Money') {
@@ -725,12 +725,8 @@ export default class bitbns extends Exchange {
         if (trailRate !== undefined) {
             request['trail_rate'] = this.priceToPrecision (symbol, trailRate);
         }
-        let response = undefined;
-        if (type === 'limit') {
-            response = await this.v2PostOrders (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.v1PostPlaceMarketOrderQntySymbol (this.extend (request, paramsOmitted));
-        }
+        const requestParams: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (type === 'limit') ? await this.v2PostOrders (requestParams) : await this.v1PostPlaceMarketOrderQntySymbol (requestParams);
         //
         //     {
         //         "data":"Successfully placed bid to purchase currency",
@@ -864,10 +860,11 @@ export default class bitbns extends Exchange {
         if (market['quoteId'] === 'USDT') {
             quoteSide = 'usdtListOpen';
         }
+        const side = (isTrigger === true) ? (quoteSide + 'StopOrders') : (quoteSide + 'Orders');
         const request: Dict = {
             'symbol': market['uppercaseId'],
             'page': 0,
-            'side': (isTrigger === true) ? (quoteSide + 'StopOrders') : (quoteSide + 'Orders'),
+            'side': side,
         };
         const response = await this.v2PostGetordersnew (this.extend (request, paramsOmitted));
         //
@@ -1332,7 +1329,7 @@ export default class bitbns extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

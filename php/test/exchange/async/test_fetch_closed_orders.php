@@ -14,13 +14,13 @@ include_once PATH_TO_CCXT . '/test/exchange/base/test_order.php';
 function test_fetch_closed_orders($exchange, $skipped_properties, $symbol) {
     return Async\async(function () use ($exchange, $skipped_properties, $symbol) {
         $method = 'fetchClosedOrders';
-        $orders = \React\Async\await($exchange->fetch_closed_orders($symbol));
+        $orders = Async\await($exchange->fetch_closed_orders($symbol));
         assert_non_emtpy_array($exchange, $skipped_properties, $method, $orders, $symbol);
         $now = $exchange->milliseconds();
         for ($i = 0; $i < count($orders); $i++) {
             $order = $orders[$i];
             test_order($exchange, $skipped_properties, $method, $order, $symbol, $now);
-            assert_in_array($exchange, $skipped_properties, $method, $order, 'status', ['closed', 'canceled']);
+            assert_in_array($exchange, $skipped_properties, $method, $order, 'status', array('closed', 'canceled'));
         }
         assert_timestamp_order($exchange, $method, $symbol, $orders);
         return true;

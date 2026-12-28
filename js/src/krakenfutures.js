@@ -504,6 +504,10 @@ export default class krakenfutures extends Exchange {
                     symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd(expiry);
                 }
             }
+            // tradeable stays true on contracts that already stopped trading
+            const suspended = this.safeBool(market, 'suspended', false);
+            const expired = this.safeBool(market, 'isExpired', false);
+            const active = (this.safeBool(market, 'tradeable') === true) && (!suspended) && (!expired);
             result.push({
                 'id': id,
                 'symbol': symbol,
@@ -520,13 +524,13 @@ export default class krakenfutures extends Exchange {
                 'future': future,
                 'option': false,
                 'index': index,
-                'active': this.safeBool(market, 'tradeable'),
+                'active': active,
                 'contract': contract,
                 'linear': linear,
                 'inverse': inverse,
                 'contractSize': this.safeNumber(market, 'contractSize'),
-                'taker': this.safeNumber(this.fees['trading'], 'taker'),
-                'maker': this.safeNumber(this.fees['trading'], 'maker'),
+                'taker': this.fees['trading']['taker'],
+                'maker': this.fees['trading']['maker'],
                 'maintenanceMarginRate': undefined,
                 'expiry': expiry,
                 'expiryDatetime': this.iso8601(expiry),
@@ -543,7 +547,8 @@ export default class krakenfutures extends Exchange {
                     },
                     'amount': {
                         'min': undefined,
-                        'max': undefined,
+                        // the venue caps the position size, it has no per-order maximum
+                        'max': this.safeNumber(market, 'maxPositionSize'),
                     },
                     'price': {
                         'min': undefined,
@@ -558,7 +563,7 @@ export default class krakenfutures extends Exchange {
                 'info': market,
             });
         }
-        const settlementCurrencies = this.safeList(this.safeDict(this.options, 'settlementCurrencies', {}), 'flex', []);
+        const settlementCurrencies = this.safeList(this.options['settlementCurrencies'], 'flex', []);
         const currencies = [];
         for (let i = 0; i < settlementCurrencies.length; i++) {
             const code = this.safeString(settlementCurrencies, i, '');
@@ -771,10 +776,10 @@ export default class krakenfutures extends Exchange {
         let baseVolume = undefined;
         const isIndex = this.safeBool(marketResolved, 'index', false);
         if (!isIndex) {
-            if (this.safeBool(marketResolved, 'linear', false)) {
+            if (marketResolved['linear']) {
                 baseVolume = volume;
             }
-            else if (this.safeBool(marketResolved, 'inverse', false)) {
+            else if (marketResolved['inverse']) {
                 baseVolume = Precise.stringDiv(quoteVolume, vwap);
             }
         }
@@ -1269,6 +1274,7 @@ export default class krakenfutures extends Exchange {
                 'rate': feeRate,
             };
         }
+        const amountValue = linear ? amount : undefined;
         return this.safeTrade({
             'info': trade,
             'id': id,
@@ -1280,7 +1286,7 @@ export default class krakenfutures extends Exchange {
             'side': side,
             'takerOrMaker': takerOrMaker,
             'price': price,
-            'amount': linear ? amount : undefined,
+            'amount': amountValue,
             'cost': cost,
             'fee': fee,
         });
@@ -1293,7 +1299,7 @@ export default class krakenfutures extends Exchange {
             throw new ArgumentsRequired(this.id + ' requires a side argument');
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol');
+        const symbolValue = market['symbol'];
         let typeValue = this.safeString(params, 'orderType', type);
         const timeInForce = this.safeString(params, 'timeInForce');
         const [postOnly, paramsPostOnly] = this.handlePostOnly(typeValue === 'market', typeValue === 'post', params);
@@ -1709,8 +1715,9 @@ export default class krakenfutures extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
+        const timeoutSeconds = (timeout > 0) ? (this.parseToInt(timeout / 1000)) : 0;
         const request = {
-            'timeout': (timeout > 0) ? (this.parseToInt(timeout / 1000)) : 0,
+            'timeout': timeoutSeconds,
         };
         const response = await this.privatePostCancelallordersafter(this.extend(request, params));
         //
@@ -1824,14 +1831,8 @@ export default class krakenfutures extends Exchange {
             request['since'] = since;
         }
         const isTrigger = this.safeBool2(params, 'trigger', 'stop', false);
-        let response;
         const paramsOmitted = this.omit(params, ['trigger', 'stop']);
-        if (isTrigger) {
-            response = await this.historyGetTriggers(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.historyGetOrders(this.extend(request, params));
-        }
+        const response = (isTrigger) ? await this.historyGetTriggers(this.extend(request, paramsOmitted)) : await this.historyGetOrders(this.extend(request, params));
         const allOrders = this.safeList(response, 'elements', []);
         const closedOrders = [];
         for (let i = 0; i < allOrders.length; i++) {
@@ -1885,15 +1886,9 @@ export default class krakenfutures extends Exchange {
         if (since !== undefined) {
             request['since'] = since;
         }
-        let response;
         const isTrigger = this.safeBool2(params, 'trigger', 'stop', false);
         const paramsOmitted = this.omit(params, ['trigger', 'stop']);
-        if (isTrigger) {
-            response = await this.historyGetTriggers(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.historyGetOrders(this.extend(request, params));
-        }
+        const response = (isTrigger) ? await this.historyGetTriggers(this.extend(request, paramsOmitted)) : await this.historyGetOrders(this.extend(request, params));
         const allOrders = this.safeList(response, 'elements', []);
         const canceledAndRejected = [];
         for (let i = 0; i < allOrders.length; i++) {
@@ -3182,7 +3177,7 @@ export default class krakenfutures extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadRequest(this.id + ' fetchFundingRateHistory() supports swap contracts only');
         }
         const request = {
@@ -3636,7 +3631,7 @@ export default class krakenfutures extends Exchange {
             const marketId = this.safeString(market, 'id', '');
             const splitId = marketId.split('_');
             const splitMarketId = this.safeString(splitId, 1, '');
-            if (this.safeBool(market, 'inverse', false)) {
+            if (market['inverse']) {
                 return 'fi_' + splitMarketId;
             }
             else {
@@ -3683,20 +3678,19 @@ export default class krakenfutures extends Exchange {
         const request = {
             'amount': amount,
         };
-        let response;
         if (toAccount === 'spot') {
             if (this.parseKrakenAccountName(fromAccount) !== 'cash') {
                 throw new BadRequest(this.id + ' transfer cannot transfer from ' + fromAccount + ' to ' + toAccount);
             }
             request['currency'] = currency['id'];
-            response = await this.privatePostWithdrawal(this.extend(request, params));
         }
         else {
             request['fromAccount'] = this.parseKrakenAccountName(fromAccount);
             request['toAccount'] = this.parseKrakenAccountName(toAccount);
             request['unit'] = currency['id'];
-            response = await this.privatePostTransfer(this.extend(request, params));
         }
+        const requestParams = this.extend(request, params);
+        const response = (toAccount === 'spot') ? await this.privatePostWithdrawal(requestParams) : await this.privatePostTransfer(requestParams);
         //
         //    {
         //        "result": "success",
@@ -3786,7 +3780,7 @@ export default class krakenfutures extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const marketIdUpper = this.safeString(market, 'id');
+        const marketIdUpper = market['id'];
         if (marketIdUpper === undefined) {
             throw new ArgumentsRequired(this.id + ' marketId is required');
         }
@@ -3844,11 +3838,12 @@ export default class krakenfutures extends Exchange {
         const methodVersions = this.safeDict(apiVersions, method, {});
         const defaultVersion = this.safeString(methodVersions, path, this.version);
         const version = this.safeString(params, 'version', defaultVersion);
+        const apiVersion = (version !== undefined) ? version : 'v3';
         const paramsOmitted = this.omit(params, 'version');
         const apiAccess = this.safeDict(this.options['access'], apiName, {});
         const methodAccess = this.safeDict(apiAccess, method, {});
         const access = this.safeString(methodAccess, path, 'public');
-        const endpoint = version + '/' + this.implodeParams(path, paramsOmitted);
+        const endpoint = apiVersion + '/' + this.implodeParams(path, paramsOmitted);
         const paramsOmitted2 = this.omit(paramsOmitted, this.extractParams(path));
         let query = endpoint;
         let postData = '';

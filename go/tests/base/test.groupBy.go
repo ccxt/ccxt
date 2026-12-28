@@ -8,39 +8,9 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestGroupBy() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	var sampleArray []any = []any{map[string]any{
-		"foo": "a",
-	}, map[string]any{
-		"foo": "b",
-	}, map[string]any{
-		"foo": "c",
-	}, map[string]any{
-		"foo": "b",
-	}, map[string]any{
-		"foo": "c",
-	}, map[string]any{
-		"foo": "c",
-	}}
-	var currentValue map[string]any = exchange.GroupBy(sampleArray, "foo")
-	var storedValue map[string]any = map[string]any{
-		"a": []any{map[string]any{
-			"foo": "a",
-		}},
-		"b": []any{map[string]any{
-			"foo": "b",
-		}, map[string]any{
-			"foo": "b",
-		}},
-		"c": []any{map[string]any{
-			"foo": "c",
-		}, map[string]any{
-			"foo": "c",
-		}, map[string]any{
-			"foo": "c",
-		}},
-	}
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	sampleArray := []any{map[string]any{"foo": "a"}, map[string]any{"foo": "b"}, map[string]any{"foo": "c"}, map[string]any{"foo": "b"}, map[string]any{"foo": "c"}, map[string]any{"foo": "c"}}
+	currentValue := exchange.GroupBy(sampleArray, "foo")
+	storedValue := map[string]any{"a": []any{map[string]any{"foo": "a"}}, "b": []any{map[string]any{"foo": "b"}, map[string]any{"foo": "b"}}, "c": []any{map[string]any{"foo": "c"}, map[string]any{"foo": "c"}, map[string]any{"foo": "c"}}}
 	AssertDeepEqual(exchange, nil, "testGroupBy", currentValue, storedValue)
 }

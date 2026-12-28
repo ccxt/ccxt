@@ -8,9 +8,9 @@ namespace ccxt\async;
 use Exception; // a common import
 use ccxt\async\abstract\bigone as Exchange;
 use ccxt\ExchangeError;
-use ccxt\ArgumentsRequired;
-use ccxt\InvalidOrder;
 use ccxt\NotSupported;
+use ccxt\InvalidOrder;
+use ccxt\ArgumentsRequired;
 use ccxt\Precise;
 use React\Async;
 use React\Promise;
@@ -23,15 +23,15 @@ class bigone extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bigone',
             'name' => 'BigONE',
-            'countries' => array( 'CN' ),
+            'countries' => array('CN'),
             'version' => 'v3',
-            'rateLimit' => 20, // 500 requests per 10 seconds
+            'rateLimit' => 20,
             'has' => array(
                 'CORS' => null,
                 'spot' => true,
                 'margin' => false,
                 'swap' => true,
-                'future' => null, // has but unimplemented
+                'future' => null,
                 'option' => false,
                 'borrowCrossMargin' => false,
                 'borrowIsolatedMargin' => false,
@@ -109,7 +109,7 @@ class bigone extends Exchange {
                 '1w' => 'week1',
                 '1M' => 'month1',
             ),
-            'hostname' => 'big.one', // or 'bigone.com'
+            'hostname' => 'big.one',
             'urls' => array(
                 'logo' => 'https://github.com/user-attachments/assets/4e5cfd53-98cc-4b90-92cd-0d7b512653d1',
                 'api' => array(
@@ -127,71 +127,153 @@ class bigone extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'ping' => array( 'cost' => 1 ),
-                        'asset_pairs' => array( 'cost' => 1 ),
-                        'asset_pairs/{asset_pair_name}/depth' => array( 'cost' => 1 ),
-                        'asset_pairs/{asset_pair_name}/trades' => array( 'cost' => 1 ),
-                        'asset_pairs/{asset_pair_name}/ticker' => array( 'cost' => 1 ),
-                        'asset_pairs/{asset_pair_name}/candles' => array( 'cost' => 1 ),
-                        'asset_pairs/tickers' => array( 'cost' => 1 ),
+                        'ping' => array(
+                            'cost' => 1,
+                        ),
+                        'asset_pairs' => array(
+                            'cost' => 1,
+                        ),
+                        'asset_pairs/{asset_pair_name}/depth' => array(
+                            'cost' => 1,
+                        ),
+                        'asset_pairs/{asset_pair_name}/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'asset_pairs/{asset_pair_name}/ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'asset_pairs/{asset_pair_name}/candles' => array(
+                            'cost' => 1,
+                        ),
+                        'asset_pairs/tickers' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'accounts' => array( 'cost' => 1 ),
-                        'fund/accounts' => array( 'cost' => 1 ),
-                        'assets/{asset_symbol}/address' => array( 'cost' => 1 ),
-                        'orders' => array( 'cost' => 1 ),
-                        'orders/{id}' => array( 'cost' => 1 ),
-                        'orders/multi' => array( 'cost' => 1 ),
-                        'trades' => array( 'cost' => 1 ),
-                        'withdrawals' => array( 'cost' => 1 ),
-                        'deposits' => array( 'cost' => 1 ),
+                        'accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'fund/accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'assets/{asset_symbol}/address' => array(
+                            'cost' => 1,
+                        ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/multi' => array(
+                            'cost' => 1,
+                        ),
+                        'trades' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals' => array(
+                            'cost' => 1,
+                        ),
+                        'deposits' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'orders' => array( 'cost' => 1 ),
-                        'orders/{id}/cancel' => array( 'cost' => 1 ),
-                        'orders/cancel' => array( 'cost' => 1 ),
-                        'withdrawals' => array( 'cost' => 1 ),
-                        'transfer' => array( 'cost' => 1 ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/{id}/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals' => array(
+                            'cost' => 1,
+                        ),
+                        'transfer' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'contractPublic' => array(
                     'get' => array(
-                        'symbols' => array( 'cost' => 1 ),
-                        'instruments' => array( 'cost' => 1 ),
-                        'depth@{symbol}/snapshot' => array( 'cost' => 1 ),
-                        'instruments/difference' => array( 'cost' => 1 ),
-                        'instruments/prices' => array( 'cost' => 1 ),
+                        'symbols' => array(
+                            'cost' => 1,
+                        ),
+                        'instruments' => array(
+                            'cost' => 1,
+                        ),
+                        'depth@{symbol}/snapshot' => array(
+                            'cost' => 1,
+                        ),
+                        'instruments/difference' => array(
+                            'cost' => 1,
+                        ),
+                        'instruments/prices' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'contractPrivate' => array(
                     'get' => array(
-                        'accounts' => array( 'cost' => 1 ),
-                        'orders/{id}' => array( 'cost' => 1 ),
-                        'orders' => array( 'cost' => 1 ),
-                        'orders/opening' => array( 'cost' => 1 ),
-                        'orders/count' => array( 'cost' => 1 ),
-                        'orders/opening/count' => array( 'cost' => 1 ),
-                        'trades' => array( 'cost' => 1 ),
-                        'trades/count' => array( 'cost' => 1 ),
+                        'accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/opening' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/count' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/opening/count' => array(
+                            'cost' => 1,
+                        ),
+                        'trades' => array(
+                            'cost' => 1,
+                        ),
+                        'trades/count' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'orders' => array( 'cost' => 1 ),
-                        'orders/batch' => array( 'cost' => 1 ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/batch' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'put' => array(
-                        'positions/{symbol}/margin' => array( 'cost' => 1 ),
-                        'positions/{symbol}/risk-limit' => array( 'cost' => 1 ),
+                        'positions/{symbol}/margin' => array(
+                            'cost' => 1,
+                        ),
+                        'positions/{symbol}/risk-limit' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'orders/{id}' => array( 'cost' => 1 ),
-                        'orders/batch' => array( 'cost' => 1 ),
+                        'orders/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/batch' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'webExchange' => array(
                     'get' => array(
-                        'v3/assets' => array( 'cost' => 1 ),
+                        'v3/assets' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -220,7 +302,7 @@ class bigone extends Exchange {
                 ),
                 'exchangeMillisecondsCorrection' => -100,
                 'fetchCurrencies' => array(
-                    'webApiEnable' => true, // fetches from WEB
+                    'webApiEnable' => true,
                     'webApiRetries' => 5,
                     'webApiMuteFailure' => true,
                 ),
@@ -294,36 +376,6 @@ class bigone extends Exchange {
                     'VSYS' => 'VSystems',
                     'WAX' => 'WAX',
                     'ZEC' => 'Zcash',
-                    // todo: uncomment after consensus
-                    // 'BITSHARES_OLD': 'Bitshares',
-                    // 'BITSHARES_NEW': 'NewBitshares',
-                    // 'MOBILECOIN': 'Mobilecoin',
-                    // 'LBRY': 'Lbry',
-                    // 'ZEEPIN': 'Zeepin',
-                    // 'WAYFCOIN': 'Wayfcoin',
-                    // 'UCACOIN': 'Ucacoin',
-                    // 'VANILLACASH': 'Vcash',
-                    // 'LAMDEN': 'Lamden',
-                    // 'GXSHARES': 'Gxshares',
-                    // 'ICP': 'Dfinity',
-                    // 'CLOVER': 'Clover',
-                    // 'CLASSZZ': 'Classzz',
-                    // 'CLASSZZ_V2': 'ClasszzV2',
-                    // 'CHAINX_V2': 'ChainxV2',
-                    // 'BITCOINDIAMON': 'BitcoinDiamond',
-                    // 'BITCOINGOLD': 'BitcoinGold',
-                    // 'BUTTRUSTSYSTEM': 'BitTrustSystem',
-                    // 'BYTOM_V2': 'BytomV2',
-                    // 'LIBONOMY': 'Libonomy',
-                    // 'TERRACLASSIC': 'Terra',
-                    // 'TERRA': 'Terra2',
-                    // 'SUPERBITCOIN': 'SuperBitcoin',
-                    // 'SIACLASSIC': 'Sia',
-                    // 'SIACOIN': 'SiaCore',
-                    // 'PARALLELFINANCE': 'Parallel',
-                    // 'PLCULTIMA': 'Plcu',
-                    // 'PLCULTIMA2': 'Plcu2',
-                    // undetermined: XinFin, YAS, Ycash
                 ),
             ),
             'features' => array(
@@ -333,9 +385,9 @@ class bigone extends Exchange {
                         'marginMode' => false,
                         'triggerPrice' => true,
                         'triggerPriceType' => null,
-                        'triggerDirection' => true, // todo implement
-                        'stopLossPrice' => false, // todo by trigger
-                        'takeProfitPrice' => false, // todo by trigger
+                        'triggerDirection' => true,
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => true,
@@ -351,7 +403,7 @@ class bigone extends Exchange {
                         'selfTradePrevention' => false,
                         'iceberg' => false,
                     ),
-                    'createOrders' => null, // todo: implement
+                    'createOrders' => null,
                     'fetchMyTrades' => array(
                         'marginMode' => false,
                         'limit' => 200,
@@ -433,32 +485,31 @@ class bigone extends Exchange {
             'precisionMode' => TICK_SIZE,
             'exceptions' => array(
                 'exact' => array(
-                    '10001' => '\\ccxt\\BadRequest', // syntax error
-                    '10005' => '\\ccxt\\ExchangeError', // internal error
-                    "Amount's scale must greater than AssetPair's base scale" => '\\ccxt\\InvalidOrder',
-                    "Price mulit with amount should larger than AssetPair's min_quote_value" => '\\ccxt\\InvalidOrder',
-                    '10007' => '\\ccxt\\BadRequest', // parameter error, {"code":10007,"message":"Amount's scale must greater than AssetPair's base scale"}
-                    '10011' => '\\ccxt\\ExchangeError', // system error
-                    '10013' => '\\ccxt\\BadSymbol', // {"code":10013,"message":"Resource not found"}
-                    '10014' => '\\ccxt\\InsufficientFunds', // {"code":10014,"message":"Insufficient funds"}
-                    '10403' => '\\ccxt\\PermissionDenied', // permission denied
-                    '10429' => '\\ccxt\\RateLimitExceeded', // too many requests
-                    '40004' => '\\ccxt\\AuthenticationError', // {"code":40004,"message":"invalid jwt"}
-                    '40103' => '\\ccxt\\AuthenticationError', // invalid otp code
-                    '40104' => '\\ccxt\\AuthenticationError', // invalid asset pin code
-                    '40301' => '\\ccxt\\PermissionDenied', // {"code":40301,"message":"Permission denied withdrawal create"}
-                    '40302' => '\\ccxt\\ExchangeError', // already requested
-                    '40601' => '\\ccxt\\ExchangeError', // resource is locked
-                    '40602' => '\\ccxt\\ExchangeError', // resource is depleted
-                    '40603' => '\\ccxt\\InsufficientFunds', // insufficient resource
-                    '40604' => '\\ccxt\\InvalidOrder', // {"code":40604,"message":"Price exceed the maximum order price"}
-                    '40605' => '\\ccxt\\InvalidOrder', // {"code":40605,"message":"Price less than the minimum order price"}
-                    '40120' => '\\ccxt\\InvalidOrder', // Order is in trading
-                    '40121' => '\\ccxt\\InvalidOrder', // Order is already cancelled or filled
-                    '60100' => '\\ccxt\\BadSymbol', // {"code":60100,"message":"Asset pair is suspended"}
+                    '10001' => '\\ccxt\\BadRequest',
+                    '10005' => '\\ccxt\\ExchangeError',
+                    'Amount\'s scale must greater than AssetPair\'s base scale' => '\\ccxt\\InvalidOrder',
+                    'Price mulit with amount should larger than AssetPair\'s min_quote_value' => '\\ccxt\\InvalidOrder',
+                    '10007' => '\\ccxt\\BadRequest',
+                    '10011' => '\\ccxt\\ExchangeError',
+                    '10013' => '\\ccxt\\BadSymbol',
+                    '10014' => '\\ccxt\\InsufficientFunds',
+                    '10403' => '\\ccxt\\PermissionDenied',
+                    '10429' => '\\ccxt\\RateLimitExceeded',
+                    '40004' => '\\ccxt\\AuthenticationError',
+                    '40103' => '\\ccxt\\AuthenticationError',
+                    '40104' => '\\ccxt\\AuthenticationError',
+                    '40301' => '\\ccxt\\PermissionDenied',
+                    '40302' => '\\ccxt\\ExchangeError',
+                    '40601' => '\\ccxt\\ExchangeError',
+                    '40602' => '\\ccxt\\ExchangeError',
+                    '40603' => '\\ccxt\\InsufficientFunds',
+                    '40604' => '\\ccxt\\InvalidOrder',
+                    '40605' => '\\ccxt\\InvalidOrder',
+                    '40120' => '\\ccxt\\InvalidOrder',
+                    '40121' => '\\ccxt\\InvalidOrder',
+                    '60100' => '\\ccxt\\BadSymbol',
                 ),
-                'broad' => array(
-                ),
+                'broad' => array(),
             ),
             'commonCurrencies' => array(
                 'CRE' => 'Cybereits',
@@ -619,14 +670,14 @@ class bigone extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves data on all $markets for bigone
+         * retrieves data on all markets for bigone
          *
          * @see https://open.big.one/docs/spot_asset_pair.html
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
-        $promises = array( $this->publicGetAssetPairs($params), $this->contractPublicGetSymbols($params) );
+        $promises = array($this->publicGetAssetPairs($params), $this->contractPublicGetSymbols($params));
         $promisesResult = Async\await(Promise\all($promises));
         $response = $this->safe_dict($promisesResult, 0);
         $contractMarkets = $this->safe_list($promisesResult, 1, array());
@@ -754,10 +805,10 @@ class bigone extends Exchange {
             $marketId = $this->safe_string($market, 'symbol');
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
-            if (($base === null) || ($quote === null)) {
+            $settle = $this->safe_currency_code($settleId);
+            if (($base === null) || ($quote === null) || ($settle === null)) {
                 continue;
             }
-            $settle = $this->safe_currency_code($settleId);
             $inverse = $this->safe_bool($market, 'isInverse');
             $result[] = $this->safe_market_structure(array(
                 'id' => $marketId,
@@ -878,11 +929,11 @@ class bigone extends Exchange {
             'ask' => $this->safe_string($ask, 'price'),
             'askVolume' => $this->safe_string($ask, 'quantity'),
             'vwap' => null,
-            'open' => $this->safe_string($ticker, 'open'), // openValue is a broken number, we don't use it
+            'open' => $this->safe_string($ticker, 'open'),
             'close' => $close,
             'last' => $close,
             'previousClose' => null,
-            'change' => $this->safe_string($ticker, 'daily_change'), // last24hPriceChange is incorrect value, eg see PUMPUSDT contract
+            'change' => $this->safe_string($ticker, 'daily_change'),
             'percentage' => null,
             'average' => null,
             'baseVolume' => $this->safe_string_2($ticker, 'volume', 'volume24h'),
@@ -899,13 +950,13 @@ class bigone extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://open.big.one/docs/spot_tickers.html
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -936,7 +987,7 @@ class bigone extends Exchange {
             $ticker = $this->safe_dict($response, 'data', array());
             return $this->parse_ticker($ticker, $market);
         } else {
-            $tickers = Async\await($this->fetch_tickers(array( $symbol ), $paramsMarketType));
+            $tickers = Async\await($this->fetch_tickers(array($symbol), $paramsMarketType));
             $spotTicker = $this->safe_dict($tickers, $symbol);
             return $spotTicker;
         }
@@ -948,13 +999,13 @@ class bigone extends Exchange {
 
     private function do_fetch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
          * @see https://open.big.one/docs/spot_tickers.html
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the ticker for, all $market $tickers are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1006,31 +1057,6 @@ class bigone extends Exchange {
         } else {
             $instruments = Async\await($this->contractPublicGetInstruments($paramsMarketType));
             $data = $this->to_array($instruments);
-            //
-            //    [
-            //        {
-            //            "usdtPrice": 1.00031998,
-            //            "symbol": "BTCUSD",
-            //            "btcPrice": 34700.4,
-            //            "ethPrice": 1787.83,
-            //            "nextFundingRate": 0.00010,
-            //            "fundingRate": 0.00010,
-            //            "latestPrice": 34708.5,
-            //            "last24hPriceChange": 0.0321,
-            //            "indexPrice": 34700.4,
-            //            "volume24h": 261319063,
-            //            "turnover24h": 8204.129380685496,
-            //            "nextFundingTime": 1698285600000,
-            //            "markPrice": 34702.4646738,
-            //            "last24hMaxPrice": 35127.5,
-            //            "volume24hInUsd": 0.0,
-            //            "openValue": 32.88054722085945,
-            //            "last24hMinPrice": 33552.0,
-            //            "openInterest": 1141372.0
-            //        }
-            //        ...
-            //    ]
-            //
         }
         $tickers = $this->parse_tickers($data, $symbolsNormalized);
         return $this->filter_by_array_tickers($tickers, 'symbol', $symbolsNormalized);
@@ -1042,12 +1068,12 @@ class bigone extends Exchange {
 
     private function do_fetch_time($params = array()) {
         /**
-         * fetches the current integer $timestamp in milliseconds from the exchange server
+         * fetches the current integer timestamp in milliseconds from the exchange server
          *
          * @see https://open.big.one/docs/spot_ping.html
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {int} the current integer $timestamp in milliseconds from the exchange server
+         * @return {int} the current integer timestamp in milliseconds from the exchange server
          */
         $response = Async\await($this->publicGetPing($params));
         //
@@ -1073,18 +1099,18 @@ class bigone extends Exchange {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://open.big.one/docs/contract_misc.html#get-$orderbook-snapshot
+         * @see https://open.big.one/docs/contract_misc.html#get-orderbook-snapshot
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($this->safe_bool($market, 'contract', false)) {
+        if ($market['contract']) {
             $request = array(
                 'symbol' => $market['id'],
             );
@@ -1144,13 +1170,13 @@ class bigone extends Exchange {
         }
     }
 
-    public function parse_contract_bids_asks(array $bidsAsks) {
-        $bidsAsksKeys = is_array($bidsAsks) ? array_keys($bidsAsks) : array();
+    public function parse_contract_bids_asks(array $bidsAsks): array {
+        $bidsAsksKeys = (is_array($bidsAsks) ? array_keys($bidsAsks) : array());
         $result = array();
         for ($i = 0; $i < count($bidsAsksKeys); $i++) {
             $price = $bidsAsksKeys[$i];
             $amount = $bidsAsks[$price];
-            $result[] = array( $this->parse_number($price), $this->parse_number($amount) );
+            $result[] = array($this->parse_number($price), $this->parse_number($amount));
         }
         return $result;
     }
@@ -1227,12 +1253,10 @@ class bigone extends Exchange {
             // taker side is not related to buy/sell side
             // the following code is probably a mistake
             $side = ($takerSide === 'ASK') ? 'sell' : 'buy';
-        } else {
-            if ($side === 'BID') {
-                $side = 'buy';
-            } elseif ($side === 'ASK') {
-                $side = 'sell';
-            }
+        } elseif ($side === 'BID') {
+            $side = 'buy';
+        } elseif ($side === 'ASK') {
+            $side = 'sell';
         }
         $makerOrderId = $this->safe_string($trade, 'maker_order_id');
         $takerOrderId = $this->safe_string($trade, 'taker_order_id');
@@ -1268,14 +1292,12 @@ class bigone extends Exchange {
                     $makerCurrencyCode = $this->safe_string($marketResolved, 'quote');
                     $takerCurrencyCode = $this->safe_string($marketResolved, 'base');
                 }
+            } elseif ($takerOrMaker === 'maker') {
+                $makerCurrencyCode = $this->safe_string($marketResolved, 'quote');
+                $takerCurrencyCode = $this->safe_string($marketResolved, 'base');
             } else {
-                if ($takerOrMaker === 'maker') {
-                    $makerCurrencyCode = $this->safe_string($marketResolved, 'quote');
-                    $takerCurrencyCode = $this->safe_string($marketResolved, 'base');
-                } else {
-                    $makerCurrencyCode = $this->safe_string($marketResolved, 'base');
-                    $takerCurrencyCode = $this->safe_string($marketResolved, 'quote');
-                }
+                $makerCurrencyCode = $this->safe_string($marketResolved, 'base');
+                $takerCurrencyCode = $this->safe_string($marketResolved, 'quote');
             }
         } elseif ($side === 'SELF_TRADING') {
             if ($takerSide === 'BID') {
@@ -1292,14 +1314,26 @@ class bigone extends Exchange {
             $makerCode = $makerCurrencyCode;
             if ($takerFeeCost !== null) {
                 $result['fees'] = array(
-                    array( 'cost' => $makerFeeCost, 'currency' => $makerCode ),
-                    array( 'cost' => $takerFeeCost, 'currency' => $takerCurrencyCode ),
+                    array(
+                        'cost' => $makerFeeCost,
+                        'currency' => $makerCode,
+                    ),
+                    array(
+                        'cost' => $takerFeeCost,
+                        'currency' => $takerCurrencyCode,
+                    ),
                 );
             } else {
-                $result['fee'] = array( 'cost' => $makerFeeCost, 'currency' => $makerCode );
+                $result['fee'] = array(
+                    'cost' => $makerFeeCost,
+                    'currency' => $makerCode,
+                );
             }
         } elseif ($takerFeeCost !== null) {
-            $result['fee'] = array( 'cost' => $takerFeeCost, 'currency' => $takerCurrencyCode );
+            $result['fee'] = array(
+                'cost' => $takerFeeCost,
+                'currency' => $takerCurrencyCode,
+            );
         } else {
             $result['fee'] = null;
         }
@@ -1312,21 +1346,21 @@ class bigone extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://open.big.one/docs/spot_asset_pair_trade.html
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($this->safe_bool($market, 'contract', false)) {
+        if ($market['contract']) {
             throw new NotSupported($this->id . ' fetchTrades () can only fetch trades for spot markets');
         }
         $request = array(
@@ -1385,23 +1419,23 @@ class bigone extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://open.big.one/docs/spot_asset_pair_candle.html
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the earliest candle to fetch
+         * @param {int} [$params.until] timestamp in ms of the earliest candle to fetch
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($this->safe_bool($market, 'contract', false)) {
+        if ($market['contract']) {
             throw new NotSupported($this->id . ' fetchOHLCV () can only fetch ohlcvs for spot markets');
         }
         $until = $this->safe_integer($params, 'until');
@@ -1421,7 +1455,7 @@ class bigone extends Exchange {
         if ($since !== null) {
             // const start = this.parseToInt (since / 1000);
             $duration = $this->parse_timeframe($timeframe);
-            $endByLimit = $this->parse_to_int($this->sum($since, $limitResolved * $duration * 1000));
+            $endByLimit = $this->parse_to_int(($since + ($limitResolved * $duration * 1000)));
             if ($until !== null) {
                 $request['time'] = $this->iso8601(min($endByLimit, $until + 1));
             } else {
@@ -1492,7 +1526,7 @@ class bigone extends Exchange {
          * @see https://open.big.one/docs/spot_accounts.html
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1500,10 +1534,10 @@ class bigone extends Exchange {
         $type = $this->safe_string($params, 'type', '');
         $paramsOmitted = $this->omit($params, 'type');
         if ($type === 'funding' || $type === 'fund') {
-            $response = Async\await($this->privateGetFundAccounts($paramsOmitted));
-        } else {
-            $response = Async\await($this->privateGetAccounts($paramsOmitted));
+            $fundAccounts = Async\await($this->privateGetFundAccounts($paramsOmitted));
+            return $this->parse_balance($fundAccounts);
         }
+        $response = Async\await($this->privateGetAccounts($paramsOmitted));
         //
         //     {
         //         "code":0,
@@ -1524,7 +1558,7 @@ class bigone extends Exchange {
             'LIMIT' => 'limit',
             'MARKET' => 'market',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_order(array $order, ?array $market = null): array {
@@ -1608,20 +1642,20 @@ class bigone extends Exchange {
 
     private function do_create_market_buy_order_with_cost(string $symbol, float $cost, $params = array()) {
         /**
-         * create a $market buy order by providing the $symbol and $cost
+         * create a market buy order by providing the symbol and cost
          *
          * @see https://open.big.one/docs/spot_orders.html#create-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'spot', false)) {
+        if (!$market['spot']) {
             throw new NotSupported($this->id . ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         $params['createMarketBuyOrderRequiresPrice'] = false;
@@ -1634,25 +1668,25 @@ class bigone extends Exchange {
 
     private function do_create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * create a trade $order
+         * create a trade order
          *
-         * @see https://open.big.one/docs/spot_orders.html#create-$order
+         * @see https://open.big.one/docs/spot_orders.html#create-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] the $price at which a trigger $order is triggered at
-         * @param {bool} [$params->postOnly] if true, the $order will only be posted to the $order book and not executed immediately
-         * @param {string} [$params->timeInForce] "GTC", "IOC", or "PO"
-         * @param {float} [$params->cost] *spot $market buy only* the quote quantity that can be used as an alternative for the $amount
+         * @param {float} [$params.triggerPrice] the price at which a trigger order is triggered at
+         * @param {bool} [$params.postOnly] if true, the order will only be posted to the order book and not executed immediately
+         * @param {string} [$params.timeInForce] "GTC", "IOC", or "PO"
+         * @param {float} [$params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {string} [$params->operator] *stop $order only* GTE or LTE (default)
-         * @param {string} [$params->client_order_id] must match ^[a-zA-Z0-9-_]array(1,36)$ this regex. client_order_id is unique in 24 hours, If created 24 hours later and the $order closed, it will be released and can be reused
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @param {string} [$params.operator] *stop order only* GTE or LTE (default)
+         * @param {string} [$params.client_order_id] must match ^[a-zA-Z0-9-_]{1,36}$ this regex. client_order_id is unique in 24 hours, If created 24 hours later and the order closed, it will be released and can be reused
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1669,15 +1703,11 @@ class bigone extends Exchange {
         $postOnly = null;
         $query = null;
         list($postOnly, $query) = $this->handle_post_only($uppercaseType === 'MARKET', $exchangeSpecificParam === true, $params);
-        $triggerPrice = $this->safe_string_n($query, array( 'triggerPrice', 'stopPrice', 'stop_price' ));
+        $triggerPrice = $this->safe_string_n($query, array('triggerPrice', 'stopPrice', 'stop_price'));
         $request = array(
-            'asset_pair_name' => $market['id'], // asset pair name BTC-USDT, required
-            'side' => $requestSide, // order side one of "ASK"/"BID", required
-            'amount' => $this->amount_to_precision($symbol, $amount), // order amount, string, required
-            // "price": this.priceToPrecision (symbol, price), // order price, string, required
-            // "operator": "GTE", // stop orders only, GTE greater than and equal, LTE less than and equal
-            // "immediate_or_cancel": false, // limit orders only, must be false when post_only is true
-            // "post_only": false, // limit orders only, must be false when immediate_or_cancel is true
+            'asset_pair_name' => $market['id'],
+            'side' => $requestSide,
+            'amount' => $this->amount_to_precision($symbol, $amount),
         );
         if ($isLimit || ($uppercaseType === 'STOP_LIMIT')) {
             $request['price'] = $this->price_to_precision($symbol, $price);
@@ -1691,28 +1721,26 @@ class bigone extends Exchange {
                 }
             }
             $request['amount'] = $this->amount_to_precision($symbol, $amount);
-        } else {
-            if ($isBuy) {
-                $createMarketBuyOrderRequiresPrice = null;
-                list($createMarketBuyOrderRequiresPrice, $query) = $this->handle_option_bool_and_params($query, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
-                $cost = $this->safe_number($query, 'cost');
-                $query = $this->omit($query, 'cost');
-                if ($createMarketBuyOrderRequiresPrice) {
-                    if (($price === null) && ($cost === null)) {
-                        throw new InvalidOrder($this->id . ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument');
-                    } else {
-                        $amountString = $this->number_to_string($amount);
-                        $priceString = $this->number_to_string($price);
-                        $quoteAmount = $this->parse_to_numeric(Precise::string_mul($amountString, $priceString));
-                        $costRequest = ($cost !== null) ? $cost : $quoteAmount;
-                        $request['amount'] = $this->cost_to_precision($symbol, $costRequest);
-                    }
+        } elseif ($isBuy) {
+            $createMarketBuyOrderRequiresPrice = null;
+            list($createMarketBuyOrderRequiresPrice, $query) = $this->handle_option_bool_and_params($query, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
+            $cost = $this->safe_number($query, 'cost');
+            $query = $this->omit($query, 'cost');
+            if ($createMarketBuyOrderRequiresPrice) {
+                if (($price === null) && ($cost === null)) {
+                    throw new InvalidOrder($this->id . ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument');
                 } else {
-                    $request['amount'] = $this->cost_to_precision($symbol, $amount);
+                    $amountString = $this->number_to_string($amount);
+                    $priceString = $this->number_to_string($price);
+                    $quoteAmount = $this->parse_to_numeric(Precise::string_mul($amountString, $priceString));
+                    $costRequest = ($cost !== null) ? $cost : $quoteAmount;
+                    $request['amount'] = $this->cost_to_precision($symbol, $costRequest);
                 }
             } else {
-                $request['amount'] = $this->amount_to_precision($symbol, $amount);
+                $request['amount'] = $this->cost_to_precision($symbol, $amount);
             }
+        } else {
+            $request['amount'] = $this->amount_to_precision($symbol, $amount);
         }
         if ($triggerPrice !== null) {
             $request['stop_price'] = $this->price_to_precision($symbol, $triggerPrice);
@@ -1728,7 +1756,7 @@ class bigone extends Exchange {
         if ($clientOrderId !== null) {
             $request['client_order_id'] = $clientOrderId;
         }
-        $query = $this->omit($query, array( 'stop_price', 'stopPrice', 'triggerPrice', 'timeInForce', 'clientOrderId' ));
+        $query = $this->omit($query, array('stop_price', 'stopPrice', 'triggerPrice', 'timeInForce', 'clientOrderId'));
         $response = Async\await($this->privatePostOrders($this->extend($request, $query)));
         //
         //    {
@@ -1754,19 +1782,21 @@ class bigone extends Exchange {
 
     private function do_cancel_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         * cancels an open $order
+         * cancels an open order
          *
-         * @see https://open.big.one/docs/spot_orders.html#cancel-$order
+         * @see https://open.big.one/docs/spot_orders.html#cancel-order
          *
-         * @param {string} $id $order $id
+         * @param {string} $id order id
          * @param {string} $symbol Not used by bigone cancelOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = array( 'id' => $id );
+        $request = array(
+            'id' => $id,
+        );
         $response = Async\await($this->privatePostOrdersIdCancel($this->extend($request, $params)));
         //    {
         //        "id": 10,
@@ -1794,9 +1824,9 @@ class bigone extends Exchange {
          *
          * @see https://open.big.one/docs/spot_orders.html#cancel-all-orders
          *
-         * @param {string} [$symbol] unified $market $symbol, only orders in the $market of this $symbol are $cancelled when $symbol is not null
+         * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1847,19 +1877,21 @@ class bigone extends Exchange {
 
     private function do_fetch_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         * fetches information on an $order made by the user
+         * fetches information on an order made by the user
          *
-         * @see https://open.big.one/docs/spot_orders.html#get-one-$order
+         * @see https://open.big.one/docs/spot_orders.html#get-one-order
          *
-         * @param {string} $id the $order $id
+         * @param {string} $id the order id
          * @param {string} $symbol not used by bigone fetchOrder
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = array( 'id' => $id );
+        $request = array(
+            'id' => $id,
+        );
         $response = Async\await($this->privateGetOrdersId($this->extend($request, $params)));
         $order = $this->safe_dict($response, 'data', array());
         return $this->parse_order($order);
@@ -1871,15 +1903,15 @@ class bigone extends Exchange {
 
     private function do_fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches information on multiple $orders made by the user
+         * fetches information on multiple orders made by the user
          *
-         * @see https://open.big.one/docs/spot_orders.html#get-user-$orders-in-one-asset-pair
+         * @see https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrders() requires a symbol argument');
@@ -1890,10 +1922,6 @@ class bigone extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'asset_pair_name' => $market['id'],
-            // 'page_token': 'dxzef', // request page after this page token
-            // 'side': 'ASK', // 'ASK' or 'BID', optional
-            // 'state': 'FILLED', // 'CANCELLED', 'FILLED', 'PENDING'
-            // 'limit' 20, // default 20, max 200
         );
         if ($limit !== null) {
             $request['limit'] = $limit; // default 20, max 200
@@ -1929,15 +1957,15 @@ class bigone extends Exchange {
 
     private function do_fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all $trades made by the user
+         * fetch all trades made by the user
          *
-         * @see https://open.big.one/docs/spot_trade.html#$trades-of-user
+         * @see https://open.big.one/docs/spot_trade.html#trades-of-user
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
@@ -1948,7 +1976,6 @@ class bigone extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'asset_pair_name' => $market['id'],
-            // 'page_token': 'dxzef', // request page after this page token
         );
         if ($limit !== null) {
             $request['limit'] = $limit; // default 20, max 200
@@ -2011,11 +2038,11 @@ class bigone extends Exchange {
          *
          * @see https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $request = array(
             'state' => 'PENDING',
@@ -2033,11 +2060,11 @@ class bigone extends Exchange {
          *
          * @see https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $request = array(
             'state' => 'FILLED',
@@ -2048,7 +2075,7 @@ class bigone extends Exchange {
     public function nonce(): int {
         $exchangeMillisecondsCorrection = $this->safe_integer($this->options, 'exchangeMillisecondsCorrection', 0);
         $exchangeTimeCorrection = $exchangeMillisecondsCorrection * 1000000;
-        return $this->sum($this->microseconds() * 1000, $exchangeTimeCorrection);
+        return (($this->microseconds() * 1000) + $exchangeTimeCorrection);
     }
 
     public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
@@ -2073,7 +2100,6 @@ class bigone extends Exchange {
                 'type' => 'OpenAPIV2',
                 'sub' => $this->apiKey,
                 'nonce' => $nonce,
-                // 'recv_window': '30', // default 30
             );
             $token = $this->jwt($request, $this->encode($this->secret), 'sha256');
             $headersValue['Authorization'] = 'Bearer ' . $token;
@@ -2088,7 +2114,12 @@ class bigone extends Exchange {
         }
         $headersValue['User-Agent'] = 'ccxt/' . $this->id . '-' . $this->version;
         $bodyResolved = $bodySigned;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersValue );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResolved,
+            'headers' => $headersValue,
+        );
     }
 
     public function fetch_deposit_address(string $code, $params = array()): PromiseInterface {
@@ -2097,13 +2128,13 @@ class bigone extends Exchange {
 
     private function do_fetch_deposit_address(string $code, $params = array()) {
         /**
-         * fetch the deposit $address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
-         * @see https://open.big.one/docs/spot_deposit.html#get-deposite-$address-of-one-asset-of-user
+         * @see https://open.big.one/docs/spot_deposit.html#get-deposite-address-of-one-asset-of-user
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$address-structure $address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2154,9 +2185,9 @@ class bigone extends Exchange {
     public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
             // what are other statuses here?
-            'WITHHOLD' => 'ok', // deposits
+            'WITHHOLD' => 'ok',
             'UNCONFIRMED' => 'pending',
-            'CONFIRMED' => 'ok', // withdrawals
+            'CONFIRMED' => 'ok',
             'COMPLETED' => 'ok',
             'PENDING' => 'pending',
         );
@@ -2260,25 +2291,20 @@ class bigone extends Exchange {
 
     private function do_fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all $deposits made to an account
+         * fetch all deposits made to an account
          *
          * @see https://open.big.one/docs/spot_deposit.html#deposit-of-user
          *
-         * @param {string} $code unified $currency $code
-         * @param {int} [$since] the earliest time in ms to fetch $deposits for
-         * @param {int} [$limit] the maximum number of $deposits structures to retrieve
+         * @param {string} $code unified currency code
+         * @param {int} [$since] the earliest time in ms to fetch deposits for
+         * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = array(
-            // 'page_token': 'dxzef', // request page after this page token
-            // 'limit': 50, // optional, default 50
-            // 'kind': 'string', // optional - air_drop, big_holder_dividend, default, eosc_to_eos, internal, equally_airdrop, referral_mining, one_holder_dividend, single_customer, snapshotted_airdrop, trade_mining
-            // 'asset_symbol': 'BTC', // optional
-        );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -2319,25 +2345,20 @@ class bigone extends Exchange {
 
     private function do_fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all $withdrawals made from an account
+         * fetch all withdrawals made from an account
          *
-         * @see https://open.big.one/docs/spot_withdrawal.html#get-$withdrawals-of-user
+         * @see https://open.big.one/docs/spot_withdrawal.html#get-withdrawals-of-user
          *
-         * @param {string} $code unified $currency $code
-         * @param {int} [$since] the earliest time in ms to fetch $withdrawals for
-         * @param {int} [$limit] the maximum number of $withdrawals structures to retrieve
+         * @param {string} $code unified currency code
+         * @param {int} [$since] the earliest time in ms to fetch withdrawals for
+         * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = array(
-            // 'page_token': 'dxzef', // request page after this page token
-            // 'limit': 50, // optional, default 50
-            // 'kind': 'string', // optional - air_drop, big_holder_dividend, default, eosc_to_eos, internal, equally_airdrop, referral_mining, one_holder_dividend, single_customer, snapshotted_airdrop, trade_mining
-            // 'asset_symbol': 'BTC', // optional
-        );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -2378,22 +2399,22 @@ class bigone extends Exchange {
 
     private function do_transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()) {
         /**
-         * $transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
-         * @see https://open.big.one/docs/spot_transfer.html#$transfer-of-user
+         * @see https://open.big.one/docs/spot_transfer.html#transfer-of-user
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount amount to $transfer
+         * @param {string} $code unified currency code
+         * @param {float} $amount amount to transfer
          * @param {string} $fromAccount 'SPOT', 'FUND', or 'CONTRACT'
          * @param {string} $toAccount 'SPOT', 'FUND', or 'CONTRACT'
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$transfer-structure $transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $currency = $this->currency($code);
-        $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
+        $accountsByType = $this->options['accountsByType'];
         $fromId = $this->safe_string($accountsByType, $fromAccount, $fromAccount);
         $toId = $this->safe_string($accountsByType, $toAccount, $toAccount);
         $guid = $this->safe_string($params, 'guid', $this->uuid());
@@ -2403,8 +2424,6 @@ class bigone extends Exchange {
             'from' => $fromId,
             'to' => $toId,
             'guid' => $guid,
-            // 'type': type, // NORMAL, MASTER_TO_SUB, SUB_TO_MASTER, SUB_INTERNAL, default is NORMAL
-            // 'sub_acccunt': '', // when type is NORMAL, it should be empty, and when type is others it is required
         );
         $response = Async\await($this->privatePostTransfer($this->extend($request, $params)));
         //
@@ -2414,7 +2433,7 @@ class bigone extends Exchange {
         //     }
         //
         $transfer = $this->parse_transfer($response, $currency);
-        $transferOptions = $this->safe_dict($this->options, 'transfer', array());
+        $transferOptions = $this->options['transfer'];
         $fillResponseFromRequest = $this->safe_bool($transferOptions, 'fillResponseFromRequest', true);
         if ($fillResponseFromRequest) {
             $transfer['fromAccount'] = $fromAccount;
@@ -2463,12 +2482,12 @@ class bigone extends Exchange {
          *
          * @see https://open.big.one/docs/spot_withdrawal.html#create-withdrawal-of-user
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -2486,7 +2505,7 @@ class bigone extends Exchange {
         }
         list($networkCode, $paramsNetworkCode) = $this->handle_network_code_and_params($paramsWithdrawTag);
         if ($networkCode !== null) {
-            $request['gateway_name'] = $this->network_code_to_id($networkCode, $this->safe_string($currency, 'code'));
+            $request['gateway_name'] = $this->network_code_to_id($networkCode, $currency['code']);
         }
         // requires write permission on the wallet
         $response = Async\await($this->privatePostWithdrawals($this->extend($request, $paramsNetworkCode)));

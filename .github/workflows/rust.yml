@@ -146,7 +146,12 @@ jobs:
         run: |
           cargo test --jobs 4 --manifest-path rust/ccxt-common/Cargo.toml
           # ccxt-base unit tests are gated on engine+binance; transpiled-base would recompile every venue Core.
-          cargo test --jobs 4 --manifest-path rust/ccxt-base/Cargo.toml --features engine,binance
+          # A granular build (important_modified == 'false') prunes the binance Core and its feature: skip them there.
+          if [ "$important_modified" = "true" ]; then
+            cargo test --jobs 4 --manifest-path rust/ccxt-base/Cargo.toml --features engine,binance
+          else
+            echo "granular build, skipping the ccxt-base unit tests"
+          fi
       - name: Cargo test gate
         if: github.ref == 'refs/heads/master' && env.important_modified == 'true'
         run: |

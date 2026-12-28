@@ -832,7 +832,7 @@ export default class pacifica extends pacificaRest {
         for (let i = 0; i < data.length; i++) {
             const rawTrade = data[i];
             const parsed = this.parseWsTrade(rawTrade);
-            const symbol = this.safeString(parsed, 'symbol');
+            const symbol = parsed['symbol'];
             if (symbol !== undefined) {
                 symbols[symbol] = true;
             }
@@ -863,7 +863,7 @@ export default class pacifica extends pacificaRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const messageHash = 'trade:' + symbolValue;
         const isTestnet = this.isSandboxModeEnabled;
         let urlKey = 'api';
@@ -905,7 +905,7 @@ export default class pacifica extends pacificaRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const subMessageHash = 'trade:' + symbolValue;
         const messageHash = 'unsubscribe:' + subMessageHash;
         const isTestnet = this.isSandboxModeEnabled;
@@ -1065,7 +1065,7 @@ export default class pacifica extends pacificaRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const isTestnet = this.isSandboxModeEnabled;
         const parsedTf = this.safeString(this.timeframes, timeframe, timeframe);
         let urlKey = 'api';
@@ -1110,7 +1110,7 @@ export default class pacifica extends pacificaRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const isTestnet = this.isSandboxModeEnabled;
         let urlKey = 'api';
         if (isTestnet) {
@@ -1162,15 +1162,13 @@ export default class pacifica extends pacificaRest {
             return;
         }
         const messageHash = 'candles:' + timeframe + ':' + symbol;
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
-        let ohlcv = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
-        if (ohlcv === undefined) {
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            ohlcv = new ArrayCacheByTimestamp(limit);
-            this.ohlcvs[symbol][timeframe] = ohlcv;
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp(limit);
         }
+        const ohlcv = this.ohlcvs[symbol][timeframe];
         const parsed = this.parseOHLCV(data);
         ohlcv.append(parsed);
         client.resolve(ohlcv, messageHash);
@@ -1197,8 +1195,8 @@ export default class pacifica extends pacificaRest {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
-            messageHash = messageHash + ':' + this.safeString(market, 'symbol', '');
+            symbolResolved = market['symbol'];
+            messageHash = messageHash + ':' + market['symbol'];
         }
         const isTestnet = this.isSandboxModeEnabled;
         let urlKey = 'api';
@@ -1310,7 +1308,7 @@ export default class pacifica extends pacificaRest {
             const rawOrder = data[i];
             const order = this.parseOrder(rawOrder);
             stored.append(order);
-            const symbol = this.safeString(order, 'symbol');
+            const symbol = order['symbol'];
             if (symbol !== undefined) {
                 marketSymbols[symbol] = true;
             }
@@ -1373,7 +1371,8 @@ export default class pacifica extends pacificaRest {
         const subMessageHash = 'tickers';
         const messageHash = 'unsubscribe:' + subMessageHash;
         this.cleanUnsubscription(client, subMessageHash, messageHash);
-        const symbols = Object.keys(this.tickers);
+        const tickers = this.extend({}, this.tickers);
+        const symbols = Object.keys(tickers);
         for (let i = 0; i < symbols.length; i++) {
             delete this.tickers[symbols[i]];
         }
@@ -1390,10 +1389,8 @@ export default class pacifica extends pacificaRest {
         const subMessageHash = 'candles:' + timeframe + ':' + symbol;
         const messageHash = 'unsubscribe:' + subMessageHash;
         this.cleanUnsubscription(client, subMessageHash, messageHash);
-        if ((symbol !== undefined) && (symbol in this.ohlcvs)) {
-            if (timeframe in this.ohlcvs[symbol]) {
-                delete this.ohlcvs[symbol][timeframe];
-            }
+        if (symbol !== undefined) {
+            this.cleanCache({ 'topic': 'ohlcv', 'symbolsAndTimeframes': [[symbol, timeframe]] });
         }
     }
     handleOrderUnsubscription(client, subscription) {
@@ -1489,9 +1486,9 @@ export default class pacifica extends pacificaRest {
             'subscribe': this.handleSubscriptionResponse,
             'unsubscribe': this.handleSubscriptionResponse,
         };
-        const exacMethod = this.safeValue(methods, topic);
-        if (exacMethod !== undefined) {
-            exacMethod.call(this, client, message);
+        if (topic in methods) {
+            const exactMethod = methods[topic];
+            exactMethod.call(this, client, message);
             return;
         }
         if (postType !== undefined) {

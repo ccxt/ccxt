@@ -28,12 +28,13 @@ func TestArrayCacheGetLimitTypedCount(t *testing.T) {
 
 func TestOptionAndParamsNilFallbacks(t *testing.T) {
 	ex := &BaseExchange{}
-	ex.Options = map[string]any{"m": map[string]any{}, "opt": "fromOptions"}
+	ex.initSafeMaps() // a bare struct skips the constructor, which creates the sync.Map fields
+	SafeMapReplace(ex.Options, map[string]any{"m": map[string]any{}, "opt": "fromOptions"})
 	value, _ := ex.optionAndParams(map[string]any{}, "m", "opt", "dflt")
 	if value != "fromOptions" {
 		t.Fatalf("option fallback = %v", value)
 	}
-	ex.Options = map[string]any{}
+	SafeMapReplace(ex.Options, map[string]any{})
 	value, _ = ex.optionAndParams(map[string]any{}, "m", "opt", "dflt")
 	if value != "dflt" {
 		t.Fatalf("default fallback = %v", value)
@@ -47,7 +48,8 @@ func TestOptionAndParamsNilFallbacks(t *testing.T) {
 
 func TestHandleMarketTypeMethodOptions(t *testing.T) {
 	ex := &BaseExchange{}
-	ex.Options = map[string]any{"fetchX": "swap", "fetchY": map[string]any{"type": "future"}}
+	ex.initSafeMaps() // a bare struct skips the constructor, which creates the sync.Map fields
+	SafeMapReplace(ex.Options, map[string]any{"fetchX": "swap", "fetchY": map[string]any{"type": "future"}})
 	// a string method option is not a dictionary: SafeDict skips it, the default type answers
 	if got, _ := ex.HandleMarketTypeAndParams("fetchX"); got == nil || *got != "spot" {
 		t.Fatalf("string method option: got %v, want spot", got)
@@ -59,6 +61,7 @@ func TestHandleMarketTypeMethodOptions(t *testing.T) {
 
 func TestHandleHttpStatusCodeMessage(t *testing.T) {
 	ex := &BaseExchange{Id: "x"}
+	ex.initSafeMaps() // a bare struct skips the constructor, which creates the sync.Map fields
 	var msg string
 	ex.HttpExceptions = map[string]any{"429": func(args ...any) error {
 		msg = args[0].(string)
@@ -79,6 +82,7 @@ func TestHandleHttpStatusCodeMessage(t *testing.T) {
 
 func TestTypedExceptionViewsAndDispatch(t *testing.T) {
 	ex := &BaseExchange{Id: "x"}
+	ex.initSafeMaps() // a bare struct skips the constructor, which creates the sync.Map fields
 	ex.initializeProperties(map[string]any{
 		"exceptions": map[string]any{
 			"100": BadRequest,
@@ -119,10 +123,11 @@ func TestTypedExceptionViewsAndDispatch(t *testing.T) {
 
 func TestTypedCurrencyViewsAndSafeCurrency(t *testing.T) {
 	ex := &BaseExchange{Id: "x"}
+	ex.initSafeMaps() // a bare struct skips the constructor, which creates the sync.Map fields
 	btcId := "btc"
 	btcCode := "BTC"
-	ex.Currencies = map[string]any{"BTC": map[string]any{"id": &btcId, "code": &btcCode}}
-	ex.Currencies_by_id = map[string]any{"btc": map[string]any{"id": &btcId, "code": &btcCode}}
+	SafeMapReplace(ex.Currencies, map[string]any{"BTC": map[string]any{"id": &btcId, "code": &btcCode}})
+	SafeMapReplace(ex.Currencies_by_id, map[string]any{"btc": map[string]any{"id": &btcId, "code": &btcCode}})
 	ex.RefreshCurrenciesViews()
 	row := ex.Currency(&btcCode)
 	if row["id"] != "btc" || row["code"] != "BTC" {

@@ -23,7 +23,7 @@ class binancecoinm extends \ccxt\pro\binance {
             ),
             'options' => array(
                 'fetchMarkets' => array(
-                    'types' => array( 'inverse' ),
+                    'types' => array('inverse'),
                 ),
                 'defaultSubType' => 'inverse',
             ),

@@ -345,13 +345,16 @@ export default class predictfun extends Exchange {
         if (slug !== undefined) {
             const response = await this.predictfunGetV1CategoriesSlug(this.extend({ 'slug': slug }, rest));
             const data = this.safeDict(response, 'data');
-            rawTopics = [data];
+            rawTopics.push(data);
         }
         else if (queriesLength > 0) {
             // a query/queries scope is answered by the dedicated search endpoint — the categories
             // listing has no text filter, so paging it and matching client-side would both miss
             // the venue's semantic matches and cost one request per page
-            rawTopics = await this.fetchRawTopicsByQueries(queries, paramsValue);
+            const matches = await this.fetchRawTopicsByQueries(queries, paramsValue);
+            for (let i = 0; i < matches.length; i++) {
+                rawTopics.push(matches[i]);
+            }
         }
         else {
             const request = {};
@@ -948,6 +951,7 @@ export default class predictfun extends Exchange {
         if (status !== undefined) {
             resolved = (status === 'RESOLVED') || (status === 'SETTLED');
         }
+        const eventSlug = (slug !== undefined) ? this.shortenSlug(slug) : undefined;
         return {
             // the venue addresses a category by its slug - GET /v1/categories/{slug} - and
             // fetchEvents () already reads params.eventId as one. publishing the numeric category
@@ -955,7 +959,7 @@ export default class predictfun extends Exchange {
             // own id; the numeric id stays reachable under info
             'id': slug,
             'slug': slug,
-            'event': (slug !== undefined) ? this.shortenSlug(slug) : undefined,
+            'event': eventSlug,
             'title': title,
             'description': this.safeString(rawTopic, 'description'),
             'markets': marketsList,
@@ -2002,6 +2006,7 @@ export default class predictfun extends Exchange {
         const salt = this.safeString(paramsWarnOnMarketOrderWithoutPrice, 'salt', this.numberToString(nonce));
         const taker = '0x0000000000000000000000000000000000000000';
         const [takerOption, paramsTaker] = this.handleOptionAndParams(paramsWarnOnMarketOrderWithoutPrice, 'createOrder', 'taker', taker);
+        const sideValue = isBuy ? 0 : 1;
         const contractOrder = {
             'salt': salt,
             'maker': this.walletAddress,
@@ -2013,7 +2018,7 @@ export default class predictfun extends Exchange {
             'expiration': expiration,
             'nonce': this.safeString(paramsTaker, 'nonce', '0'),
             'feeRateBps': feeRateBps,
-            'side': isBuy ? 0 : 1,
+            'side': sideValue,
             'signatureType': 0, // EOA
         };
         const signed = this.signPredictfunOrder(contractOrder, isNegRisk, isYieldBearing);
@@ -2110,21 +2115,7 @@ export default class predictfun extends Exchange {
             wantedOutcomes = this.toArray(outcomes);
         }
         const outcomesLength = wantedOutcomes.length;
-        const address = this.safeString(params, 'address');
-        let response = undefined;
-        if (address !== undefined) {
-            // the by-address endpoint reads any wallet and is happy with just the api key
-            const request = {
-                'address': address,
-            };
-            const rest = this.omit(params, 'address');
-            response = await this.predictfunGetV1PositionsAddress(this.extend(request, rest));
-        }
-        else {
-            // the JWT is what names the wallet whose positions come back
-            await this.authenticate();
-            response = await this.predictfunGetV1Positions(params);
-        }
+        const response = await this.requestPositions(params);
         //
         //     {
         //         "cursor": "eyJtYXJrZXRJZCI6MjAzMjU3OCwib3V0Y29tZUlkIjo0MDAyOTQ3fQ==",
@@ -2149,11 +2140,10 @@ export default class predictfun extends Exchange {
         //         "success": true
         //     }
         //
-        const rows = this.safeList(response, 'data', []);
         if (outcomesLength === 0) {
-            return this.parsePredictionPositions(rows);
+            return this.parsePredictionPositions(this.safeList(response, 'data', []));
         }
-        const parsed = this.parsePredictionPositions(rows);
+        const parsed = this.parsePredictionPositions(this.safeList(response, 'data', []));
         // the venue filters by marketId only, so a set of outcome handles is applied here
         const wanted = {};
         for (let i = 0; i < outcomesLength; i++) {
@@ -2171,6 +2161,20 @@ export default class predictfun extends Exchange {
             }
         }
         return result;
+    }
+    async requestPositions(params) {
+        const address = this.safeString(params, 'address');
+        if (address !== undefined) {
+            // the by-address endpoint reads any wallet and is happy with just the api key
+            const request = {
+                'address': address,
+            };
+            const rest = this.omit(params, 'address');
+            return await this.predictfunGetV1PositionsAddress(this.extend(request, rest));
+        }
+        // the JWT is what names the wallet whose positions come back
+        await this.authenticate();
+        return await this.predictfunGetV1Positions(params);
     }
     /**
      * @method
@@ -2697,7 +2701,7 @@ export default class predictfun extends Exchange {
      */
     exchangeAddress(isNegRisk, isYieldBearing) {
         const chainIdValue = this.safeInteger(this.options, 'chainId', 56);
-        const exchanges = this.safeDict(this.options, 'exchanges', {});
+        const exchanges = this.options['exchanges'];
         const byChain = this.safeDict(exchanges, this.numberToString(chainIdValue), {});
         let identifier = 'CTF_EXCHANGE';
         if (isNegRisk && isYieldBearing) {
@@ -2722,7 +2726,7 @@ export default class predictfun extends Exchange {
      */
     conditionalTokensAddress(isNegRisk, isYieldBearing) {
         const chainIdValue = this.safeInteger(this.options, 'chainId', 56);
-        const tokens = this.safeDict(this.options, 'conditionalTokens', {});
+        const tokens = this.options['conditionalTokens'];
         const byChain = this.safeDict(tokens, this.numberToString(chainIdValue), {});
         let identifier = 'CONDITIONAL_TOKENS';
         if (isNegRisk && isYieldBearing) {
@@ -2746,7 +2750,7 @@ export default class predictfun extends Exchange {
      */
     adapterAddress(isYieldBearing) {
         const chainIdValue = this.safeInteger(this.options, 'chainId', 56);
-        const adapters = this.safeDict(this.options, 'adapters', {});
+        const adapters = this.options['adapters'];
         const byChain = this.safeDict(adapters, this.numberToString(chainIdValue), {});
         let identifier = 'NEG_RISK_ADAPTER';
         if (isYieldBearing) {
@@ -2809,7 +2813,7 @@ export default class predictfun extends Exchange {
         const side = this.safeStringLower(params, 'side', 'buy');
         const chainId = this.safeInteger(this.options, 'chainId', 56);
         const chainKey = this.numberToString(chainId);
-        const rpcUrls = this.safeDict(this.options, 'rpcUrls', {});
+        const rpcUrls = this.options['rpcUrls'];
         const rpcUrl = this.safeString(params, 'rpcUrl', this.safeString(rpcUrls, chainKey));
         let owner = this.safeString(params, 'owner', this.walletAddress);
         if (owner === undefined) {
@@ -2872,7 +2876,7 @@ export default class predictfun extends Exchange {
             }
             return receipts;
         }
-        const collaterals = this.safeDict(this.options, 'collateral', {});
+        const collaterals = this.options['collateral'];
         const token = this.safeString(params, 'token', this.safeString(collaterals, chainKey));
         let spender = this.safeString(params, 'spender');
         if (spender === undefined) {
@@ -2917,7 +2921,7 @@ export default class predictfun extends Exchange {
         if (marketId === undefined) {
             throw new ArgumentsRequired(this.id + ' watchOrderBook() could not resolve the market id of ' + outcome);
         }
-        const outcomeHandle = this.safeOutcomeSymbol(undefined, outcomeObj);
+        const outcomeHandle = this.safeString(outcomeObj, 'outcome', '');
         // the venue publishes one book per market, quoted on the yes side, and the no side is its
         // complement - so a single subscription serves both outcomes and each waits on its own hash
         const topic = 'predictOrderbook/' + marketId;
@@ -2990,7 +2994,7 @@ export default class predictfun extends Exchange {
             'messageHashes': messageHashes,
             'subscribeHash': topic,
         };
-        const outcomeHandle = this.safeOutcomeSymbol(undefined, outcomeObj);
+        const outcomeHandle = this.safeString(outcomeObj, 'outcome', '');
         const messageHash = 'unsubscribe::orderbook::' + outcomeHandle;
         const url = this.socketUrl();
         return await this.watch(url, messageHash, this.extend(request, params), messageHash, subscription);
@@ -3259,7 +3263,7 @@ export default class predictfun extends Exchange {
         // topic that was turned down. the unnarrowed pair is always listed, the narrowed ones are
         // whatever is already live on this connection plus the hash watch () is about to register
         const hashes = ['orders', 'myTrades'];
-        const futures = Object.keys(client.futures);
+        const futures = this.findMessageHashes(client, '');
         const futuresLength = futures.length;
         for (let i = 0; i < futuresLength; i++) {
             const future = futures[i];
@@ -3463,10 +3467,12 @@ export default class predictfun extends Exchange {
             const isYesOutcome = this.safeInteger(outcomeInfo, 'indexSet') === 1;
             const outcomeHandle = this.safeString(outcomeObj, 'outcome');
             if (outcomeHandle !== undefined) {
-                if (!(outcomeHandle in this.orderbooks)) {
-                    this.orderbooks[outcomeHandle] = this.orderBook({});
+                const orderbooks = this.orderbooks;
+                if (!(outcomeHandle in orderbooks)) {
+                    orderbooks[outcomeHandle] = this.orderBook({});
+                    this.orderbooks = orderbooks;
                 }
-                const orderbook = this.orderbooks[outcomeHandle];
+                const orderbook = orderbooks[outcomeHandle];
                 let bids = yesBids;
                 let asks = yesAsks;
                 if (!isYesOutcome) {

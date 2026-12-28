@@ -20,367 +20,520 @@ def test_sort_by_1():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
     })
-    arr = [{
-    'x': 5,
-}, {
-    'x': 2,
-}, {
-    'x': 4,
-}, {
-    'x': 0,
-}, {
-    'x': 1,
-}, {
-    'x': 3,
-}]
+    arr = [
+        {
+            'x': 5,
+        },
+        {
+            'x': 2,
+        },
+        {
+            'x': 4,
+        },
+        {
+            'x': 0,
+        },
+        {
+            'x': 1,
+        },
+        {
+            'x': 3,
+        },
+    ]
     new_array = exchange.sort_by(arr, 'x')
-    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy', new_array, [{
-    'x': 0,
-}, {
-    'x': 1,
-}, {
-    'x': 2,
-}, {
-    'x': 3,
-}, {
-    'x': 4,
-}, {
-    'x': 5,
-}])
+    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy', new_array, [
+        {
+            'x': 0,
+        },
+        {
+            'x': 1,
+        },
+        {
+            'x': 2,
+        },
+        {
+            'x': 3,
+        },
+        {
+            'x': 4,
+        },
+        {
+            'x': 5,
+        },
+    ])
     new_array_descending = exchange.sort_by(arr, 'x', True)
-    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy', new_array_descending, [{
-    'x': 5,
-}, {
-    'x': 4,
-}, {
-    'x': 3,
-}, {
-    'x': 2,
-}, {
-    'x': 1,
-}, {
-    'x': 0,
-}])
+    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy', new_array_descending, [
+        {
+            'x': 5,
+        },
+        {
+            'x': 4,
+        },
+        {
+            'x': 3,
+        },
+        {
+            'x': 2,
+        },
+        {
+            'x': 1,
+        },
+        {
+            'x': 0,
+        },
+    ])
     empty_array = exchange.sort_by([], 'x')
     test_shared_methods.assert_deep_equal(exchange, None, 'sortBy', empty_array, [])
     # regression: keys crossing a digit-count boundary must sort numerically, a lexicographic comparison yields 1, 10, 2 .. 9
-    arr_two_digits = [{
-    'x': 10,
-}, {
-    'x': 1,
-}, {
-    'x': 3,
-}, {
-    'x': 7,
-}, {
-    'x': 2,
-}, {
-    'x': 9,
-}, {
-    'x': 5,
-}, {
-    'x': 8,
-}, {
-    'x': 4,
-}, {
-    'x': 6,
-}]
+    arr_two_digits = [
+        {
+            'x': 10,
+        },
+        {
+            'x': 1,
+        },
+        {
+            'x': 3,
+        },
+        {
+            'x': 7,
+        },
+        {
+            'x': 2,
+        },
+        {
+            'x': 9,
+        },
+        {
+            'x': 5,
+        },
+        {
+            'x': 8,
+        },
+        {
+            'x': 4,
+        },
+        {
+            'x': 6,
+        },
+    ]
     sorted_two_digits = exchange.sort_by(arr_two_digits, 'x')
-    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy', sorted_two_digits, [{
-    'x': 1,
-}, {
-    'x': 2,
-}, {
-    'x': 3,
-}, {
-    'x': 4,
-}, {
-    'x': 5,
-}, {
-    'x': 6,
-}, {
-    'x': 7,
-}, {
-    'x': 8,
-}, {
-    'x': 9,
-}, {
-    'x': 10,
-}])
+    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy', sorted_two_digits, [
+        {
+            'x': 1,
+        },
+        {
+            'x': 2,
+        },
+        {
+            'x': 3,
+        },
+        {
+            'x': 4,
+        },
+        {
+            'x': 5,
+        },
+        {
+            'x': 6,
+        },
+        {
+            'x': 7,
+        },
+        {
+            'x': 8,
+        },
+        {
+            'x': 9,
+        },
+        {
+            'x': 10,
+        },
+    ])
     # immutability - original array should not be modified (ascending)
-    original = [{
-    'x': 5,
-}, {
-    'x': 2,
-}, {
-    'x': 4,
-}, {
-    'x': 0,
-}, {
-    'x': 1,
-}, {
-    'x': 3,
-}]
+    original = [
+        {
+            'x': 5,
+        },
+        {
+            'x': 2,
+        },
+        {
+            'x': 4,
+        },
+        {
+            'x': 0,
+        },
+        {
+            'x': 1,
+        },
+        {
+            'x': 3,
+        },
+    ]
     exchange.sort_by(original, 'x')
-    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy', original, [{
-    'x': 5,
-}, {
-    'x': 2,
-}, {
-    'x': 4,
-}, {
-    'x': 0,
-}, {
-    'x': 1,
-}, {
-    'x': 3,
-}])
+    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy', original, [
+        {
+            'x': 5,
+        },
+        {
+            'x': 2,
+        },
+        {
+            'x': 4,
+        },
+        {
+            'x': 0,
+        },
+        {
+            'x': 1,
+        },
+        {
+            'x': 3,
+        },
+    ])
     # immutability - original array should not be modified (descending)
-    original_descending = [{
-    'x': 5,
-}, {
-    'x': 2,
-}, {
-    'x': 4,
-}, {
-    'x': 0,
-}, {
-    'x': 1,
-}, {
-    'x': 3,
-}]
+    original_descending = [
+        {
+            'x': 5,
+        },
+        {
+            'x': 2,
+        },
+        {
+            'x': 4,
+        },
+        {
+            'x': 0,
+        },
+        {
+            'x': 1,
+        },
+        {
+            'x': 3,
+        },
+    ]
     exchange.sort_by(original_descending, 'x', True)
-    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy', original_descending, [{
-    'x': 5,
-}, {
-    'x': 2,
-}, {
-    'x': 4,
-}, {
-    'x': 0,
-}, {
-    'x': 1,
-}, {
-    'x': 3,
-}])
+    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy', original_descending, [
+        {
+            'x': 5,
+        },
+        {
+            'x': 2,
+        },
+        {
+            'x': 4,
+        },
+        {
+            'x': 0,
+        },
+        {
+            'x': 1,
+        },
+        {
+            'x': 3,
+        },
+    ])
     # immutability - array rows (orderbook-style numeric keys) should not be modified
-    original_rows = [[3000.5, 1], [2900.5, 2], [2950.5, 3]]
+    original_rows = [
+        [3000.5, 1],
+        [2900.5, 2],
+        [2950.5, 3],
+    ]
     exchange.sort_by(original_rows, 0)
-    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy', original_rows, [[3000.5, 1], [2900.5, 2], [2950.5, 3]])
+    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy', original_rows, [
+        [3000.5, 1],
+        [2900.5, 2],
+        [2950.5, 3],
+    ])
     exchange.sort_by(original_rows, 0, True)
-    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy', original_rows, [[3000.5, 1], [2900.5, 2], [2950.5, 3]])
-
+    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy', original_rows, [
+        [3000.5, 1],
+        [2900.5, 2],
+        [2950.5, 3],
+    ])
 
 def test_sort_by_2():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
     })
     # sort ascending by key1, then key2 (key1 values are all distinct here)
-    arr = [{
-    'x': 3,
-    'y': 1,
-}, {
-    'x': 1,
-    'y': 2,
-}, {
-    'x': 2,
-    'y': 3,
-}, {
-    'x': 0,
-    'y': 4,
-}]
+    arr = [
+        {
+            'x': 3,
+            'y': 1,
+        },
+        {
+            'x': 1,
+            'y': 2,
+        },
+        {
+            'x': 2,
+            'y': 3,
+        },
+        {
+            'x': 0,
+            'y': 4,
+        },
+    ]
     sorted = exchange.sort_by_2(arr, 'x', 'y')
-    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy2', sorted, [{
-    'x': 0,
-    'y': 4,
-}, {
-    'x': 1,
-    'y': 2,
-}, {
-    'x': 2,
-    'y': 3,
-}, {
-    'x': 3,
-    'y': 1,
-}])
+    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy2', sorted, [
+        {
+            'x': 0,
+            'y': 4,
+        },
+        {
+            'x': 1,
+            'y': 2,
+        },
+        {
+            'x': 2,
+            'y': 3,
+        },
+        {
+            'x': 3,
+            'y': 1,
+        },
+    ])
     # sort descending by key1
-    arr2 = [{
-    'x': 3,
-    'y': 1,
-}, {
-    'x': 1,
-    'y': 2,
-}, {
-    'x': 2,
-    'y': 3,
-}, {
-    'x': 0,
-    'y': 4,
-}]
+    arr2 = [
+        {
+            'x': 3,
+            'y': 1,
+        },
+        {
+            'x': 1,
+            'y': 2,
+        },
+        {
+            'x': 2,
+            'y': 3,
+        },
+        {
+            'x': 0,
+            'y': 4,
+        },
+    ]
     sorted_descending = exchange.sort_by_2(arr2, 'x', 'y', True)
-    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy2', sorted_descending, [{
-    'x': 3,
-    'y': 1,
-}, {
-    'x': 2,
-    'y': 3,
-}, {
-    'x': 1,
-    'y': 2,
-}, {
-    'x': 0,
-    'y': 4,
-}])
+    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy2', sorted_descending, [
+        {
+            'x': 3,
+            'y': 1,
+        },
+        {
+            'x': 2,
+            'y': 3,
+        },
+        {
+            'x': 1,
+            'y': 2,
+        },
+        {
+            'x': 0,
+            'y': 4,
+        },
+    ])
     # when key1 values are equal, sort by key2 ascending
-    arr3 = [{
-    'x': 1,
-    'y': 5,
-}, {
-    'x': 1,
-    'y': 2,
-}, {
-    'x': 1,
-    'y': 9,
-}, {
-    'x': 1,
-    'y': 1,
-}]
+    arr3 = [
+        {
+            'x': 1,
+            'y': 5,
+        },
+        {
+            'x': 1,
+            'y': 2,
+        },
+        {
+            'x': 1,
+            'y': 9,
+        },
+        {
+            'x': 1,
+            'y': 1,
+        },
+    ]
     sorted_by_key_2 = exchange.sort_by_2(arr3, 'x', 'y')
-    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy2', sorted_by_key_2, [{
-    'x': 1,
-    'y': 1,
-}, {
-    'x': 1,
-    'y': 2,
-}, {
-    'x': 1,
-    'y': 5,
-}, {
-    'x': 1,
-    'y': 9,
-}])
+    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy2', sorted_by_key_2, [
+        {
+            'x': 1,
+            'y': 1,
+        },
+        {
+            'x': 1,
+            'y': 2,
+        },
+        {
+            'x': 1,
+            'y': 5,
+        },
+        {
+            'x': 1,
+            'y': 9,
+        },
+    ])
     # when key1 values are equal, sort by key2 descending
-    arr4 = [{
-    'x': 1,
-    'y': 5,
-}, {
-    'x': 1,
-    'y': 2,
-}, {
-    'x': 1,
-    'y': 9,
-}, {
-    'x': 1,
-    'y': 1,
-}]
+    arr4 = [
+        {
+            'x': 1,
+            'y': 5,
+        },
+        {
+            'x': 1,
+            'y': 2,
+        },
+        {
+            'x': 1,
+            'y': 9,
+        },
+        {
+            'x': 1,
+            'y': 1,
+        },
+    ]
     sorted_by_key2_descending = exchange.sort_by_2(arr4, 'x', 'y', True)
-    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy2', sorted_by_key2_descending, [{
-    'x': 1,
-    'y': 9,
-}, {
-    'x': 1,
-    'y': 5,
-}, {
-    'x': 1,
-    'y': 2,
-}, {
-    'x': 1,
-    'y': 1,
-}])
+    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy2', sorted_by_key2_descending, [
+        {
+            'x': 1,
+            'y': 9,
+        },
+        {
+            'x': 1,
+            'y': 5,
+        },
+        {
+            'x': 1,
+            'y': 2,
+        },
+        {
+            'x': 1,
+            'y': 1,
+        },
+    ])
     # mixed: sort by key1 first, then key2 as tiebreaker
-    arr5 = [{
-    'x': 2,
-    'y': 3,
-}, {
-    'x': 1,
-    'y': 5,
-}, {
-    'x': 2,
-    'y': 1,
-}, {
-    'x': 1,
-    'y': 2,
-}, {
-    'x': 2,
-    'y': 2,
-}]
+    arr5 = [
+        {
+            'x': 2,
+            'y': 3,
+        },
+        {
+            'x': 1,
+            'y': 5,
+        },
+        {
+            'x': 2,
+            'y': 1,
+        },
+        {
+            'x': 1,
+            'y': 2,
+        },
+        {
+            'x': 2,
+            'y': 2,
+        },
+    ]
     sorted_mixed = exchange.sort_by_2(arr5, 'x', 'y')
-    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy2', sorted_mixed, [{
-    'x': 1,
-    'y': 2,
-}, {
-    'x': 1,
-    'y': 5,
-}, {
-    'x': 2,
-    'y': 1,
-}, {
-    'x': 2,
-    'y': 2,
-}, {
-    'x': 2,
-    'y': 3,
-}])
+    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy2', sorted_mixed, [
+        {
+            'x': 1,
+            'y': 2,
+        },
+        {
+            'x': 1,
+            'y': 5,
+        },
+        {
+            'x': 2,
+            'y': 1,
+        },
+        {
+            'x': 2,
+            'y': 2,
+        },
+        {
+            'x': 2,
+            'y': 3,
+        },
+    ])
     # empty array
     empty_array = exchange.sort_by_2([], 'x', 'y')
     test_shared_methods.assert_deep_equal(exchange, None, 'sortBy2', empty_array, [])
     # immutability - original array should not be modified (ascending)
-    original = [{
-    'x': 3,
-    'y': 1,
-}, {
-    'x': 1,
-    'y': 2,
-}, {
-    'x': 2,
-    'y': 3,
-}, {
-    'x': 0,
-    'y': 4,
-}]
+    original = [
+        {
+            'x': 3,
+            'y': 1,
+        },
+        {
+            'x': 1,
+            'y': 2,
+        },
+        {
+            'x': 2,
+            'y': 3,
+        },
+        {
+            'x': 0,
+            'y': 4,
+        },
+    ]
     exchange.sort_by_2(original, 'x', 'y')
-    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy2', original, [{
-    'x': 3,
-    'y': 1,
-}, {
-    'x': 1,
-    'y': 2,
-}, {
-    'x': 2,
-    'y': 3,
-}, {
-    'x': 0,
-    'y': 4,
-}])
+    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy2', original, [
+        {
+            'x': 3,
+            'y': 1,
+        },
+        {
+            'x': 1,
+            'y': 2,
+        },
+        {
+            'x': 2,
+            'y': 3,
+        },
+        {
+            'x': 0,
+            'y': 4,
+        },
+    ])
     # immutability - original array should not be modified (descending)
-    original_descending = [{
-    'x': 3,
-    'y': 1,
-}, {
-    'x': 1,
-    'y': 2,
-}, {
-    'x': 2,
-    'y': 3,
-}, {
-    'x': 0,
-    'y': 4,
-}]
+    original_descending = [
+        {
+            'x': 3,
+            'y': 1,
+        },
+        {
+            'x': 1,
+            'y': 2,
+        },
+        {
+            'x': 2,
+            'y': 3,
+        },
+        {
+            'x': 0,
+            'y': 4,
+        },
+    ]
     exchange.sort_by_2(original_descending, 'x', 'y', True)
-    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy2', original_descending, [{
-    'x': 3,
-    'y': 1,
-}, {
-    'x': 1,
-    'y': 2,
-}, {
-    'x': 2,
-    'y': 3,
-}, {
-    'x': 0,
-    'y': 4,
-}])
-
+    test_shared_methods.assert_deep_equal(exchange, None, 'sortBy2', original_descending, [
+        {
+            'x': 3,
+            'y': 1,
+        },
+        {
+            'x': 1,
+            'y': 2,
+        },
+        {
+            'x': 2,
+            'y': 3,
+        },
+        {
+            'x': 0,
+            'y': 4,
+        },
+    ])
 
 def test_sort_by():
     test_sort_by_1()

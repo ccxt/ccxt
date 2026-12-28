@@ -246,13 +246,16 @@ export default class bitfinex extends bitfinexRest {
         const timeframe = this.findTimeframe(interval);
         const symbol = this.safeString(market, 'symbol', '');
         const messageHash = channel + ':' + interval + ':' + marketId;
-        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-        let stored = this.safeValue(this.ohlcvs[symbol], timeframe);
-        if (stored === undefined) {
-            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp(limit);
-            this.ohlcvs[symbol][timeframe] = stored;
+        if (timeframe === undefined) {
+            return;
         }
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
+            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp(limit);
+        }
+        const stored = this.ohlcvs[symbol][timeframe];
         if (first !== undefined) {
             // snapshot
             const dataLength = data.length;
@@ -331,8 +334,8 @@ export default class bitfinex extends bitfinexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    watchTicker(symbol, params = {}) {
-        return this.subscribe('ticker', symbol, params);
+    async watchTicker(symbol, params = {}) {
+        return await this.subscribe('ticker', symbol, params);
     }
     /**
      * @method
@@ -370,7 +373,7 @@ export default class bitfinex extends bitfinexRest {
         const name = 'myTrade';
         const data = this.safeList(message, 2);
         const trade = this.parseWsTrade({ 'result': data });
-        const symbol = this.safeString(trade, 'symbol');
+        const symbol = trade['symbol'];
         const market = this.market(symbol);
         const marketId = this.safeString(market, 'id', '');
         const messageHash = name + ':' + marketId;
@@ -422,11 +425,10 @@ export default class bitfinex extends bitfinexRest {
         const market = this.safeMarket(marketId);
         const tradesLimit = this.safeInteger(this.options, 'tradesLimit', 1000);
         const symbol = this.safeString(market, 'symbol', '');
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
-            stored = new ArrayCache(tradesLimit);
-            this.trades[symbol] = stored;
+        if (!(symbol in this.trades)) {
+            this.trades[symbol] = new ArrayCache(tradesLimit);
         }
+        const stored = this.trades[symbol];
         const messageLength = message.length;
         if (messageLength === 2) {
             // initial snapshot
@@ -510,7 +512,7 @@ export default class bitfinex extends bitfinexRest {
         const createdKey = isPublic ? 1 : 2;
         const priceKey = isPublic ? 3 : 5;
         const amountKey = isPublic ? 2 : 4;
-        marketId = this.safeString(marketResolved, 'id');
+        marketId = marketResolved['id'];
         let type = this.safeString(trade, 6);
         if (type !== undefined) {
             if (type.indexOf('LIMIT') > -1) {
@@ -650,7 +652,7 @@ export default class bitfinex extends bitfinexRest {
                 throw new ExchangeError(this.id + ' watchOrderBook limit argument must be undefined, 25 or 100');
             }
         }
-        const options = this.safeDict(this.options, 'watchOrderBook', {});
+        const options = this.options['watchOrderBook'];
         const prec = this.safeString(options, 'prec', 'P0');
         const freq = this.safeString(options, 'freq', 'F0');
         const request = {
@@ -775,10 +777,10 @@ export default class bitfinex extends bitfinexRest {
         const symbol = this.safeSymbol(marketId);
         const channel = 'book';
         const messageHash = channel + ':' + marketId;
-        const book = this.safeDict(this.orderbooks, symbol);
-        if (book === undefined) {
+        if (!(symbol in this.orderbooks)) {
             return;
         }
+        const book = this.orderbooks[symbol];
         const depth = 25; // covers the first 25 bids and asks
         const stringArray = [];
         const bids = book['bids'];
@@ -986,7 +988,7 @@ export default class bitfinex extends bitfinexRest {
         if (messageHashes !== undefined) {
             for (let i = 0; i < messageHashes.length; i++) {
                 const messageHash = messageHashes[i];
-                const subHash = subMessageHashes[i];
+                const subHash = this.safeString(subMessageHashes, i);
                 this.cleanUnsubscription(client, subHash, messageHash);
             }
         }
@@ -1044,8 +1046,7 @@ export default class bitfinex extends bitfinexRest {
         const client = this.client(url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture(messageHash);
-        const authenticated = this.safeValue(client.subscriptions, messageHash);
-        if (authenticated === undefined) {
+        if (this.safeBool(client.subscriptions, messageHash) === undefined) {
             // the auth nonce shares the increasing-nonce requirement (and the counter) with REST requests signed by the same key
             const nonce = this.incrementingNonce();
             const payload = 'AUTH' + nonce.toString();
@@ -1068,7 +1069,7 @@ export default class bitfinex extends bitfinexRest {
         const status = this.safeString(message, 'status');
         if (status === 'OK') {
             // we resolve the future here permanently so authentication only happens once
-            const future = this.safeValue(client.futures, messageHash);
+            const future = client.futures[messageHash];
             future.resolve(true);
         }
         else {
@@ -1290,31 +1291,31 @@ export default class bitfinex extends bitfinexRest {
         const subscription = this.safeDict(client.subscriptions, channelId, {});
         const channel = this.safeString(subscription, 'channel');
         const name = this.safeString(message, 1);
-        const publicMethods = {
-            'book': this.handleOrderBook,
-            'cs': this.handleChecksum,
-            'candles': this.handleOHLCV,
-            'ticker': this.handleTicker,
-            'trades': this.handleTrades,
-        };
-        const privateMethods = {
-            'os': this.handleOrders,
-            'ou': this.handleOrders,
-            'on': this.handleOrders,
-            'oc': this.handleOrders,
-            'wu': this.handleBalance,
-            'ws': this.handleBalance,
-            'tu': this.handleMyTrade,
-        };
-        let method = undefined;
         if (channelId === '0') {
-            method = this.safeValue(privateMethods, name);
+            if ((name === 'os') || (name === 'ou') || (name === 'on') || (name === 'oc')) {
+                this.handleOrders(client, message, subscription);
+            }
+            else if ((name === 'wu') || (name === 'ws')) {
+                this.handleBalance(client, message, subscription);
+            }
+            else if (name === 'tu') {
+                this.handleMyTrade(client, message, subscription);
+            }
         }
-        else {
-            method = this.safeValue2(publicMethods, name, channel);
+        else if (name === 'cs') {
+            this.handleChecksum(client, message, subscription);
         }
-        if (method !== undefined) {
-            method.call(this, client, message, subscription);
+        else if (channel === 'book') {
+            this.handleOrderBook(client, message, subscription);
+        }
+        else if (channel === 'candles') {
+            this.handleOHLCV(client, message, subscription);
+        }
+        else if (channel === 'ticker') {
+            this.handleTicker(client, message, subscription);
+        }
+        else if (channel === 'trades') {
+            this.handleTrades(client, message, subscription);
         }
     }
     handleMessage(client, message) {
@@ -1351,8 +1352,8 @@ export default class bitfinex extends bitfinexRest {
                 'unsubscribed': this.handleUnsubscriptionStatus,
                 'auth': this.handleAuthenticationMessage,
             };
-            const method = this.safeValue(methods, event);
-            if (method !== undefined) {
+            if (event in methods) {
+                const method = methods[event];
                 method.call(this, client, message);
             }
         }

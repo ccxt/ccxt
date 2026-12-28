@@ -10,145 +10,145 @@ abstract class btcbox extends \ccxt\async\Exchange {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_depth($params = array()) {
+    public function public_get_depth($params = array()): \React\Promise\PromiseInterface {
         return $this->request('depth', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_orders($params = array()) {
+    public function public_get_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_ticker($params = array()) {
+    public function public_get_ticker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_tickers($params = array()) {
+    public function public_get_tickers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('tickers', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_balance($params = array()) {
+    public function private_post_balance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('balance', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_order_history($params = array()) {
+    public function private_post_order_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order_history', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_add($params = array()) {
+    public function private_post_trade_add($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade_add', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_cancel($params = array()) {
+    public function private_post_trade_cancel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade_cancel', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_trade_list($params = array()) {
+    public function private_post_trade_list($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade_list', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_view($params = array()) {
+    public function private_post_trade_view($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade_view', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_wallet($params = array()) {
+    public function private_post_wallet($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wallet', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_ajax_coin_coininfo($params = array()) {
+    public function webapi_get_ajax_coin_coininfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ajax/coin/coinInfo', array('webApi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetDepth($params = array()) {
+    public function publicGetDepth($params = array()): \React\Promise\PromiseInterface {
         return $this->request('depth', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetOrders($params = array()) {
+    public function publicGetOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTicker($params = array()) {
+    public function publicGetTicker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTickers($params = array()) {
+    public function publicGetTickers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('tickers', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostBalance($params = array()) {
+    public function privatePostBalance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('balance', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostOrderHistory($params = array()) {
+    public function privatePostOrderHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order_history', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeAdd($params = array()) {
+    public function privatePostTradeAdd($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade_add', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeCancel($params = array()) {
+    public function privatePostTradeCancel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade_cancel', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostTradeList($params = array()) {
+    public function privatePostTradeList($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade_list', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeView($params = array()) {
+    public function privatePostTradeView($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade_view', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostWallet($params = array()) {
+    public function privatePostWallet($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wallet', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webApiGetAjaxCoinCoinInfo($params = array()) {
+    public function webApiGetAjaxCoinCoinInfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ajax/coin/coinInfo', array('webApi'), 'GET', $params, array("cost" => 1));
     }
 }

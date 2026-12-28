@@ -2,307 +2,264 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testDecimalToPrecision() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("regirock".into()));
-        m
-    }));
-    // ----------------------------------------------------------------------------
-    // Truncate To N Digits After Dot
-    assert!((exchange.decimal_to_precision(Value::Str("12.3456000".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(100), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("12.3456")));
-    assert!((exchange.decimal_to_precision(Value::Str("12.3456".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(100), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("12.3456")));
-    assert!((exchange.decimal_to_precision(Value::Str("12.3456".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(4), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("12.3456")));
-    assert!((exchange.decimal_to_precision(Value::Str("12.3456".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(3), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("12.345")));
-    assert!((exchange.decimal_to_precision(Value::Str("12.3456".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("12.34")));
-    assert!((exchange.decimal_to_precision(Value::Str("12.3456".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("12.3")));
-    assert!((exchange.decimal_to_precision(Value::Str("12.3456".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(0), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("12")));
-    // ['12.3456',    TRUNCATE,  -1, DECIMAL_PLACES,  '10'],   // not yet supported
-    // ['123.456',    TRUNCATE,  -2, DECIMAL_PLACES,  '120'],  // not yet supported
-    // ['123.456',    TRUNCATE,  -3, DECIMAL_PLACES,  '100'],  // not yet supported
-    assert!((exchange.decimal_to_precision(Value::Str("0.0000001".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(8), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0.0000001")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.00000001".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(8), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0.00000001")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.000000000".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(9), &[Value::Int(ccxt::runtime::DECIMAL_PLACES), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("0.000000000")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.000000001".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(9), &[Value::Int(ccxt::runtime::DECIMAL_PLACES), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("0.000000001")));
-    assert!((exchange.decimal_to_precision(Value::Str("12.3456".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(-1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("10")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.456".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(-1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("120")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.456".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(-2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("100")));
-    assert!((exchange.decimal_to_precision(Value::Str("9.99999".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(-1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("99.9999".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(-1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("90")));
-    assert!((exchange.decimal_to_precision(Value::Str("99.9999".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(-2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("0".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(0), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("-0.9".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(0), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0")));
-    // ----------------------------------------------------------------------------
-    // Truncate To N Significant Digits
-    assert!((exchange.decimal_to_precision(Value::Str("0.000123456700".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(100), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.0001234567")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.0001234567".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(100), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.0001234567")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.0001234567".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(7), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.0001234567")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.000123456".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(6), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.000123456")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.000123456".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(5), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.00012345")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.000123456".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(2), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.00012")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.000123456".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(1), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.0001")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.0000987654".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(10), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("123.0000987")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.0000987654".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(8), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("123.00009")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.0000987654".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(7), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("123.0000")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.0000987654".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(6), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("123")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.0000987654".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(5), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("123.00")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.0000987654".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(4), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("123")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.0000987654".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(4), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("123.0")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.0000987654".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(3), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("123")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.0000987654".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(2), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("120")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.0000987654".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(1), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("100")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.0000987654".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(1), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("100")));
-    assert!((exchange.decimal_to_precision(Value::Str("1234".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(5), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("1234")));
-    assert!((exchange.decimal_to_precision(Value::Str("1234".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(5), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("1234.0")));
-    assert!((exchange.decimal_to_precision(Value::Str("1234".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(4), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("1234")));
-    assert!((exchange.decimal_to_precision(Value::Str("1234".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(4), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("1234")));
-    assert!((exchange.decimal_to_precision(Value::Str("1234.69".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(0), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("1234.69".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(0), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("0")));
-    // ----------------------------------------------------------------------------
-    // Round To N Digits After Dot
-    assert!((exchange.decimal_to_precision(Value::Str("12.3456000".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(100), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("12.3456")));
-    assert!((exchange.decimal_to_precision(Value::Str("12.3456".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(100), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("12.3456")));
-    assert!((exchange.decimal_to_precision(Value::Str("12.3456".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(4), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("12.3456")));
-    assert!((exchange.decimal_to_precision(Value::Str("12.3456".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(3), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("12.346")));
-    assert!((exchange.decimal_to_precision(Value::Str("12.3456".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("12.35")));
-    assert!((exchange.decimal_to_precision(Value::Str("12.3456".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("12.3")));
-    assert!((exchange.decimal_to_precision(Value::Str("12.3456".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(0), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("12")));
-    // todo:
-    // ['9.999',     ROUND,   3, DECIMAL_PLACES,    NO_PADDING,  '9.999'],
-    // ['9.999',     ROUND,   2, DECIMAL_PLACES,    NO_PADDING,  '10'],
-    // ['9.999',     ROUND,   2, DECIMAL_PLACES, PAD_WITH_ZERO,  '10.00'],
-    // ['99.999',    ROUND,   2, DECIMAL_PLACES, PAD_WITH_ZERO,  '100.00'],
-    // ['-99.999',    ROUND,   2, DECIMAL_PLACES, PAD_WITH_ZERO, '-100.00'],
-    // ['12.3456',    ROUND,  -1, DECIMAL_PLACES,    NO_PADDING,  '10'],  // not yet supported
-    // ['123.456',    ROUND,  -1, DECIMAL_PLACES,    NO_PADDING,  '120'],  // not yet supported
-    // ['123.456',    ROUND,  -2, DECIMAL_PLACES,    NO_PADDING,  '100'],  // not yet supported
-    // a problematic case in PHP
-    assert!((exchange.decimal_to_precision(Value::Str("10000".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(6), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("10000")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.00003186".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(8), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0.00003186")));
-    assert!((exchange.decimal_to_precision(Value::Str("12.3456".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(-1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("10")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.456".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(-1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("120")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.456".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(-2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("100")));
-    assert!((exchange.decimal_to_precision(Value::Str("9.99999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(-1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("10")));
-    assert!((exchange.decimal_to_precision(Value::Str("99.9999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(-1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("100")));
-    assert!((exchange.decimal_to_precision(Value::Str("99.9999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(-2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("100")));
-    assert!((exchange.decimal_to_precision(Value::Str("9.999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(3), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("9.999")));
-    assert!((exchange.decimal_to_precision(Value::Str("9.999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("10")));
-    assert!((exchange.decimal_to_precision(Value::Str("9.999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("10.00")));
-    assert!((exchange.decimal_to_precision(Value::Str("99.999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("100.00")));
-    assert!((exchange.decimal_to_precision(Value::Str("-99.999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("-100.00")));
-    // ----------------------------------------------------------------------------
-    // Round To N Significant Digits
-    assert!((exchange.decimal_to_precision(Value::Str("0.000123456700".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(100), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.0001234567")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.0001234567".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(100), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.0001234567")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.0001234567".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(7), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.0001234567")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.000123456".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(6), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.000123456")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.000123456".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(5), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.00012346")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.000123456".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(4), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.0001235")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.00012".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(2), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.00012")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.0001".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(1), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.0001")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.0000987654".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(7), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("123.0001")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.0000987654".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(6), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("123")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.00098765".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(2), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.00099")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.00098765".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(2), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("0.00099")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.00098765".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(1), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.001")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.00098765".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(10), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("0.0009876500000")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.098765".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(1), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("0.1")));
-    assert!((exchange.decimal_to_precision(Value::Str("0".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(0), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("-0.123".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(0), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.00000044".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(5), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.00000044")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.123456".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(5), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.12346")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.123456".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(6), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.123456")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.123456".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(7), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.123456")));
-    assert!((exchange.decimal_to_precision(Value::Str("1.234567".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(5), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("1.2346")));
-    assert!((exchange.decimal_to_precision(Value::Str("1.234567".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(6), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("1.23457")));
-    assert!((exchange.decimal_to_precision(Value::Str("1.234567".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(7), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("1.234567")));
-    assert!((exchange.decimal_to_precision(Value::Str("12.34567".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(5), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("12.346")));
-    assert!((exchange.decimal_to_precision(Value::Str("12.34567".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(6), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("12.3457")));
-    assert!((exchange.decimal_to_precision(Value::Str("12.34567".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(7), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("12.34567")));
-    // above 1.0
-    assert!((exchange.decimal_to_precision(Value::Str("1114.5".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(3), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("1110")));
-    assert!((exchange.decimal_to_precision(Value::Str("1115.5".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(3), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("1120")));
-    assert!((exchange.decimal_to_precision(Value::Str("1114.5".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(4), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("1115")));
-    assert!((exchange.decimal_to_precision(Value::Str("1114.5".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(5), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("1114.5")));
-    assert!((exchange.decimal_to_precision(Value::Str("1115.5".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(5), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("1115.5")));
-    // ----------------------------------------------------------------------------
-    // Round To Tick Size
-    assert!((exchange.decimal_to_precision(Value::Str("0.000123456700".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(0.00012), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0.00012")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.0001234567".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(0.00013), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0.00013")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.0001234567".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(0.00013), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("101.000123456700".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(100), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("100")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.000123456700".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(100), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("165".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(110), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("110")));
-    assert!((exchange.decimal_to_precision(Value::Str("3210".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(1110), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("2220")));
-    assert!((exchange.decimal_to_precision(Value::Str("165".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(110), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("220")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.000123456789".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(1.2e-7), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0.00012348")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.000123456789".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(1.2e-7), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0.00012336")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.000273398".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(1e-7), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0.0002734")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.00005714".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(1e-8), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0.00005714")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.0000571495257361".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(1e-8), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0.00005714")));
-    // A result under 1e-6 is a decimal, not an exponent: '1e-8' is not a number
-    // decimalToPrecision accepts back, and it is what reaches an order body.
-    assert!((exchange.decimal_to_precision(Value::Str("0.00000001".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(1e-8), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0.00000001")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.000000123".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(1e-8), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0.00000012")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.0000009".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(1e-7), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0.0000009")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.0000005".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(1e-7), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0.0000005")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.00000001".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(1e-8), &[Value::Int(ccxt::runtime::TICK_SIZE), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("0.00000001")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.01".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(0.0001), &[Value::Int(ccxt::runtime::TICK_SIZE), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("0.0100")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.01".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(0.0001), &[Value::Int(ccxt::runtime::TICK_SIZE), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("0.0100")));
-    assert!((exchange.decimal_to_precision(Value::Str("-0.000123456789".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(1.2e-7), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("-0.00012348")));
-    assert!((exchange.decimal_to_precision(Value::Str("-0.000123456789".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(1.2e-7), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("-0.00012336")));
-    assert!((exchange.decimal_to_precision(Value::Str("-165".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(110), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("-110")));
-    assert!((exchange.decimal_to_precision(Value::Str("-165".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(110), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("-220")));
-    assert!((exchange.decimal_to_precision(Value::Str("-1650".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(1100), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("-1100")));
-    assert!((exchange.decimal_to_precision(Value::Str("-1650".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(1100), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("-2200")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.0006".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(0.0001), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0.0006")));
-    assert!((exchange.decimal_to_precision(Value::Str("-0.0006".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(0.0001), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("-0.0006")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.6".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(0.2), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0.6")));
-    assert!((exchange.decimal_to_precision(Value::Str("-0.6".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(0.2), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("-0.6")));
-    assert!((exchange.decimal_to_precision(Value::Str("1.2".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(0.4), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("1.2")));
-    assert!((exchange.decimal_to_precision(Value::Str("-1.2".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(0.4), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("-1.2")));
-    assert!((exchange.decimal_to_precision(Value::Str("1.2".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(0.02), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("1.2")));
-    assert!((exchange.decimal_to_precision(Value::Str("-1.2".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(0.02), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("-1.2")));
-    assert!((exchange.decimal_to_precision(Value::Str("44".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(4.4), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("44")));
-    assert!((exchange.decimal_to_precision(Value::Str("-44".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(4.4), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("-44")));
-    assert!((exchange.decimal_to_precision(Value::Str("44.00000001".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(4.4), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("44")));
-    assert!((exchange.decimal_to_precision(Value::Str("-44.00000001".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(4.4), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("-44")));
-    // https://github.com/ccxt/ccxt/issues/6731
-    assert!((exchange.decimal_to_precision(Value::Str("20".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(1e-8), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("20")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.000123456789".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(1e-8), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0.00012345")));
-    // ----------------------------------------------------------------------------
-    // Negative Numbers
-    assert!((exchange.decimal_to_precision(Value::Str("-0.123456".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(5), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("-0.12345")));
-    assert!((exchange.decimal_to_precision(Value::Str("-0.123456".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(5), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("-0.12346")));
-    // ----------------------------------------------------------------------------
-    // without dot / trailing dot
-    assert!((exchange.decimal_to_precision(Value::Str("123".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(0), &[]).as_str() == Some("123")));
-    assert!((exchange.decimal_to_precision(Value::Str("123".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(5), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("123")));
-    assert!((exchange.decimal_to_precision(Value::Str("123".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(5), &[Value::Int(ccxt::runtime::DECIMAL_PLACES), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("123.00000")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(0), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("123")));
-    assert!((exchange.decimal_to_precision(Value::Str("123.".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(5), &[Value::Int(ccxt::runtime::DECIMAL_PLACES), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("123.00000")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(0), &[]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(5), &[Value::Int(ccxt::runtime::DECIMAL_PLACES), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("0.00000")));
-    // ----------------------------------------------------------------------------
-    // rounding for equidistant digits
-    assert!((exchange.decimal_to_precision(Value::Str("1.44".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("1.4")));
-    assert!((exchange.decimal_to_precision(Value::Str("1.45".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("1.5")));
-    assert!((exchange.decimal_to_precision(Value::Str("1.45".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(0), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("1"))); // not 2
-    // ----------------------------------------------------------------------------
-    // negative precision only implemented so far in python
-    // pretty useless for decimal applications as anything |x| < 5 === 0
-    // NO_PADDING and PAD_WITH_ZERO are ignored
-    assert!((exchange.decimal_to_precision(Value::Str("5".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(-1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("10")));
-    assert!((exchange.decimal_to_precision(Value::Str("4.999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(-1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.0431531423".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(-1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("-69.3".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(-1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("-70")));
-    assert!((exchange.decimal_to_precision(Value::Str("5001".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(-4), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("10000")));
-    assert!((exchange.decimal_to_precision(Value::Str("4999.999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(-4), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("69.3".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(-2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("-69.3".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(-2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("69.3".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(-1), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("60")));
-    assert!((exchange.decimal_to_precision(Value::Str("-69.3".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(-1), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("-60")));
-    assert!((exchange.decimal_to_precision(Value::Str("69.3".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(-2), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("1602000000000000000000".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(3), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("1600000000000000000000")));
-    // ----------------------------------------------------------------------------
-    // stringified precision
-    assert!((exchange.decimal_to_precision(Value::Str("-0.000123456789".into()), Value::Int(ccxt::runtime::ROUND), Value::Str("0.00000012".into()), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("-0.00012348")));
-    assert!((exchange.decimal_to_precision(Value::Str("-0.000123456789".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Str("0.00000012".into()), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("-0.00012336")));
-    assert!((exchange.decimal_to_precision(Value::Str("-165".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Str("110".into()), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("-110")));
-    assert!((exchange.decimal_to_precision(Value::Str("-165".into()), Value::Int(ccxt::runtime::ROUND), Value::Str("110".into()), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("-220")));
-    // ----------------------------------------------------------------------------
-    // testDecimalToPrecisionErrorHandling (todo): negative precision (TRUNCATE, -2, DECIMAL_PLACES),
-    // illegal characters ('foo') and TICK_SIZE with negative numPrecisionDigits must all throw
-    // ----------------------------------------------------------------------------
-    // Additional Edge Cases
-    // Zero handling variations
-    assert!((exchange.decimal_to_precision(Value::Str("0.0".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.00".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(3), &[Value::Int(ccxt::runtime::DECIMAL_PLACES), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("0.000")));
-    assert!((exchange.decimal_to_precision(Value::Str("-0.0".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("-0.00".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0")));
-    // Very small numbers close to zero
-    assert!((exchange.decimal_to_precision(Value::Str("0.0000000001".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(8), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.0000000001".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(8), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.0000000001".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(10), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0.0000000001")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.00000000009".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(10), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0.0000000001")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.00000000015".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(10), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0.0000000002")));
-    // Very large numbers
-    assert!((exchange.decimal_to_precision(Value::Str("99999999999999.99999".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("99999999999999.99")));
-    assert!((exchange.decimal_to_precision(Value::Str("99999999999999.99999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("100000000000000")));
-    assert!((exchange.decimal_to_precision(Value::Str("123456789012345".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(3), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("123000000000000")));
-    assert!((exchange.decimal_to_precision(Value::Str("123456789012345".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(3), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("123000000000000")));
-    // Numbers with leading zeros
-    assert!((exchange.decimal_to_precision(Value::Str("000123.456".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("123.45")));
-    assert!((exchange.decimal_to_precision(Value::Str("000123.456".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("123.46")));
-    assert!((exchange.decimal_to_precision(Value::Str("0000.123".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("0.12")));
-    // Boundary rounding cases (exactly at 0.5)
-    assert!((exchange.decimal_to_precision(Value::Str("1.5".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(0), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("2")));
-    assert!((exchange.decimal_to_precision(Value::Str("2.5".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(0), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("3")));
-    assert!((exchange.decimal_to_precision(Value::Str("-1.5".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(0), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("-2")));
-    assert!((exchange.decimal_to_precision(Value::Str("-2.5".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(0), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("-3")));
-    assert!((exchange.decimal_to_precision(Value::Str("1.25".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("1.3")));
-    assert!((exchange.decimal_to_precision(Value::Str("1.35".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("1.4")));
-    // Carry-over in rounding (cascading effects)
-    assert!((exchange.decimal_to_precision(Value::Str("9.999999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(0), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("10")));
-    assert!((exchange.decimal_to_precision(Value::Str("99.999999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(0), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("100")));
-    assert!((exchange.decimal_to_precision(Value::Str("999.999999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(0), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("1000")));
-    assert!((exchange.decimal_to_precision(Value::Str("9.999999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(1), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("10")));
-    assert!((exchange.decimal_to_precision(Value::Str("9.999999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(2), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("10")));
-    assert!((exchange.decimal_to_precision(Value::Str("-9.999999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(0), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("-10")));
-    assert!((exchange.decimal_to_precision(Value::Str("-99.999999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(0), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("-100")));
-    // Edge cases for TICK_SIZE with very small ticks
-    assert!((exchange.decimal_to_precision(Value::Str("1.2345".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(0.0001), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("1.2345")));
-    assert!((exchange.decimal_to_precision(Value::Str("1.23456".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(0.0001), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("1.2346")));
-    assert!((exchange.decimal_to_precision(Value::Str("1.23454".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(0.0001), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("1.2345")));
-    assert!((exchange.decimal_to_precision(Value::Str("1.23444".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(0.0001), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("1.2344")));
-    // TICK_SIZE with numbers smaller than tick
-    assert!((exchange.decimal_to_precision(Value::Str("0.05".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(0.1), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0.1")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.04".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(0.1), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.04".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(0.1), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.049999".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(0.1), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("0")));
-    // SIGNIFICANT_DIGITS edge cases
-    assert!((exchange.decimal_to_precision(Value::Str("10000000".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(1), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("10000000")));
-    assert!((exchange.decimal_to_precision(Value::Str("10000001".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(1), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("10000000")));
-    assert!((exchange.decimal_to_precision(Value::Str("19999999".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(1), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("10000000")));
-    assert!((exchange.decimal_to_precision(Value::Str("19999999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(1), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("20000000")));
-    // Precision with PAD_WITH_ZERO edge cases
-    assert!((exchange.decimal_to_precision(Value::Str("1".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(0), &[Value::Int(ccxt::runtime::DECIMAL_PLACES), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("1")));
-    assert!((exchange.decimal_to_precision(Value::Str("1.0".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(0), &[Value::Int(ccxt::runtime::DECIMAL_PLACES), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("1")));
-    assert!((exchange.decimal_to_precision(Value::Str("1".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(3), &[Value::Int(ccxt::runtime::DECIMAL_PLACES), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("1.000")));
-    assert!((exchange.decimal_to_precision(Value::Str("1.1".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(5), &[Value::Int(ccxt::runtime::DECIMAL_PLACES), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("1.10000")));
-    // Numbers that are exactly multiples of precision
-    assert!((exchange.decimal_to_precision(Value::Str("1.2".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(0.1), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("1.2")));
-    assert!((exchange.decimal_to_precision(Value::Str("1.2".into()), Value::Int(ccxt::runtime::ROUND), Value::Float(0.1), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("1.2")));
-    assert!((exchange.decimal_to_precision(Value::Str("12".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(4), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("12")));
-    assert!((exchange.decimal_to_precision(Value::Str("12".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(4), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("12")));
-    // Very high precision values
-    assert!((exchange.decimal_to_precision(Value::Str("1.123456789012345".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(15), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("1.123456789012345")));
-    assert!((exchange.decimal_to_precision(Value::Str("1.123456789012345".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(10), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("1.123456789")));
-    assert!((exchange.decimal_to_precision(Value::Str("1.123456789012345".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(10), &[Value::Int(ccxt::runtime::DECIMAL_PLACES), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("1.1234567890")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.123456789012345".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(15), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.123456789012345")));
-    // Mixed large and small components
-    assert!((exchange.decimal_to_precision(Value::Str("1000000.000001".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(6), &[Value::Int(ccxt::runtime::DECIMAL_PLACES)]).as_str() == Some("1000000.000001")));
-    assert!((exchange.decimal_to_precision(Value::Str("1000000.000001".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Int(5), &[Value::Int(ccxt::runtime::DECIMAL_PLACES), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("1000000.00000")));
-    assert!((exchange.decimal_to_precision(Value::Str("1000000.000001".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(5), &[Value::Int(ccxt::runtime::DECIMAL_PLACES), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("1000000.00000")));
-    // Edge cases around 1.0 boundary for significant digits
-    assert!((exchange.decimal_to_precision(Value::Str("0.999999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(1), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("1")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.999999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(2), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("1.0")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.999999".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(3), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("1.00")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.999949".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(4), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS)]).as_str() == Some("0.9999")));
-    assert!((exchange.decimal_to_precision(Value::Str("0.999951".into()), Value::Int(ccxt::runtime::ROUND), Value::Int(4), &[Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("1.000")));
-    // ----------------------------------------------------------------------------
-    // https://github.com/ccxt/ccxt/issues/11765
-    assert!((exchange.decimal_to_precision(Value::Str("123456.12345678912".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(1e-8), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("123456.12345678")));
-    // todo: not sure about below
-    assert!((exchange.decimal_to_precision(Value::Str("123456.12345674999".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(5e-8), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("123456.1234567")));
-    assert!((exchange.decimal_to_precision(Value::Str("123456.12345674999".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(5e-8), &[Value::Int(ccxt::runtime::TICK_SIZE), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("123456.12345670")));
-    assert!((exchange.decimal_to_precision(Value::Str("123456.12345675001".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(5e-8), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("123456.12345675")));
-    assert!((exchange.decimal_to_precision(Value::Str("123456.50000000001".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(0.5), &[Value::Int(ccxt::runtime::TICK_SIZE), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("123456.5")));
-    assert!((exchange.decimal_to_precision(Value::Str("123456.49999999999".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Float(0.5), &[Value::Int(ccxt::runtime::TICK_SIZE), Value::Int(ccxt::runtime::PAD_WITH_ZERO)]).as_str() == Some("123456.0")));
-    assert!((exchange.decimal_to_precision(Value::Str("123456.12345678912".into()), Value::Int(ccxt::runtime::TRUNCATE), Value::Str("0.00000001".into()), &[Value::Int(ccxt::runtime::TICK_SIZE)]).as_str() == Some("123456.12345678")));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("regirock".into()))])));
+    assert!((exchange.decimal_to_precision("12.3456000", Value::Int(TRUNCATE), Value::Int(100i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("12.3456".into())));
+    assert!((exchange.decimal_to_precision("12.3456", Value::Int(TRUNCATE), Value::Int(100i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("12.3456".into())));
+    assert!((exchange.decimal_to_precision("12.3456", Value::Int(TRUNCATE), Value::Int(4i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("12.3456".into())));
+    assert!((exchange.decimal_to_precision("12.3456", Value::Int(TRUNCATE), Value::Int(3i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("12.345".into())));
+    assert!((exchange.decimal_to_precision("12.3456", Value::Int(TRUNCATE), Value::Int(2i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("12.34".into())));
+    assert!((exchange.decimal_to_precision("12.3456", Value::Int(TRUNCATE), Value::Int(1i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("12.3".into())));
+    assert!((exchange.decimal_to_precision("12.3456", Value::Int(TRUNCATE), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("12".into())));
+    assert!((exchange.decimal_to_precision("0.0000001", Value::Int(TRUNCATE), Value::Int(8i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0.0000001".into())));
+    assert!((exchange.decimal_to_precision("0.00000001", Value::Int(TRUNCATE), Value::Int(8i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0.00000001".into())));
+    assert!((exchange.decimal_to_precision("0.000000000", Value::Int(TRUNCATE), Value::Int(9i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("0.000000000".into())));
+    assert!((exchange.decimal_to_precision("0.000000001", Value::Int(TRUNCATE), Value::Int(9i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("0.000000001".into())));
+    assert!((exchange.decimal_to_precision("12.3456", Value::Int(TRUNCATE), Value::Int((-1i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("10".into())));
+    assert!((exchange.decimal_to_precision("123.456", Value::Int(TRUNCATE), Value::Int((-1i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("120".into())));
+    assert!((exchange.decimal_to_precision("123.456", Value::Int(TRUNCATE), Value::Int((-2i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("100".into())));
+    assert!((exchange.decimal_to_precision("9.99999", Value::Int(TRUNCATE), Value::Int((-1i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("99.9999", Value::Int(TRUNCATE), Value::Int((-1i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("90".into())));
+    assert!((exchange.decimal_to_precision("99.9999", Value::Int(TRUNCATE), Value::Int((-2i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("0", Value::Int(TRUNCATE), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("-0.9", Value::Int(TRUNCATE), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("0.000123456700", Value::Int(TRUNCATE), Value::Int(100i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.0001234567".into())));
+    assert!((exchange.decimal_to_precision("0.0001234567", Value::Int(TRUNCATE), Value::Int(100i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.0001234567".into())));
+    assert!((exchange.decimal_to_precision("0.0001234567", Value::Int(TRUNCATE), Value::Int(7i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.0001234567".into())));
+    assert!((exchange.decimal_to_precision("0.000123456", Value::Int(TRUNCATE), Value::Int(6i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.000123456".into())));
+    assert!((exchange.decimal_to_precision("0.000123456", Value::Int(TRUNCATE), Value::Int(5i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.00012345".into())));
+    assert!((exchange.decimal_to_precision("0.000123456", Value::Int(TRUNCATE), Value::Int(2i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.00012".into())));
+    assert!((exchange.decimal_to_precision("0.000123456", Value::Int(TRUNCATE), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.0001".into())));
+    assert!((exchange.decimal_to_precision("123.0000987654", Value::Int(TRUNCATE), Value::Int(10i64), &[&Value::Int(SIGNIFICANT_DIGITS), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("123.0000987".into())));
+    assert!((exchange.decimal_to_precision("123.0000987654", Value::Int(TRUNCATE), Value::Int(8i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("123.00009".into())));
+    assert!((exchange.decimal_to_precision("123.0000987654", Value::Int(TRUNCATE), Value::Int(7i64), &[&Value::Int(SIGNIFICANT_DIGITS), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("123.0000".into())));
+    assert!((exchange.decimal_to_precision("123.0000987654", Value::Int(TRUNCATE), Value::Int(6i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("123".into())));
+    assert!((exchange.decimal_to_precision("123.0000987654", Value::Int(TRUNCATE), Value::Int(5i64), &[&Value::Int(SIGNIFICANT_DIGITS), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("123.00".into())));
+    assert!((exchange.decimal_to_precision("123.0000987654", Value::Int(TRUNCATE), Value::Int(4i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("123".into())));
+    assert!((exchange.decimal_to_precision("123.0000987654", Value::Int(TRUNCATE), Value::Int(4i64), &[&Value::Int(SIGNIFICANT_DIGITS), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("123.0".into())));
+    assert!((exchange.decimal_to_precision("123.0000987654", Value::Int(TRUNCATE), Value::Int(3i64), &[&Value::Int(SIGNIFICANT_DIGITS), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("123".into())));
+    assert!((exchange.decimal_to_precision("123.0000987654", Value::Int(TRUNCATE), Value::Int(2i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("120".into())));
+    assert!((exchange.decimal_to_precision("123.0000987654", Value::Int(TRUNCATE), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("100".into())));
+    assert!((exchange.decimal_to_precision("123.0000987654", Value::Int(TRUNCATE), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("100".into())));
+    assert!((exchange.decimal_to_precision("1234", Value::Int(TRUNCATE), Value::Int(5i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("1234".into())));
+    assert!((exchange.decimal_to_precision("1234", Value::Int(TRUNCATE), Value::Int(5i64), &[&Value::Int(SIGNIFICANT_DIGITS), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("1234.0".into())));
+    assert!((exchange.decimal_to_precision("1234", Value::Int(TRUNCATE), Value::Int(4i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("1234".into())));
+    assert!((exchange.decimal_to_precision("1234", Value::Int(TRUNCATE), Value::Int(4i64), &[&Value::Int(SIGNIFICANT_DIGITS), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("1234".into())));
+    assert!((exchange.decimal_to_precision("1234.69", Value::Int(TRUNCATE), Value::Int(0i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("1234.69", Value::Int(TRUNCATE), Value::Int(0i64), &[&Value::Int(SIGNIFICANT_DIGITS), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("12.3456000", Value::Int(ROUND), Value::Int(100i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("12.3456".into())));
+    assert!((exchange.decimal_to_precision("12.3456", Value::Int(ROUND), Value::Int(100i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("12.3456".into())));
+    assert!((exchange.decimal_to_precision("12.3456", Value::Int(ROUND), Value::Int(4i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("12.3456".into())));
+    assert!((exchange.decimal_to_precision("12.3456", Value::Int(ROUND), Value::Int(3i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("12.346".into())));
+    assert!((exchange.decimal_to_precision("12.3456", Value::Int(ROUND), Value::Int(2i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("12.35".into())));
+    assert!((exchange.decimal_to_precision("12.3456", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("12.3".into())));
+    assert!((exchange.decimal_to_precision("12.3456", Value::Int(ROUND), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("12".into())));
+    assert!((exchange.decimal_to_precision("10000", Value::Int(ROUND), Value::Int(6i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("10000".into())));
+    assert!((exchange.decimal_to_precision("0.00003186", Value::Int(ROUND), Value::Int(8i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0.00003186".into())));
+    assert!((exchange.decimal_to_precision("12.3456", Value::Int(ROUND), Value::Int((-1i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("10".into())));
+    assert!((exchange.decimal_to_precision("123.456", Value::Int(ROUND), Value::Int((-1i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("120".into())));
+    assert!((exchange.decimal_to_precision("123.456", Value::Int(ROUND), Value::Int((-2i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("100".into())));
+    assert!((exchange.decimal_to_precision("9.99999", Value::Int(ROUND), Value::Int((-1i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("10".into())));
+    assert!((exchange.decimal_to_precision("99.9999", Value::Int(ROUND), Value::Int((-1i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("100".into())));
+    assert!((exchange.decimal_to_precision("99.9999", Value::Int(ROUND), Value::Int((-2i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("100".into())));
+    assert!((exchange.decimal_to_precision("9.999", Value::Int(ROUND), Value::Int(3i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("9.999".into())));
+    assert!((exchange.decimal_to_precision("9.999", Value::Int(ROUND), Value::Int(2i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("10".into())));
+    assert!((exchange.decimal_to_precision("9.999", Value::Int(ROUND), Value::Int(2i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("10.00".into())));
+    assert!((exchange.decimal_to_precision("99.999", Value::Int(ROUND), Value::Int(2i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("100.00".into())));
+    assert!((exchange.decimal_to_precision("-99.999", Value::Int(ROUND), Value::Int(2i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("-100.00".into())));
+    assert!((exchange.decimal_to_precision("0.000123456700", Value::Int(ROUND), Value::Int(100i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.0001234567".into())));
+    assert!((exchange.decimal_to_precision("0.0001234567", Value::Int(ROUND), Value::Int(100i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.0001234567".into())));
+    assert!((exchange.decimal_to_precision("0.0001234567", Value::Int(ROUND), Value::Int(7i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.0001234567".into())));
+    assert!((exchange.decimal_to_precision("0.000123456", Value::Int(ROUND), Value::Int(6i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.000123456".into())));
+    assert!((exchange.decimal_to_precision("0.000123456", Value::Int(ROUND), Value::Int(5i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.00012346".into())));
+    assert!((exchange.decimal_to_precision("0.000123456", Value::Int(ROUND), Value::Int(4i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.0001235".into())));
+    assert!((exchange.decimal_to_precision("0.00012", Value::Int(ROUND), Value::Int(2i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.00012".into())));
+    assert!((exchange.decimal_to_precision("0.0001", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.0001".into())));
+    assert!((exchange.decimal_to_precision("123.0000987654", Value::Int(ROUND), Value::Int(7i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("123.0001".into())));
+    assert!((exchange.decimal_to_precision("123.0000987654", Value::Int(ROUND), Value::Int(6i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("123".into())));
+    assert!((exchange.decimal_to_precision("0.00098765", Value::Int(ROUND), Value::Int(2i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.00099".into())));
+    assert!((exchange.decimal_to_precision("0.00098765", Value::Int(ROUND), Value::Int(2i64), &[&Value::Int(SIGNIFICANT_DIGITS), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("0.00099".into())));
+    assert!((exchange.decimal_to_precision("0.00098765", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.001".into())));
+    assert!((exchange.decimal_to_precision("0.00098765", Value::Int(ROUND), Value::Int(10i64), &[&Value::Int(SIGNIFICANT_DIGITS), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("0.0009876500000".into())));
+    assert!((exchange.decimal_to_precision("0.098765", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("0.1".into())));
+    assert!((exchange.decimal_to_precision("0", Value::Int(ROUND), Value::Int(0i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("-0.123", Value::Int(ROUND), Value::Int(0i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("0.00000044", Value::Int(ROUND), Value::Int(5i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.00000044".into())));
+    assert!((exchange.decimal_to_precision("0.123456", Value::Int(ROUND), Value::Int(5i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.12346".into())));
+    assert!((exchange.decimal_to_precision("0.123456", Value::Int(ROUND), Value::Int(6i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.123456".into())));
+    assert!((exchange.decimal_to_precision("0.123456", Value::Int(ROUND), Value::Int(7i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.123456".into())));
+    assert!((exchange.decimal_to_precision("1.234567", Value::Int(ROUND), Value::Int(5i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("1.2346".into())));
+    assert!((exchange.decimal_to_precision("1.234567", Value::Int(ROUND), Value::Int(6i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("1.23457".into())));
+    assert!((exchange.decimal_to_precision("1.234567", Value::Int(ROUND), Value::Int(7i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("1.234567".into())));
+    assert!((exchange.decimal_to_precision("12.34567", Value::Int(ROUND), Value::Int(5i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("12.346".into())));
+    assert!((exchange.decimal_to_precision("12.34567", Value::Int(ROUND), Value::Int(6i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("12.3457".into())));
+    assert!((exchange.decimal_to_precision("12.34567", Value::Int(ROUND), Value::Int(7i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("12.34567".into())));
+    assert!((exchange.decimal_to_precision("1114.5", Value::Int(ROUND), Value::Int(3i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("1110".into())));
+    assert!((exchange.decimal_to_precision("1115.5", Value::Int(ROUND), Value::Int(3i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("1120".into())));
+    assert!((exchange.decimal_to_precision("1114.5", Value::Int(ROUND), Value::Int(4i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("1115".into())));
+    assert!((exchange.decimal_to_precision("1114.5", Value::Int(ROUND), Value::Int(5i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("1114.5".into())));
+    assert!((exchange.decimal_to_precision("1115.5", Value::Int(ROUND), Value::Int(5i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("1115.5".into())));
+    assert!((exchange.decimal_to_precision("-1114.5", Value::Int(ROUND), Value::Int(3i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("-1110".into())));
+    assert!((exchange.decimal_to_precision("-1115.5", Value::Int(ROUND), Value::Int(3i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("-1120".into())));
+    assert!((exchange.decimal_to_precision("-5596000", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("-6000000".into())));
+    assert!((exchange.decimal_to_precision("1250", Value::Int(ROUND), Value::Int(2i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("1300".into())));
+    assert!((exchange.decimal_to_precision("-1250", Value::Int(ROUND), Value::Int(2i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("-1300".into())));
+    assert!((exchange.decimal_to_precision("0.000123456700", Value::Int(ROUND), Value::Float(0.00012f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.00012".into())));
+    assert!((exchange.decimal_to_precision("0.0001234567", Value::Int(ROUND), Value::Float(0.00013f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.00013".into())));
+    assert!((exchange.decimal_to_precision("0.0001234567", Value::Int(TRUNCATE), Value::Float(0.00013f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("-0.0001234567", Value::Int(TRUNCATE), Value::Float(0.00013f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("-35.5", Value::Int(TRUNCATE), Value::Int(100i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("101.000123456700", Value::Int(ROUND), Value::Int(100i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("100".into())));
+    assert!((exchange.decimal_to_precision("0.000123456700", Value::Int(ROUND), Value::Int(100i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("165", Value::Int(TRUNCATE), Value::Int(110i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("110".into())));
+    assert!((exchange.decimal_to_precision("3210", Value::Int(TRUNCATE), Value::Int(1110i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("2220".into())));
+    assert!((exchange.decimal_to_precision("165", Value::Int(ROUND), Value::Int(110i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("220".into())));
+    assert!((exchange.decimal_to_precision("0.000123456789", Value::Int(ROUND), Value::Float(1.2e-7f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.00012348".into())));
+    assert!((exchange.decimal_to_precision("0.000123456789", Value::Int(TRUNCATE), Value::Float(1.2e-7f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.00012336".into())));
+    assert!((exchange.decimal_to_precision("0.000273398", Value::Int(ROUND), Value::Float(1e-7f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.0002734".into())));
+    assert!((exchange.decimal_to_precision("0.00005714", Value::Int(TRUNCATE), Value::Float(1e-8f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.00005714".into())));
+    assert!((exchange.decimal_to_precision("0.0000571495257361", Value::Int(TRUNCATE), Value::Float(1e-8f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.00005714".into())));
+    assert!((exchange.decimal_to_precision("0.00000001", Value::Int(TRUNCATE), Value::Float(1e-8f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.00000001".into())));
+    assert!((exchange.decimal_to_precision("0.000000123", Value::Int(TRUNCATE), Value::Float(1e-8f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.00000012".into())));
+    assert!((exchange.decimal_to_precision("0.0000009", Value::Int(TRUNCATE), Value::Float(1e-7f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.0000009".into())));
+    assert!((exchange.decimal_to_precision("0.0000005", Value::Int(TRUNCATE), Value::Float(1e-7f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.0000005".into())));
+    assert!((exchange.decimal_to_precision("0.00000001", Value::Int(TRUNCATE), Value::Float(1e-8f64), &[&Value::Int(TICK_SIZE), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("0.00000001".into())));
+    assert!((exchange.decimal_to_precision("0.01", Value::Int(ROUND), Value::Float(0.0001f64), &[&Value::Int(TICK_SIZE), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("0.0100".into())));
+    assert!((exchange.decimal_to_precision("0.01", Value::Int(TRUNCATE), Value::Float(0.0001f64), &[&Value::Int(TICK_SIZE), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("0.0100".into())));
+    assert!((exchange.decimal_to_precision("-0.000123456789", Value::Int(ROUND), Value::Float(1.2e-7f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-0.00012348".into())));
+    assert!((exchange.decimal_to_precision("-0.000123456789", Value::Int(TRUNCATE), Value::Float(1.2e-7f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-0.00012336".into())));
+    assert!((exchange.decimal_to_precision("-165", Value::Int(TRUNCATE), Value::Int(110i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-110".into())));
+    assert!((exchange.decimal_to_precision("-165", Value::Int(ROUND), Value::Int(110i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-220".into())));
+    assert!((exchange.decimal_to_precision("-1650", Value::Int(TRUNCATE), Value::Int(1100i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-1100".into())));
+    assert!((exchange.decimal_to_precision("-1650", Value::Int(ROUND), Value::Int(1100i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-2200".into())));
+    assert!((exchange.decimal_to_precision("0.0006", Value::Int(TRUNCATE), Value::Float(0.0001f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.0006".into())));
+    assert!((exchange.decimal_to_precision("-0.0006", Value::Int(TRUNCATE), Value::Float(0.0001f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-0.0006".into())));
+    assert!((exchange.decimal_to_precision("0.6", Value::Int(TRUNCATE), Value::Float(0.2f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.6".into())));
+    assert!((exchange.decimal_to_precision("-0.6", Value::Int(TRUNCATE), Value::Float(0.2f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-0.6".into())));
+    assert!((exchange.decimal_to_precision("1.2", Value::Int(ROUND), Value::Float(0.4f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("1.2".into())));
+    assert!((exchange.decimal_to_precision("-1.2", Value::Int(ROUND), Value::Float(0.4f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-1.2".into())));
+    assert!((exchange.decimal_to_precision("1.2", Value::Int(ROUND), Value::Float(0.02f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("1.2".into())));
+    assert!((exchange.decimal_to_precision("-1.2", Value::Int(ROUND), Value::Float(0.02f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-1.2".into())));
+    assert!((exchange.decimal_to_precision("44", Value::Int(ROUND), Value::Float(4.4f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("44".into())));
+    assert!((exchange.decimal_to_precision("-44", Value::Int(ROUND), Value::Float(4.4f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-44".into())));
+    assert!((exchange.decimal_to_precision("44.00000001", Value::Int(ROUND), Value::Float(4.4f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("44".into())));
+    assert!((exchange.decimal_to_precision("-44.00000001", Value::Int(ROUND), Value::Float(4.4f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-44".into())));
+    assert!((exchange.decimal_to_precision("20", Value::Int(TRUNCATE), Value::Float(1e-8f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("20".into())));
+    assert!((exchange.decimal_to_precision("0.000123456789", Value::Int(TRUNCATE), Value::Float(1e-8f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.00012345".into())));
+    assert!((exchange.decimal_to_precision("-0.123456", Value::Int(TRUNCATE), Value::Int(5i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("-0.12345".into())));
+    assert!((exchange.decimal_to_precision("-0.123456", Value::Int(ROUND), Value::Int(5i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("-0.12346".into())));
+    assert!((exchange.decimal_to_precision("123", Value::Int(TRUNCATE), Value::Int(0i64), &[]) == Value::Str("123".into())));
+    assert!((exchange.decimal_to_precision("123", Value::Int(TRUNCATE), Value::Int(5i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("123".into())));
+    assert!((exchange.decimal_to_precision("123", Value::Int(TRUNCATE), Value::Int(5i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("123.00000".into())));
+    assert!((exchange.decimal_to_precision("123.", Value::Int(TRUNCATE), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("123".into())));
+    assert!((exchange.decimal_to_precision("123.", Value::Int(TRUNCATE), Value::Int(5i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("123.00000".into())));
+    assert!((exchange.decimal_to_precision("0.", Value::Int(TRUNCATE), Value::Int(0i64), &[]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("0.", Value::Int(TRUNCATE), Value::Int(5i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("0.00000".into())));
+    assert!((exchange.decimal_to_precision("1.44", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("1.4".into())));
+    assert!((exchange.decimal_to_precision("1.45", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("1.5".into())));
+    assert!((exchange.decimal_to_precision("1.45", Value::Int(ROUND), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("1".into())));
+    assert!((exchange.decimal_to_precision("5", Value::Int(ROUND), Value::Int((-1i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("10".into())));
+    assert!((exchange.decimal_to_precision("4.999", Value::Int(ROUND), Value::Int((-1i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("0.0431531423", Value::Int(ROUND), Value::Int((-1i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("-69.3", Value::Int(ROUND), Value::Int((-1i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("-70".into())));
+    assert!((exchange.decimal_to_precision("5001", Value::Int(ROUND), Value::Int((-4i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("10000".into())));
+    assert!((exchange.decimal_to_precision("4999.999", Value::Int(ROUND), Value::Int((-4i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("69.3", Value::Int(TRUNCATE), Value::Int((-2i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("-69.3", Value::Int(TRUNCATE), Value::Int((-2i64)), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("69.3", Value::Int(TRUNCATE), Value::Int((-1i64)), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("60".into())));
+    assert!((exchange.decimal_to_precision("-69.3", Value::Int(TRUNCATE), Value::Int((-1i64)), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("-60".into())));
+    assert!((exchange.decimal_to_precision("69.3", Value::Int(TRUNCATE), Value::Int((-2i64)), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("1602000000000000000000", Value::Int(TRUNCATE), Value::Int(3i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("1600000000000000000000".into())));
+    assert!((exchange.decimal_to_precision("-0.000123456789", Value::Int(ROUND), Value::Str("0.00000012".into()), &[&Value::Int(TICK_SIZE)]) == Value::Str("-0.00012348".into())));
+    assert!((exchange.decimal_to_precision("-0.000123456789", Value::Int(TRUNCATE), Value::Str("0.00000012".into()), &[&Value::Int(TICK_SIZE)]) == Value::Str("-0.00012336".into())));
+    assert!((exchange.decimal_to_precision("-165", Value::Int(TRUNCATE), Value::Str("110".into()), &[&Value::Int(TICK_SIZE)]) == Value::Str("-110".into())));
+    assert!((exchange.decimal_to_precision("-165", Value::Int(ROUND), Value::Str("110".into()), &[&Value::Int(TICK_SIZE)]) == Value::Str("-220".into())));
+    assert!((exchange.decimal_to_precision("0.0", Value::Int(TRUNCATE), Value::Int(2i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("0.00", Value::Int(ROUND), Value::Int(3i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("0.000".into())));
+    assert!((exchange.decimal_to_precision("-0.0", Value::Int(TRUNCATE), Value::Int(2i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("-0.00", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("0.0000000001", Value::Int(TRUNCATE), Value::Int(8i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("0.0000000001", Value::Int(ROUND), Value::Int(8i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("0.0000000001", Value::Int(TRUNCATE), Value::Int(10i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0.0000000001".into())));
+    assert!((exchange.decimal_to_precision("0.00000000009", Value::Int(ROUND), Value::Int(10i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0.0000000001".into())));
+    assert!((exchange.decimal_to_precision("0.00000000015", Value::Int(ROUND), Value::Int(10i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0.0000000002".into())));
+    assert!((exchange.decimal_to_precision("99999999999999.99999", Value::Int(TRUNCATE), Value::Int(2i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("99999999999999.99".into())));
+    assert!((exchange.decimal_to_precision("99999999999999.99999", Value::Int(ROUND), Value::Int(2i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("100000000000000".into())));
+    assert!((exchange.decimal_to_precision("123456789012345", Value::Int(TRUNCATE), Value::Int(3i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("123000000000000".into())));
+    assert!((exchange.decimal_to_precision("123456789012345", Value::Int(ROUND), Value::Int(3i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("123000000000000".into())));
+    assert!((exchange.decimal_to_precision("000123.456", Value::Int(TRUNCATE), Value::Int(2i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("123.45".into())));
+    assert!((exchange.decimal_to_precision("000123.456", Value::Int(ROUND), Value::Int(2i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("123.46".into())));
+    assert!((exchange.decimal_to_precision("0000.123", Value::Int(TRUNCATE), Value::Int(2i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("0.12".into())));
+    assert!((exchange.decimal_to_precision("1.5", Value::Int(ROUND), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("2".into())));
+    assert!((exchange.decimal_to_precision("2.5", Value::Int(ROUND), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("3".into())));
+    assert!((exchange.decimal_to_precision("-1.5", Value::Int(ROUND), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("-2".into())));
+    assert!((exchange.decimal_to_precision("-2.5", Value::Int(ROUND), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("-3".into())));
+    assert!((exchange.decimal_to_precision("1.25", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("1.3".into())));
+    assert!((exchange.decimal_to_precision("1.35", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("1.4".into())));
+    assert!((exchange.decimal_to_precision("9.999999", Value::Int(ROUND), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("10".into())));
+    assert!((exchange.decimal_to_precision("99.999999", Value::Int(ROUND), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("100".into())));
+    assert!((exchange.decimal_to_precision("999.999999", Value::Int(ROUND), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("1000".into())));
+    assert!((exchange.decimal_to_precision("9.999999", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("10".into())));
+    assert!((exchange.decimal_to_precision("9.999999", Value::Int(ROUND), Value::Int(2i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("10".into())));
+    assert!((exchange.decimal_to_precision("-9.999999", Value::Int(ROUND), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("-10".into())));
+    assert!((exchange.decimal_to_precision("-99.999999", Value::Int(ROUND), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("-100".into())));
+    assert!((exchange.decimal_to_precision("1.2345", Value::Int(ROUND), Value::Float(0.0001f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("1.2345".into())));
+    assert!((exchange.decimal_to_precision("1.23456", Value::Int(ROUND), Value::Float(0.0001f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("1.2346".into())));
+    assert!((exchange.decimal_to_precision("1.23454", Value::Int(ROUND), Value::Float(0.0001f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("1.2345".into())));
+    assert!((exchange.decimal_to_precision("1.23444", Value::Int(TRUNCATE), Value::Float(0.0001f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("1.2344".into())));
+    assert!((exchange.decimal_to_precision("0.05", Value::Int(ROUND), Value::Float(0.1f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.1".into())));
+    assert!((exchange.decimal_to_precision("0.04", Value::Int(ROUND), Value::Float(0.1f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("0.04", Value::Int(TRUNCATE), Value::Float(0.1f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("0.049999", Value::Int(ROUND), Value::Float(0.1f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("10000000", Value::Int(TRUNCATE), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("10000000".into())));
+    assert!((exchange.decimal_to_precision("10000001", Value::Int(TRUNCATE), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("10000000".into())));
+    assert!((exchange.decimal_to_precision("19999999", Value::Int(TRUNCATE), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("10000000".into())));
+    assert!((exchange.decimal_to_precision("19999999", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("20000000".into())));
+    assert!((exchange.decimal_to_precision("99.9999999999999999999999999999", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("100".into())));
+    assert!((exchange.decimal_to_precision("-99.9999999999999999999999999999", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("-100".into())));
+    assert!((exchange.decimal_to_precision("1", Value::Int(TRUNCATE), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("1".into())));
+    assert!((exchange.decimal_to_precision("1.0", Value::Int(TRUNCATE), Value::Int(0i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("1".into())));
+    assert!((exchange.decimal_to_precision("1", Value::Int(TRUNCATE), Value::Int(3i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("1.000".into())));
+    assert!((exchange.decimal_to_precision("1.1", Value::Int(TRUNCATE), Value::Int(5i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("1.10000".into())));
+    assert!((exchange.decimal_to_precision("1.2", Value::Int(TRUNCATE), Value::Float(0.1f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("1.2".into())));
+    assert!((exchange.decimal_to_precision("1.2", Value::Int(ROUND), Value::Float(0.1f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("1.2".into())));
+    assert!((exchange.decimal_to_precision("12", Value::Int(TRUNCATE), Value::Int(4i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("12".into())));
+    assert!((exchange.decimal_to_precision("12", Value::Int(ROUND), Value::Int(4i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("12".into())));
+    assert!((exchange.decimal_to_precision("1.123456789012345", Value::Int(TRUNCATE), Value::Int(15i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("1.123456789012345".into())));
+    assert!((exchange.decimal_to_precision("1.123456789012345", Value::Int(TRUNCATE), Value::Int(10i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("1.123456789".into())));
+    assert!((exchange.decimal_to_precision("1.123456789012345", Value::Int(TRUNCATE), Value::Int(10i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("1.1234567890".into())));
+    assert!((exchange.decimal_to_precision("0.123456789012345", Value::Int(TRUNCATE), Value::Int(15i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.123456789012345".into())));
+    assert!((exchange.decimal_to_precision("1000000.000001", Value::Int(TRUNCATE), Value::Int(6i64), &[&Value::Int(DECIMAL_PLACES)]) == Value::Str("1000000.000001".into())));
+    assert!((exchange.decimal_to_precision("1000000.000001", Value::Int(TRUNCATE), Value::Int(5i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("1000000.00000".into())));
+    assert!((exchange.decimal_to_precision("1000000.000001", Value::Int(ROUND), Value::Int(5i64), &[&Value::Int(DECIMAL_PLACES), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("1000000.00000".into())));
+    assert!((exchange.decimal_to_precision("0.999999", Value::Int(ROUND), Value::Int(1i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("1".into())));
+    assert!((exchange.decimal_to_precision("0.999999", Value::Int(ROUND), Value::Int(2i64), &[&Value::Int(SIGNIFICANT_DIGITS), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("1.0".into())));
+    assert!((exchange.decimal_to_precision("0.999999", Value::Int(ROUND), Value::Int(3i64), &[&Value::Int(SIGNIFICANT_DIGITS), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("1.00".into())));
+    assert!((exchange.decimal_to_precision("0.999949", Value::Int(ROUND), Value::Int(4i64), &[&Value::Int(SIGNIFICANT_DIGITS)]) == Value::Str("0.9999".into())));
+    assert!((exchange.decimal_to_precision("0.999951", Value::Int(ROUND), Value::Int(4i64), &[&Value::Int(SIGNIFICANT_DIGITS), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("1.000".into())));
+    assert!((exchange.decimal_to_precision("123456.12345678912", Value::Int(TRUNCATE), Value::Float(1e-8f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("123456.12345678".into())));
+    assert!((exchange.decimal_to_precision("123456.12345674999", Value::Int(TRUNCATE), Value::Float(5e-8f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("123456.1234567".into())));
+    assert!((exchange.decimal_to_precision("123456.12345674999", Value::Int(TRUNCATE), Value::Float(5e-8f64), &[&Value::Int(TICK_SIZE), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("123456.12345670".into())));
+    assert!((exchange.decimal_to_precision("123456.12345675001", Value::Int(TRUNCATE), Value::Float(5e-8f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("123456.12345675".into())));
+    assert!((exchange.decimal_to_precision("123456.50000000001", Value::Int(TRUNCATE), Value::Float(0.5f64), &[&Value::Int(TICK_SIZE), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("123456.5".into())));
+    assert!((exchange.decimal_to_precision("123456.49999999999", Value::Int(TRUNCATE), Value::Float(0.5f64), &[&Value::Int(TICK_SIZE), &Value::Int(PAD_WITH_ZERO)]) == Value::Str("123456.0".into())));
+    assert!((exchange.decimal_to_precision("123456.12345678912", Value::Int(TRUNCATE), Value::Str("0.00000001".into()), &[&Value::Int(TICK_SIZE)]) == Value::Str("123456.12345678".into())));
 }

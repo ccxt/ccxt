@@ -7,21 +7,21 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testUrlencode()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            // todo: add nulls
-            // todo: add sort
-            Dictionary<string, object> dict1 = new Dictionary<string, object>() {
-                { "a", 1 },
-                { "c", "+&" },
-            };
-            // as key-order not preserved, expect mixed order
-            string expected1 = "a=1&c=%2B%26";
-            string expected2 = "c=%2B%26&a=1";
-            string encoded = exchange.urlencode(dict1);
-            Assert((encoded == expected1) || (encoded == expected2), ((((("testUrlencode: expected " + expected1) + " or ") + expected2) + " but got ") + encoded));
-        }
+    public void testUrlencode()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        // todo: add nulls
+        // todo: add sort
+        Dictionary<string, object> dict1 = new Dictionary<string, object> {
+            ["a"] = 1,
+            ["c"] = "+&",
+        };
+        // as key-order not preserved, expect mixed order
+        string expected1 = "a=1&c=%2B%26";
+        string expected2 = "c=%2B%26&a=1";
+        string encoded = exchange.urlencode(dict1);
+        Assert(((encoded == expected1) || (encoded == expected2)), ((((("testUrlencode: expected " + expected1) + " or ") + expected2) + " but got ") + encoded));
+    }
 }

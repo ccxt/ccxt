@@ -7,620 +7,47 @@ public partial class coinspot : Exchange
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() {
-            { "id", "coinspot" },
-            { "name", "CoinSpot" },
-            { "countries", new List<object>() {"AU"} },
-            { "rateLimit", 1000 },
-            { "pro", false },
-            { "has", new Dictionary<string, object>() {
-                { "CORS", null },
-                { "spot", true },
-                { "margin", false },
-                { "swap", false },
-                { "future", false },
-                { "option", false },
-                { "addMargin", false },
-                { "borrowCrossMargin", false },
-                { "borrowIsolatedMargin", false },
-                { "borrowMargin", false },
-                { "cancelOrder", true },
-                { "closeAllPositions", false },
-                { "closePosition", false },
-                { "createMarketOrder", false },
-                { "createOrder", true },
-                { "createOrderWithTakeProfitAndStopLoss", false },
-                { "createOrderWithTakeProfitAndStopLossWs", false },
-                { "createPostOnlyOrder", false },
-                { "createReduceOnlyOrder", false },
-                { "createStopLimitOrder", false },
-                { "createStopMarketOrder", false },
-                { "createStopOrder", false },
-                { "fetchBalance", true },
-                { "fetchBorrowInterest", false },
-                { "fetchBorrowRate", false },
-                { "fetchBorrowRateHistories", false },
-                { "fetchBorrowRateHistory", false },
-                { "fetchBorrowRates", false },
-                { "fetchBorrowRatesPerSymbol", false },
-                { "fetchCrossBorrowRate", false },
-                { "fetchCrossBorrowRates", false },
-                { "fetchFundingHistory", false },
-                { "fetchFundingInterval", false },
-                { "fetchFundingIntervals", false },
-                { "fetchFundingRate", false },
-                { "fetchFundingRateHistory", false },
-                { "fetchFundingRates", false },
-                { "fetchGreeks", false },
-                { "fetchIndexOHLCV", false },
-                { "fetchIsolatedBorrowRate", false },
-                { "fetchIsolatedBorrowRates", false },
-                { "fetchIsolatedPositions", false },
-                { "fetchLeverage", false },
-                { "fetchLeverages", false },
-                { "fetchLeverageTiers", false },
-                { "fetchLiquidations", false },
-                { "fetchLongShortRatio", false },
-                { "fetchLongShortRatioHistory", false },
-                { "fetchMarginAdjustmentHistory", false },
-                { "fetchMarginMode", false },
-                { "fetchMarginModes", false },
-                { "fetchMarketLeverageTiers", false },
-                { "fetchMarkOHLCV", false },
-                { "fetchMarkPrices", false },
-                { "fetchMyLiquidations", false },
-                { "fetchMySettlementHistory", false },
-                { "fetchMyTrades", true },
-                { "fetchOpenInterest", false },
-                { "fetchOpenInterestHistory", false },
-                { "fetchOpenInterests", false },
-                { "fetchOption", false },
-                { "fetchOptionChain", false },
-                { "fetchOrderBook", true },
-                { "fetchPosition", false },
-                { "fetchPositionHistory", false },
-                { "fetchPositionMode", false },
-                { "fetchPositions", false },
-                { "fetchPositionsForSymbol", false },
-                { "fetchPositionsHistory", false },
-                { "fetchPositionsRisk", false },
-                { "fetchPremiumIndexOHLCV", false },
-                { "fetchSettlementHistory", false },
-                { "fetchTicker", true },
-                { "fetchTickers", true },
-                { "fetchTrades", true },
-                { "fetchTradingFee", false },
-                { "fetchTradingFees", false },
-                { "fetchVolatilityHistory", false },
-                { "reduceMargin", false },
-                { "repayCrossMargin", false },
-                { "repayIsolatedMargin", false },
-                { "repayMargin", false },
-                { "setLeverage", false },
-                { "setMargin", false },
-                { "setMarginMode", false },
-                { "setPositionMode", false },
-                { "ws", false },
-            } },
-            { "urls", new Dictionary<string, object>() {
-                { "logo", "https://user-images.githubusercontent.com/1294454/28208429-3cacdf9a-6896-11e7-854e-4c79a772a30f.jpg" },
-                { "api", new Dictionary<string, object>() {
-                    { "public", "https://www.coinspot.com.au/pubapi" },
-                    { "private", "https://www.coinspot.com.au/api" },
-                } },
-                { "www", "https://www.coinspot.com.au" },
-                { "doc", "https://www.coinspot.com.au/api" },
-                { "referral", "https://www.coinspot.com.au/register?code=PJURCU" },
-            } },
-            { "api", new Dictionary<string, object>() {
-                { "public", new Dictionary<string, object>() {
-                    { "get", new Dictionary<string, object>() {
-                        { "latest", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                    } },
-                } },
-                { "private", new Dictionary<string, object>() {
-                    { "post", new Dictionary<string, object>() {
-                        { "orders", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "orders/history", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "my/coin/deposit", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "my/coin/send", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "quote/buy", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "quote/sell", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "my/balances", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "my/orders", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "my/buy", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "my/sell", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "my/buy/cancel", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "my/sell/cancel", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "ro/my/balances", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "ro/my/balances/{cointype}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "ro/my/deposits", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "ro/my/withdrawals", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "ro/my/transactions", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "ro/my/transactions/{cointype}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "ro/my/transactions/open", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "ro/my/transactions/{cointype}/open", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "ro/my/sendreceive", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "ro/my/affiliatepayments", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "ro/my/referralpayments", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                    } },
-                } },
-                { "v2", new Dictionary<string, object>() {
-                    { "public", new Dictionary<string, object>() {
-                        { "get", new Dictionary<string, object>() {
-                            { "latest", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "latest/{cointype}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "latest/{cointype}/{markettype}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "buyprice/{cointype}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "buyprice/{cointype}/{markettype}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "sellprice/{cointype}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "sellprice/{cointype}/{markettype}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders/open/{cointype}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders/open/{cointype}/{markettype}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders/completed/{cointype}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders/completed/{cointype}/{markettype}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders/summary/completed/{cointype}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders/summary/completed/{cointype}/{markettype}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                    } },
-                    { "private", new Dictionary<string, object>() {
-                        { "post", new Dictionary<string, object>() {
-                            { "status", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "my/coin/deposit", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "quote/buy/now", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "quote/sell/now", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "quote/swap/now", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "my/buy", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "my/buy/edit", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "my/sell", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "my/sell/edit", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "my/buy/now", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "my/buy/now/coinlist", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "my/sell/now", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "my/sell/now/coinlist", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "my/swap/now", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "my/buy/cancel", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "my/buy/cancel/all", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "my/sell/cancel", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "my/sell/cancel/all", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "my/coin/withdraw/senddetails", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "my/coin/withdraw/send", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "my/coin/withdraw/send/async", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "my/coin/withdraw/send/status", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "ro/status", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "ro/orders/market/open", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "ro/orders/market/completed", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "ro/my/balances", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "ro/my/balance/{cointype}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "ro/my/orders/market/open", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "ro/my/orders/limit/open", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "ro/my/orders/completed", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "ro/my/orders/market/completed", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "ro/my/sendreceive", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "ro/my/deposits", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "ro/my/withdrawals", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "ro/my/affiliatepayments", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "ro/my/referralpayments", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                    } },
-                } },
-            } },
-            { "markets", new Dictionary<string, object>() {
-                { "BTC/AUD", this.safeMarketStructure(new Dictionary<string, object>() {
-                    { "id", "btc" },
-                    { "symbol", "BTC/AUD" },
-                    { "base", "BTC" },
-                    { "quote", "AUD" },
-                    { "baseId", "btc" },
-                    { "quoteId", "aud" },
-                    { "type", "spot" },
-                    { "spot", true },
-                }) },
-                { "BTC/USDT", this.safeMarketStructure(new Dictionary<string, object>() {
-                    { "id", "btc" },
-                    { "symbol", "BTC/USDT" },
-                    { "base", "BTC" },
-                    { "quote", "USDT" },
-                    { "baseId", "btc" },
-                    { "quoteId", "usdt" },
-                    { "type", "spot" },
-                    { "spot", true },
-                }) },
-                { "USDT/AUD", this.safeMarketStructure(new Dictionary<string, object>() {
-                    { "id", "usdt" },
-                    { "symbol", "USDT/AUD" },
-                    { "base", "USDT" },
-                    { "quote", "AUD" },
-                    { "baseId", "usdt" },
-                    { "quoteId", "aud" },
-                    { "type", "spot" },
-                    { "spot", true },
-                }) },
-                { "ETH/AUD", this.safeMarketStructure(new Dictionary<string, object>() {
-                    { "id", "eth" },
-                    { "symbol", "ETH/AUD" },
-                    { "base", "ETH" },
-                    { "quote", "AUD" },
-                    { "baseId", "eth" },
-                    { "quoteId", "aud" },
-                    { "type", "spot" },
-                    { "spot", true },
-                }) },
-                { "ADA/AUD", this.safeMarketStructure(new Dictionary<string, object>() {
-                    { "id", "ada" },
-                    { "symbol", "ADA/AUD" },
-                    { "base", "ADA" },
-                    { "quote", "AUD" },
-                    { "baseId", "ada" },
-                    { "quoteId", "aud" },
-                    { "type", "spot" },
-                    { "spot", true },
-                }) },
-                { "SOL/AUD", this.safeMarketStructure(new Dictionary<string, object>() {
-                    { "id", "sol" },
-                    { "symbol", "SOL/AUD" },
-                    { "base", "SOL" },
-                    { "quote", "AUD" },
-                    { "baseId", "sol" },
-                    { "quoteId", "aud" },
-                    { "type", "spot" },
-                    { "spot", true },
-                }) },
-                { "XRP/AUD", this.safeMarketStructure(new Dictionary<string, object>() {
-                    { "id", "xrp" },
-                    { "symbol", "XRP/AUD" },
-                    { "base", "XRP" },
-                    { "quote", "AUD" },
-                    { "baseId", "xrp" },
-                    { "quoteId", "aud" },
-                    { "type", "spot" },
-                    { "spot", true },
-                }) },
-                { "DOGE/AUD", this.safeMarketStructure(new Dictionary<string, object>() {
-                    { "id", "doge" },
-                    { "symbol", "DOGE/AUD" },
-                    { "base", "DOGE" },
-                    { "quote", "AUD" },
-                    { "baseId", "doge" },
-                    { "quoteId", "aud" },
-                    { "type", "spot" },
-                    { "spot", true },
-                }) },
-                { "LTC/AUD", this.safeMarketStructure(new Dictionary<string, object>() {
-                    { "id", "ltc" },
-                    { "symbol", "LTC/AUD" },
-                    { "base", "LTC" },
-                    { "quote", "AUD" },
-                    { "baseId", "ltc" },
-                    { "quoteId", "aud" },
-                    { "type", "spot" },
-                    { "spot", true },
-                }) },
-                { "XLM/AUD", this.safeMarketStructure(new Dictionary<string, object>() {
-                    { "id", "xlm" },
-                    { "symbol", "XLM/AUD" },
-                    { "base", "XLM" },
-                    { "quote", "AUD" },
-                    { "baseId", "xlm" },
-                    { "quoteId", "aud" },
-                    { "type", "spot" },
-                    { "spot", true },
-                }) },
-                { "TRX/AUD", this.safeMarketStructure(new Dictionary<string, object>() {
-                    { "id", "trx" },
-                    { "symbol", "TRX/AUD" },
-                    { "base", "TRX" },
-                    { "quote", "AUD" },
-                    { "baseId", "trx" },
-                    { "quoteId", "aud" },
-                    { "type", "spot" },
-                    { "spot", true },
-                }) },
-                { "EOS/AUD", this.safeMarketStructure(new Dictionary<string, object>() {
-                    { "id", "eos" },
-                    { "symbol", "EOS/AUD" },
-                    { "base", "EOS" },
-                    { "quote", "AUD" },
-                    { "baseId", "eos" },
-                    { "quoteId", "aud" },
-                    { "type", "spot" },
-                    { "spot", true },
-                }) },
-                { "A/AUD", this.safeMarketStructure(new Dictionary<string, object>() {
-                    { "id", "eos" },
-                    { "symbol", "A/AUD" },
-                    { "base", "A" },
-                    { "quote", "AUD" },
-                    { "baseId", "eos" },
-                    { "quoteId", "aud" },
-                    { "type", "spot" },
-                    { "spot", true },
-                }) },
-                { "NEO/AUD", this.safeMarketStructure(new Dictionary<string, object>() {
-                    { "id", "neo" },
-                    { "symbol", "NEO/AUD" },
-                    { "base", "NEO" },
-                    { "quote", "AUD" },
-                    { "baseId", "ans" },
-                    { "quoteId", "aud" },
-                    { "type", "spot" },
-                    { "spot", true },
-                }) },
-                { "POWR/AUD", this.safeMarketStructure(new Dictionary<string, object>() {
-                    { "id", "powr" },
-                    { "symbol", "POWR/AUD" },
-                    { "base", "POWR" },
-                    { "quote", "AUD" },
-                    { "baseId", "powr" },
-                    { "quoteId", "aud" },
-                    { "type", "spot" },
-                    { "spot", true },
-                }) },
-                { "GAS/AUD", this.safeMarketStructure(new Dictionary<string, object>() {
-                    { "id", "gas" },
-                    { "symbol", "GAS/AUD" },
-                    { "base", "GAS" },
-                    { "quote", "AUD" },
-                    { "baseId", "gas" },
-                    { "quoteId", "aud" },
-                    { "type", "spot" },
-                    { "spot", true },
-                }) },
-                { "RHOC/AUD", this.safeMarketStructure(new Dictionary<string, object>() {
-                    { "id", "rhoc" },
-                    { "symbol", "RHOC/AUD" },
-                    { "base", "RHOC" },
-                    { "quote", "AUD" },
-                    { "baseId", "rhoc" },
-                    { "quoteId", "aud" },
-                    { "type", "spot" },
-                    { "spot", true },
-                }) },
-            } },
-            { "commonCurrencies", new Dictionary<string, object>() {
-                { "DRK", "DASH" },
-            } },
-            { "options", new Dictionary<string, object>() {
-                { "fetchBalance", "privatePostMyBalances" },
-            } },
-            { "features", new Dictionary<string, object>() {
-                { "spot", new Dictionary<string, object>() {
-                    { "sandbox", false },
-                    { "createOrder", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "triggerPrice", false },
-                        { "triggerPriceType", null },
-                        { "triggerDirection", false },
-                        { "stopLossPrice", false },
-                        { "takeProfitPrice", false },
-                        { "attachedStopLossTakeProfit", null },
-                        { "timeInForce", new Dictionary<string, object>() {
-                            { "IOC", false },
-                            { "FOK", false },
-                            { "PO", false },
-                            { "GTD", false },
-                        } },
-                        { "hedged", false },
-                        { "trailing", false },
-                        { "leverage", false },
-                        { "marketBuyByCost", false },
-                        { "marketBuyRequiresPrice", false },
-                        { "selfTradePrevention", false },
-                        { "iceberg", false },
-                    } },
-                    { "createOrders", null },
-                    { "fetchMyTrades", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "limit", null },
-                        { "daysBack", 100000 },
-                        { "untilDays", 100000 },
-                        { "symbolRequired", false },
-                    } },
-                    { "fetchOrder", null },
-                    { "fetchOpenOrders", null },
-                    { "fetchOrders", null },
-                    { "fetchClosedOrders", null },
-                    { "fetchOHLCV", null },
-                } },
-                { "swap", new Dictionary<string, object>() {
-                    { "linear", null },
-                    { "inverse", null },
-                } },
-                { "future", new Dictionary<string, object>() {
-                    { "linear", null },
-                    { "inverse", null },
-                } },
-            } },
-            { "precisionMode", TICK_SIZE },
-        });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "coinspot" }, { "name", "CoinSpot" }, { "countries", new List<object>() { "AU" } }, { "rateLimit", 1000 }, { "pro", false }, { "has", new Dictionary<string, object>() { { "CORS", null }, { "spot", true }, { "margin", false }, { "swap", false }, { "future", false }, { "option", false }, { "addMargin", false }, { "borrowCrossMargin", false }, { "borrowIsolatedMargin", false }, { "borrowMargin", false }, { "cancelOrder", true }, { "closeAllPositions", false }, { "closePosition", false }, { "createMarketOrder", false }, { "createOrder", true }, { "createOrderWithTakeProfitAndStopLoss", false }, { "createOrderWithTakeProfitAndStopLossWs", false }, { "createPostOnlyOrder", false }, { "createReduceOnlyOrder", false }, { "createStopLimitOrder", false }, { "createStopMarketOrder", false }, { "createStopOrder", false }, { "fetchBalance", true }, { "fetchBorrowInterest", false }, { "fetchBorrowRate", false }, { "fetchBorrowRateHistories", false }, { "fetchBorrowRateHistory", false }, { "fetchBorrowRates", false }, { "fetchBorrowRatesPerSymbol", false }, { "fetchCrossBorrowRate", false }, { "fetchCrossBorrowRates", false }, { "fetchFundingHistory", false }, { "fetchFundingInterval", false }, { "fetchFundingIntervals", false }, { "fetchFundingRate", false }, { "fetchFundingRateHistory", false }, { "fetchFundingRates", false }, { "fetchGreeks", false }, { "fetchIndexOHLCV", false }, { "fetchIsolatedBorrowRate", false }, { "fetchIsolatedBorrowRates", false }, { "fetchIsolatedPositions", false }, { "fetchLeverage", false }, { "fetchLeverages", false }, { "fetchLeverageTiers", false }, { "fetchLiquidations", false }, { "fetchLongShortRatio", false }, { "fetchLongShortRatioHistory", false }, { "fetchMarginAdjustmentHistory", false }, { "fetchMarginMode", false }, { "fetchMarginModes", false }, { "fetchMarketLeverageTiers", false }, { "fetchMarkOHLCV", false }, { "fetchMarkPrices", false }, { "fetchMyLiquidations", false }, { "fetchMySettlementHistory", false }, { "fetchMyTrades", true }, { "fetchOpenInterest", false }, { "fetchOpenInterestHistory", false }, { "fetchOpenInterests", false }, { "fetchOption", false }, { "fetchOptionChain", false }, { "fetchOrderBook", true }, { "fetchPosition", false }, { "fetchPositionHistory", false }, { "fetchPositionMode", false }, { "fetchPositions", false }, { "fetchPositionsForSymbol", false }, { "fetchPositionsHistory", false }, { "fetchPositionsRisk", false }, { "fetchPremiumIndexOHLCV", false }, { "fetchSettlementHistory", false }, { "fetchTicker", true }, { "fetchTickers", true }, { "fetchTrades", true }, { "fetchTradingFee", false }, { "fetchTradingFees", false }, { "fetchVolatilityHistory", false }, { "reduceMargin", false }, { "repayCrossMargin", false }, { "repayIsolatedMargin", false }, { "repayMargin", false }, { "setLeverage", false }, { "setMargin", false }, { "setMarginMode", false }, { "setPositionMode", false }, { "ws", false } } }, { "urls", new Dictionary<string, object>() { { "logo", "https://user-images.githubusercontent.com/1294454/28208429-3cacdf9a-6896-11e7-854e-4c79a772a30f.jpg" }, { "api", new Dictionary<string, object>() { { "public", "https://www.coinspot.com.au/pubapi" }, { "private", "https://www.coinspot.com.au/api" } } }, { "www", "https://www.coinspot.com.au" }, { "doc", "https://www.coinspot.com.au/api" }, { "referral", "https://www.coinspot.com.au/register?code=PJURCU" } } }, { "api", new Dictionary<string, object>() { { "public", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "latest", new Dictionary<string, object>() { { "cost", 1 } } } } } } }, { "private", new Dictionary<string, object>() { { "post", new Dictionary<string, object>() { { "orders", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders/history", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/coin/deposit", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/coin/send", new Dictionary<string, object>() { { "cost", 1 } } }, { "quote/buy", new Dictionary<string, object>() { { "cost", 1 } } }, { "quote/sell", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/balances", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/orders", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/buy", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/sell", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/buy/cancel", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/sell/cancel", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/balances", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/balances/{cointype}", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/deposits", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/withdrawals", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/transactions", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/transactions/{cointype}", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/transactions/open", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/transactions/{cointype}/open", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/sendreceive", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/affiliatepayments", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/referralpayments", new Dictionary<string, object>() { { "cost", 1 } } } } } } }, { "v2", new Dictionary<string, object>() { { "public", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "latest", new Dictionary<string, object>() { { "cost", 1 } } }, { "latest/{cointype}", new Dictionary<string, object>() { { "cost", 1 } } }, { "latest/{cointype}/{markettype}", new Dictionary<string, object>() { { "cost", 1 } } }, { "buyprice/{cointype}", new Dictionary<string, object>() { { "cost", 1 } } }, { "buyprice/{cointype}/{markettype}", new Dictionary<string, object>() { { "cost", 1 } } }, { "sellprice/{cointype}", new Dictionary<string, object>() { { "cost", 1 } } }, { "sellprice/{cointype}/{markettype}", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders/open/{cointype}", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders/open/{cointype}/{markettype}", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders/completed/{cointype}", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders/completed/{cointype}/{markettype}", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders/summary/completed/{cointype}", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders/summary/completed/{cointype}/{markettype}", new Dictionary<string, object>() { { "cost", 1 } } } } } } }, { "private", new Dictionary<string, object>() { { "post", new Dictionary<string, object>() { { "status", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/coin/deposit", new Dictionary<string, object>() { { "cost", 1 } } }, { "quote/buy/now", new Dictionary<string, object>() { { "cost", 1 } } }, { "quote/sell/now", new Dictionary<string, object>() { { "cost", 1 } } }, { "quote/swap/now", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/buy", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/buy/edit", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/sell", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/sell/edit", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/buy/now", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/buy/now/coinlist", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/sell/now", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/sell/now/coinlist", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/swap/now", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/buy/cancel", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/buy/cancel/all", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/sell/cancel", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/sell/cancel/all", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/coin/withdraw/senddetails", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/coin/withdraw/send", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/coin/withdraw/send/async", new Dictionary<string, object>() { { "cost", 1 } } }, { "my/coin/withdraw/send/status", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/status", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/orders/market/open", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/orders/market/completed", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/balances", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/balance/{cointype}", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/orders/market/open", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/orders/limit/open", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/orders/completed", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/orders/market/completed", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/sendreceive", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/deposits", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/withdrawals", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/affiliatepayments", new Dictionary<string, object>() { { "cost", 1 } } }, { "ro/my/referralpayments", new Dictionary<string, object>() { { "cost", 1 } } } } } } } } } } }, { "markets", new Dictionary<string, object>() { { "BTC/AUD", this.safeMarketStructure(new Dictionary<string, object>() { { "id", "btc" }, { "symbol", "BTC/AUD" }, { "base", "BTC" }, { "quote", "AUD" }, { "baseId", "btc" }, { "quoteId", "aud" }, { "type", "spot" }, { "spot", true } }) }, { "BTC/USDT", this.safeMarketStructure(new Dictionary<string, object>() { { "id", "btc" }, { "symbol", "BTC/USDT" }, { "base", "BTC" }, { "quote", "USDT" }, { "baseId", "btc" }, { "quoteId", "usdt" }, { "type", "spot" }, { "spot", true } }) }, { "USDT/AUD", this.safeMarketStructure(new Dictionary<string, object>() { { "id", "usdt" }, { "symbol", "USDT/AUD" }, { "base", "USDT" }, { "quote", "AUD" }, { "baseId", "usdt" }, { "quoteId", "aud" }, { "type", "spot" }, { "spot", true } }) }, { "ETH/AUD", this.safeMarketStructure(new Dictionary<string, object>() { { "id", "eth" }, { "symbol", "ETH/AUD" }, { "base", "ETH" }, { "quote", "AUD" }, { "baseId", "eth" }, { "quoteId", "aud" }, { "type", "spot" }, { "spot", true } }) }, { "ADA/AUD", this.safeMarketStructure(new Dictionary<string, object>() { { "id", "ada" }, { "symbol", "ADA/AUD" }, { "base", "ADA" }, { "quote", "AUD" }, { "baseId", "ada" }, { "quoteId", "aud" }, { "type", "spot" }, { "spot", true } }) }, { "SOL/AUD", this.safeMarketStructure(new Dictionary<string, object>() { { "id", "sol" }, { "symbol", "SOL/AUD" }, { "base", "SOL" }, { "quote", "AUD" }, { "baseId", "sol" }, { "quoteId", "aud" }, { "type", "spot" }, { "spot", true } }) }, { "XRP/AUD", this.safeMarketStructure(new Dictionary<string, object>() { { "id", "xrp" }, { "symbol", "XRP/AUD" }, { "base", "XRP" }, { "quote", "AUD" }, { "baseId", "xrp" }, { "quoteId", "aud" }, { "type", "spot" }, { "spot", true } }) }, { "DOGE/AUD", this.safeMarketStructure(new Dictionary<string, object>() { { "id", "doge" }, { "symbol", "DOGE/AUD" }, { "base", "DOGE" }, { "quote", "AUD" }, { "baseId", "doge" }, { "quoteId", "aud" }, { "type", "spot" }, { "spot", true } }) }, { "LTC/AUD", this.safeMarketStructure(new Dictionary<string, object>() { { "id", "ltc" }, { "symbol", "LTC/AUD" }, { "base", "LTC" }, { "quote", "AUD" }, { "baseId", "ltc" }, { "quoteId", "aud" }, { "type", "spot" }, { "spot", true } }) }, { "XLM/AUD", this.safeMarketStructure(new Dictionary<string, object>() { { "id", "xlm" }, { "symbol", "XLM/AUD" }, { "base", "XLM" }, { "quote", "AUD" }, { "baseId", "xlm" }, { "quoteId", "aud" }, { "type", "spot" }, { "spot", true } }) }, { "TRX/AUD", this.safeMarketStructure(new Dictionary<string, object>() { { "id", "trx" }, { "symbol", "TRX/AUD" }, { "base", "TRX" }, { "quote", "AUD" }, { "baseId", "trx" }, { "quoteId", "aud" }, { "type", "spot" }, { "spot", true } }) }, { "EOS/AUD", this.safeMarketStructure(new Dictionary<string, object>() { { "id", "eos" }, { "symbol", "EOS/AUD" }, { "base", "EOS" }, { "quote", "AUD" }, { "baseId", "eos" }, { "quoteId", "aud" }, { "type", "spot" }, { "spot", true } }) }, { "A/AUD", this.safeMarketStructure(new Dictionary<string, object>() { { "id", "eos" }, { "symbol", "A/AUD" }, { "base", "A" }, { "quote", "AUD" }, { "baseId", "eos" }, { "quoteId", "aud" }, { "type", "spot" }, { "spot", true } }) }, { "NEO/AUD", this.safeMarketStructure(new Dictionary<string, object>() { { "id", "neo" }, { "symbol", "NEO/AUD" }, { "base", "NEO" }, { "quote", "AUD" }, { "baseId", "ans" }, { "quoteId", "aud" }, { "type", "spot" }, { "spot", true } }) }, { "POWR/AUD", this.safeMarketStructure(new Dictionary<string, object>() { { "id", "powr" }, { "symbol", "POWR/AUD" }, { "base", "POWR" }, { "quote", "AUD" }, { "baseId", "powr" }, { "quoteId", "aud" }, { "type", "spot" }, { "spot", true } }) }, { "GAS/AUD", this.safeMarketStructure(new Dictionary<string, object>() { { "id", "gas" }, { "symbol", "GAS/AUD" }, { "base", "GAS" }, { "quote", "AUD" }, { "baseId", "gas" }, { "quoteId", "aud" }, { "type", "spot" }, { "spot", true } }) }, { "RHOC/AUD", this.safeMarketStructure(new Dictionary<string, object>() { { "id", "rhoc" }, { "symbol", "RHOC/AUD" }, { "base", "RHOC" }, { "quote", "AUD" }, { "baseId", "rhoc" }, { "quoteId", "aud" }, { "type", "spot" }, { "spot", true } }) } } }, { "commonCurrencies", new Dictionary<string, object>() { { "DRK", "DASH" } } }, { "options", new Dictionary<string, object>() { { "fetchBalance", "privatePostMyBalances" } } }, { "features", new Dictionary<string, object>() { { "spot", new Dictionary<string, object>() { { "sandbox", false }, { "createOrder", new Dictionary<string, object>() { { "marginMode", false }, { "triggerPrice", false }, { "triggerPriceType", null }, { "triggerDirection", false }, { "stopLossPrice", false }, { "takeProfitPrice", false }, { "attachedStopLossTakeProfit", null }, { "timeInForce", new Dictionary<string, object>() { { "IOC", false }, { "FOK", false }, { "PO", false }, { "GTD", false } } }, { "hedged", false }, { "trailing", false }, { "leverage", false }, { "marketBuyByCost", false }, { "marketBuyRequiresPrice", false }, { "selfTradePrevention", false }, { "iceberg", false } } }, { "createOrders", null }, { "fetchMyTrades", new Dictionary<string, object>() { { "marginMode", false }, { "limit", null }, { "daysBack", 100000 }, { "untilDays", 100000 }, { "symbolRequired", false } } }, { "fetchOrder", null }, { "fetchOpenOrders", null }, { "fetchOrders", null }, { "fetchClosedOrders", null }, { "fetchOHLCV", null } } }, { "swap", new Dictionary<string, object>() { { "linear", null }, { "inverse", null } } }, { "future", new Dictionary<string, object>() { { "linear", null }, { "inverse", null } } } } }, { "precisionMode", TICK_SIZE } });
     }
 
     public override Dictionary<string, object> parseBalance(IDictionary<string, object> response)
     {
-        Dictionary<string, object> result = new Dictionary<string, object>() {
-            { "info", response },
-        };
-        object balances = this.safeValue2(response, "balance", "balances");
-        if (((balances is IList<object>) || (balances is not null && balances.GetType().IsGenericType && balances.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
+        List<object> rows = this.safeListN(response, new List<object>() { "balance", "balances" }, new List<object>() {});
+        Int64 numRows = (rows).Count;
+        if ((numRows > 0L))
         {
-            List<object> rows = this.safeList2(response, "balance", "balances", new List<object>() {});
-            int numRows = rows.Count;
-            for (int i = 0; i < numRows; i++)
+            for (int i = 0; i < ((int)numRows); i++)
             {
                 IDictionary<string, object> currencies = this.safeDict(rows, i, new Dictionary<string, object>() {});
                 List<object> currencyIdsList = new List<object>(currencies.Keys);
-                for (int j = 0; j < currencyIdsList.Count; j++)
+                for (int j = 0; j < (currencyIdsList).Count; j++)
                 {
-                    string? currencyId = ((string)currencyIdsList[j]);
+                    string currencyId = ((string)currencyIdsList[j]);
                     IDictionary<string, object> balance = this.safeDict(currencies, currencyId);
-                    string? code = this.safeCurrencyCode(currencyId);
+                    string code = this.safeCurrencyCode(currencyId);
                     Dictionary<string, object> account = this.account();
                     account["total"] = this.safeString(balance, "balance");
                     if ((code != null))
                     {
-                        result[(string)code] = account;
+                        result[code] = account;
                     }
                 }
             }
-        } else
+        }
+        else
         {
-            IDictionary<string, object> balancesDict = this.safeDict2(response, "balance", "balances", new Dictionary<string, object>() {});
+            IDictionary<string, object> balancesDict = this.safeDictN(response, new List<object>() { "balance", "balances" }, new Dictionary<string, object>() {});
             List<object> currencyIdsMap = new List<object>(balancesDict.Keys);
-            for (int i = 0; i < currencyIdsMap.Count; i++)
+            for (int i = 0; i < (currencyIdsMap).Count; i++)
             {
-                string? currencyId = ((string)currencyIdsMap[i]);
-                string? code = this.safeCurrencyCode(currencyId);
+                string currencyId = ((string)currencyIdsMap[i]);
+                string code = this.safeCurrencyCode(currencyId);
                 Dictionary<string, object> account = this.account();
-                account["total"] = this.safeString(balances, currencyId);
+                account["total"] = this.safeString(balancesDict, currencyId);
                 if ((code != null))
                 {
-                    result[(string)code] = account;
+                    result[code] = account;
                 }
             }
         }
@@ -628,13 +55,13 @@ public partial class coinspot : Exchange
     }
 
     /**
-     * @method
-     * @name coinspot#fetchBalance
-     * @description query for balance and get the amount of funds available for trading or funds locked in orders
-     * @see https://www.coinspot.com.au/api#listmybalance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
-     */
+    * @method
+    * @name coinspot#fetchBalance
+    * @description query for balance and get the amount of funds available for trading or funds locked in orders
+    * @see https://www.coinspot.com.au/api#listmybalance
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
+    */
     public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -642,15 +69,7 @@ public partial class coinspot : Exchange
         {
             await this.loadMarkets();
         }
-        string? method = this.safeString(this.options, "fetchBalance", "privatePostMyBalances");
-        Dictionary<string, object> response = null;
-        if ((method == "private_post_ro_my_balances") || (method == "privatePostRoMyBalances"))
-        {
-            response = await this.privatePostRoMyBalances(parameters);
-        } else
-        {
-            response = await this.privatePostMyBalances(parameters);
-        }
+        string method = this.safeString(this.options, "fetchBalance", "privatePostMyBalances");
         //
         // read-write api keys
         //
@@ -667,19 +86,25 @@ public partial class coinspot : Exchange
         //         ]
         //     }
         //
+        if ((((method == "private_post_ro_my_balances")) || ((method == "privatePostRoMyBalances"))))
+        {
+            Dictionary<string, object> readOnly = await this.privatePostRoMyBalances(parameters);
+            return ccxt.BaseExchange.ToBalances(this.parseBalance(readOnly));
+        }
+        Dictionary<string, object> response = await this.privatePostMyBalances(parameters);
         return ccxt.BaseExchange.ToBalances(this.parseBalance(response));
     }
 
     /**
-     * @method
-     * @name coinspot#fetchOrderBook
-     * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @see https://www.coinspot.com.au/api#listopenorders
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
-     */
+    * @method
+    * @name coinspot#fetchOrderBook
+    * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+    * @see https://www.coinspot.com.au/api#listopenorders
+    * @param {string} symbol unified symbol of the market to fetch the order book for
+    * @param {int} [limit] the maximum amount of order book entries to return
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+    */
     public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -688,11 +113,9 @@ public partial class coinspot : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "cointype", (market.ContainsKey("id") ? market["id"] : null) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "cointype", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         Dictionary<string, object> orderbook = await this.privatePostOrders(this.extend(request, parameters));
-        return this.parseOrderBook(orderbook, (market.ContainsKey("symbol") ? market["symbol"] : null), null, "buyorders", "sellorders", "rate", "amount");
+        return this.parseOrderBook(orderbook, (market != null && market.ContainsKey("symbol") ? market["symbol"] : null), null, "buyorders", "sellorders", "rate", "amount");
     }
 
     public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
@@ -706,41 +129,20 @@ public partial class coinspot : Exchange
         //         }
         //     }
         //
-        string? symbol = this.safeSymbol(null, market);
-        string? last = this.safeString(ticker, "last");
-        return this.safeTicker(new Dictionary<string, object>() {
-            { "symbol", symbol },
-            { "timestamp", null },
-            { "datetime", null },
-            { "high", null },
-            { "low", null },
-            { "bid", this.safeString(ticker, "bid") },
-            { "bidVolume", null },
-            { "ask", this.safeString(ticker, "ask") },
-            { "askVolume", null },
-            { "vwap", null },
-            { "open", null },
-            { "close", last },
-            { "last", last },
-            { "previousClose", null },
-            { "change", null },
-            { "percentage", null },
-            { "average", null },
-            { "baseVolume", null },
-            { "quoteVolume", null },
-            { "info", ticker },
-        }, market);
+        string symbol = this.safeSymbol(null, market);
+        string last = this.safeString(ticker, "last");
+        return this.safeTicker(new Dictionary<string, object>() { { "symbol", symbol }, { "timestamp", null }, { "datetime", null }, { "high", null }, { "low", null }, { "bid", this.safeString(ticker, "bid") }, { "bidVolume", null }, { "ask", this.safeString(ticker, "ask") }, { "askVolume", null }, { "vwap", null }, { "open", null }, { "close", last }, { "last", last }, { "previousClose", null }, { "change", null }, { "percentage", null }, { "average", null }, { "baseVolume", null }, { "quoteVolume", null }, { "info", ticker } }, market);
     }
 
     /**
-     * @method
-     * @name coinspot#fetchTicker
-     * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @see https://www.coinspot.com.au/api#latestprices
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
-     */
+    * @method
+    * @name coinspot#fetchTicker
+    * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+    * @see https://www.coinspot.com.au/api#latestprices
+    * @param {string} symbol unified symbol of the market to fetch the ticker for
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
+    */
     public async override Task<ccxt.Ticker> FetchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -750,8 +152,8 @@ public partial class coinspot : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> response = await this.publicGetLatest(parameters);
-        string? id = this.safeString(market, "id", "");
-        id = id.ToLower();
+        string id = this.safeString(market, "id", "");
+        id = (id).ToLower();
         IDictionary<string, object> prices = this.safeDict(response, "prices", new Dictionary<string, object>() {});
         //
         //     {
@@ -770,14 +172,14 @@ public partial class coinspot : Exchange
     }
 
     /**
-     * @method
-     * @name coinspot#fetchTickers
-     * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
-     * @see https://www.coinspot.com.au/api#latestprices
-     * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
-     */
+    * @method
+    * @name coinspot#fetchTickers
+    * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+    * @see https://www.coinspot.com.au/api#latestprices
+    * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
+    */
     public async override Task<ccxt.Tickers> FetchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -806,30 +208,30 @@ public partial class coinspot : Exchange
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         IDictionary<string, object> prices = this.safeDict(response, "prices", new Dictionary<string, object>() {});
         List<object> ids = new List<object>(prices.Keys);
-        for (int i = 0; i < ids.Count; i++)
+        for (int i = 0; i < (ids).Count; i++)
         {
-            string? id = ((string)ids[i]);
+            string id = ((string)ids[i]);
             Dictionary<string, object> market = this.safeMarket(id);
-            if ((this.safeBool(market, "spot", false) == true))
+            if (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))
             {
-                string? symbol = this.safeString(market, "symbol", "");
-                result[(string)symbol] = ccxt.BaseExchange.FromTicker(this.parseTicker(this.safeDict(prices, id, new Dictionary<string, object>() {}), market));
+                string symbol = this.safeString(market, "symbol", "");
+                result[symbol] = ccxt.BaseExchange.FromTicker(this.parseTicker(this.safeDict(prices, id, new Dictionary<string, object>() {}), market));
             }
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers((result == null ? null : new List<object>(result.Values)), "symbol", symbols));
+        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers(result, "symbol", symbols));
     }
 
     /**
-     * @method
-     * @name coinspot#fetchTrades
-     * @description get the list of most recent trades for a particular symbol
-     * @see https://www.coinspot.com.au/api#orderhistory
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
-     */
+    * @method
+    * @name coinspot#fetchTrades
+    * @description get the list of most recent trades for a particular symbol
+    * @see https://www.coinspot.com.au/api#orderhistory
+    * @param {string} symbol unified symbol of the market to fetch trades for
+    * @param {int} [since] timestamp in ms of the earliest trade to fetch
+    * @param {int} [limit] the maximum amount of trades to fetch
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
+    */
     public async override Task<List<ccxt.Trade>> FetchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -838,9 +240,7 @@ public partial class coinspot : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "cointype", (market.ContainsKey("id") ? market["id"] : null) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "cointype", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         Dictionary<string, object> response = await this.privatePostOrdersHistory(this.extend(request, parameters));
         //
         //     {
@@ -855,16 +255,16 @@ public partial class coinspot : Exchange
     }
 
     /**
-     * @method
-     * @name coinspot#fetchMyTrades
-     * @description fetch all trades made by the user
-     * @see https://www.coinspot.com.au/api#rotransaction
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
-     */
+    * @method
+    * @name coinspot#fetchMyTrades
+    * @description fetch all trades made by the user
+    * @see https://www.coinspot.com.au/api#rotransaction
+    * @param {string} symbol unified market symbol
+    * @param {int} [since] the earliest time in ms to fetch trades for
+    * @param {int} [limit] the maximum number of trades structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
+    */
     public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -910,14 +310,18 @@ public partial class coinspot : Exchange
         //      ]
         // }
         List<object> buyTrades = this.safeList(response, "buyorders", new List<object>() {});
-        for (int i = 0; i < buyTrades.Count; i++)
+        for (int i = 0; i < (buyTrades).Count; i++)
         {
-            ((IDictionary<string,object>)buyTrades[i])["side"] = "buy";
+            IDictionary<string, object> buyTrade = ((IDictionary<string, object>)buyTrades[i]);
+            buyTrade["side"] = "buy";
+            buyTrades[i] = buyTrade;
         }
         List<object> sellTrades = this.safeList(response, "sellorders", new List<object>() {});
-        for (int i = 0; i < sellTrades.Count; i++)
+        for (int i = 0; i < (sellTrades).Count; i++)
         {
-            ((IDictionary<string,object>)sellTrades[i])["side"] = "sell";
+            IDictionary<string, object> sellTrade = ((IDictionary<string, object>)sellTrades[i]);
+            sellTrade["side"] = "sell";
+            sellTrades[i] = sellTrade;
         }
         List<object> trades = this.arrayConcat(buyTrades, sellTrades);
         return this.parseTrades(trades, market, since, limit);
@@ -951,64 +355,48 @@ public partial class coinspot : Exchange
         //       "price": 0.5168600000125209
         //     }
         Int64? timestamp = null;
-        string? priceString = null;
-        Dictionary<string, object> fee = null;
-        string? audTotal = this.safeString(trade, "audtotal");
-        string? costString = this.safeString(trade, "total", audTotal);
-        string? side = this.safeString(trade, "side");
-        string? amountString = this.safeString(trade, "amount");
-        string? marketId = this.safeString(trade, "market");
-        string? symbol = this.safeSymbol(marketId, market, "/");
+        string priceString = null;
+        IDictionary<string, object> fee = null;
+        string audTotal = this.safeString(trade, "audtotal");
+        string costString = this.safeString(trade, "total", audTotal);
+        string side = this.safeString(trade, "side");
+        string amountString = this.safeString(trade, "amount");
+        string marketId = this.safeString(trade, "market");
+        string symbol = this.safeSymbol(marketId, market, "/");
         Int64? solddate = this.safeInteger(trade, "solddate");
         if ((solddate != null))
         {
             priceString = this.safeString(trade, "rate");
             timestamp = solddate;
-        } else
+        }
+        else
         {
             priceString = Precise.stringDiv(costString, amountString);
-            string? createdString = this.safeString(trade, "created");
+            string createdString = this.safeString(trade, "created");
             timestamp = this.parse8601(createdString);
-            string? audfeeExGst = this.safeString(trade, "audfeeExGst");
-            string? audGst = this.safeString(trade, "audGst");
+            string audfeeExGst = this.safeString(trade, "audfeeExGst");
+            string audGst = this.safeString(trade, "audGst");
             // The transaction fee which consumers pay is inclusive of GST by default
-            string? feeCost = Precise.stringAdd(audfeeExGst, audGst);
+            string feeCost = Precise.stringAdd(audfeeExGst, audGst);
             string feeCurrencyId = "AUD";
-            fee = new Dictionary<string, object>() {
-                { "cost", this.parseNumber(feeCost) },
-                { "currency", this.safeCurrencyCode(feeCurrencyId) },
-            };
+            fee = new Dictionary<string, object>() { { "cost", this.parseNumber(feeCost) }, { "currency", this.safeCurrencyCode(feeCurrencyId) } };
         }
-        return this.safeTrade(new Dictionary<string, object>() {
-            { "info", trade },
-            { "id", null },
-            { "symbol", symbol },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "order", null },
-            { "type", null },
-            { "side", side },
-            { "takerOrMaker", null },
-            { "price", this.parseNumber(priceString) },
-            { "amount", this.parseNumber(amountString) },
-            { "cost", this.parseNumber(costString) },
-            { "fee", fee },
-        }, market);
+        return this.safeTrade(new Dictionary<string, object>() { { "info", trade }, { "id", null }, { "symbol", symbol }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "order", null }, { "type", null }, { "side", side }, { "takerOrMaker", null }, { "price", this.parseNumber(priceString) }, { "amount", this.parseNumber(amountString) }, { "cost", this.parseNumber(costString) }, { "fee", fee } }, market);
     }
 
     /**
-     * @method
-     * @name coinspot#createOrder
-     * @description create a trade order
-     * @see https://www.coinspot.com.au/api#placebuyorder
-     * @param {string} symbol unified symbol of the market to create an order in
-     * @param {string} type must be 'limit'
-     * @param {string} side 'buy' or 'sell'
-     * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name coinspot#createOrder
+    * @description create a trade order
+    * @see https://www.coinspot.com.au/api#placebuyorder
+    * @param {string} symbol unified symbol of the market to create an order in
+    * @param {string} type must be 'limit'
+    * @param {string} side 'buy' or 'sell'
+    * @param {float} amount how much of currency you want to trade in units of base currency
+    * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1017,84 +405,75 @@ public partial class coinspot : Exchange
             await this.loadMarkets();
         }
         this.checkRequiredArgument("createOrder", side, "side");
-        string sideUpper = side.ToUpper();
+        string sideUpper = (side).ToUpper();
         if ((type == "market"))
         {
-            throw new ExchangeError ((this.id + " createOrder() allows limit orders only")) ;
+            throw new ExchangeError((this.id + " createOrder() allows limit orders only"));
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "cointype", (market.ContainsKey("id") ? market["id"] : null) },
-            { "amount", amount },
-            { "rate", price },
-        };
-        Dictionary<string, object> response = null;
-        if (sideUpper == "BUY")
-        {
-            response = await this.privatePostMyBuy(this.extend(request, parameters));
-        } else if (sideUpper == "SELL")
-        {
-            response = await this.privatePostMySell(this.extend(request, parameters));
-        } else
-        {
-            throw new NotSupported ((this.id + " createOrder only support buy/sell side")) ;
-        }
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "cointype", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "amount", amount }, { "rate", price } };
         //
         // status - ok, error
         //
-        return this.safeOrder(new Dictionary<string, object>() {             { "info", response },         });
+        if ((sideUpper == "BUY"))
+        {
+            Dictionary<string, object> buyResponse = await this.privatePostMyBuy(this.extend(request, parameters));
+            return this.safeOrder(new Dictionary<string, object>() { { "info", buyResponse } });
+        }
+        else if ((sideUpper == "SELL"))
+        {
+            Dictionary<string, object> sellResponse = await this.privatePostMySell(this.extend(request, parameters));
+            return this.safeOrder(new Dictionary<string, object>() { { "info", sellResponse } });
+        }
+        throw new NotSupported((this.id + " createOrder only support buy/sell side"));
     }
 
     /**
-     * @method
-     * @name coinspot#cancelOrder
-     * @description cancels an open order
-     * @see https://www.coinspot.com.au/api#cancelbuyorder
-     * @see https://www.coinspot.com.au/api#cancelsellorder
-     * @param {string} id order id
-     * @param {string} symbol not used by cancelOrder ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name coinspot#cancelOrder
+    * @description cancels an open order
+    * @see https://www.coinspot.com.au/api#cancelbuyorder
+    * @see https://www.coinspot.com.au/api#cancelsellorder
+    * @param {string} id order id
+    * @param {string} symbol not used by cancelOrder ()
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string? side = this.safeString(parameters, "side");
-        if (side != "buy" && side != "sell")
+        string side = this.safeString(parameters, "side");
+        if (((side != "buy") && (side != "sell")))
         {
-            throw new ArgumentsRequired ((this.id + " cancelOrder() requires a side parameter, \"buy\" or \"sell\"")) ;
+            throw new ArgumentsRequired((this.id + " cancelOrder() requires a side parameter, \"buy\" or \"sell\""));
         }
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "side");
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "id", id },
-        };
-        Dictionary<string, object> response = null;
-        if (side == "buy")
-        {
-            response = await this.privatePostMyBuyCancel(this.extend(request, paramsOmitted));
-        } else
-        {
-            response = await this.privatePostMySellCancel(this.extend(request, paramsOmitted));
-        }
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "id", id } };
         //
         // status - ok, error
         //
-        return this.safeOrder(new Dictionary<string, object>() {             { "info", response },         });
+        if ((side == "buy"))
+        {
+            Dictionary<string, object> buyResponse = await this.privatePostMyBuyCancel(this.extend(request, paramsOmitted));
+            return this.safeOrder(new Dictionary<string, object>() { { "info", buyResponse } });
+        }
+        Dictionary<string, object> sellResponse = await this.privatePostMySellCancel(this.extend(request, paramsOmitted));
+        return this.safeOrder(new Dictionary<string, object>() { { "info", sellResponse } });
     }
 
     public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         if ((response == null))
         {
-            return ((bool?)((object)(null)));  // fallback to default error handler
+            return null;
         }
-        string? status = this.safeString(response, "status");
-        if (status == "error")
+        string status = this.safeString(response, "status");
+        if ((status == "error"))
         {
             string feedback = ((this.id + " ") + this.json(response));
-            throw new ExchangeError (feedback) ;
+            throw new ExchangeError(feedback);
         }
-        return ((bool?)((object)(null)));
+        return null;
     }
 
     public override Int64 nonce()
@@ -1103,30 +482,30 @@ public partial class coinspot : Exchange
         return this.milliseconds();
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
-        api ??= new List<object>();
+        api ??= new List<object>() { "public" };
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> requestHeaders = null;
-        string? requestBody = null;
-        int apiLength = (api?.Count ?? 0);
-        bool isVersionedApi = apiLength > 1;
-        string? accessType = this.safeString(api, 0);
+        string requestBody = null;
+        Int64 apiLength = ((api)?.Count ?? 0);
+        bool isVersionedApi = (apiLength > 1L);
+        string accessType = ((string)api[0]);
         if (isVersionedApi)
         {
-            accessType = this.safeString(api, 1);
+            accessType = ((string)api[1]);
         }
         string endpoint = ("/" + this.implodeParams(path, parameters));
         string fullPath = endpoint;
         if (isVersionedApi)
         {
-            fullPath = (("/" + ((api != null && 0 < api.Count ? api[0] : null))) + endpoint);
+            fullPath = (("/" + ((string)api[0])) + endpoint);
         }
-        string? apiUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), accessType);
+        string apiUrl = this.safeString(this.urlsApi, accessType);
         if ((apiUrl == null))
         {
-            throw new ExchangeError ((this.id + " sign() has no API URL for this endpoint")) ;
+            throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
         string url = (apiUrl + fullPath);
         if ((accessType == "private"))
@@ -1134,20 +513,9 @@ public partial class coinspot : Exchange
             this.checkRequiredCredentials();
             // coinspot requires an increasing nonce
             Int64? nonce = this.incrementingNonce();
-            requestBody = this.json(this.extend(new Dictionary<string, object>() {
-                { "nonce", nonce },
-            }, parameters));
-            requestHeaders = new Dictionary<string, object>() {
-                { "Content-Type", "application/json" },
-                { "key", this.apiKey },
-                { "sign", this.hmac(requestBody, this.secret, sha512) },
-            };
+            requestBody = this.json(this.extend(new Dictionary<string, object>() { { "nonce", nonce } }, parameters));
+            requestHeaders = new Dictionary<string, object>() { { "Content-Type", "application/json" }, { "key", this.apiKey }, { "sign", this.hmac(System.Text.Encoding.UTF8.GetBytes((requestBody) ?? ""), System.Text.Encoding.UTF8.GetBytes((this.secret) ?? ""), sha512) } };
         }
-        return new Dictionary<string, object>() {
-            { "url", url },
-            { "method", method },
-            { "body", requestBody },
-            { "headers", requestHeaders },
-        };
+        return new Dictionary<string, object>() { { "url", url }, { "method", method }, { "body", requestBody }, { "headers", requestHeaders } };
     }
 }

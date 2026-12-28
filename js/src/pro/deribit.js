@@ -345,7 +345,7 @@ export default class deribit extends deribitRest {
         const params = this.safeDict(message, 'params', {});
         const data = this.safeDict(params, 'data', {});
         const ticker = this.parseWsBidAsk(data);
-        const symbol = this.safeString(ticker, 'symbol');
+        const symbol = ticker['symbol'];
         this.bidsasks[symbol] = ticker;
         const messageHash = this.safeString(params, 'channel');
         client.resolve(ticker, messageHash);
@@ -436,7 +436,7 @@ export default class deribit extends deribitRest {
         const symbol = this.safeSymbol(marketId);
         const market = this.safeMarket(marketId);
         const trades = this.safeList(params, 'data', []);
-        if (this.safeDict(this.trades, symbol) === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
             this.trades[symbol] = new ArrayCache(limit);
         }
@@ -445,10 +445,9 @@ export default class deribit extends deribitRest {
             const parsed = this.parseTrade(this.safeDict(trades, i, {}), market);
             stored.append(parsed);
         }
-        this.trades[symbol] = stored;
         const interval = this.safeString(parts, 2, '');
         const messageHash = 'trades|' + symbol + '|' + interval;
-        client.resolve(this.trades[symbol], messageHash);
+        client.resolve(stored, messageHash);
     }
     /**
      * @method
@@ -652,7 +651,6 @@ export default class deribit extends deribitRest {
         storedOrderBook['timestamp'] = timestamp;
         storedOrderBook['datetime'] = this.iso8601(timestamp);
         storedOrderBook['symbol'] = symbol;
-        this.orderbooks[symbol] = storedOrderBook;
         const messageHash = 'book|' + symbol + '|' + descriptor;
         client.resolve(storedOrderBook, messageHash);
     }
@@ -856,11 +854,11 @@ export default class deribit extends deribitRest {
         const rawTimeframe = this.safeString(parts, 3);
         const market = this.safeMarket(marketId);
         const symbol = this.safeString(market, 'symbol', '');
-        const wsOptions = this.safeDict(this.options, 'ws', {});
+        const wsOptions = this.options['ws'];
         const timeframes = this.safeDict(wsOptions, 'timeframes', {});
         const unifiedTimeframe = this.findTimeframe(rawTimeframe, timeframes);
         this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-        if (this.safeDict(this.ohlcvs[symbol], unifiedTimeframe) === undefined) {
+        if (!(unifiedTimeframe in this.ohlcvs[symbol])) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
             this.ohlcvs[symbol][unifiedTimeframe] = new ArrayCacheByTimestamp(limit);
         }
@@ -869,7 +867,6 @@ export default class deribit extends deribitRest {
         // data contains a single OHLCV candle
         const parsed = this.parseWsOHLCV(ohlcv, market);
         stored.append(parsed);
-        this.ohlcvs[symbol][unifiedTimeframe] = stored;
         const resolveData = [symbol, unifiedTimeframe, stored];
         const messageHash = 'chart.trades|' + symbol + '|' + this.safeString(parts, 3, '');
         client.resolve(resolveData, messageHash);
@@ -902,16 +899,13 @@ export default class deribit extends deribitRest {
         const url = this.urls['api']['ws'];
         const rawSubscriptions = [];
         const messageHashes = [];
-        const isOHLCV = (channelName === 'chart.trades');
-        const symbols = isOHLCV ? this.getListFromArrayIndex(symbolsArray, 0) : symbolsArray;
-        const marketSymbols = this.marketSymbols(symbols, undefined, false);
         if (symbolsArray === undefined) {
             throw new ArgumentsRequired(this.id + ' watchMultipleWrapper() symbolsArray is required');
         }
+        const isOHLCV = (channelName === 'chart.trades');
+        const symbols = isOHLCV ? this.getListFromArrayIndex(symbolsArray, 0) : symbolsArray;
+        const marketSymbols = this.marketSymbols(symbols, undefined, false);
         for (let i = 0; i < marketSymbols.length; i++) {
-            if (symbolsArray === undefined) {
-                throw new ArgumentsRequired(this.id + ' watchMultipleWrapper() symbolsArray is required');
-            }
             let market = undefined;
             let currentDescriptor = '';
             if (isOHLCV) {
@@ -931,7 +925,7 @@ export default class deribit extends deribitRest {
             }
             const message = channelName + '.' + this.safeString(market, 'id', '') + '.' + currentDescriptor;
             rawSubscriptions.push(message);
-            messageHashes.push(channelName + '|' + this.safeString(market, 'symbol', '') + '|' + currentDescriptor);
+            messageHashes.push(channelName + '|' + market['symbol'] + '|' + currentDescriptor);
         }
         const request = {
             'jsonrpc': '2.0',
@@ -1009,7 +1003,7 @@ export default class deribit extends deribitRest {
         //         }
         //     }
         //
-        const error = this.safeValue(message, 'error');
+        const error = this.safeDict(message, 'error');
         if (error !== undefined) {
             throw new ExchangeError(this.id + ' ' + this.json(error));
         }
@@ -1017,26 +1011,36 @@ export default class deribit extends deribitRest {
         const channel = this.safeString(params, 'channel');
         if (channel !== undefined) {
             const parts = channel.split('.');
-            const channelId = this.safeString(parts, 0);
-            const userHandlers = {
-                'trades': this.handleMyTrades,
-                'portfolio': this.handleBalance,
-                'orders': this.handleOrders,
-            };
-            const handlers = {
-                'ticker': this.handleTicker,
-                'quote': this.handleBidAsk,
-                'book': this.handleOrderBook,
-                'trades': this.handleTrades,
-                'chart': this.handleOHLCV,
-                'user': this.safeValue(userHandlers, this.safeString(parts, 1)),
-            };
-            const handler = this.safeValue(handlers, channelId);
-            if (handler !== undefined) {
-                handler.call(this, client, message);
-                return;
+            const topic = this.safeString(parts, 0, '');
+            const userChannel = (topic === 'user') ? this.safeString(parts, 1, '') : '';
+            if (topic === 'ticker') {
+                this.handleTicker(client, message);
             }
-            throw new NotSupported(this.id + ' no handler found for this message ' + this.json(message));
+            else if (topic === 'quote') {
+                this.handleBidAsk(client, message);
+            }
+            else if (topic === 'book') {
+                this.handleOrderBook(client, message);
+            }
+            else if (topic === 'trades') {
+                this.handleTrades(client, message);
+            }
+            else if (topic === 'chart') {
+                this.handleOHLCV(client, message);
+            }
+            else if (userChannel === 'trades') {
+                this.handleMyTrades(client, message);
+            }
+            else if (userChannel === 'portfolio') {
+                this.handleBalance(client, message);
+            }
+            else if (userChannel === 'orders') {
+                this.handleOrders(client, message);
+            }
+            else {
+                throw new NotSupported(this.id + ' no handler found for this message ' + this.json(message));
+            }
+            return;
         }
         const result = this.safeDict(message, 'result', {});
         const accessToken = this.safeString(result, 'access_token');
@@ -1073,8 +1077,7 @@ export default class deribit extends deribitRest {
         const timeString = this.numberToString(time);
         const nonce = timeString;
         const messageHash = 'authenticated';
-        let future = this.safeValue(client.subscriptions, messageHash);
-        if (future === undefined) {
+        if (!(messageHash in client.subscriptions)) {
             this.checkRequiredCredentials();
             const requestId = this.requestId();
             const lineBreak = "\n"; // eslint-disable-line quotes
@@ -1092,9 +1095,9 @@ export default class deribit extends deribitRest {
                     'data': '',
                 },
             };
-            future = await this.watch(url, messageHash, this.extend(request, params), messageHash);
+            const future = await this.watch(url, messageHash, this.extend(request, params), messageHash);
             client.subscriptions[messageHash] = future;
         }
-        return future;
+        return client.subscriptions[messageHash];
     }
 }

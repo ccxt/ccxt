@@ -12,12 +12,8 @@ sys.path.append(root)
 # ----------------------------------------------------------------------------
 # -*- coding: utf-8 -*-
 
-from ccxt.base.decimal_to_precision import TICK_SIZE  # noqa E402
-from ccxt.base.decimal_to_precision import TRUNCATE  # noqa E402
-from ccxt.base.decimal_to_precision import ROUND  # noqa E402
-from ccxt.base.decimal_to_precision import ROUND_UP  # noqa E402
-from ccxt.base.decimal_to_precision import decimal_to_precision  # noqa E402
-from ccxt.base.decimal_to_precision import number_to_string  # noqa E402
+import math  # noqa E402
+import time  # noqa E402
 from ccxt.base.precise import Precise  # noqa E402
 from ccxt.test.exchange.base import test_shared_methods  # noqa E402
 from ccxt.test.exchange.base import test_order  # noqa E402
@@ -32,7 +28,6 @@ def tco_debug(exchange, symbol, message):
         print(msg)
     return True
 
-
 # ----------------------------------------------------------------------------
 async def test_create_order(exchange, skipped_properties, symbol):
     log_prefix = test_shared_methods.log_template(exchange, 'createOrder', [symbol])
@@ -43,7 +38,7 @@ async def test_create_order(exchange, skipped_properties, symbol):
     # pre-define some coefficients, which will be used down below
     limit_price_safety_multiplier_from_median = 1.045  # todo: when this https://github.com/ccxt/ccxt/issues/22442 is implemented, we'll remove hardcoded value. atm 5% is enough
     market = exchange.market(symbol)
-    is_swap_future = (market['swap']) or (market['future'])
+    is_swap_future = (market['swap'] is True) or (market['future'] is True)
     has_fetch_balance = (exchange.has['fetchBalance'] is not None) and (exchange.has['fetchBalance'] is not False)
     assert has_fetch_balance, log_prefix + ' does not have fetchBalance() method, which is needed to make tests for `createOrder` method. Skipping the test...'
     balance = await exchange.fetch_balance()
@@ -56,7 +51,7 @@ async def test_create_order(exchange, skipped_properties, symbol):
     best_bid_ask = await test_shared_methods.fetch_best_bid_ask(exchange, 'createOrder', symbol)
     best_bid = exchange.safe_number(best_bid_ask, 0, 0)
     best_ask = exchange.safe_number(best_bid_ask, 1, 0)
-    # **************** [Scenario 1 - START] **************** #
+    # **************** [Scenario 1 - START] **************** //
     tco_debug(exchange, symbol, '### SCENARIO 1 ###')
     # create a "limit order" which IS GUARANTEED not to have a fill (i.e. being far from the real price)
     await tco_create_unfillable_order(exchange, market, log_prefix, skipped_properties, best_bid, best_ask, limit_price_safety_multiplier_from_median, 'buy')
@@ -64,7 +59,7 @@ async def test_create_order(exchange, skipped_properties, symbol):
         # for swap markets, we test sell orders too
         await tco_create_unfillable_order(exchange, market, log_prefix, skipped_properties, best_bid, best_ask, limit_price_safety_multiplier_from_median, 'sell')
     tco_debug(exchange, symbol, '### SCENARIO 1 PASSED ###')
-    # **************** [Scenario 2 - START] **************** #
+    # **************** [Scenario 2 - START] **************** //
     tco_debug(exchange, symbol, '### SCENARIO 2 ###')
     # create an order which IS GUARANTEED to have a fill (full or partial)
     await tco_create_fillable_order(exchange, market, log_prefix, skipped_properties, best_bid, best_ask, limit_price_safety_multiplier_from_median, 'buy')
@@ -72,9 +67,8 @@ async def test_create_order(exchange, skipped_properties, symbol):
         # for swap markets, we test sell orders too
         await tco_create_fillable_order(exchange, market, log_prefix, skipped_properties, best_bid, best_ask, limit_price_safety_multiplier_from_median, 'sell')
     tco_debug(exchange, symbol, '### SCENARIO 2 PASSED ###')
-    # **************** [Scenario 3 - START] **************** #
+    # **************** [Scenario 3 - START] **************** //
     return True
-
 
 # ----------------------------------------------------------------------------
 async def tco_create_unfillable_order(exchange, market, log_prefix, skipped_properties, best_bid, best_ask, limit_price_safety_multiplier_from_median, buy_or_sell, predefined_amount=None):
@@ -110,13 +104,12 @@ async def tco_create_unfillable_order(exchange, market, log_prefix, skipped_prop
         test_shared_methods.assert_in_array(exchange, skipped_properties, 'fetchedOrder', fetched_order, 'side', [None, buy_or_sell])
         await tco_cancel_order(exchange, symbol, created_order['id'])
     except Exception as e:
-        raise Error(log_prefix + ' failed for Scenario 1: ' + str(e))
+        raise Exception(log_prefix + ' failed for Scenario 1: ' + str((e)))
     return True
-
 
 async def tco_create_fillable_order(exchange, market, log_prefix, skipped_properties, best_bid, best_ask, limit_price_safety_multiplier_from_median, buy_or_sell_string, predefined_amount=None):
     try:
-        is_swap_future = (market['swap']) or (market['future'])
+        is_swap_future = (market['swap'] is True) or (market['future'] is True)
         is_buy = (buy_or_sell_string == 'buy')
         entry_side = 'buy' if is_buy else 'sell'
         exit_side = 'sell' if is_buy else 'buy'
@@ -141,15 +134,14 @@ async def tco_create_fillable_order(exchange, market, log_prefix, skipped_proper
         # as we want to close position, we should use 'reduceOnly' to ensure we don't open a margined position accidentally, because some exchanges might have automatically enabled margin-mode (on spot) or hedge-mode (on contracts)
         if is_swap_future:
             params['reduceOnly'] = True
-        exitorder_price_arg = None if (market['spot']) else exitorder_price
+        exitorder_price_arg = None if (market['spot'] is True) else exitorder_price
         exitorder_filled = await tco_create_order_safe(exchange, symbol, 'market', exit_side, amount_to_close, exitorder_price_arg, params, skipped_properties)
         exitorder_id = exchange.safe_string(exitorder_filled, 'id')
         exitorder_fetched = await test_shared_methods.fetch_order(exchange, symbol, exitorder_id, skipped_properties)
         tco_assert_filled_order(exchange, market, log_prefix, skipped_properties, exitorder_filled, exitorder_fetched, exit_side, amount_to_close)
     except Exception as e:
-        raise Error('failed for Scenario 2: ' + str(e))
+        raise Exception('failed for Scenario 2: ' + str((e)))
     return True
-
 
 def tco_assert_filled_order(exchange, market, log_prefix, skipped_properties, created_order, fetched_order, requested_side, requested_amount):
     # test filled amount
@@ -171,7 +163,6 @@ def tco_assert_filled_order(exchange, market, log_prefix, skipped_properties, cr
     test_shared_methods.assert_in_array(exchange, skipped_properties, 'fetchedOrder', fetched_order, 'side', [None, requested_side])
     return True
 
-
 # ----------------------------------------------------------------------------
 async def tco_cancel_order(exchange, symbol, order_id=None):
     log_prefix = test_shared_methods.log_template(exchange, 'createOrder', [symbol])
@@ -184,13 +175,19 @@ async def tco_cancel_order(exchange, symbol, order_id=None):
         used_method = 'cancelAllOrders'
         cancel_result = await exchange.cancel_all_orders(symbol)
     elif (exchange.has['cancelOrders'] is not None) and (exchange.has['cancelOrders'] is not False):
-        raise Error(log_prefix + ' cancelOrders method is not unified yet, coming soon...')
-    tco_debug(exchange, symbol, 'canceled order using ' + used_method + ':' + cancel_result['id'])
+        # todo: uncomment after cancelOrders unification: https://github.com/ccxt/ccxt/pull/22199
+        # usedMethod = 'cancelOrders';
+        # if (orderId === undefined) {
+        #     cancelResult = await exchange.cancelOrders ([], symbol);
+        # } else {
+        #     cancelResult = await exchange.cancelOrders ([ orderId ], symbol);
+        # }
+        raise Exception(log_prefix + ' cancelOrders method is not unified yet, coming soon...')
+    tco_debug(exchange, symbol, 'canceled order using ' + used_method + ':' + (cancel_result)['id'])
     # todo:
     # testSharedMethods.assertOrderState (exchange, skippedProperties, 'cancelOrder', cancelResult, 'canceled', false);
     # testSharedMethods.assertOrderState (exchange, skippedProperties, 'cancelOrder', cancelResult, 'closed', true);
     return True
-
 
 # ----------------------------------------------------------------------------
 # ----------------------------------------------------------------------------
@@ -206,20 +203,17 @@ async def tco_create_order_safe(exchange, symbol, order_type, side, amount, pric
         raise e
     return order
 
-
 def tco_mininum_amount(exchange, market):
     amount_values = exchange.safe_dict(market['limits'], 'amount', {})
     amount_min = exchange.safe_number(amount_values, 'min')
     assert amount_min is not None, exchange.id + ' ' + market['symbol'] + ' can not determine minimum amount for order'
     return amount_min
 
-
 def tco_mininum_cost(exchange, market):
     cost_values = exchange.safe_dict(market['limits'], 'cost', {})
     cost_min = exchange.safe_number(cost_values, 'min')
     assert cost_min is not None, exchange.id + ' ' + market['symbol'] + ' can not determine minimum cost for order'
     return cost_min
-
 
 def tco_get_minimum_amount_for_limit_price(exchange, market, price, predefined_amount=None):
     # this method calculates the minimum realistic order amount:
@@ -248,7 +242,6 @@ def tco_get_minimum_amount_for_limit_price(exchange, market, price, predefined_a
     final_amount = float(exchange.decimal_to_precision(final_amount, 2, exchange.safe_value(market['precision'], 'amount'), exchange.precisionMode))  # 2 stands for ROUND_UP constant, 0 stands for TRUNCATE
     return final_amount
 
-
 async def tco_try_cancel_order(exchange, symbol, order, skipped_properties):
     order_id = exchange.safe_string(order, 'id')
     order_fetched = await test_shared_methods.fetch_order(exchange, symbol, order_id, skipped_properties)
@@ -256,13 +249,13 @@ async def tco_try_cancel_order(exchange, symbol, order, skipped_properties):
         return True
     needs_cancel = exchange.in_array(order_fetched['status'], ['open', 'pending', None])
     # if it was not reported as closed/filled, then try to cancel it
-    if needs_cancel:
+    if needs_cancel is True:
         tco_debug(exchange, symbol, 'trying to cancel the remaining amount of partially filled order...')
         try:
             await tco_cancel_order(exchange, symbol, order_id)
         except Exception as e:
             # order might have been closed/filled already, before 'cancelOrder' call reaches server, so it is tolerable, we don't throw exception
-            tco_debug(exchange, symbol, ' a moment ago order was reported as pending, but could not be cancelled at this moment. Exception message: ' + str(e))
+            tco_debug(exchange, symbol, ' a moment ago order was reported as pending, but could not be cancelled at this moment. Exception message: ' + str((e)))
     else:
         tco_debug(exchange, symbol, 'order is already closed/filled, no need to cancel it')
     return True

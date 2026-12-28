@@ -7,9 +7,9 @@ import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCacheBySymbolById, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
 from ccxt.base.precise import Precise
 
 
@@ -75,15 +75,12 @@ class onetrading(ccxt.async_support.onetrading):
                     },
                 },
             },
-            'streaming': {
-            },
-            'exceptions': {
-            },
+            'streaming': {},
+            'exceptions': {},
         })
 
     async def watch_balance(self, params: dict = {}) -> Balances:
         """
-
         https://developers.bitpanda.com/exchange/#account-history-channel
 
         watch balance and get the amount of funds available for trading or funds locked in orders
@@ -91,7 +88,7 @@ class onetrading(ccxt.async_support.onetrading):
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
         await self.authenticate(params)
-        url = self.safe_string(self.urls['api'], 'ws')
+        url = self.urls['api']['ws']
         messageHash = 'balance'
         subscribeHash = 'ACCOUNT_HISTORY'
         bpRemainingQuota = self.safe_integer(self.options, 'bp_remaining_quota', 200)
@@ -150,7 +147,7 @@ class onetrading(ccxt.async_support.onetrading):
         keys = list(balance.keys())
         for i in range(0, len(keys)):
             key = keys[i]
-            if self.in_array(key, reserved):
+            if (key in reserved):
                 continue
             self.balance[key] = balance[key]
         self.balance = self.safe_balance(self.balance)
@@ -159,7 +156,6 @@ class onetrading(ccxt.async_support.onetrading):
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
-
         https://developers.bitpanda.com/exchange/#market-ticker-channel
 
         watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
@@ -170,7 +166,7 @@ class onetrading(ccxt.async_support.onetrading):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         subscriptionHash = 'MARKET_TICKER'
         messageHash = 'ticker.' + symbolValue
         request = {
@@ -186,7 +182,6 @@ class onetrading(ccxt.async_support.onetrading):
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://developers.bitpanda.com/exchange/#market-ticker-channel
 
         watches price tickers, a statistical calculation with the information for all markets or those specified.
@@ -280,7 +275,6 @@ class onetrading(ccxt.async_support.onetrading):
 
     async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://developers.bitpanda.com/exchange/#account-history-channel
 
         get the list of trades associated with the user
@@ -296,11 +290,11 @@ class onetrading(ccxt.async_support.onetrading):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolValue = self.safe_string(market, 'symbol', '')
+            symbolValue = market['symbol']
             symbolResolved = symbolValue
             messageHash = 'myTrades:' + symbolValue
         await self.authenticate(params)
-        url = self.safe_string(self.urls['api'], 'ws')
+        url = self.urls['api']['ws']
         subscribeHash = 'ACCOUNT_HISTORY'
         bpRemainingQuota = self.safe_integer(self.options, 'bp_remaining_quota', 200)
         subscribe = {
@@ -325,10 +319,9 @@ class onetrading(ccxt.async_support.onetrading):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-
         https://docs.onetrading.com/websocket/orderbook/introduction
 
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -337,7 +330,7 @@ class onetrading(ccxt.async_support.onetrading):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         messageHash = 'book:' + symbolValue
         subscriptionHash = 'ORDER_BOOK'
         depth = 0
@@ -390,9 +383,9 @@ class onetrading(ccxt.async_support.onetrading):
         dateTime = self.safe_string(message, 'time')
         timestamp = self.parse8601(dateTime)
         channel = 'book:' + symbol
-        orderbook = self.safe_value(self.orderbooks, symbol)
-        if orderbook is None:
-            orderbook = self.order_book({})
+        if not (symbol in self.orderbooks):
+            self.orderbooks[symbol] = self.order_book({})
+        orderbook = self.orderbooks[symbol]
         if type == 'ORDER_BOOK_SNAPSHOT':
             snapshot = self.parse_order_book(message, symbol, timestamp, 'bids', 'asks')
             orderbook.reset(snapshot)
@@ -401,28 +394,29 @@ class onetrading(ccxt.async_support.onetrading):
             self.handle_book_deltas(orderbook, changes)
         else:
             raise NotSupported(self.id + ' watchOrderBook() did not recognize message type ' + type)
-        orderbook['nonce'] = timestamp
-        orderbook['timestamp'] = timestamp
-        orderbook['datetime'] = self.iso8601(timestamp)
-        self.orderbooks[symbol] = orderbook
+        book = orderbook
+        book['nonce'] = timestamp
+        book['timestamp'] = timestamp
+        book['datetime'] = self.iso8601(timestamp)
         client.resolve(orderbook, channel)
 
-    def handle_book_delta(self, orderbook: object, delta: object):
+    def handle_book_delta(self, orderbook: object, delta: dict | list):
         #
         #   [ 'BUY', "0.053595", "0" ]
         #
         bidAsk = self.parse_order_book_bid_ask(delta, 1, 2)
         type = self.safe_string(delta, 0)
+        sides = orderbook
         if type == 'BUY':
-            bids = orderbook['bids']
+            bids = sides['bids']
             bids.storeArray(bidAsk)
         elif type == 'SELL':
-            asks = orderbook['asks']
+            asks = sides['asks']
             asks.storeArray(bidAsk)
         else:
             raise NotSupported(self.id + ' watchOrderBook () received unknown change type ' + self.json(delta))
 
-    def handle_book_deltas(self, orderbook: object, deltas: list[object]):
+    def handle_book_deltas(self, orderbook: object, deltas: list[list]):
         #
         #    [
         #       [ 'BUY', "0.053593", "0" ],
@@ -434,7 +428,6 @@ class onetrading(ccxt.async_support.onetrading):
 
     async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://developers.bitpanda.com/exchange/#account-history-channel
 
         watches information on multiple orders made by the user
@@ -451,11 +444,11 @@ class onetrading(ccxt.async_support.onetrading):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolValue = self.safe_string(market, 'symbol', '')
+            symbolValue = market['symbol']
             symbolResolved = symbolValue
             messageHash = 'orders:' + symbolValue
         await self.authenticate(params)
-        url = self.safe_string(self.urls['api'], 'ws')
+        url = self.urls['api']['ws']
         subscribeHash = self.safe_string(params, 'channel', 'ACCOUNT_HISTORY')
         bpRemainingQuota = self.safe_integer(self.options, 'bp_remaining_quota', 200)
         subscribe = {
@@ -992,7 +985,8 @@ class onetrading(ccxt.async_support.onetrading):
             parsed = self.parse_order(update)
             symbol = self.safe_string(parsed, 'symbol', '')
             orders.append(parsed)
-        client.resolve(self.orders, 'orders:' + symbol)
+        if symbol is not None:
+            client.resolve(self.orders, 'orders:' + symbol)
         client.resolve(self.orders, 'orders')
         # update balance
         balanceKeys = ['locked', 'unlocked', 'spent', 'spent_on_fees', 'credited', 'deducted']
@@ -1036,9 +1030,12 @@ class onetrading(ccxt.async_support.onetrading):
             self.balance[code] = account
         self.balance = self.safe_balance(self.balance)
 
+    def reset_subscription(self, client: Client, subscriptionHash: str) -> str:
+        client.subscriptions[subscriptionHash] = None
+        return 'UPDATE_SUBSCRIPTION'
+
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
         https://developers.bitpanda.com/exchange/#candlesticks-channel
 
         watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
@@ -1052,26 +1049,25 @@ class onetrading(ccxt.async_support.onetrading):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         marketId = self.safe_string(market, 'id', '')
-        url = self.safe_string(self.urls['api'], 'ws')
-        timeframes = self.safe_dict(self.options, 'timeframes', {})
+        url = self.urls['api']['ws']
+        timeframes = self.options['timeframes']
         timeframeId = self.safe_dict(timeframes, timeframe)
         if timeframeId is None:
-            raise NotSupported(self.id + ' self interval is not supported, please provide one of the supported timeframes')
+            raise NotSupported(self.id + ' this interval is not supported, please provide one of the supported timeframes')
         messageHash = 'ohlcv.' + symbolValue + '.' + timeframe
         subscriptionHash = 'CANDLESTICKS'
-        client = self.safe_value(self.clients, url)
         type = 'SUBSCRIBE'
         subscription = {}
-        if client is not None:
+        if (url is not None) and (url in self.clients):
+            client = self.client(url)
             subscription = self.safe_dict(client.subscriptions, subscriptionHash)
             if subscription is not None:
                 ohlcvMarket = self.safe_dict(subscription, marketId, {})
                 marketSubscribed = self.safe_bool(ohlcvMarket, timeframe, False)
                 if not marketSubscribed:
-                    type = 'UPDATE_SUBSCRIPTION'
-                    client.subscriptions[subscriptionHash] = None
+                    type = self.reset_subscription(client, subscriptionHash)
             else:
                 subscription = {}
         marketTimeframes = self.safe_dict(subscription, marketId, {})
@@ -1146,9 +1142,8 @@ class onetrading(ccxt.async_support.onetrading):
         symbol = self.safe_symbol(marketId)
         dateTime = self.safe_string(message, 'time')
         timeframeId = self.safe_dict(message, 'granularity', {})
-        timeframes = self.safe_dict(self.options, 'timeframes', {})
+        timeframes = self.options['timeframes']
         timeframe = self.find_timeframe_by_granularity(timeframeId, timeframes)
-        channel = 'ohlcv.' + symbol + '.' + timeframe
         parsed = [
             self.parse8601(dateTime),
             self.safe_number(message, 'open'),
@@ -1157,15 +1152,16 @@ class onetrading(ccxt.async_support.onetrading):
             self.safe_number(message, 'close'),
             self.safe_number(message, 'volume'),
         ]
-        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-        stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
-        if stored is None:
-            limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-            stored = ArrayCacheByTimestamp(limit)
-        stored.append(parsed)
-        if symbol is not None and timeframe is not None:
-            self.ohlcvs[symbol][timeframe] = stored
-        client.resolve(stored, channel)
+        if (symbol is not None) and (timeframe is not None):
+            symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+            if not (timeframe in symbolOhlcvs):
+                limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
+                self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+                self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
+            stored = self.ohlcvs[symbol][timeframe]
+            stored.append(parsed)
+            channel = 'ohlcv.' + symbol + '.' + timeframe
+            client.resolve(stored, channel)
 
     def find_timeframe_by_granularity(self, timeframe: dict, timeframes: dict = None) -> Str:
         timeframesResolved = self.timeframes if (timeframes is None) else timeframes
@@ -1176,8 +1172,9 @@ class onetrading(ccxt.async_support.onetrading):
         keys = list(timeframesResolved.keys())
         for i in range(0, len(keys)):
             key = keys[i]
-            rowUnit = self.safe_string(timeframesResolved[key], 'unit')
-            rowPeriod = self.safe_string(timeframesResolved[key], 'period')
+            row = self.safe_dict(timeframesResolved, key)
+            rowUnit = self.safe_string(row, 'unit')
+            rowPeriod = self.safe_string(row, 'period')
             if rowUnit == unit and rowPeriod == period:
                 return key
         return None
@@ -1250,8 +1247,8 @@ class onetrading(ccxt.async_support.onetrading):
             'STOP_TRACKED': self.handle_trading,
             'STOP_TRIGGERED': self.handle_trading,
         }
-        handler = self.safe_value(handlers, type)
-        if handler is not None:
+        if (type is not None) and (type in handlers):
+            handler = handlers[type]
             handler(client, message)
 
     def handle_price_point_updates(self, client: Client, message: dict) -> dict:
@@ -1283,12 +1280,12 @@ class onetrading(ccxt.async_support.onetrading):
         #        "time": "2022-06-24T20:45:25.447488Z"
         #    }
         #
-        future = self.safe_value(client.futures, 'authenticated')
-        if future is not None:
+        if 'authenticated' in client.futures:
+            future = client.futures['authenticated']
             future.resolve(True)
         return message
 
-    async def watch_many(self, messageHash: str, request: dict, subscriptionHash: str, symbols: Strings = [], params: dict = {}):
+    async def watch_many(self, messageHash: str, request: dict, subscriptionHash: str, symbols: Strings = [], params: dict = {}) -> object:
         marketIds = []
         numSymbols = len(symbols)
         if numSymbols == 0:
@@ -1298,19 +1295,18 @@ class onetrading(ccxt.async_support.onetrading):
             marketIds = list(marketsById.keys())
         else:
             marketIds = self.market_ids(symbols)
-        url = self.safe_string(self.urls['api'], 'ws')
-        client = self.safe_value(self.clients, url)
+        url = self.urls['api']['ws']
         type = 'SUBSCRIBE'
         subscription = {}
-        if client is not None:
+        if (url is not None) and (url in self.clients):
+            client = self.client(url)
             subscription = self.safe_dict(client.subscriptions, subscriptionHash)
             if subscription is not None:
                 for i in range(0, len(marketIds)):
                     marketId = marketIds[i]
                     marketSubscribed = self.safe_bool(subscription, marketId, False)
                     if not marketSubscribed:
-                        type = 'UPDATE_SUBSCRIPTION'
-                        client.subscriptions[subscriptionHash] = None
+                        type = self.reset_subscription(client, subscriptionHash)
             else:
                 subscription = {}
         added = {}
@@ -1321,12 +1317,14 @@ class onetrading(ccxt.async_support.onetrading):
         request['type'] = type
         subscribed = self.extend({}, subscription)
         instrumentCodes = list(subscribed.keys())
-        channel = self.extend(self.safe_dict(self.safe_list(request, 'channels', []), 0, {}), {'instrument_codes': instrumentCodes})
+        channel = self.extend(self.safe_dict(self.safe_list(request, 'channels', []), 0, {}), {
+            'instrument_codes': instrumentCodes,
+        })
         request['channels'] = [channel]
         return await self.watch(url, messageHash, self.deep_extend(request, params), subscriptionHash, subscription)
 
-    async def authenticate(self, params: dict = {}):
-        url = self.safe_string(self.urls['api'], 'ws')
+    async def authenticate(self, params: dict = {}) -> bool:
+        url = self.urls['api']['ws']
         client = self.client(url)
         messageHash = 'authenticated'
         future = client.reusableFuture('authenticated')

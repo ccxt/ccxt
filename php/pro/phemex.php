@@ -29,7 +29,7 @@ class phemex extends \ccxt\async\phemex {
                 'watchOHLCV' => true,
                 'unWatchTrades' => true,
                 'unWatchOHLCV' => true,
-                'watchPositions' => null, // TODO
+                'watchPositions' => null,
                 // multi-endpoints are not supported: https://github.com/ccxt/ccxt/pull/21490
                 'watchOrderBookForSymbols' => false,
                 'watchTradesForSymbols' => false,
@@ -59,15 +59,17 @@ class phemex extends \ccxt\async\phemex {
             return null;
         }
         $precise = new Precise($en);
-        $precise->decimals = $this->sum($precise->decimals, $this->safe_integer(array( $scale ), 0, 0));
+        $precise->decimals = ($precise->decimals + $this->safe_integer(array($scale), 0, 0));
         $precise->reduce();
-        return (string) $precise;
+        return ((string) $precise);
     }
 
     public function request_id(): int {
         $this->lock_id();
-        $requestId = $this->sum($this->safe_integer($this->options, 'requestId', 0), 1);
-        $this->options['requestId'] = $requestId;
+        $options = $this->options;
+        $requestId = ($this->safe_integer($options, 'requestId', 0) + 1);
+        $options['requestId'] = $requestId;
+        $this->options = $options;
         $this->unlock_id();
         return $requestId;
     }
@@ -94,14 +96,14 @@ class phemex extends \ccxt\async\phemex {
         $marketValue = $marketResolved;
         $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer_product($ticker, 'timestamp', 0.000001);
-        $lastString = $this->fromEp($this->safe_string($ticker, 'close'), $marketValue);
+        $lastString = $this->from_ep($this->safe_string($ticker, 'close'), $marketValue);
         $last = $this->parse_number($lastString);
-        $quoteVolume = $this->parse_number($this->fromEv($this->safe_string($ticker, 'turnover'), $marketValue));
-        $baseVolume = $this->parse_number($this->fromEv($this->safe_string($ticker, 'volume'), $marketValue));
+        $quoteVolume = $this->parse_number($this->from_ev($this->safe_string($ticker, 'turnover'), $marketValue));
+        $baseVolume = $this->parse_number($this->from_ev($this->safe_string($ticker, 'volume'), $marketValue));
         $change = null;
         $percentage = null;
         $average = null;
-        $openString = $this->omit_zero($this->fromEp($this->safe_string($ticker, 'open'), $marketValue));
+        $openString = $this->omit_zero($this->from_ep($this->safe_string($ticker, 'open'), $marketValue));
         $open = $this->parse_number($openString);
         if (($openString !== null) && ($lastString !== null)) {
             $change = $this->parse_number(Precise::string_sub($lastString, $openString));
@@ -112,8 +114,8 @@ class phemex extends \ccxt\async\phemex {
             'symbol' => $symbol,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'high' => $this->parse_number($this->fromEp($this->safe_string($ticker, 'high'), $marketValue)),
-            'low' => $this->parse_number($this->fromEp($this->safe_string($ticker, 'low'), $marketValue)),
+            'high' => $this->parse_number($this->from_ep($this->safe_string($ticker, 'high'), $marketValue)),
+            'low' => $this->parse_number($this->from_ep($this->safe_string($ticker, 'low'), $marketValue)),
             'bid' => null,
             'bidVolume' => null,
             'ask' => null,
@@ -122,14 +124,14 @@ class phemex extends \ccxt\async\phemex {
             'open' => $open,
             'close' => $last,
             'last' => $last,
-            'previousClose' => null, // previous day close
+            'previousClose' => null,
             'change' => $change,
             'percentage' => $percentage,
             'average' => $average,
             'baseVolume' => $baseVolume,
             'quoteVolume' => $quoteVolume,
-            'markPrice' => $this->parse_number($this->fromEp($this->safe_string($ticker, 'markPrice'), $marketValue)),
-            'indexPrice' => $this->parse_number($this->fromEp($this->safe_string($ticker, 'indexPrice'), $marketValue)),
+            'markPrice' => $this->parse_number($this->from_ep($this->safe_string($ticker, 'markPrice'), $marketValue)),
+            'indexPrice' => $this->parse_number($this->from_ep($this->safe_string($ticker, 'indexPrice'), $marketValue)),
             'info' => $ticker,
         ));
     }
@@ -155,14 +157,14 @@ class phemex extends \ccxt\async\phemex {
         $marketResolved = $this->safe_market($marketId, $market);
         $marketValue = $marketResolved;
         $symbol = $this->safe_string($marketResolved, 'symbol');
-        $lastString = $this->fromEp($this->safe_string($ticker, 4), $marketValue);
+        $lastString = $this->from_ep($this->safe_string($ticker, 4), $marketValue);
         $last = $this->parse_number($lastString);
-        $quoteVolume = $this->parse_number($this->fromEv($this->safe_string($ticker, 6), $marketValue));
-        $baseVolume = $this->parse_number($this->fromEv($this->safe_string($ticker, 5), $marketValue));
+        $quoteVolume = $this->parse_number($this->from_ev($this->safe_string($ticker, 6), $marketValue));
+        $baseVolume = $this->parse_number($this->from_ev($this->safe_string($ticker, 5), $marketValue));
         $change = null;
         $percentage = null;
         $average = null;
-        $openString = $this->omit_zero($this->fromEp($this->safe_string($ticker, 1), $marketValue));
+        $openString = $this->omit_zero($this->from_ep($this->safe_string($ticker, 1), $marketValue));
         $open = $this->parse_number($openString);
         if (($openString !== null) && ($lastString !== null)) {
             $change = $this->parse_number(Precise::string_sub($lastString, $openString));
@@ -173,8 +175,8 @@ class phemex extends \ccxt\async\phemex {
             'symbol' => $symbol,
             'timestamp' => null,
             'datetime' => null,
-            'high' => $this->parse_number($this->fromEp($this->safe_string($ticker, 2), $marketValue)),
-            'low' => $this->parse_number($this->fromEp($this->safe_string($ticker, 3), $marketValue)),
+            'high' => $this->parse_number($this->from_ep($this->safe_string($ticker, 2), $marketValue)),
+            'low' => $this->parse_number($this->from_ep($this->safe_string($ticker, 3), $marketValue)),
             'bid' => null,
             'bidVolume' => null,
             'ask' => null,
@@ -183,7 +185,7 @@ class phemex extends \ccxt\async\phemex {
             'open' => $open,
             'close' => $last,
             'last' => $last,
-            'previousClose' => null, // previous day close
+            'previousClose' => null,
             'change' => $change,
             'percentage' => $percentage,
             'average' => $average,
@@ -193,7 +195,7 @@ class phemex extends \ccxt\async\phemex {
         ));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //     {
         //         "spot_market24h": {
@@ -270,24 +272,29 @@ class phemex extends \ccxt\async\phemex {
         //    }
         //
         $tickers = array();
-        if (is_array($message) && array_key_exists('market24h' ?? '', $message)) {
+        if (is_array($message) && array_key_exists('market24h', $message)) {
             $ticker = $this->safe_dict($message, 'market24h', array());
             $tickers[] = $this->parse_swap_ticker($ticker);
-        } elseif (is_array($message) && array_key_exists('spot_market24h' ?? '', $message)) {
+        } elseif (is_array($message) && array_key_exists('spot_market24h', $message)) {
             $ticker = $this->safe_dict($message, 'spot_market24h', array());
             $tickers[] = $this->parse_ticker($ticker);
-        } elseif (is_array($message) && array_key_exists('data' ?? '', $message)) {
+        } elseif (is_array($message) && array_key_exists('data', $message)) {
             $data = $this->safe_list($message, 'data', array());
             for ($i = 0; $i < count($data); $i++) {
-                $tickers[] = $this->parse_perpetual_ticker($data[$i]);
+                $tickers[] = $this->parse_perpetual_ticker($this->safe_list($data, $i, array()));
             }
         }
+        $tickersBySymbol = $this->tickers;
         for ($i = 0; $i < count($tickers); $i++) {
             $symbol = $this->safe_string($tickers[$i], 'symbol', '');
             $messageHash = 'ticker:' . $symbol;
             $timestamp = $this->safe_integer_product($message, 'timestamp', 0.000001);
-            $ticker = $this->extend($tickers[$i], array( 'timestamp' => $timestamp, 'datetime' => $this->iso8601($timestamp) ));
-            $this->tickers[$symbol] = $ticker;
+            $ticker = $this->extend($tickers[$i], array(
+                'timestamp' => $timestamp,
+                'datetime' => $this->iso8601($timestamp),
+            ));
+            $tickersBySymbol[$symbol] = $ticker;
+            $this->tickers = $tickersBySymbol;
             $client->resolve($ticker, $messageHash);
         }
     }
@@ -298,15 +305,14 @@ class phemex extends \ccxt\async\phemex {
 
     private function do_watch_balance($params = array()) {
         /**
-         *
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#subscribe-account-order-position-aop
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#subscribe-account-order-position-aop
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#subscribe-wallet-order-messages
          *
          * watch balance and get the amount of funds available for trading or funds locked in orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->settle] set to USDT to use hedged perpetual api
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {string} [$params.settle] set to USDT to use hedged perpetual api
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -320,7 +326,7 @@ class phemex extends \ccxt\async\phemex {
         return Async\await($this->subscribe_private($type, $messageHash, $paramsMarketType));
     }
 
-    public function handle_balance(Client $client, array $message, string $type) {
+    public function handle_balance(Client $client, array $message, string $type): void {
         // spot
         //    [
         //       {
@@ -363,8 +369,10 @@ class phemex extends \ccxt\async\phemex {
         //        }
         //    ]
         //
-        $this->balance['info'] = $message;
-        for ($i = 0; $i < count($message); $i++) {
+        $balanceState = $this->balance;
+        $balanceState['info'] = $message;
+        $messageLength = count($message);
+        for ($i = 0; $i < $messageLength; $i++) {
             $balance = $this->safe_dict($message, $i);
             $currencyId = $this->safe_string($balance, 'currency');
             $code = $this->safe_currency_code($currencyId);
@@ -391,15 +399,19 @@ class phemex extends \ccxt\async\phemex {
             $account['used'] = $used;
             $account['total'] = $total;
             if ($code !== null) {
-                $this->balance[$code] = $account;
+                $balanceState[$code] = $account;
             }
-            $this->balance = $this->safe_balance($this->balance);
+        }
+        if ($messageLength > 0) {
+            $this->balance = $this->safe_balance($balanceState);
+        } else {
+            $this->balance = $balanceState;
         }
         $messageHash = $type . ':balance';
         $client->resolve($this->balance, $messageHash);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //     {
         //         "sequence": 1795484727,
@@ -431,11 +443,16 @@ class phemex extends \ccxt\async\phemex {
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
         $messageHash = $name . ':' . $symbol;
-        $stored = $this->safe_value($this->trades, $symbol);
+        $tradesBySymbol = $this->trades;
+        $stored = null;
+        if (is_array($tradesBySymbol) && array_key_exists($symbol ?? '', $tradesBySymbol)) {
+            $stored = $tradesBySymbol[$symbol];
+        }
         if ($stored === null) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
             $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $tradesBySymbol[$symbol] = $stored;
+            $this->trades = $tradesBySymbol;
         }
         $trades = $this->safe_list_2($message, 'trades', 'trades_p', array());
         $parsed = $this->parse_trades($trades, $market);
@@ -445,7 +462,7 @@ class phemex extends \ccxt\async\phemex {
         $client->resolve($stored, $messageHash);
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "kline": [
@@ -487,13 +504,19 @@ class phemex extends \ccxt\async\phemex {
         if ($timeframe !== null) {
             $messageHash = 'kline:' . $timeframe . ':' . $symbol;
             $ohlcvs = $this->parse_ohlcvs($candles, $market);
-            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-            $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
+            $ohlcvsBySymbol = $this->ohlcvs;
+            $symbolOhlcvs = $this->safe_dict($ohlcvsBySymbol, $symbol, array());
+            $stored = null;
+            if (is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs)) {
+                $stored = $symbolOhlcvs[$timeframe];
+            }
             if ($stored === null) {
                 $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
                 $stored = new ArrayCacheByTimestamp($limit);
-                $this->ohlcvs[$symbol][$timeframe] = $stored;
+                $symbolOhlcvs[$timeframe] = $stored;
             }
+            $ohlcvsBySymbol[$symbol] = $symbolOhlcvs;
+            $this->ohlcvs = $ohlcvsBySymbol;
             for ($i = 0; $i < count($ohlcvs); $i++) {
                 $stored->append($ohlcvs[$i]);
             }
@@ -507,21 +530,20 @@ class phemex extends \ccxt\async\phemex {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#subscribe-24-hours-ticker
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#subscribe-24-hours-ticker
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#subscribe-24-hours-ticker
          *
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#$subscribe-24-hours-ticker
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#$subscribe-24-hours-ticker
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#$subscribe-24-hours-ticker
-         *
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $isSwap = $market['swap'];
         $settleIsUSDT = $market['settle'] === 'USDT';
         $name = 'spot_market24h';
@@ -547,16 +569,15 @@ class phemex extends \ccxt\async\phemex {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#subscribe-24-hours-ticker
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#subscribe-24-hours-ticker
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#subscribe-24-hours-ticker
          *
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#$subscribe-24-hours-$ticker
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#$subscribe-24-hours-$ticker
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#$subscribe-24-hours-$ticker
-         *
-         * watches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
-         * @param {string[]} [$symbols] unified symbol of the $market to fetch the $ticker for
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
+         * @param {string[]} [$symbols] unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->channel] the channel to $subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @param {string} [$params.channel] the channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -601,23 +622,22 @@ class phemex extends \ccxt\async\phemex {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#subscribe-trade
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#subscribe-trade
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#subscribe-trade
          *
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#$subscribe-trade
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#$subscribe-trade
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#$subscribe-trade
-         *
-         * get the list of most recent $trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $marketId = $this->safe_string($market, 'id', '');
         $url = $this->urls['api']['ws'];
         $requestId = $this->request_id();
@@ -633,9 +653,7 @@ class phemex extends \ccxt\async\phemex {
         $subscribe = array(
             'method' => $method,
             'id' => $requestId,
-            'params' => array(
-                $marketId,
-            ),
+            'params' => array($marketId),
         );
         $request = $this->deep_extend($subscribe, $params);
         $trades = Async\await($this->watch($url, $messageHash, $request, $messageHash));
@@ -652,23 +670,22 @@ class phemex extends \ccxt\async\phemex {
 
     private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         *
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#$subscribe-$orderbook
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#$subscribe-$orderbook-for-new-model
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#$subscribe-30-levels-$orderbook
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#$subscribe-full-$orderbook
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#subscribe-orderbook
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#subscribe-orderbook-for-new-model
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#subscribe-30-levels-orderbook
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#subscribe-full-orderbook
          *
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $marketId = $this->safe_string($market, 'id', '');
         $url = $this->urls['api']['ws'];
         $requestId = $this->request_id();
@@ -684,9 +701,7 @@ class phemex extends \ccxt\async\phemex {
         $subscribe = array(
             'method' => $method,
             'id' => $requestId,
-            'params' => array(
-                $marketId,
-            ),
+            'params' => array($marketId),
         );
         $request = $this->deep_extend($subscribe, $params);
         $orderbook = Async\await($this->watch($url, $messageHash, $request, $messageHash));
@@ -699,13 +714,12 @@ class phemex extends \ccxt\async\phemex {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#subscribe-kline
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#subscribe-kline
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#subscribe-kline
          *
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#$subscribe-kline
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#$subscribe-kline
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#$subscribe-kline
-         *
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -716,7 +730,7 @@ class phemex extends \ccxt\async\phemex {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $marketId = $this->safe_string($market, 'id', '');
         $url = $this->urls['api']['ws'];
         $requestId = $this->request_id();
@@ -732,10 +746,7 @@ class phemex extends \ccxt\async\phemex {
         $subscribe = array(
             'method' => $method,
             'id' => $requestId,
-            'params' => array(
-                $marketId,
-                $this->safe_integer($this->timeframes, $timeframe),
-            ),
+            'params' => array($marketId, $this->safe_integer($this->timeframes, $timeframe)),
         );
         $request = $this->deep_extend($subscribe, $params);
         $ohlcv = Async\await($this->watch($url, $messageHash, $request, $messageHash));
@@ -746,7 +757,7 @@ class phemex extends \ccxt\async\phemex {
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
-    public function un_subscribe_public(string $method, string $subMessageHash, array $marketParams, array $subscription, $params = array()) {
+    public function un_subscribe_public(string $method, string $subMessageHash, array $marketParams, array $subscription, $params = array()): PromiseInterface {
         return Async\async(self::do_un_subscribe_public(...))($method, $subMessageHash, $marketParams, $subscription, $params);
     }
 
@@ -780,13 +791,13 @@ class phemex extends \ccxt\async\phemex {
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#unsubscribe-trade
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#unsubscribe-trade
          *
-         * @param {string} $symbol unified $symbol of the $market to unwatch the trades for
+         * @param {string} $symbol unified symbol of the market to unwatch the trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $marketId = $this->safe_string($market, 'id', '');
         $isSwap = $market['swap'];
         $isUsdtSwap = ($isSwap === true) && ($market['settle'] === 'USDT');
@@ -796,9 +807,9 @@ class phemex extends \ccxt\async\phemex {
         }
         $subscription = array(
             'topic' => 'trades',
-            'symbols' => array( $symbolValue ),
+            'symbols' => array($symbolValue),
         );
-        return Async\await($this->un_subscribe_public($name . '.unsubscribe', 'trade:' . $symbolValue, array( $marketId ), $subscription, $params));
+        return Async\await($this->un_subscribe_public($name . '.unsubscribe', 'trade:' . $symbolValue, array($marketId), $subscription, $params));
     }
 
     public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()): PromiseInterface {
@@ -807,20 +818,20 @@ class phemex extends \ccxt\async\phemex {
 
     private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
-         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#unsubscribe-kline
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#unsubscribe-kline
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#unsubscribe-kline
          *
-         * @param {string} $symbol unified $symbol of the $market to unwatch the candles for
+         * @param {string} $symbol unified symbol of the market to unwatch the candles for
          * @param {string} [$timeframe] the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $marketId = $this->safe_string($market, 'id', '');
         $isSwap = $market['swap'];
         $isUsdtSwap = ($isSwap === true) && ($market['settle'] === 'USDT');
@@ -830,14 +841,16 @@ class phemex extends \ccxt\async\phemex {
         }
         $subscription = array(
             'topic' => 'ohlcv',
-            'symbolsAndTimeframes' => array( array( $symbolValue, $timeframe ) ),
+            'symbolsAndTimeframes' => array(
+                array($symbolValue, $timeframe),
+            ),
         );
         // phemex drops only the given interval when it is sent along with the symbol
-        $marketParams = array( $marketId, $this->safe_integer($this->timeframes, $timeframe) );
+        $marketParams = array($marketId, $this->safe_integer($this->timeframes, $timeframe));
         return Async\await($this->un_subscribe_public($name . '.unsubscribe', 'kline:' . $timeframe . ':' . $symbolValue, $marketParams, $subscription, $params));
     }
 
-    public function handle_un_subscription(Client $client, array $message) {
+    public function handle_un_subscription(Client $client, array $message): void {
         //
         // phemex answers subscribe and unsubscribe requests alike, so the answer is matched to a pending unsubscribe by id
         //
@@ -845,10 +858,11 @@ class phemex extends \ccxt\async\phemex {
         //     { "error": { "code": 6001, "message": "invalid argument" }, "id": 2, "result": null }
         //
         $id = $this->safe_string($message, 'id');
-        $subscriptionHashes = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+        $subscriptions = $client->subscriptions;
+        $subscriptionHashes = (is_array($subscriptions) ? array_keys($subscriptions) : array());
         for ($i = 0; $i < count($subscriptionHashes); $i++) {
             $subscriptionHash = $subscriptionHashes[$i];
-            $subscription = $client->subscriptions[$subscriptionHash];
+            $subscription = $this->safe_dict($subscriptions, $subscriptionHash);
             $isUnSubscription = $this->safe_bool($subscription, 'unsubscribe', false);
             $subscriptionId = $this->safe_string($subscription, 'id');
             if ($isUnSubscription && ($subscriptionId !== null) && ($subscriptionId === $id)) {
@@ -857,7 +871,7 @@ class phemex extends \ccxt\async\phemex {
                 $error = $this->safe_dict($message, 'error');
                 if ($error !== null) {
                     // the stream stays subscribed, so drop only the pending unsubscribe
-                    unset($client->subscriptions[$subscriptionHash]);
+                    $client->subscriptions = $this->omit($subscriptions, $subscriptionHash);
                     $client->reject(new ExchangeError($this->id . ' ' . $this->json($error)), $subscriptionHash);
                     return;
                 }
@@ -868,18 +882,18 @@ class phemex extends \ccxt\async\phemex {
         }
     }
 
-    public function custom_handle_delta(mixed $bookside, array $delta, ?array $market = null) {
+    public function custom_handle_delta(mixed $bookside, array $delta, ?array $market = null): void {
         $bidAsk = $this->custom_parse_bid_ask($delta, 0, 1, $market);
         $bookside->storeArray($bidAsk);
     }
 
-    public function custom_handle_deltas(mixed $bookside, array $deltas, ?array $market = null) {
+    public function custom_handle_deltas(mixed $bookside, array $deltas, ?array $market = null): void {
         for ($i = 0; $i < count($deltas); $i++) {
-            $this->custom_handle_delta($bookside, $deltas[$i], $market);
+            $this->custom_handle_delta($bookside, $this->safe_list($deltas, $i, array()), $market);
         }
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     {
         //         "book": {
@@ -934,29 +948,36 @@ class phemex extends \ccxt\async\phemex {
         $timestamp = $this->safe_integer_product($message, 'timestamp', 0.000001);
         if ($type === 'snapshot') {
             $book = $this->safe_dict_2($message, 'book', 'orderbook_p', array());
-            $snapshot = $this->custom_parse_order_book($book, $symbol, $timestamp, 'bids', 'asks', 0, 1, $market);
-            $snapshot['nonce'] = $nonce;
+            $parsedSnapshot = $this->custom_parse_order_book($book, $symbol, $timestamp, 'bids', 'asks', 0, 1, $market);
+            $snapshot = $this->extend($parsedSnapshot, array(
+                'nonce' => $nonce,
+            ));
             // reset the existing orderbook instead of replacing it: a consumer
             // holds a reference to the old object and would never see updates
             // after a re-subscription snapshot
-            if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
-                $this->orderbooks[$symbol] = $this->order_book(array(), $depth);
+            $orderbooks = $this->orderbooks;
+            if (!(is_array($orderbooks) && array_key_exists($symbol ?? '', $orderbooks))) {
+                $orderbooks[$symbol] = $this->order_book(array(), $depth);
+                $this->orderbooks = $orderbooks;
             }
-            $orderbook = $this->orderbooks[$symbol];
+            $orderbook = $orderbooks[$symbol];
             $orderbook->reset($snapshot);
             $client->resolve($orderbook, $messageHash);
         } else {
-            if (is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks)) {
-                $orderbook = $this->orderbooks[$symbol];
+            $orderbooks = $this->orderbooks;
+            if (is_array($orderbooks) && array_key_exists($symbol ?? '', $orderbooks)) {
+                $orderbook = $orderbooks[$symbol];
+                $orderbookDict = $orderbook;
                 $changes = $this->safe_dict_2($message, 'book', 'orderbook_p', array());
                 $asks = $this->safe_list($changes, 'asks', array());
                 $bids = $this->safe_list($changes, 'bids', array());
-                $this->custom_handle_deltas($orderbook['asks'], $asks, $market);
-                $this->custom_handle_deltas($orderbook['bids'], $bids, $market);
-                $orderbook['nonce'] = $nonce;
-                $orderbook['timestamp'] = $timestamp;
-                $orderbook['datetime'] = $this->iso8601($timestamp);
-                $this->orderbooks[$symbol] = $orderbook;
+                $this->custom_handle_deltas($orderbookDict['asks'], $asks, $market);
+                $this->custom_handle_deltas($orderbookDict['bids'], $bids, $market);
+                $orderbookDict['nonce'] = $nonce;
+                $orderbookDict['timestamp'] = $timestamp;
+                $orderbookDict['datetime'] = $this->iso8601($timestamp);
+                $orderbooks[$symbol] = $orderbook;
+                $this->orderbooks = $orderbooks;
                 $client->resolve($orderbook, $messageHash);
             }
         }
@@ -968,12 +989,12 @@ class phemex extends \ccxt\async\phemex {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * watches information on multiple trades made by the user
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -983,12 +1004,14 @@ class phemex extends \ccxt\async\phemex {
         $symbolResolved = ($symbol !== null) ? $this->symbol($symbol) : $symbol;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $messageHash = 'trades:' . $this->safe_string($market, 'symbol', '');
+            $messageHash = 'trades:' . $market['symbol'];
         }
         $isUsdtMarket = ($market !== null) && ($market['settle'] === 'USDT');
         $settleRequest = array();
         if ($isUsdtMarket) {
-            $settleRequest = array( 'settle' => 'USDT' );
+            $settleRequest = array(
+                'settle' => 'USDT',
+            );
         }
         list($type, $paramsType) = $this->handle_market_type_and_params('watchMyTrades', $market, $this->extend($params, $settleRequest));
         if ($symbol === null) {
@@ -1007,7 +1030,7 @@ class phemex extends \ccxt\async\phemex {
         return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_my_trades(Client $client, array $message) {
+    public function handle_my_trades(Client $client, array $message): void {
         //
         // swap
         //    [
@@ -1114,12 +1137,12 @@ class phemex extends \ccxt\async\phemex {
         $marketIds = array();
         $type = null;
         for ($i = 0; $i < $tradesLength; $i++) {
-            $rawTrade = $message[$i];
+            $rawTrade = $this->safe_dict($message, $i, array());
             $marketId = $this->safe_string($rawTrade, 'symbol');
             $market = $this->safe_market($marketId);
             $parsed = $this->parse_trade($rawTrade);
             $cachedTrades->append($parsed);
-            $symbol = $this->safe_string($parsed, 'symbol');
+            $symbol = $parsed['symbol'];
             if ($type === null) {
                 $marketSettle = $this->safe_string($market, 'settle');
                 if ($marketSettle === 'USDT') {
@@ -1132,15 +1155,17 @@ class phemex extends \ccxt\async\phemex {
                 $marketIds[$symbol] = true;
             }
         }
-        $keys = is_array($marketIds) ? array_keys($marketIds) : array();
+        $keys = (is_array($marketIds) ? array_keys($marketIds) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $market = $keys[$i];
             $hash = $channel . ':' . $market;
             $client->resolve($cachedTrades, $hash);
         }
         // generic subscription
-        $messageHash = $channel . ':' . $type;
-        $client->resolve($cachedTrades, $messageHash);
+        if ($type !== null) {
+            $messageHash = $channel . ':' . $type;
+            $client->resolve($cachedTrades, $messageHash);
+        }
     }
 
     public function watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1149,12 +1174,12 @@ class phemex extends \ccxt\async\phemex {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * watches information on multiple orders made by the user
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1164,12 +1189,14 @@ class phemex extends \ccxt\async\phemex {
         $symbolResolved = ($symbol !== null) ? $this->symbol($symbol) : $symbol;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $messageHash = 'orders:' . $this->safe_string($market, 'symbol', '');
+            $messageHash = 'orders:' . $market['symbol'];
         }
         $isUsdtMarket = ($market !== null) && ($market['settle'] === 'USDT');
         $settleRequest = array();
         if ($isUsdtMarket) {
-            $settleRequest = array( 'settle' => 'USDT' );
+            $settleRequest = array(
+                'settle' => 'USDT',
+            );
         }
         list($type, $paramsType) = $this->handle_market_type_and_params('watchOrders', $market, $this->extend($params, $settleRequest));
         $isUSDTSettled = $this->safe_string($paramsType, 'settle') === 'USDT';
@@ -1188,7 +1215,7 @@ class phemex extends \ccxt\async\phemex {
         return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_orders(Client $client, array $message) {
+    public function handle_orders(Client $client, array $message): void {
         // spot update
         // {
         //        "closed":[
@@ -1351,10 +1378,10 @@ class phemex extends \ccxt\async\phemex {
         $trades = array();
         $parsedOrders = array();
         $ordersDict = $this->safe_dict_2($message, 'orders', 'orders_p', array());
-        if ((is_array($ordersDict) && array_key_exists('closed' ?? '', $ordersDict)) || (is_array($ordersDict) && array_key_exists('fills' ?? '', $ordersDict)) || (is_array($ordersDict) && array_key_exists('open' ?? '', $ordersDict))) {
+        if ((is_array($ordersDict) && array_key_exists('closed', $ordersDict)) || (is_array($ordersDict) && array_key_exists('fills', $ordersDict)) || (is_array($ordersDict) && array_key_exists('open', $ordersDict))) {
             $closed = $this->safe_list($ordersDict, 'closed', array());
             $open = $this->safe_list($ordersDict, 'open', array());
-            $orders = $this->array_concat($open, $closed);
+            $orders = array_merge($open, $closed);
             $ordersLength = count($orders);
             if ($ordersLength === 0) {
                 return;
@@ -1399,19 +1426,21 @@ class phemex extends \ccxt\async\phemex {
                 if ($isUsdt) {
                     $type = 'perpetual';
                 } else {
-                    $type = $this->safe_string($market, 'type');
+                    $type = $market['type'];
                 }
             }
             $marketIds[$symbol] = true;
         }
-        $keys = is_array($marketIds) ? array_keys($marketIds) : array();
+        $keys = (is_array($marketIds) ? array_keys($marketIds) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $currentMessageHash = 'orders' . ':' . $keys[$i];
             $client->resolve($this->orders, $currentMessageHash);
         }
         // resolve generic subscription (spot or swap)
-        $messageHash = 'orders:' . $type;
-        $client->resolve($this->orders, $messageHash);
+        if ($type !== null) {
+            $messageHash = 'orders:' . $type;
+            $client->resolve($this->orders, $messageHash);
+        }
     }
 
     public function parse_ws_swap_order(array $order, ?array $market = null): array {
@@ -1539,7 +1568,7 @@ class phemex extends \ccxt\async\phemex {
         //
         $id = $this->safe_string($order, 'orderID');
         $clientOrderId = $this->safe_string($order, 'clOrdID');
-        if (($clientOrderId !== null) && (strlen($clientOrderId) < 1)) {
+        if (($clientOrderId !== null) && (mb_strlen($clientOrderId) < 1)) {
             $clientOrderId = null;
         }
         $marketId = $this->safe_string($order, 'symbol');
@@ -1548,13 +1577,13 @@ class phemex extends \ccxt\async\phemex {
         $symbol = $this->safe_string($marketResolved, 'symbol');
         $status = $this->parse_order_status($this->safe_string($order, 'ordStatus'));
         $side = $this->safe_string_lower($order, 'side');
-        $type = $this->parseOrderType($this->safe_string($order, 'ordType'));
-        $price = $this->safe_string($order, 'priceRp', $this->fromEp($this->safe_string($order, 'priceEp'), $marketValue));
+        $type = $this->parse_order_type($this->safe_string($order, 'ordType'));
+        $price = $this->safe_string($order, 'priceRp', $this->from_ep($this->safe_string($order, 'priceEp'), $marketValue));
         $amount = $this->safe_string($order, 'orderQty');
         $filled = $this->safe_string($order, 'cumQty');
         $remaining = $this->safe_string($order, 'leavesQty');
         $timestamp = $this->safe_integer_product($order, 'actionTimeNs', 0.000001);
-        $cost = $this->safe_string($order, 'cumValueRv', $this->fromEv($this->safe_string($order, 'cumValueEv'), $marketValue));
+        $cost = $this->safe_string($order, 'cumValueRv', $this->from_ev($this->safe_string($order, 'cumValueEv'), $marketValue));
         $lastTradeTimestamp = $this->safe_integer_product($order, 'transactTimeNs', 0.000001);
         if ($lastTradeTimestamp === 0) {
             $lastTradeTimestamp = null;
@@ -1588,7 +1617,7 @@ class phemex extends \ccxt\async\phemex {
         ), $marketValue);
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         // private spot update
         // {
         //     "orders": { closed: [ ], fills: [ ], open: [] },
@@ -1685,49 +1714,50 @@ class phemex extends \ccxt\async\phemex {
         //     ]
         // }
         $id = $this->safe_string($message, 'id', '');
-        if (is_array($client->subscriptions) && array_key_exists($id ?? '', $client->subscriptions)) {
-            $method = $this->safe_value($client->subscriptions, $id);
-            unset($client->subscriptions[$id]);
+        $subscriptions = $client->subscriptions;
+        if (is_array($subscriptions) && array_key_exists($id ?? '', $subscriptions)) {
+            $method = $this->safe_bool($subscriptions, $id);
+            $client->subscriptions = $this->omit($subscriptions, $id);
             if ($method !== true) {
                 $this->handle_authenticate($client, $message);
                 return;
             }
         }
-        if ((is_array($message) && array_key_exists('result' ?? '', $message)) || (is_array($message) && array_key_exists('error' ?? '', $message))) {
+        if ((is_array($message) && array_key_exists('result', $message)) || (is_array($message) && array_key_exists('error', $message))) {
             $this->handle_un_subscription($client, $message);
             return;
         }
         $methodName = $this->safe_string($message, 'method', '');
-        if ((is_array($message) && array_key_exists('market24h' ?? '', $message)) || (is_array($message) && array_key_exists('spot_market24h' ?? '', $message)) || (mb_strpos($methodName, 'perp_market24h_pack_p') !== false)) {
+        if ((is_array($message) && array_key_exists('market24h', $message)) || (is_array($message) && array_key_exists('spot_market24h', $message)) || (mb_strpos($methodName, 'perp_market24h_pack_p') !== false)) {
             $this->handle_ticker($client, $message);
             return;
-        } elseif ((is_array($message) && array_key_exists('trades' ?? '', $message)) || (is_array($message) && array_key_exists('trades_p' ?? '', $message))) {
+        } elseif ((is_array($message) && array_key_exists('trades', $message)) || (is_array($message) && array_key_exists('trades_p', $message))) {
             $this->handle_trades($client, $message);
             return;
-        } elseif ((is_array($message) && array_key_exists('kline' ?? '', $message)) || (is_array($message) && array_key_exists('kline_p' ?? '', $message))) {
+        } elseif ((is_array($message) && array_key_exists('kline', $message)) || (is_array($message) && array_key_exists('kline_p', $message))) {
             $this->handle_ohlcv($client, $message);
             return;
-        } elseif ((is_array($message) && array_key_exists('book' ?? '', $message)) || (is_array($message) && array_key_exists('orderbook_p' ?? '', $message))) {
+        } elseif ((is_array($message) && array_key_exists('book', $message)) || (is_array($message) && array_key_exists('orderbook_p', $message))) {
             $this->handle_order_book($client, $message);
             return;
         }
-        if ((is_array($message) && array_key_exists('orders' ?? '', $message)) || (is_array($message) && array_key_exists('orders_p' ?? '', $message))) {
+        if ((is_array($message) && array_key_exists('orders', $message)) || (is_array($message) && array_key_exists('orders_p', $message))) {
             $this->handle_orders($client, $message);
         }
-        if ((is_array($message) && array_key_exists('accounts' ?? '', $message)) || (is_array($message) && array_key_exists('accounts_p' ?? '', $message)) || (is_array($message) && array_key_exists('wallets' ?? '', $message))) {
+        if ((is_array($message) && array_key_exists('accounts', $message)) || (is_array($message) && array_key_exists('accounts_p', $message)) || (is_array($message) && array_key_exists('wallets', $message))) {
             $type = 'spot';
-            if (is_array($message) && array_key_exists('accounts' ?? '', $message)) {
+            if (is_array($message) && array_key_exists('accounts', $message)) {
                 $type = 'swap';
             }
-            if (is_array($message) && array_key_exists('accounts_p' ?? '', $message)) {
+            if (is_array($message) && array_key_exists('accounts_p', $message)) {
                 $type = 'perpetual';
             }
-            $accounts = $this->safe_list_n($message, array( 'accounts', 'accounts_p', 'wallets' ), array());
+            $accounts = $this->safe_list_n($message, array('accounts', 'accounts_p', 'wallets'), array());
             $this->handle_balance($client, $accounts, $type);
         }
     }
 
-    public function handle_authenticate(Client $client, array $message) {
+    public function handle_authenticate(Client $client, array $message): void {
         //
         // {
         //     "error": null,
@@ -1745,13 +1775,14 @@ class phemex extends \ccxt\async\phemex {
         } else {
             $error = new AuthenticationError($this->id . ' ' . $this->json($message));
             $client->reject($error, $messageHash);
-            if (is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions)) {
-                unset($client->subscriptions[$messageHash]);
+            $subscriptions = $client->subscriptions;
+            if (is_array($subscriptions) && array_key_exists($messageHash ?? '', $subscriptions)) {
+                $client->subscriptions = $this->omit($subscriptions, $messageHash);
             }
         }
     }
 
-    public function subscribe_private(?string $type, string $messageHash, $params = array()) {
+    public function subscribe_private(?string $type, string $messageHash, $params = array()): PromiseInterface {
         return Async\async(self::do_subscribe_private(...))($type, $messageHash, $params);
     }
 
@@ -1780,7 +1811,7 @@ class phemex extends \ccxt\async\phemex {
         return Async\await($this->watch($url, $messageHash, $request, $channel));
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
@@ -1790,26 +1821,33 @@ class phemex extends \ccxt\async\phemex {
         $client = $this->client($url);
         $requestId = $this->request_id();
         $messageHash = 'authenticated';
-        $future = $this->safe_value($client->subscriptions, $messageHash);
-        if ($future === null) {
-            $expiryDelta = $this->safe_integer($this->options, 'expires', 120);
-            $expiration = $this->sum($this->seconds(), $expiryDelta);
-            $payload = $this->apiKey . (string) $expiration;
-            $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256');
-            $method = 'user.auth';
-            $request = array(
-                'method' => $method,
-                'params' => array( 'API', $this->apiKey, $signature, $expiration ),
-                'id' => $requestId,
-            );
-            $subscriptionHash = (string) $requestId;
-            $message = $this->extend($request, $params);
-            if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
-                $client->subscriptions[$subscriptionHash] = array($this, 'handle_authenticate');
+        $subscriptions = $client->subscriptions;
+        if (is_array($subscriptions) && array_key_exists($messageHash ?? '', $subscriptions)) {
+            $existingFuture = $subscriptions[$messageHash];
+            if ($existingFuture !== null) {
+                return $existingFuture;
             }
-            $future = Async\await($this->watch($url, $messageHash, $message, $messageHash));
-            $client->subscriptions[$messageHash] = $future;
         }
+        $expiryDelta = $this->safe_integer($this->options, 'expires', 120);
+        $expiration = ($this->seconds() + $expiryDelta);
+        $payload = $this->apiKey . ((string) $expiration);
+        $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256');
+        $method = 'user.auth';
+        $request = array(
+            'method' => $method,
+            'params' => array('API', $this->apiKey, $signature, $expiration),
+            'id' => $requestId,
+        );
+        $subscriptionHash = ((string) $requestId);
+        $message = $this->extend($request, $params);
+        if (!(is_array($subscriptions) && array_key_exists($messageHash ?? '', $subscriptions))) {
+            $subscriptions[$subscriptionHash] = array($this, 'handle_authenticate');
+            $client->subscriptions = $subscriptions;
+        }
+        $future = Async\await($this->watch($url, $messageHash, $message, $messageHash));
+        $updatedSubscriptions = $client->subscriptions;
+        $updatedSubscriptions[$messageHash] = $future;
+        $client->subscriptions = $updatedSubscriptions;
         return $future;
     }
 }

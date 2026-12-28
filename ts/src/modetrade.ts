@@ -9,7 +9,7 @@ import { AuthenticationError, RateLimitExceeded, BadRequest, ExchangeError, Inva
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
 import { ecdsa, eddsa } from './base/functions/crypto.js';
-import type { Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, Fee, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, LedgerEntry, Leverage, List, Market, NullableDict, FeeString, Num, OHLCV, OpenInterest, OpenInterests, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction, int, Status, Endpoint } from './base/types.js';
+import type { BalanceAccount, Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, Fee, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, LedgerEntry, Leverage, List, Market, NullableDict, FeeString, Num, OHLCV, OpenInterest, OpenInterests, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction, int, Status, Endpoint } from './base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -461,7 +461,7 @@ export default class modetrade extends Exchange {
         });
     }
 
-    override setSandboxMode (enable: boolean) {
+    override setSandboxMode (enable: boolean): void {
         super.setSandboxMode (enable);
         this.options['sandboxMode'] = enable;
     }
@@ -1057,7 +1057,7 @@ export default class modetrade extends Exchange {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
             request['symbol'] = market['id'];
         }
         if (since !== undefined) {
@@ -1520,7 +1520,7 @@ export default class modetrade extends Exchange {
         return this.parseOrderBook (data, symbol, timestamp, 'bids', 'asks', 'price', 'quantity');
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         return [
             this.safeInteger (ohlcv, 'start_timestamp'),
             this.safeNumber (ohlcv, 'open'),
@@ -1774,10 +1774,10 @@ export default class modetrade extends Exchange {
             'side': orderSide,
         };
         const triggerPrice = this.safeString2 (params, 'triggerPrice', 'stopPrice');
-        const stopLoss = this.safeValue (params, 'stopLoss');
-        const takeProfit = this.safeValue (params, 'takeProfit');
-        const hasStopLoss = stopLoss !== undefined;
-        const hasTakeProfit = takeProfit !== undefined;
+        const stopLoss = this.safeDict (params, 'stopLoss');
+        const takeProfit = this.safeDict (params, 'takeProfit');
+        const hasStopLoss = (stopLoss !== undefined) || (this.safeString (params, 'stopLoss') !== undefined);
+        const hasTakeProfit = (takeProfit !== undefined) || (this.safeString (params, 'takeProfit') !== undefined);
         const algoType = this.safeString (params, 'algoType');
         const paramsChildOrders = this.safeList (params, 'childOrders');
         const isConditional = triggerPrice !== undefined || hasStopLoss || hasTakeProfit || (paramsChildOrders !== undefined);
@@ -1825,7 +1825,7 @@ export default class modetrade extends Exchange {
             request['trigger_price'] = this.priceToPrecision (symbol, triggerPrice);
             request['algo_type'] = 'STOP';
         } else if (hasStopLoss || hasTakeProfit) {
-            request['algo_type'] = 'TP_SL';
+            request['algo_type'] = 'BRACKET';
             const outterOrder: Dict = {
                 'symbol': market['id'],
                 'reduce_only': false,
@@ -1838,25 +1838,37 @@ export default class modetrade extends Exchange {
                 closeSide = 'SELL';
             }
             if (hasStopLoss) {
-                const stopLossPrice = this.safeNumber2 (stopLoss, 'triggerPrice', 'price', stopLoss);
+                const stopLossScalar = this.safeNumber (params, 'stopLoss'); // the shorthand form passes the trigger directly
+                const stopLossLimit = this.safeNumber (stopLoss, 'price');
+                const stopLossTrigger = this.safeNumber (stopLoss, 'triggerPrice', this.safeNumber (stopLoss, 'price', stopLossScalar));
                 const stopLossOrder: Dict = {
                     'side': closeSide,
-                    'algo_type': 'TP_SL',
-                    'trigger_price': this.priceToPrecision (symbol, stopLossPrice),
-                    'type': 'LIMIT',
+                    'algo_type': 'STOP_LOSS',
+                    'trigger_price': this.priceToPrecision (symbol, stopLossTrigger),
+                    'type': 'CLOSE_POSITION',
                     'reduce_only': true,
                 };
+                if (stopLossLimit !== undefined) {
+                    stopLossOrder['type'] = 'LIMIT';
+                    stopLossOrder['price'] = this.priceToPrecision (symbol, stopLossLimit);
+                }
                 childOrders.push (stopLossOrder);
             }
             if (hasTakeProfit) {
-                const takeProfitPrice = this.safeNumber2 (takeProfit, 'triggerPrice', 'price', takeProfit);
+                const takeProfitScalar = this.safeNumber (params, 'takeProfit');
+                const takeProfitLimit = this.safeNumber (takeProfit, 'price');
+                const takeProfitTrigger = this.safeNumber (takeProfit, 'triggerPrice', this.safeNumber (takeProfit, 'price', takeProfitScalar));
                 const takeProfitOrder: Dict = {
                     'side': closeSide,
-                    'algo_type': 'TP_SL',
-                    'trigger_price': this.priceToPrecision (symbol, takeProfitPrice),
-                    'type': 'LIMIT',
+                    'algo_type': 'TAKE_PROFIT',
+                    'trigger_price': this.priceToPrecision (symbol, takeProfitTrigger),
+                    'type': 'CLOSE_POSITION',
                     'reduce_only': true,
                 };
+                if (takeProfitLimit !== undefined) {
+                    takeProfitOrder['type'] = 'LIMIT';
+                    takeProfitOrder['price'] = this.priceToPrecision (symbol, takeProfitLimit);
+                }
                 childOrders.push (takeProfitOrder);
             }
             outterOrder['child_orders'] = childOrders;
@@ -1897,14 +1909,28 @@ export default class modetrade extends Exchange {
         }
         const market = this.market (symbol);
         const request = this.createOrderRequest (symbol, type, side, amount, price, params);
+        const response: Dict = await this.submitOrder (request, params);
+        const data = this.safeDict (response, 'data', {});
+        const rows = this.safeList (data, 'rows');
+        let orderData: Dict = data;
+        if (rows !== undefined) {
+            // an order with an attached stop loss or take profit answers with
+            // one row per leg, the first one is the entry order being created
+            orderData = this.safeDict (rows, 0, {});
+        }
+        const parsedInput: Dict = this.extend (orderData, { 'timestamp': this.safeInteger (response, 'timestamp') });
+        const order = this.parseOrder (parsedInput, market);
+        order['type'] = type;
+        return order;
+    }
+
+    async submitOrder (request: Dict, params: Dict = {}): Promise<Dict> {
         const triggerPrice = this.safeString2 (params, 'triggerPrice', 'stopPrice');
-        const stopLoss = this.safeValue (params, 'stopLoss');
-        const takeProfit = this.safeValue (params, 'takeProfit');
+        const hasStopLoss = (this.safeDict (params, 'stopLoss') !== undefined) || (this.safeString (params, 'stopLoss') !== undefined);
+        const hasTakeProfit = (this.safeDict (params, 'takeProfit') !== undefined) || (this.safeString (params, 'takeProfit') !== undefined);
         const childOrders = this.safeList (params, 'childOrders');
-        const isConditional = triggerPrice !== undefined || stopLoss !== undefined || takeProfit !== undefined || (childOrders !== undefined);
-        let response: Dict;
+        const isConditional = triggerPrice !== undefined || hasStopLoss || hasTakeProfit || (childOrders !== undefined);
         if (isConditional) {
-            response = await this.v1PrivatePostAlgoOrder (request);
             //
             // {
             //     "success": true,
@@ -1917,8 +1943,8 @@ export default class modetrade extends Exchange {
             //     }
             // }
             //
+            return await this.v1PrivatePostAlgoOrder (request);
         } else {
-            response = await this.v1PrivatePostOrder (request);
             //
             // {
             //     "success": true,
@@ -1934,12 +1960,8 @@ export default class modetrade extends Exchange {
             //     }
             // }
             //
+            return await this.v1PrivatePostOrder (request);
         }
-        const data = this.safeDict (response, 'data', {});
-        data['timestamp'] = this.safeInteger (response, 'timestamp');
-        const order = this.parseOrder (data, market);
-        order['type'] = type;
-        return order;
     }
 
     /**
@@ -2051,9 +2073,11 @@ export default class modetrade extends Exchange {
             request[orderQtyKey] = this.amountToPrecision (symbol, amount);
         }
         const paramsOmitted: Dict = this.omit (params, [ 'stopPrice', 'triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'trailingTriggerPrice', 'trailingAmount', 'trailingPercent' ]);
-        let response: Dict;
         if (isConditional) {
-            response = await this.v1PrivatePutAlgoOrder (this.extend (request, paramsOmitted));
+            const algoResponse: Dict = await this.v1PrivatePutAlgoOrder (this.extend (request, paramsOmitted));
+            const algoData: Dict = this.safeDict (algoResponse, 'data', {});
+            algoData['timestamp'] = this.safeInteger (algoResponse, 'timestamp');
+            return this.parseOrder (algoData, market);
         } else {
             request['symbol'] = market['id'];
             if (side !== undefined) {
@@ -2079,20 +2103,20 @@ export default class modetrade extends Exchange {
             }
             // request['side'] = side.toUpperCase ();
             // request['symbol'] = market['id'];
-            response = await this.v1PrivatePutOrder (this.extend (request, paramsOrder));
+            const response: Dict = await this.v1PrivatePutOrder (this.extend (request, paramsOrder));
+            //
+            // {
+            //     "success": true,
+            //     "timestamp": 1702989203989,
+            //     "data": {
+            //       "status": "EDIT_SENT"
+            //     }
+            // }
+            //
+            const data: Dict = this.safeDict (response, 'data', {});
+            data['timestamp'] = this.safeInteger (response, 'timestamp');
+            return this.parseOrder (data, market);
         }
-        //
-        // {
-        //     "success": true,
-        //     "timestamp": 1702989203989,
-        //     "data": {
-        //       "status": "EDIT_SENT"
-        //     }
-        // }
-        //
-        const data = this.safeDict (response, 'data', {});
-        data['timestamp'] = this.safeInteger (response, 'timestamp');
-        return this.parseOrder (data, market);
     }
 
     /**
@@ -2128,26 +2152,7 @@ export default class modetrade extends Exchange {
         };
         const clientOrderIdUnified = this.safeString2 (paramsOmitted, 'clOrdID', 'clientOrderId');
         const clientOrderIdExchangeSpecific = this.safeString (paramsOmitted, 'client_order_id', clientOrderIdUnified);
-        const isByClientOrder = clientOrderIdExchangeSpecific !== undefined;
-        const paramsClientOrder: Dict = this.omit (paramsOmitted, [ 'clOrdID', 'clientOrderId', 'client_order_id' ]);
-        let response: Dict;
-        if (trigger) {
-            if (isByClientOrder) {
-                request['client_order_id'] = clientOrderIdExchangeSpecific;
-                response = await this.v1PrivateDeleteAlgoClientOrder (this.extend (request, paramsClientOrder));
-            } else {
-                request['order_id'] = id;
-                response = await this.v1PrivateDeleteAlgoOrder (this.extend (request, paramsOmitted));
-            }
-        } else {
-            if (isByClientOrder) {
-                request['client_order_id'] = clientOrderIdExchangeSpecific;
-                response = await this.v1PrivateDeleteClientOrder (this.extend (request, paramsClientOrder));
-            } else {
-                request['order_id'] = id;
-                response = await this.v1PrivateDeleteOrder (this.extend (request, paramsOmitted));
-            }
-        }
+        const response: Dict = await this.requestOrderCancellation (id, clientOrderIdExchangeSpecific, trigger === true, request, paramsOmitted);
         //
         // {
         //     "success": true,
@@ -2164,7 +2169,7 @@ export default class modetrade extends Exchange {
         // }
         //
         const extendParams: Dict = { 'symbol': symbol };
-        if (isByClientOrder) {
+        if (clientOrderIdExchangeSpecific !== undefined) {
             extendParams['client_order_id'] = clientOrderIdExchangeSpecific;
         } else {
             extendParams['id'] = id;
@@ -2174,6 +2179,22 @@ export default class modetrade extends Exchange {
         }
         const data = this.safeDict (response, 'data', {});
         return this.extend (this.parseOrder (data), extendParams) as Order;
+    }
+
+    async requestOrderCancellation (id: string, clientOrderId: Str, trigger: boolean, request: Dict, params: Dict = {}): Promise<Dict> {
+        if (clientOrderId !== undefined) {
+            request['client_order_id'] = clientOrderId;
+            const paramsClientOrder: Dict = this.omit (params, [ 'clOrdID', 'clientOrderId', 'client_order_id' ]);
+            if (trigger === true) {
+                return await this.v1PrivateDeleteAlgoClientOrder (this.extend (request, paramsClientOrder));
+            }
+            return await this.v1PrivateDeleteClientOrder (this.extend (request, paramsClientOrder));
+        }
+        request['order_id'] = id;
+        if (trigger === true) {
+            return await this.v1PrivateDeleteAlgoOrder (this.extend (request, params));
+        }
+        return await this.v1PrivateDeleteOrder (this.extend (request, params));
     }
 
     /**
@@ -2195,14 +2216,12 @@ export default class modetrade extends Exchange {
         const clientOrderIds: Strings = this.safeListN (params, [ 'clOrdIDs', 'clientOrderIds', 'client_order_ids' ]);
         const paramsOmitted: Dict = this.omit (params, [ 'clOrdIDs', 'clientOrderIds', 'client_order_ids' ]);
         const request: Dict = {};
-        let response: Dict;
         if (clientOrderIds !== undefined) {
             request['client_order_ids'] = clientOrderIds.join (',');
-            response = await this.v1PrivateDeleteClientBatchOrder (this.extend (request, paramsOmitted));
-        } else {
-            request['order_ids'] = ids.join (',');
-            response = await this.v1PrivateDeleteBatchOrder (this.extend (request, paramsOmitted));
+            const clientResponse: Dict = await this.v1PrivateDeleteClientBatchOrder (this.extend (request, paramsOmitted));
+            return [ this.safeOrder ({ 'info': clientResponse }) ];
         }
+        request['order_ids'] = ids.join (',');
         //
         // {
         //     "success": true,
@@ -2212,6 +2231,7 @@ export default class modetrade extends Exchange {
         //     }
         // }
         //
+        const response: Dict = await this.v1PrivateDeleteBatchOrder (this.extend (request, paramsOmitted));
         return [ this.safeOrder ({
             'info': response,
         }) ];
@@ -2239,12 +2259,6 @@ export default class modetrade extends Exchange {
             const market = this.market (symbol);
             request['symbol'] = market['id'];
         }
-        let response = undefined;
-        if (trigger === true) {
-            response = await this.v1PrivateDeleteAlgoOrders (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.v1PrivateDeleteOrders (this.extend (request, paramsOmitted));
-        }
         // trigger
         // {
         //     "success": true,
@@ -2260,11 +2274,11 @@ export default class modetrade extends Exchange {
         //     }
         // }
         //
-        return [
-            this.safeOrder ({
-                'info': response,
-            }),
-        ];
+        if (trigger === true) {
+            const algoResponse: Dict = await this.v1PrivateDeleteAlgoOrders (this.extend (request, paramsOmitted));
+            return [ this.safeOrder ({ 'info': algoResponse }) ];
+        }
+        return [ this.safeOrder ({ 'info': await this.v1PrivateDeleteOrders (this.extend (request, paramsOmitted)) }) ];
     }
 
     /**
@@ -2291,27 +2305,9 @@ export default class modetrade extends Exchange {
             market = this.market (symbol);
         }
         const trigger = this.safeBool2 (params, 'stop', 'trigger', false);
-        const request: Dict = {};
         const clientOrderId = this.safeStringN (params, [ 'clOrdID', 'clientOrderId', 'client_order_id' ]);
         const paramsOmitted: Dict = this.omit (params, [ 'stop', 'trigger', 'clOrdID', 'clientOrderId', 'client_order_id' ]);
-        let response: Dict;
-        if (trigger) {
-            if (clientOrderId !== undefined && clientOrderId !== '') {
-                request['client_order_id'] = clientOrderId;
-                response = await this.v1PrivateGetAlgoClientOrderClientOrderId (this.extend (request, paramsOmitted));
-            } else {
-                request['oid'] = id;
-                response = await this.v1PrivateGetAlgoOrderOid (this.extend (request, paramsOmitted));
-            }
-        } else {
-            if ((clientOrderId !== undefined) && (clientOrderId !== '')) {
-                request['client_order_id'] = clientOrderId;
-                response = await this.v1PrivateGetClientOrderClientOrderId (this.extend (request, paramsOmitted));
-            } else {
-                request['oid'] = id;
-                response = await this.v1PrivateGetOrderOid (this.extend (request, paramsOmitted));
-            }
-        }
+        const response: Dict = await this.requestOrderDetails (id, clientOrderId, trigger === true, paramsOmitted);
         //
         // {
         //     "success": true,
@@ -2341,6 +2337,22 @@ export default class modetrade extends Exchange {
         //
         const orders = this.safeDict (response, 'data', response);
         return this.parseOrder (this.extend ({}, orders), market);
+    }
+
+    async requestOrderDetails (id: string, clientOrderId: Str, trigger: boolean, params: Dict = {}): Promise<Dict> {
+        const request: Dict = {};
+        if ((clientOrderId !== undefined) && (clientOrderId !== '')) {
+            request['client_order_id'] = clientOrderId;
+            if (trigger === true) {
+                return await this.v1PrivateGetAlgoClientOrderClientOrderId (this.extend (request, params));
+            }
+            return await this.v1PrivateGetClientOrderClientOrderId (this.extend (request, params));
+        }
+        request['oid'] = id;
+        if (trigger === true) {
+            return await this.v1PrivateGetAlgoOrderOid (this.extend (request, params));
+        }
+        return await this.v1PrivateGetOrderOid (this.extend (request, params));
     }
 
     /**
@@ -2389,12 +2401,13 @@ export default class modetrade extends Exchange {
             request['algo_type'] = 'STOP';
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('end_t', request, paramsOmitted);
-        let response: Dict;
         if (isTrigger) {
-            response = await this.v1PrivateGetAlgoOrders (this.extend (requestUntil, paramsUntil));
-        } else {
-            response = await this.v1PrivateGetOrders (this.extend (requestUntil, paramsUntil));
+            const algoResponse: Dict = await this.v1PrivateGetAlgoOrders (this.extend (requestUntil, paramsUntil));
+            const algoData = this.safeDict (algoResponse, 'data', algoResponse);
+            const algoOrders: Dict[] = this.safeList (algoData, 'rows', []);
+            return this.parseOrders (algoOrders, market, since, limit);
         }
+        const response: Dict = await this.v1PrivateGetOrders (this.extend (requestUntil, paramsUntil));
         //
         //     {
         //         "success": true,
@@ -2610,7 +2623,7 @@ export default class modetrade extends Exchange {
         for (let i = 0; i < balances.length; i++) {
             const balance = this.safeDict (balances, i);
             const code = this.safeCurrencyCode (this.safeString (balance, 'token'));
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = this.safeString (balance, 'holding');
             account['used'] = this.safeString (balance, 'frozen');
             if (code !== undefined) {
@@ -2940,19 +2953,19 @@ export default class modetrade extends Exchange {
         return this.safeNumber (this.safeDict (response, 'data', {}), 'withdraw_nonce');
     }
 
-    hashMessage (message: any): string {
+    hashMessage (message: string | Uint8Array): string {
         return '0x' + this.hash (message, keccak, 'hex');
     }
 
     signHash (hash: string, privateKey: string): string {
-        const signature = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
+        const signature: Dict = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
         const r = this.safeString (signature, 'r', '');
         const s = this.safeString (signature, 's', '');
         const v = this.intToBase16 (this.sum (27, signature['v']));
         return '0x' + r.padStart (64, '0') + s.padStart (64, '0') + v;
     }
 
-    signMessage (message: any, privateKey: string): string {
+    signMessage (message: string | Uint8Array, privateKey: string): string {
         return this.signHash (this.hashMessage (message), privateKey.slice (-64));
     }
 
@@ -3104,7 +3117,7 @@ export default class modetrade extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -3377,7 +3390,7 @@ export default class modetrade extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if ((response === undefined) || (response === null)) {
             return undefined; // fallback to default error handler
         }

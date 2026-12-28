@@ -13,6 +13,7 @@ import testWsKeepAliveTimeout from "./test.keepAliveTimeout.js";
 import testWsClientThrottleWiring from "./test.clientThrottleWiring.js";
 import testBingxOrderFreshness from "./test.bingxOrderFreshness.js";
 import testHyperliquidPendingUnsubscribe from "./test.pendingUnsubscribe.hyperliquid.js";
+import testHyperliquidUncorrelatedError from "./test.uncorrelatedError.hyperliquid.js";
 async function testBaseWs() {
     testWsOrderBook();
     testWsCache();
@@ -24,5 +25,6 @@ async function testBaseWs() {
     await testWsKeepAliveTimeout();
     await testWsClientThrottleWiring();
     await testHyperliquidPendingUnsubscribe();
+    await testHyperliquidUncorrelatedError();
 }
 export default testBaseWs;

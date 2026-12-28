@@ -13,36 +13,52 @@ function test_group_by() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
     ));
-    $sample_array = [array(
-    'foo' => 'a',
-), array(
-    'foo' => 'b',
-), array(
-    'foo' => 'c',
-), array(
-    'foo' => 'b',
-), array(
-    'foo' => 'c',
-), array(
-    'foo' => 'c',
-)];
+    $sample_array = array(
+        array(
+            'foo' => 'a',
+        ),
+        array(
+            'foo' => 'b',
+        ),
+        array(
+            'foo' => 'c',
+        ),
+        array(
+            'foo' => 'b',
+        ),
+        array(
+            'foo' => 'c',
+        ),
+        array(
+            'foo' => 'c',
+        ),
+    );
     $current_value = $exchange->group_by($sample_array, 'foo');
     $stored_value = array(
-        'a' => [array(
-    'foo' => 'a',
-)],
-        'b' => [array(
-    'foo' => 'b',
-), array(
-    'foo' => 'b',
-)],
-        'c' => [array(
-    'foo' => 'c',
-), array(
-    'foo' => 'c',
-), array(
-    'foo' => 'c',
-)],
+        'a' => array(
+            array(
+                'foo' => 'a',
+            ),
+        ),
+        'b' => array(
+            array(
+                'foo' => 'b',
+            ),
+            array(
+                'foo' => 'b',
+            ),
+        ),
+        'c' => array(
+            array(
+                'foo' => 'c',
+            ),
+            array(
+                'foo' => 'c',
+            ),
+            array(
+                'foo' => 'c',
+            ),
+        ),
     );
     assert_deep_equal($exchange, null, 'testGroupBy', $current_value, $stored_value);
 }

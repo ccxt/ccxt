@@ -169,7 +169,7 @@ class aster extends aster$1["default"] {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market(this.safeString(symbolsNormalized, i, ''));
             subscriptionArgs.push(this.safeStringLower(market, 'id', '') + '@ticker');
-            messageHashes.push('ticker:' + this.safeString(market, 'symbol', ''));
+            messageHashes.push('ticker:' + market['symbol']);
         }
         const request = {
             'method': 'SUBSCRIBE',
@@ -222,7 +222,7 @@ class aster extends aster$1["default"] {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market(this.safeString(symbolsNormalized, i, ''));
             subscriptionArgs.push(this.safeStringLower(market, 'id', '') + '@ticker');
-            messageHashes.push('unsubscribe:ticker:' + this.safeString(market, 'symbol', ''));
+            messageHashes.push('unsubscribe:ticker:' + market['symbol']);
         }
         const request = {
             'method': 'UNSUBSCRIBE',
@@ -306,7 +306,7 @@ class aster extends aster$1["default"] {
                 suffix = '@1s';
             }
             subscriptionArgs.push(this.safeStringLower(market, 'id', '') + '@markPrice' + suffix);
-            messageHashes.push('ticker:' + this.safeString(market, 'symbol', ''));
+            messageHashes.push('ticker:' + market['symbol']);
         }
         const request = {
             'method': 'SUBSCRIBE',
@@ -364,7 +364,7 @@ class aster extends aster$1["default"] {
                 suffix = '@1s';
             }
             subscriptionArgs.push(this.safeStringLower(market, 'id', '') + '@markPrice' + suffix);
-            messageHashes.push('unsubscribe:ticker:' + this.safeString(market, 'symbol', ''));
+            messageHashes.push('unsubscribe:ticker:' + market['symbol']);
         }
         const request = {
             'method': 'UNSUBSCRIBE',
@@ -407,7 +407,7 @@ class aster extends aster$1["default"] {
         //
         const marketType = this.getAccountTypeFromUrl(client.url);
         const parsed = this.parseWsTicker(message, marketType);
-        const symbol = this.safeString(parsed, 'symbol');
+        const symbol = parsed['symbol'];
         if (symbol !== undefined) {
             const messageHash = 'ticker:' + symbol;
             this.tickers[symbol] = parsed;
@@ -488,7 +488,7 @@ class aster extends aster$1["default"] {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market(this.safeString(symbolsNormalized, i, ''));
             subscriptionArgs.push(this.safeStringLower(market, 'id', '') + '@bookTicker');
-            messageHashes.push('bidask:' + this.safeString(market, 'symbol', ''));
+            messageHashes.push('bidask:' + market['symbol']);
         }
         const request = {
             'method': 'SUBSCRIBE',
@@ -540,7 +540,7 @@ class aster extends aster$1["default"] {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market(this.safeString(symbolsNormalized, i, ''));
             subscriptionArgs.push(this.safeStringLower(market, 'id', '') + '@bookTicker');
-            messageHashes.push('unsubscribe:bidask:' + this.safeString(market, 'symbol', ''));
+            messageHashes.push('unsubscribe:bidask:' + market['symbol']);
         }
         const request = {
             'method': 'UNSUBSCRIBE',
@@ -566,7 +566,7 @@ class aster extends aster$1["default"] {
         const marketId = this.safeString(message, 's');
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
         const ticker = this.parseWsBidAsk(message, market);
-        const symbol = this.safeString(ticker, 'symbol');
+        const symbol = ticker['symbol'];
         if (symbol !== undefined) {
             this.bidsasks[symbol] = ticker;
         }
@@ -660,7 +660,7 @@ class aster extends aster$1["default"] {
                 continue;
             }
             subscriptionArgs.push(marketId + '@aggTrade');
-            messageHashes.push('trade::' + this.safeString(market, 'symbol', ''));
+            messageHashes.push('trade::' + market['symbol']);
         }
         const request = {
             'method': 'SUBSCRIBE',
@@ -707,7 +707,7 @@ class aster extends aster$1["default"] {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market(this.safeString(symbolsNormalized, i, ''));
             subscriptionArgs.push(this.safeStringLower(market, 'id', '') + '@aggTrade');
-            messageHashes.push('unsubscribe:trade:' + this.safeString(market, 'symbol', ''));
+            messageHashes.push('unsubscribe:trade:' + market['symbol']);
         }
         const request = {
             'method': 'UNSUBSCRIBE',
@@ -734,7 +734,7 @@ class aster extends aster$1["default"] {
         const marketId = this.safeString(message, 's');
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
         const parsed = this.parseWsTrade(message, market);
-        const symbol = this.safeString(parsed, 'symbol');
+        const symbol = parsed['symbol'];
         if (symbol === undefined) {
             return;
         }
@@ -977,7 +977,7 @@ class aster extends aster$1["default"] {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market(this.safeString(symbolsNormalized, i, ''));
             subscriptionArgs.push(this.safeStringLower(market, 'id', '') + depthSuffix);
-            messageHashes.push('orderbook:' + this.safeString(market, 'symbol', ''));
+            messageHashes.push('orderbook:' + market['symbol']);
         }
         const request = {
             'method': 'SUBSCRIBE',
@@ -1029,7 +1029,7 @@ class aster extends aster$1["default"] {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market(this.safeString(symbolsNormalized, i, ''));
             subscriptionArgs.push(this.safeStringLower(market, 'id', '') + depthSuffix);
-            messageHashes.push('unsubscribe:orderbook:' + this.safeString(market, 'symbol', ''));
+            messageHashes.push('unsubscribe:orderbook:' + market['symbol']);
         }
         const request = {
             'method': 'UNSUBSCRIBE',
@@ -1152,11 +1152,11 @@ class aster extends aster$1["default"] {
                 continue;
             }
             const market = this.market(symbolString);
-            symbolString = this.safeString(market, 'symbol');
+            symbolString = market['symbol'];
             const unfiedTimeframe = this.safeString(data, 1, '');
             const timeframeId = this.safeString(this.timeframes, unfiedTimeframe, unfiedTimeframe);
             subscriptionArgs.push(this.safeStringLower(market, 'id', '') + '@kline_' + timeframeId);
-            messageHashes.push('ohlcv:' + this.safeString(market, 'symbol', '') + ':' + unfiedTimeframe);
+            messageHashes.push('ohlcv:' + market['symbol'] + ':' + unfiedTimeframe);
         }
         const request = {
             'method': 'SUBSCRIBE',
@@ -1206,11 +1206,11 @@ class aster extends aster$1["default"] {
                 continue;
             }
             const market = this.market(symbolString);
-            symbolString = this.safeString(market, 'symbol');
+            symbolString = market['symbol'];
             const unfiedTimeframe = this.safeString(data, 1, '');
             const timeframeId = this.safeString(this.timeframes, unfiedTimeframe, unfiedTimeframe);
             subscriptionArgs.push(this.safeStringLower(market, 'id', '') + '@kline_' + timeframeId);
-            messageHashes.push('unsubscribe:ohlcv:' + this.safeString(market, 'symbol', '') + ':' + unfiedTimeframe);
+            messageHashes.push('unsubscribe:ohlcv:' + market['symbol'] + ':' + unfiedTimeframe);
         }
         const request = {
             'method': 'UNSUBSCRIBE',
@@ -1279,11 +1279,19 @@ class aster extends aster$1["default"] {
             this.safeNumber(ohlcv, 'v'),
         ];
     }
+    async requestListenKey(type, params) {
+        if (type === 'spot') {
+            const spotResponse = await this.sapiPrivatePostV3ListenKey(params);
+            return spotResponse;
+        }
+        const futuresResponse = await this.fapiPrivatePostV3ListenKey(params);
+        return futuresResponse;
+    }
     async authenticate(type = 'spot', params = {}) {
         const time = this.milliseconds();
         const lastAuthenticatedTimeOptions = this.safeDict(this.options, 'lastAuthenticatedTime', {});
         const lastAuthenticatedTime = this.safeInteger(lastAuthenticatedTimeOptions, type, 0);
-        const listenKeyRefreshRateOptions = this.safeDict(this.options, 'listenKeyRefreshRate', {});
+        const listenKeyRefreshRateOptions = this.options['listenKeyRefreshRate'];
         const listenKeyRefreshRate = this.safeInteger(listenKeyRefreshRateOptions, type, 3600000); // 1 hour
         if (time - lastAuthenticatedTime > listenKeyRefreshRate) {
             // single-flight leader election on a never-dialed client, see
@@ -1308,14 +1316,7 @@ class aster extends aster$1["default"] {
             // that the trailing suspension point below would panic on
             const future = client.reusableFuture(messageHash);
             try {
-                let response = {};
-                if (type === 'spot') {
-                    response = await this.sapiPrivatePostV3ListenKey(params);
-                }
-                else {
-                    response = await this.fapiPrivatePostV3ListenKey(params);
-                }
-                const listenKey = this.safeString(response, 'listenKey');
+                const listenKey = this.safeString(await this.requestListenKey(type, params), 'listenKey');
                 if (listenKey === undefined) {
                     // reject instead of caching an empty credential, so
                     // waiters retry rather than proceed unauthenticated
@@ -1360,7 +1361,7 @@ class aster extends aster$1["default"] {
         catch (error) {
             const url = this.safeString(this.urls['api']['ws']['private'], type, '') + '/' + listenKey;
             const client = this.client(url);
-            const messageHashes = Object.keys(client.futures);
+            const messageHashes = this.findMessageHashes(client, '');
             for (let i = 0; i < messageHashes.length; i++) {
                 const messageHash = messageHashes[i];
                 client.reject(error, messageHash);
@@ -1405,7 +1406,7 @@ class aster extends aster$1["default"] {
         const url = this.getPrivateUrl(typeMarketType);
         const client = this.client(url);
         this.setBalanceCache(client, typeMarketType);
-        const options = this.safeDict(this.options, 'watchBalance');
+        const options = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool(options, 'fetchBalanceSnapshot', false);
         const awaitBalanceSnapshot = this.safeBool(options, 'awaitBalanceSnapshot', true);
         if ((fetchBalanceSnapshot) && (awaitBalanceSnapshot)) {
@@ -1419,7 +1420,7 @@ class aster extends aster$1["default"] {
         if ((type in client.subscriptions) && (type in this.balance)) {
             return;
         }
-        const options = this.safeDict(this.options, 'watchBalance');
+        const options = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool(options, 'fetchBalanceSnapshot', false);
         if (fetchBalanceSnapshot) {
             const messageHash = type + ':fetchBalanceSnapshot';
@@ -1564,13 +1565,31 @@ class aster extends aster$1["default"] {
         const cache = this.positions;
         if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && (cache === undefined)) {
             const snapshot = await client.future('fetchPositionsSnapshot');
+            if (this.newUpdates) {
+                // the snapshot rows are returned here, so the next call counts later pushes only
+                snapshot.getLimit(undefined, undefined);
+            }
             return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
         }
         const newPositions = await this.watchMultiple(url, messageHashes, undefined, [type]);
-        if (this.newUpdates) {
-            return newPositions;
+        // one socket read can carry several position pushes, and only the first one
+        // resolves the pending future, so read every row cached since the last call
+        // (as watchOrders does) rather than the rows of the resolving push alone;
+        // the cache is read after the wake because a snapshot load replaces it
+        const positionsCache = this.positions;
+        if (this.newUpdates && (positionsCache !== undefined)) {
+            if (this.isEmpty(newPositions)) {
+                // a push without position rows (e.g. a balance-only ACCOUNT_UPDATE) appended
+                // nothing, while the cache's update count still holds the last call's rows
+                return newPositions;
+            }
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            const newRowsCount = positionsCache.getLimit(undefined, undefined);
+            const newRows = this.filterBySinceLimit(positionsCache, undefined, newRowsCount, 'timestamp', true);
+            const symbolRows = this.filterByArray(newRows, 'symbol', symbolsNormalized, false);
+            return this.filterBySinceLimit(symbolRows, since, limit, 'timestamp', true);
         }
-        return this.filterBySymbolsSinceLimit(cache, symbolsNormalized, since, limit, true);
+        return this.filterBySymbolsSinceLimit(positionsCache, symbolsNormalized, since, limit, true);
     }
     setPositionsCache(client) {
         if (this.positions !== undefined) {
@@ -1741,7 +1760,7 @@ class aster extends aster$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
+            symbolResolved = market['symbol'];
         }
         let messageHash = 'orders';
         const [typeMarketType, paramsMarketType] = this.handleMarketTypeAndParams('watchOrders', market, params);
@@ -1750,7 +1769,7 @@ class aster extends aster$1["default"] {
         }
         await this.authenticate(typeMarketType, paramsMarketType);
         if (market !== undefined) {
-            messageHash = 'orders' + '::' + this.safeString(market, 'symbol', '');
+            messageHash = 'orders' + '::' + market['symbol'];
         }
         const url = this.getPrivateUrl(typeMarketType);
         const client = this.client(url);
@@ -1783,7 +1802,7 @@ class aster extends aster$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
+            symbolResolved = market['symbol'];
         }
         let messageHash = 'myTrades';
         const [typeMarketType, paramsMarketType] = this.handleMarketTypeAndParams('watchMyTrades', market, params);
@@ -1792,7 +1811,7 @@ class aster extends aster$1["default"] {
         }
         await this.authenticate(typeMarketType, paramsMarketType);
         if (market !== undefined) {
-            messageHash = 'myTrades' + '::' + this.safeString(market, 'symbol', '');
+            messageHash = 'myTrades' + '::' + market['symbol'];
         }
         const url = this.getPrivateUrl(typeMarketType);
         const client = this.client(url);
@@ -1830,7 +1849,7 @@ class aster extends aster$1["default"] {
             const trade = this.parseWsTrade(message, fakeMarket);
             const orderId = this.safeString(trade, 'order');
             const tradeFee = this.extend({}, this.safeDict(trade, 'fee', {}));
-            const symbol = this.safeString(trade, 'symbol');
+            const symbol = trade['symbol'];
             if (orderId !== undefined && tradeFee !== undefined && symbol !== undefined) {
                 const cachedOrders = this.orders;
                 if (cachedOrders !== undefined) {
@@ -2091,8 +2110,8 @@ class aster extends aster$1["default"] {
             'executionReport': this.handleOrderUpdate,
             'ORDER_TRADE_UPDATE': this.handleOrderUpdate,
         };
-        const method = (event === undefined) ? undefined : this.safeValue(methods, event);
-        if (method !== undefined) {
+        if ((event !== undefined) && (event in methods)) {
+            const method = methods[event];
             method.call(this, client, messageInner);
         }
     }

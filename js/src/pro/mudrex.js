@@ -195,7 +195,7 @@ export default class mudrex extends mudrexRest {
         const tf = this.findTimeframe(interval);
         const data = this.safeDict(message, 'data', {});
         const s = this.safeString(data, 's');
-        if (s === undefined) {
+        if ((s === undefined) || (tf === undefined)) {
             return;
         }
         const market = this.safeMarket(s.toUpperCase());
@@ -208,15 +208,13 @@ export default class mudrex extends mudrexRest {
             this.safeNumber(data, 'c'),
             this.safeNumber(data, 'v'),
         ];
-        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-        let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), tf);
-        if (stored === undefined) {
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!(tf in symbolOhlcvs)) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp(limit);
-            if (symbol !== undefined && tf !== undefined) {
-                this.ohlcvs[symbol][tf] = stored;
-            }
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][tf] = new ArrayCacheByTimestamp(limit);
         }
+        const stored = this.ohlcvs[symbol][tf];
         stored.append(parsed);
         const messageHash = stream;
         client.resolve(stored, messageHash);

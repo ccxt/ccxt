@@ -10,6 +10,8 @@ sys.path.append(root + '/python')
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 # ----------------------------------------------------------------------------
+import asyncio
+import ccxt.async_support as ccxt  # noqa: E402
 
 
 async def example():
@@ -37,8 +39,6 @@ async def example():
         print(canceled)
     except Exception as e:
         print(str(e))
-
     await exchange.close()
-
 
 asyncio.run(example())

@@ -1209,7 +1209,7 @@ export default class dydx extends Exchange {
         return {
             'r': r.padStart(64, '0'),
             's': s.padStart(64, '0'),
-            'v': this.sum(27, signature['v']),
+            'v': this.sum(27, this.safeInteger(signature, 'v')),
         };
     }
     signMessage(message, privateKey) {
@@ -1259,7 +1259,7 @@ export default class dydx extends Exchange {
             'privateKey': this.binaryToBase16(derived['privateKey']),
             'publicKey': this.binaryToBase16(derived['publicKey']),
         };
-        this.options['dydxCredentials'] = credentials;
+        this.extendExchangeOptions({ 'dydxCredentials': credentials });
         return this.safeDict(this.options, 'dydxCredentials', {});
     }
     async fetchDydxAccount() {
@@ -1292,13 +1292,15 @@ export default class dydx extends Exchange {
         // }
         //
         const response = await this.nodeRestGetCosmosAuthV1beta1AccountInfoDydxAddress(request);
-        const account = this.safeDict(response, 'info', {});
-        const pubKey = this.safeDict(account, 'pub_key', {});
-        account['pub_key'] = {
-            // encode with binary key would fail in python
-            'key': pubKey['key'],
-        };
-        this.options['dydxAccount'] = account;
+        const rawAccount = this.safeDict(response, 'info', {});
+        const pubKey = this.safeDict(rawAccount, 'pub_key', {});
+        const account = this.extend(rawAccount, {
+            'pub_key': {
+                // encode with binary key would fail in python
+                'key': pubKey['key'],
+            },
+        });
+        this.extendExchangeOptions({ 'dydxAccount': account });
         return this.safeDict(this.options, 'dydxAccount', {});
     }
     pow(n, m) {
@@ -1529,9 +1531,7 @@ export default class dydx extends Exchange {
         const lastBlockHeight = await this.fetchLatestBlockHeight();
         // params['latestBlockHeight'] = lastBlockHeight;
         const newParams = this.extend(params, { 'latestBlockHeight': lastBlockHeight });
-        const orderRequestRes = this.createOrderRequest(symbol, type, side, amount, price, newParams);
-        const orderId = orderRequestRes[0];
-        const orderRequest = orderRequestRes[1];
+        const [orderId, orderRequest] = this.createOrderRequest(symbol, type, side, amount, price, newParams);
         const chainName = this.safeString(this.options, 'chainName');
         const privateKey = this.safeString(credentials, 'privateKey', '');
         const signedTx = this.signDydxTx(privateKey, orderRequest, '', chainName, account, undefined);
@@ -1863,8 +1863,7 @@ export default class dydx extends Exchange {
         if (code !== undefined) {
             currency = this.currency(code);
         }
-        let rows = [];
-        rows = await this.fetchTransactionsHelper('fetchLedger', code, since, limit, this.omit(params, 'methodName'));
+        const rows = await this.fetchTransactionsHelper('fetchLedger', code, since, limit, this.omit(params, 'methodName'));
         return this.parseLedger(rows, currency, since, limit);
     }
     async estimateTxFee(message, memo, account) {
@@ -1891,7 +1890,7 @@ export default class dydx extends Exchange {
         }
         const defaultFeeDenom = this.safeString(this.options, 'defaultFeeDenom');
         const defaultFeeMultiplier = this.safeString(this.options, 'defaultFeeMultiplier');
-        const feeDenom = this.safeDict(this.options, 'feeDenom', {});
+        const feeDenom = this.options['feeDenom'];
         let gasPrice = undefined;
         let denom = undefined;
         if (defaultFeeDenom === 'uusdc') {
@@ -2565,10 +2564,13 @@ export default class dydx extends Exchange {
     setSandboxMode(enable) {
         super.setSandboxMode(enable);
         // rewrite testnet parameters
-        this.options['chainName'] = 'dydx-testnet-4';
-        this.options['chainId'] = 11155111;
-        const feeDenomDict = this.safeDict(this.options, 'feeDenom', {});
-        feeDenomDict['CHAINTOKEN_DENOM'] = 'adv4tnt';
-        this.options['feeDenom'] = feeDenomDict;
+        const feeDenomDict = this.extend(this.safeDict(this.options, 'feeDenom', {}), {
+            'CHAINTOKEN_DENOM': 'adv4tnt',
+        });
+        this.extendExchangeOptions({
+            'chainName': 'dydx-testnet-4',
+            'chainId': 11155111,
+            'feeDenom': feeDenomDict,
+        });
     }
 }

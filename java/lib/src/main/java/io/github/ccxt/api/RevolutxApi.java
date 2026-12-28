@@ -21,191 +21,25 @@ public class RevolutxApi extends Exchange
         super(options);
     }
 
-    /**
-     * Calls the publicGet20PublicOrderBookSymbol endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  publicGet20PublicOrderBookSymbol (Object... optionalArgs)
-    {
-        return this.callAsync ("publicGet20PublicOrderBookSymbol", optionalArgs);
-    }
-
-    /**
-     * Calls the publicGet10PublicTickers endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  publicGet10PublicTickers (Object... optionalArgs)
-    {
-        return this.callAsync ("publicGet10PublicTickers", optionalArgs);
-    }
-
-    /**
-     * Calls the publicGet10PublicCandlesSymbol endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  publicGet10PublicCandlesSymbol (Object... optionalArgs)
-    {
-        return this.callAsync ("publicGet10PublicCandlesSymbol", optionalArgs);
-    }
-
-    /**
-     * Calls the publicGet10PublicTradesAll endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  publicGet10PublicTradesAll (Object... optionalArgs)
-    {
-        return this.callAsync ("publicGet10PublicTradesAll", optionalArgs);
-    }
-
-    /**
-     * Calls the publicGet10PublicConfigurationCurrencies endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  publicGet10PublicConfigurationCurrencies (Object... optionalArgs)
-    {
-        return this.callAsync ("publicGet10PublicConfigurationCurrencies", optionalArgs);
-    }
-
-    /**
-     * Calls the publicGet10PublicConfigurationPairs endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  publicGet10PublicConfigurationPairs (Object... optionalArgs)
-    {
-        return this.callAsync ("publicGet10PublicConfigurationPairs", optionalArgs);
-    }
-
-    /**
-     * Calls the privateGet10Balances endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object or a JSON array, so this endpoint keeps Object
-     */
-    public CompletableFuture<Object>  privateGet10Balances (Object... optionalArgs)
-    {
-        return this.callAsync ("privateGet10Balances", optionalArgs);
-    }
-
-    /**
-     * Calls the privateGet10OrdersActive endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  privateGet10OrdersActive (Object... optionalArgs)
-    {
-        return this.callAsync ("privateGet10OrdersActive", optionalArgs);
-    }
-
-    /**
-     * Calls the privateGet10OrdersHistorical endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  privateGet10OrdersHistorical (Object... optionalArgs)
-    {
-        return this.callAsync ("privateGet10OrdersHistorical", optionalArgs);
-    }
-
-    /**
-     * Calls the privateGet10OrdersVenueOrderId endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  privateGet10OrdersVenueOrderId (Object... optionalArgs)
-    {
-        return this.callAsync ("privateGet10OrdersVenueOrderId", optionalArgs);
-    }
-
-    /**
-     * Calls the privateGet10OrdersFillsVenueOrderId endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object or a JSON array, so this endpoint keeps Object
-     */
-    public CompletableFuture<Object>  privateGet10OrdersFillsVenueOrderId (Object... optionalArgs)
-    {
-        return this.callAsync ("privateGet10OrdersFillsVenueOrderId", optionalArgs);
-    }
-
-    /**
-     * Calls the privateGet10TradesPrivateSymbol endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  privateGet10TradesPrivateSymbol (Object... optionalArgs)
-    {
-        return this.callAsync ("privateGet10TradesPrivateSymbol", optionalArgs);
-    }
-
-    /**
-     * Calls the privateGet10Transactions endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object or a JSON array, so this endpoint keeps Object
-     */
-    public CompletableFuture<Object>  privateGet10Transactions (Object... optionalArgs)
-    {
-        return this.callAsync ("privateGet10Transactions", optionalArgs);
-    }
-
-    /**
-     * Calls the privatePost10Orders endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  privatePost10Orders (Object... optionalArgs)
-    {
-        return this.callAsync ("privatePost10Orders", optionalArgs);
-    }
-
-    /**
-     * Calls the privatePut10OrdersVenueOrderId endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  privatePut10OrdersVenueOrderId (Object... optionalArgs)
-    {
-        return this.callAsync ("privatePut10OrdersVenueOrderId", optionalArgs);
-    }
-
-    /**
-     * Calls the privateDelete10Orders endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object or a JSON array, so this endpoint keeps Object
-     */
-    public CompletableFuture<Object>  privateDelete10Orders (Object... optionalArgs)
-    {
-        return this.callAsync ("privateDelete10Orders", optionalArgs);
-    }
-
-    /**
-     * Calls the privateDelete10OrdersVenueOrderId endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  privateDelete10OrdersVenueOrderId (Object... optionalArgs)
-    {
-        return this.callAsync ("privateDelete10OrdersVenueOrderId", optionalArgs);
-    }
-
+    public CompletableFuture<Map<String, Object>> publicGet20PublicOrderBookSymbol (Object... optionalArgs) { return this.callAsync ("publicGet20PublicOrderBookSymbol", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGet10PublicTickers (Object... optionalArgs) { return this.callAsync ("publicGet10PublicTickers", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGet10PublicCandlesSymbol (Object... optionalArgs) { return this.callAsync ("publicGet10PublicCandlesSymbol", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGet10PublicTradesAll (Object... optionalArgs) { return this.callAsync ("publicGet10PublicTradesAll", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGet10PublicConfigurationCurrencies (Object... optionalArgs) { return this.callAsync ("publicGet10PublicConfigurationCurrencies", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGet10PublicConfigurationPairs (Object... optionalArgs) { return this.callAsync ("publicGet10PublicConfigurationPairs", optionalArgs); }
+    /** a JSON object or a JSON array, so this endpoint keeps Object */
+    public CompletableFuture<Object> privateGet10Balances (Object... optionalArgs) { return this.callAsync ("privateGet10Balances", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGet10OrdersActive (Object... optionalArgs) { return this.callAsync ("privateGet10OrdersActive", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGet10OrdersHistorical (Object... optionalArgs) { return this.callAsync ("privateGet10OrdersHistorical", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGet10OrdersVenueOrderId (Object... optionalArgs) { return this.callAsync ("privateGet10OrdersVenueOrderId", optionalArgs); }
+    /** a JSON object or a JSON array, so this endpoint keeps Object */
+    public CompletableFuture<Object> privateGet10OrdersFillsVenueOrderId (Object... optionalArgs) { return this.callAsync ("privateGet10OrdersFillsVenueOrderId", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateGet10TradesPrivateSymbol (Object... optionalArgs) { return this.callAsync ("privateGet10TradesPrivateSymbol", optionalArgs); }
+    /** a JSON object or a JSON array, so this endpoint keeps Object */
+    public CompletableFuture<Object> privateGet10Transactions (Object... optionalArgs) { return this.callAsync ("privateGet10Transactions", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privatePost10Orders (Object... optionalArgs) { return this.callAsync ("privatePost10Orders", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privatePut10OrdersVenueOrderId (Object... optionalArgs) { return this.callAsync ("privatePut10OrdersVenueOrderId", optionalArgs); }
+    /** a JSON object or a JSON array, so this endpoint keeps Object */
+    public CompletableFuture<Object> privateDelete10Orders (Object... optionalArgs) { return this.callAsync ("privateDelete10Orders", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateDelete10OrdersVenueOrderId (Object... optionalArgs) { return this.callAsync ("privateDelete10OrdersVenueOrderId", optionalArgs); }
 }

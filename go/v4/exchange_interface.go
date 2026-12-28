@@ -185,6 +185,7 @@ type IBaseExchange interface {
 	GetLast_response_headers() map[string]any
 	GetLastResponseHeaders() map[string]any
 	GetReturnResponseHeaders() bool
+	GetPrecisionMode() int
 	SetReturnResponseHeaders(val bool)
 	GetHas() map[string]any
 	GetId() string
@@ -245,6 +246,7 @@ type ICoreExchange interface {
 	SetFetchHistoryCacheSize(size int)
 	GetFetchCache() []map[string]any
 	GetReturnResponseHeaders() bool
+	GetPrecisionMode() int
 	SetReturnResponseHeaders(val bool)
 	GetHas() map[string]any
 	GetId() string
@@ -396,6 +398,7 @@ type ICoreExchange interface {
 	ConvertToSafeDictionary(data map[string]any) map[string]any
 	CreateSafeDictionary(isWs ...bool) map[string]any
 	SetOptions(options map[string]any)
+	SetOption(key any, value any)
 	WithdrawAsync(code string, amount float64, address string, optionalArgs ...any) <-chan AsyncResult[Transaction]
 	// WS methods
 	FetchBalanceWsAsync(optionalArgs ...any) <-chan AsyncResult[Balances]

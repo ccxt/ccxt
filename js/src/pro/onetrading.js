@@ -85,7 +85,7 @@ export default class onetrading extends onetradingRest {
      */
     async watchBalance(params = {}) {
         await this.authenticate(params);
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         const messageHash = 'balance';
         const subscribeHash = 'ACCOUNT_HISTORY';
         const bpRemainingQuota = this.safeInteger(this.options, 'bp_remaining_quota', 200);
@@ -168,7 +168,7 @@ export default class onetrading extends onetradingRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const subscriptionHash = 'MARKET_TICKER';
         const messageHash = 'ticker.' + symbolValue;
         const request = {
@@ -297,12 +297,12 @@ export default class onetrading extends onetradingRest {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            const symbolValue = this.safeString(market, 'symbol', '');
+            const symbolValue = market['symbol'];
             symbolResolved = symbolValue;
             messageHash = 'myTrades:' + symbolValue;
         }
         await this.authenticate(params);
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         const subscribeHash = 'ACCOUNT_HISTORY';
         const bpRemainingQuota = this.safeInteger(this.options, 'bp_remaining_quota', 200);
         const subscribe = {
@@ -342,7 +342,7 @@ export default class onetrading extends onetradingRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const messageHash = 'book:' + symbolValue;
         const subscriptionHash = 'ORDER_BOOK';
         let depth = 0;
@@ -396,10 +396,10 @@ export default class onetrading extends onetradingRest {
         const dateTime = this.safeString(message, 'time');
         const timestamp = this.parse8601(dateTime);
         const channel = 'book:' + symbol;
-        let orderbook = this.safeValue(this.orderbooks, symbol);
-        if (orderbook === undefined) {
-            orderbook = this.orderBook({});
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook({});
         }
+        const orderbook = this.orderbooks[symbol];
         if (type === 'ORDER_BOOK_SNAPSHOT') {
             const snapshot = this.parseOrderBook(message, symbol, timestamp, 'bids', 'asks');
             orderbook.reset(snapshot);
@@ -411,10 +411,10 @@ export default class onetrading extends onetradingRest {
         else {
             throw new NotSupported(this.id + ' watchOrderBook() did not recognize message type ' + type);
         }
-        orderbook['nonce'] = timestamp;
-        orderbook['timestamp'] = timestamp;
-        orderbook['datetime'] = this.iso8601(timestamp);
-        this.orderbooks[symbol] = orderbook;
+        const book = orderbook;
+        book['nonce'] = timestamp;
+        book['timestamp'] = timestamp;
+        book['datetime'] = this.iso8601(timestamp);
         client.resolve(orderbook, channel);
     }
     handleBookDelta(orderbook, delta) {
@@ -423,12 +423,13 @@ export default class onetrading extends onetradingRest {
         //
         const bidAsk = this.parseOrderBookBidAsk(delta, 1, 2);
         const type = this.safeString(delta, 0);
+        const sides = orderbook;
         if (type === 'BUY') {
-            const bids = orderbook['bids'];
+            const bids = sides['bids'];
             bids.storeArray(bidAsk);
         }
         else if (type === 'SELL') {
-            const asks = orderbook['asks'];
+            const asks = sides['asks'];
             asks.storeArray(bidAsk);
         }
         else {
@@ -466,12 +467,12 @@ export default class onetrading extends onetradingRest {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            const symbolValue = this.safeString(market, 'symbol', '');
+            const symbolValue = market['symbol'];
             symbolResolved = symbolValue;
             messageHash = 'orders:' + symbolValue;
         }
         await this.authenticate(params);
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         const subscribeHash = this.safeString(params, 'channel', 'ACCOUNT_HISTORY');
         const bpRemainingQuota = this.safeInteger(this.options, 'bp_remaining_quota', 200);
         const subscribe = {
@@ -1021,7 +1022,9 @@ export default class onetrading extends onetradingRest {
             symbol = this.safeString(parsed, 'symbol', '');
             orders.append(parsed);
         }
-        client.resolve(this.orders, 'orders:' + symbol);
+        if (symbol !== undefined) {
+            client.resolve(this.orders, 'orders:' + symbol);
+        }
         client.resolve(this.orders, 'orders');
         // update balance
         const balanceKeys = ['locked', 'unlocked', 'spent', 'spent_on_fees', 'credited', 'deducted'];
@@ -1069,6 +1072,10 @@ export default class onetrading extends onetradingRest {
         }
         this.balance = this.safeBalance(this.balance);
     }
+    resetSubscription(client, subscriptionHash) {
+        client.subscriptions[subscriptionHash] = undefined;
+        return 'UPDATE_SUBSCRIPTION';
+    }
     /**
      * @method
      * @name onetrading#watchOHLCV
@@ -1086,27 +1093,26 @@ export default class onetrading extends onetradingRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const marketId = this.safeString(market, 'id', '');
-        const url = this.safeString(this.urls['api'], 'ws');
-        const timeframes = this.safeDict(this.options, 'timeframes', {});
+        const url = this.urls['api']['ws'];
+        const timeframes = this.options['timeframes'];
         const timeframeId = this.safeDict(timeframes, timeframe);
         if (timeframeId === undefined) {
             throw new NotSupported(this.id + ' this interval is not supported, please provide one of the supported timeframes');
         }
         const messageHash = 'ohlcv.' + symbolValue + '.' + timeframe;
         const subscriptionHash = 'CANDLESTICKS';
-        const client = this.safeValue(this.clients, url);
         let type = 'SUBSCRIBE';
         let subscription = {};
-        if (client !== undefined) {
+        if ((url !== undefined) && (url in this.clients)) {
+            const client = this.client(url);
             subscription = this.safeDict(client.subscriptions, subscriptionHash);
             if (subscription !== undefined) {
                 const ohlcvMarket = this.safeDict(subscription, marketId, {});
                 const marketSubscribed = this.safeBool(ohlcvMarket, timeframe, false);
                 if (!marketSubscribed) {
-                    type = 'UPDATE_SUBSCRIPTION';
-                    client.subscriptions[subscriptionHash] = undefined;
+                    type = this.resetSubscription(client, subscriptionHash);
                 }
             }
             else {
@@ -1188,9 +1194,8 @@ export default class onetrading extends onetradingRest {
         const symbol = this.safeSymbol(marketId);
         const dateTime = this.safeString(message, 'time');
         const timeframeId = this.safeDict(message, 'granularity', {});
-        const timeframes = this.safeDict(this.options, 'timeframes', {});
+        const timeframes = this.options['timeframes'];
         const timeframe = this.findTimeframeByGranularity(timeframeId, timeframes);
-        const channel = 'ohlcv.' + symbol + '.' + timeframe;
         const parsed = [
             this.parse8601(dateTime),
             this.safeNumber(message, 'open'),
@@ -1199,17 +1204,18 @@ export default class onetrading extends onetradingRest {
             this.safeNumber(message, 'close'),
             this.safeNumber(message, 'volume'),
         ];
-        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-        let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
-        if (stored === undefined) {
-            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp(limit);
+        if ((symbol !== undefined) && (timeframe !== undefined)) {
+            const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+            if (!(timeframe in symbolOhlcvs)) {
+                const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+                this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp(limit);
+            }
+            const stored = this.ohlcvs[symbol][timeframe];
+            stored.append(parsed);
+            const channel = 'ohlcv.' + symbol + '.' + timeframe;
+            client.resolve(stored, channel);
         }
-        stored.append(parsed);
-        if (symbol !== undefined && timeframe !== undefined) {
-            this.ohlcvs[symbol][timeframe] = stored;
-        }
-        client.resolve(stored, channel);
     }
     findTimeframeByGranularity(timeframe, timeframes = undefined) {
         const timeframesResolved = (timeframes === undefined) ? this.timeframes : timeframes;
@@ -1221,8 +1227,9 @@ export default class onetrading extends onetradingRest {
         const keys = Object.keys(timeframesResolved);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const rowUnit = this.safeString(timeframesResolved[key], 'unit');
-            const rowPeriod = this.safeString(timeframesResolved[key], 'period');
+            const row = this.safeDict(timeframesResolved, key);
+            const rowUnit = this.safeString(row, 'unit');
+            const rowPeriod = this.safeString(row, 'period');
             if (rowUnit === unit && rowPeriod === period) {
                 return key;
             }
@@ -1298,8 +1305,8 @@ export default class onetrading extends onetradingRest {
             'STOP_TRACKED': this.handleTrading,
             'STOP_TRIGGERED': this.handleTrading,
         };
-        const handler = this.safeValue(handlers, type);
-        if (handler !== undefined) {
+        if ((type !== undefined) && (type in handlers)) {
+            const handler = handlers[type];
             handler.call(this, client, message);
         }
     }
@@ -1332,8 +1339,8 @@ export default class onetrading extends onetradingRest {
         //        "time": "2022-06-24T20:45:25.447488Z"
         //    }
         //
-        const future = this.safeValue(client.futures, 'authenticated');
-        if (future !== undefined) {
+        if ('authenticated' in client.futures) {
+            const future = client.futures['authenticated'];
             future.resolve(true);
         }
         return message;
@@ -1351,19 +1358,18 @@ export default class onetrading extends onetradingRest {
         else {
             marketIds = this.marketIds(symbols);
         }
-        const url = this.safeString(this.urls['api'], 'ws');
-        const client = this.safeValue(this.clients, url);
+        const url = this.urls['api']['ws'];
         let type = 'SUBSCRIBE';
         let subscription = {};
-        if (client !== undefined) {
+        if ((url !== undefined) && (url in this.clients)) {
+            const client = this.client(url);
             subscription = this.safeDict(client.subscriptions, subscriptionHash);
             if (subscription !== undefined) {
                 for (let i = 0; i < marketIds.length; i++) {
                     const marketId = marketIds[i];
                     const marketSubscribed = this.safeBool(subscription, marketId, false);
                     if (!marketSubscribed) {
-                        type = 'UPDATE_SUBSCRIPTION';
-                        client.subscriptions[subscriptionHash] = undefined;
+                        type = this.resetSubscription(client, subscriptionHash);
                     }
                 }
             }
@@ -1385,7 +1391,7 @@ export default class onetrading extends onetradingRest {
         return await this.watch(url, messageHash, this.deepExtend(request, params), subscriptionHash, subscription);
     }
     async authenticate(params = {}) {
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         const client = this.client(url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture('authenticated');

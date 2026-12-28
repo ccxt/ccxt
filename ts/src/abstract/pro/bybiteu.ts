@@ -797,6 +797,14 @@ abstract class bybit extends _bybit {
         return this.request ('v5/fiat/balance-query', [ 'private' ], 'GET', params, { 'cost': 5 });
     }
 
+    override privateGetV5ComplianceAppealList (params = {}): Promise<Dict> {
+        return this.request ('v5/compliance/appeal/list', [ 'private' ], 'GET', params, { 'cost': 5 });
+    }
+
+    override privateGetV5ComplianceAppealDetail (params = {}): Promise<Dict> {
+        return this.request ('v5/compliance/appeal/detail', [ 'private' ], 'GET', params, { 'cost': 5 });
+    }
+
     override privateGetV5UserQuerySubMembers (params = {}): Promise<Dict> {
         return this.request ('v5/user/query-sub-members', [ 'private' ], 'GET', params, { 'cost': 5 });
     }
@@ -1519,6 +1527,18 @@ abstract class bybit extends _bybit {
 
     override privatePostV5FiatTradeExecute (params = {}): Promise<Dict> {
         return this.request ('v5/fiat/trade-execute', [ 'private' ], 'POST', params, { 'cost': 10 });
+    }
+
+    override privatePostV5ComplianceAppealCommit (params = {}): Promise<Dict> {
+        return this.request ('v5/compliance/appeal/commit', [ 'private' ], 'POST', params, { 'cost': 5 });
+    }
+
+    override privatePostV5FileGetFileUploadSign (params = {}): Promise<Dict> {
+        return this.request ('v5/file/get-file-upload-sign', [ 'private' ], 'POST', params, { 'cost': 5 });
+    }
+
+    override privatePostV5FileReportFileUpload (params = {}): Promise<Dict> {
+        return this.request ('v5/file/report-file-upload', [ 'private' ], 'POST', params, { 'cost': 5 });
     }
 
     override privatePostV5UserCreateSubMember (params = {}): Promise<Dict> {

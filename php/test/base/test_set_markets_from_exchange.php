@@ -38,7 +38,7 @@ function test_set_markets_from_exchange() {
         $exchange2 = new \ccxt\async\Exchange(array(
             'id' => 'primaryEx',
         ));
-        assert(($exchange1->markets !== null) && (count(is_array($exchange1->markets) ? array_keys($exchange1->markets) : array()) > 0), 'Markets should be loaded in exchange1');
+        assert(($exchange1->markets !== null) && (count($exchange1->markets) > 0), 'Markets should be loaded in exchange1');
         // Test error case: exchanges are different
         $different_exchange = new \ccxt\async\Exchange(array(
             'id' => 'secondaryEx',
@@ -46,7 +46,7 @@ function test_set_markets_from_exchange() {
         try {
             $different_exchange->set_markets_from_exchange($exchange1);
             assert(!$true_clause, 'Should have thrown an error when using different exchange');
-        } catch(\Throwable $error) {
+        } catch (\Throwable $error) {
             assert($true_clause);
         }
         // Test error case: sharing from exchange without markets
@@ -56,13 +56,23 @@ function test_set_markets_from_exchange() {
         try {
             $exchange2->set_markets_from_exchange($nonloaded_exchange); // exchange2 has no markets yet
             assert(!$true_clause, 'Should have thrown error when sharing from exchange without markets');
-        } catch(\Throwable $error) {
+        } catch (\Throwable $error) {
             assert($true_clause);
         }
         // Test the new setMarketsFromExchange method
         $exchange2->set_markets_from_exchange($exchange1);
         // Verify shared markets work
-        $needed_props = ['symbols', 'currencies', 'codes', 'markets', 'ids', 'markets_by_id', 'currencies_by_id', 'baseCurrencies', 'quoteCurrencies'];
+        $needed_props = array(
+            'symbols',
+            'currencies',
+            'codes',
+            'markets',
+            'ids',
+            'markets_by_id',
+            'currencies_by_id',
+            'baseCurrencies',
+            'quoteCurrencies',
+        );
         for ($i = 0; $i < count($needed_props); $i++) {
             assert_deep_equal($empty_exchange, array(), $method_name, $empty_exchange->get_property($exchange1, $needed_props[$i]), $empty_exchange->get_property($exchange2, $needed_props[$i]));
         }
@@ -71,7 +81,7 @@ function test_set_markets_from_exchange() {
         // assert ('ETH/USD' in exchange2.markets, 'Modifying exchange1 markets should reflect in exchange2');
         // Test 2: loadMarkets on shared markets should not make API call and be very fast
         $start_time = $empty_exchange->milliseconds();
-        \React\Async\await($exchange2->load_markets());
+        Async\await($exchange2->load_markets());
         $end_time = $empty_exchange->milliseconds();
         // Should be very fast since no API call is made
         $time_taken = $end_time - $start_time;

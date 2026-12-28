@@ -7,62 +7,41 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestWatchPositionAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testWatchPositionBody(ch, exchange, skippedProperties, symbol)
-	return ch
-}
-func testWatchPositionBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "watchPosition"
-	var now int64 = exchange.Milliseconds()
-	var ends int64 = now + 15000
-	for now < ends {
-		var response any = nil
-		var success bool = true
-
-		{
-			func() (ret_ any) {
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "watchPosition"
+		now := exchange.Milliseconds()
+		ends := now + int64(15000)
+		for now < ends {
+			var response any
+			success := true
+			func() {
 				defer func() {
 					if e := recover(); e != nil {
-						if e == "break" {
-							return
+						typed1, _ := e.(*ccxt.Error)
+						if !IsTemporaryFailure(typed1) {
+							panic(e)
 						}
-						ret_ = func() any {
-							// catch block:
-							eErr, _ := e.(*ccxt.Error)
-							if !IsTemporaryFailure(eErr) {
-								panic(e)
-							}
-							now = exchange.Milliseconds()
-							// continue;
-							success = false
-							return nil
-						}()
+						now = exchange.Milliseconds()
+						success = false
 					}
 				}()
-				// try block:
-
-				r := <-exchange.(ccxt.IWatchPosition).WatchPositionAsync(symbol)
-				if r.Err != nil {
-					panic(r.Err)
+				outcome2 := <-exchange.(ccxt.IWatchPosition).WatchPositionAsync(symbol)
+				if outcome2.Err != nil {
+					panic(outcome2.Err)
 				}
-				if ccxt.StructAbsent(r.Value) {
-					response = nil
-				} else {
-					response = ccxt.StructBox(r.Value, ccxt.PositionToMap)
-				}
-				return nil
+				response = ccxt.StructResultMap(outcome2.Value, ccxt.PositionToMap)
 			}()
-
+			if success && !IsEqual(response, nil) {
+				dict4, matches3 := response.(map[string]any)
+				Assert(matches3 && (dict4 != nil), exchange.GetId()+" "+method+" "+symbol+" must return a dictionary. "+exchange.Json(response))
+				now = exchange.Milliseconds()
+				TestPosition(exchange, skippedProperties, method, response, symbol, now)
+			}
 		}
-		if (success) && (!IsEqual(response, nil)) {
-			dictVal, isDict := response.(map[string]any)
-			Assert((isDict && dictVal != nil), exchange.GetId()+" "+method+" "+symbol+" must return a dictionary. "+exchange.Json(response))
-			now = exchange.Milliseconds()
-			TestPosition(exchange, skippedProperties, method, response, symbol, now)
-		}
-	}
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
+	return ch
 }

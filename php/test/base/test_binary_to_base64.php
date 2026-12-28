@@ -13,7 +13,6 @@ function helper_str_to_binary($exchange, $str) {
     return $exchange->base64_to_binary($exchange->string_to_base64($str));
 }
 
-
 function test_binary_to_base64() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',

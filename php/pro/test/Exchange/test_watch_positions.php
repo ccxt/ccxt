@@ -20,11 +20,11 @@ function test_watch_positions($exchange, $skipped_properties, $symbol) {
             $response = null;
             $success = true;
             try {
-                $response = \React\Async\await($exchange->watch_positions([$symbol]));
+                $response = Async\await($exchange->watch_positions(array($symbol)));
                 if ($response === null) {
-                    throw new Exception($exchange->id . ' watch returned undefined response');
+                    throw new \Exception($exchange->id . ' watch returned undefined response');
                 }
-            } catch(\Throwable $e) {
+            } catch (\Throwable $e) {
                 if (!is_temporary_failure($e)) {
                     throw $e;
                 }
@@ -34,7 +34,7 @@ function test_watch_positions($exchange, $skipped_properties, $symbol) {
             }
             if ($success) {
                 if ($response === null) {
-                    throw new Exception($exchange->id . ' watch returned undefined response');
+                    throw new \Exception($exchange->id . ' watch returned undefined response');
                 }
                 assert_non_emtpy_array($exchange, $skipped_properties, $method, $response, $symbol);
                 $now = $exchange->milliseconds();
@@ -49,8 +49,8 @@ function test_watch_positions($exchange, $skipped_properties, $symbol) {
             $positions_for_symbols = null;
             $success2 = true;
             try {
-                $positions_for_symbols = \React\Async\await($exchange->watch_positions([$symbol]));
-            } catch(\Throwable $e) {
+                $positions_for_symbols = Async\await($exchange->watch_positions(array($symbol)));
+            } catch (\Throwable $e) {
                 if (!is_temporary_failure($e)) {
                     throw $e;
                 }
@@ -59,7 +59,7 @@ function test_watch_positions($exchange, $skipped_properties, $symbol) {
                 $success2 = false;
             }
             if ($success2) {
-                assert(gettype($positions_for_symbols) === 'array' && array_is_list($positions_for_symbols), $exchange->id . ' ' . $method . ' must return an array, returned ' . $exchange->json($positions_for_symbols));
+                assert((gettype($positions_for_symbols) === 'array' && array_is_list($positions_for_symbols)), $exchange->id . ' ' . $method . ' must return an array, returned ' . $exchange->json($positions_for_symbols));
                 // max theoretical 4 positions: two for one-way-mode and two for two-way mode
                 assert(count($positions_for_symbols) <= 4, $exchange->id . ' ' . $method . ' positions length for particular symbol should be less than 4, returned ' . $exchange->json($positions_for_symbols));
                 $now = $exchange->milliseconds();

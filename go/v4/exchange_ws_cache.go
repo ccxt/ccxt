@@ -53,10 +53,14 @@ func (this *BaseExchange) wsFrameHandler() func(client any, message any) {
 
 // WsDispatch is the ws client's onMessage callback: it runs the venue handler for the frame.
 func (this *BaseExchange) WsDispatch(client any, message any) {
-	if this.wsHandler == nil {
-		this.wsHandler = this.wsFrameHandler()
+	// every connection dispatches from its own read loop: two of them may both resolve the
+	// handler on their first frame, and both resolve the same one
+	handler := this.wsHandler.Get()
+	if handler == nil {
+		handler = this.wsFrameHandler()
+		this.wsHandler.Set(handler)
 	}
-	this.wsHandler(client, message)
+	handler(client, message)
 }
 
 // ApplyOrderBookSnapshot applies a fetched snapshot to the cached book and reports whether the

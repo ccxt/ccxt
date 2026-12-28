@@ -22,7 +22,6 @@ async def test_watch_bids_asks(exchange, skipped_properties, symbol):
     with_symbol = test_watch_bids_asks_helper(exchange, skipped_properties, [symbol])
     await asyncio.gather(*[with_symbol, without_symbol])
 
-
 async def test_watch_bids_asks_helper(exchange, skipped_properties, arg_symbols, arg_params={}):
     method = 'watchBidsAsks'
     now = exchange.milliseconds()

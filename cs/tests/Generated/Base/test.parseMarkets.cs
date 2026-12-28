@@ -7,32 +7,32 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testParseMarkets()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleex" },
-            });
-            // we don't check empty base or quote inside parseMarkets
-            List<object> markets = new List<object>() {new Dictionary<string, object>() {
-            { "id", "BTC_USD" },
-            { "base", "BTC" },
-            { "quote", "USD" },
-        }, new Dictionary<string, object>() {
-            { "id", null },
-            { "base", "ETH" },
-            { "quote", "USD" },
-        }, new Dictionary<string, object>() {
-            { "id", "ETH_USD" },
-            { "base", null },
-            { "quote", "USD" },
-        }, new Dictionary<string, object>() {
-            { "id", "ETH_USD" },
-            { "base", "ETH" },
-            { "quote", null },
+    public void testParseMarkets()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleex",
+        });
+        // we don't check empty base or quote inside parseMarkets
+        List<object> markets = new List<object> {new Dictionary<string, object> {
+            ["id"] = "BTC_USD",
+            ["base"] = "BTC",
+            ["quote"] = "USD",
+        }, new Dictionary<string, object> {
+            ["id"] = null,
+            ["base"] = "ETH",
+            ["quote"] = "USD",
+        }, new Dictionary<string, object> {
+            ["id"] = "ETH_USD",
+            ["base"] = null,
+            ["quote"] = "USD",
+        }, new Dictionary<string, object> {
+            ["id"] = "ETH_USD",
+            ["base"] = "ETH",
+            ["quote"] = null,
         }};
-            IList<object> parsedMarkets = exchange.parseMarkets(markets);
-            Assert(((parsedMarkets?.Count ?? 0) == 2), "Expected 3 parsed markets");
-            IDictionary<string, object> firstMarket = exchange.safeDict(parsedMarkets, 0);
-            Assert((firstMarket != null) && ((firstMarket != null && firstMarket.ContainsKey("base") ? firstMarket["base"] : null) is "BTC"), "Expected BTC as base for the first market");
-        }
+        IList<object> parsedMarkets = exchange.parseMarkets(markets);
+        Assert(((parsedMarkets?.Count ?? 0) == 2), "Expected 3 parsed markets");
+        IDictionary<string, object> firstMarket = exchange.safeDict(parsedMarkets, 0);
+        Assert(((firstMarket != null) && ((firstMarket?.TryGetValue("base", out var item1) == true ? item1 : null) is "BTC")), "Expected BTC as base for the first market");
+    }
 }

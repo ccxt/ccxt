@@ -7,42 +7,33 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchLedgerEntryAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, code string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchLedgerEntryBody(ch, exchange, skippedProperties, code)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchLedgerEntry"
+		outcome1 := <-exchange.FetchLedgerAsync(code)
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
+		}
+		items := ccxt.LedgerEntriesToList(outcome1.Value)
+		length := len(items)
+		AssertNonEmtpyArray(exchange, skippedProperties, method, items, code)
+		if length > 0 {
+			firstItem := items[0]
+			typed2, _ := firstItem.(map[string]any)
+			id := typed2["id"]
+			if !IsEqual(id, nil) {
+				outcome3 := <-exchange.FetchLedgerEntryAsync(StringValue(id))
+				if outcome3.Err != nil {
+					panic(outcome3.Err)
+				}
+				item := ccxt.StructResultMap(outcome3.Value, ccxt.LedgerEntryToMap)
+				now := exchange.Milliseconds()
+				TestLedgerEntry(exchange, skippedProperties, method, item, code, now)
+			}
+		}
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
 	return ch
-}
-func testFetchLedgerEntryBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, code string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchLedgerEntry"
-
-	r := <-exchange.FetchLedgerAsync(code)
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var items []map[string]any = ccxt.StructSliceToMaps(r.Value, ccxt.LedgerEntryToMap)
-	var length int = len(items)
-	AssertNonEmtpyArray(exchange, skippedProperties, method, items, code)
-	if length > 0 {
-		var firstItem map[string]any = items[0]
-		var id *string = nil
-		if s, ok := firstItem["id"].(string); ok {
-			id = &s
-		}
-		if id != nil {
-
-			r1 := <-exchange.FetchLedgerEntryAsync(*id)
-			if r1.Err != nil {
-				panic(r1.Err)
-			}
-			var item any = nil
-			if !ccxt.StructAbsent(r1.Value) {
-				item = ccxt.StructBox(r1.Value, ccxt.LedgerEntryToMap)
-			}
-			var now int64 = exchange.Milliseconds()
-			TestLedgerEntry(exchange, skippedProperties, method, item, code, now)
-		}
-	}
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
 }

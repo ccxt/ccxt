@@ -5,11 +5,11 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
-from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, MarketInterface
+from ccxt.base.types import Balances, Int, Market, MarketInterface, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.precise import Precise
 
 
@@ -70,17 +70,17 @@ class aster(ccxt.async_support.aster):
                     'swap': 0,
                 },
                 'listenKeyRefreshRate': {
-                    'spot': 3600000,  # 60 minutes
+                    'spot': 3600000,
                     'swap': 3600000,
                 },
                 'watchBalance': {
-                    'fetchBalanceSnapshot': False,  # or true
-                    'awaitBalanceSnapshot': True,  # whether to wait for the balance snapshot before providing updates
+                    'fetchBalanceSnapshot': False,
+                    'awaitBalanceSnapshot': True,
                 },
-                'wallet': 'wb',  # wb = wallet balance, cw = cross balance
+                'wallet': 'wb',
                 'watchPositions': {
-                    'fetchPositionsSnapshot': True,  # or false
-                    'awaitPositionsSnapshot': True,  # whether to wait for the positions snapshot before providing updates
+                    'fetchPositionsSnapshot': True,
+                    'awaitPositionsSnapshot': True,
                 },
             },
             'streaming': {},
@@ -162,13 +162,13 @@ class aster(ccxt.async_support.aster):
         type = self.safe_string(firstMarket, 'type', 'swap')
         url = self.safe_string(self.urls['api']['ws']['public'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         subscriptionArgs = []
         messageHashes = []
         for i in range(0, len(symbolsNormalized)):
             market = self.market(self.safe_string(symbolsNormalized, i, ''))
             subscriptionArgs.append(self.safe_string_lower(market, 'id', '') + '@ticker')
-            messageHashes.append('ticker:' + self.safe_string(market, 'symbol', ''))
+            messageHashes.append('ticker:' + market['symbol'])
         request = {
             'method': 'SUBSCRIBE',
             'params': subscriptionArgs,
@@ -208,13 +208,13 @@ class aster(ccxt.async_support.aster):
         type = self.safe_string(firstMarket, 'type', 'swap')
         url = self.safe_string(self.urls['api']['ws']['public'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         subscriptionArgs = []
         messageHashes = []
         for i in range(0, len(symbolsNormalized)):
             market = self.market(self.safe_string(symbolsNormalized, i, ''))
             subscriptionArgs.append(self.safe_string_lower(market, 'id', '') + '@ticker')
-            messageHashes.append('unsubscribe:ticker:' + self.safe_string(market, 'symbol', ''))
+            messageHashes.append('unsubscribe:ticker:' + market['symbol'])
         request = {
             'method': 'UNSUBSCRIBE',
             'params': subscriptionArgs,
@@ -281,7 +281,7 @@ class aster(ccxt.async_support.aster):
         paramsOmitted = self.omit(paramsCallerMethodName, 'callerMethodName')
         url = self.safe_string(self.urls['api']['ws']['public'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         subscriptionArgs = []
         messageHashes = []
         use1sFreq = self.safe_bool(paramsOmitted, 'use1sFreq', True)
@@ -291,7 +291,7 @@ class aster(ccxt.async_support.aster):
             if use1sFreq:
                 suffix = '@1s'
             subscriptionArgs.append(self.safe_string_lower(market, 'id', '') + '@markPrice' + suffix)
-            messageHashes.append('ticker:' + self.safe_string(market, 'symbol', ''))
+            messageHashes.append('ticker:' + market['symbol'])
         request = {
             'method': 'SUBSCRIBE',
             'params': subscriptionArgs,
@@ -331,7 +331,7 @@ class aster(ccxt.async_support.aster):
         paramsOmitted = self.omit(paramsCallerMethodName, 'callerMethodName')
         url = self.safe_string(self.urls['api']['ws']['public'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         subscriptionArgs = []
         messageHashes = []
         use1sFreq = self.safe_bool(paramsOmitted, 'use1sFreq', True)
@@ -341,7 +341,7 @@ class aster(ccxt.async_support.aster):
             if use1sFreq:
                 suffix = '@1s'
             subscriptionArgs.append(self.safe_string_lower(market, 'id', '') + '@markPrice' + suffix)
-            messageHashes.append('unsubscribe:ticker:' + self.safe_string(market, 'symbol', ''))
+            messageHashes.append('unsubscribe:ticker:' + market['symbol'])
         request = {
             'method': 'UNSUBSCRIBE',
             'params': subscriptionArgs,
@@ -383,7 +383,7 @@ class aster(ccxt.async_support.aster):
         #
         marketType = self.get_account_type_from_url(client.url)
         parsed = self.parse_ws_ticker(message, marketType)
-        symbol = self.safe_string(parsed, 'symbol')
+        symbol = parsed['symbol']
         if symbol is not None:
             messageHash = 'ticker:' + symbol
             self.tickers[symbol] = parsed
@@ -452,13 +452,13 @@ class aster(ccxt.async_support.aster):
         type = self.safe_string(firstMarket, 'type', 'swap')
         url = self.safe_string(self.urls['api']['ws']['public'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         subscriptionArgs = []
         messageHashes = []
         for i in range(0, len(symbolsNormalized)):
             market = self.market(self.safe_string(symbolsNormalized, i, ''))
             subscriptionArgs.append(self.safe_string_lower(market, 'id', '') + '@bookTicker')
-            messageHashes.append('bidask:' + self.safe_string(market, 'symbol', ''))
+            messageHashes.append('bidask:' + market['symbol'])
         request = {
             'method': 'SUBSCRIBE',
             'params': subscriptionArgs,
@@ -497,13 +497,13 @@ class aster(ccxt.async_support.aster):
         type = self.safe_string(firstMarket, 'type', 'swap')
         url = self.safe_string(self.urls['api']['ws']['public'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         subscriptionArgs = []
         messageHashes = []
         for i in range(0, len(symbolsNormalized)):
             market = self.market(self.safe_string(symbolsNormalized, i, ''))
             subscriptionArgs.append(self.safe_string_lower(market, 'id', '') + '@bookTicker')
-            messageHashes.append('unsubscribe:bidask:' + self.safe_string(market, 'symbol', ''))
+            messageHashes.append('unsubscribe:bidask:' + market['symbol'])
         request = {
             'method': 'UNSUBSCRIBE',
             'params': subscriptionArgs,
@@ -528,7 +528,7 @@ class aster(ccxt.async_support.aster):
         marketId = self.safe_string(message, 's')
         market = self.safe_market(marketId, None, None, marketType)
         ticker = self.parse_ws_bid_ask(message, market)
-        symbol = self.safe_string(ticker, 'symbol')
+        symbol = ticker['symbol']
         if symbol is not None:
             self.bidsasks[symbol] = ticker
         messageHash = 'bidask:' + self.safe_string(ticker, 'symbol', '')
@@ -607,7 +607,7 @@ class aster(ccxt.async_support.aster):
             raise ArgumentsRequired(self.id + ' ' + methodName + '() requires a non-empty array of symbols')
         url = self.safe_string(self.urls['api']['ws']['public'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         subscriptionArgs = []
         messageHashes = []
         for i in range(0, len(symbolsNormalized)):
@@ -616,7 +616,7 @@ class aster(ccxt.async_support.aster):
             if marketId is None:
                 continue
             subscriptionArgs.append(marketId + '@aggTrade')
-            messageHashes.append('trade::' + self.safe_string(market, 'symbol', ''))
+            messageHashes.append('trade::' + market['symbol'])
         request = {
             'method': 'SUBSCRIBE',
             'params': subscriptionArgs,
@@ -652,13 +652,13 @@ class aster(ccxt.async_support.aster):
             raise ArgumentsRequired(self.id + ' ' + methodName + '() requires a non-empty array of symbols')
         url = self.safe_string(self.urls['api']['ws']['public'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         subscriptionArgs = []
         messageHashes = []
         for i in range(0, len(symbolsNormalized)):
             market = self.market(self.safe_string(symbolsNormalized, i, ''))
             subscriptionArgs.append(self.safe_string_lower(market, 'id', '') + '@aggTrade')
-            messageHashes.append('unsubscribe:trade:' + self.safe_string(market, 'symbol', ''))
+            messageHashes.append('unsubscribe:trade:' + market['symbol'])
         request = {
             'method': 'UNSUBSCRIBE',
             'params': subscriptionArgs,
@@ -684,7 +684,7 @@ class aster(ccxt.async_support.aster):
         marketId = self.safe_string(message, 's')
         market = self.safe_market(marketId, None, None, marketType)
         parsed = self.parse_ws_trade(message, market)
-        symbol = self.safe_string(parsed, 'symbol')
+        symbol = parsed['symbol']
         if symbol is None:
             return
         if not (symbol in self.trades):
@@ -843,7 +843,7 @@ class aster(ccxt.async_support.aster):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#limited-depth-information
         https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#incremental-depth-information
@@ -877,7 +877,7 @@ class aster(ccxt.async_support.aster):
 
     async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#limited-depth-information
         https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#incremental-depth-information
@@ -900,7 +900,7 @@ class aster(ccxt.async_support.aster):
             raise ArgumentsRequired(self.id + ' ' + methodName + '() requires a non-empty array of symbols')
         url = self.safe_string(self.urls['api']['ws']['public'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         subscriptionArgs = []
         messageHashes = []
         depthSuffix = '@depth20'
@@ -911,7 +911,7 @@ class aster(ccxt.async_support.aster):
         for i in range(0, len(symbolsNormalized)):
             market = self.market(self.safe_string(symbolsNormalized, i, ''))
             subscriptionArgs.append(self.safe_string_lower(market, 'id', '') + depthSuffix)
-            messageHashes.append('orderbook:' + self.safe_string(market, 'symbol', ''))
+            messageHashes.append('orderbook:' + market['symbol'])
         request = {
             'method': 'SUBSCRIBE',
             'params': subscriptionArgs,
@@ -945,7 +945,7 @@ class aster(ccxt.async_support.aster):
             raise ArgumentsRequired(self.id + ' ' + methodName + '() requires a non-empty array of symbols')
         url = self.safe_string(self.urls['api']['ws']['public'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         subscriptionArgs = []
         messageHashes = []
         limit = self.safe_number(paramsOmitted, 'limit')
@@ -957,7 +957,7 @@ class aster(ccxt.async_support.aster):
         for i in range(0, len(symbolsNormalized)):
             market = self.market(self.safe_string(symbolsNormalized, i, ''))
             subscriptionArgs.append(self.safe_string_lower(market, 'id', '') + depthSuffix)
-            messageHashes.append('unsubscribe:orderbook:' + self.safe_string(market, 'symbol', ''))
+            messageHashes.append('unsubscribe:orderbook:' + market['symbol'])
         request = {
             'method': 'UNSUBSCRIBE',
             'params': subscriptionArgs,
@@ -1020,7 +1020,9 @@ class aster(ccxt.async_support.aster):
         if self.markets is None:
             await self.load_markets()
         symbolValue = self.safe_symbol(symbol)
-        result = await self.watch_ohlcv_for_symbols([[symbolValue, timeframe]], since, limit, params)
+        result = await self.watch_ohlcv_for_symbols([
+            [symbolValue, timeframe],
+        ], since, limit, params)
         bySymbol = result[symbolValue]
         return bySymbol[timeframe]
 
@@ -1037,9 +1039,11 @@ class aster(ccxt.async_support.aster):
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         params['callerMethodName'] = 'unWatchOHLCV'
-        return await self.un_watch_ohlcv_for_symbols([[symbol, timeframe]], params)
+        return await self.un_watch_ohlcv_for_symbols([
+            [symbol, timeframe],
+        ], params)
 
-    async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}):
+    async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}) -> dict:
         """
         watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
@@ -1064,7 +1068,7 @@ class aster(ccxt.async_support.aster):
         type = self.safe_string(firstMarket, 'type', 'swap')
         url = self.safe_string(self.urls['api']['ws']['public'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         subscriptionArgs = []
         messageHashes = []
         for i in range(0, symbolsLength):
@@ -1073,11 +1077,11 @@ class aster(ccxt.async_support.aster):
             if symbolString is None:
                 continue
             market = self.market(symbolString)
-            symbolString = self.safe_string(market, 'symbol')
+            symbolString = market['symbol']
             unfiedTimeframe = self.safe_string(data, 1, '')
             timeframeId = self.safe_string(self.timeframes, unfiedTimeframe, unfiedTimeframe)
             subscriptionArgs.append(self.safe_string_lower(market, 'id', '') + '@kline_' + timeframeId)
-            messageHashes.append('ohlcv:' + self.safe_string(market, 'symbol', '') + ':' + unfiedTimeframe)
+            messageHashes.append('ohlcv:' + market['symbol'] + ':' + unfiedTimeframe)
         request = {
             'method': 'SUBSCRIBE',
             'params': subscriptionArgs,
@@ -1112,7 +1116,7 @@ class aster(ccxt.async_support.aster):
         type = self.safe_string(firstMarket, 'type', 'swap')
         url = self.safe_string(self.urls['api']['ws']['public'], type)
         if url is None:
-            raise ExchangeError(self.id + ' has no websocket url for self endpoint')
+            raise ExchangeError(self.id + ' has no websocket url for this endpoint')
         subscriptionArgs = []
         messageHashes = []
         for i in range(0, symbolsLength):
@@ -1121,11 +1125,11 @@ class aster(ccxt.async_support.aster):
             if symbolString is None:
                 continue
             market = self.market(symbolString)
-            symbolString = self.safe_string(market, 'symbol')
+            symbolString = market['symbol']
             unfiedTimeframe = self.safe_string(data, 1, '')
             timeframeId = self.safe_string(self.timeframes, unfiedTimeframe, unfiedTimeframe)
             subscriptionArgs.append(self.safe_string_lower(market, 'id', '') + '@kline_' + timeframeId)
-            messageHashes.append('unsubscribe:ohlcv:' + self.safe_string(market, 'symbol', '') + ':' + unfiedTimeframe)
+            messageHashes.append('unsubscribe:ohlcv:' + market['symbol'] + ':' + unfiedTimeframe)
         request = {
             'method': 'UNSUBSCRIBE',
             'params': subscriptionArgs,
@@ -1180,7 +1184,7 @@ class aster(ccxt.async_support.aster):
         resolveData = [symbol, timeframe, stored]
         client.resolve(resolveData, messageHash)
 
-    def parse_ws_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ws_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         return [
             self.safe_integer(ohlcv, 't'),
             self.safe_number(ohlcv, 'o'),
@@ -1190,11 +1194,18 @@ class aster(ccxt.async_support.aster):
             self.safe_number(ohlcv, 'v'),
         ]
 
+    async def request_listen_key(self, type: str, params: dict) -> dict:
+        if type == 'spot':
+            spotResponse = await self.sapiPrivatePostV3ListenKey(params)
+            return spotResponse
+        futuresResponse = await self.fapiPrivatePostV3ListenKey(params)
+        return futuresResponse
+
     async def authenticate(self, type: str = 'spot', params: dict = {}):
         time = self.milliseconds()
         lastAuthenticatedTimeOptions = self.safe_dict(self.options, 'lastAuthenticatedTime', {})
         lastAuthenticatedTime = self.safe_integer(lastAuthenticatedTimeOptions, type, 0)
-        listenKeyRefreshRateOptions = self.safe_dict(self.options, 'listenKeyRefreshRate', {})
+        listenKeyRefreshRateOptions = self.options['listenKeyRefreshRate']
         listenKeyRefreshRate = self.safe_integer(listenKeyRefreshRateOptions, type, 3600000)  # 1 hour
         if time - lastAuthenticatedTime > listenKeyRefreshRate:
             # single-flight leader election on a never-dialed client, see
@@ -1218,12 +1229,7 @@ class aster(ccxt.async_support.aster):
             # that the trailing suspension point below would panic on
             future = client.reusableFuture(messageHash)
             try:
-                response = {}
-                if type == 'spot':
-                    response = await self.sapiPrivatePostV3ListenKey(params)
-                else:
-                    response = await self.fapiPrivatePostV3ListenKey(params)
-                listenKey = self.safe_string(response, 'listenKey')
+                listenKey = self.safe_string(await self.request_listen_key(type, params), 'listenKey')
                 if listenKey is None:
                     # reject instead of caching an empty credential, so
                     # waiters retry rather than proceed unauthenticated
@@ -1234,7 +1240,9 @@ class aster(ccxt.async_support.aster):
                 lastAuthenticatedTimes = self.safe_dict(self.options, 'lastAuthenticatedTime', {})
                 lastAuthenticatedTimes[type] = time
                 self.options['lastAuthenticatedTime'] = lastAuthenticatedTimes
-                keepAliveParams = self.extend({'type': type}, params)
+                keepAliveParams = self.extend({
+                    'type': type,
+                }, params)
                 self.delay(listenKeyRefreshRate, self.keep_alive_listen_key, keepAliveParams)
                 # settle the flight: client.resolve () removes the future from
                 # client.futures and wakes every waiter
@@ -1260,7 +1268,7 @@ class aster(ccxt.async_support.aster):
         except Exception as error:
             url = self.safe_string(self.urls['api']['ws']['private'], type, '') + '/' + listenKey
             client = self.client(url)
-            messageHashes = list(client.futures.keys())
+            messageHashes = self.find_message_hashes(client, '')
             for i in range(0, len(messageHashes)):
                 messageHash = messageHashes[i]
                 client.reject(error, messageHash)
@@ -1301,7 +1309,7 @@ class aster(ccxt.async_support.aster):
         url = self.get_private_url(typeMarketType)
         client = self.client(url)
         self.set_balance_cache(client, typeMarketType)
-        options = self.safe_dict(self.options, 'watchBalance')
+        options = self.options['watchBalance']
         fetchBalanceSnapshot = self.safe_bool(options, 'fetchBalanceSnapshot', False)
         awaitBalanceSnapshot = self.safe_bool(options, 'awaitBalanceSnapshot', True)
         if (fetchBalanceSnapshot) and (awaitBalanceSnapshot):
@@ -1313,7 +1321,7 @@ class aster(ccxt.async_support.aster):
     def set_balance_cache(self, client: Client, type: str):
         if (type in client.subscriptions) and (type in self.balance):
             return
-        options = self.safe_dict(self.options, 'watchBalance')
+        options = self.options['watchBalance']
         fetchBalanceSnapshot = self.safe_bool(options, 'fetchBalanceSnapshot', False)
         if fetchBalanceSnapshot:
             messageHash = type + ':fetchBalanceSnapshot'
@@ -1447,11 +1455,27 @@ class aster(ccxt.async_support.aster):
         cache = self.positions
         if (fetchPositionsSnapshot is True) and (awaitPositionsSnapshot is True) and (cache is None):
             snapshot = await client.future('fetchPositionsSnapshot')
+            if self.newUpdates:
+                # the snapshot rows are returned here, so the next call counts later pushes only
+                snapshot.getLimit(None, None)
             return self.filter_by_symbols_since_limit(snapshot, symbolsNormalized, since, limit, True)
         newPositions = await self.watch_multiple(url, messageHashes, None, [type])
-        if self.newUpdates:
-            return newPositions
-        return self.filter_by_symbols_since_limit(cache, symbolsNormalized, since, limit, True)
+        # one socket read can carry several position pushes, and only the first one
+        # resolves the pending future, so read every row cached since the last call
+        # (as watchOrders does) rather than the rows of the resolving push alone;
+        # the cache is read after the wake because a snapshot load replaces it
+        positionsCache = self.positions
+        if self.newUpdates and (positionsCache is not None):
+            if self.is_empty(newPositions):
+                # a push without position rows (e.g. a balance-only ACCOUNT_UPDATE) appended
+                # nothing, while the cache's update count still holds the last call's rows
+                return newPositions
+            # the update count spans every symbol, so take the new rows before the symbol filter
+            newRowsCount = positionsCache.getLimit(None, None)
+            newRows = self.filter_by_since_limit(positionsCache, None, newRowsCount, 'timestamp', True)
+            symbolRows = self.filter_by_array(newRows, 'symbol', symbolsNormalized, False)
+            return self.filter_by_since_limit(symbolRows, since, limit, 'timestamp', True)
+        return self.filter_by_symbols_since_limit(positionsCache, symbolsNormalized, since, limit, True)
 
     def set_positions_cache(self, client: Client):
         if self.positions is not None:
@@ -1606,14 +1630,14 @@ class aster(ccxt.async_support.aster):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
+            symbolResolved = market['symbol']
         messageHash = 'orders'
         typeMarketType, paramsMarketType = self.handle_market_type_and_params('watchOrders', market, params)
         if typeMarketType is None:
             raise ArgumentsRequired(self.id + ' watchOrders() requires a market type')
         await self.authenticate(typeMarketType, paramsMarketType)
         if market is not None:
-            messageHash = 'orders' + '::' + self.safe_string(market, 'symbol', '')
+            messageHash = 'orders' + '::' + market['symbol']
         url = self.get_private_url(typeMarketType)
         client = self.client(url)
         self.set_balance_cache(client, typeMarketType)
@@ -1643,14 +1667,14 @@ class aster(ccxt.async_support.aster):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
+            symbolResolved = market['symbol']
         messageHash = 'myTrades'
         typeMarketType, paramsMarketType = self.handle_market_type_and_params('watchMyTrades', market, params)
         if typeMarketType is None:
             raise ArgumentsRequired(self.id + ' watchMyTrades() requires a market type')
         await self.authenticate(typeMarketType, paramsMarketType)
         if market is not None:
-            messageHash = 'myTrades' + '::' + self.safe_string(market, 'symbol', '')
+            messageHash = 'myTrades' + '::' + market['symbol']
         url = self.get_private_url(typeMarketType)
         client = self.client(url)
         self.set_balance_cache(client, typeMarketType)
@@ -1679,11 +1703,13 @@ class aster(ccxt.async_support.aster):
             type = 'spot'
             if isSwap:
                 type = 'swap'
-            fakeMarket = self.safe_market_structure({'type': type})
+            fakeMarket = self.safe_market_structure({
+                'type': type,
+            })
             trade = self.parse_ws_trade(message, fakeMarket)
             orderId = self.safe_string(trade, 'order')
             tradeFee = self.extend({}, self.safe_dict(trade, 'fee', {}))
-            symbol = self.safe_string(trade, 'symbol')
+            symbol = trade['symbol']
             if orderId is not None and tradeFee is not None and symbol is not None:
                 cachedOrders = self.orders
                 if cachedOrders is not None:
@@ -1701,7 +1727,7 @@ class aster(ccxt.async_support.aster):
                             for i in range(0, len(fees)):
                                 orderFee = self.extend({}, fees[i])
                                 if insertNewFeeCurrency and self.safe_string(orderFee, 'currency') == tradeFeeCurrency:
-                                    feeCost = self.sum(tradeFeeCost, self.safe_number(orderFee, 'cost'))
+                                    feeCost = sum(x for x in (tradeFeeCost, self.safe_number(orderFee, 'cost')) if isinstance(x, (int, float)))
                                     feeCostString = self.currency_to_precision(tradeFeeCurrency, feeCost)
                                     if feeCostString is not None:
                                         orderFee['cost'] = float(feeCostString)
@@ -1715,7 +1741,7 @@ class aster(ccxt.async_support.aster):
                         elif fee is not None:
                             feeCurrency = self.safe_string(fee, 'currency')
                             if feeCurrency == tradeFeeCurrency:
-                                feeCost = self.sum(self.safe_number(fee, 'cost'), tradeFeeCost)
+                                feeCost = sum(x for x in (self.safe_number(fee, 'cost'), tradeFeeCost) if isinstance(x, (int, float)))
                                 feeCostString = self.currency_to_precision(tradeFeeCurrency, feeCost)
                                 newFee = self.extend({}, fee)
                                 if feeCostString is not None:
@@ -1734,8 +1760,6 @@ class aster(ccxt.async_support.aster):
                         orderTrades = self.safe_list(order, 'trades', [])
                         orderTrades.append(trade)
                         order['trades'] = orderTrades
-                        # don't append twice cause it breaks newUpdates mode
-                        # this order already exists in the cache
             if self.myTrades is None:
                 limit = self.safe_integer(self.options, 'tradesLimit', 1000)
                 self.myTrades = ArrayCacheBySymbolById(limit)
@@ -1876,7 +1900,7 @@ class aster(ccxt.async_support.aster):
             'datetime': self.iso8601(timestamp),
             'lastTradeTimestamp': lastTradeTimestamp,
             'lastUpdateTimestamp': lastUpdateTimestamp,
-            'type': self.parseOrderType(self.safe_string_lower(order, 'o')),
+            'type': self.parse_order_type(self.safe_string_lower(order, 'o')),
             'timeInForce': timeInForce,
             'postOnly': None,
             'reduceOnly': self.safe_bool(order, 'R'),
@@ -1918,6 +1942,6 @@ class aster(ccxt.async_support.aster):
             'executionReport': self.handle_order_update,
             'ORDER_TRADE_UPDATE': self.handle_order_update,
         }
-        method = None if (event is None) else self.safe_value(methods, event)
-        if method is not None:
+        if (event is not None) and (event in methods):
+            method = methods[event]
             method(client, messageInner)

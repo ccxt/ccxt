@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { lowerSourceFile } from '../ir/lower.js';
+import { GoPrinter } from '../ir/printers/go.js';
+import { createInMemoryIRProgram } from '../ir/program.js';
+
+function printGo(methods: string): string {
+    const { sourceFile, checker } = createInMemoryIRProgram(`class Demo { ${methods} }`);
+    const mod = lowerSourceFile(sourceFile, checker, { strict: true });
+    return new GoPrinter().printModule(mod);
+}
+
+test('Go folds only adjacent pure duplicates in the same logical chain', () => {
+    const code = printGo(`
+        check(): boolean { return true; }
+        demo(ok: boolean, x: any): boolean {
+            if (ok && (x !== undefined) && (x !== null)) return true;
+            if ((ok || (undefined === x)) || (x === null)) return true;
+            if ((ok || (x !== undefined)) && (x !== null)) return true;
+            if (ok && (x === undefined) && (x !== null)) return true;
+            if (ok && this.check() && this.check()) return true;
+            if (ok && (x !== undefined) && this.check() && (x !== null)) return true;
+            return false;
+        }`);
+    assert.deepEqual(code.split('\n').filter(line => line.startsWith('\tif ')), [
+        '\tif (ok) && (x != nil) {',
+        '\tif (ok) || (x == nil) {',
+        '\tif ((ok) || (x != nil)) && (x != nil) {',
+        '\tif ((ok) && (x == nil)) && (x != nil) {',
+        '\tif ((ok) && (this.Check())) && (this.Check()) {',
+        '\tif (((ok) && (x != nil)) && (this.Check())) && (x != nil) {',
+    ]);
+});
+
+test('Go goroutines return through the channel and leave nested results intact', () => {
+    const code = printGo(`
+        async demo(ok: boolean): Promise<any> {
+            if (ok) return undefined;
+            try { if (!ok) return 7; } catch (e) { return 9; }
+            return (k: any) => null;
+        }
+        async fallback(): Promise<any> {}
+        sync(): any { return null; }`);
+    assert.ok(code.includes('demoBody(ch chan AsyncResult[any], ok bool) {\n\tdefer close(ch)\n\tdefer ReturnPanicError(ch)'));
+    assert.ok(code.includes('if ok {\n\t\tch <- AsyncResult[any]{Value: nil}\n\t\treturn\n\t}'));
+    assert.match(code, /Value: 7}\n\t{3}(tryReturned\d+) = true\n\t{3}return\n[\s\S]*Value: 9}\n\t\treturn\n\t}\n\tif \1 {\n\t\treturn\n\t}/);
+    assert.ok(code.includes('ch <- AsyncResult[any]{Value: func(k any) any { return nil }}\n}'));
+    assert.ok(code.includes('ch <- AsyncResult[any]{Value: nil}\n}'));
+    assert.ok(code.includes('Sync() any {\n\treturn nil\n}'));
+});
+
+test('Go forwards optional arguments only to goroutines that extract them', () => {
+    const code = printGo(`
+        async ignored(ok: boolean, value?: string): Promise<any> { return ok; }
+        async active(unused?: string, value: string = "x"): Promise<string> { return value; }
+    `);
+    assert.ok(code.includes('IgnoredAsync(ok bool, optionalArgs ...any) <-chan AsyncResult[any] {'));
+    assert.ok(code.includes('go this.ignoredBody(ch, ok)'));
+    assert.ok(code.includes('ignoredBody(ch chan AsyncResult[any], ok bool) {'));
+    assert.ok(code.includes('go this.activeBody(ch, optionalArgs...)'));
+    assert.ok(code.includes('activeBody(ch chan AsyncResult[string], optionalArgs ...any) {'));
+    assert.ok(code.includes('GetArgString(optionalArgs, 1, "x")'));
+});
+
+test('Go embeds exchange-specific base structs for exchanges backed by base/exchanges', () => {
+    const cases: Array<[string, string]> = [
+        ['dydx', 'DydxExchange'],
+        ['mexc', 'MexcExchange'],
+        ['paradex', 'StarknetExchange'],
+        ['extended', 'StarknetExchange'],
+        ['apex', 'ZklinkExchange'],
+        ['demo', 'Exchange'],
+    ];
+    for (const [id, expectedBase] of cases) {
+        const { sourceFile, checker } = createInMemoryIRProgram(
+            `export default class ${id} extends Exchange { describe() { return {}; } }`,
+            `ts/src/${id}.ts`,
+        );
+        const mod = lowerSourceFile(sourceFile, checker, { strict: true });
+        const code = new GoPrinter().printModule(mod);
+        const goClass = id[0].toUpperCase() + id.slice(1);
+        assert.ok(code.includes(`type ${goClass} struct {\n\t${expectedBase}\n}`), `${id}: expected ${expectedBase}`);
+    }
+});

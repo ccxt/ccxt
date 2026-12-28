@@ -8,35 +8,23 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestFilterBy() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	var sampleArray []any = []any{map[string]any{
-		"foo": "a",
-	}, map[string]any{
-		"foo": nil,
-	}, map[string]any{
-		"foo": "b",
-	}, map[string]any{
-		"foo": "a",
-		"bar": "b",
-	}, map[string]any{
-		"foo": "c",
-	}, map[string]any{
-		"foo": "d",
-	}, map[string]any{
-		"foo": "b",
-	}, map[string]any{
-		"foo": "c",
-	}, map[string]any{
-		"foo": "c",
-	}}
-	var currentValue []any = exchange.FilterBy(sampleArray, "foo", "a")
-	var storedValue []any = []any{map[string]any{
-		"foo": "a",
-	}, map[string]any{
-		"foo": "a",
-		"bar": "b",
-	}}
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	sampleArray := []any{map[string]any{"foo": "a"}, map[string]any{"foo": nil}, map[string]any{"foo": "b"}, map[string]any{"foo": "a", "bar": "b"}, map[string]any{"foo": "c"}, map[string]any{"foo": "d"}, map[string]any{"foo": "b"}, map[string]any{"foo": "c"}, map[string]any{"foo": "c"}}
+	currentValue := exchange.FilterBy(sampleArray, "foo", "a")
+	storedValue := []any{map[string]any{"foo": "a"}, map[string]any{"foo": "a", "bar": "b"}}
 	AssertDeepEqual(exchange, nil, "testFilterBy", currentValue, storedValue)
+	symbols := []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"}
+	rows := []any{}
+	expected := []any{}
+	first := map[string]any{"symbol": "P"}
+	second := map[string]any{"symbol": "A"}
+	for i := 0; i < 32; i++ {
+		rows = append(rows, first)
+		rows = append(rows, map[string]any{"symbol": "Q"})
+		rows = append(rows, second)
+		expected = append(expected, first)
+		expected = append(expected, second)
+	}
+	selected := exchange.FilterByArray(rows, "symbol", symbols, false)
+	AssertDeepEqual(exchange, nil, "testFilterByArray", selected, expected)
 }

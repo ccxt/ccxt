@@ -17,11 +17,10 @@ function test_proxies($exchange, $skipped_properties) {
     return true;
 }
 
-
 function test_proxy_url($exchange, $skipped_properties) {
     $method = 'proxyUrl';
     $proxy_server_ip = '5.75.153.75';
-    [$proxy_url, $http_proxy, $https_proxy, $socks_proxy] = remove_proxy_options($exchange, $skipped_properties);
+    list($proxy_url, $http_proxy, $https_proxy, $socks_proxy) = remove_proxy_options($exchange, $skipped_properties);
     $exchange->proxy_url = 'http://' . $proxy_server_ip . ':8090/proxy_url.php?caller=https://ccxt.com&url=';
     $encoded_colon = '%3A';
     $encoded_slash = '%2F';
@@ -33,11 +32,10 @@ function test_proxy_url($exchange, $skipped_properties) {
     return true;
 }
 
-
 function test_http_proxy($exchange, $skipped_properties) {
     $method = 'httpProxy';
     $proxy_server_ip = '5.75.153.75';
-    [$proxy_url, $http_proxy, $https_proxy, $socks_proxy] = remove_proxy_options($exchange, $skipped_properties);
+    list($proxy_url, $http_proxy, $https_proxy, $socks_proxy) = remove_proxy_options($exchange, $skipped_properties);
     $exchange->http_proxy = 'http://' . $proxy_server_ip . ':8911';
     $ip_check_url = 'https://api.ipify.org/';
     $response = $exchange->fetch($ip_check_url);
@@ -47,12 +45,28 @@ function test_http_proxy($exchange, $skipped_properties) {
     return true;
 }
 
-
 // with the below method we test out all variations of possible proxy options, so at least 2 of them should be set together, and such cases must throw exception
 function test_proxy_for_exceptions($exchange, $skipped_properties) {
     $method = 'testProxyForExceptions';
-    [$proxy_url, $http_proxy, $https_proxy, $socks_proxy] = remove_proxy_options($exchange, $skipped_properties);
-    $possible_options_array = ['proxyUrl', 'proxyUrlCallback', 'proxy_url', 'proxy_url_callback', 'httpProxy', 'httpProxyCallback', 'http_proxy', 'http_proxy_callback', 'httpsProxy', 'httpsProxyCallback', 'https_proxy', 'https_proxy_callback', 'socksProxy', 'socksProxyCallback', 'socks_proxy', 'socks_proxy_callback'];
+    list($proxy_url, $http_proxy, $https_proxy, $socks_proxy) = remove_proxy_options($exchange, $skipped_properties);
+    $possible_options_array = array(
+        'proxyUrl',
+        'proxyUrlCallback',
+        'proxy_url',
+        'proxy_url_callback',
+        'httpProxy',
+        'httpProxyCallback',
+        'http_proxy',
+        'http_proxy_callback',
+        'httpsProxy',
+        'httpsProxyCallback',
+        'https_proxy',
+        'https_proxy_callback',
+        'socksProxy',
+        'socksProxyCallback',
+        'socks_proxy',
+        'socks_proxy_callback',
+    );
     for ($i = 0; $i < count($possible_options_array); $i++) {
         for ($j = 0; $j < count($possible_options_array); $j++) {
             if ($j !== $i) {
@@ -63,7 +77,7 @@ function test_proxy_for_exceptions($exchange, $skipped_properties) {
                 $exception_caught = false;
                 try {
                     $exchange->fetch('http://example.com'); // url does not matter, it will not be called
-                } catch(\Throwable $e) {
+                } catch (\Throwable $e) {
                     $exception_caught = true;
                 }
                 assert($exception_caught, $exchange->id . ' ' . $method . ' test failed. No exception was thrown, while ' . $proxy_first . ' and ' . $proxy_second . ' were set together');

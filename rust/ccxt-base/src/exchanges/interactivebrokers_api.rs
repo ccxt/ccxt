@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::interactivebrokers::Interactivebrokers;
 use crate::exchange::ExchangeRuntime;
 
@@ -103,7 +104,7 @@ impl Interactivebrokers {
     }
 
     /// Auto-generated wrapper for the `webapiGetV1ApiTrsrvAllConids` implicit endpoint.
-    pub async fn webapi_get_v1_api_trsrv_all_conids(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn webapi_get_v1_api_trsrv_all_conids(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("webapi_get_v1_api_trsrv_all_conids", optional_args).await
     }
 
@@ -123,7 +124,7 @@ impl Interactivebrokers {
     }
 
     /// Auto-generated wrapper for the `webapiGetV1ApiIserverSecdefSearch` implicit endpoint.
-    pub async fn webapi_get_v1_api_iserver_secdef_search(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn webapi_get_v1_api_iserver_secdef_search(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("webapi_get_v1_api_iserver_secdef_search", optional_args).await
     }
 
@@ -218,12 +219,12 @@ impl Interactivebrokers {
     }
 
     /// Auto-generated wrapper for the `webapiGetV1ApiIserverMarketdataHistory` implicit endpoint.
-    pub async fn webapi_get_v1_api_iserver_marketdata_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("webapi_get_v1_api_iserver_marketdata_history", optional_args).await
+    pub async fn webapi_get_v1_api_iserver_marketdata_history(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("webapi_get_v1_api_iserver_marketdata_history".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `webapiGetV1ApiIserverMarketdataSnapshot` implicit endpoint.
-    pub async fn webapi_get_v1_api_iserver_marketdata_snapshot(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn webapi_get_v1_api_iserver_marketdata_snapshot(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("webapi_get_v1_api_iserver_marketdata_snapshot", optional_args).await
     }
 
@@ -233,12 +234,12 @@ impl Interactivebrokers {
     }
 
     /// Auto-generated wrapper for the `webapiGetV1ApiIserverAccountOrderStatusOrderId` implicit endpoint.
-    pub async fn webapi_get_v1_api_iserver_account_order_status_order_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("webapi_get_v1_api_iserver_account_order_status_order_id", optional_args).await
+    pub async fn webapi_get_v1_api_iserver_account_order_status_order_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("webapi_get_v1_api_iserver_account_order_status_order_id".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `webapiGetV1ApiIserverAccountTrades` implicit endpoint.
-    pub async fn webapi_get_v1_api_iserver_account_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn webapi_get_v1_api_iserver_account_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("webapi_get_v1_api_iserver_account_trades", optional_args).await
     }
 
@@ -263,7 +264,7 @@ impl Interactivebrokers {
     }
 
     /// Auto-generated wrapper for the `webapiGetV1ApiPortfolioAccountIdPositionConid` implicit endpoint.
-    pub async fn webapi_get_v1_api_portfolio_account_id_position_conid(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn webapi_get_v1_api_portfolio_account_id_position_conid(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("webapi_get_v1_api_portfolio_account_id_position_conid", optional_args).await
     }
 
@@ -273,7 +274,7 @@ impl Interactivebrokers {
     }
 
     /// Auto-generated wrapper for the `webapiGetV1ApiPortfolio2AccountIdPositions` implicit endpoint.
-    pub async fn webapi_get_v1_api_portfolio2_account_id_positions(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn webapi_get_v1_api_portfolio2_account_id_positions(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("webapi_get_v1_api_portfolio2_account_id_positions", optional_args).await
     }
 
@@ -288,17 +289,17 @@ impl Interactivebrokers {
     }
 
     /// Auto-generated wrapper for the `webapiGetV1ApiPortfolioAccounts` implicit endpoint.
-    pub async fn webapi_get_v1_api_portfolio_accounts(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn webapi_get_v1_api_portfolio_accounts(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("webapi_get_v1_api_portfolio_accounts", optional_args).await
     }
 
     /// Auto-generated wrapper for the `webapiGetV1ApiPortfolioSubaccounts` implicit endpoint.
-    pub async fn webapi_get_v1_api_portfolio_subaccounts(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn webapi_get_v1_api_portfolio_subaccounts(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("webapi_get_v1_api_portfolio_subaccounts", optional_args).await
     }
 
     /// Auto-generated wrapper for the `webapiGetV1ApiPortfolioSubaccounts2` implicit endpoint.
-    pub async fn webapi_get_v1_api_portfolio_subaccounts2(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn webapi_get_v1_api_portfolio_subaccounts2(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("webapi_get_v1_api_portfolio_subaccounts2", optional_args).await
     }
 
@@ -518,8 +519,8 @@ impl Interactivebrokers {
     }
 
     /// Auto-generated wrapper for the `webapiPostV1ApiOauthLiveSessionToken` implicit endpoint.
-    pub async fn webapi_post_v1_api_oauth_live_session_token(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("webapi_post_v1_api_oauth_live_session_token", optional_args).await
+    pub async fn webapi_post_v1_api_oauth_live_session_token(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("webapi_post_v1_api_oauth_live_session_token".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `webapiPostGwApiV1SsoBrowserSessions` implicit endpoint.
@@ -543,8 +544,8 @@ impl Interactivebrokers {
     }
 
     /// Auto-generated wrapper for the `webapiPostV1ApiIserverAccount` implicit endpoint.
-    pub async fn webapi_post_v1_api_iserver_account(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("webapi_post_v1_api_iserver_account", optional_args).await
+    pub async fn webapi_post_v1_api_iserver_account(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("webapi_post_v1_api_iserver_account".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `webapiPostV1ApiIserverAccountAccountIdAlertActivate` implicit endpoint.
@@ -563,7 +564,7 @@ impl Interactivebrokers {
     }
 
     /// Auto-generated wrapper for the `webapiPostV1ApiIserverSecdefSearch` implicit endpoint.
-    pub async fn webapi_post_v1_api_iserver_secdef_search(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn webapi_post_v1_api_iserver_secdef_search(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("webapi_post_v1_api_iserver_secdef_search", optional_args).await
     }
 
@@ -703,8 +704,8 @@ impl Interactivebrokers {
     }
 
     /// Auto-generated wrapper for the `webapiPostV1ApiIserverAccountAccountIdOrdersWhatif` implicit endpoint.
-    pub async fn webapi_post_v1_api_iserver_account_account_id_orders_whatif(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("webapi_post_v1_api_iserver_account_account_id_orders_whatif", optional_args).await
+    pub async fn webapi_post_v1_api_iserver_account_account_id_orders_whatif(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("webapi_post_v1_api_iserver_account_account_id_orders_whatif".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `webapiPostV1ApiIserverQuestionsSuppressReset` implicit endpoint.
@@ -743,8 +744,8 @@ impl Interactivebrokers {
     }
 
     /// Auto-generated wrapper for the `webapiPostV1ApiPaTransactions` implicit endpoint.
-    pub async fn webapi_post_v1_api_pa_transactions(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("webapi_post_v1_api_pa_transactions", optional_args).await
+    pub async fn webapi_post_v1_api_pa_transactions(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("webapi_post_v1_api_pa_transactions".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `webapiPostV1ApiIserverScannerRun` implicit endpoint.
@@ -948,8 +949,8 @@ impl Interactivebrokers {
     }
 
     /// Auto-generated wrapper for the `webapiDeleteV1ApiIserverAccountAccountIdOrderOrderId` implicit endpoint.
-    pub async fn webapi_delete_v1_api_iserver_account_account_id_order_order_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("webapi_delete_v1_api_iserver_account_account_id_order_order_id", optional_args).await
+    pub async fn webapi_delete_v1_api_iserver_account_account_id_order_order_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("webapi_delete_v1_api_iserver_account_account_id_order_order_id".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `webapiDeleteV1ApiIserverWatchlist` implicit endpoint.

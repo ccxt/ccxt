@@ -8,10 +8,6 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestNumberToBE() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	//
-
-	exchange.Describe() // avoid unused var
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	exchange.Describe()
 }

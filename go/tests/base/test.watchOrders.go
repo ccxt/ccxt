@@ -7,70 +7,49 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestWatchOrdersAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testWatchOrdersBody(ch, exchange, skippedProperties, symbol)
-	return ch
-}
-func testWatchOrdersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "watchOrders"
-	var now int64 = exchange.Milliseconds()
-	var ends int64 = now + 15000
-	for now < ends {
-		var response []any = nil
-		var success bool = true
-
-		{
-			func() (ret_ any) {
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "watchOrders"
+		now := exchange.Milliseconds()
+		ends := now + int64(15000)
+		for now < ends {
+			var response []any
+			success := true
+			func() {
 				defer func() {
 					if e := recover(); e != nil {
-						if e == "break" {
-							return
+						typed1, _ := e.(*ccxt.Error)
+						if !IsTemporaryFailure(typed1) {
+							panic(e)
 						}
-						ret_ = func() any {
-							// catch block:
-							eErr, _ := e.(*ccxt.Error)
-							if !IsTemporaryFailure(eErr) {
-								panic(e)
-							}
-							now = exchange.Milliseconds()
-							// continue;
-							success = false
-							return nil
-						}()
+						now = exchange.Milliseconds()
+						success = false
 					}
 				}()
-				// try block:
-
-				r := <-exchange.(ccxt.IWatchOrders).WatchOrdersAsync(symbol)
-				if r.Err != nil {
-					panic(r.Err)
+				outcome2 := <-exchange.(ccxt.IWatchOrders).WatchOrdersAsync(symbol)
+				if outcome2.Err != nil {
+					panic(outcome2.Err)
 				}
-				if r.Value == nil {
-					response = nil
-				} else {
-					response = ccxt.OrdersToList(r.Value)
-				}
+				response = ccxt.OrdersToList(outcome2.Value)
 				if response == nil {
 					panic(Error(exchange.GetId() + " watch returned undefined response"))
 				}
-				return nil
 			}()
-
-		}
-		if success {
-			if response == nil {
-				panic(Error(exchange.GetId() + " watch returned undefined response"))
+			if success {
+				if response == nil {
+					panic(Error(exchange.GetId() + " watch returned undefined response"))
+				}
+				AssertNonEmtpyArray(exchange, skippedProperties, method, response, symbol)
+				now = exchange.Milliseconds()
+				for i := 0; i < len(response); i++ {
+					TestOrder(exchange, skippedProperties, method, exchange.SafeValue(response, i), symbol, now)
+				}
+				AssertTimestampOrder(exchange, method, symbol, response, true)
 			}
-			AssertNonEmtpyArray(exchange, skippedProperties, method, response, symbol)
-			now = exchange.Milliseconds()
-			for i := 0; i < len(response); i++ {
-				TestOrder(exchange, skippedProperties, method, exchange.SafeValue(response, i), symbol, now)
-			}
-			AssertTimestampOrder(exchange, method, symbol, response, true)
 		}
-	}
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
+	return ch
 }

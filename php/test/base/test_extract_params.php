@@ -15,38 +15,38 @@ function test_extract_params() {
     ));
     // Test 1: Single param
     $result1 = $exchange->extract_params('/users/{id}');
-    assert_deep_equal($exchange, null, 'testExtractParams', $result1, ['id']);
+    assert_deep_equal($exchange, null, 'testExtractParams', $result1, array('id'));
     // Test 2: Multiple params
     $result2 = $exchange->extract_params('/users/{user_id}/orders/{order_id}');
-    assert_deep_equal($exchange, null, 'testExtractParams', $result2, ['user_id', 'order_id']);
+    assert_deep_equal($exchange, null, 'testExtractParams', $result2, array('user_id', 'order_id'));
     // Test 3: No params
     $result3 = $exchange->extract_params('/api/health');
-    assert_deep_equal($exchange, null, 'testExtractParams', $result3, []);
+    assert_deep_equal($exchange, null, 'testExtractParams', $result3, array());
     // Test 4: Params with hyphens
     $result4 = $exchange->extract_params('/api/{resource-name}/{resource-id}');
-    assert_deep_equal($exchange, null, 'testExtractParams', $result4, ['resource-name', 'resource-id']);
+    assert_deep_equal($exchange, null, 'testExtractParams', $result4, array('resource-name', 'resource-id'));
     // Test 5: Mixed path and params
     $result5 = $exchange->extract_params('/v1/{version}/users/{user_id}/profile');
-    assert_deep_equal($exchange, null, 'testExtractParams', $result5, ['version', 'user_id']);
+    assert_deep_equal($exchange, null, 'testExtractParams', $result5, array('version', 'user_id'));
     // Test 6: Empty string
     $result6 = $exchange->extract_params('');
-    assert_deep_equal($exchange, null, 'testExtractParams', $result6, []);
+    assert_deep_equal($exchange, null, 'testExtractParams', $result6, array());
     // Test 7: Multiple params in longer URL
     $result7 = $exchange->extract_params('/api/{org}/{repo}/pulls/{pull_number}/comments/{comment_id}');
-    assert_deep_equal($exchange, null, 'testExtractParams', $result7, ['org', 'repo', 'pull_number', 'comment_id']);
+    assert_deep_equal($exchange, null, 'testExtractParams', $result7, array('org', 'repo', 'pull_number', 'comment_id'));
     // Test 8: Param at start and end
     $result8 = $exchange->extract_params('{start}/middle/{end}');
-    assert_deep_equal($exchange, null, 'testExtractParams', $result8, ['start', 'end']);
+    assert_deep_equal($exchange, null, 'testExtractParams', $result8, array('start', 'end'));
     // Test 9: Adjacent params
     $result9 = $exchange->extract_params('{a}{b}{c}');
-    assert_deep_equal($exchange, null, 'testExtractParams', $result9, ['a', 'b', 'c']);
+    assert_deep_equal($exchange, null, 'testExtractParams', $result9, array('a', 'b', 'c'));
     // Test 10: Param with underscores
     $result10 = $exchange->extract_params('/api/{my_param_name}');
-    assert_deep_equal($exchange, null, 'testExtractParams', $result10, ['my_param_name']);
+    assert_deep_equal($exchange, null, 'testExtractParams', $result10, array('my_param_name'));
     // Test 11: Single character param
     $result11 = $exchange->extract_params('/api/{x}');
-    assert_deep_equal($exchange, null, 'testExtractParams', $result11, ['x']);
+    assert_deep_equal($exchange, null, 'testExtractParams', $result11, array('x'));
     // Test 12: Only static path
     $result12 = $exchange->extract_params('/api/v1/users/orders/items');
-    assert_deep_equal($exchange, null, 'testExtractParams', $result12, []);
+    assert_deep_equal($exchange, null, 'testExtractParams', $result12, array());
 }

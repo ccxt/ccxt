@@ -18,7 +18,7 @@ function test_leverage_tier($exchange, $skipped_properties, $method, $entry) {
         'maxLeverage' => $exchange->parse_number('25'),
         'info' => array(),
     );
-    $empty_allowed_for = ['maintenanceMarginRate'];
+    $empty_allowed_for = array('maintenanceMarginRate');
     assert_structure($exchange, $skipped_properties, $method, $entry, $format, $empty_allowed_for);
     //
     assert_greater_or_equal($exchange, $skipped_properties, $method, $entry, 'tier', '0');

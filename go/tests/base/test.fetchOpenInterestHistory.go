@@ -7,27 +7,21 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchOpenInterestHistoryAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchOpenInterestHistoryBody(ch, exchange, skippedProperties, symbol)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchOpenInterestHistory"
+		outcome1 := <-exchange.FetchOpenInterestHistoryAsync(symbol)
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
+		}
+		openInterestHistory := ccxt.OpenInterestsToList(outcome1.Value)
+		AssertNonEmtpyArray(exchange, skippedProperties, method, openInterestHistory, symbol)
+		for i := 0; i < len(openInterestHistory); i++ {
+			TestOpenInterest(exchange, skippedProperties, method, openInterestHistory[i])
+		}
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
 	return ch
-}
-func testFetchOpenInterestHistoryBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchOpenInterestHistory"
-
-	r := <-exchange.FetchOpenInterestHistoryAsync(symbol)
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var openInterestHistory []any = nil
-	if r.Value != nil {
-		openInterestHistory = ccxt.OpenInterestsToList(r.Value)
-	}
-	AssertNonEmtpyArray(exchange, skippedProperties, method, openInterestHistory, symbol)
-	for i := 0; i < len(openInterestHistory); i++ {
-		TestOpenInterest(exchange, skippedProperties, method, openInterestHistory[i])
-	}
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
 }

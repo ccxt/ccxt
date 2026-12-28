@@ -10,6 +10,8 @@ sys.path.append(root + '/python')
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 # ----------------------------------------------------------------------------
+import asyncio
+import ccxt.async_support as ccxt  # noqa: E402
 
 
 # ------------------------------------------------------------------------------
@@ -44,6 +46,7 @@ async def example():
         },
     }
     print('-----------------------------------------------------------------------')
+    # exchange.verbose = True  // uncomment for debugging purposes if necessary
     try:
         created_order = await exchange.create_order(symbol, order_type, side, amount, price, params)
         print('Created an order', created_order)
@@ -52,8 +55,6 @@ async def example():
         print('Fetched all your orders for this symbol', all_open_orders)
     except Exception as e:
         print(str(e))
-
     await exchange.close()
-
 
 asyncio.run(example())

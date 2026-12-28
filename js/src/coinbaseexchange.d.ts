@@ -118,7 +118,7 @@ export default class coinbaseexchange extends Exchange {
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
     fetchTradingFees(params?: Dict): Promise<TradingFees>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: List, market?: Market): OHLCV;
     /**
      * @method
      * @name coinbaseexchange#fetchOHLCV
@@ -257,6 +257,7 @@ export default class coinbaseexchange extends Exchange {
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     withdraw(code: string, amount: number, address: string, params?: Dict): Promise<Transaction>;
+    submitWithdrawal(request: Dict, address: string, tagWithdrawTag: Str, paramsWithdrawTag: Dict): Promise<Dict>;
     parseLedgerEntryType(type: Str): Str;
     parseLedgerEntry(item: Dict, currency?: Currency): LedgerEntry;
     /**
@@ -325,6 +326,6 @@ export default class coinbaseexchange extends Exchange {
      */
     createDepositAddress(code: string, params?: Dict): Promise<DepositAddress>;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
-    request(path: string, api?: string[], method?: string, params?: Dict, config?: Dict): Promise<any>;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
+    request(path: string, api?: string[], method?: string, params?: Dict, config?: Dict): Promise<unknown>;
 }

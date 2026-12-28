@@ -121,7 +121,7 @@ class kraken extends kraken$1["default"] {
             },
         });
     }
-    orderRequestWs(method, symbol, type, request, orderParams, amount, price = undefined, params = {}) {
+    buildOrderParamsWs(method, symbol, type, orderParams, price, params) {
         const isLimitOrder = type.endsWith('limit'); // supporting limit, stop-loss-limit, take-profit-limit, etc
         if (isLimitOrder) {
             if (price === undefined) {
@@ -296,18 +296,15 @@ class kraken extends kraken$1["default"] {
                 }
             }
         }
-        const isCreateOrder = (method === 'createOrderWs');
-        let paramsCreate = paramsPostOnly;
-        if (isCreateOrder) {
-            paramsCreate = this.omit(paramsPostOnly, ['reduceOnly', 'timeInForce']);
+        let exchangeParams = this.omit(paramsPostOnly, [
+            'clientOrderId', 'cost', 'postOnly', 'reduceOnly', 'timeInForce',
+            'stopLossPrice', 'takeProfitPrice',
+            'offset', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent',
+        ]);
+        if (isPresetStopLoss || isPresetTakeProfit) {
+            exchangeParams = this.omit(exchangeParams, ['stopLoss', 'takeProfit']);
         }
-        let paramsPreset = paramsCreate;
-        if (isCreateOrder && (isPresetStopLoss || isPresetTakeProfit)) {
-            paramsPreset = this.omit(paramsCreate, ['stopLoss', 'takeProfit']);
-        }
-        const paramsOmitted = this.omit(paramsPreset, ['clientOrderId', 'cost', 'offset', 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent']);
-        request['params'] = orderParams;
-        return [request, paramsOmitted];
+        return this.deepExtend(orderParams, exchangeParams);
     }
     /**
      * @method
@@ -338,11 +335,10 @@ class kraken extends kraken$1["default"] {
         };
         const request = {
             'method': 'add_order',
-            'params': orderParams,
+            'params': this.buildOrderParamsWs('createOrderWs', symbol, type, orderParams, price, params),
             'req_id': requestId,
         };
-        const [requestValue, paramsValue] = this.orderRequestWs('createOrderWs', symbol, type, request, orderParams, amount, price, params);
-        return await this.watch(url, messageHash, this.extend(requestValue, paramsValue), messageHash);
+        return await this.watch(url, messageHash, request, messageHash);
     }
     handleCreateEditOrder(client, message) {
         //
@@ -403,11 +399,10 @@ class kraken extends kraken$1["default"] {
         };
         const request = {
             'method': 'amend_order',
-            'params': orderParams,
+            'params': this.buildOrderParamsWs('editOrderWs', symbol, type, orderParams, price, params),
             'req_id': requestId,
         };
-        const [requestValue, paramsValue] = this.orderRequestWs('editOrderWs', symbol, type, request, orderParams, amount, price, params);
-        return await this.watch(url, messageHash, this.extend(requestValue, paramsValue), messageHash);
+        return await this.watch(url, messageHash, request, messageHash);
     }
     /**
      * @method
@@ -607,12 +602,11 @@ class kraken extends kraken$1["default"] {
         const trade = this.safeDict(data, 0);
         const symbol = this.safeString(trade, 'symbol');
         const messageHash = this.getMessageHash('trade', undefined, symbol);
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new Cache.ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new Cache.ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         const market = this.market(symbol);
         const parsed = this.parseTrades(data, market);
         for (let i = 0; i < parsed.length; i++) {
@@ -647,19 +641,16 @@ class kraken extends kraken$1["default"] {
         const first = this.safeDict(data, 0);
         const marketId = this.safeString(first, 'symbol');
         const symbol = this.safeSymbol(marketId);
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
         const interval = this.safeString(first, 'interval');
         const timeframe = this.findTimeframe(interval);
         const messageHash = this.getMessageHash('ohlcv', undefined, symbol);
-        let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
-        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-        if (stored === undefined) {
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            stored = new Cache.ArrayCacheByTimestamp(limit);
-            this.ohlcvs[symbol][timeframe] = stored;
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new Cache.ArrayCacheByTimestamp(limit);
         }
+        const stored = this.ohlcvs[symbol][timeframe];
         const ohlcvsLength = data.length;
         for (let i = 0; i < ohlcvsLength; i++) {
             const candle = this.safeDict(data, i);
@@ -873,19 +864,23 @@ class kraken extends kraken$1["default"] {
      */
     async watchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
         await this.loadMarkets();
-        const name = 'ohlc';
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
         const url = this.urls['api']['ws']['publicV2'];
         const requestId = this.requestId();
         const messageHash = this.getMessageHash('ohlcv', undefined, symbolValue);
+        const interval = this.safeInteger(this.timeframes, timeframe);
+        const candleParams = {
+            'channel': 'ohlc',
+            'symbol': [symbolValue],
+            'interval': interval,
+        };
+        if (interval === undefined) {
+            candleParams['interval'] = timeframe;
+        }
         const subscribe = {
             'method': 'subscribe',
-            'params': {
-                'channel': name,
-                'symbol': [symbolValue],
-                'interval': this.safeValue(this.timeframes, timeframe, timeframe),
-            },
+            'params': candleParams,
             'req_id': requestId,
         };
         const request = this.deepExtend(subscribe, params);
@@ -910,15 +905,19 @@ class kraken extends kraken$1["default"] {
         await this.loadMarkets();
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
-        const interval = this.safeString(this.timeframes, timeframe, timeframe);
-        const unsubMessageHash = 'unsubscribe:' + this.getMessageHash('ohlcv', interval, symbolValue);
+        const interval = this.safeInteger(this.timeframes, timeframe);
+        const candleParams = {
+            'channel': 'ohlc',
+            'symbol': [symbolValue],
+            'interval': interval,
+        };
+        if (interval === undefined) {
+            candleParams['interval'] = timeframe;
+        }
+        const unsubMessageHash = 'unsubscribe:' + this.getMessageHash('ohlcv', this.safeString(this.timeframes, timeframe, timeframe), symbolValue);
         const unsubscribe = {
             'method': 'unsubscribe',
-            'params': {
-                'channel': 'ohlc',
-                'symbol': [symbolValue],
-                'interval': this.safeValue(this.timeframes, timeframe, timeframe),
-            },
+            'params': candleParams,
             'req_id': this.requestId(),
         };
         const request = this.deepExtend(unsubscribe, params);
@@ -1062,7 +1061,8 @@ class kraken extends kraken$1["default"] {
             // carry fewer levels than the subscription and must not cap the book
             const limit = this.parseToInt(this.safeInteger(subscription, 'limit', 10));
             const asksLength = a.length;
-            const depth = this.parseToInt((asksLength > limit) ? asksLength : limit);
+            const depthValue = (asksLength > limit) ? asksLength : limit;
+            const depth = this.parseToInt(depthValue);
             const depths = this.safeDict(this.options, 'wsOrderBookDepths', {});
             const storedDepth = this.safeInteger(depths, symbol);
             if (!(symbol in this.orderbooks) || (storedDepth !== depth)) {
@@ -1191,7 +1191,7 @@ class kraken extends kraken$1["default"] {
         const url = this.urls['api']['ws']['private'];
         const client = this.client(url);
         const authenticated = 'authenticated';
-        let subscription = this.safeValue(client.subscriptions, authenticated);
+        let subscription = this.safeDict(client.subscriptions, authenticated);
         const now = this.seconds();
         const start = this.safeInteger(subscription, 'start');
         const expires = this.safeInteger(subscription, 'expires', -1);
@@ -1342,7 +1342,7 @@ class kraken extends kraken$1["default"] {
                 const trade = this.safeDict(allTrades, i, {});
                 const parsed = this.parseWsTrade(trade);
                 stored.append(parsed);
-                const symbol = this.safeString(parsed, 'symbol');
+                const symbol = parsed['symbol'];
                 if (symbol !== undefined) {
                     symbols[symbol] = true;
                 }
@@ -1466,6 +1466,7 @@ class kraken extends kraken$1["default"] {
                 this.orders = new Cache.ArrayCacheBySymbolById(limit);
             }
             const stored = this.orders;
+            const orderRows = this.orders;
             const symbols = {};
             for (let i = 0; i < allOrders.length; i++) {
                 const order = this.safeDict(allOrders, i, {});
@@ -1479,13 +1480,13 @@ class kraken extends kraken$1["default"] {
                     const newRawOrder = this.extend(previousOrder['info'], parsed['info']);
                     newOrder = this.parseWsOrder(newRawOrder);
                 }
-                const length = stored.length;
+                const length = orderRows.length;
                 if (length === limit && (previousOrder === undefined)) {
-                    const first = stored[0];
+                    const first = this.safeDict(orderRows, 0);
                     const symbolsByOrderId = this.safeDict(this.options, 'symbolsByOrderId', {});
                     const firstId = this.safeString(first, 'id');
                     if ((firstId !== undefined) && (firstId in symbolsByOrderId)) {
-                        delete symbolsByOrderId[firstId];
+                        this.options['symbolsByOrderId'] = this.omit(symbolsByOrderId, firstId);
                     }
                 }
                 stored.append(newOrder);
@@ -1811,8 +1812,8 @@ class kraken extends kraken$1["default"] {
                 'myTrades': this.handleMyTrades,
                 'orders': this.handleOrders,
             };
-            const method = this.safeValue(methods, channel);
-            if (method !== undefined) {
+            if (channel in methods) {
+                const method = methods[channel];
                 method.call(this, client, message);
             }
         }
@@ -1829,8 +1830,8 @@ class kraken extends kraken$1["default"] {
                 'cancel_all': this.handleCancelAllOrders,
                 'pong': this.handlePong,
             };
-            const method = this.safeValue(methods, event);
-            if (method !== undefined) {
+            if ((event !== undefined) && (event in methods)) {
+                const method = methods[event];
                 method.call(this, client, message);
             }
         }
