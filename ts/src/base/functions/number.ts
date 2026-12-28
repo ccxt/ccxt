@@ -220,7 +220,7 @@ const _decimalToPrecision = (x: any, roundingMode: number, numPrecisionDigits: a
         }
         let missing = x % numPrecisionDigits;
         // See: https://github.com/ccxt/ccxt/pull/6486
-        missing = Number (_decimalToPrecision (missing, ROUND, 8, DECIMAL_PLACES, NO_PADDING));
+        missing = Number (_decimalToPrecision (missing, ROUND, Math.max (newNumPrecisionDigits + 4, 8), DECIMAL_PLACES, NO_PADDING));
         const fpError = _decimalToPrecision (missing / numPrecisionDigits, ROUND, Math.max (newNumPrecisionDigits, 8), DECIMAL_PLACES, NO_PADDING);
         if (precisionFromString (fpError) !== 0) {
             if (roundingMode === ROUND) {
