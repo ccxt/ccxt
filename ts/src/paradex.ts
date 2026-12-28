@@ -1134,7 +1134,10 @@ export default class paradex extends Exchange {
         //     }
         //
         const data: Dict[] = this.marketsV2Results (response);
-        const first: Dict = this.safeDict (data, 0, {});
+        const first = this.safeDict (data, 0);
+        if (first === undefined) {
+            throw new BadSymbol (this.id + ' fetchTradingFee() could not find a trading fee for ' + symbol);
+        }
         return this.parseTradingFee (first, market);
     }
 
@@ -1538,7 +1541,10 @@ export default class paradex extends Exchange {
         //     }
         //
         const data: Dict[] = this.summariesV2Results (response);
-        const ticker: Dict = this.safeDict (data, 0, {});
+        const ticker = this.safeDict (data, 0);
+        if (ticker === undefined) {
+            throw new BadSymbol (this.id + ' fetchTicker() could not find a ticker for ' + symbol);
+        }
         return this.parseTicker (ticker, market);
     }
 
@@ -1918,7 +1924,10 @@ export default class paradex extends Exchange {
         //     }
         //
         const data: Dict[] = this.summariesV2Results (response);
-        const interest: Dict = this.safeDict (data, 0, {});
+        const interest = this.safeDict (data, 0);
+        if (interest === undefined) {
+            throw new BadSymbol (this.id + ' fetchOpenInterest() could not find the open interest for ' + symbol);
+        }
         return this.parseOpenInterest (interest, market);
     }
 
@@ -3815,7 +3824,10 @@ export default class paradex extends Exchange {
         //     }
         //
         const data: Dict[] = this.summariesV2Results (response);
-        const greeks: Dict = this.safeDict (data, 0, {});
+        const greeks = this.safeDict (data, 0);
+        if (greeks === undefined) {
+            throw new BadSymbol (this.id + ' fetchGreeks() could not find the greeks for ' + symbol);
+        }
         return this.parseGreeks (greeks, market);
     }
 
@@ -3993,7 +4005,10 @@ export default class paradex extends Exchange {
         //     }
         //
         const data: Dict[] = this.summariesV2Results (response);
-        const chain = this.safeDict (data, 0, {});
+        const chain = this.safeDict (data, 0);
+        if (chain === undefined) {
+            throw new BadSymbol (this.id + ' fetchOption() could not find an option for ' + symbol);
+        }
         return this.parseOption (chain, undefined, market);
     }
 
