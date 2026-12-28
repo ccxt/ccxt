@@ -9479,9 +9479,9 @@ To resolve this, ensure your system clock is accurate to the millisecond. This s
 
 Below are OS-specific commands to automatically fix the problem (you can manually run commands from referenced files too, however oneliner handy commands might be useful for you). This scripts set automatic network time, using Cloudflare NTP server and forces immediate effect:
 
-- **Fix for Linux** : `curl -fsSL https://raw.githubusercontent.com/ccxt/ccxt/master/build/auto-time-sync-linux.sh | bash`
+- **Fix for Linux** : `curl -fsSL https://raw.githubusercontent.com/ccxt/ccxt/master/build/utils/time-sync/auto-time-sync-linux.sh | bash`
 - **Fix for Mac**: `sudo systemsetup -setusingnetworktime on && sudo systemsetup -setnetworktimeserver time.cloudflare.com && sudo sntp -sS time.cloudflare.com`
-- **Fix for Windows** (Run in *Powershell* as admin): `irm https://raw.githubusercontent.com/ccxt/ccxt/master/build/auto-time-sync-windows.ps1 | iex`
+- **Fix for Windows** (Run in *Powershell* as admin): `irm https://raw.githubusercontent.com/ccxt/ccxt/master/build/utils/time-sync/auto-time-sync-windows.ps1 | iex`
 
 #### 2. Network Latency or Delayed Requests
 If your device’s clock is correctly synchronized but network delays cause requests to take longer than the exchange’s accepted window (commonly around `5` seconds, though this varies by exchange), your request may be rejected.
