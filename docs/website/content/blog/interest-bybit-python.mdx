@@ -1,0 +1,58 @@
+---
+title: "How to track Bybit BTC open interest changes in Python"
+description: "Read hourly open interest for the Bybit BTC/USDT linear perpetual with CCXT and compare two observations exactly 24 hours apart."
+author: CCXT Team
+date: 2026-12-28T15:44:00Z
+tags: [tutorials, python, bybit, derivatives]
+---
+
+Volume counts how much traded during a period. Open interest measures
+the contracts still outstanding at a point in time. To measure a daily
+change, subtract two snapshots. Summing hourly open interest would count
+positions that stayed open many times over.
+
+For Bybit's linear BTC perpetual, CCXT exposes the amount in BTC as
+`openInterestAmount`. The inverse contract uses a different unit, so
+keep the settlement currency in the symbol.
+
+## Look up yesterday's matching timestamp
+
+Install `python -m pip install ccxt`, save as `interest.py` and run
+`python interest.py`. This is a public market data request.
+
+```python
+from decimal import Decimal
+import ccxt
+
+exchange = ccxt.bybit()
+rows = exchange.fetch_open_interest_history("BTC/USDT:USDT", "1h", limit=30)
+samples = {
+    row["timestamp"]: Decimal(str(row["openInterestAmount"]))
+    for row in rows
+    if row.get("timestamp") is not None and row.get("openInterestAmount") is not None
+}
+if not samples:
+    raise ValueError("No BTC open interest observations")
+latest = max(samples)
+earlier = latest - 86_400_000
+if earlier not in samples:
+    raise ValueError("No matching observation 24 hours earlier")
+before, after = samples[earlier], samples[latest]
+print(exchange.iso8601(earlier), before, "BTC")
+print(exchange.iso8601(latest), after, "BTC")
+print("Change in BTC", after - before)
+if before > 0:
+    print(f"Change {(after - before) / before:+.2%}")
+```
+
+## Why request 30 rows for one day?
+
+Twenty-four hourly observations span 23 hours from the first to the last.
+You need at least 25 observations for a full day with no gaps. A few
+extra rows give the lookup room if the exchange skipped an intermediate
+hour. If the exact comparison point is absent, the script stops.
+
+A move from 20,000 to 21,000 BTC prints +5.00%. That number alone cannot
+tell you whether buyers or sellers initiated more trades. Each outstanding
+contract has a long and a short side. For the cost of holding a position,
+look at [perpetual funding rates](/blog/compare-crypto-funding-rates-typescript).
