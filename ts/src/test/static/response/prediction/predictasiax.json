@@ -95,7 +95,7 @@
                         "asks": [],
                         "mid": "0.07"
                     },
-                    "/markets/btc-200000-hit-2026": {
+                    "v1/markets/btc-200000-hit-2026": {
                         "ok": true,
                         "api_version": "v1",
                         "data": {
@@ -169,148 +169,132 @@
         ],
         "fetchOHLCV": [
             {
-                "description": "fetchOHLCV builds candles from the probability history",
+                "description": "fetchOHLCV reads the candles of the YES outcome",
                 "method": "fetchOHLCV",
                 "input": [
                     "BTC_200000_HIT_2026:YES",
-                    "1h",
-                    null,
-                    null,
-                    {
-                        "range": "6h"
-                    }
+                    "1d",
+                    1796428800000,
+                    2
                 ],
-                "httpResponse": [
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526056097
+                "httpResponse": {
+                    "ok": true,
+                    "data": {
+                        "market_id": "btc-200000-hit-2026",
+                        "interval": "1d",
+                        "side": "yes",
+                        "start_ms": 1796428800000,
+                        "end_ms": 1796601600000,
+                        "candles": [
+                            {
+                                "start_ms": 1796428800000,
+                                "open": "0.09",
+                                "high": "0.98",
+                                "low": "0.02",
+                                "close": "0.96",
+                                "volume": "20022",
+                                "volume_usdt": "12535.201",
+                                "trades": 1154
+                            },
+                            {
+                                "start_ms": 1796515200000,
+                                "open": "0.93",
+                                "high": "0.97",
+                                "low": "0.02",
+                                "close": "0.39",
+                                "volume": "14924.7798",
+                                "volume_usdt": "8081.72618",
+                                "trades": 801
+                            }
+                        ]
                     },
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526078487
-                    },
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526104860
-                    },
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526130999
-                    },
-                    {
-                        "probability": 0.08,
-                        "time": 1796526223912
-                    },
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526253258
-                    },
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526283535
-                    },
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526310980
-                    },
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526343680
-                    },
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526370698
-                    },
-                    {
-                        "probability": 0.08,
-                        "time": 1796526405467
-                    },
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526448339
+                    "meta": {
+                        "request_id": "bb8118ce3f654d63b25d9bff",
+                        "api_version": "v1",
+                        "timestamp_ms": 1798433032202
                     }
-                ],
+                },
                 "parsedResponse": [
                     [
-                        1796526000000,
-                        0.0687,
-                        0.08,
-                        0.0687,
-                        0.0687,
-                        null
+                        1796428800000,
+                        0.09,
+                        0.98,
+                        0.02,
+                        0.96,
+                        20022.0
+                    ],
+                    [
+                        1796515200000,
+                        0.93,
+                        0.97,
+                        0.02,
+                        0.39,
+                        14924.7798
                     ]
                 ]
             },
             {
-                "description": "fetchOHLCV of NO inverts the probability",
+                "description": "fetchOHLCV reads the candles of the NO outcome",
                 "method": "fetchOHLCV",
                 "input": [
                     "BTC_200000_HIT_2026:NO",
-                    "1h",
-                    null,
-                    null,
-                    {
-                        "range": "6h"
-                    }
+                    "1d",
+                    1796428800000,
+                    2
                 ],
-                "httpResponse": [
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526056097
+                "httpResponse": {
+                    "ok": true,
+                    "data": {
+                        "market_id": "btc-200000-hit-2026",
+                        "interval": "1d",
+                        "side": "no",
+                        "start_ms": 1796428800000,
+                        "end_ms": 1796601600000,
+                        "candles": [
+                            {
+                                "start_ms": 1796428800000,
+                                "open": "0.91",
+                                "high": "0.98",
+                                "low": "0.02",
+                                "close": "0.04",
+                                "volume": "20022",
+                                "volume_usdt": "12535.201",
+                                "trades": 1154
+                            },
+                            {
+                                "start_ms": 1796515200000,
+                                "open": "0.07",
+                                "high": "0.98",
+                                "low": "0.03",
+                                "close": "0.61",
+                                "volume": "14924.7798",
+                                "volume_usdt": "8081.72618",
+                                "trades": 801
+                            }
+                        ]
                     },
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526078487
-                    },
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526104860
-                    },
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526130999
-                    },
-                    {
-                        "probability": 0.08,
-                        "time": 1796526223912
-                    },
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526253258
-                    },
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526283535
-                    },
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526310980
-                    },
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526343680
-                    },
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526370698
-                    },
-                    {
-                        "probability": 0.08,
-                        "time": 1796526405467
-                    },
-                    {
-                        "probability": 0.0687,
-                        "time": 1796526448339
+                    "meta": {
+                        "request_id": "28c90dce321a435f8386f141",
+                        "api_version": "v1",
+                        "timestamp_ms": 1798433032619
                     }
-                ],
+                },
                 "parsedResponse": [
                     [
-                        1796526000000,
-                        0.9313,
-                        0.9313,
-                        0.92,
-                        0.9313,
-                        null
+                        1796428800000,
+                        0.91,
+                        0.98,
+                        0.02,
+                        0.04,
+                        20022.0
+                    ],
+                    [
+                        1796515200000,
+                        0.07,
+                        0.98,
+                        0.03,
+                        0.61,
+                        14924.7798
                     ]
                 ]
             }
@@ -615,7 +599,7 @@
                             "tierBased": false,
                             "feeSide": "quote",
                             "precision": {
-                                "amount": 0.000001,
+                                "amount": 1e-06,
                                 "price": 0.001
                             },
                             "limits": {
@@ -648,7 +632,7 @@
                                     "settleFraction": null,
                                     "price": 0.4887,
                                     "precision": {
-                                        "amount": 0.000001,
+                                        "amount": 1e-06,
                                         "price": 0.001
                                     },
                                     "info": {
@@ -667,7 +651,7 @@
                                     "settleFraction": null,
                                     "price": 0.5113,
                                     "precision": {
-                                        "amount": 0.000001,
+                                        "amount": 1e-06,
                                         "price": 0.001
                                     },
                                     "info": {
@@ -725,7 +709,7 @@
                             "tierBased": false,
                             "feeSide": "quote",
                             "precision": {
-                                "amount": 0.000001,
+                                "amount": 1e-06,
                                 "price": 0.001
                             },
                             "limits": {
@@ -758,7 +742,7 @@
                                     "settleFraction": null,
                                     "price": 0.1801,
                                     "precision": {
-                                        "amount": 0.000001,
+                                        "amount": 1e-06,
                                         "price": 0.001
                                     },
                                     "info": {
@@ -777,7 +761,7 @@
                                     "settleFraction": null,
                                     "price": 0.8199,
                                     "precision": {
-                                        "amount": 0.000001,
+                                        "amount": 1e-06,
                                         "price": 0.001
                                     },
                                     "info": {
@@ -835,7 +819,7 @@
                             "tierBased": false,
                             "feeSide": "quote",
                             "precision": {
-                                "amount": 0.000001,
+                                "amount": 1e-06,
                                 "price": 0.001
                             },
                             "limits": {
@@ -868,7 +852,7 @@
                                     "settleFraction": null,
                                     "price": 0.08,
                                     "precision": {
-                                        "amount": 0.000001,
+                                        "amount": 1e-06,
                                         "price": 0.001
                                     },
                                     "info": {
@@ -887,7 +871,7 @@
                                     "settleFraction": null,
                                     "price": 0.92,
                                     "precision": {
-                                        "amount": 0.000001,
+                                        "amount": 1e-06,
                                         "price": 0.001
                                     },
                                     "info": {
@@ -1282,7 +1266,7 @@
                 }
             },
             {
-                "description": "fetchOrder of a subaccount finds the order in the listing",
+                "description": "fetchOrder of a subaccount",
                 "method": "fetchOrder",
                 "input": [
                     "9f0c2b1e-0000-4000-8000-000000000001",
@@ -1294,36 +1278,18 @@
                 "httpResponse": {
                     "ok": true,
                     "data": {
-                        "orders": [
-                            {
-                                "id": "9f0c2b1e-0000-4000-8000-000000000001",
-                                "market_id": "btc-200000-hit-2026",
-                                "side": "YES",
-                                "action": "BUY",
-                                "kind": "LIMIT",
-                                "price": "0.03",
-                                "size": "10",
-                                "filled_size": "4",
-                                "status": "PARTIAL",
-                                "client_order_id": "ccxt-static-1",
-                                "created_at_ms": 1796183714306,
-                                "updated_at_ms": 1796183715000
-                            },
-                            {
-                                "id": "9f0c2b1e-0000-4000-8000-000000000002",
-                                "market_id": "btc-200000-hit-2026",
-                                "side": "NO",
-                                "action": "SELL",
-                                "kind": "POST_ONLY",
-                                "price": "0.975",
-                                "size": "2.5",
-                                "filled_size": "2.5",
-                                "status": "FILLED",
-                                "created_at_ms": 1796183800000,
-                                "updated_at_ms": 1796183900000
-                            }
-                        ],
-                        "next_cursor": null
+                        "id": "9f0c2b1e-0000-4000-8000-000000000001",
+                        "market_id": "btc-200000-hit-2026",
+                        "side": "YES",
+                        "action": "BUY",
+                        "kind": "LIMIT",
+                        "price": "0.03",
+                        "size": "10",
+                        "filled_size": "4",
+                        "status": "PARTIAL",
+                        "client_order_id": "ccxt-static-1",
+                        "created_at_ms": 1796183714306,
+                        "updated_at_ms": 1796183715000
                     }
                 },
                 "parsedResponse": {

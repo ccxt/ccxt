@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { Precise } from '../base/Precise.js';
 import { TICK_SIZE, TRUNCATE, ROUND, DECIMAL_PLACES, NO_PADDING } from '../base/functions/number.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, DuplicateOrderId, ExchangeError, ExchangeNotAvailable, InsufficientFunds, InvalidNonce, InvalidOrder, MarketClosed, NotSupported, OnMaintenance, OrderImmediatelyFillable, OrderNotFound, PermissionDenied, RateLimitExceeded, RequestTimeout } from '../base/errors.js';
-import type { Balances, Bool, Dict, Int, Market, Num, OHLCV, OrderSide, OrderType, Str, Strings, PredictionEvent, fetchEventsParams, PredictionTicker, PredictionTickers, PredictionOrder, PredictionOrderBook, PredictionOrderRequest, PredictionPosition, PredictionOpenInterest, PredictionTradingFee, NullableDict, Endpoint, List, Status, int } from '../base/types.js';
+import type { Balances, Bool, Dict, Int, Market, Num, OHLCV, OrderSide, OrderType, Str, Strings, PredictionEvent, fetchEventsParams, PredictionTicker, PredictionTickers, PredictionOrder, PredictionOrderBook, PredictionOrderRequest, PredictionPosition, PredictionOpenInterest, PredictionTradingFee, NullableDict, Endpoint, Status, int } from '../base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -65,6 +65,7 @@ export default class predictasiax extends Exchange {
                 '1m': 60000,
                 '5m': 300000,
                 '15m': 900000,
+                '30m': 1800000,
                 '1h': 3600000,
                 '4h': 14400000,
                 '1d': 86400000,
@@ -85,7 +86,7 @@ export default class predictasiax extends Exchange {
                         'markets': { 'cost': 1 } as Endpoint<Dict>,
                         'markets/{id}': { 'cost': 1 } as Endpoint<Dict>,
                         'markets/{id}/orderbook': { 'cost': 1 } as Endpoint<Dict>,
-                        'markets/{id}/price-history': { 'cost': 1 } as Endpoint<List>,
+                        'markets/{id}/candles': { 'cost': 1 } as Endpoint<Dict>,
                         'events': { 'cost': 1 } as Endpoint<Dict>,
                         'events/{id}': { 'cost': 1 } as Endpoint<Dict>,
                         'fees/estimate': { 'cost': 1 } as Endpoint<Dict>,
@@ -182,9 +183,8 @@ export default class predictasiax extends Exchange {
                 'marketsPageLimit': 100, // GET /v1/markets serves at most 100 per page
                 'maxMarketPages': 20,
                 'ordersPageLimit': 200, // GET /v1/orders serves at most 200 per page
-                'fetchOrderMaxPages': 5,
                 'clientOrderIdPrefix': 'ccxt-',
-                'subaccountSlot': undefined, // 0..63; undefined = the main account
+                'subaccountSlot': undefined, // 0..999; undefined = the main account
                 'paf': { 'base': '20', 'floor': '8', 'ceiling': '25' }, // taker fee curve, bps
                 'eventScopeParams': [ 'category' ],
             },
@@ -439,7 +439,7 @@ export default class predictasiax extends Exchange {
      * @param {string} outcomeSymbol outcome handle (MARKET:YES), outcome id (market_id:yes) or market id
      * @returns {object} the outcome
      */
-    override async fetchOutcome (outcomeSymbol: string): Promise<any> {
+    override async fetchOutcome (outcomeSymbol: string): Promise<Dict> {
         let marketId = outcomeSymbol;
         let label = 'YES';
         const colon = outcomeSymbol.indexOf (':');
@@ -1015,13 +1015,13 @@ export default class predictasiax extends Exchange {
     /**
      * @method
      * @name predictasiax#fetchOHLCV
-     * @description builds candles from the probability history (GET /v1/markets/{id}/price-history); the volume column is undefined
+     * @description fetches candles built from the market's trades (GET /v1/markets/{id}/candles); the volume is in shares
      * @see https://docs.predictasiax.com/openapi
      * @param {string} outcome outcome handle
-     * @param {string} timeframe 1m, 5m, 15m, 1h, 4h, 1d
+     * @param {string} timeframe 1m, 5m, 15m, 30m, 1h, 4h, 1d
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum number of candles to return
-     * @param {object} [params] range: 1h, 6h, 1d, 7d, 30d or 90d (chosen from since / limit when omitted)
+     * @param {int} [limit] the maximum number of candles to return (default 300, max 1000)
+     * @param {object} [params] end_ms: timestamp in ms of the end of the range
      * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
      */
     override async fetchOHLCV (outcome: string, timeframe: string = '1h', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
@@ -1030,80 +1030,49 @@ export default class predictasiax extends Exchange {
         const side = this.safeString (resolved, 'side');
         const duration = this.safeInteger (this.timeframes, timeframe);
         if (duration === undefined) {
-            throw new BadRequest (this.id + ' fetchOHLCV () timeframe must be one of 1m, 5m, 15m, 1h, 4h, 1d');
+            throw new BadRequest (this.id + ' fetchOHLCV () timeframe must be one of 1m, 5m, 15m, 30m, 1h, 4h, 1d');
         }
-        let rangeValue = this.safeString (params, 'range');
-        const query = this.omit (params, 'range');
-        const now = this.milliseconds ();
-        if (rangeValue === undefined) {
-            let span = 86400000;
-            if (since !== undefined) {
-                span = now - since;
-            } else if (limit !== undefined) {
-                span = limit * duration;
-            }
-            const rangeNames: string[] = [ '1h', '6h', '1d', '7d', '30d' ];
-            const rangeSpans: number[] = [ 3600000, 21600000, 86400000, 604800000, 2592000000 ];
-            rangeValue = '90d';
-            const rangeNamesLength = rangeNames.length;
-            for (let i = 0; i < rangeNamesLength; i++) {
-                const rangeSpan = this.safeInteger (rangeSpans, i, 0);
-                if (span <= rangeSpan) {
-                    rangeValue = this.safeString (rangeNames, i);
-                    break;
-                }
-            }
+        const request: Dict = {
+            'id': marketId,
+            'interval': timeframe,
+            'side': side,
+        };
+        if (since !== undefined) {
+            request['start_ms'] = since;
         }
-        const response = await this.publicGetMarketsIdPriceHistory (this.extend ({ 'id': marketId, 'range': rangeValue }, query));
+        if (limit !== undefined) {
+            request['limit'] = Math.min (limit, 1000);
+        }
+        const response = await this.publicGetMarketsIdCandles (this.extend (request, params));
         //
-        //     [ { "probability": 0.08, "time": 1796440622510 }, ... ]
+        //     {
+        //         "ok": true,
+        //         "data": {
+        //             "market_id": "btc-200000-hit-2026",
+        //             "interval": "1d",
+        //             "side": "yes",
+        //             "start_ms": 1796342400000,
+        //             "end_ms": 1796601600000,
+        //             "candles": [
+        //                 { "start_ms": 1796428800000, "open": "0.09", "high": "0.98", "low": "0.02", "close": "0.96", "volume": "20022", "volume_usdt": "12535.201", "trades": 1154 }
+        //             ]
+        //         }
+        //     }
         //
-        const points = response as Dict[];
-        const sorted: Dict[] = this.sortBy (points, 'time');
-        const result: OHLCV[] = [];
-        const durationString = this.numberToString (duration);
-        let bucketStart: Str = '0';
-        let hasBucket = false;
-        let open: Str = '0';
-        let high: Str = '0';
-        let low: Str = '0';
-        let close: Str = '0';
-        const sortedLength = sorted.length;
-        for (let i = 0; i < sortedLength; i++) {
-            const point = this.safeDict (sorted, i, {});
-            const t = this.safeString (point, 'time');
-            let p = this.safeString (point, 'probability');
-            if ((t === undefined) || (p === undefined)) {
-                continue;
-            }
-            if (side === 'no') {
-                p = Precise.stringSub ('1', p);
-            }
-            const bucket: Str = Precise.stringSub (t, Precise.stringMod (t, durationString));
-            if (!hasBucket || !Precise.stringEq (bucketStart, bucket)) {
-                if (hasBucket) {
-                    result.push ([ this.parseToInt (bucketStart), this.parseNumber (open), this.parseNumber (high), this.parseNumber (low), this.parseNumber (close), undefined ]);
-                }
-                hasBucket = true;
-                bucketStart = bucket;
-                open = p;
-                high = p;
-                low = p;
-                close = p;
-            } else {
-                if (Precise.stringGt (p, high)) {
-                    high = p;
-                }
-                if (Precise.stringLt (p, low)) {
-                    low = p;
-                }
-                close = p;
-            }
-        }
-        if (hasBucket) {
-            result.push ([ this.parseToInt (bucketStart), this.parseNumber (open), this.parseNumber (high), this.parseNumber (low), this.parseNumber (close), undefined ]);
-        }
-        return this.filterBySinceLimit (result, since, limit, 0) as OHLCV[];
+        const data = this.safeDict (response, 'data', {});
+        const candles: Dict[] = this.safeList (data, 'candles', []);
+        return this.parseOHLCVs (candles, undefined, timeframe, since, limit);
+    }
+
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
+        return [
+            this.safeInteger (ohlcv, 'start_ms'),
+            this.safeNumber (ohlcv, 'open'),
+            this.safeNumber (ohlcv, 'high'),
+            this.safeNumber (ohlcv, 'low'),
+            this.safeNumber (ohlcv, 'close'),
+            this.safeNumber (ohlcv, 'volume'),
+        ];
     }
 
     /**
@@ -1141,7 +1110,7 @@ export default class predictasiax extends Exchange {
         };
     }
 
-    override calculateFee (symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker = 'taker', params: Dict = {}) {
+    override calculateFee (symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker = 'taker', params: Dict = {}): { type: string, currency: string, rate: number, cost: number } {
         if (takerOrMaker === 'maker') {
             return { 'type': takerOrMaker, 'currency': 'USDT', 'rate': 0, 'cost': 0 };
         }
@@ -1202,7 +1171,7 @@ export default class predictasiax extends Exchange {
      * @name predictasiax#fetchBalance
      * @description fetches the trading balance (USDT) of the key's account or subaccount
      * @see https://docs.predictasiax.com/openapi
-     * @param {object} [params] subaccount_slot (0..63)
+     * @param {object} [params] subaccount_slot (0..999)
      * @returns {object} a balance structure
      */
     override async fetchBalance (params: Dict = {}): Promise<Balances> {
@@ -1239,7 +1208,7 @@ export default class predictasiax extends Exchange {
      * @description fetches open positions (shares held per outcome)
      * @see https://docs.predictasiax.com/openapi
      * @param {string[]} [outcomes] keep only these outcomes
-     * @param {object} [params] subaccount_slot (0..63)
+     * @param {object} [params] subaccount_slot (0..999)
      * @returns {object[]} a list of prediction position structures
      */
     override async fetchPositions (outcomes: Strings = undefined, params: Dict = {}): Promise<PredictionPosition[]> {
@@ -1447,7 +1416,7 @@ export default class predictasiax extends Exchange {
      * @param {string} side 'buy' opens or adds to the outcome, 'sell' sells shares of it you hold
      * @param {float} amount shares (at most 6 decimals)
      * @param {float} [price] limit price 0.0001..0.9999 (required unless type is market)
-     * @param {object} [params] timeInForce (GTC, IOC, FOK, PO), postOnly, clientOrderId, subaccount_slot (0..63),
+     * @param {object} [params] timeInForce (GTC, IOC, FOK, PO), postOnly, clientOrderId, subaccount_slot (0..999),
      * on_behalf_of (a connected user's pxu_... or the bld_... account that approved you)
      * @returns {object} a prediction order structure
      */
@@ -1807,53 +1776,23 @@ export default class predictasiax extends Exchange {
     /**
      * @method
      * @name predictasiax#fetchOrder
-     * @description fetches one order by id (GET /v1/orders/{id}); a subaccount order, which that endpoint does not
-     * serve, is found by paging through GET /v1/orders
+     * @description fetches one order by id, wherever it is in its life (GET /v1/orders/{id})
      * @see https://docs.predictasiax.com/openapi
      * @param {string} id the order id
-     * @param {string} [outcome] outcome handle, narrows the paged search to its market
-     * @param {object} [params] subaccount_slot
+     * @param {string} [outcome] not used by predictasiax fetchOrder ()
+     * @param {object} [params] subaccount_slot (0..999)
      * @returns {object} a prediction order structure
      */
     async fetchOrder (id: string, outcome: Str = undefined, params: Dict = {}): Promise<PredictionOrder> {
-        const slot = this.safeInteger (params, 'subaccount_slot', this.safeInteger (this.options, 'subaccountSlot'));
-        if ((slot === undefined) || (slot === 0)) {
-            try {
-                const response = await this.privateGetOrdersId (this.extend ({ 'id': id }, this.omit (params, 'subaccount_slot')));
-                //
-                //     { "ok": true, "data": { ...the same fields as a GET /v1/orders item... } }
-                //
-                const orderRow = this.safeDict (response, 'data', {});
-                return this.parsePredictionOrder (orderRow);
-            } catch (e) {
-                // NOT_FOUND / NOT_SUPPORTED: look through the listing below
-                if (!(e instanceof BadRequest) && !(e instanceof NotSupported)) {
-                    throw e;
-                }
-            }
-        }
-        const maxPages = this.safeInteger (this.options, 'fetchOrderMaxPages', 5);
-        let cursor: Str = undefined;
-        for (let p = 0; p < maxPages; p++) {
-            let pageParams = params;
-            if (cursor !== undefined) {
-                pageParams = this.extend (params, { 'cursor': cursor });
-            }
-            const page = await this.fetchOrdersPage (outcome, undefined, undefined, undefined, pageParams);
-            const rows: Dict[] = this.safeList (page, 'orders', []);
-            const rowsLength = rows.length;
-            for (let i = 0; i < rowsLength; i++) {
-                const order = this.parsePredictionOrder (this.safeDict (rows, i, {}));
-                if (this.safeString (order, 'id') === id) {
-                    return order;
-                }
-            }
-            cursor = this.safeString (page, 'cursor');
-            if (cursor === undefined) {
-                break;
-            }
-        }
-        throw new OrderNotFound (this.id + ' order ' + id + ' not found in the latest orders');
+        const request: Dict = {
+            'id': id,
+        };
+        const response = await this.privateGetOrdersId (this.withAccount (request, params));
+        //
+        //     { "ok": true, "data": { ...the same fields as a GET /v1/orders item... } }
+        //
+        const orderRow = this.safeDict (response, 'data', {});
+        return this.parsePredictionOrder (orderRow);
     }
 
     /**
@@ -1999,6 +1938,9 @@ export default class predictasiax extends Exchange {
         }
         const feedback = this.id + ' ' + body;
         if (errorCode !== undefined) {
+            if ((errorCode === 'NOT_FOUND') && (url.indexOf ('/orders/') >= 0)) {
+                throw new OrderNotFound (feedback);
+            }
             this.throwExactlyMatchedException (this.exceptions['exact'], errorCode, feedback);
             this.throwBroadlyMatchedException (this.exceptions['broad'], errorCode, feedback);
             if (code === 404) {

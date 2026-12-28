@@ -5,7 +5,7 @@
 
 // -------------------------------------------------------------------------------
 
-import { Dict, List } from '../../base/types.js';
+import { Dict } from '../../base/types.js';
 import { default as _Exchange } from '../../base/PredictionExchange.js';
 
 abstract class Exchange extends _Exchange {
@@ -25,8 +25,8 @@ abstract class Exchange extends _Exchange {
         return this.request ('markets/{id}/orderbook', [ 'public' ], 'GET', params, { 'cost': 1 });
     }
 
-    publicGetMarketsIdPriceHistory (params = {}): Promise<List> {
-        return this.request ('markets/{id}/price-history', [ 'public' ], 'GET', params, { 'cost': 1 });
+    publicGetMarketsIdCandles (params = {}): Promise<Dict> {
+        return this.request ('markets/{id}/candles', [ 'public' ], 'GET', params, { 'cost': 1 });
     }
 
     publicGetEvents (params = {}): Promise<Dict> {

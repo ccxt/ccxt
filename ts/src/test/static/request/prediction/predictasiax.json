@@ -37,17 +37,23 @@
         ],
         "fetchOHLCV": [
             {
-                "description": "fetchOHLCV with an explicit range",
+                "description": "fetchOHLCV with since and limit",
                 "method": "fetchOHLCV",
-                "url": "https://api.predictasiax.com/v1/markets/btc-200000-hit-2026/price-history?range=1d",
+                "url": "https://api.predictasiax.com/v1/markets/btc-200000-hit-2026/candles?interval=1h&side=yes&start_ms=1796428800000&limit=3",
                 "input": [
                     "BTC_200000_HIT_2026:YES",
                     "1h",
-                    null,
-                    null,
-                    {
-                        "range": "1d"
-                    }
+                    1796428800000,
+                    3
+                ]
+            },
+            {
+                "description": "fetchOHLCV of the NO outcome",
+                "method": "fetchOHLCV",
+                "url": "https://api.predictasiax.com/v1/markets/btc-200000-hit-2026/candles?interval=1d&side=no",
+                "input": [
+                    "BTC_200000_HIT_2026:NO",
+                    "1d"
                 ]
             }
         ],
@@ -193,9 +199,9 @@
                 ]
             },
             {
-                "description": "fetchOrder of a subaccount pages the order list",
+                "description": "fetchOrder of a subaccount",
                 "method": "fetchOrder",
-                "url": "https://api.predictasiax.com/v1/orders?limit=200&subaccount_slot=2",
+                "url": "https://api.predictasiax.com/v1/orders/9f0c2b1e-0000-4000-8000-000000000001?subaccount_slot=2",
                 "input": [
                     "9f0c2b1e-0000-4000-8000-000000000001",
                     null,
