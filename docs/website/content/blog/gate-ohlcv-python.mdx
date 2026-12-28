@@ -1,0 +1,42 @@
+---
+title: "How to get OHLCV candles from Gate in Python with CCXT"
+description: "Download the last 24 complete hourly BTC/USDT spot candles from Gate, check for missing hours and save the result to CSV."
+author: CCXT Team
+date: 2026-12-28T16:35:00Z
+tags: [tutorials, python, gate, ohlcv]
+---
+
+Gate's spot candlestick endpoint puts the closing price before the opening price. CCXT returns the familiar order of time, open, high, low, close and volume. That makes it easier to feed the same CSV reader with data from different exchanges.
+
+Install `python -m pip install ccxt`, save as `candles.py` and run `python candles.py`. No account is needed.
+
+```python
+import csv
+import ccxt
+
+gate = ccxt.gate()
+hour = 3_600_000
+end = gate.milliseconds() // hour * hour
+start = end - 24 * hour
+rows = gate.fetch_ohlcv("BTC/USDT", "1h", since=start, limit=25)
+closed = [row for row in rows if start <= row[0] < end]
+if [row[0] for row in closed] != list(range(start, end, hour)):
+    raise ValueError("Expected 24 consecutive hourly candles")
+
+with open("gate-btc.csv", "x", newline="", encoding="utf-8") as file:
+    writer = csv.writer(file)
+    writer.writerow(["utc", "open", "high", "low", "close", "volume_btc"])
+    for timestamp, *values in closed:
+        writer.writerow([gate.iso8601(timestamp), *values])
+print("Last closed price", closed[-1][4], "USDT")
+```
+
+## Why request 25 rows?
+
+At 10:37 UTC, the latest complete candle started at 09:00. Asking for an extra row leaves room for the open 10:00 candle. The timestamp filter discards it. The script checks every expected hour before opening the file. Rename the previous export before running again because `"x"` prevents accidental replacement.
+
+For an earlier window, change `end` to an earlier hour boundary. You can also pass a custom cutoff using `params={"until": end - 1}` with the start time. CCXT converts milliseconds to Gate's seconds internally.
+
+When downloading several windows, reuse the Gate client so its default rate limiter can pace requests. If Gate rearranges the candle fields, upgrading to a CCXT version that handles the new layout can keep your CSV columns unchanged.
+
+To compare a week of hourly closes on multiple venues, see [historical OHLCV in Python](/blog/historical-ohlcv-python).
