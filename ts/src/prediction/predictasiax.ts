@@ -181,7 +181,7 @@ export default class predictasiax extends Exchange {
             },
             'options': {
                 'marketsPageLimit': 100, // GET /v1/markets serves at most 100 per page
-                'maxMarketPages': 20,
+                'maxMarketPages': 1000, // a safety bound: paging ends with the last page
                 'ordersPageLimit': 200, // GET /v1/orders serves at most 200 per page
                 'clientOrderIdPrefix': 'ccxt-',
                 'subaccountSlot': undefined, // 0..999; undefined = the main account
@@ -296,7 +296,7 @@ export default class predictasiax extends Exchange {
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
         const limit = this.safeInteger (this.options, 'marketsPageLimit', 100);
-        const maxPages = this.safeInteger (this.options, 'maxMarketPages', 20);
+        const maxPages = this.safeInteger (this.options, 'maxMarketPages', 1000);
         let cursor: Str = undefined;
         const result: Market[] = [];
         for (let page = 0; page < maxPages; page++) {
@@ -518,7 +518,7 @@ export default class predictasiax extends Exchange {
             'description': this.safeString (info, 'question'),
             'slug': marketId,
             'category': category,
-            'tags': tags,
+            'tags': this.arrayConcat (tags, []), // a plain list: the Go event type reads no string[]
             'markets': [ market ],
             'mutuallyExclusive': true,
             'active': this.safeBool (market, 'active'),
@@ -576,7 +576,7 @@ export default class predictasiax extends Exchange {
             'description': this.safeString (raw, 'description'),
             'slug': eventId,
             'category': category,
-            'tags': tags,
+            'tags': this.arrayConcat (tags, []), // a plain list: the Go event type reads no string[]
             'markets': markets,
             'mutuallyExclusive': true,
             'active': active,
@@ -797,9 +797,9 @@ export default class predictasiax extends Exchange {
 
     // ----------------------------------------------------------------- market data
 
-    bookLevels (book: Dict, key: string, mirror: boolean): number[][] {
+    bookLevels (book: Dict, key: string, mirror: boolean): Num[][] {
         const levels: Dict[] = this.safeList (book, key, []);
-        const levelsOut: number[][] = [];
+        const levelsOut: Num[][] = [];
         const levelsLength = levels.length;
         for (let i = 0; i < levelsLength; i++) {
             const level = this.safeDict (levels, i, {});
@@ -842,17 +842,17 @@ export default class predictasiax extends Exchange {
             bids = this.bookLevels (book, 'asks', true);
             asks = this.bookLevels (book, 'bids', true);
         }
-        bids = this.sortBy (bids, 0, true);
-        asks = this.sortBy (asks, 0);
+        let bidsValue: Num[][] = this.sortBy (bids, 0, true);
+        let asksValue: Num[][] = this.sortBy (asks, 0);
         if (limit !== undefined) {
-            bids = this.arraySlice (bids, 0, limit);
-            asks = this.arraySlice (asks, 0, limit);
+            bidsValue = this.arraySlice (bidsValue, 0, limit);
+            asksValue = this.arraySlice (asksValue, 0, limit);
         }
         const timestamp = this.milliseconds ();
         return this.safePredictionOrderBook ({
             'outcome': this.safeString (outcomeObj, 'outcome'),
-            'bids': bids,
-            'asks': asks,
+            'bids': bidsValue,
+            'asks': asksValue,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
             'nonce': undefined,
