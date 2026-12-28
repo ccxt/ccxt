@@ -353,6 +353,164 @@
         ],
         "createOrder": [
             {
+                "description": "spot explicit GTC limit buy",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT",
+                    "limit",
+                    "buy",
+                    0.001,
+                    30000,
+                    {
+                        "timeInForce": "GTC"
+                    }
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "side": "BUY",
+                    "orderType": "Limit",
+                    "qty": "0.001",
+                    "price": "30000",
+                    "timeInForce": "GTC"
+                }
+            },
+            {
+                "description": "linear explicit GTC limit buy",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "limit",
+                    "buy",
+                    0.001,
+                    30000,
+                    {
+                        "timeInForce": "GTC"
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "side": "BUY",
+                    "orderType": "Limit",
+                    "qty": "0.001",
+                    "price": "30000",
+                    "timeInForce": "GTC"
+                }
+            },
+            {
+                "description": "spot FOK with client order id",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT",
+                    "limit",
+                    "buy",
+                    0.001,
+                    30000,
+                    {
+                        "timeInForce": "FOK",
+                        "clientOrderId": "ccxt-example"
+                    }
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "side": "BUY",
+                    "orderType": "Limit",
+                    "qty": "0.001",
+                    "price": "30000",
+                    "timeInForce": "FOK",
+                    "orderLinkId": "ccxt-example"
+                }
+            },
+            {
+                "description": "swap hedged PostOnly with client order id",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "limit",
+                    "buy",
+                    0.001,
+                    30000,
+                    {
+                        "hedged": true,
+                        "clientOrderId": "ccxt-example",
+                        "postOnly": true
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "side": "BUY",
+                    "orderType": "Limit",
+                    "qty": "0.001",
+                    "price": "30000",
+                    "positionIdx": 1,
+                    "timeInForce": "PostOnly",
+                    "orderLinkId": "ccxt-example"
+                }
+            },
+            {
+                "description": "swap hedged IOC with client order id",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "limit",
+                    "buy",
+                    0.001,
+                    30000,
+                    {
+                        "hedged": true,
+                        "clientOrderId": "ccxt-example",
+                        "timeInForce": "IOC"
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "side": "BUY",
+                    "orderType": "Limit",
+                    "qty": "0.001",
+                    "price": "30000",
+                    "positionIdx": 1,
+                    "timeInForce": "IOC",
+                    "orderLinkId": "ccxt-example"
+                }
+            },
+            {
+                "description": "swap hedged FOK with client order id",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "limit",
+                    "buy",
+                    0.001,
+                    30000,
+                    {
+                        "hedged": true,
+                        "clientOrderId": "ccxt-example",
+                        "timeInForce": "FOK"
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "side": "BUY",
+                    "orderType": "Limit",
+                    "qty": "0.001",
+                    "price": "30000",
+                    "positionIdx": 1,
+                    "timeInForce": "FOK",
+                    "orderLinkId": "ccxt-example"
+                }
+            },
+            {
                 "description": "spot limit buy",
                 "method": "createOrder",
                 "url": "https://openapi.lbank.com/api/v3/order/create",
@@ -784,6 +942,37 @@
         ],
         "cancelOrder": [
             {
+                "description": "spot cancelOrder by client ID",
+                "method": "cancelOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/cancel",
+                "input": [
+                    "",
+                    "BTC/USDT",
+                    {
+                        "clientOrderId": "my-order-1"
+                    }
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "orderLinkId": "my-order-1"
+                }
+            },
+            {
+                "description": "linear cancelOrder by exchange ID",
+                "method": "cancelOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/cancel",
+                "input": [
+                    "11111111-2222-4333-8444-555555555555",
+                    "BTC/USDT:USDT"
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "orderId": "11111111-2222-4333-8444-555555555555"
+                }
+            },
+            {
                 "description": "cancel spot order",
                 "method": "cancelOrder",
                 "url": "https://openapi.lbank.com/api/v3/order/cancel",
@@ -909,6 +1098,37 @@
         ],
         "fetchOrder": [
             {
+                "description": "spot fetchOrder by client ID",
+                "method": "fetchOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/user/his/detail",
+                "input": [
+                    "",
+                    "BTC/USDT",
+                    {
+                        "clientOrderId": "my-order-1"
+                    }
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "orderLinkId": "my-order-1"
+                }
+            },
+            {
+                "description": "linear fetchOrder by exchange ID",
+                "method": "fetchOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/user/his/detail",
+                "input": [
+                    "11111111-2222-4333-8444-555555555555",
+                    "BTC/USDT:USDT"
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "orderId": "11111111-2222-4333-8444-555555555555"
+                }
+            },
+            {
                 "description": "spot order",
                 "method": "fetchOrder",
                 "url": "https://openapi.lbank.com/api/v3/order/user/his/detail",
@@ -1018,6 +1238,27 @@
         ],
         "fetchClosedOrders": [
             {
+                "description": "linear fetchClosedOrders",
+                "method": "fetchClosedOrders",
+                "url": "https://openapi.lbank.com/api/v3/order/user/history",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1796083200000,
+                    10,
+                    {
+                        "until": 1796342400000
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "pageIndex": 1,
+                    "pageSize": 10,
+                    "startTime": 1796083200000,
+                    "endTime": 1796342400000,
+                    "symbol": "BTCUSDT"
+                }
+            },
+            {
                 "description": "spot closed orders",
                 "method": "fetchClosedOrders",
                 "url": "https://openapi.lbank.com/api/v3/order/user/history",
@@ -1040,6 +1281,27 @@
             }
         ],
         "fetchCanceledOrders": [
+            {
+                "description": "spot fetchCanceledOrders",
+                "method": "fetchCanceledOrders",
+                "url": "https://openapi.lbank.com/api/v3/order/user/history",
+                "input": [
+                    "BTC/USDT",
+                    1796083200000,
+                    10,
+                    {
+                        "until": 1796342400000
+                    }
+                ],
+                "output": {
+                    "category": "spot",
+                    "pageIndex": 1,
+                    "pageSize": 10,
+                    "startTime": 1796083200000,
+                    "endTime": 1796342400000,
+                    "symbol": "btc_usdt"
+                }
+            },
             {
                 "description": "swap canceled orders",
                 "method": "fetchCanceledOrders",

@@ -9,7 +9,7 @@
                 "input": [
                     "BTC/USDT"
                 ],
-                "url": "wss://www.lbkex.net/ws/V2/",
+                "url": "wss://openapi.lbank.com/wss/openapi/public",
                 "messages": [],
                 "sentMessages": [],
                 "parsedResponse": true
@@ -22,10 +22,671 @@
                     "BTC/USDT",
                     "1h"
                 ],
-                "url": "wss://www.lbkex.net/ws/V2/",
+                "url": "wss://openapi.lbank.com/wss/openapi/public",
                 "messages": [],
                 "sentMessages": [],
                 "parsedResponse": true
+            }
+        ],
+        "watchOHLCV": [
+            {
+                "description": "v3 spot kline",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "url": "wss://openapi.lbank.com/wss/openapi/public",
+                "messages": [
+                    {
+                        "ts": 1798454247382,
+                        "tps": {
+                            "ch": "spot",
+                            "t": "kline",
+                            "p": {
+                                "pd": "1m",
+                                "pairs": [
+                                    "btc_usdt"
+                                ]
+                            }
+                        },
+                        "data": {
+                            "s": "btc_usdt",
+                            "pd": "1m",
+                            "o": "48189.36",
+                            "h": "48199.74",
+                            "l": "48189.36",
+                            "c": "48199.73",
+                            "v": "0.49418",
+                            "t": 1798454246885,
+                            "f": false
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "op": "sub",
+                        "tps": [
+                            {
+                                "ch": "spot",
+                                "t": "kline",
+                                "p": {
+                                    "pd": "1m",
+                                    "pairs": [
+                                        "btc_usdt"
+                                    ]
+                                }
+                            }
+                        ],
+                        "ts": 0,
+                        "tid": "kline:BTC/USDT:1m"
+                    }
+                ],
+                "sentSkipKeys": [
+                    "ts"
+                ],
+                "parsedResponse": [
+                    [
+                        1798454220000,
+                        48189.36,
+                        48199.74,
+                        48189.36,
+                        48199.73,
+                        0.49418
+                    ]
+                ]
+            }
+        ],
+        "watchOrderBook": [
+            {
+                "description": "v3 linear depth",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "url": "wss://openapi.lbank.com/wss/openapi/public",
+                "messages": [
+                    {
+                        "ts": 1798454245537,
+                        "tps": {
+                            "ch": "linear",
+                            "t": "depth",
+                            "p": {
+                                "l": 25,
+                                "pairs": [
+                                    "BTCUSDT"
+                                ]
+                            }
+                        },
+                        "data": {
+                            "s": "BTCUSDT",
+                            "l": 25,
+                            "b": [
+                                [
+                                    "48182.1",
+                                    "21.5539"
+                                ],
+                                [
+                                    "48182",
+                                    "0.8444"
+                                ]
+                            ],
+                            "a": [
+                                [
+                                    "48182.2",
+                                    "16.9166"
+                                ],
+                                [
+                                    "48182.3",
+                                    "0.8354"
+                                ]
+                            ],
+                            "t": 1798454245537,
+                            "q": 1419723110
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "op": "sub",
+                        "tps": [
+                            {
+                                "ch": "linear",
+                                "t": "depth",
+                                "p": {
+                                    "l": 25,
+                                    "pairs": [
+                                        "BTCUSDT"
+                                    ]
+                                }
+                            }
+                        ],
+                        "ts": 0,
+                        "tid": "depth:BTC/USDT:USDT"
+                    }
+                ],
+                "sentSkipKeys": [
+                    "ts"
+                ],
+                "parsedResponse": {
+                    "bids": [
+                        [
+                            48182.1,
+                            21.5539
+                        ],
+                        [
+                            48182,
+                            0.8444
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            48182.2,
+                            16.9166
+                        ],
+                        [
+                            48182.3,
+                            0.8354
+                        ]
+                    ],
+                    "timestamp": 1798454245537,
+                    "datetime": "2026-12-28T10:37:25.537Z",
+                    "nonce": 1419723110,
+                    "symbol": "BTC/USDT:USDT"
+                }
+            }
+        ],
+        "watchTrades": [
+            {
+                "description": "v3 linear trade",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "url": "wss://openapi.lbank.com/wss/openapi/public",
+                "messages": [
+                    {
+                        "ts": 1798454245538,
+                        "tps": {
+                            "ch": "linear",
+                            "t": "trade",
+                            "p": {
+                                "pairs": [
+                                    "BTCUSDT"
+                                ]
+                            }
+                        },
+                        "data": {
+                            "s": "BTCUSDT",
+                            "t": 1798454245438,
+                            "x": [
+                                {
+                                    "i": "ec5c41d5-4e41-42d9-9678-ec6ed2c6574e.0",
+                                    "d": "b",
+                                    "p": "48180.6",
+                                    "z": "0.0003",
+                                    "v": "14.45418",
+                                    "t": "1798454239221"
+                                }
+                            ]
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "op": "sub",
+                        "tps": [
+                            {
+                                "ch": "linear",
+                                "t": "trade",
+                                "p": {
+                                    "pairs": [
+                                        "BTCUSDT"
+                                    ]
+                                }
+                            }
+                        ],
+                        "ts": 0,
+                        "tid": "trade:BTC/USDT:USDT"
+                    }
+                ],
+                "sentSkipKeys": [
+                    "ts"
+                ],
+                "parsedResponse": [
+                    {
+                        "id": "ec5c41d5-4e41-42d9-9678-ec6ed2c6574e.0",
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1798454239221,
+                        "datetime": "2026-12-28T10:37:19.221Z",
+                        "side": "buy",
+                        "price": 48180.6,
+                        "amount": 0.0003,
+                        "cost": 14.45418,
+                        "info": {
+                            "i": "ec5c41d5-4e41-42d9-9678-ec6ed2c6574e.0",
+                            "d": "b",
+                            "p": "48180.6",
+                            "z": "0.0003",
+                            "v": "14.45418",
+                            "t": "1798454239221"
+                        },
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            }
+        ],
+        "watchTicker": [
+            {
+                "description": "v3 spot tick",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "url": "wss://openapi.lbank.com/wss/openapi/public",
+                "messages": [
+                    {
+                        "ts": 1798454245843,
+                        "tps": {
+                            "ch": "spot",
+                            "t": "tick",
+                            "p": {
+                                "pairs": [
+                                    "btc_usdt"
+                                ]
+                            }
+                        },
+                        "data": {
+                            "s": "btc_usdt",
+                            "p": "48199.73",
+                            "t": 1798454245182,
+                            "c": "-0.0322",
+                            "o": "49803.03",
+                            "h": "50398",
+                            "l": "47701.67",
+                            "v": "2970.6839",
+                            "tv": "146241015.4"
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "op": "sub",
+                        "tps": [
+                            {
+                                "ch": "spot",
+                                "t": "tick",
+                                "p": {
+                                    "pairs": [
+                                        "btc_usdt"
+                                    ]
+                                }
+                            }
+                        ],
+                        "ts": 0,
+                        "tid": "tick:BTC/USDT"
+                    }
+                ],
+                "sentSkipKeys": [
+                    "ts"
+                ],
+                "parsedResponse": {
+                    "symbol": "BTC/USDT",
+                    "timestamp": 1798454245182,
+                    "datetime": "2026-12-28T10:37:25.182Z",
+                    "high": 50398,
+                    "low": 47701.67,
+                    "bid": null,
+                    "bidVolume": null,
+                    "ask": null,
+                    "askVolume": null,
+                    "open": 49803.03,
+                    "last": 48199.73,
+                    "baseVolume": 2970.6839,
+                    "quoteVolume": 146241015.4,
+                    "info": {
+                        "s": "btc_usdt",
+                        "p": "48199.73",
+                        "t": 1798454245182,
+                        "c": "-0.0322",
+                        "o": "49803.03",
+                        "h": "50398",
+                        "l": "47701.67",
+                        "v": "2970.6839",
+                        "tv": "146241015.4"
+                    },
+                    "close": 48199.73,
+                    "change": -1603.3,
+                    "percentage": -3.2192820396670645,
+                    "average": 49001.38,
+                    "vwap": 49228.06340991043,
+                    "previousClose": null,
+                    "indexPrice": null,
+                    "markPrice": null
+                }
+            }
+        ],
+        "watchOrders": [
+            {
+                "description": "v3 spotTradingOrders",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "url": "wss://openapi.lbank.com/wss/openapi/user/private",
+                "messages": [
+                    {
+                        "op": "login",
+                        "data": {
+                            "code": 200
+                        }
+                    },
+                    {
+                        "tps": {
+                            "ch": "tradingMaker",
+                            "t": "spotTradingOrders",
+                            "p": {}
+                        },
+                        "data": {
+                            "code": 200,
+                            "op": "sub"
+                        }
+                    },
+                    {
+                        "tps": {
+                            "ch": "tradingMaker",
+                            "t": "spotTradingOrders",
+                            "p": {}
+                        },
+                        "data": [
+                            {
+                                "category": "spot",
+                                "symbol": "btc_usdt",
+                                "orderId": "123",
+                                "side": "BUY",
+                                "orderStatus": "CANCELLED",
+                                "timeInForce": "POSTONLY",
+                                "price": "45000",
+                                "orderType": "LIMIT",
+                                "orderQty": "0.0001",
+                                "cumExecQty": "0"
+                            }
+                        ]
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "category": "spot",
+                            "symbol": "btc_usdt",
+                            "orderId": "123",
+                            "side": "BUY",
+                            "orderStatus": "CANCELLED",
+                            "timeInForce": "POSTONLY",
+                            "price": "45000",
+                            "orderType": "LIMIT",
+                            "orderQty": "0.0001",
+                            "cumExecQty": "0"
+                        },
+                        "id": "123",
+                        "clientOrderId": null,
+                        "timestamp": null,
+                        "datetime": null,
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": null,
+                        "symbol": "BTC/USDT",
+                        "type": "limit",
+                        "timeInForce": "PO",
+                        "postOnly": true,
+                        "reduceOnly": null,
+                        "side": "buy",
+                        "price": 45000,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "amount": 0.0001,
+                        "cost": 0,
+                        "average": null,
+                        "filled": 0,
+                        "remaining": 0.0001,
+                        "status": "canceled",
+                        "fee": null,
+                        "trades": [],
+                        "fees": [],
+                        "stopPrice": null
+                    }
+                ]
+            },
+            {
+                "description": "v3 futureTradingOrders",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "url": "wss://openapi.lbank.com/wss/openapi/user/private",
+                "messages": [
+                    {
+                        "op": "login",
+                        "data": {
+                            "code": 200
+                        }
+                    },
+                    {
+                        "tps": {
+                            "ch": "tradingMaker",
+                            "t": "futureTradingOrders",
+                            "p": {}
+                        },
+                        "data": {
+                            "code": 200,
+                            "op": "sub"
+                        }
+                    },
+                    {
+                        "tps": {
+                            "ch": "tradingMaker",
+                            "t": "futureTradingOrders",
+                            "p": {}
+                        },
+                        "data": [
+                            {
+                                "category": "linear",
+                                "symbol": "BTCUSDT",
+                                "orderId": "123",
+                                "side": "BUY",
+                                "orderStatus": "CANCELLED",
+                                "timeInForce": "POSTONLY",
+                                "price": "45000",
+                                "orderType": "LIMIT",
+                                "orderQty": "0.0001",
+                                "cumExecQty": "0"
+                            }
+                        ]
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "category": "linear",
+                            "symbol": "BTCUSDT",
+                            "orderId": "123",
+                            "side": "BUY",
+                            "orderStatus": "CANCELLED",
+                            "timeInForce": "POSTONLY",
+                            "price": "45000",
+                            "orderType": "LIMIT",
+                            "orderQty": "0.0001",
+                            "cumExecQty": "0"
+                        },
+                        "id": "123",
+                        "clientOrderId": null,
+                        "timestamp": null,
+                        "datetime": null,
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": null,
+                        "symbol": "BTC/USDT:USDT",
+                        "type": "limit",
+                        "timeInForce": "PO",
+                        "postOnly": true,
+                        "reduceOnly": null,
+                        "side": "buy",
+                        "price": 45000,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "amount": 0.0001,
+                        "cost": 0,
+                        "average": null,
+                        "filled": 0,
+                        "remaining": 0.0001,
+                        "status": "canceled",
+                        "fee": null,
+                        "trades": [],
+                        "fees": [],
+                        "stopPrice": null
+                    }
+                ]
+            }
+        ],
+        "watchBalance": [
+            {
+                "description": "v3 spotTradingWallets",
+                "input": [
+                    {
+                        "type": "spot"
+                    }
+                ],
+                "url": "wss://openapi.lbank.com/wss/openapi/user/private",
+                "messages": [
+                    {
+                        "op": "login",
+                        "data": {
+                            "code": 200
+                        }
+                    },
+                    {
+                        "tps": {
+                            "ch": "tradingMaker",
+                            "t": "spotTradingWallets",
+                            "p": {}
+                        },
+                        "data": {
+                            "code": 200,
+                            "op": "sub"
+                        }
+                    },
+                    {
+                        "tps": {
+                            "ch": "tradingMaker",
+                            "t": "spotTradingWallets",
+                            "p": {}
+                        },
+                        "data": [
+                            {
+                                "currencyWalletList": [
+                                    {
+                                        "currency": "USDT",
+                                        "availableBalance": "2",
+                                        "assetFrozenAmount": "1"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ],
+                "parsedResponse": {
+                    "info": {
+                        "currencyWalletList": [
+                            {
+                                "currency": "USDT",
+                                "availableBalance": "2",
+                                "assetFrozenAmount": "1"
+                            }
+                        ]
+                    },
+                    "USDT": {
+                        "free": 2,
+                        "used": 1,
+                        "total": 3
+                    },
+                    "free": {
+                        "USDT": 2
+                    },
+                    "used": {
+                        "USDT": 1
+                    },
+                    "total": {
+                        "USDT": 3
+                    }
+                }
+            },
+            {
+                "description": "v3 futureTradingWallets",
+                "input": [
+                    {
+                        "type": "swap"
+                    }
+                ],
+                "url": "wss://openapi.lbank.com/wss/openapi/user/private",
+                "messages": [
+                    {
+                        "op": "login",
+                        "data": {
+                            "code": 200
+                        }
+                    },
+                    {
+                        "tps": {
+                            "ch": "tradingMaker",
+                            "t": "futureTradingWallets",
+                            "p": {}
+                        },
+                        "data": {
+                            "code": 200,
+                            "op": "sub"
+                        }
+                    },
+                    {
+                        "tps": {
+                            "ch": "tradingMaker",
+                            "t": "futureTradingWallets",
+                            "p": {}
+                        },
+                        "data": [
+                            {
+                                "currencyWalletList": [
+                                    {
+                                        "currency": "USDT",
+                                        "availableBalance": "2",
+                                        "assetFrozenAmount": "1"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ],
+                "parsedResponse": {
+                    "info": {
+                        "currencyWalletList": [
+                            {
+                                "currency": "USDT",
+                                "availableBalance": "2",
+                                "assetFrozenAmount": "1"
+                            }
+                        ]
+                    },
+                    "USDT": {
+                        "free": 2,
+                        "used": 1,
+                        "total": 3
+                    },
+                    "free": {
+                        "USDT": 2
+                    },
+                    "used": {
+                        "USDT": 1
+                    },
+                    "total": {
+                        "USDT": 3
+                    }
+                }
             }
         ]
     }

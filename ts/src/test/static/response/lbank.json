@@ -2139,6 +2139,204 @@
         ],
         "fetchOpenOrders": [
             {
+                "description": "spot post-only order after price amendment",
+                "method": "fetchOpenOrders",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "orders": [
+                            {
+                                "symbol": "btc_usdt",
+                                "category": "spot",
+                                "orderId": "open-0",
+                                "orderType": "LIMIT",
+                                "side": "BUY",
+                                "price": "43013.42",
+                                "orderQty": "0.00003",
+                                "orderStatus": "NEW",
+                                "cumExecQty": "0",
+                                "timeInForce": "POSTONLY"
+                            }
+                        ],
+                        "sumCount": 1,
+                        "cursor": ""
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "btc_usdt",
+                            "category": "spot",
+                            "orderId": "open-0",
+                            "orderType": "LIMIT",
+                            "side": "BUY",
+                            "price": "43013.42",
+                            "orderQty": "0.00003",
+                            "orderStatus": "NEW",
+                            "cumExecQty": "0",
+                            "timeInForce": "POSTONLY"
+                        },
+                        "id": "open-0",
+                        "clientOrderId": null,
+                        "timestamp": null,
+                        "datetime": null,
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": null,
+                        "symbol": "BTC/USDT",
+                        "type": "limit",
+                        "timeInForce": "PO",
+                        "postOnly": true,
+                        "reduceOnly": null,
+                        "side": "buy",
+                        "price": 43013.42,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "amount": 3e-05,
+                        "cost": 0,
+                        "average": null,
+                        "filled": 0,
+                        "remaining": 3e-05,
+                        "status": "open",
+                        "fee": null,
+                        "trades": [],
+                        "fees": [],
+                        "stopPrice": null
+                    }
+                ]
+            },
+            {
+                "description": "linear open orders use named time in force",
+                "method": "fetchOpenOrders",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "orders": [
+                            {
+                                "symbol": "BTCUSDT",
+                                "category": "linear",
+                                "orderId": "open-0",
+                                "orderType": "LIMIT",
+                                "side": "BUY",
+                                "price": "46788",
+                                "orderQty": "0.0001",
+                                "orderStatus": "NEW",
+                                "cumExecQty": "0",
+                                "timeInForce": "POSTONLY",
+                                "positionIdx": 1
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "category": "linear",
+                                "orderId": "open-1",
+                                "orderType": "LIMIT",
+                                "side": "BUY",
+                                "price": "46788",
+                                "orderQty": "0.0001",
+                                "orderStatus": "NEW",
+                                "cumExecQty": "0",
+                                "timeInForce": "GOODTILLCANCEL",
+                                "positionIdx": 1
+                            }
+                        ],
+                        "sumCount": 2,
+                        "cursor": ""
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "category": "linear",
+                            "orderId": "open-0",
+                            "orderType": "LIMIT",
+                            "side": "BUY",
+                            "price": "46788",
+                            "orderQty": "0.0001",
+                            "orderStatus": "NEW",
+                            "cumExecQty": "0",
+                            "timeInForce": "POSTONLY",
+                            "positionIdx": 1
+                        },
+                        "id": "open-0",
+                        "clientOrderId": null,
+                        "timestamp": null,
+                        "datetime": null,
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": null,
+                        "symbol": "BTC/USDT:USDT",
+                        "type": "limit",
+                        "timeInForce": "PO",
+                        "postOnly": true,
+                        "reduceOnly": null,
+                        "side": "buy",
+                        "price": 46788,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "amount": 0.0001,
+                        "cost": 0,
+                        "average": null,
+                        "filled": 0,
+                        "remaining": 0.0001,
+                        "status": "open",
+                        "fee": null,
+                        "trades": [],
+                        "fees": [],
+                        "stopPrice": null
+                    },
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "category": "linear",
+                            "orderId": "open-1",
+                            "orderType": "LIMIT",
+                            "side": "BUY",
+                            "price": "46788",
+                            "orderQty": "0.0001",
+                            "orderStatus": "NEW",
+                            "cumExecQty": "0",
+                            "timeInForce": "GOODTILLCANCEL",
+                            "positionIdx": 1
+                        },
+                        "id": "open-1",
+                        "clientOrderId": null,
+                        "timestamp": null,
+                        "datetime": null,
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": null,
+                        "symbol": "BTC/USDT:USDT",
+                        "type": "limit",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": null,
+                        "side": "buy",
+                        "price": 46788,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "amount": 0.0001,
+                        "cost": 0,
+                        "average": null,
+                        "filled": 0,
+                        "remaining": 0.0001,
+                        "status": "open",
+                        "fee": null,
+                        "trades": [],
+                        "fees": [],
+                        "stopPrice": null
+                    }
+                ]
+            },
+            {
                 "description": "open orders (documented example)",
                 "method": "fetchOpenOrders",
                 "input": [
@@ -2272,6 +2470,460 @@
             }
         ],
         "fetchOrder": [
+            {
+                "description": "linear PO order detail",
+                "method": "fetchOrder",
+                "input": [
+                    "test-future-0",
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "item": {
+                            "symbol": "BTCUSDT",
+                            "category": "linear",
+                            "orderId": "test-future-0",
+                            "orderLinkId": "ccxt-future-0",
+                            "orderType": "LIMIT",
+                            "businessOrderType": "LIMIT",
+                            "side": "BUY",
+                            "orderPrice": "46788",
+                            "orderQty": "0.0001",
+                            "orderStatus": "CANCELLED",
+                            "cumExecQty": "0",
+                            "executedAmount": "0",
+                            "cumExecFee": "0",
+                            "avgPrice": "0",
+                            "timeInForce": 2,
+                            "createdTime": "1798454025359",
+                            "updatedTime": "1798454027867",
+                            "settleCoin": "USDT",
+                            "reduceOnly": 0,
+                            "positionIdx": 1
+                        }
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "symbol": "BTCUSDT",
+                        "category": "linear",
+                        "orderId": "test-future-0",
+                        "orderLinkId": "ccxt-future-0",
+                        "orderType": "LIMIT",
+                        "businessOrderType": "LIMIT",
+                        "side": "BUY",
+                        "orderPrice": "46788",
+                        "orderQty": "0.0001",
+                        "orderStatus": "CANCELLED",
+                        "cumExecQty": "0",
+                        "executedAmount": "0",
+                        "cumExecFee": "0",
+                        "avgPrice": "0",
+                        "timeInForce": 2,
+                        "createdTime": "1798454025359",
+                        "updatedTime": "1798454027867",
+                        "settleCoin": "USDT",
+                        "reduceOnly": 0,
+                        "positionIdx": 1
+                    },
+                    "id": "test-future-0",
+                    "clientOrderId": "ccxt-future-0",
+                    "timestamp": 1798454025359,
+                    "datetime": "2026-12-28T10:33:45.359Z",
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": 1798454027867,
+                    "symbol": "BTC/USDT:USDT",
+                    "type": "limit",
+                    "timeInForce": "PO",
+                    "postOnly": true,
+                    "reduceOnly": false,
+                    "side": "buy",
+                    "price": 46788,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null,
+                    "amount": 0.0001,
+                    "cost": 0,
+                    "average": null,
+                    "filled": 0,
+                    "remaining": 0.0001,
+                    "status": "canceled",
+                    "fee": {
+                        "cost": 0,
+                        "currency": "USDT"
+                    },
+                    "trades": [],
+                    "fees": [
+                        {
+                            "cost": 0,
+                            "currency": "USDT"
+                        }
+                    ],
+                    "stopPrice": null
+                }
+            },
+            {
+                "description": "live spot rejection with numeric IOC time in force",
+                "method": "fetchOrder",
+                "input": [
+                    "test-order-2",
+                    "BTC/USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "item": {
+                            "symbol": "btc_usdt",
+                            "category": "spot",
+                            "orderId": "test-order-2",
+                            "orderLinkId": "ccxt-example-2",
+                            "orderType": "LIMIT",
+                            "businessOrderType": "LIMIT",
+                            "side": "BUY",
+                            "orderPrice": "43443.97",
+                            "orderQty": "0.00003",
+                            "orderStatus": "REJECTED",
+                            "cumExecQty": "0",
+                            "executedAmount": "0",
+                            "cumExecFee": "0",
+                            "avgPrice": "0",
+                            "timeInForce": 3,
+                            "createdTime": "1798453867052",
+                            "updatedTime": "1798453867068",
+                            "settleCoin": "usdt"
+                        }
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "symbol": "btc_usdt",
+                        "category": "spot",
+                        "orderId": "test-order-2",
+                        "orderLinkId": "ccxt-example-2",
+                        "orderType": "LIMIT",
+                        "businessOrderType": "LIMIT",
+                        "side": "BUY",
+                        "orderPrice": "43443.97",
+                        "orderQty": "0.00003",
+                        "orderStatus": "REJECTED",
+                        "cumExecQty": "0",
+                        "executedAmount": "0",
+                        "cumExecFee": "0",
+                        "avgPrice": "0",
+                        "timeInForce": 3,
+                        "createdTime": "1798453867052",
+                        "updatedTime": "1798453867068",
+                        "settleCoin": "usdt"
+                    },
+                    "id": "test-order-2",
+                    "clientOrderId": "ccxt-example-2",
+                    "timestamp": 1798453867052,
+                    "datetime": "2026-12-28T10:31:07.052Z",
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": 1798453867068,
+                    "symbol": "BTC/USDT",
+                    "type": "limit",
+                    "timeInForce": "IOC",
+                    "postOnly": false,
+                    "reduceOnly": null,
+                    "side": "buy",
+                    "price": 43443.97,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null,
+                    "amount": 3e-05,
+                    "cost": 0,
+                    "average": null,
+                    "filled": 0,
+                    "remaining": 3e-05,
+                    "status": "rejected",
+                    "fee": {
+                        "cost": 0,
+                        "currency": "USDT"
+                    },
+                    "trades": [],
+                    "fees": [
+                        {
+                            "cost": 0,
+                            "currency": "USDT"
+                        }
+                    ],
+                    "stopPrice": null
+                }
+            },
+            {
+                "description": "live spot rejection with numeric FOK time in force",
+                "method": "fetchOrder",
+                "input": [
+                    "test-order-3",
+                    "BTC/USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "item": {
+                            "symbol": "btc_usdt",
+                            "category": "spot",
+                            "orderId": "test-order-3",
+                            "orderLinkId": "ccxt-example-3",
+                            "orderType": "LIMIT",
+                            "businessOrderType": "LIMIT",
+                            "side": "BUY",
+                            "orderPrice": "43436.52",
+                            "orderQty": "0.00003",
+                            "orderStatus": "REJECTED",
+                            "cumExecQty": "0",
+                            "executedAmount": "0",
+                            "cumExecFee": "0",
+                            "avgPrice": "0",
+                            "timeInForce": 4,
+                            "createdTime": "1798453879627",
+                            "updatedTime": "1798453879642",
+                            "settleCoin": "usdt"
+                        }
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "symbol": "btc_usdt",
+                        "category": "spot",
+                        "orderId": "test-order-3",
+                        "orderLinkId": "ccxt-example-3",
+                        "orderType": "LIMIT",
+                        "businessOrderType": "LIMIT",
+                        "side": "BUY",
+                        "orderPrice": "43436.52",
+                        "orderQty": "0.00003",
+                        "orderStatus": "REJECTED",
+                        "cumExecQty": "0",
+                        "executedAmount": "0",
+                        "cumExecFee": "0",
+                        "avgPrice": "0",
+                        "timeInForce": 4,
+                        "createdTime": "1798453879627",
+                        "updatedTime": "1798453879642",
+                        "settleCoin": "usdt"
+                    },
+                    "id": "test-order-3",
+                    "clientOrderId": "ccxt-example-3",
+                    "timestamp": 1798453879627,
+                    "datetime": "2026-12-28T10:31:19.627Z",
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": 1798453879642,
+                    "symbol": "BTC/USDT",
+                    "type": "limit",
+                    "timeInForce": "FOK",
+                    "postOnly": false,
+                    "reduceOnly": null,
+                    "side": "buy",
+                    "price": 43436.52,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null,
+                    "amount": 3e-05,
+                    "cost": 0,
+                    "average": null,
+                    "filled": 0,
+                    "remaining": 3e-05,
+                    "status": "rejected",
+                    "fee": {
+                        "cost": 0,
+                        "currency": "USDT"
+                    },
+                    "trades": [],
+                    "fees": [
+                        {
+                            "cost": 0,
+                            "currency": "USDT"
+                        }
+                    ],
+                    "stopPrice": null
+                }
+            },
+            {
+                "description": "live spot cancellation with numeric post-only time in force",
+                "method": "fetchOrder",
+                "input": [
+                    "test-order-0",
+                    "BTC/USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "item": {
+                            "symbol": "btc_usdt",
+                            "category": "spot",
+                            "orderId": "test-order-0",
+                            "orderLinkId": "ccxt-example-0",
+                            "orderType": "LIMIT",
+                            "businessOrderType": "LIMIT",
+                            "side": "BUY",
+                            "orderPrice": "43013.42",
+                            "orderQty": "0.00003",
+                            "orderStatus": "CANCELLED",
+                            "cumExecQty": "0",
+                            "executedAmount": "0",
+                            "cumExecFee": "0",
+                            "avgPrice": "0",
+                            "timeInForce": 2,
+                            "createdTime": "1798453513201",
+                            "updatedTime": "1798453517054",
+                            "settleCoin": "usdt"
+                        }
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "symbol": "btc_usdt",
+                        "category": "spot",
+                        "orderId": "test-order-0",
+                        "orderLinkId": "ccxt-example-0",
+                        "orderType": "LIMIT",
+                        "businessOrderType": "LIMIT",
+                        "side": "BUY",
+                        "orderPrice": "43013.42",
+                        "orderQty": "0.00003",
+                        "orderStatus": "CANCELLED",
+                        "cumExecQty": "0",
+                        "executedAmount": "0",
+                        "cumExecFee": "0",
+                        "avgPrice": "0",
+                        "timeInForce": 2,
+                        "createdTime": "1798453513201",
+                        "updatedTime": "1798453517054",
+                        "settleCoin": "usdt"
+                    },
+                    "id": "test-order-0",
+                    "clientOrderId": "ccxt-example-0",
+                    "timestamp": 1798453513201,
+                    "datetime": "2026-12-28T10:25:13.201Z",
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": 1798453517054,
+                    "symbol": "BTC/USDT",
+                    "type": "limit",
+                    "timeInForce": "PO",
+                    "postOnly": true,
+                    "reduceOnly": null,
+                    "side": "buy",
+                    "price": 43013.42,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null,
+                    "amount": 3e-05,
+                    "cost": 0,
+                    "average": null,
+                    "filled": 0,
+                    "remaining": 3e-05,
+                    "status": "canceled",
+                    "fee": {
+                        "cost": 0,
+                        "currency": "USDT"
+                    },
+                    "trades": [],
+                    "fees": [
+                        {
+                            "cost": 0,
+                            "currency": "USDT"
+                        }
+                    ],
+                    "stopPrice": null
+                }
+            },
+            {
+                "description": "live spot cancellation with numeric GTC time in force",
+                "method": "fetchOrder",
+                "input": [
+                    "test-order-1",
+                    "BTC/USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "item": {
+                            "symbol": "btc_usdt",
+                            "category": "spot",
+                            "orderId": "test-order-1",
+                            "orderLinkId": "ccxt-example-1",
+                            "orderType": "LIMIT",
+                            "businessOrderType": "LIMIT",
+                            "side": "BUY",
+                            "orderPrice": "43464.95",
+                            "orderQty": "0.00003",
+                            "orderStatus": "CANCELLED",
+                            "cumExecQty": "0",
+                            "executedAmount": "0",
+                            "cumExecFee": "0",
+                            "avgPrice": "0",
+                            "timeInForce": 1,
+                            "createdTime": "1798453571198",
+                            "updatedTime": "1798453582496",
+                            "settleCoin": "usdt"
+                        }
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "symbol": "btc_usdt",
+                        "category": "spot",
+                        "orderId": "test-order-1",
+                        "orderLinkId": "ccxt-example-1",
+                        "orderType": "LIMIT",
+                        "businessOrderType": "LIMIT",
+                        "side": "BUY",
+                        "orderPrice": "43464.95",
+                        "orderQty": "0.00003",
+                        "orderStatus": "CANCELLED",
+                        "cumExecQty": "0",
+                        "executedAmount": "0",
+                        "cumExecFee": "0",
+                        "avgPrice": "0",
+                        "timeInForce": 1,
+                        "createdTime": "1798453571198",
+                        "updatedTime": "1798453582496",
+                        "settleCoin": "usdt"
+                    },
+                    "id": "test-order-1",
+                    "clientOrderId": "ccxt-example-1",
+                    "timestamp": 1798453571198,
+                    "datetime": "2026-12-28T10:26:11.198Z",
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": 1798453582496,
+                    "symbol": "BTC/USDT",
+                    "type": "limit",
+                    "timeInForce": "GTC",
+                    "postOnly": false,
+                    "reduceOnly": null,
+                    "side": "buy",
+                    "price": 43464.95,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null,
+                    "amount": 3e-05,
+                    "cost": 0,
+                    "average": null,
+                    "filled": 0,
+                    "remaining": 3e-05,
+                    "status": "canceled",
+                    "fee": {
+                        "cost": 0,
+                        "currency": "USDT"
+                    },
+                    "trades": [],
+                    "fees": [
+                        {
+                            "cost": 0,
+                            "currency": "USDT"
+                        }
+                    ],
+                    "stopPrice": null
+                }
+            },
             {
                 "description": "order detail (documented fields)",
                 "method": "fetchOrder",
@@ -2647,6 +3299,36 @@
             }
         ],
         "fetchMyTrades": [
+            {
+                "description": "spot no fills after non-marketable orders",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "success",
+                    "data": {
+                        "list": []
+                    }
+                },
+                "parsedResponse": [],
+                "method": "fetchMyTrades"
+            },
+            {
+                "description": "linear no fills after non-marketable orders",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "success",
+                    "data": {
+                        "list": []
+                    }
+                },
+                "parsedResponse": [],
+                "method": "fetchMyTrades"
+            },
             {
                 "description": "trade history (documented fields)",
                 "method": "fetchMyTrades",
@@ -3244,6 +3926,695 @@
                         "networks": {}
                     }
                 }
+            }
+        ],
+        "editOrder": [
+            {
+                "description": "spot amend acknowledged by exchange and client IDs",
+                "method": "editOrder",
+                "input": [
+                    "example_order_id",
+                    "BTC/USDT",
+                    "limit",
+                    "buy",
+                    3e-05,
+                    43013.42
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "orderId": "example_order_id",
+                        "orderLinkId": "b320fe1a-478c-4d2e-a219-000000000002"
+                    },
+                    "extras": null
+                },
+                "parsedResponse": {
+                    "info": {
+                        "orderId": "example_order_id",
+                        "orderLinkId": "b320fe1a-478c-4d2e-a219-000000000002"
+                    },
+                    "id": "example_order_id",
+                    "clientOrderId": "b320fe1a-478c-4d2e-a219-000000000002",
+                    "timestamp": null,
+                    "datetime": null,
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": null,
+                    "symbol": "BTC/USDT",
+                    "type": null,
+                    "timeInForce": null,
+                    "postOnly": null,
+                    "reduceOnly": null,
+                    "side": null,
+                    "price": null,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null,
+                    "amount": null,
+                    "cost": null,
+                    "average": null,
+                    "filled": null,
+                    "remaining": null,
+                    "status": null,
+                    "fee": null,
+                    "trades": [],
+                    "fees": [],
+                    "stopPrice": null
+                }
+            }
+        ],
+        "fetchCanceledOrders": [
+            {
+                "description": "spot only canceled orders, excluding rejected IOC and FOK",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "success",
+                    "data": {
+                        "itemList": [
+                            {
+                                "symbol": "btc_usdt",
+                                "category": "spot",
+                                "orderId": "test-order-0",
+                                "orderLinkId": "ccxt-example-0",
+                                "orderType": "LIMIT",
+                                "businessOrderType": "LIMIT",
+                                "side": "BUY",
+                                "orderPrice": "43013.42",
+                                "orderQty": "0.00003",
+                                "orderStatus": "CANCELLED",
+                                "cumExecQty": "0",
+                                "executedAmount": "0",
+                                "cumExecFee": "0",
+                                "avgPrice": "0",
+                                "timeInForce": 2,
+                                "createdTime": "1798453513201",
+                                "updatedTime": "1798453517054",
+                                "settleCoin": "usdt"
+                            },
+                            {
+                                "symbol": "btc_usdt",
+                                "category": "spot",
+                                "orderId": "test-order-1",
+                                "orderLinkId": "ccxt-example-1",
+                                "orderType": "LIMIT",
+                                "businessOrderType": "LIMIT",
+                                "side": "BUY",
+                                "orderPrice": "43464.95",
+                                "orderQty": "0.00003",
+                                "orderStatus": "CANCELLED",
+                                "cumExecQty": "0",
+                                "executedAmount": "0",
+                                "cumExecFee": "0",
+                                "avgPrice": "0",
+                                "timeInForce": 1,
+                                "createdTime": "1798453571198",
+                                "updatedTime": "1798453582496",
+                                "settleCoin": "usdt"
+                            },
+                            {
+                                "symbol": "btc_usdt",
+                                "category": "spot",
+                                "orderId": "test-order-2",
+                                "orderLinkId": "ccxt-example-2",
+                                "orderType": "LIMIT",
+                                "businessOrderType": "LIMIT",
+                                "side": "BUY",
+                                "orderPrice": "43443.97",
+                                "orderQty": "0.00003",
+                                "orderStatus": "REJECTED",
+                                "cumExecQty": "0",
+                                "executedAmount": "0",
+                                "cumExecFee": "0",
+                                "avgPrice": "0",
+                                "timeInForce": 3,
+                                "createdTime": "1798453867052",
+                                "updatedTime": "1798453867068",
+                                "settleCoin": "usdt"
+                            },
+                            {
+                                "symbol": "btc_usdt",
+                                "category": "spot",
+                                "orderId": "test-order-3",
+                                "orderLinkId": "ccxt-example-3",
+                                "orderType": "LIMIT",
+                                "businessOrderType": "LIMIT",
+                                "side": "BUY",
+                                "orderPrice": "43436.52",
+                                "orderQty": "0.00003",
+                                "orderStatus": "REJECTED",
+                                "cumExecQty": "0",
+                                "executedAmount": "0",
+                                "cumExecFee": "0",
+                                "avgPrice": "0",
+                                "timeInForce": 4,
+                                "createdTime": "1798453879627",
+                                "updatedTime": "1798453879642",
+                                "settleCoin": "usdt"
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "btc_usdt",
+                            "category": "spot",
+                            "orderId": "test-order-0",
+                            "orderLinkId": "ccxt-example-0",
+                            "orderType": "LIMIT",
+                            "businessOrderType": "LIMIT",
+                            "side": "BUY",
+                            "orderPrice": "43013.42",
+                            "orderQty": "0.00003",
+                            "orderStatus": "CANCELLED",
+                            "cumExecQty": "0",
+                            "executedAmount": "0",
+                            "cumExecFee": "0",
+                            "avgPrice": "0",
+                            "timeInForce": 2,
+                            "createdTime": "1798453513201",
+                            "updatedTime": "1798453517054",
+                            "settleCoin": "usdt"
+                        },
+                        "id": "test-order-0",
+                        "clientOrderId": "ccxt-example-0",
+                        "timestamp": 1798453513201,
+                        "datetime": "2026-12-28T10:25:13.201Z",
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": 1798453517054,
+                        "symbol": "BTC/USDT",
+                        "type": "limit",
+                        "timeInForce": "PO",
+                        "postOnly": true,
+                        "reduceOnly": null,
+                        "side": "buy",
+                        "price": 43013.42,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "amount": 3e-05,
+                        "cost": 0,
+                        "average": null,
+                        "filled": 0,
+                        "remaining": 3e-05,
+                        "status": "canceled",
+                        "fee": {
+                            "cost": 0,
+                            "currency": "USDT"
+                        },
+                        "trades": [],
+                        "fees": [
+                            {
+                                "cost": 0,
+                                "currency": "USDT"
+                            }
+                        ],
+                        "stopPrice": null
+                    },
+                    {
+                        "info": {
+                            "symbol": "btc_usdt",
+                            "category": "spot",
+                            "orderId": "test-order-1",
+                            "orderLinkId": "ccxt-example-1",
+                            "orderType": "LIMIT",
+                            "businessOrderType": "LIMIT",
+                            "side": "BUY",
+                            "orderPrice": "43464.95",
+                            "orderQty": "0.00003",
+                            "orderStatus": "CANCELLED",
+                            "cumExecQty": "0",
+                            "executedAmount": "0",
+                            "cumExecFee": "0",
+                            "avgPrice": "0",
+                            "timeInForce": 1,
+                            "createdTime": "1798453571198",
+                            "updatedTime": "1798453582496",
+                            "settleCoin": "usdt"
+                        },
+                        "id": "test-order-1",
+                        "clientOrderId": "ccxt-example-1",
+                        "timestamp": 1798453571198,
+                        "datetime": "2026-12-28T10:26:11.198Z",
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": 1798453582496,
+                        "symbol": "BTC/USDT",
+                        "type": "limit",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": null,
+                        "side": "buy",
+                        "price": 43464.95,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "amount": 3e-05,
+                        "cost": 0,
+                        "average": null,
+                        "filled": 0,
+                        "remaining": 3e-05,
+                        "status": "canceled",
+                        "fee": {
+                            "cost": 0,
+                            "currency": "USDT"
+                        },
+                        "trades": [],
+                        "fees": [
+                            {
+                                "cost": 0,
+                                "currency": "USDT"
+                            }
+                        ],
+                        "stopPrice": null
+                    }
+                ],
+                "method": "fetchCanceledOrders"
+            },
+            {
+                "description": "linear only canceled orders, excluding rejected IOC and FOK",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "success",
+                    "data": {
+                        "itemList": [
+                            {
+                                "symbol": "BTCUSDT",
+                                "category": "linear",
+                                "orderId": "test-future-0",
+                                "orderLinkId": "ccxt-future-0",
+                                "orderType": "LIMIT",
+                                "businessOrderType": "LIMIT",
+                                "side": "BUY",
+                                "orderPrice": "46788",
+                                "orderQty": "0.0001",
+                                "orderStatus": "CANCELLED",
+                                "cumExecQty": "0",
+                                "executedAmount": "0",
+                                "cumExecFee": "0",
+                                "avgPrice": "0",
+                                "timeInForce": 2,
+                                "createdTime": "1798454025359",
+                                "updatedTime": "1798454027867",
+                                "settleCoin": "USDT",
+                                "reduceOnly": 0,
+                                "positionIdx": 1
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "category": "linear",
+                                "orderId": "test-future-1",
+                                "orderLinkId": "ccxt-future-1",
+                                "orderType": "LIMIT",
+                                "businessOrderType": "LIMIT",
+                                "side": "BUY",
+                                "orderPrice": "46786.9",
+                                "orderQty": "0.0001",
+                                "orderStatus": "CANCELLED",
+                                "cumExecQty": "0",
+                                "executedAmount": "0",
+                                "cumExecFee": "0",
+                                "avgPrice": "0",
+                                "timeInForce": 1,
+                                "createdTime": "1798454047765",
+                                "updatedTime": "1798454050165",
+                                "settleCoin": "USDT",
+                                "reduceOnly": 0,
+                                "positionIdx": 1
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "category": "linear",
+                                "orderId": "test-future-2",
+                                "orderLinkId": "ccxt-future-2",
+                                "orderType": "LIMIT",
+                                "businessOrderType": "LIMIT",
+                                "side": "BUY",
+                                "orderPrice": "46768.6",
+                                "orderQty": "0.0001",
+                                "orderStatus": "REJECTED",
+                                "cumExecQty": "0",
+                                "executedAmount": "0",
+                                "cumExecFee": "0",
+                                "avgPrice": "0",
+                                "timeInForce": 3,
+                                "createdTime": "1798454064610",
+                                "updatedTime": "1798454064638",
+                                "settleCoin": "USDT",
+                                "reduceOnly": 0,
+                                "positionIdx": 1
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "category": "linear",
+                                "orderId": "test-future-3",
+                                "orderLinkId": "ccxt-future-3",
+                                "orderType": "LIMIT",
+                                "businessOrderType": "LIMIT",
+                                "side": "BUY",
+                                "orderPrice": "46776.1",
+                                "orderQty": "0.0001",
+                                "orderStatus": "REJECTED",
+                                "cumExecQty": "0",
+                                "executedAmount": "0",
+                                "cumExecFee": "0",
+                                "avgPrice": "0",
+                                "timeInForce": 4,
+                                "createdTime": "1798454072725",
+                                "updatedTime": "1798454072761",
+                                "settleCoin": "USDT",
+                                "reduceOnly": 0,
+                                "positionIdx": 1
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "category": "linear",
+                            "orderId": "test-future-0",
+                            "orderLinkId": "ccxt-future-0",
+                            "orderType": "LIMIT",
+                            "businessOrderType": "LIMIT",
+                            "side": "BUY",
+                            "orderPrice": "46788",
+                            "orderQty": "0.0001",
+                            "orderStatus": "CANCELLED",
+                            "cumExecQty": "0",
+                            "executedAmount": "0",
+                            "cumExecFee": "0",
+                            "avgPrice": "0",
+                            "timeInForce": 2,
+                            "createdTime": "1798454025359",
+                            "updatedTime": "1798454027867",
+                            "settleCoin": "USDT",
+                            "reduceOnly": 0,
+                            "positionIdx": 1
+                        },
+                        "id": "test-future-0",
+                        "clientOrderId": "ccxt-future-0",
+                        "timestamp": 1798454025359,
+                        "datetime": "2026-12-28T10:33:45.359Z",
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": 1798454027867,
+                        "symbol": "BTC/USDT:USDT",
+                        "type": "limit",
+                        "timeInForce": "PO",
+                        "postOnly": true,
+                        "reduceOnly": false,
+                        "side": "buy",
+                        "price": 46788,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "amount": 0.0001,
+                        "cost": 0,
+                        "average": null,
+                        "filled": 0,
+                        "remaining": 0.0001,
+                        "status": "canceled",
+                        "fee": {
+                            "cost": 0,
+                            "currency": "USDT"
+                        },
+                        "trades": [],
+                        "fees": [
+                            {
+                                "cost": 0,
+                                "currency": "USDT"
+                            }
+                        ],
+                        "stopPrice": null
+                    },
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "category": "linear",
+                            "orderId": "test-future-1",
+                            "orderLinkId": "ccxt-future-1",
+                            "orderType": "LIMIT",
+                            "businessOrderType": "LIMIT",
+                            "side": "BUY",
+                            "orderPrice": "46786.9",
+                            "orderQty": "0.0001",
+                            "orderStatus": "CANCELLED",
+                            "cumExecQty": "0",
+                            "executedAmount": "0",
+                            "cumExecFee": "0",
+                            "avgPrice": "0",
+                            "timeInForce": 1,
+                            "createdTime": "1798454047765",
+                            "updatedTime": "1798454050165",
+                            "settleCoin": "USDT",
+                            "reduceOnly": 0,
+                            "positionIdx": 1
+                        },
+                        "id": "test-future-1",
+                        "clientOrderId": "ccxt-future-1",
+                        "timestamp": 1798454047765,
+                        "datetime": "2026-12-28T10:34:07.765Z",
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": 1798454050165,
+                        "symbol": "BTC/USDT:USDT",
+                        "type": "limit",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": false,
+                        "side": "buy",
+                        "price": 46786.9,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "amount": 0.0001,
+                        "cost": 0,
+                        "average": null,
+                        "filled": 0,
+                        "remaining": 0.0001,
+                        "status": "canceled",
+                        "fee": {
+                            "cost": 0,
+                            "currency": "USDT"
+                        },
+                        "trades": [],
+                        "fees": [
+                            {
+                                "cost": 0,
+                                "currency": "USDT"
+                            }
+                        ],
+                        "stopPrice": null
+                    }
+                ],
+                "method": "fetchCanceledOrders"
+            }
+        ],
+        "fetchClosedOrders": [
+            {
+                "description": "spot unfilled orders are not closed",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "success",
+                    "data": {
+                        "itemList": [
+                            {
+                                "symbol": "btc_usdt",
+                                "category": "spot",
+                                "orderId": "test-order-0",
+                                "orderLinkId": "ccxt-example-0",
+                                "orderType": "LIMIT",
+                                "businessOrderType": "LIMIT",
+                                "side": "BUY",
+                                "orderPrice": "43013.42",
+                                "orderQty": "0.00003",
+                                "orderStatus": "CANCELLED",
+                                "cumExecQty": "0",
+                                "executedAmount": "0",
+                                "cumExecFee": "0",
+                                "avgPrice": "0",
+                                "timeInForce": 2,
+                                "createdTime": "1798453513201",
+                                "updatedTime": "1798453517054",
+                                "settleCoin": "usdt"
+                            },
+                            {
+                                "symbol": "btc_usdt",
+                                "category": "spot",
+                                "orderId": "test-order-1",
+                                "orderLinkId": "ccxt-example-1",
+                                "orderType": "LIMIT",
+                                "businessOrderType": "LIMIT",
+                                "side": "BUY",
+                                "orderPrice": "43464.95",
+                                "orderQty": "0.00003",
+                                "orderStatus": "CANCELLED",
+                                "cumExecQty": "0",
+                                "executedAmount": "0",
+                                "cumExecFee": "0",
+                                "avgPrice": "0",
+                                "timeInForce": 1,
+                                "createdTime": "1798453571198",
+                                "updatedTime": "1798453582496",
+                                "settleCoin": "usdt"
+                            },
+                            {
+                                "symbol": "btc_usdt",
+                                "category": "spot",
+                                "orderId": "test-order-2",
+                                "orderLinkId": "ccxt-example-2",
+                                "orderType": "LIMIT",
+                                "businessOrderType": "LIMIT",
+                                "side": "BUY",
+                                "orderPrice": "43443.97",
+                                "orderQty": "0.00003",
+                                "orderStatus": "REJECTED",
+                                "cumExecQty": "0",
+                                "executedAmount": "0",
+                                "cumExecFee": "0",
+                                "avgPrice": "0",
+                                "timeInForce": 3,
+                                "createdTime": "1798453867052",
+                                "updatedTime": "1798453867068",
+                                "settleCoin": "usdt"
+                            },
+                            {
+                                "symbol": "btc_usdt",
+                                "category": "spot",
+                                "orderId": "test-order-3",
+                                "orderLinkId": "ccxt-example-3",
+                                "orderType": "LIMIT",
+                                "businessOrderType": "LIMIT",
+                                "side": "BUY",
+                                "orderPrice": "43436.52",
+                                "orderQty": "0.00003",
+                                "orderStatus": "REJECTED",
+                                "cumExecQty": "0",
+                                "executedAmount": "0",
+                                "cumExecFee": "0",
+                                "avgPrice": "0",
+                                "timeInForce": 4,
+                                "createdTime": "1798453879627",
+                                "updatedTime": "1798453879642",
+                                "settleCoin": "usdt"
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": [],
+                "method": "fetchClosedOrders"
+            },
+            {
+                "description": "linear unfilled orders are not closed",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "success",
+                    "data": {
+                        "itemList": [
+                            {
+                                "symbol": "BTCUSDT",
+                                "category": "linear",
+                                "orderId": "test-future-0",
+                                "orderLinkId": "ccxt-future-0",
+                                "orderType": "LIMIT",
+                                "businessOrderType": "LIMIT",
+                                "side": "BUY",
+                                "orderPrice": "46788",
+                                "orderQty": "0.0001",
+                                "orderStatus": "CANCELLED",
+                                "cumExecQty": "0",
+                                "executedAmount": "0",
+                                "cumExecFee": "0",
+                                "avgPrice": "0",
+                                "timeInForce": 2,
+                                "createdTime": "1798454025359",
+                                "updatedTime": "1798454027867",
+                                "settleCoin": "USDT",
+                                "reduceOnly": 0,
+                                "positionIdx": 1
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "category": "linear",
+                                "orderId": "test-future-1",
+                                "orderLinkId": "ccxt-future-1",
+                                "orderType": "LIMIT",
+                                "businessOrderType": "LIMIT",
+                                "side": "BUY",
+                                "orderPrice": "46786.9",
+                                "orderQty": "0.0001",
+                                "orderStatus": "CANCELLED",
+                                "cumExecQty": "0",
+                                "executedAmount": "0",
+                                "cumExecFee": "0",
+                                "avgPrice": "0",
+                                "timeInForce": 1,
+                                "createdTime": "1798454047765",
+                                "updatedTime": "1798454050165",
+                                "settleCoin": "USDT",
+                                "reduceOnly": 0,
+                                "positionIdx": 1
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "category": "linear",
+                                "orderId": "test-future-2",
+                                "orderLinkId": "ccxt-future-2",
+                                "orderType": "LIMIT",
+                                "businessOrderType": "LIMIT",
+                                "side": "BUY",
+                                "orderPrice": "46768.6",
+                                "orderQty": "0.0001",
+                                "orderStatus": "REJECTED",
+                                "cumExecQty": "0",
+                                "executedAmount": "0",
+                                "cumExecFee": "0",
+                                "avgPrice": "0",
+                                "timeInForce": 3,
+                                "createdTime": "1798454064610",
+                                "updatedTime": "1798454064638",
+                                "settleCoin": "USDT",
+                                "reduceOnly": 0,
+                                "positionIdx": 1
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "category": "linear",
+                                "orderId": "test-future-3",
+                                "orderLinkId": "ccxt-future-3",
+                                "orderType": "LIMIT",
+                                "businessOrderType": "LIMIT",
+                                "side": "BUY",
+                                "orderPrice": "46776.1",
+                                "orderQty": "0.0001",
+                                "orderStatus": "REJECTED",
+                                "cumExecQty": "0",
+                                "executedAmount": "0",
+                                "cumExecFee": "0",
+                                "avgPrice": "0",
+                                "timeInForce": 4,
+                                "createdTime": "1798454072725",
+                                "updatedTime": "1798454072761",
+                                "settleCoin": "USDT",
+                                "reduceOnly": 0,
+                                "positionIdx": 1
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": [],
+                "method": "fetchClosedOrders"
             }
         ]
     }

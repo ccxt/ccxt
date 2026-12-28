@@ -8,7 +8,7 @@ import { ExchangeError, InvalidAddress, DuplicateOrderId, InsufficientFunds, Inv
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
 import { rsa } from './base/functions/rsa.js';
-import type { Balances, Currency, CurrencyInterface, Currencies, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, int, DepositAddress, FundingRates, FundingRate, FundingRateHistory, NullableDict, DepositWithdrawFees, Endpoint, Position, Leverage, LeverageTier, MarginModification, TransferEntry } from './base/types.js';
+import type { BalanceAccount, Balances, Currency, Dictionary, List, Bool, Currencies, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, int, DepositAddress, FundingRates, FundingRate, FundingRateHistory, NullableDict, DepositWithdrawFees, Endpoint, Position, Leverage, LeverageTier, MarginModification, TransferEntry } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -714,7 +714,7 @@ export default class lbank extends Exchange {
             this.v3PublicPostMarketSymbols (this.extend ({ 'category': 'spot' }, params)),
             this.v3PublicPostMarketSymbols (this.extend ({ 'category': 'linear' }, params)),
         ];
-        const responses = await Promise.all (promises);
+        const responses: Dict[] = await Promise.all (promises);
         //
         //     {
         //         "code": 200,
@@ -761,15 +761,23 @@ export default class lbank extends Exchange {
         const isSwap = (category === 'linear');
         const baseId = this.safeString (market, 'baseCoin');
         const quoteId = this.safeString (market, 'quoteCoin');
-        const base = this.safeCurrencyCode (baseId);
-        const quote = this.safeCurrencyCode (quoteId);
+        const base = this.safeCurrencyCode (baseId) as string;
+        const quote = this.safeCurrencyCode (quoteId) as string;
         let symbol = base + '/' + quote;
         let settle: Str = undefined;
         let settleId: Str = undefined;
+        let marketType = 'spot';
+        let linear: Bool = undefined;
+        let inverse: Bool = undefined;
+        let contractSize: Num = undefined;
         if (isSwap) {
+            marketType = 'swap';
+            linear = true;
+            inverse = false;
+            contractSize = this.parseNumber ('1');
             settle = quote;
             settleId = quoteId;
-            symbol = symbol + ':' + settle;
+            symbol = symbol + ':' + quote;
         }
         const status = this.safeString (market, 'status');
         const state = this.safeString (market, 'state');
@@ -782,7 +790,7 @@ export default class lbank extends Exchange {
             'baseId': baseId,
             'quoteId': quoteId,
             'settleId': settleId,
-            'type': isSwap ? 'swap' : 'spot',
+            'type': marketType,
             'spot': !isSwap,
             'margin': false,
             'swap': isSwap,
@@ -790,11 +798,11 @@ export default class lbank extends Exchange {
             'option': false,
             'active': (status === 'online') && (state === '1'),
             'contract': isSwap,
-            'linear': isSwap ? true : undefined,
-            'inverse': isSwap ? false : undefined,
+            'linear': linear,
+            'inverse': inverse,
             'taker': this.safeNumber (market, 'takerFeeRate'),
             'maker': this.safeNumber (market, 'makerFeeRate'),
-            'contractSize': isSwap ? this.parseNumber ('1') : undefined,
+            'contractSize': contractSize,
             'expiry': undefined,
             'expiryDatetime': undefined,
             'strike': undefined,
@@ -921,8 +929,9 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const category = market['contract'] ? 'linear' : 'spot';
         const request: Dict = {
-            'category': market['contract'] ? 'linear' : 'spot',
+            'category': category,
             'symbols': [ market['id'] ],
         };
         const response = await this.v3PublicPostMarketTickers (this.extend (request, params));
@@ -973,8 +982,9 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const category = market['contract'] ? 'linear' : 'spot';
         const request: Dict = {
-            'category': market['contract'] ? 'linear' : 'spot',
+            'category': category,
             'symbol': market['id'],
         };
         if (limit !== undefined) {
@@ -1075,8 +1085,9 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const category = market['contract'] ? 'linear' : 'spot';
         const request: Dict = {
-            'category': market['contract'] ? 'linear' : 'spot',
+            'category': category,
             'symbol': market['id'],
         };
         if (limit !== undefined) {
@@ -1088,7 +1099,7 @@ export default class lbank extends Exchange {
         return this.parseTrades (list, market, since, limit);
     }
 
-    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //         "timestamp": "1796367600000",
@@ -1129,8 +1140,9 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const category = market['contract'] ? 'linear' : 'spot';
         const request: Dict = {
-            'category': market['contract'] ? 'linear' : 'spot',
+            'category': category,
             'symbol': market['id'],
             'interval': this.safeString (this.timeframes, timeframe, timeframe),
         };
@@ -1170,17 +1182,16 @@ export default class lbank extends Exchange {
         const data = this.safeDict (response, 'data', {});
         const list = this.safeList (data, 'list', []);
         const candles = this.parseOHLCVs (list, market, timeframe, since, limit);
-        if (until === undefined) {
-            return candles;
-        }
-        const result: OHLCV[] = [];
-        for (let i = 0; i < candles.length; i++) {
-            const candleTimestamp = this.safeInteger (candles[i], 0, 0);
-            if (candleTimestamp <= until) {
-                result.push (candles[i]);
+        if (until !== undefined) {
+            // parseOHLCVs sorts candles by opening time.
+            for (let i = 0; i < candles.length; i++) {
+                const candleTimestamp = this.safeInteger (candles[i], 0, 0);
+                if (candleTimestamp > until) {
+                    return candles.slice (0, i);
+                }
             }
         }
-        return result;
+        return candles;
     }
 
     override parseFundingRate (ticker: NullableDict, market: Market = undefined): FundingRate {
@@ -1383,17 +1394,18 @@ export default class lbank extends Exchange {
         return this.parseMarketLeverageTiers (list, market);
     }
 
-    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+    override parseMarketLeverageTiers (info: Dict[], market: Market = undefined): LeverageTier[] {
         const tiers: LeverageTier[] = [];
         let minNotional: Num = this.parseNumber ('0');
         for (let i = 0; i < info.length; i++) {
             const tier = info[i];
             const marketId = this.safeString (tier, 'symbol');
             const maxNotional = this.safeNumber (tier, 'riskLimitValue');
+            const settle = (market !== undefined) ? market['settle'] : undefined;
             tiers.push ({
                 'tier': this.sum (i, 1),
                 'symbol': this.safeSymbol (marketId, market, undefined, 'swap'),
-                'currency': (market !== undefined) ? market['settle'] : undefined,
+                'currency': settle,
                 'minNotional': minNotional,
                 'maxNotional': maxNotional,
                 'maintenanceMarginRate': this.safeNumber (tier, 'maintenanceMargin'),
@@ -1433,7 +1445,7 @@ export default class lbank extends Exchange {
         for (let i = 0; i < wallets.length; i++) {
             const wallet = wallets[i];
             const code = this.safeCurrencyCode (this.safeString (wallet, 'currency')) as string;
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (wallet, 'availableBalance');
             account['used'] = this.safeString (wallet, 'assetFrozenAmount');
             result[code] = account;
@@ -1460,16 +1472,6 @@ export default class lbank extends Exchange {
         };
         const response = await this.v3PrivateGetAccountWalletBalance (this.extend (request, paramsRest));
         return this.parseBalance (response);
-    }
-
-    async fetchBalanceByMethod (method: string): Promise<Dict> {
-        if (method === 'spotPrivatePostSupplementUserInfoAccount') {
-            return await this.spotPrivatePostSupplementUserInfoAccount ();
-        }
-        if (method === 'spotPrivatePostUserInfo') {
-            return await this.spotPrivatePostUserInfo ();
-        }
-        return await this.spotPrivatePostSupplementUserInfo ();
     }
 
     parseTradingFee (fee: Dict, market: Market = undefined): TradingFeeInterface {
@@ -1507,8 +1509,9 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const category = market['contract'] ? 'linear' : 'spot';
         const request: Dict = {
-            'category': market['contract'] ? 'linear' : 'spot',
+            'category': category,
             'symbol': market['id'],
         };
         const response = await this.v3PrivateGetAccountFeeRate (this.extend (request, params));
@@ -1559,11 +1562,14 @@ export default class lbank extends Exchange {
         const market = this.market (symbol);
         const isMarket = (type === 'market');
         const isBuy = (side === 'buy');
+        const category = market['contract'] ? 'linear' : 'spot';
+        const orderSide = isBuy ? 'BUY' : 'SELL';
+        const orderType = isMarket ? 'Market' : 'Limit';
         const request: Dict = {
-            'category': market['contract'] ? 'linear' : 'spot',
+            'category': category,
             'symbol': market['id'],
-            'side': isBuy ? 'BUY' : 'SELL',
-            'orderType': isMarket ? 'Market' : 'Limit',
+            'side': orderSide,
+            'orderType': orderType,
         };
         const [ requiresPrice, paramsPrice ] = this.handleOptionAndParams (params, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
         const cost = this.safeString (paramsPrice, 'cost');
@@ -1699,8 +1705,9 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const category = market['contract'] ? 'linear' : 'spot';
         const request: Dict = {
-            'category': market['contract'] ? 'linear' : 'spot',
+            'category': category,
             'symbol': market['id'],
         };
         const clientOrderId = this.safeString (params, 'clientOrderId');
@@ -1734,6 +1741,7 @@ export default class lbank extends Exchange {
             'TRIGGERED': 'open',
             'FILLED': 'closed',
             'CANCELED': 'canceled',
+            'CANCELLED': 'canceled',
             'PARTIALLYFILLEDCANCELED': 'canceled',
             'REJECTED': 'rejected',
             'DEACTIVATED': 'expired',
@@ -1830,10 +1838,20 @@ export default class lbank extends Exchange {
         const marketOrUndefined = this.safeMarket (marketId, market);
         const timestamp = this.safeInteger (order, 'createdTime');
         const rawType = this.safeString2 (order, 'orderType', 'businessOrderType');
-        let timeInForce = this.safeString (order, 'timeInForce');
-        if ((timeInForce === 'GTX') || (timeInForce === 'PostOnly')) {
-            timeInForce = 'PO';
-        }
+        // Order detail and history use numeric codes, while open orders use names.
+        const timeInForces = {
+            '1': 'GTC',
+            '2': 'PO',
+            '3': 'IOC',
+            '4': 'FOK',
+            'GOODTILLCANCEL': 'GTC',
+            'POSTONLY': 'PO',
+            'GTX': 'PO',
+            'IMMEDIATEORCANCEL': 'IOC',
+            'FILLORKILL': 'FOK',
+        };
+        const rawTimeInForce = this.safeStringUpper (order, 'timeInForce');
+        const timeInForce = this.safeString (timeInForces, rawTimeInForce, rawTimeInForce);
         let fee: NullableDict = undefined;
         const feeCost = this.safeNumber (order, 'cumExecFee');
         if (feeCost !== undefined) {
@@ -1843,10 +1861,11 @@ export default class lbank extends Exchange {
             };
         }
         const reduceOnlyRaw = this.safeString (order, 'reduceOnly');
-        let reduceOnly: any = undefined;
+        let reduceOnly: Bool = undefined;
         if (reduceOnlyRaw !== undefined) {
             reduceOnly = (reduceOnlyRaw === 'true') || (reduceOnlyRaw === '1');
         }
+        const postOnly = (timeInForce === undefined) ? undefined : (timeInForce === 'PO');
         return this.safeOrder ({
             'info': order,
             'id': this.safeString (order, 'orderId'),
@@ -1858,7 +1877,7 @@ export default class lbank extends Exchange {
             'symbol': marketOrUndefined['symbol'],
             'type': this.parseOrderType (rawType),
             'timeInForce': timeInForce,
-            'postOnly': (timeInForce === undefined) ? undefined : (timeInForce === 'PO'),
+            'postOnly': postOnly,
             'reduceOnly': reduceOnly,
             'side': this.safeStringLower (order, 'side'),
             'price': this.omitZero (this.safeString2 (order, 'price', 'orderPrice')),
@@ -1895,8 +1914,9 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const category = market['contract'] ? 'linear' : 'spot';
         const request: Dict = {
-            'category': market['contract'] ? 'linear' : 'spot',
+            'category': category,
             'symbol': market['id'],
         };
         const clientOrderId = this.safeString (params, 'clientOrderId');
@@ -2035,10 +2055,11 @@ export default class lbank extends Exchange {
         const [ category, paramsCategory ] = this.handleCategoryAndParams ('fetchCanceledAndClosedOrders', market, params);
         const until = this.safeInteger (paramsCategory, 'until');
         const paramsRest = this.omit (paramsCategory, 'until');
+        const pageSize = (limit !== undefined) ? Math.min (limit, 100) : 100;
         const request: Dict = this.extend ({
             'category': category,
             'pageIndex': 1,
-            'pageSize': (limit !== undefined) ? Math.min (limit, 100) : 100,
+            'pageSize': pageSize,
         }, this.historyTimeRange (since, until));
         if (market !== undefined) {
             request['symbol'] = market['id'];
@@ -2119,11 +2140,13 @@ export default class lbank extends Exchange {
         const market = this.market (symbol);
         const until = this.safeInteger (params, 'until');
         const paramsRest = this.omit (params, 'until');
+        const category = market['contract'] ? 'linear' : 'spot';
+        const pageSize = (limit !== undefined) ? Math.min (limit, 100) : 100;
         const request: Dict = this.extend ({
-            'category': market['contract'] ? 'linear' : 'spot',
+            'category': category,
             'symbol': market['id'],
             'pageIndex': 1,
-            'pageSize': (limit !== undefined) ? Math.min (limit, 100) : 100,
+            'pageSize': pageSize,
         }, this.historyTimeRange (since, until));
         const response = await this.v3PrivatePostOrderUserTradeHistory (this.extend (request, paramsRest));
         //
@@ -2165,8 +2188,9 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const category = market['contract'] ? 'linear' : 'spot';
         const request: Dict = {
-            'category': market['contract'] ? 'linear' : 'spot',
+            'category': category,
             'symbol': market['id'],
         };
         const clientOrderId = this.safeString (params, 'clientOrderId');
@@ -2210,8 +2234,9 @@ export default class lbank extends Exchange {
                 'orderId': ids[i],
             });
         }
+        const category = market['contract'] ? 'linear' : 'spot';
         const request: Dict = {
-            'category': market['contract'] ? 'linear' : 'spot',
+            'category': category,
             'request': orders,
         };
         const response = await this.v3PrivatePostOrderCancelBatch (this.extend (request, params));
@@ -2320,7 +2345,7 @@ export default class lbank extends Exchange {
         const marketOrUndefined = this.safeMarket (marketId, market, undefined, 'swap');
         const timestamp = this.safeInteger (position, 'updatedTime');
         const positionMode = this.safeString (position, 'positionMode');
-        let hedged: any = undefined;
+        let hedged: Bool = undefined;
         if (positionMode !== undefined) {
             hedged = (positionMode === '3');
         }
@@ -2460,7 +2485,7 @@ export default class lbank extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setLeverage() requires a symbol argument');
         }
@@ -2488,7 +2513,7 @@ export default class lbank extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}) {
+    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setMarginMode() requires a symbol argument');
         }
@@ -2518,7 +2543,7 @@ export default class lbank extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    override async setPositionMode (hedged: boolean, symbol: Str = undefined, params: Dict = {}) {
+    override async setPositionMode (hedged: boolean, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setPositionMode() requires a symbol argument');
         }
@@ -2526,10 +2551,11 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const mode = hedged ? 3 : 0;
         const request: Dict = {
             'category': 'linear',
             'symbol': market['id'],
-            'mode': hedged ? 3 : 0,
+            'mode': mode,
         };
         return await this.v3PrivatePostPositionSwitchMode (this.extend (request, params));
     }
@@ -2922,9 +2948,10 @@ export default class lbank extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
+        const pageSize = (limit !== undefined) ? Math.min (limit, 1000) : 100;
         const request: Dict = {
             'page_no': 1,
-            'page_size': (limit !== undefined) ? Math.min (limit, 1000) : 100,
+            'page_size': pageSize,
         };
         let currency: Currency = undefined;
         if (code !== undefined) {
@@ -2974,9 +3001,10 @@ export default class lbank extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
+        const pageSize = (limit !== undefined) ? Math.min (limit, 100) : 100;
         const request: Dict = {
             'page_no': 1,
-            'page_size': (limit !== undefined) ? Math.min (limit, 100) : 100,
+            'page_size': pageSize,
         };
         let currency: Currency = undefined;
         if (code !== undefined) {
@@ -3065,7 +3093,7 @@ export default class lbank extends Exchange {
         return result;
     }
 
-    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): any {
+    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): Dict {
         return {
             'info': fee,
             'withdraw': {
@@ -3083,7 +3111,8 @@ export default class lbank extends Exchange {
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         if (api[0] === 'v3') {
             const endpoint = '/api/v3/' + path;
-            let v3Url = this.urls['api']['v3'] + endpoint;
+            const baseUrl: string = this.urls['api']['v3'];
+            let v3Url = baseUrl + endpoint;
             // the timestamp is expressed in nanoseconds
             const nanoseconds = this.milliseconds ().toString () + '000000';
             const v3Headers: Dict = {
@@ -3160,15 +3189,7 @@ export default class lbank extends Exchange {
                 'signature_method': finalSig,
                 'timestamp': timestamp,
             }, signedQuery)));
-            const encoded = this.encode (auth);
-            const uppercaseHash = this.hash (encoded, md5).toUpperCase ();
-            let sign: string = '';
-            if (signatureMethod === 'RSA') {
-                sign = rsa (uppercaseHash, this.getSecretPem (), sha256);
-            } else if (signatureMethod === 'HmacSHA256') {
-                sign = this.hmac (this.encode (uppercaseHash), this.encode (this.secret), sha256);
-            }
-            signedQuery['sign'] = sign;
+            signedQuery['sign'] = this.signLbankParams (auth, signatureMethod === 'RSA');
             const bodySigned = this.urlencode (this.keysort (signedQuery));
             const headersSigned: NullableDict = {
                 'Content-Type': 'application/x-www-form-urlencoded',
@@ -3181,6 +3202,18 @@ export default class lbank extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
+    /**
+     * @ignore
+     * @description signs the uppercase digest shared by legacy REST and V3 WebSocket login
+     */
+    signLbankParams (auth: string, useRsa: boolean): string {
+        const uppercaseHash = this.hash (this.encode (auth), md5).toUpperCase ();
+        if (useRsa) {
+            return rsa (uppercaseHash, this.getSecretPem (), sha256);
+        }
+        return this.hmac (this.encode (uppercaseHash), this.encode (this.secret), sha256);
+    }
+
     getSecretPem (): string {
         const cacheSecretAsPem = this.safeBool (this.options, 'cacheSecretAsPem', true);
         if (cacheSecretAsPem) {
@@ -3188,14 +3221,14 @@ export default class lbank extends Exchange {
             if (cachedPem !== undefined) {
                 return cachedPem;
             }
-            const pem = this.convertSecretToPem (this.encode (this.secret));
+            const pem = this.convertSecretToPem (this.secret);
             this.options['pem'] = pem;
             return pem;
         }
-        return this.convertSecretToPem (this.encode (this.secret));
+        return this.convertSecretToPem (this.secret);
     }
 
-    convertSecretToPem (secret: any): string {
+    convertSecretToPem (secret: string): string {
         const secretLength = secret.length - 0;
         const fullLines = this.parseToInt (secretLength / 64);
         let pem = "-----BEGIN PRIVATE KEY-----\n"; // eslint-disable-line
@@ -3224,8 +3257,8 @@ export default class lbank extends Exchange {
             throw new ExchangeError (feedback);
         }
         // v2 endpoints
-        const success = this.safeString (response, 'result');
-        if ((success === 'false') || (success === undefined)) {
+        const success = this.safeBool (response, 'result', false);
+        if (!success && (this.safeString (response, 'result') !== 'true')) {
             const legacyCode = this.safeString (response, 'error_code');
             const feedback = this.id + ' ' + body;
             const legacyExceptions: Dict = {
