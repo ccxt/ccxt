@@ -838,10 +838,10 @@ export default class gemini extends Exchange {
         //         "quote_increment": 0.01,
         //         "min_order_size": "0.00001",
         //         "status": "open",
-        //         "wrap_enabled": false
-        //         "product_type": "swap", // only in perps
-        //         "contract_type": "linear", // only in perps
-        //         "contract_price_currency": "GUSD"
+        //         "wrap_enabled": false,
+        //         "product_type": "spot",
+        //         "contract_type": "vanilla",
+        //         "contract_price_currency": "USD"
         //     }
         //
         let marketId: Str = undefined;
@@ -866,7 +866,10 @@ export default class gemini extends Exchange {
             status = this.parseMarketActive (this.safeString (response, 'status'));
             baseId = this.safeString (response, 'base_currency');
             quoteId = this.safeString (response, 'quote_currency');
-            settleId = this.safeString (response, 'contract_price_currency');
+            // For spot markets contract_price_currency is the quote currency.
+            if (this.safeString (response, 'product_type') !== 'spot') {
+                settleId = this.safeString (response, 'contract_price_currency');
+            }
         } else {
             // if no detailed API was called, then parse either string or array
             if (isString) {
