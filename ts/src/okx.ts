@@ -5037,7 +5037,7 @@ export default class okx extends Exchange {
      * @param {string} [params.algoId] Algo ID "'433845797218942976'"
      * @param {int} [params.until] timestamp in ms to fetch orders for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @param {string} [params.method] method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive' or 'privateGetTradeOrdersAlgoHistory' default is 'privateGetTradeOrdersHistory'
+     * @param {string} [params.method] method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive', default is 'privateGetTradeOrdersHistory'
      * @param {boolean} [params.trailing] set to true if you want to fetch trailing orders
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
@@ -5076,7 +5076,7 @@ export default class okx extends Exchange {
         const algoOrderTypes: Dict = this.options['algoOrderTypes'];
         const methodString = this.safeString (paramsPaginate, 'method', this.safeString (this.options['fetchClosedOrders'], 'method'));
         if (methodString !== undefined && methodString === 'privateGetTradeOrdersAlgoHistory') {
-            throw new BadRequest (this.id + ' fetchClosedOrders() no longer uses the "method" parameter, for trigger orders use unified approach by setting params["trigger"] = true');
+            throw new BadRequest (this.id + ' fetchClosedOrders() no longer uses the "method" parameter for algo order, you can use the unified approach by setting params["trigger"] = true');
         }
         const ordType = this.safeString (paramsPaginate, 'ordType');
         const trigger = this.safeBool2 (paramsPaginate, 'stop', 'trigger');
