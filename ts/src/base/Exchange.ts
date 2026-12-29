@@ -8639,6 +8639,11 @@ export class BaseExchange {
                     const firstElement = this.safeDict (response, 0);
                     paginationTimestamp = this.safeInteger2 (firstElement, 'timestamp', 0);
                     if (paginationTimestamp === undefined) {
+                        // OHLCV rows are lists with the timestamp at index 0
+                        const firstList = this.safeList (response, 0);
+                        paginationTimestamp = this.safeInteger (firstList, 0);
+                    }
+                    if (paginationTimestamp === undefined) {
                         shouldBreak = true;
                         break;
                     }
@@ -8664,7 +8669,12 @@ export class BaseExchange {
                     errors = 0;
                     result = this.arrayConcat (result, forwardResponse);
                     const last = this.safeDict (forwardResponse, responseLength - 1);
-                    const lastTimestamp = this.safeInteger (last, 'timestamp', 0);
+                    let lastTimestamp = this.safeInteger2 (last, 'timestamp', 0);
+                    if (lastTimestamp === undefined) {
+                        // OHLCV rows are lists with the timestamp at index 0
+                        const lastList = this.safeList (forwardResponse, responseLength - 1);
+                        lastTimestamp = this.safeInteger (lastList, 0);
+                    }
                     if (lastTimestamp === undefined) {
                         shouldBreak = true;
                         break;
