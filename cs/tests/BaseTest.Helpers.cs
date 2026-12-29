@@ -307,7 +307,8 @@ public partial class testMainClass : BaseTest
             return value;
         }
         var live = (ex.orderbooks != null && book.symbol != null && ex.orderbooks.ContainsKey(book.symbol)) ? ex.orderbooks[book.symbol] : null;
-        return (live != null) ? live : value;
+        // A channel can return a plain book while the symbol cache holds a counted book.
+        return (live != null && live.GetType() == book.GetType()) ? live : value;
     }
 
     // Await any Task / Task<T> and re-box its result as object.
