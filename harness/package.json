@@ -68,6 +68,7 @@
     "@fontsource/ibm-plex-mono": "^6.0.1",
     "@fontsource/ibm-plex-sans": "^6.0.1",
     "@fontsource/ibm-plex-sans-condensed": "^6.0.1",
+    "@fontsource/pixelify-sans": "^6.0.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

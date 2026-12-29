@@ -3,7 +3,7 @@ import type { AccountView, StrategyView, WidgetSpec } from '../shared/types';
 import { CandleChart, LineChart, type Line } from './charts';
 import { ago, amount, clock, decimals, Markdown, price, signed, tone, usd, venue, words } from './format';
 import { call, listen, onMetric, useAction, useApp, useFeed, usePoll } from './store';
-import { useTheme } from './theme';
+import { lookVars, useTheme } from './theme';
 
 type Props = { props: Record<string, any>; deskId: string };
 
@@ -120,6 +120,20 @@ function Arbitrage({ props }: Props) {
       </table>
       <p className="foot">In basis points (100 bps = 1%) for {usd(props.sizeUsd ?? 1000, 0)} through the book, checked every 2 s on {exchanges.map(venue).join(', ')}.</p>
     </>
+  );
+}
+
+function Compare({ props }: Props) {
+  const { value, error } = usePoll<any>('compare', { markets: props.markets, timeframe: props.timeframe }, 60_000);
+  const lines = useMemo<Line[]>(() => (value?.series ?? []).map((s: any, i: number) => ({ label: `${s.label} ${signed(s.changePct, 1, '%')}`, color: `--s${i + 1}`, points: s.points })), [value]);
+  if (!value) return <Waiting error={error} />;
+  return (
+    <div className="column fill">
+      <div className="pairs">{value.pairs.map((p: any) => <p key={p.label}><b className="num big">{signed(p.correlation, 2)}</b> <span>{p.label} and {p.against}: {p.reading}{p.lead && `. ${p.lead}`}</span></p>)}</div>
+      {value.warnings.map((w: string) => <p key={w} className="warn pairs">{w}</p>)}
+      <div className="grow"><LineChart lines={lines} format={(v) => v.toFixed(1)} /></div>
+      <p className="foot pairs">Start of the period = 100. Correlation of {value.bars - 1} moves of {props.timeframe ?? '1h'}: 0 is unrelated, 1 is identical.</p>
+    </div>
   );
 }
 
@@ -333,7 +347,7 @@ function Panel({ props, deskId }: Props) {
     const receive = async (e: MessageEvent) => {
       if (!frame.current || e.source !== frame.current.contentWindow) return;
       const m = e.data ?? {};
-      if (m.type === 'ready') send({ type: 'theme', theme: document.documentElement.dataset.theme });
+      if (m.type === 'ready') send({ type: 'theme', theme: document.documentElement.dataset.theme, vars: lookVars() });
       if (m.type === 'error') setProblem(String(m.text).slice(0, 200));
       if (m.type === 'subscribe' && typeof m.topic === 'string' && !seen.has(m.topic) && seen.size < 40) {
         seen.add(m.topic);
@@ -354,7 +368,7 @@ function Panel({ props, deskId }: Props) {
       stops.forEach((s) => s());
     };
   }, [props.id, version, deskId]);
-  useEffect(() => frame.current?.contentWindow?.postMessage({ type: 'theme', theme }, '*'), [theme]);
+  useEffect(() => frame.current?.contentWindow?.postMessage({ type: 'theme', theme: document.documentElement.dataset.theme, vars: lookVars() }, '*'), [theme]);
   if (!panel) return <Empty>This panel was removed.</Empty>;
   return (
     <div className="column fill">
@@ -381,6 +395,7 @@ const KINDS: Record<string, { view: (p: Props) => ReactNode; title: (p: any) => 
   ticket: { view: Ticket, title: (p) => `Trade ${p.symbol}` },
   prediction: { view: Prediction, title: (p) => `Prediction market, ${venue(p.exchange)}` },
   watches: { view: Watches, title: () => 'Watching for' },
+  compare: { view: Compare, title: (p) => (p.markets ?? []).map((m: any) => m.label ?? m.symbol.split('/')[0]).join(' and '), flush: true },
   note: { view: Note, title: () => 'Note' },
   panel: { view: Panel, title: () => 'Panel', flush: true },
 };

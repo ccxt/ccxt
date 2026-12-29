@@ -199,10 +199,11 @@ function McpServers() {
 function General() {
   const { settings, playbooks } = useApp();
   const [theme, choose] = useState(themeChoice());
+  const { look } = useApp().settings;
   const [wakes, setWakes] = useState(String(settings.maxWakesPerHour));
   return (
     <>
-      <Group label="Appearance"><div className="segments wide">{(['dark', 'light', 'system'] as ThemeChoice[]).map((t) => <button type="button" key={t} aria-pressed={theme === t} onClick={() => { setTheme(t); choose(t); }}>{t === 'dark' ? 'Dark' : t === 'light' ? 'Light' : 'Follow system'}</button>)}</div></Group>
+      <Group label="Appearance"><div className="segments wide">{(['dark', 'light', 'system'] as ThemeChoice[]).map((t) => <button type="button" key={t} aria-pressed={!look && theme === t} onClick={() => { setTheme(t); choose(t); if (look) void call('clearLook'); }}>{t === 'dark' ? 'Dark' : t === 'light' ? 'Light' : 'Follow system'}</button>)}</div>{look && <small>The AI's look “{look.name}” is on. Choose one of these to leave it.</small>}</Group>
       <Field label="Times an hour the AI may wake itself" hint="Watches can start the AI while you are away, and each wake uses your AI credit. Strategies do not count: they run without the AI."><input className="num" inputMode="numeric" value={wakes} onChange={(e) => setWakes(e.target.value)} onBlur={() => void call('saveWakes', { value: wakes })} /></Field>
       <h4>Playbooks</h4>
       <p className="muted">Instructions the AI reads when a task needs them. It can write new ones, and you can edit yours as text files.</p>

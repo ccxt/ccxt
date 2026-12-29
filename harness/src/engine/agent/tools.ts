@@ -4,6 +4,8 @@ import type { Approval, StrategyView } from '../../shared/types';
 import type { Mcp } from '../mcp';
 import { Markets, type Book } from '../markets';
 import type { News } from '../news';
+import { COLORS, lookProblems, type Look } from '../../shared/look';
+import { compare } from '../compare';
 import type { Orders } from '../orders';
 import type { Strategies } from '../strategies';
 import type { Watches } from '../watches';
@@ -32,6 +34,7 @@ export interface ToolHost {
   playbook(name: string): string;
   savePlaybook(name: string, text: string): void;
   remember(text: string): void;
+  setLook(look: Look | undefined): void;
   addPaperAccount(exchange: string, name: string, start: Record<string, number>): string;
 }
 
@@ -58,7 +61,7 @@ const Input = z.object({
 });
 
 const Widget = z.object({
-  kind: z.enum(['chart', 'book', 'watchlist', 'arbitrage', 'funding', 'portfolio', 'orders', 'equity', 'strategy', 'metric', 'news', 'ticket', 'prediction', 'watches', 'note', 'panel']),
+  kind: z.enum(['chart', 'book', 'watchlist', 'arbitrage', 'funding', 'portfolio', 'orders', 'equity', 'strategy', 'metric', 'news', 'ticket', 'prediction', 'watches', 'note', 'compare', 'panel']),
   title: z.string().optional(),
   props: z.record(z.string(), z.any()).optional(),
   x: z.number().int().min(0).max(11),
@@ -114,6 +117,14 @@ export async function scanArbitrage(markets: Markets, symbol: string, exchanges:
     }
   }
   return { symbol, sizeUsd, best, venues };
+}
+
+export async function compareMarkets(markets: Markets, list: { exchange: string; symbol: string; label?: string }[], timeframe = '1h') {
+  if (!Array.isArray(list) || list.length < 2 || list.length > 4) throw new Error('Compare 2 to 4 markets.');
+  return compare(await Promise.all(list.map(async (m) => {
+    await markets.market(m.exchange, m.symbol);
+    return { label: m.label || m.symbol.split('/')[0], candles: await markets.read({ id: '', kind: 'candles', exchange: m.exchange, symbol: m.symbol, timeframe, limit: 300 }) };
+  })));
 }
 
 export async function searchPrediction(exchange: string, query: string, limit = 5) {
@@ -194,6 +205,16 @@ export function buildTools(host: ToolHost) {
         }
         const t = Object.values(await markets.tickers(a.exchanges[0])).filter((x: any) => x.percentage && x.quoteVolume > 500_000);
         return t.sort((x: any, y: any) => Math.abs(y.percentage) - Math.abs(x.percentage)).slice(0, 20).map((x: any) => ({ symbol: x.symbol, last: x.last, changePct: num(x.percentage, 4), volumeUsd: Math.round(x.quoteVolume) }));
+      },
+    }),
+    tool({
+      name: 'market_compare',
+      description: 'How closely 2 to 4 markets move together, on any exchange: change over the period, correlation of candle-to-candle moves against the first market, and whether one leads. Show it with the "compare" widget. Report a weak or missing link as plainly as a strong one.',
+      input: z.object({ markets: z.array(z.object({ exchange: z.string(), symbol: z.string(), label: z.string().max(24).optional() })).min(2).max(4), timeframe: z.string().optional().describe('default 1h, 300 candles') }),
+      label: (a) => `Comparing ${a.markets.map((m) => m.label ?? m.symbol.split('/')[0]).join(' and ')}`,
+      run: async (a) => {
+        const { series, ...rest } = await compareMarkets(markets, a.markets, a.timeframe);
+        return { ...rest, series: series.map(({ points, ...s }) => s) };
       },
     }),
     tool({
@@ -315,7 +336,7 @@ export function buildTools(host: ToolHost) {
     tool({
       name: 'layout_set',
       description: `Arrange the workspace on a grid 12 columns wide; one row is 40 px and about 18 rows fit on screen. "replace" swaps the whole layout, "add" keeps it. Widgets and their props:
-chart {exchange, symbol, timeframe} | book {exchange, symbol} | watchlist {markets: [{exchange, symbol}]} | arbitrage {symbols, exchanges, sizeUsd} | funding {exchanges, symbols} | portfolio {} | orders {} | equity {} | strategy {id} status, log and start/stop | metric {strategy, keys: [names]} live chart of a strategy's metrics | news {query} | ticket {exchange, symbol, account} manual order form | prediction {exchange, outcomes: [{outcome, label}], title} | watches {} | note {markdown} | panel {id} your own HTML from panel_save.
+chart {exchange, symbol, timeframe} | book {exchange, symbol} | watchlist {markets: [{exchange, symbol}]} | arbitrage {symbols, exchanges, sizeUsd} | funding {exchanges, symbols} | portfolio {} | orders {} | equity {} | strategy {id} status, log and start/stop | metric {strategy, keys: [names]} live chart of a strategy's metrics | news {query} | ticket {exchange, symbol, account} manual order form | prediction {exchange, outcomes: [{outcome, label}], title} | watches {} | note {markdown} | compare {markets: [{exchange, symbol, label}], timeframe} 2 to 4 prices on one scale, with their correlation | panel {id} your own HTML from panel_save.
 Prefer these; use a panel only for something they cannot show. Give the main chart at least w 6, h 9.`,
       input: z.object({ mode: z.enum(['replace', 'add']), widgets: z.array(Widget).max(16) }),
       label: (a) => (a.mode === 'replace' ? 'Arranging the workspace' : 'Adding to the workspace'),
@@ -323,11 +344,29 @@ Prefer these; use a panel only for something they cannot show. Give the main cha
         for (const w of a.widgets) {
           const p = w.props ?? {};
           if (['chart', 'book', 'ticket'].includes(w.kind)) await markets.market(p.exchange, p.symbol);
+          if (w.kind === 'compare') await compareMarkets(markets, p.markets, p.timeframe);
           if (w.kind === 'watchlist') for (const m of p.markets ?? []) await markets.market(m.exchange, m.symbol);
           if (w.kind === 'strategy') p.id = strategies.get(p.id).id;
           if (w.kind === 'metric') p.strategy = strategies.get(p.strategy).id;
         }
         return host.layout(ctx.deskId, a.widgets, a.mode);
+      },
+    }),
+    tool({
+      name: 'look_set',
+      description: 'Restyle the whole app when the user asks for a look or mood. Send every color as #rrggbb. "blocks" draws pixel textures and beveled buttons, "scanlines" looks like an old monitor. Colors that would make prices or approvals hard to read are refused. null goes back to normal.',
+      input: z.object({
+        look: z.object({
+          name: z.string().max(40), dark: z.boolean(), font: z.enum(['standard', 'pixel', 'mono']), corners: z.enum(['round', 'square']), surface: z.enum(['flat', 'blocks', 'scanlines']),
+          colors: z.object(Object.fromEntries(COLORS.map((c) => [c, z.string().regex(/^#[0-9a-fA-F]{6}$/)])) as Record<(typeof COLORS)[number], z.ZodString>).describe('back: window, rail and inputs. bg: widgets and chat. raised: buttons. onAccent: text on accent'),
+        }).nullable(),
+      }),
+      label: ({ look }) => (look ? `Restyling the app: ${look.name}` : 'Restoring the standard look'),
+      run: async ({ look }) => {
+        const problems = look ? lookProblems(look) : [];
+        if (problems.length) throw new Error(`Not readable enough: ${problems.join('; ')}`);
+        host.setLook(look ?? undefined);
+        return 'done';
       },
     }),
     tool({

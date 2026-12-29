@@ -21,7 +21,7 @@ const BRIDGE = `
     if (m.type === 'result') { const c = calls.get(m.id); calls.delete(m.id); if (c) m.error ? c.reject(new Error(m.error)) : c.resolve(m.result); }
     if (m.type === 'data') for (const cb of feeds.get(m.topic) || []) cb(m.value);
     if (m.type === 'metric') for (const cb of metricFeeds.get(m.id) || []) cb(m.values, m.time);
-    if (m.type === 'theme') document.documentElement.dataset.theme = m.theme;
+    if (m.type === 'theme') { const d = document.documentElement; d.dataset.theme = m.theme; d.removeAttribute('style'); for (const k in m.vars) d.style.setProperty(k, m.vars[k]); }
   });
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   window.desk = {

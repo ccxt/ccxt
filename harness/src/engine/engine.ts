@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { Approval, Desk, Limits, Notice, OrderRecord, PanelSpec, Secrets, Settings, Snapshot, WidgetSpec } from '../shared/types';
 import { Agent, explain } from './agent/agent';
 import { makeProvider, PRESETS } from './agent/providers';
-import { buildTools, external, scanArbitrage, searchPrediction } from './agent/tools';
+import { buildTools, external, compareMarkets, scanArbitrage, searchPrediction } from './agent/tools';
 import { Markets, parseTopic } from './markets';
 import { Mcp } from './mcp';
 import { News } from './news';
@@ -100,6 +100,10 @@ export class Engine {
       halt: (reason, by) => this.halt(reason, by),
       layout: (deskId, widgets, mode) => this.layout(deskId, widgets, mode),
       savePanel: (id, title, html) => this.savePanel(id, title, html),
+      setLook: (look) => {
+        this.settings.look = look;
+        this.saveSettings();
+      },
       playbook: (name) => this.playbook(name),
       savePlaybook: (name, text) => {
         if (fs.existsSync(path.join(this.playbookDir, `${name}.md`))) throw new Error(`"${name}" is a built-in playbook. Choose another name.`);
@@ -361,6 +365,7 @@ export class Engine {
         this.feeds.delete(topic);
       }
     },
+    compare: (args) => compareMarkets(this.markets, args.markets, args.timeframe),
     arbitrage: ({ symbols, exchanges, sizeUsd }) => Promise.all(symbols.slice(0, 12).map((s: string) => scanArbitrage(this.markets, s, exchanges.slice(0, 12), sizeUsd))),
     funding: ({ exchanges, symbols }) => Promise.all(exchanges.flatMap((exchange: string) => symbols.map(async (symbol: string) => {
       try {
@@ -489,6 +494,10 @@ export class Engine {
       this.settings.mcp = servers;
       this.saveSettings();
       await this.mcp.sync(servers);
+    },
+    clearLook: () => {
+      this.settings.look = undefined;
+      this.saveSettings();
     },
     saveWakes: ({ value }) => {
       this.settings.maxWakesPerHour = Math.max(0, Math.min(120, Math.round(Number(value) || 0)));

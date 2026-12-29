@@ -22,7 +22,7 @@ chat, widgets, panels   key vault, tray   CCXT, strategies, limits, AI loop
 - **The AI is not in the trading loop.** It writes a strategy as code. The code runs every few seconds without the AI, costs no tokens, and behaves the same way in a backtest, on paper and live.
 - **One door to the exchanges.** Orders from you, the AI, a strategy or a panel all go through `src/engine/orders.ts`, which checks the limits of the account. Orders that belong together are checked as a set before any is sent.
 - **Desks run side by side.** Each has its own chat, layout, strategies and watches, and shows whether it is working, watching or needs you. Closing the window leaves strategies running; quit from the tray icon.
-- **The screen is built by the AI.** It arranges 15 built-in widgets, or writes its own panel in HTML.
+- **The screen is built by the AI.** It arranges 16 built-in widgets, writes its own panel in HTML, or restyles the whole app. A look that would make prices or approvals hard to read is refused.
 - **Watches** (price, move, schedule, news keyword, MCP event) cost nothing until they fire. Then they alert you or wake the AI, up to the number of wakes an hour that you allow.
 
 | Folder | Holds |

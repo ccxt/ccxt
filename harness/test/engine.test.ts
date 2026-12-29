@@ -1,3 +1,5 @@
+import { compare } from '../src/engine/compare';
+import { lookProblems, type Look } from '../src/shared/look';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -322,4 +324,29 @@ test('MCP: starts a local server, lists its tools, hides our environment', async
   assert.deepEqual(mcp.views().map((v) => [v.status, v.tools, v.error]), [['ready', 1, undefined]]);
   assert.equal(await mcp.call('local', 'env', {}), 'undefined,mine');
   await mcp.close();
+});
+
+test('comparing markets', () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+  const walk = (moves: number[], start: number) => moves.map((m) => (start *= 1 + m)).map((c, i) => [i * 3_600_000, c, c, c, c, 1]);
+  const a = Array.from({ length: 300 }, () => random() / 50);
+  const same = compare([{ label: 'A', candles: walk(a, 100) }, { label: 'B', candles: walk(a.map((m) => m * 2), 9000) }]);
+  assert.ok(same.pairs[0].correlation > 0.99 && !same.pairs[0].lead);
+  assert.equal(same.series[1].points[0][1], 100);
+  const drift = compare([{ label: 'A', candles: walk(a.map((m) => m + 0.002), 100) }, { label: 'B', candles: walk(a.map(() => random() / 50 + 0.002), 50) }]);
+  assert.ok(drift.series.every((s) => s.changePct > 20));
+  assert.equal(drift.pairs[0].reading, 'no measurable link'); // both rise, but their moves have nothing to do with each other
+  const late = compare([{ label: 'A', candles: walk(a, 100) }, { label: 'B', candles: walk([0, 0, ...a.slice(0, -2)], 50) }]);
+  assert.match(late.pairs[0].lead!, /^A moves 2 candles earlier/);
+  assert.match(compare([{ label: 'A', candles: walk(a, 100) }, { label: 'Split', candles: walk(a.map((m, i) => (i === 150 ? -0.9 : m)), 50) }]).warnings[0], /split/);
+  assert.throws(() => compare([{ label: 'A', candles: walk(a, 100) }, { label: 'B', candles: walk(a, 100).map((r) => [r[0] + 1, ...r.slice(1)]) }]), /only share 0/);
+});
+
+test('a look that hides prices is refused', () => {
+  const colors = { back: '#0f1419', bg: '#151b22', raised: '#1c242d', line: '#2a343f', text: '#dfe6ec', muted: '#8b99a6', accent: '#e8b04b', onAccent: '#1a1306', up: '#45b8a0', down: '#e9795d' };
+  const look: Look = { name: 'x', dark: true, colors, font: 'standard', corners: 'round', surface: 'flat' };
+  assert.deepEqual(lookProblems(look), []);
+  assert.match(lookProblems({ ...look, colors: { ...colors, text: '#20272e' } }).join(), /text on bg/);
+  assert.match(lookProblems({ ...look, colors: { ...colors, down: colors.up } }).join(), /too similar/);
 });

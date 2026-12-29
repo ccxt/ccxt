@@ -40,6 +40,8 @@ jobs:
         run: npm run typecheck && npm test
       - name: Build the installer
         run: npm run dist -- --mac --arm64
+        env:
+          CSC_FOR_PULL_REQUEST: true # the ad-hoc signature uses no secret, and Apple silicon refuses an unsigned app
       - name: Check the signature
         run: codesign --verify --deep --strict --verbose=2 "release/mac-arm64/CCXT Harness.app"
       - uses: actions/upload-artifact@v4

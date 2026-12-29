@@ -1,6 +1,8 @@
 // Types shared by the engine process, the Electron shell and the interface.
 
 export type Side = 'buy' | 'sell';
+import type { Look } from './look';
+
 export type AccountEnv = 'paper' | 'sandbox' | 'demo' | 'live';
 
 /** Set by the user in Settings. No tool can change these, so the AI cannot widen its own mandate. */
@@ -253,6 +255,7 @@ export interface Settings {
   activeProvider?: string;
   mcp: McpServerConfig[];
   maxWakesPerHour: number;
+  look?: Look;
   halted?: { time: number; reason: string; by: string };
 }
 
