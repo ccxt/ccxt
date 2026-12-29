@@ -8279,35 +8279,55 @@ export default class binance extends Exchange {
             return this.parseOrders (await this.papiGetMarginAllOrders (this.extend (request, paramsPaginate)), market, since, limitResolved);
         } else if (type === 'margin' || marginMode !== undefined) {
             if (marginMode === 'isolated') {
+                //
+                //    [
+                //        {
+                //            "symbol": "ETHUSDT",
+                //            "orderId": 53063239297,
+                //            "clientOrderId": "web_0fe06c2d0f6242d6a723e1e60dc06a54",
+                //            "price": "1432",
+                //            "origQty": "0.0071",
+                //            "executedQty": "0",
+                //            "cummulativeQuoteQty": "0",
+                //            "status": "NEW",
+                //            "timeInForce": "GTC",
+                //            "type": "LIMIT",
+                //            "side": "BUY",
+                //            "stopPrice": "0",
+                //            "icebergQty": "0",
+                //            "time": 1798560496757,
+                //            "updateTime": 1798560496757,
+                //            "isWorking": true,
+                //            "isIsolated": true,
+                //            "selfTradePreventionMode": "EXPIRE_MAKER"
+                //        }
+                //    ]
+                //
                 request['isIsolated'] = true;
             }
             //
-            // spot margin portfolio margin
-            //
-            //     [
-            //         {
-            //             "symbol": "BTCUSDT",
-            //             "orderId": 24684460474,
-            //             "clientOrderId": "x-TKT5PX2Fe9ef29d8346440f0b28b86",
-            //             "price": "35000.00000000",
-            //             "origQty": "0.00100000",
-            //             "executedQty": "0.00000000",
-            //             "cummulativeQuoteQty": "0.00000000",
-            //             "status": "CANCELED",
-            //             "timeInForce": "GTC",
-            //             "type": "LIMIT",
-            //             "side": "BUY",
-            //             "stopPrice": "0.00000000",
-            //             "icebergQty": "0.00000000",
-            //             "time": 1707113538870,
-            //             "updateTime": 1707113797688,
-            //             "isWorking": true,
-            //             "accountId": 200180970,
-            //             "selfTradePreventionMode": "EXPIRE_MAKER",
-            //             "preventedMatchId": null,
-            //             "preventedQuantity": null
-            //         },
-            //     ]
+            //    [
+            //        {
+            //            "symbol": "ETHUSDT",
+            //            "orderId": 53059822821,
+            //            "clientOrderId": "web_6e035167b09a45ee849c2b18a3092904",
+            //            "price": "1333",
+            //            "origQty": "0.0069",
+            //            "executedQty": "0",
+            //            "cummulativeQuoteQty": "0",
+            //            "status": "NEW",
+            //            "timeInForce": "GTC",
+            //            "type": "LIMIT",
+            //            "side": "BUY",
+            //            "stopPrice": "0",
+            //            "icebergQty": "0",
+            //            "time": 1798555261000,
+            //            "updateTime": 1798555261000,
+            //            "isWorking": true,
+            //            "isIsolated": false,
+            //            "selfTradePreventionMode": "EXPIRE_MAKER"
+            //        }
+            //    ]
             //
             return this.parseOrders (await this.sapiGetMarginAllOrders (this.extend (request, paramsPaginate)), market, since, limitResolved);
         } else if (stock) {
