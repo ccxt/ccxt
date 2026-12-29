@@ -160,7 +160,7 @@ func (this *Htx) Describe() map[string]any {
 			// },
 			"logo": "https://user-images.githubusercontent.com/1294454/76137448-22748a80-604e-11ea-8069-6e389271911d.jpg",
 			"hostnames": map[string]any{
-				"contract": "api.hbdm.vn",
+				"contract": "api.hbdm.com",
 				"spot":     "api.huobi.pro",
 			},
 			"api": map[string]any{

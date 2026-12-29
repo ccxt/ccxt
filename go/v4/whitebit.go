@@ -4508,6 +4508,7 @@ func (this *Whitebit) ParseTransactionStatus(status *string) *string {
 		"15": "pending",
 		"16": "pending",
 		"17": "pending",
+		"26": "pending",
 	}
 	return this.SafeString(statuses, (status), status)
 }
