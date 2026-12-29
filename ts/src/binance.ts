@@ -8597,14 +8597,17 @@ export default class binance extends Exchange {
         let stock = false;
         let paramsStock: NullableDict = undefined;
         [ stock, paramsStock ] = this.handleOptionBoolAndParams (params, 'fetchClosedOrders', 'stock', false);
+        const type: Str = this.handleMarketTypeAndParams ('fetchOrders', market, paramsStock, 'spot')[0];
+        const subType: SubType = this.handleSubTypeAndParams ('fetchOrders', market, paramsStock)[0];
+        const isLinearType = this.isLinear (type, subType);
         if (symbol !== undefined) {
             market = this.market (symbol);
             stock = false;
             if (this.safeBool (market, 'stock', false)) {
                 stock = true;
             }
-        } else if (!stock) {
-            throw new ArgumentsRequired (this.id + ' fetchClosedOrders() requires a symbol argument');
+        } else if (!stock && !isLinearType) {
+            throw new ArgumentsRequired (this.id + ' fetchClosedOrders() requires a symbol argument for this market-type');
         }
         if (stock) {
             paramsStock['stock'] = true;
