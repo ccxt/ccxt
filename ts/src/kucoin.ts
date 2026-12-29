@@ -767,6 +767,7 @@ export default class kucoin extends Exchange {
                     '330012': InvalidOrder, // {"msg":"Your order is in One-Way Mode, while your account is set to Hedge Mode. Update your settings so they match and try again.","code":"330012"}
                     '330005': InvalidOrder, // {"msg":"The order's margin mode does not match the selected one. Please switch and try again.","code":"330005"}
                     '100001': OrderNotFound, // {"msg":"error.getOrder.orderNotExist","code":"100001"}
+                    '100040': OrderNotFound, // {"msg":"orderId is invalid. Please check if it is too long or contains special characters.","code":"100040"}
                     '100004': BadRequest, // {"code":"100004","msg":"Order is in not cancelable state"}
                     '300003': InsufficientFunds,
                     '300012': InvalidOrder,
@@ -2827,7 +2828,10 @@ export default class kucoin extends Exchange {
         }
         const baseVolume = this.safeString2 (ticker, 'vol', 'baseVolume');
         const quoteVolume = this.safeString2 (ticker, 'volValue', 'quoteVolume');
-        const timestamp = this.safeIntegerN (ticker, [ 'time', 'datetime', 'timePoint' ]);
+        let timestamp = this.safeIntegerN (ticker, [ 'time', 'datetime', 'timePoint' ]);
+        if (timestamp === undefined) {
+            timestamp = this.safeIntegerProduct (ticker, 'ts', 0.000001); // uta futures tickers have their own time in nanoseconds
+        }
         return this.safeTicker ({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -3094,7 +3098,10 @@ export default class kucoin extends Exchange {
     parseSpotOrUtaTickers (response: Dict, symbolsNormalized: Strings): Tickers {
         const data = this.safeDict (response, 'data', {});
         const tickers = this.safeList2 (data, 'ticker', 'list', []);
-        const time = this.safeInteger2 (data, 'time', 'ts');
+        let time = this.safeInteger (data, 'time');
+        if (time === undefined) {
+            time = this.safeIntegerProduct (data, 'ts', 0.000001); // uta returns nanoseconds
+        }
         const result: Dict = {};
         for (let i = 0; i < tickers.length; i++) {
             const ticker = this.parseSpotOrUtaTicker (this.extend (tickers[i], { 'time': time }));
@@ -3489,14 +3496,16 @@ export default class kucoin extends Exchange {
         for (let i = 0; i < result.length; i++) {
             // uta candles are ordered as open, high, low, close, while classic spot candles are ordered as open, close, high, low
             // so the time is converted to milliseconds and the rows are parsed like the futures candles
+            // uta counts both sides of every trade, so its volume is twice the volume of the classic candles
             const candle = this.safeList (result, i, []);
+            const volume = this.safeString (candle, 5);
             candles.push ([
                 this.safeTimestamp (candle, 0),
                 this.safeString (candle, 1),
                 this.safeString (candle, 2),
                 this.safeString (candle, 3),
                 this.safeString (candle, 4),
-                this.safeString (candle, 5),
+                Precise.stringDiv (volume, '2'),
             ]);
         }
         return this.parseOHLCVs (candles, market, timeframe, sinceResolved, limitResolved);
@@ -7435,7 +7444,7 @@ export default class kucoin extends Exchange {
         }
         const priceString = this.safeString2 (trade, 'price', 'dealPrice');
         const amountString = this.safeString2 (trade, 'size', 'amount');
-        const side = this.safeString (trade, 'side');
+        const side = this.safeStringLower (trade, 'side'); // uta returns BUY or SELL
         let fee: FeeString = undefined;
         const feeCostString = this.safeString (trade, 'fee');
         if (feeCostString !== undefined) {
@@ -7565,7 +7574,7 @@ export default class kucoin extends Exchange {
         }
         const priceString = this.safeString2 (trade, 'price', 'dealPrice');
         const amountString = this.safeString2 (trade, 'size', 'amount');
-        const side = this.safeString (trade, 'side');
+        const side = this.safeStringLower (trade, 'side'); // uta returns BUY or SELL
         let fee: FeeString = undefined;
         const feeCostString = this.safeString (trade, 'fee');
         if (feeCostString !== undefined) {
@@ -10380,7 +10389,6 @@ export default class kucoin extends Exchange {
         //
         const fundingTimestamp = this.safeInteger (data, 'fundingTime');
         const previousFundingTimestamp = this.safeInteger (data, 'timePoint');
-        const nextFundingTimestamp = this.safeInteger (data, 'newGranularityStartTime');
         const marketId = this.safeString (data, 'symbol');
         const granularity = this.safeString2 (data, 'granularity', 'currentGranularity');
         return {
@@ -10396,8 +10404,8 @@ export default class kucoin extends Exchange {
             'fundingTimestamp': fundingTimestamp,
             'fundingDatetime': this.iso8601 (fundingTimestamp),
             'nextFundingRate': undefined,
-            'nextFundingTimestamp': nextFundingTimestamp,
-            'nextFundingDatetime': this.iso8601 (nextFundingTimestamp),
+            'nextFundingTimestamp': undefined, // newGranularityStartTime is when the current funding interval took effect, not the next funding time
+            'nextFundingDatetime': undefined,
             'previousFundingRate': undefined,
             'previousFundingTimestamp': previousFundingTimestamp,
             'previousFundingDatetime': this.iso8601 (previousFundingTimestamp),
