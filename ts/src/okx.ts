@@ -5075,9 +5075,6 @@ export default class okx extends Exchange {
         }
         const algoOrderTypes: Dict = this.options['algoOrderTypes'];
         const methodString = this.safeString (paramsPaginate, 'method', this.safeString (this.options['fetchClosedOrders'], 'method'));
-        if (methodString !== undefined && methodString === 'privateGetTradeOrdersAlgoHistory') {
-            throw new BadRequest (this.id + ' fetchClosedOrders() no longer uses the "method" parameter for algo order, you can use the unified approach by setting params["trigger"] = true');
-        }
         const ordType = this.safeString (paramsPaginate, 'ordType');
         const trigger = this.safeBool2 (paramsPaginate, 'stop', 'trigger');
         let isAlgoEndpoint = false;
@@ -5085,6 +5082,9 @@ export default class okx extends Exchange {
         if ((trailing) || (trigger === true) || ((ordType !== undefined) && (ordType in algoOrderTypes))) {
             isAlgoEndpoint = true;
             request['state'] = 'effective';
+        }
+        if (methodString !== undefined && !isAlgoEndpoint && methodString === 'privateGetTradeOrdersAlgoHistory') {
+            throw new BadRequest (this.id + ' fetchClosedOrders() no longer uses the "method" parameter for algo order, you can use the unified approach by setting params["trigger"] = true');
         }
         if (trailing) {
             request['ordType'] = 'move_order_stop';
