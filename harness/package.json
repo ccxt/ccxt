@@ -14,6 +14,7 @@
     "test:app": "node build.mjs && tsx test/app.ts",
     "test:account": "tsx test/account.ts",
     "test:live": "tsx test/live.ts",
+    "test:record": "tsx test/record.ts",
     "typecheck": "tsc -p .",
     "dist": "node build.mjs && electron-builder"
   },

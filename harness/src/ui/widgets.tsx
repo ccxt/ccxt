@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AccountView, StrategyView, WidgetSpec } from '../shared/types';
 import { CandleChart, LineChart, type Line } from './charts';
 import { ago, amount, clock, decimals, Markdown, price, signed, tone, usd, venue, words } from './format';
+import { Recordings, Replay } from './recordings';
 import { call, listen, onMetric, useAction, useApp, useFeed, usePoll } from './store';
 import { lookVars, useTheme } from './theme';
 
@@ -239,6 +240,7 @@ function Strategy({ props }: Props) {
           <p className="muted">{s.description} <span className="num">Checked {s.ticks} times, placed {s.orders} orders.</span></p>
           <Metrics s={s} />
           {s.backtest && <Backtest s={s} />}
+          {s.replay && <Replay r={s.replay} version={s.version} />}
           <div className="log num">{[...s.log].reverse().slice(0, 60).map((l, i) => <div key={i}><time>{clock(l.time)}</time>{l.text}</div>)}</div>
         </>
       )}
@@ -404,6 +406,7 @@ const KINDS: Record<string, { view: (p: Props) => ReactNode; title: (p: any) => 
   prediction: { view: Prediction, title: (p) => `Prediction market, ${venue(p.exchange)}` },
   watches: { view: Watches, title: () => 'Watching for' },
   compare: { view: Compare, title: (p) => (p.markets ?? []).map((m: any) => m.label ?? m.symbol.split('/')[0]).join(' and '), flush: true },
+  recordings: { view: () => <Recordings />, title: () => 'Recordings' },
   note: { view: Note, title: () => 'Note' },
   panel: { view: Panel, title: () => 'Panel', flush: true },
 };

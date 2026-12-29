@@ -1,6 +1,8 @@
-import type { BacktestResult, BacktestStats, InputSpec, OrderIntent, StrategySpec, StrategyView } from '../shared/types';
+import type { BacktestResult, BacktestStats, InputSpec, OrderIntent, ReplayResult, StrategySpec, StrategyView } from '../shared/types';
 import type { Candle, Markets } from './markets';
 import type { Origin, Orders } from './orders';
+import type { Recorder } from './recorder';
+import { runReplay } from './replay';
 import { Sandbox, type TickOutput } from './sandbox';
 import { uid, type Store } from './store';
 
@@ -20,6 +22,18 @@ export interface StrategyHooks {
 }
 
 const MAX_FAILURES = 5;
+const MINUTE = 60_000;
+
+export interface ReplayOptions {
+  /** Only the most recent hours of the development data. */
+  hours?: number;
+  final?: boolean;
+  delayMs?: number;
+  start?: Record<string, Record<string, number>>;
+  /** Overrides for the strategy's params, for trying variants without saving. */
+  params?: Record<string, unknown>;
+  signal?: AbortSignal;
+}
 
 const intentsOf = (out: TickOutput, name: string): OrderIntent[] =>
   out.orders.slice(0, 10).map((o) => ({
@@ -40,7 +54,7 @@ export class Strategies {
   readonly history = new Map<string, [number, Record<string, number>][]>();
   private running = new Map<string, Running>();
 
-  constructor(private store: Store, private markets: Markets, private orders: Orders, private hooks: StrategyHooks) {
+  constructor(private store: Store, private markets: Markets, private orders: Orders, private hooks: StrategyHooks, private recorder?: Recorder) {
     for (const file of store.list('strategies').filter((f) => f.endsWith('.json'))) {
       const spec = store.read<StrategyView | undefined>(`strategies/${file}`, undefined);
       // Nothing resumes by itself after a restart: the market has moved and the user should choose.
@@ -78,7 +92,7 @@ export class Strategies {
       box.dispose();
     }
     if (old && this.running.has(old.id)) this.stop(old.id, 'Stopped because its code changed');
-    const view: StrategyView = { ...spec, status: 'stopped', ticks: 0, metrics: onlyScalars(trial.metrics), log: trial.log.map((text) => ({ time: Date.now(), text })), orders: old?.orders ?? 0 };
+    const view: StrategyView = { ...spec, status: 'stopped', ticks: 0, metrics: onlyScalars(trial.metrics), log: trial.log.map((text) => ({ time: Date.now(), text })), orders: old?.orders ?? 0, replay: old?.replay };
     this.views.set(view.id, view);
     this.persist({ ...view, log: [] }); // the trial run's log is for the author, not for the running record
     this.views.set(view.id, { ...view, log: [] });
@@ -240,6 +254,63 @@ export class Strategies {
     view.backtest = { ...result, version: view.version };
     this.persist(view);
     return view.backtest;
+  }
+
+  /**
+   * Backtest on recorded order books. The newest 30% of the data is held back: ordinary runs stop before it, and a
+   * final test runs on it once. After that it counts as seen, and only what is recorded later is held back.
+   */
+  async replay(id: string, options: ReplayOptions = {}): Promise<ReplayResult> {
+    const recorder = this.recorder!;
+    const view = this.get(id);
+    const { version } = view;
+    const accounts = view.accounts.map((a) => this.orders.find(a).config);
+    const traded = new Set(accounts.map((a) => a.exchange));
+    const keys = [...new Set(view.inputs.filter((i) => i.kind !== 'candles' || traded.has(i.exchange) || recorder.has(i.exchange, i.symbol)).map((i) => `${i.exchange}|${i.symbol}`))];
+    if (!keys.length) throw new Error('This strategy reads no recorded market. Use strategy_backtest for candle strategies.');
+    const split = (key: string) => key.split('|') as [string, string];
+    const spans = await Promise.all(keys.map(async (key) => {
+      const [exchange, symbol] = split(key);
+      const span = await recorder.span(exchange, symbol);
+      if (!span) throw new Error(`${symbol} on ${exchange} has no recording yet. Start one with recording_start.`);
+      return span;
+    }));
+    const start = Math.max(...spans.map((s) => s.from));
+    const end = Math.min(...spans.map((s) => s.to));
+    if (end - start < 10 * MINUTE) throw new Error(`These markets were recorded together for only ${Math.max(0, Math.round((end - start) / MINUTE))} minutes. At least 10 are needed, and hours or days say far more.`);
+    const { heldBack, tries } = recorder.state;
+    const locks = keys.map((k) => Math.max(heldBack[k] ?? 0, start + 0.7 * (end - start)));
+    let [from, to] = [start, Math.min(...locks)];
+    if (options.final) {
+      [from, to] = [Math.max(...locks), end];
+      if (to - from < 5 * MINUTE) throw new Error(`Only ${Math.max(0, Math.round((to - from) / MINUTE))} minutes are held back that no backtest has seen. Keep recording and run the final test later.`);
+    } else if (options.hours) from = Math.max(from, to - options.hours * 60 * MINUTE);
+    // Counted before running, so a run that is stopped halfway still counts as a look at the data.
+    const attempt = Math.max(...keys.map((k) => tries[k] ?? 0)) + (options.final ? 0 : 1);
+    keys.forEach((k, i) => {
+      heldBack[k] = options.final ? Math.max(end, heldBack[k] ?? 0) : locks[i];
+      tries[k] = options.final ? 0 : attempt;
+    });
+    recorder.save();
+    const candles = new Map<string, { rows: Candle[]; step: number }>();
+    await Promise.all(view.inputs.filter((i) => i.kind === 'candles').map(async (i) => {
+      const timeframe = i.timeframe ?? '1m';
+      const step = (await this.markets.exchange(i.exchange)).parseTimeframe(timeframe) * 1000;
+      candles.set(i.id, { step, rows: await this.markets.history(i.exchange, i.symbol, timeframe, from - (i.limit ?? 200) * step, to) });
+    }));
+    const outcome = await runReplay({
+      code: view.code, params: { ...view.params, ...options.params }, inputs: view.inputs, everySeconds: view.everySeconds, candles, from, to, signal: options.signal,
+      readers: new Map(keys.map((k) => [k, recorder.reader(...split(k), from, to)])),
+      delayMs: Math.max(50, options.delayMs ?? 250),
+      accounts: accounts.map((a) => ({ name: a.name, exchange: a.exchange, maxOrderUsd: a.limits.maxOrderUsd, start: options.start?.[a.name] })),
+    });
+    const result: ReplayResult = { ...outcome, version, final: Boolean(options.final), tries: attempt, heldBackFrom: options.final ? end : Math.min(...locks), markets: keys };
+    if (!result.final && attempt >= 10) result.warnings.push(`This is backtest number ${attempt} on this data. With that many tries, a good result can be luck. Only a final test on held-back data can tell.`);
+    if (!options.params && this.views.get(view.id) === view) {
+      view.replay = result;
+      this.persist(view);
+    }
+    return result;
   }
 
   close() {

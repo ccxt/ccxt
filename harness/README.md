@@ -22,12 +22,13 @@ chat, widgets, panels   key vault, tray   CCXT, strategies, limits, AI loop
 - **The AI is not in the trading loop.** It writes a strategy as code. The code runs every few seconds without the AI, costs no tokens, and behaves the same way in a backtest, on paper and live.
 - **One door to the exchanges.** Orders from you, the AI, a strategy or a panel all go through `src/engine/orders.ts`, which checks the limits of the account. Orders that belong together are checked as a set before any is sent.
 - **Desks run side by side.** Each has its own chat, layout, strategies and watches, and shows whether it is working, watching or needs you. Closing the window leaves strategies running; quit from the tray icon.
-- **The screen is built by the AI.** It arranges 16 built-in widgets, writes its own panel in HTML, or restyles the whole app. A look that would make prices or approvals hard to read is refused.
+- **The screen is built by the AI.** It arranges 17 built-in widgets, writes its own panel in HTML, or restyles the whole app. A look that would make prices or approvals hard to read is refused.
+- **It records order books and backtests on them.** You or the AI pick markets, and the app saves live books, trades and funding to files on your computer. A replay runs the same strategy code against them, with a delay, real depth, queue position and fees. The newest 30% is held back for one final test, and every try is counted, so the AI cannot fool itself or you.
 - **Watches** (price, move, schedule, news keyword, MCP event) cost nothing until they fire. Then they alert you or wake the AI, up to the number of wakes an hour that you allow.
 
 | Folder | Holds |
 |---|---|
-| `src/engine` | Market streams, brokers (paper and real), limits, strategy sandbox, backtest, watches, news, MCP |
+| `src/engine` | Market streams, brokers (paper and real), limits, strategy sandbox, backtest, recorder and replay, watches, news, MCP |
 | `src/engine/agent` | AI providers, prompt, tools, conversation loop |
 | `src/main` | Windows, encrypted key storage, sealed frames for panels |
 | `src/ui` | Interface |
@@ -48,6 +49,7 @@ chat, widgets, panels   key vault, tray   CCXT, strategies, limits, AI loop
 ```bash
 npm test             # offline: limits, approvals, sandbox, backtest, AI loop, MCP
 npm run test:live    # engine against live public prices, with paper money
+npm run test:record  # record live order books for 18 minutes, then backtest on them
 npm run test:account # small orders on a demo or testnet account; see the top of the file
 npm run test:app     # the real app, with a scripted model (Linux server: xvfb-run -a)
 ```
@@ -55,7 +57,9 @@ npm run test:app     # the real app, with a scripted model (Linux server: xvfb-r
 ## Limits to know about
 
 - OKX accounts from Europe are the exchange `myokx`, and trade USDC or EUR markets rather than USDT.
-- Backtests cover candle strategies. Order books and tickers are rebuilt from closes, so arbitrage and market making need paper trading to judge. The app warns about this.
+- Candle backtests rebuild order books from closes, so they say little about arbitrage and market making. Use recordings for those.
+- Recordings start when you start them, and have gaps while the app is closed or the computer sleeps. They hold the best 20 price levels unless the AI asks for up to 50. The files follow [docs/recording-format.md](docs/recording-format.md), so data from other sources can be replayed too.
+- Replays simulate market and limit orders. They ignore the effect of your own orders on other traders, use standard fees, and give perpetuals 1x margin.
 - Paper trading has no queue position, no latency and no market impact, and limits perpetuals to 1x.
 - The value of a real account is what CCXT's default `fetchBalance` and `fetchPositions` return. On exchanges with separate spot and futures wallets, the other wallet is not counted, so the daily loss stop does not see it.
 - When the app restarts, strategies stay stopped until you start them.

@@ -209,6 +209,19 @@ await step('settings and a testnet account', async () => {
   await page.getByRole('button', { name: 'Close' }).last().click();
   await page.keyboard.press('Escape');
 });
+await step('recording a market from Settings', async () => {
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Recordings' }).click();
+  await page.getByLabel('Exchange', { exact: true }).fill('okx');
+  await page.getByLabel('Market', { exact: true }).fill('BTC/USDT');
+  await page.getByRole('button', { name: 'Record', exact: true }).click();
+  await page.getByText('recording', { exact: true }).waitFor({ timeout: 30_000 });
+  await page.waitForTimeout(12_000);
+  await shot('10-recordings');
+  await page.getByRole('button', { name: 'Stop', exact: true }).last().click();
+  await page.getByText(/OKX, stopped/).waitFor();
+  await page.keyboard.press('Escape');
+});
 await step('light theme', async () => {
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'General' }).click();

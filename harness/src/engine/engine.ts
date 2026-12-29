@@ -8,6 +8,7 @@ import { Markets, parseTopic } from './markets';
 import { Mcp } from './mcp';
 import { News } from './news';
 import { Orders } from './orders';
+import { Recorder } from './recorder';
 import { Store, uid } from './store';
 import { Strategies } from './strategies';
 import { Watches } from './watches';
@@ -26,6 +27,7 @@ export class Engine {
   readonly markets = new Markets();
   readonly orders: Orders;
   readonly strategies: Strategies;
+  readonly recorder: Recorder;
   readonly watches: Watches;
   readonly news: News;
   readonly mcp: Mcp;
@@ -69,13 +71,18 @@ export class Engine {
       changed: (what) => this.dirty.add(what),
     });
     for (const a of this.settings.accounts) this.connectAccount(a.id);
+    this.recorder = new Recorder(this.store, this.markets, {
+      changed: () => this.dirty.add('recordings'),
+      notice: (...a) => this.notice(...a),
+      limitBytes: () => (this.settings.recordingLimitGb ?? 5) * 1e9,
+    });
     this.strategies = new Strategies(this.store, this.markets, this.orders, {
       notice: (...a) => this.notice(...a),
       wake: (deskId, text) => this.wake(deskId, text, false),
       changed: () => this.dirty.add('strategies'),
       metrics: (id, time, values) => this.emit('metric', { id, time, values }),
       halted: () => Boolean(this.settings.halted),
-    });
+    }, this.recorder);
     this.mcp = new Mcp(() => this.dirty.add('mcp'), (id) => this.secrets[`mcp:${id}`] ?? {});
     const mcpReady = this.mcp.sync(this.settings.mcp);
     this.watches = new Watches(this.store, this.markets, {
@@ -94,7 +101,7 @@ export class Engine {
       this.watches.onNews(fresh);
     });
     this.tools = buildTools({
-      markets: this.markets, orders: this.orders, strategies: this.strategies, watches: this.watches, news: this.news, mcp: this.mcp,
+      markets: this.markets, orders: this.orders, strategies: this.strategies, recorder: this.recorder, watches: this.watches, news: this.news, mcp: this.mcp,
       approve: (r) => this.approve(r),
       notice: (...a) => this.notice(...a),
       halt: (reason, by) => this.halt(reason, by),
@@ -180,6 +187,7 @@ export class Engine {
       accounts: this.orders.views().map((a) => ({ name: a.name, exchange: a.exchange, env: a.env, equityUsd: Math.round(a.equityUsd * 100) / 100, mode: a.limits.mode, maxOrderUsd: a.limits.maxOrderUsd, error: a.error })),
       strategies: [...this.strategies.views.values()].filter((s) => s.deskId === deskId).map((s) => ({ id: s.id, name: s.name, status: s.status, metrics: s.metrics, error: s.error })),
       watches: this.watches.all.filter((w) => w.deskId === deskId).map((w) => ({ id: w.id, name: w.name, condition: w.condition, action: w.action, error: w.error })),
+      recording: this.recorder.views().filter((r) => r.on).map((r) => `${r.symbol} on ${r.exchange}`),
       layout: desk.widgets.map((w) => ({ kind: w.kind, props: w.props, x: w.x, y: w.y, w: w.w, h: w.h })),
       drawings: desk.drawings,
       mcpServers: this.mcp.views().map((m) => ({ name: m.name, status: m.status, tools: m.tools, events: m.events })),
@@ -330,14 +338,19 @@ export class Engine {
       case 'settings': return this.settings;
       case 'approvals': return [...this.approvals.values()].map((a) => a.approval);
       case 'playbooks': return this.playbooks();
+      case 'recordings': return this.recordings();
     }
+  }
+
+  private recordings() {
+    return { markets: this.recorder.views(), usedBytes: this.recorder.used() };
   }
 
   snapshot(): Snapshot {
     return {
       settings: this.settings, desks: this.deskViews(), accounts: this.orders.views(), strategies: [...this.strategies.views.values()], watches: this.watches.all,
       approvals: [...this.approvals.values()].map((a) => a.approval), notices: this.notices, orders: this.orders.records.slice(-200), news: this.news.items.slice(0, 100),
-      mcp: this.mcp.views(), panels: this.panels, playbooks: this.playbooks(), equity: this.equity,
+      mcp: this.mcp.views(), panels: this.panels, playbooks: this.playbooks(), equity: this.equity, recordings: this.recordings(),
     };
   }
 
@@ -445,6 +458,14 @@ export class Engine {
     cancelOrder: ({ id }) => this.orders.cancel(id),
     strategyStart: ({ id }) => this.strategies.start(id),
     strategyStop: ({ id }) => this.strategies.stop(id, 'Stopped by you'),
+    recordingStart: ({ exchange, symbol }) => this.recorder.start(exchange, symbol),
+    recordingStop: ({ exchange, symbol }) => this.recorder.stop(exchange, symbol),
+    recordingDelete: ({ exchange, symbol }) => this.recorder.remove(exchange, symbol),
+    saveRecordingLimit: ({ gb }) => {
+      if (!(Number(gb) > 0)) throw new Error('The limit must be more than zero');
+      this.settings.recordingLimitGb = Number(gb);
+      this.saveSettings();
+    },
     removeWatch: ({ id }) => this.watches.remove(id),
     halt: () => this.halt('You pressed halt', 'user'),
     resume: () => {
@@ -544,6 +565,7 @@ export class Engine {
     for (const a of this.agents.values()) a.stop();
     this.strategies.close();
     this.watches.close();
+    await this.recorder.close();
     this.news.close();
     await Promise.allSettled([this.orders.close(), this.mcp.close(), this.markets.close()]);
   }

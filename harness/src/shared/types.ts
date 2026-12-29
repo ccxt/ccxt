@@ -1,3 +1,4 @@
+import type { RecordingView } from './recording';
 // Types shared by the engine process, the Electron shell and the interface.
 
 export type Side = 'buy' | 'sell';
@@ -109,6 +110,7 @@ export interface StrategyView extends StrategySpec {
   log: { time: number; text: string }[];
   orders: number;
   backtest?: BacktestResult;
+  replay?: ReplayResult;
 }
 
 export interface BacktestStats {
@@ -133,6 +135,42 @@ export interface BacktestResult {
   equity: [number, number][];
   warnings: string[];
   version: number;
+}
+
+/** A backtest on recorded order books. Money is in dollars. */
+export interface ReplayResult {
+  version: number;
+  /** Ran on held-back data that no earlier backtest had seen. */
+  final: boolean;
+  /** Backtests on these markets since the last final test, this one included. */
+  tries: number;
+  heldBackFrom: number;
+  markets: string[];
+  from: number;
+  to: number;
+  ticks: number;
+  skippedPct: number;
+  delayMs: number;
+  startUsd: number;
+  endUsd: number;
+  profitUsd: number;
+  returnPct: number;
+  /** What the starting balances would have made if left alone. */
+  holdUsd: number;
+  maxDrawdownPct: number;
+  feesUsd: number;
+  fundingUsd: number;
+  orders: { sent: number; filled: number; partlyFilled: number; rejected: number; canceled: number; open: number };
+  rejections: Record<string, number>;
+  takerUsd: number;
+  makerUsd: number;
+  /** How much worse taker orders filled than the middle price when the strategy decided. */
+  slippageBps: number;
+  balances: Record<string, Record<string, number>>;
+  metrics: Record<string, { min: number; avg: number; max: number; last: number }>;
+  log: string[];
+  equity: [number, number][];
+  warnings: string[];
 }
 
 export type WatchCondition =
@@ -271,6 +309,8 @@ export interface Settings {
   mcp: McpServerConfig[];
   maxWakesPerHour: number;
   look?: Look;
+  /** Disk space recordings may use. */
+  recordingLimitGb?: number;
   halted?: { time: number; reason: string; by: string };
 }
 
@@ -286,6 +326,7 @@ export interface Snapshot {
   news: NewsItem[];
   mcp: McpView[];
   panels: PanelSpec[];
+  recordings: { markets: RecordingView[]; usedBytes: number };
   playbooks: { name: string; summary: string; own: boolean }[];
   equity: [number, number][];
 }

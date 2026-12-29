@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AccountConfig, AccountEnv, Limits, McpServerConfig, ProviderConfig } from '../shared/types';
 import { usd } from './format';
+import { Recordings } from './recordings';
 import { call, useAction, useApp } from './store';
 import { setTheme, themeChoice, type ThemeChoice } from './theme';
 
@@ -213,7 +214,7 @@ function General() {
   );
 }
 
-const TABS = { ai: ['AI', Providers], accounts: ['Accounts and limits', Accounts], mcp: ['MCP servers', McpServers], general: ['General', General] } as const;
+const TABS = { ai: ['AI', Providers], accounts: ['Accounts and limits', Accounts], mcp: ['MCP servers', McpServers], recordings: ['Recordings', () => <Recordings manage />], general: ['General', General] } as const;
 export type SettingsTab = keyof typeof TABS;
 
 export function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {

@@ -7,6 +7,7 @@ import type { News } from '../news';
 import { COLORS, lookProblems, type Look } from '../../shared/look';
 import { compare } from '../compare';
 import type { Orders } from '../orders';
+import type { Recorder } from '../recorder';
 import type { Strategies } from '../strategies';
 import type { Watches } from '../watches';
 import type { ToolDef } from './providers';
@@ -23,6 +24,7 @@ export interface ToolHost {
   markets: Markets;
   orders: Orders;
   strategies: Strategies;
+  recorder: Recorder;
   watches: Watches;
   news: News;
   mcp: Mcp;
@@ -62,7 +64,7 @@ const Input = z.object({
 });
 
 const Widget = z.object({
-  kind: z.enum(['chart', 'book', 'watchlist', 'arbitrage', 'funding', 'portfolio', 'orders', 'equity', 'strategy', 'metric', 'news', 'ticket', 'prediction', 'watches', 'note', 'compare', 'panel']),
+  kind: z.enum(['chart', 'book', 'watchlist', 'arbitrage', 'funding', 'portfolio', 'orders', 'equity', 'strategy', 'metric', 'news', 'ticket', 'prediction', 'watches', 'note', 'compare', 'recordings', 'panel']),
   title: z.string().optional(),
   props: z.record(z.string(), z.any()).optional(),
   x: z.number().int().min(0).max(11),
@@ -289,12 +291,57 @@ export function buildTools(host: ToolHost) {
     }),
     tool({
       name: 'strategy_backtest',
-      description: 'Replay a saved strategy on past candles with fees and slippage. Reports the whole period and the last 30% alone, next to simply holding. Only meaningful for candle inputs.',
+      description: 'Replay a saved strategy on past candles with fees and slippage. Reports the whole period and the last 30% alone, next to simply holding. Only meaningful for candle inputs; for order books, spreads, arbitrage or market making use strategy_replay.',
       input: z.object({ id: z.string(), days: z.number().min(1).max(730), slippageBps: z.number().min(0).max(100).optional() }),
       label: (a) => `Backtesting over ${a.days} days`,
       run: async (a) => {
         const { equity, ...rest } = await strategies.backtest(a.id, a.days, { slippageBps: a.slippageBps });
         return rest;
+      },
+    }),
+    tool({
+      name: 'recording_start',
+      description: 'Record live order books, trades and funding of 1 to 20 markets to this computer, for strategy_replay. It keeps recording across restarts while the app is open, until stopped. There is no data from before it starts, so start early. To compare exchanges, record the same symbol on each. Costs no AI usage; uses disk space up to the limit the user set.',
+      input: z.object({ markets: z.array(z.object({ exchange: z.string(), symbol: z.string() })).min(1).max(20), depth: z.number().int().min(5).max(50).optional().describe('price levels a side, default 20') }),
+      label: (a) => `Recording ${a.markets.map((m) => `${m.symbol} on ${m.exchange}`).slice(0, 3).join(', ')}${a.markets.length > 3 ? ` and ${a.markets.length - 3} more` : ''}`,
+      run: async (a) => Promise.all(a.markets.map(async (m) => host.recorder.start(m.exchange, m.symbol, a.depth).then(() => ({ ...m, started: true }), (e) => ({ ...m, error: e.message })))),
+    }),
+    tool({
+      name: 'recording_stop',
+      description: 'Stop recording a market. What was recorded is kept; only the user can delete it.',
+      input: z.object({ exchange: z.string(), symbol: z.string() }),
+      label: (a) => `Stopping the recording of ${a.symbol} on ${a.exchange}`,
+      run: async (a) => host.recorder.stop(a.exchange, a.symbol).then(() => 'stopped'),
+    }),
+    tool({
+      name: 'recording_list',
+      description: 'What has been recorded: markets, first and last moment, size, gaps, and problems.',
+      input: z.object({}),
+      label: () => 'Looking at the recordings',
+      run: async () => ({
+        usedMb: num(host.recorder.used() / 1e6, 4),
+        markets: host.recorder.views().map((r) => ({ exchange: r.exchange, symbol: r.symbol, status: r.status, problem: r.problem, from: r.from && new Date(r.from).toISOString(), to: r.to && new Date(r.to).toISOString(), hours: r.from && r.to ? num((r.to - r.from) / 3_600_000, 3) : 0, mb: num(r.bytes / 1e6, 4), gaps: r.gaps })),
+      }),
+    }),
+    tool({
+      name: 'strategy_replay',
+      description: `Backtest a saved strategy on recorded order books, trades and funding. The app does the fills: orders arrive after a delay, walk the sizes that were really there, wait in the queue when resting, and pay fees. The newest 30% of the recording is held back and an ordinary run says nothing about it. "final": true tests on that part. It can be done once, then the data counts as seen, so do it when you have finished changing the strategy. "variants" runs several settings of params on the development data and returns one line each. A strategy with no accounts works too: its metrics come back as min, avg and max, which is how to study spreads or signals before trading them. Read the "recording-and-backtests" playbook first.`,
+      input: z.object({
+        id: z.string(), final: z.boolean().optional(), hours: z.number().positive().optional().describe('only the most recent hours of development data'), delayMs: z.number().min(50).max(10_000).optional().describe('decision to exchange, default 250'),
+        start: z.record(z.string(), z.record(z.string(), z.number().nonnegative())).optional().describe('starting balances by account name, e.g. {"Paper OKX": {"USDT": 5000, "BTC": 0.05}}; default 10000 of the quote currency'),
+        variants: z.array(z.record(z.string(), z.any())).min(1).max(12).optional(),
+      }),
+      label: (a) => (a.final ? 'Running the final test on held-back data' : a.variants ? `Trying ${a.variants.length} variants on recorded order books` : 'Backtesting on recorded order books'),
+      run: async ({ id, variants, ...options }, ctx) => {
+        const clean = ({ equity, ...r }: any) => ({ ...r, from: new Date(r.from).toISOString(), to: new Date(r.to).toISOString(), heldBackFrom: new Date(r.heldBackFrom).toISOString() });
+        if (!variants) return clean(await strategies.replay(id, { ...options, signal: ctx.signal }));
+        if (options.final) throw new Error('A final test runs one version. Choose the variant first, save it, then run the final test.');
+        const rows = [];
+        for (const params of variants) {
+          const r = await strategies.replay(id, { ...options, params, signal: ctx.signal });
+          rows.push({ params, profitUsd: r.profitUsd, holdUsd: r.holdUsd, maxDrawdownPct: r.maxDrawdownPct, feesUsd: r.feesUsd, orders: r.orders, tries: r.tries, warnings: r.warnings });
+        }
+        return rows;
       },
     }),
     tool({
@@ -331,13 +378,14 @@ export function buildTools(host: ToolHost) {
       run: async (a) => {
         const s = strategies.get(a.id);
         const { equity, ...backtest } = s.backtest ?? ({} as any);
-        return { ...summary(s), description: s.description, inputs: s.inputs, params: s.params, code: s.code, log: s.log.slice(-30), backtest };
+        const { equity: _, ...replay } = s.replay ?? ({} as any);
+        return { ...summary(s), description: s.description, inputs: s.inputs, params: s.params, code: s.code, log: s.log.slice(-30), backtest, replay };
       },
     }),
     tool({
       name: 'layout_set',
       description: `Arrange the workspace on a grid 12 columns wide; one row is 40 px and about 18 rows fit on screen. "replace" swaps the whole layout, "add" keeps it. Widgets and their props:
-chart {exchange, symbol, timeframe} candles, with your open orders and fills if an account trades that exchange and symbol, and your chart_draw drawings | book {exchange, symbol} | watchlist {markets: [{exchange, symbol}]} | arbitrage {symbols, exchanges, sizeUsd} | funding {exchanges, symbols} | portfolio {} | orders {} | equity {} | strategy {id} status, log and start/stop | metric {strategy, keys: [names]} live chart of a strategy's metrics | news {query} | ticket {exchange, symbol, account} manual order form | prediction {exchange, outcomes: [{outcome, label}], title} | watches {} | note {markdown} | compare {markets: [{exchange, symbol, label}], timeframe} 2 to 4 prices on one scale, with their correlation | panel {id} your own HTML from panel_save.
+chart {exchange, symbol, timeframe} candles, with your open orders and fills if an account trades that exchange and symbol, and your chart_draw drawings | book {exchange, symbol} | watchlist {markets: [{exchange, symbol}]} | arbitrage {symbols, exchanges, sizeUsd} | funding {exchanges, symbols} | portfolio {} | orders {} | equity {} | strategy {id} status, log and start/stop | metric {strategy, keys: [names]} live chart of a strategy's metrics | news {query} | ticket {exchange, symbol, account} manual order form | prediction {exchange, outcomes: [{outcome, label}], title} | watches {} | recordings {} what is being recorded | note {markdown} | compare {markets: [{exchange, symbol, label}], timeframe} 2 to 4 prices on one scale, with their correlation | panel {id} your own HTML from panel_save.
 Prefer these; use a panel only for something they cannot show. Give the main chart at least w 6, h 9.`,
       input: z.object({ mode: z.enum(['replace', 'add']), widgets: z.array(Widget).max(16) }),
       label: (a) => (a.mode === 'replace' ? 'Arranging the workspace' : 'Adding to the workspace'),

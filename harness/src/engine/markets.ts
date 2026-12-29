@@ -5,19 +5,24 @@ const lib = ccxt as any;
 const STABLE = new Set(['USD', 'USDT', 'USDC', 'DAI', 'FDUSD', 'TUSD', 'PYUSD', 'USDE', 'USDG', 'PUSD', 'BUSD']);
 const IDLE_MS = 90_000;
 
-export type Book = { bids: [number, number][]; asks: [number, number][]; time: number };
+export type Book = { bids: [number, number][]; asks: [number, number][]; time: number; exchangeTime?: number; seq?: number };
+export type PublicTrade = { id?: string; time?: number; price: number; amount: number; side?: string };
+/** What a stream can carry. Strategies read the kinds in InputSpec; "trades" is for recording. */
+export type FeedSpec = Omit<InputSpec, 'kind'> & { kind: InputSpec['kind'] | 'trades' };
 export type Ticker = { last: number; bid?: number; ask?: number; high?: number; low?: number; changePct?: number; volumeUsd?: number; time: number };
 export type Candle = [number, number, number, number, number, number];
 
 interface Stream {
   key: string;
-  spec: InputSpec;
+  spec: FeedSpec;
   value?: any;
   updated: number;
   lastRead: number;
   error?: string;
   stopped: boolean;
   listeners: Set<(value: any) => void>;
+  /** Told each time the feed fails, because a silent feed and a quiet market look the same. */
+  downs: Set<(why: string) => void>;
 }
 
 export const topicOf = (s: { kind: string; exchange: string; symbol: string; timeframe?: string }) =>
@@ -119,21 +124,23 @@ export class Markets {
     return stream?.updated ? Date.now() - stream.updated : Infinity;
   }
 
-  listen(spec: InputSpec, listener: (value: any) => void) {
+  listen(spec: FeedSpec, listener: (value: any) => void, down?: (why: string) => void) {
     const stream = this.open(spec);
     stream.listeners.add(listener);
+    if (down) stream.downs.add(down);
     if (stream.value !== undefined) listener(stream.value);
     return () => {
       stream.listeners.delete(listener);
+      if (down) stream.downs.delete(down);
       stream.lastRead = Date.now();
     };
   }
 
-  private open(spec: InputSpec): Stream {
+  private open(spec: FeedSpec): Stream {
     const key = topicOf(spec);
     let stream = this.streams.get(key);
     if (!stream) {
-      stream = { key, spec, updated: 0, lastRead: Date.now(), stopped: false, listeners: new Set() };
+      stream = { key, spec, updated: 0, lastRead: Date.now(), stopped: false, listeners: new Set(), downs: new Set() };
       this.streams.set(key, stream);
       void this.run(stream);
     }
@@ -151,6 +158,7 @@ export class Markets {
     const { kind, symbol, exchange } = stream.spec;
     const timeframe = stream.spec.timeframe ?? '1m';
     let failures = 0;
+    let failedAt = 0;
     while (!stream.stopped) {
       try {
         const ex = await this.exchange(exchange);
@@ -158,6 +166,7 @@ export class Markets {
         if (kind === 'candles' && !stream.value) {
           this.emit(stream, (await ex.fetchOHLCV(symbol, timeframe, undefined, 500)).map((c: any[]) => c.slice(0, 6)));
         }
+        if (failures >= 3 && Date.now() - failedAt > 60_000) failures = 0; // polling works again, so try the socket again
         const live = failures < 3 && !Markets.isPrediction(exchange); // after repeated socket failures, poll instead
         if (kind === 'book') {
           const book = live && ex.has.watchOrderBook ? await ex.watchOrderBook(symbol) : await this.poll(() => ex.fetchOrderBook(symbol, undefined), stream, 1500);
@@ -170,6 +179,9 @@ export class Markets {
             ? await ex.watchOHLCV(symbol, timeframe)
             : await this.poll(() => ex.fetchOHLCV(symbol, timeframe, undefined, 5), stream, 5000);
           this.emit(stream, mergeCandles(stream.value ?? [], rows));
+        } else if (kind === 'trades') {
+          const list = live && ex.has.watchTrades ? await ex.watchTrades(symbol) : await this.poll(() => ex.fetchTrades(symbol), stream, 3000);
+          this.emit(stream, list.map((t: any): PublicTrade => ({ id: t.id, time: t.timestamp, price: t.price, amount: t.amount, side: t.side })));
         } else {
           this.emit(stream, await this.fundingRate(exchange, symbol));
           await wait(30_000);
@@ -178,7 +190,9 @@ export class Markets {
       } catch (e: any) {
         if (stream.stopped) return;
         failures++;
+        failedAt = Date.now();
         stream.error = `${e.constructor?.name ?? 'Error'}: ${String(e.message).slice(0, 300)}`;
+        for (const down of stream.downs) down(stream.error);
         await wait(Math.min(30_000, 500 * 2 ** Math.min(failures, 6)));
       }
     }
@@ -196,7 +210,7 @@ export class Markets {
       this.streams.delete(stream.key);
       void this.exchange(stream.spec.exchange).then((ex) => {
         const { kind, symbol, timeframe } = stream.spec;
-        const method = { book: 'unWatchOrderBook', ticker: 'unWatchTicker', candles: 'unWatchOHLCV', funding: '' }[kind];
+        const method = { book: 'unWatchOrderBook', ticker: 'unWatchTicker', candles: 'unWatchOHLCV', trades: 'unWatchTrades', funding: '' }[kind];
         if (method && ex.has[method]) return ex[method](symbol, ...(kind === 'candles' ? [timeframe ?? '1m'] : []));
       }).catch(() => {});
     }
@@ -274,6 +288,8 @@ const toBook = (b: any): Book => ({
   bids: b.bids.slice(0, 50).map((l: any) => [l[0], l[1]]),
   asks: b.asks.slice(0, 50).map((l: any) => [l[0], l[1]]),
   time: b.timestamp ?? Date.now(),
+  exchangeTime: b.timestamp,
+  seq: b.nonce,
 });
 
 const toTicker = (t: any): Ticker => ({
