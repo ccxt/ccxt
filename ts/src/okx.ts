@@ -6,7 +6,7 @@ import Exchange from './abstract/okx.js';
 import { ExchangeError, ExchangeNotAvailable, OnMaintenance, ArgumentsRequired, BadRequest, AccountSuspended, InvalidAddress, DDoSProtection, PermissionDenied, InsufficientFunds, InvalidNonce, InvalidOrder, OrderNotFound, AuthenticationError, RequestTimeout, BadSymbol, RateLimitExceeded, NetworkError, CancelPending, NotSupported, AccountNotEnabled, ContractUnavailable, ManualInteractionNeeded, OperationRejected, RestrictedLocation, NullResponse } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { TransferEntry, Int, OrderSide, OrderType, Trade, OHLCV, Order, Fee, FeeString, FundingRateHistory, OrderRequest, FundingHistory, Str, Transaction, Ticker, OrderBook, BalanceAccount, Balances, Tickers, Market, Greeks, Strings, MarketInterface, Currency, Dictionary, Leverage, Num, Account, OptionChain, Option, MarginModification, TradingFeeInterface, Currencies, Conversion, CancellationRequest, Dict, NullableDict, List, Position, CrossBorrowRate, CrossBorrowRates, LeverageTier, int, LedgerEntry, FundingRate, FundingRates, DepositAddress, LongShortRatio, BorrowInterest, OpenInterests, OpenInterest, Bool, DepositWithdrawFees, Status, PositionModeInfo, MarginLoan, Endpoint, AllGreeks, DepositAddresses } from './base/types.js';
+import type { TransferEntry, Int, OrderSide, OrderType, Trade, OHLCV, Order, Fee, FeeString, FundingRateHistory, OrderRequest, FundingHistory, Str, Transaction, Ticker, OrderBook, BalanceAccount, Balances, Tickers, Market, Greeks, Strings, MarketInterface, Currency, Dictionary, Leverage, Num, Account, OptionChain, Option, MarginModification, TradingFeeInterface, Currencies, Conversion, CancellationRequest, Dict, NullableDict, List, Position, CrossBorrowRate, CrossBorrowRates, LeverageTier, int, LedgerEntry, FundingRate, FundingRates, DepositAddress, LongShortRatio, BorrowInterest, OpenInterests, OpenInterest, Bool, DepositWithdrawFees, Status, PositionModeInfo, MarginLoan, Endpoint, AllGreeks, DepositAddresses, NullableDict } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -1347,7 +1347,7 @@ export default class okx extends Exchange {
                     'paginationDirection': 'forward',
                 },
                 'fetchClosedOrders': {
-                    'method': 'privateGetTradeOrdersHistory', // privateGetTradeOrdersAlgoHistory
+                    'method': 'privateGetTradeOrdersHistory', // privateGetTradeOrdersHistoryArchive
                     'paginationDirection': 'forward',
                 },
                 'withdraw': {
@@ -5073,15 +5073,17 @@ export default class okx extends Exchange {
         if (limit !== undefined) {
             request['limit'] = Math.min (limit, maxLimit); // default 100, max 100
         }
-        const options: Dict = this.options['fetchClosedOrders'];
         const algoOrderTypes: Dict = this.options['algoOrderTypes'];
-        const defaultMethod = this.safeString (options, 'method', 'privateGetTradeOrdersHistory');
-        let method = this.safeString (paramsPaginate, 'method', defaultMethod);
+        const methodString = this.safeString (paramsPaginate, 'method', this.safeString (this.options['fetchClosedOrders'], 'method'));
+        if (methodString !== undefined && methodString === 'privateGetTradeOrdersAlgoHistory') {
+            throw new BadRequest (this.id + ' fetchClosedOrders() no longer uses the "method" parameter, for trigger orders use unified approach by setting params["trigger"] = true');
+        }
         const ordType = this.safeString (paramsPaginate, 'ordType');
         const trigger = this.safeBool2 (paramsPaginate, 'stop', 'trigger');
+        let isAlgoEndpoint = false;
         const trailing = this.safeBool (paramsPaginate, 'trailing', false);
         if ((trailing) || (trigger === true) || ((ordType !== undefined) && (ordType in algoOrderTypes))) {
-            method = 'privateGetTradeOrdersAlgoHistory';
+            isAlgoEndpoint = true;
             request['state'] = 'effective';
         }
         if (trailing) {
@@ -5102,7 +5104,14 @@ export default class okx extends Exchange {
             request['state'] = 'filled';
         }
         const send = this.omit (query, [ 'method', 'stop', 'trigger', 'trailing' ]);
-        const response: Dict = await this.fetchOrderHistoryByMethod (method, this.extend (request, send), true);
+        let response: Dict = {};
+        if (isAlgoEndpoint) {
+            response = await this.privateGetTradeOrdersAlgoHistory (this.extend (request, send));
+        } else if (methodString === 'privateGetTradeOrdersHistoryArchive') {
+            response =  await this.privateGetTradeOrdersHistoryArchive (this.extend (request, send));
+        } else {
+            response = await this.privateGetTradeOrdersHistory (this.extend (request, send));
+        }
         //
         //     {
         //         "code": "0",
