@@ -867,7 +867,7 @@ class SourceLowerer {
             if (symName && EXCHANGE_BASE_SUBCLASSES.has(symName)) {
                 return irClass('Exchange');
             }
-            if (symName && (WS_INFRA_CLASSES.has(symName) || ARRAY_LIKE_WS_CLASSES.has(symName) || symName === 'Client' || symName === 'Precise' || symName === 'WsOrderBook' || symName.endsWith('Error') || symName === 'Exchange' || symName === 'PredictionExchange')) {
+            if (symName && (WS_INFRA_CLASSES.has(symName) || ARRAY_LIKE_WS_CLASSES.has(symName) || symName === 'Client' || symName === 'Precise' || symName === 'WsOrderBook' || symName.endsWith('Error') || this.errorImports.has(symName) || symName === 'Exchange' || symName === 'PredictionExchange')) {
                 return irClass(symName);
             }
 
