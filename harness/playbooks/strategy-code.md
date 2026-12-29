@@ -1,0 +1,65 @@
+# Format of strategy code: inputs, ctx, what onTick returns, helpers
+
+A strategy is plain JavaScript that defines `function onTick(ctx)`. The app calls it every `everySeconds` with fresh data. It cannot use the network, timers, `require` or `Date.now()` for trading time (use `ctx.now`). Each call must finish within 400 ms.
+
+## Inputs, declared in strategy_save
+
+`{ id, kind, exchange, symbol, timeframe?, limit? }`. Each arrives as `ctx.data[id]`:
+
+- `ticker`: `{ last, bid, ask, high, low, changePct, volumeUsd }`. Any field except `last` can be missing.
+- `book`: `{ bids: [[price, amount], ...], asks: [[price, amount], ...] }`, best first, up to 50 levels.
+- `candles`: oldest first, `[{ time, open, high, low, close, volume }]`. Live, the last one is still forming: use `c.slice(0, -1)` if you need closed candles only. In a backtest all are closed.
+- `funding`: `{ rate, hours, annualPct, next, mark }`. Positive means longs pay shorts.
+
+## ctx
+
+- `ctx.now` in ms, `ctx.params` from strategy_save, `ctx.log(...)` for the strategy's log.
+- `ctx.state`: an object that is kept between ticks and restarts. Change it in place.
+- `ctx.accounts[name]`: `{ exchange, equityUsd, balances: { BTC: { free, total } }, positions: { "BTC/USDT:USDT": { amount, entry, mark } }, openOrders: [{ id, symbol, side, amount, price, filled }] }`. `amount` in positions is negative for shorts. An asset you do not hold is missing, so write `(a.balances.BTC?.free ?? 0)`.
+
+Balances refresh a moment after an order. To avoid ordering twice, note the time in `ctx.state` and wait at least 15 s before the next order in that market.
+
+## Return value (every field is optional)
+
+```js
+return {
+  orders: [{ account: 'Paper OKX', symbol: 'BTC/USDT', side: 'buy', type: 'limit', amount: 0.01, price: 60000, reduceOnly: false, reason: 'why' }],
+  cancel: ['order id'],
+  alerts: [{ level: 'info' | 'warn' | 'critical', text: '...', wake: false }],
+  metrics: { spreadBps: 4.2, signal: 'waiting' },
+};
+```
+
+- Orders returned together are checked together and sent at the same moment. Return both legs of a paired trade in one tick. If only one goes through, the app stops the strategy and wakes you.
+- Always return metrics, even when doing nothing: they are how the user sees what the strategy is thinking. Numbers can be charted with the `metric` widget.
+- `wake: true` starts an AI turn. Use it for decisions code cannot make.
+
+## Helpers
+
+Arrays are oldest first; each returns `null` when there is not enough data. `closes(candles)`, `sma(a, n)`, `ema(a, n)`, `rsi(a, n)`, `stdev(a, n)`, `bollinger(a, n, k)` gives `{ middle, upper, lower }`, `atr(candles, n)`, `highest(a, n)`, `lowest(a, n)`, `fillPrice(levels, amount)` gives the average price for a size or `null` if the book is too thin.
+
+## Example
+
+```js
+function onTick(ctx) {
+  const { params: p, state } = ctx;
+  const c = closes(ctx.data.btc);
+  const fast = ema(c, p.fast), slow = ema(c, p.slow);
+  if (fast === null || slow === null) return { metrics: { signal: 'warming up' } };
+  const account = ctx.accounts['Paper OKX'];
+  const held = account.balances.BTC?.free ?? 0;
+  const price = c[c.length - 1];
+  const long = held * price > 10;
+  const metrics = { gapPct: (fast / slow - 1) * 100, signal: fast > slow ? 'long' : 'flat' };
+  if (ctx.now - (state.last ?? 0) < 15000) return { metrics };
+  if (fast > slow && !long) {
+    state.last = ctx.now;
+    return { metrics, orders: [{ account: 'Paper OKX', symbol: 'BTC/USDT', side: 'buy', type: 'market', amount: p.usd / price, reason: 'fast average crossed above slow' }] };
+  }
+  if (fast < slow && long) {
+    state.last = ctx.now;
+    return { metrics, orders: [{ account: 'Paper OKX', symbol: 'BTC/USDT', side: 'sell', type: 'market', amount: held, reason: 'fast average crossed below slow' }] };
+  }
+  return { metrics };
+}
+```

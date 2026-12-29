@@ -1,0 +1,81 @@
+{
+  "name": "ccxt-harness",
+  "productName": "CCXT Harness",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local desktop app where an AI you choose builds, runs and watches crypto trading strategies through CCXT",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/main.mjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "test": "tsx --test test/*.test.ts",
+    "test:app": "node build.mjs && tsx test/app.ts",
+    "test:live": "tsx test/live.ts",
+    "typecheck": "tsc -p .",
+    "dist": "node build.mjs && electron-builder"
+  },
+  "build": {
+    "appId": "com.ccxt.harness",
+    "files": [
+      "dist/**",
+      "!dist/**/*.map",
+      "playbooks/**"
+    ],
+    "asarUnpack": [
+      "playbooks/**"
+    ],
+    "icon": "dist/icons/icon.png",
+    "directories": {
+      "output": "release"
+    },
+    "mac": {
+      "category": "public.app-category.finance",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Office"
+    },
+    "publish": null
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "ccxt": "^4.6.0",
+    "openai": "^7.82.1",
+    "quickjs-emscripten": "^0.32.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-mono": "^6.0.1",
+    "@fontsource/ibm-plex-sans": "^6.0.1",
+    "@fontsource/ibm-plex-sans-condensed": "^6.0.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "ccxt-mcp": "^0.1.3",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "lightweight-charts": "^5.4.0",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-grid-layout": "^3.1.0",
+    "react-resizable": "^5.0.0",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2"
+  }
+}

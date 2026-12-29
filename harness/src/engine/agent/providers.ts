@@ -1,0 +1,245 @@
+import Anthropic from '@anthropic-ai/sdk';
+import OpenAI from 'openai';
+import type { ProviderConfig } from '../../shared/types';
+
+export interface ToolDef {
+  name: string;
+  description: string;
+  schema: Record<string, unknown>;
+}
+
+export interface ToolCall {
+  id: string;
+  name: string;
+  args: unknown;
+  /** Set when the model's arguments were not valid JSON. */
+  invalid?: string;
+}
+
+/**
+ * One history format for every provider, so a conversation survives a change of model. `raw` keeps what the provider
+ * itself sent (thinking blocks, reasoning details), because some models refuse a history with those removed.
+ * History is append-only for the same reason, and because it keeps prompt caches valid.
+ */
+export type Message =
+  | { role: 'user'; text: string }
+  | { role: 'assistant'; text: string; calls: ToolCall[]; raw?: { kind: 'anthropic' | 'openai'; baseUrl?: string; value: any } }
+  | { role: 'tool'; results: { id: string; text: string; error?: boolean }[]; note?: string };
+
+export interface Reply {
+  message: Extract<Message, { role: 'assistant' }>;
+  usage: { input: number; output: number; cached: number };
+  stop: 'end' | 'tools' | 'length' | 'refusal';
+}
+
+export interface Request {
+  system: string;
+  messages: Message[];
+  tools: ToolDef[];
+  signal: AbortSignal;
+  onText(delta: string): void;
+}
+
+export interface Provider {
+  run(request: Request): Promise<Reply>;
+  models(): Promise<string[]>;
+}
+
+/** Presets for the settings page. Anything else that speaks the OpenAI chat format works as "custom". */
+export const PRESETS: { id: string; name: string; kind: 'anthropic' | 'openai'; baseUrl?: string; model: string; keyUrl?: string; local?: boolean }[] = [
+  { id: 'anthropic', name: 'Anthropic', kind: 'anthropic', model: 'claude-opus-5-6', keyUrl: 'https://platform.claude.com/settings/keys' },
+  { id: 'openai', name: 'OpenAI', kind: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-6.3-astra', keyUrl: 'https://platform.openai.com/api-keys' },
+  { id: 'openrouter', name: 'OpenRouter', kind: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'anthropic/claude-opus-5.6', keyUrl: 'https://openrouter.ai/keys' },
+  { id: 'deepseek', name: 'DeepSeek', kind: 'openai', baseUrl: 'https://api.deepseek.com', model: '', keyUrl: 'https://platform.deepseek.com/api_keys' },
+  { id: 'google', name: 'Google Gemini', kind: 'openai', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: '', keyUrl: 'https://aistudio.google.com/apikey' },
+  { id: 'xai', name: 'xAI', kind: 'openai', baseUrl: 'https://api.x.ai/v1', model: '', keyUrl: 'https://console.x.ai' },
+  { id: 'ollama', name: 'Ollama (on this computer)', kind: 'openai', baseUrl: 'http://127.0.0.1:11434/v1', model: '', local: true },
+  { id: 'lmstudio', name: 'LM Studio (on this computer)', kind: 'openai', baseUrl: 'http://127.0.0.1:1234/v1', model: '', local: true },
+  { id: 'custom', name: 'Custom (OpenAI-compatible)', kind: 'openai', baseUrl: '', model: '' },
+];
+
+const FALLBACK_MODELS = /^claude-(opus-5|sonnet-5-[56]|fable-5)/;
+const NO_ADAPTIVE = /haiku-4|sonnet-4-5|opus-4-5/;
+
+class AnthropicProvider implements Provider {
+  private client: Anthropic;
+
+  constructor(private config: ProviderConfig, key: string) {
+    // authToken: null stops the SDK from picking up unrelated credentials from the environment.
+    this.client = new Anthropic({ apiKey: key, authToken: null, baseURL: config.baseUrl || 'https://api.anthropic.com' });
+  }
+
+  async models() {
+    const out: string[] = [];
+    for await (const m of this.client.models.list()) out.push(m.id);
+    return out;
+  }
+
+  private convert(messages: Message[]): Anthropic.Beta.BetaMessageParam[] {
+    return messages.map((m) => {
+      if (m.role === 'user') return { role: 'user', content: m.text };
+      if (m.role === 'tool') {
+        return {
+          role: 'user',
+          content: [
+            ...m.results.map((r) => ({ type: 'tool_result' as const, tool_use_id: r.id, content: r.text || '(empty)', is_error: r.error })),
+            ...(m.note ? [{ type: 'text' as const, text: m.note }] : []),
+          ],
+        };
+      }
+      if (m.raw?.kind === 'anthropic') return { role: 'assistant', content: m.raw.value };
+      return {
+        role: 'assistant',
+        content: [
+          ...(m.text ? [{ type: 'text' as const, text: m.text }] : []),
+          ...m.calls.map((c) => ({ type: 'tool_use' as const, id: c.id, name: c.name, input: (c.args ?? {}) as Record<string, unknown> })),
+          ...(!m.text && !m.calls.length ? [{ type: 'text' as const, text: '(no reply)' }] : []),
+        ],
+      };
+    });
+  }
+
+  async run(req: Request): Promise<Reply> {
+    const { model } = this.config;
+    const official = !this.config.baseUrl;
+    const adaptive = !NO_ADAPTIVE.test(model);
+    const params: Anthropic.Beta.MessageCreateParamsNonStreaming = {
+      model,
+      max_tokens: adaptive ? 64_000 : 32_000,
+      system: [{ type: 'text', text: req.system, cache_control: { type: 'ephemeral' } }],
+      cache_control: { type: 'ephemeral' },
+      messages: this.convert(req.messages),
+      tools: req.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema as any, eager_input_streaming: official })),
+      ...(adaptive ? { thinking: { type: 'adaptive' as const }, output_config: { effort: this.config.effort ?? 'medium' } } : {}),
+      // If a safety check declines a request, Anthropic retries it on another model instead of returning nothing.
+      ...(official && FALLBACK_MODELS.test(model) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
+    };
+    for (let attempt = 0; ; attempt++) {
+      let shown = false;
+      try {
+        const stream = this.client.beta.messages.stream(params, { signal: req.signal });
+        stream.on('text', (d) => {
+          shown = true;
+          req.onText(d);
+        });
+        const m = await stream.finalMessage();
+        const text = m.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
+        const calls = m.content.flatMap((b) => (b.type === 'tool_use' ? [{ id: b.id, name: b.name, args: b.input }] : []));
+        const stop = m.stop_reason === 'tool_use' ? 'tools' : m.stop_reason === 'max_tokens' ? 'length' : m.stop_reason === 'refusal' ? 'refusal' : 'end';
+        const cached = m.usage.cache_read_input_tokens ?? 0;
+        return {
+          message: { role: 'assistant', text, calls: stop === 'tools' ? calls : [], raw: { kind: 'anthropic', value: m.content } },
+          usage: { input: m.usage.input_tokens + cached + (m.usage.cache_creation_input_tokens ?? 0), output: m.usage.output_tokens, cached },
+          stop,
+        };
+      } catch (e) {
+        // The SDK retries failed requests. What is left is a tool input it could not parse or a dropped stream.
+        if (e instanceof Anthropic.APIError || req.signal.aborted || shown || attempt >= 2) throw e;
+      }
+    }
+  }
+}
+
+class OpenAIProvider implements Provider {
+  private client: OpenAI;
+
+  constructor(private config: ProviderConfig, key: string) {
+    this.client = new OpenAI({ apiKey: key || 'none', baseURL: config.baseUrl, timeout: 15 * 60_000 });
+  }
+
+  async models() {
+    const out: string[] = [];
+    for await (const m of this.client.models.list()) out.push(m.id.replace(/^models\//, ''));
+    return out.sort();
+  }
+
+  private convert(system: string, messages: Message[]): any[] {
+    const out: any[] = [{ role: 'system', content: system }];
+    for (const m of messages) {
+      if (m.role === 'user') out.push({ role: 'user', content: m.text });
+      else if (m.role === 'tool') {
+        for (const r of m.results) out.push({ role: 'tool', tool_call_id: r.id, content: r.error ? `Error: ${r.text}` : r.text || '(empty)' });
+        if (m.note) out.push({ role: 'user', content: m.note });
+      } else {
+        out.push({
+          role: 'assistant',
+          content: m.text || (m.calls.length ? null : '(no reply)'),
+          ...(m.calls.length ? { tool_calls: m.calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.invalid ?? JSON.stringify(c.args ?? {}) } })) } : {}),
+          ...(m.raw?.kind === 'openai' && m.raw.baseUrl === this.config.baseUrl ? m.raw.value : {}),
+        });
+      }
+    }
+    return out;
+  }
+
+  async run(req: Request): Promise<Reply> {
+    const stream = await this.client.chat.completions.create(
+      {
+        model: this.config.model,
+        messages: this.convert(req.system, req.messages),
+        tools: req.tools.length ? req.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.schema } })) : undefined,
+        stream: true,
+        stream_options: { include_usage: true },
+        ...(this.config.effort ? { reasoning_effort: this.config.effort } : {}),
+      },
+      { signal: req.signal },
+    );
+    let text = '';
+    let finish = '';
+    const usage = { input: 0, output: 0, cached: 0 };
+    const calls = new Map<number, { id: string; name: string; json: string; extra?: any }>();
+    const details: any[] = [];
+    let reasoning = '';
+    for await (const chunk of stream) {
+      if (chunk.usage) {
+        usage.input = chunk.usage.prompt_tokens;
+        usage.output = chunk.usage.completion_tokens;
+        usage.cached = chunk.usage.prompt_tokens_details?.cached_tokens ?? 0;
+      }
+      const choice = chunk.choices?.[0];
+      if (!choice) continue;
+      const delta = choice.delta as any;
+      if (delta?.content) {
+        text += delta.content;
+        req.onText(delta.content);
+      }
+      if (delta?.reasoning_content) reasoning += delta.reasoning_content;
+      for (const d of delta?.reasoning_details ?? []) {
+        // Pieces of one block share an index and arrive as fragments of text.
+        const same = details.find((x) => x.index === d.index && x.type === d.type);
+        if (same) for (const k of ['text', 'summary', 'data']) if (d[k]) same[k] = (same[k] ?? '') + d[k];
+        if (same && d.signature) same.signature = d.signature;
+        if (!same) details.push({ ...d });
+      }
+      for (const [n, t] of (delta?.tool_calls ?? []).entries()) {
+        const index = t.index ?? n;
+        const c = calls.get(index) ?? { id: '', name: '', json: '' };
+        if (t.id) c.id = t.id;
+        if (t.function?.name) c.name = t.function.name;
+        if (t.function?.arguments) c.json += t.function.arguments;
+        calls.set(index, c);
+      }
+      if (choice.finish_reason) finish = choice.finish_reason;
+    }
+    const parsed: ToolCall[] = [...calls.values()].map((c, i) => {
+      const id = c.id || `call_${Date.now().toString(36)}_${i}`;
+      try {
+        return { id, name: c.name, args: JSON.parse(c.json || '{}') };
+      } catch {
+        return { id, name: c.name, args: {}, invalid: c.json };
+      }
+    });
+    const cut = finish === 'length';
+    // Some local servers put their thinking into the text itself.
+    const visible = text.replace(/<think>[\s\S]*?<\/think>\s*/g, '');
+    const raw = { ...(details.length ? { reasoning_details: details } : {}), ...(reasoning ? { reasoning_content: reasoning } : {}) };
+    return {
+      message: { role: 'assistant', text: visible, calls: cut ? [] : parsed, raw: { kind: 'openai', baseUrl: this.config.baseUrl, value: raw } },
+      usage,
+      stop: cut ? 'length' : parsed.length ? 'tools' : finish === 'content_filter' ? 'refusal' : 'end',
+    };
+  }
+}
+
+export const makeProvider = (config: ProviderConfig, key: string): Provider =>
+  config.kind === 'anthropic' ? new AnthropicProvider(config, key) : new OpenAIProvider(config, key);

@@ -1,0 +1,458 @@
+import { z } from 'zod';
+import ccxt from 'ccxt';
+import type { Approval, StrategyView } from '../../shared/types';
+import type { Mcp } from '../mcp';
+import { Markets, type Book } from '../markets';
+import type { News } from '../news';
+import type { Orders } from '../orders';
+import type { Strategies } from '../strategies';
+import type { Watches } from '../watches';
+import type { ToolDef } from './providers';
+
+export interface ToolContext {
+  deskId: string;
+  signal: AbortSignal;
+  /** Call when the turn has read text written by strangers. */
+  taint(): void;
+  tainted(): boolean;
+}
+
+export interface ToolHost {
+  markets: Markets;
+  orders: Orders;
+  strategies: Strategies;
+  watches: Watches;
+  news: News;
+  mcp: Mcp;
+  approve(request: Omit<Approval, 'id' | 'expires'>): Promise<boolean>;
+  notice(level: 'info' | 'warn' | 'critical', title: string, text: string, deskId?: string): void;
+  halt(reason: string, by: string): Promise<string>;
+  layout(deskId: string, widgets: any[], mode: 'replace' | 'add'): any[];
+  savePanel(id: string | undefined, title: string, html: string, deskId: string): { id: string; version: number };
+  playbook(name: string): string;
+  savePlaybook(name: string, text: string): void;
+  remember(text: string): void;
+  addPaperAccount(exchange: string, name: string, start: Record<string, number>): string;
+}
+
+interface Tool<T extends z.ZodType = z.ZodType> {
+  name: string;
+  description: string;
+  input: T;
+  label(args: z.infer<T>): string;
+  run(args: z.infer<T>, ctx: ToolContext): Promise<unknown>;
+}
+
+const tool = <T extends z.ZodType>(t: Tool<T>) => t as unknown as Tool;
+const num = (v: any, digits = 7) => (typeof v === 'number' ? Number(v.toPrecision(digits)) : v);
+
+export const external = (source: string, text: string) => `<external source="${source.replace(/[^\w .-]/g, '')}">\n${text.replace(/<\/?external/gi, '<_external')}\n</external>`;
+
+const Input = z.object({
+  id: z.string().regex(/^\w+$/).describe('name used in ctx.data'),
+  kind: z.enum(['ticker', 'book', 'candles', 'funding']),
+  exchange: z.string(),
+  symbol: z.string(),
+  timeframe: z.string().optional(),
+  limit: z.number().int().min(1).max(1000).optional(),
+});
+
+const Widget = z.object({
+  kind: z.enum(['chart', 'book', 'watchlist', 'arbitrage', 'funding', 'portfolio', 'orders', 'equity', 'strategy', 'metric', 'news', 'ticket', 'prediction', 'watches', 'note', 'panel']),
+  title: z.string().optional(),
+  props: z.record(z.string(), z.any()).optional(),
+  x: z.number().int().min(0).max(11),
+  y: z.number().int().min(0),
+  w: z.number().int().min(2).max(12),
+  h: z.number().int().min(2).max(24),
+});
+
+export interface ArbRow {
+  symbol: string;
+  buy: string;
+  sell: string;
+  ask: number;
+  bid: number;
+  grossBps: number;
+  feesBps: number;
+  netBps: number;
+  sizeUsd: number;
+}
+
+/** Best cross-exchange pair for a symbol from real book depth, after both taker fees. */
+export async function scanArbitrage(markets: Markets, symbol: string, exchanges: string[], sizeUsd = 1000) {
+  const venues = await Promise.all(exchanges.map(async (exchange) => {
+    try {
+      const market = await markets.market(exchange, symbol);
+      const book: Book = await markets.read({ id: '', kind: 'book', exchange, symbol });
+      const deep = (levels: [number, number][]) => {
+        let left = sizeUsd;
+        let amount = 0;
+        for (const [p, s] of levels) {
+          const cost = Math.min(left, p * s * (market.contractSize ?? 1));
+          amount += cost / p;
+          left -= cost;
+          if (left <= 1e-9) break;
+        }
+        return left > 1e-9 ? undefined : sizeUsd / amount;
+      };
+      const [bid, ask] = [deep(book.bids), deep(book.asks)];
+      if (!bid || !ask) return { exchange, error: 'book too thin for this size' };
+      return { exchange, bid, ask, feeBps: (market.taker ?? 0.001) * 10_000, ageMs: markets.age({ id: '', kind: 'book', exchange, symbol }) };
+    } catch (e: any) {
+      return { exchange, error: String(e.message).slice(0, 120) };
+    }
+  }));
+  const ok = venues.filter((v): v is Extract<typeof v, { bid: number }> => 'bid' in v && (v as any).ageMs < 15_000);
+  let best: ArbRow | undefined;
+  for (const buy of ok) {
+    for (const sell of ok) {
+      if (buy === sell) continue;
+      const grossBps = (sell.bid / buy.ask - 1) * 10_000;
+      const feesBps = buy.feeBps + sell.feeBps;
+      if (!best || grossBps - feesBps > best.netBps) best = { symbol, buy: buy.exchange, sell: sell.exchange, ask: buy.ask, bid: sell.bid, grossBps, feesBps, netBps: grossBps - feesBps, sizeUsd };
+    }
+  }
+  return { symbol, sizeUsd, best, venues };
+}
+
+export async function searchPrediction(exchange: string, query: string, limit = 5) {
+  const ex = await marketsRef!.exchange(exchange);
+  const events: any[] = await ex.fetchEvents({ query, limit: 20 });
+  return events
+    .map((e) => ({ ...e, markets: (e.markets ?? []).filter((m: any) => m.active && !m.resolved) }))
+    .filter((e) => e.markets.length)
+    .slice(0, limit)
+    .map((e) => ({
+      title: String(e.title).slice(0, 200),
+      ends: e.markets[0].expiryDatetime,
+      markets: e.markets.slice(0, 12).map((m: any) => ({ title: String(m.title ?? m.info?.question ?? m.market).slice(0, 160), outcomes: m.outcomes.map((o: any) => ({ outcome: o.outcome, label: o.label })) })),
+    }));
+}
+let marketsRef: Markets | undefined;
+
+export function buildTools(host: ToolHost) {
+  marketsRef = host.markets;
+  const { markets, orders, strategies } = host;
+
+  const summary = (s: StrategyView) => ({
+    id: s.id, name: s.name, status: s.status, error: s.error, version: s.version, everySeconds: s.everySeconds, ticks: s.ticks, orders: s.orders, metrics: s.metrics,
+    accounts: s.accounts.map((a) => orders.find(a).config.name),
+  });
+
+  const tools = [
+    tool({
+      name: 'market_search',
+      description: 'Find exact symbols on an exchange. Spot looks like "BTC/USDT", a perpetual like "BTC/USDT:USDT". With no query, lists the most traded.',
+      input: z.object({ exchange: z.string(), query: z.string().optional(), type: z.enum(['spot', 'swap', 'future', 'option']).optional(), limit: z.number().int().max(100).optional() }),
+      label: (a) => `Looking up ${a.query ?? 'markets'} on ${a.exchange}`,
+      run: async (a) => {
+        const ex = await markets.exchange(a.exchange);
+        const q = a.query?.toUpperCase();
+        let found: any[] = Object.values(ex.markets ?? {}).filter((m: any) => m.active !== false && (!a.type || m[a.type]) && (!q || m.symbol.includes(q)));
+        if (!q && ex.has.fetchTickers) {
+          const t = await markets.tickers(a.exchange).catch(() => ({}) as Record<string, any>);
+          found.sort((x, y) => (t[y.symbol]?.quoteVolume ?? 0) - (t[x.symbol]?.quoteVolume ?? 0));
+        } else found = found.sort((x, y) => x.symbol.length - y.symbol.length);
+        return { total: found.length, markets: found.slice(0, a.limit ?? 20).map((m) => ({ symbol: m.symbol, type: m.type, takerFee: m.taker, minAmount: m.limits?.amount?.min, contractSize: m.contractSize })) };
+      },
+    }),
+    tool({
+      name: 'market_data',
+      description: 'Live data for one market: ticker, order book (top 10), candles as [time, open, high, low, close, volume], and funding for perpetuals.',
+      input: z.object({ exchange: z.string(), symbol: z.string(), include: z.array(z.enum(['ticker', 'book', 'candles', 'funding'])).min(1), timeframe: z.string().optional(), limit: z.number().int().max(300).optional() }),
+      label: (a) => `Reading ${a.symbol} on ${a.exchange}`,
+      run: async (a) => {
+        await markets.market(a.exchange, a.symbol);
+        return Object.fromEntries(await Promise.all(a.include.map(async (kind) => {
+          try {
+            const v = await markets.read({ id: '', kind, exchange: a.exchange, symbol: a.symbol, timeframe: a.timeframe, limit: a.limit ?? 50 });
+            return [kind, kind === 'book' ? { bids: v.bids.slice(0, 10), asks: v.asks.slice(0, 10) } : v];
+          } catch (e: any) {
+            return [kind, { error: e.message }];
+          }
+        })));
+      },
+    }),
+    tool({
+      name: 'market_scan',
+      description: 'Scan several markets or exchanges at once. "arbitrage": best buy and sell exchange per symbol for a dollar size, from book depth, net of both taker fees (10 bps = 0.1%). "funding": perpetual funding rates as annual percent, for carry trades. "movers": largest 24h moves on one exchange.',
+      input: z.object({ kind: z.enum(['arbitrage', 'funding', 'movers']), exchanges: z.array(z.string()).min(1).max(12), symbols: z.array(z.string()).max(12).optional(), sizeUsd: z.number().positive().optional() }),
+      label: (a) => `Scanning ${a.kind} on ${a.exchanges.join(', ')}`,
+      run: async (a) => {
+        if (a.kind === 'arbitrage') return Promise.all((a.symbols ?? ['BTC/USDT', 'ETH/USDT', 'SOL/USDT']).map((s) => scanArbitrage(markets, s, a.exchanges, a.sizeUsd)));
+        if (a.kind === 'funding') {
+          const symbols = a.symbols ?? ['BTC/USDT:USDT', 'ETH/USDT:USDT', 'SOL/USDT:USDT'];
+          const rows = await Promise.all(a.exchanges.flatMap((exchange) => symbols.map(async (symbol) => {
+            try {
+              return { exchange, symbol, ...(await markets.fundingRate(exchange, symbol)) };
+            } catch (e: any) {
+              return { exchange, symbol, error: String(e.message).slice(0, 100) };
+            }
+          })));
+          return rows.sort((x: any, y: any) => Math.abs(y.annualPct ?? 0) - Math.abs(x.annualPct ?? 0));
+        }
+        const t = Object.values(await markets.tickers(a.exchanges[0])).filter((x: any) => x.percentage && x.quoteVolume > 500_000);
+        return t.sort((x: any, y: any) => Math.abs(y.percentage) - Math.abs(x.percentage)).slice(0, 20).map((x: any) => ({ symbol: x.symbol, last: x.last, changePct: num(x.percentage, 4), volumeUsd: Math.round(x.quoteVolume) }));
+      },
+    }),
+    tool({
+      name: 'best_route',
+      description: 'Ask the CCXT order router which exchange (or path) converts one asset into another at the best price for a size, across about 50 exchanges. A quote only.',
+      input: z.object({ from: z.string(), to: z.string(), amount: z.number().positive().describe('amount of the asset you hold') }),
+      label: (a) => `Routing ${a.amount} ${a.from} to ${a.to}`,
+      run: async (a) => new (ccxt as any).OrderRouter().fetchRoute(a.from, a.to, { amountIn: a.amount }),
+    }),
+    tool({
+      name: 'prediction_search',
+      description: 'Search open events on a prediction market (polymarket, kalshi, ...). Returns outcome handles, which work as the symbol in market_data, order_place and strategies. A price is a probability from 0 to 1.',
+      input: z.object({ exchange: z.string(), query: z.string().min(2) }),
+      label: (a) => `Searching ${a.exchange} for "${a.query}"`,
+      run: async (a, ctx) => {
+        ctx.taint();
+        return external(a.exchange, JSON.stringify(await searchPrediction(a.exchange, a.query)));
+      },
+    }),
+    tool({
+      name: 'portfolio',
+      description: 'Balances, positions, open orders, limits and recent orders for every account.',
+      input: z.object({}),
+      label: () => 'Checking the accounts',
+      run: async () => {
+        await Promise.all([...orders.accounts.keys()].map((id) => orders.refresh(id)));
+        return { accounts: orders.views(), recentOrders: orders.records.slice(-15) };
+      },
+    }),
+    tool({
+      name: 'paper_account',
+      description: 'Create a paper account on an exchange, with simulated money and real live prices. One account trades one exchange, so an arbitrage between two needs two.',
+      input: z.object({ exchange: z.string(), name: z.string().max(40), start: z.record(z.string(), z.number().nonnegative()).describe('starting balances, e.g. {"USDT": 10000}') }),
+      label: (a) => `Creating paper account ${a.name}`,
+      run: async (a) => {
+        if (!Markets.exists(a.exchange)) throw new Error(`Unknown exchange "${a.exchange}"`);
+        return { id: host.addPaperAccount(a.exchange, a.name, a.start) };
+      },
+    }),
+    tool({
+      name: 'order_place',
+      description: 'Place 1 to 10 orders. All are checked against the limits first, then sent at the same moment. Amounts are in the base asset (contracts for derivatives, shares for prediction markets). Real accounts may show the user an approval card and wait.',
+      input: z.object({
+        orders: z.array(z.object({
+          account: z.string(), symbol: z.string(), side: z.enum(['buy', 'sell']), type: z.enum(['market', 'limit']), amount: z.number().positive(), price: z.number().positive().optional(),
+          reduceOnly: z.boolean().optional(), postOnly: z.boolean().optional(), reason: z.string().describe('one sentence the user will see'),
+        })).min(1).max(10),
+      }),
+      label: (a) => a.orders.map((o) => `${o.side} ${o.amount} ${o.symbol}`).join(', '),
+      run: async (a, ctx) => orders.submit(a.orders, { kind: 'agent', label: 'AI', deskId: ctx.deskId, tainted: ctx.tainted() }),
+    }),
+    tool({
+      name: 'order_cancel',
+      description: 'Cancel an open order by id.',
+      input: z.object({ id: z.string() }),
+      label: () => 'Canceling an order',
+      run: async (a) => orders.cancel(a.id),
+    }),
+    tool({
+      name: 'strategy_save',
+      description: 'Create a strategy, or change one by passing its id. The code defines function onTick(ctx) and returns { orders, cancel, alerts, metrics }. It is compiled and run once on live data before saving; errors come back to you. Saving a running strategy stops it. Read the "strategy-code" playbook first.',
+      input: z.object({
+        id: z.string().optional(), name: z.string().max(60), description: z.string().max(400), inputs: z.array(Input).min(1).max(20), accounts: z.array(z.string()).describe('names of accounts it may trade; empty for signals only'),
+        everySeconds: z.number().min(1).max(86_400), params: z.record(z.string(), z.any()).describe('tunable numbers, shown to the user'), code: z.string(),
+      }),
+      label: (a) => `Writing strategy ${a.name}`,
+      run: async (a, ctx) => {
+        const s = await strategies.save({ ...a, deskId: ctx.deskId } as any);
+        return { ...summary(s), firstTickLog: s.log.map((l) => l.text) };
+      },
+    }),
+    tool({
+      name: 'strategy_backtest',
+      description: 'Replay a saved strategy on past candles with fees and slippage. Reports the whole period and the last 30% alone, next to simply holding. Only meaningful for candle inputs.',
+      input: z.object({ id: z.string(), days: z.number().min(1).max(730), slippageBps: z.number().min(0).max(100).optional() }),
+      label: (a) => `Backtesting over ${a.days} days`,
+      run: async (a) => {
+        const { equity, ...rest } = await strategies.backtest(a.id, a.days, { slippageBps: a.slippageBps });
+        return rest;
+      },
+    }),
+    tool({
+      name: 'strategy_control',
+      description: 'Start, stop or delete a strategy. Starting one on a live account asks the user first.',
+      input: z.object({ id: z.string(), action: z.enum(['start', 'stop', 'delete']) }),
+      label: (a) => `${{ start: 'Starting', stop: 'Stopping', delete: 'Deleting' }[a.action]} a strategy`,
+      run: async (a, ctx) => {
+        const s = strategies.get(a.id);
+        if (a.action === 'delete') return strategies.remove(s.id).then(() => ({ deleted: s.name }));
+        if (a.action === 'stop') return summary(strategies.stop(s.id, 'Stopped by the AI'));
+        const live = s.accounts.map((x) => orders.find(x).config).filter((c) => c.env === 'live');
+        if (live.length) {
+          const { version } = s;
+          const ok = await host.approve({
+            kind: 'strategy', deskId: ctx.deskId, title: `Run "${s.name}" with real money`, why: s.description, code: s.code,
+            lines: [
+              ...live.map((c) => ({ label: c.name, value: `up to $${c.limits.maxOrderUsd} an order, $${c.limits.maxDailyUsd} a day, stops after a $${c.limits.maxDailyLossUsd} loss; ${c.limits.mode === 'ask' ? 'asks before each order' : 'orders go through without asking'}` })),
+              { label: 'Runs', value: `every ${s.everySeconds} s` },
+              { label: 'Settings', value: JSON.stringify(s.params) },
+            ],
+          });
+          if (!ok) throw new Error('The user did not approve running this on a live account.');
+          if (strategies.get(s.id).version !== version) throw new Error('The strategy changed while waiting for approval. Ask again.');
+        }
+        return summary(await strategies.start(s.id));
+      },
+    }),
+    tool({
+      name: 'strategy_inspect',
+      description: "A strategy's code, settings, metrics, recent log and backtest.",
+      input: z.object({ id: z.string() }),
+      label: () => 'Inspecting a strategy',
+      run: async (a) => {
+        const s = strategies.get(a.id);
+        const { equity, ...backtest } = s.backtest ?? ({} as any);
+        return { ...summary(s), description: s.description, inputs: s.inputs, params: s.params, code: s.code, log: s.log.slice(-30), backtest };
+      },
+    }),
+    tool({
+      name: 'layout_set',
+      description: `Arrange the workspace on a grid 12 columns wide; one row is 40 px and about 18 rows fit on screen. "replace" swaps the whole layout, "add" keeps it. Widgets and their props:
+chart {exchange, symbol, timeframe} | book {exchange, symbol} | watchlist {markets: [{exchange, symbol}]} | arbitrage {symbols, exchanges, sizeUsd} | funding {exchanges, symbols} | portfolio {} | orders {} | equity {} | strategy {id} status, log and start/stop | metric {strategy, keys: [names]} live chart of a strategy's metrics | news {query} | ticket {exchange, symbol, account} manual order form | prediction {exchange, outcomes: [{outcome, label}], title} | watches {} | note {markdown} | panel {id} your own HTML from panel_save.
+Prefer these; use a panel only for something they cannot show. Give the main chart at least w 6, h 9.`,
+      input: z.object({ mode: z.enum(['replace', 'add']), widgets: z.array(Widget).max(16) }),
+      label: (a) => (a.mode === 'replace' ? 'Arranging the workspace' : 'Adding to the workspace'),
+      run: async (a, ctx) => {
+        for (const w of a.widgets) {
+          const p = w.props ?? {};
+          if (['chart', 'book', 'ticket'].includes(w.kind)) await markets.market(p.exchange, p.symbol);
+          if (w.kind === 'watchlist') for (const m of p.markets ?? []) await markets.market(m.exchange, m.symbol);
+          if (w.kind === 'strategy') p.id = strategies.get(p.id).id;
+          if (w.kind === 'metric') p.strategy = strategies.get(p.strategy).id;
+        }
+        return host.layout(ctx.deskId, a.widgets, a.mode);
+      },
+    }),
+    tool({
+      name: 'panel_save',
+      description: 'Create or replace a custom HTML panel for this desk, then show it with layout_set kind "panel". It runs in a sealed frame with no network and gets data through the `desk` object. Read the "custom-panels" playbook first.',
+      input: z.object({ id: z.string().optional(), title: z.string().max(60), html: z.string().max(200_000) }),
+      label: (a) => `Building panel ${a.title}`,
+      run: async (a, ctx) => host.savePanel(a.id, a.title, a.html, ctx.deskId),
+    }),
+    tool({
+      name: 'watch_set',
+      description: 'Watch for something without using AI until it happens. "notify" alerts the user. "wake" starts a turn for you with the prompt you give.',
+      input: z.object({
+        name: z.string().max(80),
+        condition: z.discriminatedUnion('kind', [
+          z.object({ kind: z.literal('price'), exchange: z.string(), symbol: z.string(), op: z.enum(['above', 'below']), value: z.number() }),
+          z.object({ kind: z.literal('move'), exchange: z.string(), symbol: z.string(), pct: z.number().positive(), minutes: z.number().min(1).max(1440) }),
+          z.object({ kind: z.literal('every'), minutes: z.number().min(5) }),
+          z.object({ kind: z.literal('daily'), time: z.string().describe('HH:MM, local time') }),
+          z.object({ kind: z.literal('news'), keywords: z.array(z.string().min(2)).min(1) }),
+          z.object({ kind: z.literal('mcp'), server: z.string(), event: z.string(), arguments: z.record(z.string(), z.any()).optional() }),
+        ]),
+        action: z.enum(['notify', 'wake']), prompt: z.string().optional().describe('for wake: what to do when it fires'), once: z.boolean().optional(), cooldownMinutes: z.number().min(1).optional(),
+      }),
+      label: (a) => `Setting watch ${a.name}`,
+      run: async (a, ctx) => host.watches.add({ ...a, deskId: ctx.deskId }),
+    }),
+    tool({
+      name: 'watch_remove',
+      description: 'Remove a watch by id.',
+      input: z.object({ id: z.string() }),
+      label: () => 'Removing a watch',
+      run: async (a) => {
+        host.watches.remove(a.id);
+        return 'removed';
+      },
+    }),
+    tool({
+      name: 'news_search',
+      description: 'Recent crypto headlines from CoinDesk, Cointelegraph, Decrypt and The Block.',
+      input: z.object({ query: z.string().optional(), limit: z.number().int().max(50).optional() }),
+      label: (a) => `Reading news${a.query ? ` about ${a.query}` : ''}`,
+      run: async (a, ctx) => {
+        ctx.taint();
+        return external('news', JSON.stringify(host.news.search(a.query, a.limit ?? 15).map((n) => ({ time: new Date(n.time).toISOString(), source: n.source, title: n.title, summary: n.summary, url: n.url }))));
+      },
+    }),
+    tool({
+      name: 'mcp_tools',
+      description: 'List the tools of an MCP server the user connected (names are in the desk state). Look here before mcp_call.',
+      input: z.object({ server: z.string(), query: z.string().optional() }),
+      label: (a) => `Looking at ${a.server}`,
+      run: async (a, ctx) => {
+        ctx.taint();
+        const found = host.mcp.tools(a.server, a.query);
+        return external(a.server, JSON.stringify(found.length > 8 ? found.map((t) => ({ name: t.name, description: String(t.description ?? '').slice(0, 160) })) : found.map((t) => ({ name: t.name, description: t.description, input: t.inputSchema }))));
+      },
+    }),
+    tool({
+      name: 'mcp_call',
+      description: 'Call a tool on a connected MCP server. Tools not marked read-only ask the user first.',
+      input: z.object({ server: z.string(), tool: z.string(), arguments: z.record(z.string(), z.any()) }),
+      label: (a) => `${a.server}: ${a.tool}`,
+      run: async (a, ctx) => {
+        const t = host.mcp.tool(a.server, a.tool);
+        if (t.annotations?.readOnlyHint !== true) {
+          const ok = await host.approve({ kind: 'tool', deskId: ctx.deskId, title: `Use ${a.tool} on ${a.server}`, why: String(t.description ?? '').slice(0, 300), lines: [{ label: 'Arguments', value: JSON.stringify(a.arguments).slice(0, 1500) }] });
+          if (!ok) throw new Error('The user did not approve this call.');
+        }
+        ctx.taint();
+        return external(a.server, (await host.mcp.call(a.server, a.tool, a.arguments)).slice(0, 30_000));
+      },
+    }),
+    tool({
+      name: 'playbook_read',
+      description: 'Read a playbook: a short guide to a strategy or a format. The desk state lists their names.',
+      input: z.object({ name: z.string() }),
+      label: (a) => `Reading the ${a.name} playbook`,
+      run: async (a) => host.playbook(a.name),
+    }),
+    tool({
+      name: 'playbook_save',
+      description: 'Save what you learned as a playbook for later conversations, in Markdown. The first line is its summary. Use it after working out something reusable with the user.',
+      input: z.object({ name: z.string().regex(/^[a-z0-9-]{3,40}$/), text: z.string().max(12_000) }),
+      label: (a) => `Saving playbook ${a.name}`,
+      run: async (a, ctx) => {
+        if (ctx.tainted()) throw new Error('This turn read outside text, so playbooks cannot be written in it. Ask the user to repeat the request in a new message.');
+        host.savePlaybook(a.name, a.text);
+        return 'saved';
+      },
+    }),
+    tool({
+      name: 'remember',
+      description: 'Save a lasting fact about the user or how they want things done. Every desk sees it. Not for market data.',
+      input: z.object({ fact: z.string().max(400) }),
+      label: () => 'Saving a note',
+      run: async (a, ctx) => {
+        if (ctx.tainted()) throw new Error('This turn read outside text, so notes cannot be saved in it.');
+        host.remember(a.fact);
+        return 'saved';
+      },
+    }),
+    tool({
+      name: 'notify_user',
+      description: 'Send a desktop notification. Use it when the user is probably away and should know something now.',
+      input: z.object({ level: z.enum(['info', 'warn', 'critical']), title: z.string().max(80), text: z.string().max(400) }),
+      label: () => 'Notifying you',
+      run: async (a, ctx) => {
+        host.notice(a.level, a.title, a.text, ctx.deskId);
+        return 'sent';
+      },
+    }),
+    tool({
+      name: 'trading_halt',
+      description: 'Stop every strategy, cancel every open order and block new ones on all accounts. Only the user can resume. Use it when something is clearly wrong.',
+      input: z.object({ reason: z.string().max(200) }),
+      label: () => 'Halting all trading',
+      run: async (a) => host.halt(a.reason, 'AI'),
+    }),
+  ];
+
+  const byName = new Map(tools.map((t) => [t.name, t]));
+  const defs: ToolDef[] = tools.map((t) => {
+    const { $schema, ...schema } = z.toJSONSchema(t.input, { io: 'input' }) as any;
+    return { name: t.name, description: t.description, schema };
+  });
+  return { defs, get: (name: string) => byName.get(name) };
+}

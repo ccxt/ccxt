@@ -1,0 +1,129 @@
+import type { NewsItem, Watch, WatchCondition } from '../shared/types';
+import type { Markets, Ticker } from './markets';
+import { uid, type Store } from './store';
+
+export interface WatchHooks {
+  fired(watch: Watch, text: string, external: boolean): void;
+  changed(): void;
+  mcpEvents(condition: Extract<WatchCondition, { kind: 'mcp' }>, onEvent: (text: string) => void): Promise<() => void>;
+}
+
+const wordMatch = (text: string, words: string[]) =>
+  words.find((w) => new RegExp(`(^|[^\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}])`, 'iu').test(text));
+
+/** Cheap checks that run all the time, so the AI only wakes when there is something to think about. */
+export class Watches {
+  readonly all: Watch[];
+  private stops = new Map<string, () => void>();
+
+  constructor(private store: Store, private markets: Markets, private hooks: WatchHooks) {
+    this.all = store.read<Watch[]>('watches.json', []);
+    for (const w of this.all) this.arm(w);
+  }
+
+  private save() {
+    this.store.write('watches.json', this.all);
+    this.hooks.changed();
+  }
+
+  async add(input: Omit<Watch, 'id'>) {
+    const c = input.condition;
+    if (c.kind === 'price' || c.kind === 'move') await this.markets.market(c.exchange, c.symbol);
+    if (c.kind === 'daily' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time)) throw new Error('Daily time must look like 08:30');
+    if (this.all.length >= 100) throw new Error('100 watches is the limit. Remove some first.');
+    const watch: Watch = { ...input, id: uid('watch') };
+    this.all.push(watch);
+    this.arm(watch);
+    this.save();
+    return watch;
+  }
+
+  remove(id: string) {
+    const i = this.all.findIndex((w) => w.id === id);
+    if (i < 0) throw new Error(`No watch ${id}`);
+    this.stops.get(id)?.();
+    this.stops.delete(id);
+    this.all.splice(i, 1);
+    this.save();
+  }
+
+  private fire(watch: Watch, text: string, external = false) {
+    const cooldown = (watch.cooldownMinutes ?? 15) * 60_000;
+    const scheduled = watch.condition.kind === 'every' || watch.condition.kind === 'daily';
+    if (!scheduled && watch.lastFired && Date.now() - watch.lastFired < cooldown) return;
+    watch.lastFired = Date.now();
+    this.hooks.fired(watch, text, external);
+    if (watch.once) this.remove(watch.id);
+    else this.save();
+  }
+
+  private arm(watch: Watch) {
+    const c = watch.condition;
+    const { id } = watch;
+    if (c.kind === 'price') {
+      let armed = true;
+      this.stops.set(id, this.markets.listen({ id: '', kind: 'ticker', exchange: c.exchange, symbol: c.symbol }, (t: Ticker) => {
+        if (!t.last) return;
+        const hit = c.op === 'above' ? t.last >= c.value : t.last <= c.value;
+        // Fire on the crossing, and once at the start if it is already true. Staying past the level is not news.
+        if (hit && armed) this.fire(watch, `${c.symbol} on ${c.exchange} is at ${t.last}, ${c.op} ${c.value}`);
+        armed = !hit;
+      }));
+    } else if (c.kind === 'move') {
+      const seen: [number, number][] = [];
+      this.stops.set(id, this.markets.listen({ id: '', kind: 'ticker', exchange: c.exchange, symbol: c.symbol }, (t: Ticker) => {
+        if (!t.last) return;
+        const now = Date.now();
+        if (!seen.length || now - seen[seen.length - 1][0] > 1000) seen.push([now, t.last]);
+        while (seen.length && seen[0][0] < now - c.minutes * 60_000) seen.shift();
+        const low = seen.reduce((a, b) => (b[1] < a[1] ? b : a));
+        const high = seen.reduce((a, b) => (b[1] > a[1] ? b : a));
+        const up = (t.last / low[1] - 1) * 100;
+        const down = (t.last / high[1] - 1) * 100;
+        const move = up > -down ? up : down;
+        if (Math.abs(move) >= c.pct) this.fire(watch, `${c.symbol} on ${c.exchange} moved ${move > 0 ? '+' : ''}${move.toFixed(2)}% within ${c.minutes} min, now ${t.last}`);
+      }));
+    } else if (c.kind === 'every') {
+      const timer = setInterval(() => this.fire(watch, `Scheduled check, every ${c.minutes} min`), Math.max(1, c.minutes) * 60_000);
+      this.stops.set(id, () => clearInterval(timer));
+    } else if (c.kind === 'daily') {
+      let timer: NodeJS.Timeout;
+      const next = () => {
+        const at = new Date();
+        const [h, m] = c.time.split(':').map(Number);
+        at.setHours(h, m, 0, 0);
+        if (at.getTime() <= Date.now()) at.setDate(at.getDate() + 1);
+        timer = setTimeout(() => {
+          this.fire(watch, `Daily check at ${c.time}`);
+          if (this.stops.has(id)) next();
+        }, at.getTime() - Date.now());
+      };
+      next();
+      this.stops.set(id, () => clearTimeout(timer));
+    } else if (c.kind === 'mcp') {
+      this.hooks.mcpEvents(c, (text) => this.fire(watch, text, true)).then(
+        (stop) => (this.all.includes(watch) ? this.stops.set(id, stop) : stop()),
+        (e) => {
+          watch.error = String(e.message).slice(0, 300);
+          this.hooks.changed();
+        },
+      );
+    }
+  }
+
+  onNews(items: NewsItem[]) {
+    for (const watch of [...this.all]) {
+      if (watch.condition.kind !== 'news') continue;
+      for (const n of items) {
+        const word = wordMatch(`${n.title} ${n.summary}`, watch.condition.keywords);
+        if (!word) continue;
+        this.fire(watch, `News matching "${word}": ${n.title} (${n.source}). ${n.summary} ${n.url}`, true);
+        break;
+      }
+    }
+  }
+
+  close() {
+    for (const stop of this.stops.values()) stop();
+  }
+}
