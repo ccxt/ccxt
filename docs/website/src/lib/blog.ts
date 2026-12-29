@@ -39,11 +39,16 @@ export interface BlogListItem {
   readingMinutes: number;
 }
 
+// Processed markdown is inlined at build time (the runner image has no content/ dir);
+// drop fumadocs heading anchors ("## Title [#title]") so headings aren't duplicated.
+async function getPostBody(post: BlogPost): Promise<string> {
+  return (await post.data.getText('processed')).replace(/^(#{1,6} .*?) \[#[^\]\n]+\]$/gm, '$1');
+}
+
 // Reading time the way dev.to computes it: words (split on non-word characters) at
 // 275 a minute, rounded up.
 async function getReadingMinutes(post: BlogPost): Promise<number> {
-  const raw = await post.data.getText('raw');
-  const body = raw.replace(/^---\n[\s\S]*?\n---\n/, '');
+  const body = await getPostBody(post);
   return Math.max(1, Math.ceil(body.split(/\W+/).length / 275));
 }
 
@@ -82,8 +87,7 @@ export function postMarkdownUrl(post: BlogPost): string {
 }
 
 export async function getPostMarkdown(post: BlogPost): Promise<string> {
-  // the processed markdown carries fumadocs heading anchors ("## Title [#title]"): drop them
-  const body = (await post.data.getText('processed')).replace(/^(#{1,6} .*?) \[#[^\]\n]+\]$/gm, '$1');
+  const body = await getPostBody(post);
   const lines = [
     `# ${post.data.title}`,
     '',
