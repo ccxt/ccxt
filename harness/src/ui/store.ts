@@ -7,7 +7,7 @@ declare global {
       platform: string;
       call(method: string, args?: unknown): Promise<any>;
       panel(desk: string, method: string, args?: unknown): Promise<any>;
-      vault(): Promise<{ persistent: boolean; problem?: string }>;
+      vault(): Promise<{ persistent: boolean; problem?: string; unlocking?: boolean }>;
       openData(): Promise<void>;
       on(listener: (event: string, payload: any) => void): void;
     };

@@ -1,5 +1,5 @@
 import ccxt from 'ccxt';
-import type { InputSpec } from '../shared/types';
+import type { InputSpec, OrderSupport } from '../shared/types';
 
 const lib = ccxt as any;
 const STABLE = new Set(['USD', 'USDT', 'USDC', 'DAI', 'FDUSD', 'TUSD', 'PYUSD', 'USDE', 'USDG', 'PUSD', 'BUSD']);
@@ -92,11 +92,31 @@ export class Markets {
   async market(exchange: string, symbol: string) {
     const ex = await this.exchange(exchange);
     if (Markets.isPrediction(exchange)) {
-      return { symbol, base: symbol, quote: 'USDC', spot: true, swap: false, contractSize: 1, taker: 0, maker: 0, limits: { amount: { min: 0 } }, prediction: true };
+      return { symbol, base: symbol, quote: 'USDC', spot: true, swap: false, type: 'prediction', contractSize: 1, taker: 0, maker: 0, limits: { amount: { min: 0 } }, prediction: true };
     }
     const market = ex.markets[symbol];
     if (!market) throw new Error(`${exchange} has no market "${symbol}". Use market_search to find the exact symbol.`);
     return market;
+  }
+
+  /** Which order types a market takes, from CCXT's own description of the exchange. */
+  async support(exchange: string, symbol: string): Promise<OrderSupport> {
+    const m = await this.market(exchange, symbol);
+    const none = { trigger: false, stopLoss: false, takeProfit: false, both: false, attached: false, trailing: false, iceberg: false, timeInForce: [], leverage: false, marginMode: false };
+    if (m.prediction) return { ...none, market: 'prediction', known: true };
+    const ex = await this.exchange(exchange);
+    const f = ex.featureValue(symbol, 'createOrder');
+    const facts = { market: m.type, contractSize: m.contractSize, settle: m.settle, inverse: m.inverse, expiry: m.expiry, strike: m.strike, optionType: m.optionType, minAmount: m.limits?.amount?.min, maxLeverage: m.limits?.leverage?.max } as const;
+    const derivative = m.type === 'swap' || m.type === 'future';
+    const leverage = derivative && Boolean(ex.has.setLeverage);
+    // Only OKX is known to take both exits in one order. Others would drop one of them without a word.
+    const both = /okx/.test(exchange);
+    if (!f) return { ...facts, known: false, trigger: true, stopLoss: true, takeProfit: true, both, attached: true, trailing: true, iceberg: true, timeInForce: ['IOC', 'FOK', 'GTD'], leverage, marginMode: true };
+    const tif = Object.entries(f.timeInForce ?? {}).filter(([k, v]) => v && k !== 'PO' && k !== 'GTC').map(([k]) => k);
+    return {
+      ...facts, known: true, trigger: Boolean(f.triggerPrice), stopLoss: Boolean(f.stopLossPrice), takeProfit: Boolean(f.takeProfitPrice), both, attached: Boolean(f.attachedStopLossTakeProfit),
+      trailing: Boolean(f.trailing), iceberg: Boolean(f.iceberg || f.icebergAmount), timeInForce: tif, leverage, marginMode: derivative || Boolean(f.marginMode),
+    };
   }
 
   /** Latest value of a live feed. Waits for the first update. */

@@ -128,6 +128,17 @@ function Start({ desk, onNeedProvider }: { desk: Desk; onNeedProvider: (text: st
   );
 }
 
+/** macOS asks for the Mac password when an app it has not seen before opens its saved keys. */
+function Starting() {
+  const [unlocking, setUnlocking] = useState(false);
+  useEffect(() => {
+    const look = () => void window.harness.vault().then((v) => setUnlocking(Boolean(v.unlocking)));
+    const t = setInterval(look, 700);
+    return () => clearInterval(t);
+  }, []);
+  return <div className="empty center"><p>{unlocking ? 'Opening your saved keys…' : 'Starting the engine…'}</p>{unlocking && <p>If macOS asks for your Mac password, enter it and choose <b>Always Allow</b>. With Allow, it asks again next time.</p>}</div>;
+}
+
 function App() {
   const state = useStore();
   const [picked, setPicked] = useState(() => localStorage.getItem('desk') ?? '');
@@ -135,7 +146,7 @@ function App() {
   const [held, setHeld] = useState<string>();
   const look = state?.settings.look;
   useEffect(() => setLook(look), [look]);
-  if (!state) return <p className="empty center">Starting the engine…</p>;
+  if (!state) return <Starting />;
   const desk = state.desks.find((d) => d.id === picked) ?? state.desks[0];
   const pick = (id: string) => { setPicked(id); localStorage.setItem('desk', id); };
   const started = desk.chat.length > 0 || desk.widgets.length > 0;

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { AccountView, StrategyView, WidgetSpec } from '../shared/types';
+import type { AccountView, OrderSupport, StrategyView, WidgetSpec } from '../shared/types';
+import { describeOrder, kindName } from '../shared/order';
 import { CandleChart, LineChart, type Line } from './charts';
 import { ago, amount, clock, decimals, Markdown, price, signed, tone, usd, venue, words } from './format';
 import { call, listen, onMetric, useAction, useApp, useFeed, usePoll } from './store';
@@ -23,7 +24,7 @@ function Chart({ props, deskId }: Props) {
   const resting = useMemo(() => {
     const mine = accounts.filter((a) => a.exchange === props.exchange);
     const all = [...mine.flatMap((a) => a.openOrders), ...orders.filter((o) => mine.some((a) => a.id === o.account))];
-    return [...new Map(all.map((o) => [o.exchangeId ?? o.id, o])).values()].filter((o) => o.symbol === props.symbol && o.status === 'open' && o.price);
+    return [...new Map(all.map((o) => [o.exchangeId ?? o.id, o])).values()].filter((o) => o.symbol === props.symbol && o.status === 'open');
   }, [orders, accounts, props.symbol, props.exchange]);
   return (
     <div className="column fill">
@@ -200,10 +201,10 @@ function Orders() {
       <table>
         <thead><tr><th>Time</th><th>Order</th><th className="num">Price</th><th className="num">Value</th><th>Status</th><th>Placed by</th></tr></thead>
         <tbody>{[...orders].reverse().slice(0, 100).map((o) => (
-          <tr key={o.id} title={o.reason}>
+          <tr key={o.id} title={[describeOrder(o), o.reason].filter(Boolean).join('. ')}>
             <td className="num muted">{clock(o.time)}</td>
-            <td><span className={o.side === 'buy' ? 'up' : 'down'}>{o.side === 'buy' ? 'Buy' : 'Sell'}</span> <span className="num">{amount(o.amount)}</span> {o.symbol.split(':')[0]}<small>{accounts.find((a) => a.id === o.account)?.name ?? o.account}</small></td>
-            <td className="num">{price(o.average ?? o.price)}</td>
+            <td><span className={o.side === 'buy' ? 'up' : 'down'}>{o.side === 'buy' ? 'Buy' : 'Sell'}</span> <span className="num">{amount(o.amount)}</span> {o.symbol}<small>{kindName(o)}, {accounts.find((a) => a.id === o.account)?.name ?? o.account}</small></td>
+            <td className="num">{price(o.average ?? o.price ?? o.triggerPrice ?? o.stopLossPrice ?? o.takeProfitPrice)}</td>
             <td className="num">{usd(o.valueUsd)}</td>
             <td title={o.error}>{o.status === 'open' ? <button className="link" onClick={() => run(() => call('cancelOrder', { id: o.id }))}>Cancel</button> : <span className={o.status === 'rejected' ? 'down' : 'muted'}>{o.status}</span>}</td>
             <td className="muted">{o.source}</td>
@@ -285,38 +286,79 @@ function NewsList({ props }: Props) {
   return <ul className="news">{items.slice(0, 40).map((n) => <li key={n.id}><a href={/^https:/.test(n.url) ? n.url : undefined} target="_blank" rel="noreferrer">{n.title}</a><small>{n.source}, {ago(n.time)}</small></li>)}</ul>;
 }
 
+type TicketKind = 'market' | 'limit' | 'trigger' | 'stopLoss' | 'takeProfit' | 'trailing';
+const ORDER_KINDS: [TicketKind, string, (s?: OrderSupport) => boolean | undefined][] = [
+  ['market', 'Market', () => true], ['limit', 'Limit', () => true], ['trigger', 'Trigger', (s) => s?.trigger],
+  ['stopLoss', 'Stop loss', (s) => s?.stopLoss], ['takeProfit', 'Take profit', (s) => s?.takeProfit], ['trailing', 'Trailing', (s) => s?.trailing],
+];
+
 function Ticket({ props }: Props) {
   const { accounts } = useApp();
   const fits = accounts.filter((a) => a.exchange === props.exchange);
   const [account, setAccount] = useState(props.account ?? '');
   const chosen = fits.find((a) => a.id === account || a.name === account) ?? fits[0];
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
-  const [type, setType] = useState<'market' | 'limit'>('market');
-  const [size, setSize] = useState('');
-  const [limit, setLimit] = useState('');
+  const [kind, setKind] = useState<TicketKind>('market');
+  const [f, setF] = useState<Record<string, string>>({});
+  const [reduceOnly, setReduceOnly] = useState(false);
+  const [postOnly, setPostOnly] = useState(false);
   const [done, setDone] = useState<string>();
+  const [support, setSupport] = useState<OrderSupport>();
   const { run, error, busy } = useAction();
   const t = useFeed<any>(`ticker|${props.exchange}|${props.symbol}`);
+  useEffect(() => {
+    let live = true;
+    setSupport(undefined);
+    void call('support', { exchange: props.exchange, symbol: props.symbol }).then((s) => live && setSupport(s), () => {});
+    return () => { live = false; };
+  }, [props.exchange, props.symbol]);
   const base = String(props.symbol).split('/')[0];
   if (!chosen) return <Empty>No account trades on {venue(props.exchange)}. Add one in Settings.</Empty>;
-  const cost = Number(size) * (type === 'limit' ? Number(limit) : t?.last ?? 0);
+  const v = (k: string) => (f[k]?.trim() ? Number(f[k]) : undefined);
+  const contract = Boolean(support && ['swap', 'future', 'option'].includes(support.market));
+  const leveraged = Boolean(support?.leverage);
+  const waits = !['market', 'limit'].includes(kind);
+  const limit = kind === 'limit' || (waits && f.price?.trim());
+  const field = (key: string, label: string, placeholder?: string, required = false) => <label>{label}<input className="num" inputMode="decimal" required={required} value={f[key] ?? ''} placeholder={placeholder} onChange={(e) => setF({ ...f, [key]: e.target.value })} /></label>;
+  const at = v('price') ?? v('at') ?? t?.last ?? 0;
+  const units = (v('size') ?? 0) * (support?.contractSize ?? 1);
+  const cost = support?.market === 'option' ? 0 : support?.inverse ? units : units * at;
+  const pick = (k: TicketKind) => { setKind(k); if (k === 'stopLoss' || k === 'takeProfit' || k === 'trailing') setSide('sell'); };
+  const intent = () => ({
+    account: chosen.id, symbol: props.symbol, side, type: limit ? 'limit' : 'market', amount: v('size'), price: limit ? v('price') : undefined,
+    ...(kind === 'trigger' && { triggerPrice: v('at') }), ...(kind === 'stopLoss' && { stopLossPrice: v('at') }), ...(kind === 'takeProfit' && { takeProfitPrice: v('at') }), ...(kind === 'trailing' && { trailingPercent: v('trail'), trailingTriggerPrice: v('from') }),
+    ...(!waits && support?.attached && { stopLoss: v('sl') && { triggerPrice: v('sl') }, takeProfit: v('tp') && { triggerPrice: v('tp') } }),
+    ...(kind === 'limit' && f.tif && { timeInForce: f.tif }), ...(kind === 'limit' && !f.tif && postOnly && { postOnly }), ...(kind === 'limit' && support?.iceberg && { icebergAmount: v('iceberg') }),
+    ...(contract && reduceOnly && { reduceOnly }), ...(leveraged && { leverage: v('leverage'), marginMode: f.margin || undefined }),
+  });
   return (
     <form className="ticket" onSubmit={(e) => {
       e.preventDefault();
       setDone(undefined);
       void run(async () => {
-        const [r] = await call('order', { intent: { account: chosen.id, symbol: props.symbol, side, type, amount: Number(size), ...(type === 'limit' && { price: Number(limit) }) } });
+        const [r] = await call('order', { intent: intent() });
         if (r.status === 'rejected') throw new Error(r.error ?? 'Rejected');
-        setDone(r.status === 'filled' ? `Filled at ${price(r.average)}` : 'Resting in the book');
+        setDone(r.status === 'filled' ? `Filled at ${price(r.average)}` : r.status === 'canceled' ? 'It could not fill, so it was canceled' : waits ? 'Waiting for the price' : 'Resting in the book');
       });
     }}>
       <div className="segments wide" role="group" aria-label="Side"><button type="button" aria-pressed={side === 'buy'} className="up" onClick={() => setSide('buy')}>Buy</button><button type="button" aria-pressed={side === 'sell'} className="down" onClick={() => setSide('sell')}>Sell</button></div>
-      <div className="segments wide" role="group" aria-label="Order type"><button type="button" aria-pressed={type === 'market'} onClick={() => setType('market')}>Market</button><button type="button" aria-pressed={type === 'limit'} onClick={() => setType('limit')}>Limit</button></div>
+      <div className="segments wide wrap" role="group" aria-label="Order type">{ORDER_KINDS.filter(([, , ok]) => ok(support)).map(([k, label]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => pick(k)}>{label}</button>)}</div>
       {fits.length > 1 && <label>Account<select value={chosen.id} onChange={(e) => setAccount(e.target.value)}>{fits.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
-      <label>Amount, {base}<input className="num" inputMode="decimal" required value={size} onChange={(e) => setSize(e.target.value)} /></label>
-      {type === 'limit' && <label>Price<input className="num" inputMode="decimal" required value={limit} placeholder={price(t?.last)} onChange={(e) => setLimit(e.target.value)} /></label>}
-      <button className="primary" disabled={busy || !(Number(size) > 0)}>{side === 'buy' ? 'Buy' : 'Sell'} {base}{cost > 0 && ` for about ${usd(cost)}`}</button>
-      <p className="foot"><Tag env={chosen.env} /> {chosen.name}</p>
+      {field('size', contract ? `Amount, contracts${support?.contractSize ? ` of ${support.contractSize} ${support.inverse ? 'USD' : base}` : ''}` : `Amount, ${base}`, undefined, true)}
+      {['trigger', 'stopLoss', 'takeProfit'].includes(kind) && field('at', kind === 'trigger' ? 'When the price reaches' : kind === 'stopLoss' ? 'Stop at' : 'Take profit at', price(t?.last), true)}
+      {kind === 'trailing' && <div className="pair">{field('trail', 'Distance, %', '2', true)}{field('from', 'Start from', 'now')}</div>}
+      {kind !== 'market' && kind !== 'trailing' && field('price', kind === 'limit' ? 'Price' : 'Limit price, if any', kind === 'limit' ? price(t?.last) : 'market', kind === 'limit')}
+      {!waits && support?.attached && <div className="pair">{field('sl', 'Stop loss', 'none')}{field('tp', 'Take profit', 'none')}</div>}
+      {leveraged && <div className="pair">{field('leverage', 'Leverage', 'unchanged')}<label>Margin<select value={f.margin ?? ''} onChange={(e) => setF({ ...f, margin: e.target.value })}><option value="">Default</option><option value="cross">Cross</option><option value="isolated">Isolated</option></select></label></div>}
+      {kind === 'limit' && (
+        <div className="pair">
+          <label>Good for<select value={f.tif ?? ''} onChange={(e) => setF({ ...f, tif: e.target.value })}><option value="">Until canceled</option>{support?.timeInForce.includes('IOC') && <option value="IOC">Now, cancel the rest</option>}{support?.timeInForce.includes('FOK') && <option value="FOK">Now, all or nothing</option>}</select></label>
+          {support?.iceberg && chosen.env !== 'paper' && field('iceberg', 'Show only', 'all')}
+        </div>
+      )}
+      {(contract || kind === 'limit') && <div className="bar">{contract && <label className="check"><input type="checkbox" checked={reduceOnly} onChange={(e) => setReduceOnly(e.target.checked)} />Reduce only</label>}{kind === 'limit' && !f.tif && <label className="check"><input type="checkbox" checked={postOnly} onChange={(e) => setPostOnly(e.target.checked)} />Maker only</label>}</div>}
+      <button className="primary" disabled={busy || !((v('size') ?? 0) > 0)}>{side === 'buy' ? 'Buy' : 'Sell'} {base}{cost > 0 && ` for about ${usd(cost)}`}</button>
+      <p className="foot"><Tag env={chosen.env} /> {chosen.name}{support?.expiry && <>, expires {new Date(support.expiry).toLocaleDateString()}</>}</p>
       {error && <p className="error">{error}</p>}
       {done && <p className="up">{done}</p>}
     </form>

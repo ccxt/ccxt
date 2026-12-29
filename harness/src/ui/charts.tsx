@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { AreaSeries, CandlestickSeries, ColorType, createChart, createSeriesMarkers, CrosshairMode, HistogramSeries, LineSeries, LineStyle, type IChartApi, type IPriceLine, type ISeriesApi, type ISeriesMarkersPluginApi, type Time } from 'lightweight-charts';
 import type { Drawing, OrderRecord } from '../shared/types';
+import { orderLines } from '../shared/order';
 import { usd } from './format';
 import { Overlay } from './overlay';
 import { useTheme } from './theme';
@@ -89,15 +90,16 @@ export function CandleChart({ rows, fills, resting, drawings = NONE }: { rows?: 
   useEffect(() => {
     const c = chart.current;
     if (!c || !rows?.length) return;
-    const ids = new Set(resting.map((o) => o.id));
-    for (const [id, line] of c.lines) if (!ids.has(id)) { c.candles.removePriceLine(line); c.lines.delete(id); }
-    for (const o of resting) {
-      const options = { price: o.price!, color: css(o.side === 'buy' ? '--up' : '--down'), lineWidth: 2 as const, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: `${o.side === 'buy' ? 'Buy' : 'Sell'} ${worth(o)}` };
-      const old = c.lines.get(o.id);
+    const wanted = new Map(resting.flatMap((o) => orderLines(o, worth(o)).map((l) => [o.id + l.key, l] as const)));
+    for (const [id, line] of c.lines) if (!wanted.has(id)) { c.candles.removePriceLine(line); c.lines.delete(id); }
+    for (const [id, l] of wanted) {
+      // Dashes rest in the book now. Dots wait for the market to get there.
+      const options = { price: l.price, color: css(l.tone === 'up' ? '--up' : '--down'), lineWidth: 2 as const, lineStyle: l.waiting ? LineStyle.Dotted : LineStyle.Dashed, axisLabelVisible: true, title: l.title };
+      const old = c.lines.get(id);
       if (old) old.applyOptions(options);
-      else c.lines.set(o.id, c.candles.createPriceLine(options));
+      else c.lines.set(id, c.candles.createPriceLine(options));
     }
-    c.overlay.set(drawings, resting.map((o) => o.price!), rows);
+    c.overlay.set(drawings, [...wanted.values()].map((l) => l.price), rows);
   }, [resting, drawings, rows?.length, theme]);
   return <div ref={el} className="fill" />;
 }

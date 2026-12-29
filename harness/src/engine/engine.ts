@@ -7,6 +7,7 @@ import { buildTools, external, compareMarkets, scanArbitrage, searchPrediction }
 import { Markets, parseTopic } from './markets';
 import { Mcp } from './mcp';
 import { News } from './news';
+import { describeOrder, readIntent } from '../shared/order';
 import { Orders } from './orders';
 import { Store, uid } from './store';
 import { Strategies } from './strategies';
@@ -14,9 +15,9 @@ import { Watches } from './watches';
 
 const APPROVAL_MS = 10 * 60_000;
 
-export const PAPER_LIMITS: Limits = { mode: 'auto', maxOrderUsd: 5000, maxDailyUsd: 1_000_000, maxDailyLossUsd: 2000, maxOrdersPerMinute: 60, allowedSymbols: [] };
+export const PAPER_LIMITS: Limits = { mode: 'auto', maxOrderUsd: 5000, maxDailyUsd: 1_000_000, maxDailyLossUsd: 2000, maxOrdersPerMinute: 60, maxLeverage: 10, allowedSymbols: [] };
 /** Real accounts start strict. The user loosens them on purpose. */
-export const LIVE_LIMITS: Limits = { mode: 'ask', maxOrderUsd: 25, maxDailyUsd: 250, maxDailyLossUsd: 25, maxOrdersPerMinute: 10, allowedSymbols: [] };
+export const LIVE_LIMITS: Limits = { mode: 'ask', maxOrderUsd: 25, maxDailyUsd: 250, maxDailyLossUsd: 25, maxOrdersPerMinute: 10, maxLeverage: 3, allowedSymbols: [] };
 
 export type Emit = (event: string, payload: unknown) => void;
 
@@ -282,8 +283,8 @@ export class Engine {
     this.saveSettings();
     for (const a of [...this.approvals.values()]) a.settle(false);
     this.strategies.stopAll(`Trading was halted: ${reason}`);
-    const { canceled, failed } = await this.orders.cancelAll();
-    const text = `${canceled} open orders canceled. Positions were left as they are.${failed.length ? ` Could not cancel: ${failed.join('; ')}` : ''}`;
+    const { canceled, kept, failed } = await this.orders.cancelAll();
+    const text = `${canceled} open orders canceled. ${kept ? `${kept} stop or target ${kept === 1 ? 'order was' : 'orders were'} kept, because they protect open positions. ` : ''}Positions were left as they are.${failed.length ? ` Could not cancel: ${failed.join('; ')}` : ''}`;
     this.notice('critical', `Trading halted by ${by === 'user' ? 'you' : 'the AI'}`, `${reason}. ${text}`);
     return text;
   }
@@ -441,7 +442,8 @@ export class Engine {
     },
 
     decide: ({ id, ok }) => this.approvals.get(id)?.settle(Boolean(ok)),
-    order: ({ intent }) => this.orders.submit([intent], { kind: 'user', label: 'You' }),
+    order: ({ intent }) => this.orders.submit([readIntent(intent)], { kind: 'user', label: 'You' }),
+    support: ({ exchange, symbol }) => this.markets.support(exchange, symbol),
     cancelOrder: ({ id }) => this.orders.cancel(id),
     strategyStart: ({ id }) => this.strategies.start(id),
     strategyStop: ({ id }) => this.strategies.stop(id, 'Stopped by you'),
@@ -492,6 +494,12 @@ export class Engine {
       this.settings.activeProvider = id;
       this.saveSettings();
     },
+    /** OpenRouter lists its models to anyone, so a wrong key has to be found another way. */
+    checkKey: async ({ provider, key }) => {
+      const r = await fetch(`${provider.baseUrl}/key`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) }).catch(() => undefined);
+      if (!r) return { error: `${provider.name} did not answer. Check your connection.` };
+      return r.status === 401 || r.status === 403 ? { error: `${provider.name} does not accept this key.` } : {};
+    },
     listModels: async ({ provider, key }) => {
       try {
         return { models: await makeProvider(provider, key ?? this.secrets[`provider:${provider.id}`]?.apiKey ?? '').models() };
@@ -528,8 +536,8 @@ export class Engine {
     if (method === 'orders') return this.orders.records.slice(-100);
     if (method === 'strategies') return [...this.strategies.views.values()].map(({ code, log, ...s }) => s);
     if (method === 'order') {
-      const intent = { ...args, amount: Number(args.amount), price: args.price === undefined ? undefined : Number(args.price) };
-      const ok = await this.approve({ kind: 'order', title: `A custom panel wants to ${intent.side} ${intent.symbol}`, deskId, lines: [{ label: String(intent.account), value: `${intent.side} ${intent.amount} ${intent.symbol} ${intent.type === 'limit' ? `at ${intent.price}` : 'at market'}` }] });
+      const intent = readIntent(args);
+      const ok = await this.approve({ kind: 'order', title: `A custom panel wants to ${intent.side} ${intent.symbol}`, deskId, lines: [{ label: String(intent.account), value: describeOrder(intent) }] });
       if (!ok) throw new Error('Not approved');
       return this.orders.submit([intent], { kind: 'user', label: 'You, from a panel' });
     }
@@ -561,6 +569,7 @@ export function checkedLimits(raw: any): Limits {
     maxDailyUsd: positive(raw.maxDailyUsd, 'Daily total'),
     maxDailyLossUsd: positive(raw.maxDailyLossUsd, 'Daily loss stop'),
     maxOrdersPerMinute: positive(raw.maxOrdersPerMinute, 'Orders a minute'),
+    maxLeverage: Math.max(1, positive(raw.maxLeverage ?? 3, 'Largest leverage')),
     allowedSymbols: (raw.allowedSymbols ?? []).map((s: unknown) => String(s).trim().toUpperCase()).filter(Boolean),
   };
 }
