@@ -97,7 +97,7 @@
             {
                 "description": "rpi maker order",
                 "method": "createOrder",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "BTC/USDT",
                     "rpi",
@@ -105,12 +105,12 @@
                     0.01,
                     50000
                 ],
-                "output": [{"instId": "BTC-USDT", "side": "buy", "ordType": "rpi", "sz": "0.01", "tdMode": "cash", "tgtCcy": "base_ccy", "px": "50000", "clOrdId": "6b9ad766b55dBCDE3ff101da441dab86", "tag": "6b9ad766b55dBCDE"}]
+                "output": {"instId": "BTC-USDT", "side": "buy", "ordType": "rpi", "sz": "0.01", "tdMode": "cash", "tgtCcy": "base_ccy", "px": "50000", "clOrdId": "6b9ad766b55dBCDE3ff101da441dab86", "tag": "6b9ad766b55dBCDE"}
             },
             {
                 "description": "taker order opting into rpi liquidity",
                 "method": "createOrder",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "BTC/USDT",
                     "limit",
@@ -121,7 +121,7 @@
                         "rpiTakerAccess": true
                     }
                 ],
-                "output": [{"instId": "BTC-USDT", "side": "buy", "ordType": "limit", "sz": "0.01", "tdMode": "cash", "tgtCcy": "base_ccy", "px": "50000", "clOrdId": "6b9ad766b55dBCDE9a36680934b294ef", "tag": "6b9ad766b55dBCDE", "rpiTakerAccess": true}]
+                "output": {"instId": "BTC-USDT", "side": "buy", "ordType": "limit", "sz": "0.01", "tdMode": "cash", "tgtCcy": "base_ccy", "px": "50000", "clOrdId": "6b9ad766b55dBCDE9a36680934b294ef", "tag": "6b9ad766b55dBCDE", "rpiTakerAccess": true}
             },
             {
                 "description": "order with closeFraction shouldn't send sz",
@@ -144,7 +144,7 @@
             {
                 "description": "type2 & type3 together",
                 "method": "createOrder",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "BTC/USDT:USDT",
                     "market",
@@ -157,7 +157,7 @@
                         }
                     }
                 ],
-                "output": [ { "instId": "BTC-USDT-SWAP", "side": "buy", "ordType": "market", "sz": "0.1", "tdMode": "cross", "attachAlgoOrds": [ { "slTriggerPx": "100333", "slOrdPx": "-1", "slTriggerPxType": "last" } ], "clOrdId": "6b9ad766b55dBCDE63969a1144bfb943", "tag": "6b9ad766b55dBCDE" } ]
+                "output": { "instId": "BTC-USDT-SWAP", "side": "buy", "ordType": "market", "sz": "0.1", "tdMode": "cross", "attachAlgoOrds": [ { "slTriggerPx": "100333", "slOrdPx": "-1", "slTriggerPxType": "last" } ], "clOrdId": "6b9ad766b55dBCDE63969a1144bfb943", "tag": "6b9ad766b55dBCDE" }
             },
             {
                 "description": "type2 & type3 together",
@@ -229,7 +229,7 @@
             {
                 "description": "sell order with stopLoss",
                 "method": "createOrder",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "LTC/USDT:USDT",
                     "limit",
@@ -242,12 +242,12 @@
                         }
                     }
                 ],
-                "output": [ { "instId": "LTC-USDT-SWAP", "side": "sell", "ordType": "limit", "sz": "0.4", "tdMode": "cross", "px": "100", "attachAlgoOrds": [ { "slTriggerPx": "120", "slOrdPx": "-1", "slTriggerPxType": "last" } ], "clOrdId": "e847386590ce4dBC67a0fe4c14c19491", "tag": "e847386590ce4dBC" } ]
+                "output": { "instId": "LTC-USDT-SWAP", "side": "sell", "ordType": "limit", "sz": "0.4", "tdMode": "cross", "px": "100", "attachAlgoOrds": [ { "slTriggerPx": "120", "slOrdPx": "-1", "slTriggerPxType": "last" } ], "clOrdId": "e847386590ce4dBC67a0fe4c14c19491", "tag": "e847386590ce4dBC" }
             },
             {
                 "description": "Spot limit buy order",
                 "method": "createOrder",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "LTC/USDT",
                     "limit",
@@ -255,24 +255,24 @@
                     2,
                     50
                 ],
-                "output": [ { "instId": "LTC-USDT", "side": "buy", "ordType": "limit", "sz": "2", "tdMode": "cash", "tgtCcy": "base_ccy", "px": "50", "clOrdId": "6b9ad766b55dBCDEbc180f9bc47b8d2b", "tag": "6b9ad766b55dBCDE" } ]
+                "output": { "instId": "LTC-USDT", "side": "buy", "ordType": "limit", "sz": "2", "tdMode": "cash", "tgtCcy": "base_ccy", "px": "50", "clOrdId": "6b9ad766b55dBCDEbc180f9bc47b8d2b", "tag": "6b9ad766b55dBCDE" }
             },
             {
                 "description": "Spot market buy order",
                 "method": "createOrder",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "LTC/USDT",
                     "market",
                     "buy",
                     0.1
                 ],
-                "output": [ { "instId": "LTC-USDT", "side": "buy", "ordType": "market", "sz": "0.1", "tdMode": "cash", "tgtCcy": "base_ccy", "clOrdId": "6b9ad766b55dBCDEb5b084423460a131", "tag": "6b9ad766b55dBCDE" } ]
+                "output": { "instId": "LTC-USDT", "side": "buy", "ordType": "market", "sz": "0.1", "tdMode": "cash", "tgtCcy": "base_ccy", "clOrdId": "6b9ad766b55dBCDEb5b084423460a131", "tag": "6b9ad766b55dBCDE" }
             },
             {
                 "description": "Swap market buy with posSide = long",
                 "method": "createOrder",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "LTC/USDT:USDT",
                     "market",
@@ -283,7 +283,7 @@
                         "posSide": "long"
                     }
                 ],
-                "output": [ { "instId": "LTC-USDT-SWAP", "side": "buy", "ordType": "market", "sz": "1", "tdMode": "cross", "clOrdId": "6b9ad766b55dBCDE3301800ce435865e", "tag": "6b9ad766b55dBCDE", "posSide": "long" } ]
+                "output": { "instId": "LTC-USDT-SWAP", "side": "buy", "ordType": "market", "sz": "1", "tdMode": "cross", "clOrdId": "6b9ad766b55dBCDE3301800ce435865e", "tag": "6b9ad766b55dBCDE", "posSide": "long" }
             },
             {
                 "description": "Swap limit buy with stopPrice and posSide = long.",
@@ -339,7 +339,7 @@
             {
                 "description": "Opening position with tp + sl attached (type 3)",
                 "method": "createOrder",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "ADA/USDT:USDT",
                     "limit",
@@ -356,12 +356,12 @@
                         "posSide": "long"
                     }
                 ],
-                "output": [ { "instId": "ADA-USDT-SWAP", "side": "buy", "ordType": "limit", "sz": "50", "tdMode": "cross", "px": "0.2", "attachAlgoOrds": [ { "slTriggerPx": "0.1", "slOrdPx": "-1", "slTriggerPxType": "last", "tpTriggerPx": "5", "tpOrdPx": "-1", "tpTriggerPxType": "last" } ], "clOrdId": "e847386590ce4dBC7acdb0e3545ea43d", "tag": "e847386590ce4dBC", "posSide": "long" } ]
+                "output": { "instId": "ADA-USDT-SWAP", "side": "buy", "ordType": "limit", "sz": "50", "tdMode": "cross", "px": "0.2", "attachAlgoOrds": [ { "slTriggerPx": "0.1", "slOrdPx": "-1", "slTriggerPxType": "last", "tpTriggerPx": "5", "tpOrdPx": "-1", "tpTriggerPxType": "last" } ], "clOrdId": "e847386590ce4dBC7acdb0e3545ea43d", "tag": "e847386590ce4dBC", "posSide": "long" }
             },
             {
                 "description": "Spot margin limit buy order",
                 "method": "createOrder",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "BTC/USDT",
                     "limit",
@@ -372,12 +372,12 @@
                         "marginMode": "cross"
                     }
                 ],
-                "output": [ { "instId": "BTC-USDT", "side": "buy", "ordType": "limit", "sz": "0.0001", "ccy": "USDT", "tdMode": "cross", "px": "25000", "clOrdId": "6b9ad766b55dBCDE6df0e66db47f8d29", "tag": "6b9ad766b55dBCDE" } ]
+                "output": { "instId": "BTC-USDT", "side": "buy", "ordType": "limit", "sz": "0.0001", "ccy": "USDT", "tdMode": "cross", "px": "25000", "clOrdId": "6b9ad766b55dBCDE6df0e66db47f8d29", "tag": "6b9ad766b55dBCDE" }
             },
             {
                 "description": "Swap inverse market long order",
                 "method": "createOrder",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "BTC/USD:BTC",
                     "market",
@@ -388,12 +388,12 @@
                         "posSide": "long"
                     }
                 ],
-                "output": [ { "instId": "BTC-USD-SWAP", "side": "buy", "ordType": "market", "sz": "1", "tdMode": "cross", "clOrdId": "6b9ad766b55dBCDEe6a4f3b1d4f5ac60", "tag": "6b9ad766b55dBCDE", "posSide": "long" } ]
+                "output": { "instId": "BTC-USD-SWAP", "side": "buy", "ordType": "market", "sz": "1", "tdMode": "cross", "clOrdId": "6b9ad766b55dBCDEe6a4f3b1d4f5ac60", "tag": "6b9ad766b55dBCDE", "posSide": "long" }
             },
             {
                 "description": "Close an inverse swap position with a market reduceOnly order",
                 "method": "createOrder",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "BTC/USD:BTC",
                     "market",
@@ -405,12 +405,12 @@
                         "reduceOnly": true
                     }
                 ],
-                "output": [ { "instId": "BTC-USD-SWAP", "side": "sell", "ordType": "market", "sz": "1", "tdMode": "cross", "clOrdId": "6b9ad766b55dBCDEa2c3414b74678559", "tag": "6b9ad766b55dBCDE", "posSide": "long", "reduceOnly": true } ]
+                "output": { "instId": "BTC-USD-SWAP", "side": "sell", "ordType": "market", "sz": "1", "tdMode": "cross", "clOrdId": "6b9ad766b55dBCDEa2c3414b74678559", "tag": "6b9ad766b55dBCDE", "posSide": "long", "reduceOnly": true }
             },
             {
                 "description": "Create a one-way-mode order with position side set to net",
                 "method": "createOrder",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "BTC/USD:BTC",
                     "limit",
@@ -421,12 +421,12 @@
                         "posSide": "net"
                     }
                 ],
-                "output": [ { "instId": "BTC-USD-SWAP", "side": "buy", "ordType": "limit", "sz": "1", "tdMode": "cross", "px": "25000", "clOrdId": "6b9ad766b55dBCDE9febcde144e6b64b", "tag": "6b9ad766b55dBCDE", "posSide": "net" } ]
+                "output": { "instId": "BTC-USD-SWAP", "side": "buy", "ordType": "limit", "sz": "1", "tdMode": "cross", "px": "25000", "clOrdId": "6b9ad766b55dBCDE9febcde144e6b64b", "tag": "6b9ad766b55dBCDE", "posSide": "net" }
             },
             {
                 "description": "Create a swap postOnly limit order with tp + sl attached (type 3)",
                 "method": "createOrder",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "BTC/USDT:USDT",
                     "limit",
@@ -444,12 +444,12 @@
                         }
                     }
                 ],
-                "output": [ { "instId": "BTC-USDT-SWAP", "side": "buy", "ordType": "post_only", "sz": "1", "tdMode": "cross", "px": "25000", "attachAlgoOrds": [ { "slTriggerPx": "24000", "slOrdPx": "-1", "slTriggerPxType": "last", "tpTriggerPx": "26000", "tpOrdPx": "-1", "tpTriggerPxType": "last" } ], "clOrdId": "e847386590ce4dBC350d921334a3a16d", "tag": "e847386590ce4dBC", "posSide": "long" } ]
+                "output": { "instId": "BTC-USDT-SWAP", "side": "buy", "ordType": "post_only", "sz": "1", "tdMode": "cross", "px": "25000", "attachAlgoOrds": [ { "slTriggerPx": "24000", "slOrdPx": "-1", "slTriggerPxType": "last", "tpTriggerPx": "26000", "tpOrdPx": "-1", "tpTriggerPxType": "last" } ], "clOrdId": "e847386590ce4dBC350d921334a3a16d", "tag": "e847386590ce4dBC", "posSide": "long" }
             },
             {
                 "description": "Spot market buy order with createMarketBuyOrderRequiresPrice set to false",
                 "method": "createOrder",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "BTC/USDT",
                     "market",
@@ -461,7 +461,7 @@
                         "tgtCcy": "quote_ccy"
                     }
                 ],
-                "output": [ { "instId": "BTC-USDT", "side": "buy", "ordType": "market", "sz": "10", "tdMode": "cash", "tgtCcy": "quote_ccy", "clOrdId": "6b9ad766b55dBCDEdbc74f1714de86ed", "tag": "6b9ad766b55dBCDE" } ]
+                "output": { "instId": "BTC-USDT", "side": "buy", "ordType": "market", "sz": "10", "tdMode": "cash", "tgtCcy": "quote_ccy", "clOrdId": "6b9ad766b55dBCDEdbc74f1714de86ed", "tag": "6b9ad766b55dBCDE" }
             },
             {
                 "description": "Swap trailingPercent order",
@@ -484,7 +484,7 @@
             {
                 "description": "spot order with clientOrderid",
                 "method": "createOrder",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "LTC/USDT",
                     "limit",
@@ -495,7 +495,7 @@
                         "clientOrderId": "mycustomid"
                     }
                 ],
-                "output": [ { "instId": "LTC-USDT", "side": "buy", "ordType": "limit", "sz": "0.5", "tdMode": "cash", "tgtCcy": "base_ccy", "px": "50", "clOrdId": "mycustomid" } ]
+                "output": { "instId": "LTC-USDT", "side": "buy", "ordType": "limit", "sz": "0.5", "tdMode": "cash", "tgtCcy": "base_ccy", "px": "50", "clOrdId": "mycustomid" }
             },
             {
                 "description": "contract with hedged market sell and stopLossPrice",
@@ -517,7 +517,7 @@
             {
                 "description": "contract with hedged market sell and reduceOnly",
                 "method": "createOrder",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                   "ETH/USDT:USDT",
                   "market",
@@ -529,7 +529,7 @@
                     "hedged": true
                   }
                 ],
-                "output": [ { "instId": "ETH-USDT-SWAP", "side": "sell", "ordType": "market", "sz": "1", "posSide": "long", "tdMode": "cross", "clOrdId": "e847383590ce4dBCdb03fa5964dabfc8", "tag": "e847382590ce4dBC" } ]
+                "output": { "instId": "ETH-USDT-SWAP", "side": "sell", "ordType": "market", "sz": "1", "posSide": "long", "tdMode": "cross", "clOrdId": "e847383590ce4dBCdb03fa5964dabfc8", "tag": "e847382590ce4dBC" }
             },
             {
                 "description": "create a trailinPrice order to close a long position",
@@ -552,7 +552,7 @@
             {
                 "description": "spot limit sell with selfTradePrevention",
                 "method": "createOrder",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "DOGE/USDT",
                     "limit",
@@ -563,31 +563,31 @@
                         "selfTradePrevention": "expire_taker"
                     }
                 ],
-                "output": [{"instId": "DOGE-USDT", "side": "sell", "ordType": "limit", "sz": "10", "tdMode": "cash", "tgtCcy": "base_ccy", "px": "0.19418", "stpMode": "cancel_taker", "clOrdId": "6b9ad766b55dBCDE09e6cba604a9a977", "tag": "6b9ad766b55dBCDE"}]
+                "output": {"instId": "DOGE-USDT", "side": "sell", "ordType": "limit", "sz": "10", "tdMode": "cash", "tgtCcy": "base_ccy", "px": "0.19418", "stpMode": "cancel_taker", "clOrdId": "6b9ad766b55dBCDE09e6cba604a9a977", "tag": "6b9ad766b55dBCDE"}
             }
         ],
         "createMarketBuyOrderWithCost": [
             {
                 "description": "market buy",
                 "method": "createMarketBuyOrderWithCost",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "LTC/USDT",
                     10
                 ],
-                "output": [ { "instId": "LTC-USDT", "side": "buy", "ordType": "market", "sz": "10", "tdMode": "cash", "tgtCcy": "quote_ccy", "clOrdId": "6b9ad766b55dBCDE8ce3873ff4a2839e", "tag": "6b9ad766b55dBCDE" } ]
+                "output": { "instId": "LTC-USDT", "side": "buy", "ordType": "market", "sz": "10", "tdMode": "cash", "tgtCcy": "quote_ccy", "clOrdId": "6b9ad766b55dBCDE8ce3873ff4a2839e", "tag": "6b9ad766b55dBCDE" }
             }
         ],
         "createMarketSellOrderWithCost": [
             {
                 "description": "Market sell",
                 "method": "createMarketSellOrderWithCost",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "LTC/USDT",
                     10
                 ],
-                "output": [ { "instId": "LTC-USDT", "side": "sell", "ordType": "market", "sz": "10", "tdMode": "cash", "tgtCcy": "quote_ccy", "clOrdId": "6b9ad766b55dBCDE7b6fec7f0455b533", "tag": "6b9ad766b55dBCDE", "createMarketBuyOrderRequiresPrice": false } ]
+                "output": { "instId": "LTC-USDT", "side": "sell", "ordType": "market", "sz": "10", "tdMode": "cash", "tgtCcy": "quote_ccy", "clOrdId": "6b9ad766b55dBCDE7b6fec7f0455b533", "tag": "6b9ad766b55dBCDE", "createMarketBuyOrderRequiresPrice": false }
             }
         ],
         "createOrders": [
@@ -1577,7 +1577,7 @@
             {
                 "description": "createOrder with tp+sl using the new api",
                 "method": "createOrderWithTakeProfitAndStopLoss",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "ADA/USDT:USDT",
                     "market",
@@ -1587,12 +1587,12 @@
                     2,
                     0.2
                 ],
-                "output": [ { "instId": "ADA-USDT-SWAP", "side": "buy", "ordType": "market", "sz": "5", "tdMode": "cross", "attachAlgoOrds": [ { "slTriggerPx": "0.2", "slOrdPx": "-1", "slTriggerPxType": "last", "tpTriggerPx": "2", "tpOrdPx": "-1", "tpTriggerPxType": "last" } ], "clOrdId": "6b9ad766b55dBCDE3cd583e674adac79", "tag": "6b9ad766b55dBCDE" } ]
+                "output": { "instId": "ADA-USDT-SWAP", "side": "buy", "ordType": "market", "sz": "5", "tdMode": "cross", "attachAlgoOrds": [ { "slTriggerPx": "0.2", "slOrdPx": "-1", "slTriggerPxType": "last", "tpTriggerPx": "2", "tpOrdPx": "-1", "tpTriggerPxType": "last" } ], "clOrdId": "6b9ad766b55dBCDE3cd583e674adac79", "tag": "6b9ad766b55dBCDE" }
             },
             {
                 "description": "Swap create an order with a take profit and stop loss attached using the createOrderWithTakeProfitAndStopLoss method (type 3)",
                 "method": "createOrderWithTakeProfitAndStopLoss",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "LTC/USDT:USDT",
                     "limit",
@@ -1611,7 +1611,7 @@
                         }
                     }
                 ],
-                "output": [ { "instId": "LTC-USDT-SWAP", "side": "buy", "ordType": "limit", "sz": "1", "tdMode": "cross", "px": "60", "attachAlgoOrds": [ { "slTriggerPx": "50", "slOrdPx": "-1", "slTriggerPxType": "last", "tpTriggerPx": "70", "tpOrdPx": "-1", "tpTriggerPxType": "last" } ], "clOrdId": "e847386590ce4dBC9424d096c42b807e", "tag": "e847386590ce4dBC", "posSide": "long" } ]
+                "output": { "instId": "LTC-USDT-SWAP", "side": "buy", "ordType": "limit", "sz": "1", "tdMode": "cross", "px": "60", "attachAlgoOrds": [ { "slTriggerPx": "50", "slOrdPx": "-1", "slTriggerPxType": "last", "tpTriggerPx": "70", "tpOrdPx": "-1", "tpTriggerPxType": "last" } ], "clOrdId": "e847386590ce4dBC9424d096c42b807e", "tag": "e847386590ce4dBC", "posSide": "long" }
             }
         ],
         "fetchOrderBook": [
