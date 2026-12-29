@@ -91021,14 +91021,14 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
         return this.request('market/index-price', [
             'uta'
         ], 'GET', params, {
-            'cost': 20
+            'cost': 4
         });
     }
     utaGetMarketPositionTiers(params = {}) {
         return this.request('market/position-tiers', [
             'uta'
         ], 'GET', params, {
-            'cost': 40
+            'cost': 30
         });
     }
     utaGetMarketOpenInterest(params = {}) {
@@ -91227,6 +91227,13 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
             'cost': 4
         });
     }
+    utaPrivateGetAccountGetDcp(params = {}) {
+        return this.request('account/get-dcp', [
+            'utaPrivate'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
     utaPrivateGetUnifiedAccountLeverage(params = {}) {
         return this.request('unified/account/leverage', [
             'utaPrivate'
@@ -91308,11 +91315,18 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
         return this.request('sub-account/canTransferOut', [
             'utaPrivate'
         ], 'POST', params, {
-            'cost': 10
+            'cost': 30
         });
     }
     utaPrivatePostDcpSet(params = {}) {
         return this.request('dcp/set', [
+            'utaPrivate'
+        ], 'POST', params, {
+            'cost': 4
+        });
+    }
+    utaPrivatePostAccountSetDcp(params = {}) {
+        return this.request('account/set-dcp', [
             'utaPrivate'
         ], 'POST', params, {
             'cost': 4
@@ -93573,14 +93587,14 @@ class kucoin extends _kucoin_js__rspack_import_0/* ["default"] */.A {
         return this.request('market/index-price', [
             'uta'
         ], 'GET', params, {
-            'cost': 20
+            'cost': 4
         });
     }
     utaGetMarketPositionTiers(params = {}) {
         return this.request('market/position-tiers', [
             'uta'
         ], 'GET', params, {
-            'cost': 40
+            'cost': 30
         });
     }
     utaGetMarketOpenInterest(params = {}) {
@@ -93779,6 +93793,13 @@ class kucoin extends _kucoin_js__rspack_import_0/* ["default"] */.A {
             'cost': 4
         });
     }
+    utaPrivateGetAccountGetDcp(params = {}) {
+        return this.request('account/get-dcp', [
+            'utaPrivate'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
     utaPrivateGetUnifiedAccountLeverage(params = {}) {
         return this.request('unified/account/leverage', [
             'utaPrivate'
@@ -93860,11 +93881,18 @@ class kucoin extends _kucoin_js__rspack_import_0/* ["default"] */.A {
         return this.request('sub-account/canTransferOut', [
             'utaPrivate'
         ], 'POST', params, {
-            'cost': 10
+            'cost': 30
         });
     }
     utaPrivatePostDcpSet(params = {}) {
         return this.request('dcp/set', [
+            'utaPrivate'
+        ], 'POST', params, {
+            'cost': 4
+        });
+    }
+    utaPrivatePostAccountSetDcp(params = {}) {
+        return this.request('account/set-dcp', [
             'utaPrivate'
         ], 'POST', params, {
             'cost': 4
@@ -149245,14 +149273,14 @@ class kucoin extends _pro_kucoin_js__rspack_import_0/* ["default"] */.A {
         return this.request('market/index-price', [
             'uta'
         ], 'GET', params, {
-            'cost': 20
+            'cost': 4
         });
     }
     utaGetMarketPositionTiers(params = {}) {
         return this.request('market/position-tiers', [
             'uta'
         ], 'GET', params, {
-            'cost': 40
+            'cost': 30
         });
     }
     utaGetMarketOpenInterest(params = {}) {
@@ -149451,6 +149479,13 @@ class kucoin extends _pro_kucoin_js__rspack_import_0/* ["default"] */.A {
             'cost': 4
         });
     }
+    utaPrivateGetAccountGetDcp(params = {}) {
+        return this.request('account/get-dcp', [
+            'utaPrivate'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
     utaPrivateGetUnifiedAccountLeverage(params = {}) {
         return this.request('unified/account/leverage', [
             'utaPrivate'
@@ -149532,11 +149567,18 @@ class kucoin extends _pro_kucoin_js__rspack_import_0/* ["default"] */.A {
         return this.request('sub-account/canTransferOut', [
             'utaPrivate'
         ], 'POST', params, {
-            'cost': 10
+            'cost': 30
         });
     }
     utaPrivatePostDcpSet(params = {}) {
         return this.request('dcp/set', [
+            'utaPrivate'
+        ], 'POST', params, {
+            'cost': 4
+        });
+    }
+    utaPrivatePostAccountSetDcp(params = {}) {
+        return this.request('account/set-dcp', [
             'utaPrivate'
         ], 'POST', params, {
             'cost': 4
@@ -429099,10 +429141,10 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
                             'cost': 20
                         },
                         'market/index-price': {
-                            'cost': 20
+                            'cost': 4
                         },
                         'market/position-tiers': {
-                            'cost': 40
+                            'cost': 30
                         },
                         'market/open-interest': {
                             'cost': 20
@@ -429196,6 +429238,9 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
                         'dcp/query': {
                             'cost': 4
                         },
+                        'account/get-dcp': {
+                            'cost': 4
+                        },
                         'unified/account/leverage': {
                             'cost': 20
                         },
@@ -429232,9 +429277,12 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
                             'cost': 40
                         },
                         'sub-account/canTransferOut': {
-                            'cost': 10
+                            'cost': 30
                         },
                         'dcp/set': {
+                            'cost': 4
+                        },
+                        'account/set-dcp': {
                             'cost': 4
                         },
                         '{accountMode}/account/modify-leverage-margin-cross': {
@@ -429393,13 +429441,48 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
                     '330012': _base_errors_js__rspack_import_2.InvalidOrder,
                     '330005': _base_errors_js__rspack_import_2.InvalidOrder,
                     '100001': _base_errors_js__rspack_import_2.OrderNotFound,
+                    '100040': _base_errors_js__rspack_import_2.OrderNotFound,
                     '100004': _base_errors_js__rspack_import_2.BadRequest,
                     '300003': _base_errors_js__rspack_import_2.InsufficientFunds,
                     '300012': _base_errors_js__rspack_import_2.InvalidOrder,
                     '404000': _base_errors_js__rspack_import_2.NotSupported,
                     '300011': _base_errors_js__rspack_import_2.InvalidOrder,
                     '300009': _base_errors_js__rspack_import_2.InvalidOrder,
-                    '330008': _base_errors_js__rspack_import_2.InsufficientFunds
+                    '330008': _base_errors_js__rspack_import_2.InsufficientFunds,
+                    // uta v2 errors, see https://www.kucoin.com/docs-new/v2/error-code/uta-api
+                    '116052': _base_errors_js__rspack_import_2.OrderNotFound,
+                    '116101': _base_errors_js__rspack_import_2.OrderNotFound,
+                    '116102': _base_errors_js__rspack_import_2.OrderNotFound,
+                    '110179': _base_errors_js__rspack_import_2.OrderNotFound,
+                    '110103': _base_errors_js__rspack_import_2.OrderNotFound,
+                    '116150': _base_errors_js__rspack_import_2.InsufficientFunds,
+                    '116307': _base_errors_js__rspack_import_2.InsufficientFunds,
+                    '116355': _base_errors_js__rspack_import_2.InsufficientFunds,
+                    '331035': _base_errors_js__rspack_import_2.InsufficientFunds,
+                    '331036': _base_errors_js__rspack_import_2.InsufficientFunds,
+                    '332009': _base_errors_js__rspack_import_2.InsufficientFunds,
+                    '110126': _base_errors_js__rspack_import_2.InvalidOrder,
+                    '110130': _base_errors_js__rspack_import_2.InvalidOrder,
+                    '110148': _base_errors_js__rspack_import_2.InvalidOrder,
+                    '110184': _base_errors_js__rspack_import_2.InvalidOrder,
+                    '116206': _base_errors_js__rspack_import_2.InvalidOrder,
+                    '116190': _base_errors_js__rspack_import_2.BadSymbol,
+                    '116403': _base_errors_js__rspack_import_2.BadSymbol,
+                    '138004': _base_errors_js__rspack_import_2.BadSymbol,
+                    '140100': _base_errors_js__rspack_import_2.BadSymbol,
+                    '148000': _base_errors_js__rspack_import_2.BadSymbol,
+                    '148001': _base_errors_js__rspack_import_2.BadSymbol,
+                    '138003': _base_errors_js__rspack_import_2.BadRequest,
+                    '138006': _base_errors_js__rspack_import_2.BadRequest,
+                    '148029': _base_errors_js__rspack_import_2.BadRequest,
+                    '148011': _base_errors_js__rspack_import_2.ExchangeNotAvailable,
+                    '330011': _base_errors_js__rspack_import_2.ExchangeNotAvailable,
+                    '110188': _base_errors_js__rspack_import_2.RateLimitExceeded,
+                    '111235': _base_errors_js__rspack_import_2.RateLimitExceeded,
+                    '330003': _base_errors_js__rspack_import_2.RateLimitExceeded,
+                    '400305': _base_errors_js__rspack_import_2.RateLimitExceeded,
+                    '429001': _base_errors_js__rspack_import_2.RateLimitExceeded,
+                    '411400': _base_errors_js__rspack_import_2.PermissionDenied
                 },
                 'broad': {
                     'pageSize should not greater than 500': _base_errors_js__rspack_import_2.BadRequest,
@@ -430355,7 +430438,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @description the latest known information on the availability of the exchange API
      * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-service-status
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-service-status
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-service-status
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-service-status
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] spot or swap
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -430430,7 +430513,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @name kucoin#fetchMarkets
      * @description retrieves data on all markets for kucoin
      * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-symbols
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-symbol
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/instrument
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-all-symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -430867,10 +430950,9 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         //                     "quoteOrderStep": "0.0001",
         //                     "tickSize": "0.0001",
         //                     "feeCurrency": "USDT",
-        //                     "tradingStatus": "1",
-        //                     "marginMode": "2",
+        //                     "tradingStatus": "TradingEnabled",
         //                     "priceLimitRatio": "0.05",
-        //                     "feeCategory": 1,
+        //                     "feeCategory": "classA",
         //                     "makerFeeCoefficient": "1.00",
         //                     "takerFeeCoefficient": "1.00",
         //                     "st": false
@@ -430894,11 +430976,11 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         //                     "quoteCurrency": "USDT",
         //                     "maxBaseOrderSize": "1000000",
         //                     "tickSize": "0.1",
-        //                     "tradingStatus": "1",
+        //                     "tradingStatus": "Open",
         //                     "settlementCurrency": "USDT",
         //                     "contractType": "0",
         //                     "isInverse": false,
-        //                     "launchTime": 1585555200000,
+        //                     "tradingStartTime": "1585555200000",
         //                     "expiryTime": null,
         //                     "settlementTime": null,
         //                     "maxPrice": "1000000.0",
@@ -430907,7 +430989,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         //                     "makerFeeRate": "0.00020",
         //                     "takerFeeRate": "0.00060",
         //                     "settlementFeeRate": null,
-        //                     "maxLeverage": 125,
+        //                     "maxLeverage": "125",
         //                     "indexSourceExchanges": ["okex","binance","kucoin","bybit","bitmart","gateio"],
         //                     "k": "490.0",
         //                     "m": "300.0",
@@ -430938,18 +431020,13 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
                 continue;
             }
             const settle = this.safeCurrencyCode(settleId);
-            const hasMargin = this.safeString(market, 'marginMode');
-            let isMarginable = false;
-            if (hasMargin === '1') {
-                isMarginable = true;
-            }
             let symbol = base + '/' + quote;
             if (settle !== undefined) {
                 symbol += ':' + settle;
             }
             const contractType = this.safeString(market, 'contractType');
             const expiry = this.safeInteger(market, 'expiryTime');
-            const active = this.safeString(market, 'tradingStatus');
+            const tradingStatus = this.safeString(market, 'tradingStatus');
             let type = undefined;
             let spot = false;
             let swap = false;
@@ -430957,6 +431034,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
             let contract = false;
             let linear = false;
             let inverse = false;
+            let isMarginable = false;
             if (contractType !== undefined) {
                 contract = true;
                 if (quote === settle) {
@@ -430974,6 +431052,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
             } else {
                 type = 'spot';
                 spot = true;
+                isMarginable = undefined; // v2 does not tell which spot pairs support margin trading
             }
             result.push({
                 'id': id,
@@ -430990,12 +431069,12 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
                 'swap': swap,
                 'future': future,
                 'option': false,
-                'active': active === '1',
+                'active': tradingStatus === 'TradingEnabled' || tradingStatus === 'Open',
                 'contract': contract,
                 'linear': linear,
                 'inverse': inverse,
-                'taker': this.safeNumber(market, 'makerFeeRate'),
-                'maker': this.safeNumber(market, 'takerFeeRate'),
+                'taker': this.safeNumber(market, 'takerFeeRate'),
+                'maker': this.safeNumber(market, 'makerFeeRate'),
                 'contractSize': this.safeNumber(market, 'unitSize'),
                 'expiry': expiry,
                 'expiryDatetime': this.iso8601(expiry),
@@ -431023,7 +431102,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
                         'max': this.safeNumber(market, 'maxQuoteOrderSize')
                     }
                 },
-                'created': this.safeInteger(market, 'launchTime'),
+                'created': this.safeInteger(market, 'tradingStartTime'),
                 'info': market
             });
         }
@@ -431066,7 +431145,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @name kucoin#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-currencies
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-currencies
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/currencies
      * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object} an associative dictionary of currencies
@@ -431091,7 +431170,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         //                 "precision": 8,
         //                 "isMarginEnabled": false,
         //                 "isDebitEnabled": false,
-        //                 "items": [
+        //                 "list": [
         //                     {
         //                         "chainName": "ERC20",
         //                         "minWithdrawSize": "2999",
@@ -431107,7 +431186,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         //                         "maxWithdrawSize": null,
         //                         "maxDepositSize": null,
         //                         "isMemoRequired": false,
-        //                         "chainId": "eth"
+        //                         "chain": "eth"
         //                     }
         //                 ]
         //             }
@@ -431163,11 +431242,11 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         const id = this.safeString(currency, 'currency');
         const code = this.safeCurrencyCode(id);
         const networks = {};
-        const chains = this.safeList2(currency, 'chains', 'items', []);
+        const chains = this.safeList2(currency, 'chains', 'list', []);
         const chainsLength = chains.length;
         for(let j = 0; j < chainsLength; j++){
             const chain = this.safeDict(chains, j, {});
-            const chainId = this.safeString(chain, 'chainId');
+            const chainId = this.safeString2(chain, 'chainId', 'chain');
             const networkCode = this.networkIdToCode(chainId, code);
             if (networkCode !== undefined) {
                 networks[networkCode] = {
@@ -431591,11 +431670,14 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         }
         const baseVolume = this.safeString2(ticker, 'vol', 'baseVolume');
         const quoteVolume = this.safeString2(ticker, 'volValue', 'quoteVolume');
-        const timestamp = this.safeIntegerN(ticker, [
+        let timestamp = this.safeIntegerN(ticker, [
             'time',
             'datetime',
             'timePoint'
         ]);
+        if (timestamp === undefined) {
+            timestamp = this.safeIntegerProduct(ticker, 'ts', 0.000001); // uta futures tickers have their own time in nanoseconds
+        }
         return this.safeTicker({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -431770,7 +431852,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-tickers
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-all-tickers
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-ticker
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-ticker
      * @param {string[]|undefined} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -431864,7 +431946,10 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
     parseSpotOrUtaTickers(response, symbolsNormalized) {
         const data = this.safeDict(response, 'data', {});
         const tickers = this.safeList2(data, 'ticker', 'list', []);
-        const time = this.safeInteger2(data, 'time', 'ts');
+        let time = this.safeInteger(data, 'time');
+        if (time === undefined) {
+            time = this.safeIntegerProduct(data, 'ts', 0.000001); // uta returns nanoseconds
+        }
         const result = {};
         for(let i = 0; i < tickers.length; i++){
             const ticker = this.parseSpotOrUtaTicker(this.extend(tickers[i], {
@@ -431969,7 +432054,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-24hr-stats
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-ticker
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-ticker
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-ticker
      * @param {string} symbol unified symbol of the market to fetch the ticker for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -432113,7 +432198,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         //
         const timestampString = this.safeString(ohlcv, 0);
         if (timestampString !== undefined && timestampString.length <= 10) {
-            // kucoin spot and uta return seconds timestamps
+            // kucoin spot returns seconds timestamps
             return [
                 this.safeTimestamp(ohlcv, 0),
                 this.safeNumber(ohlcv, 1),
@@ -432123,7 +432208,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
                 this.safeNumber(ohlcv, 5)
             ];
         } else {
-            // kucoin futures return milliseconds timestamps
+            // kucoin futures and fetchUTAOHLCV () return milliseconds timestamps
             return [
                 this.safeInteger(ohlcv, 0),
                 this.safeNumber(ohlcv, 1),
@@ -432140,7 +432225,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-klines
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-klines
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-klines
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-klines
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
@@ -432170,7 +432255,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @ignore
      * @name kucoin#fetchUTAOHLCV
      * @description helper method for fetchOHLCV
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-klines
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-klines
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
@@ -432219,15 +432304,15 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         const [priceTypePrice, paramsPrice] = this.handleOptionStringAndParams(paramsMarketType, 'fetchOHLCV', 'price', priceType);
         if (priceTypePrice !== undefined) {
             const priceTypes = {
-                'mark': 'mark-price',
-                'index': 'index-price',
-                'premiumIndex': 'premium-index'
+                'mark': 'MARK_PRICE',
+                'index': 'INDEX_PRICE',
+                'premiumIndex': 'PREMIUM_INDEX'
             };
-            const suffix = this.safeString(priceTypes, priceTypePrice);
-            if (suffix === undefined) {
+            const klineType = this.safeString(priceTypes, priceTypePrice);
+            if (klineType === undefined) {
                 throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' fetchOHLCV() price parameter must be one of "mark", "index", or "premiumIndex"');
             }
-            request['symbol'] = this.safeString(market, 'id', '') + '-' + suffix;
+            request['klineType'] = klineType;
         }
         const response = await this.utaGetMarketKline(this.extend(request, paramsPrice));
         //
@@ -432237,16 +432322,31 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         //             "tradeType": "SPOT",
         //             "symbol": "BTC-USDT",
         //             "list": [
-        //                 ["1762240200","104581.4","104527.1","104620.1","104526.4","5.57665554","583263.661804122"],
-        //                 ["1762240140","104565.6","104581.3","104601.7","104511.3","6.48505114","677973.775916968"],
-        //                 ["1762240080","104621.5","104571.3","104704.7","104571.3","14.51713618","1519468.954060838"]
+        //                 [1798138800,"48581.3","48618.4","48250","48273.8","93.48112454","4524605.628424288"], // time, open, high, low, close, volume, turnover
+        //                 [1798135200,"49469.6","49474.9","48424.3","48581.3","176.1924524","8599147.526171594"]
         //             ]
         //         }
         //     }
         //
         const data = this.safeDict(response, 'data', {});
         const result = this.safeList(data, 'list', []);
-        return this.parseOHLCVs(result, market, timeframe, sinceResolved, limitResolved);
+        const candles = [];
+        for(let i = 0; i < result.length; i++){
+            // uta candles are ordered as open, high, low, close, while classic spot candles are ordered as open, close, high, low
+            // so the time is converted to milliseconds and the rows are parsed like the futures candles
+            // uta counts both sides of every trade, so its volume is twice the volume of the classic candles
+            const candle = this.safeList(result, i, []);
+            const volume = this.safeString(candle, 5);
+            candles.push([
+                this.safeTimestamp(candle, 0),
+                this.safeString(candle, 1),
+                this.safeString(candle, 2),
+                this.safeString(candle, 3),
+                this.safeString(candle, 4),
+                _base_Precise_js__rspack_import_3/* .Precise.stringDiv */.Y.stringDiv(volume, '2')
+            ]);
+        }
+        return this.parseOHLCVs(candles, market, timeframe, sinceResolved, limitResolved);
     }
     /**
      * @method
@@ -432416,7 +432516,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @name kucoin#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://www.kucoin.com/docs-new/rest/account-info/deposit/get-deposit-address-v3/en
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-deposit-address
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/deposit-address
      * @param {string} code unified currency code
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.network] the blockchain network name
@@ -432521,7 +432621,11 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
                 this.checkAddress(address);
             }
         }
-        const chainId = this.safeString(depositAddress, 'chainId');
+        let chainId = this.safeString(depositAddress, 'chainId');
+        if (chainId === undefined && this.safeString(depositAddress, 'toAccountType') !== undefined) {
+            // uta returns the chain id as "chain", while classic v2 returns the chain name there
+            chainId = this.safeString(depositAddress, 'chain');
+        }
         return {
             'info': depositAddress,
             'currency': code,
@@ -432534,7 +432638,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @method
      * @name kucoin#fetchDepositAddressesByNetwork
      * @see https://www.kucoin.com/docs-new/rest/account-info/deposit/get-deposit-address-v3/en
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-deposit-address
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/deposit-address
      * @description fetch the deposit address for a currency associated with this account
      * @param {string} code unified currency code
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -432569,8 +432673,8 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
             //                 "address": "0xf30a9b6968183668dbce515bd6449438ab3252b3",
             //                 "memo": "",
             //                 "remark": "",
-            //                 "chainId": "eth",
-            //                 "to": "FUNDING",
+            //                 "chain": "eth",
+            //                 "toAccountType": "FUNDING",
             //                 "expirationDate": 0,
             //                 "currency": "USDT",
             //                 "contractAddress": "0xdac17f958d2ee523a2206206994597c13d831ec7",
@@ -432794,7 +432898,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-order
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-order-test
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-take-profit-and-stop-loss-order
-     * @see https://www.kucoin.com/docs-new/rest/ua/place-order
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/place-order
      * @param {string} symbol Unified CCXT market symbol
      * @param {string} type 'limit' or 'market'
      * @param {string} side 'buy' or 'sell'
@@ -433247,7 +433351,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @method
      * @name kucoin#createUtaOrder
      * @description helper method for creating uta orders
-     * @see https://www.kucoin.com/docs-new/rest/ua/place-order
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/place-order
      * @param {string} symbol Unified CCXT market symbol
      * @param {string} type 'limit' or 'market'
      * @param {string} side 'buy' or 'sell'
@@ -433765,7 +433869,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/cancel-stop-order-by-clientoid
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-order-by-orderld
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-order-by-clientoid
-     * @see https://www.kucoin.com/docs-new/rest/ua/cancel-order
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/cancel-order
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -434005,7 +434109,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @method
      * @name kucoin#cancelUtaOrder
      * @description helper method for cancelling uta orders
-     * @see https://www.kucoin.com/docs-new/rest/ua/cancel-order
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/cancel-order
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -434073,7 +434177,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/batch-cancel-stop-orders
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-all-orders
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-all-stop-orders
-     * @see https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-symbol
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-symbol
      * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap', used if symbol is not provided (default is 'spot')
@@ -434213,7 +434317,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @method
      * @name kucoin#cancelAllUtaOrders
      * @description helper method for cancelling all uta orders
-     * @see https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-symbol
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-symbol
      * @param {string} symbol unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] true if cancelling all stop orders
@@ -434277,8 +434381,8 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-list
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-order-list
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-stop-order-list
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-order-history
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
      * @param {string} status 'active' or 'closed', only 'active' is valid for stop orders
      * @param {string} symbol unified symbol for the market to retrieve orders from
      * @param {int} [since] timestamp in ms of the earliest order to retrieve
@@ -434604,8 +434708,8 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @method
      * @name kucoin#fetchUtaOrdersByStatus
      * @description helper method for fetching orders by status with uta endpoint
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-order-history
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
      * @param {string} status 'active' or 'closed', only 'active' is valid for stop orders
      * @param {string} symbol unified symbol for the market to retrieve orders from
      * @param {int} [since] timestamp in ms of the earliest order to retrieve
@@ -434746,7 +434850,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-stop-order-list
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-open-orders
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-closed-orders
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-order-history
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
      * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve
@@ -434780,7 +434884,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-open-orders
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-closed-orders
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-list
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
      * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
@@ -434819,7 +434923,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-by-clientoid
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-order-by-orderld
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/get-stop-order-by-clientoid
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-order-details
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-details
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -435035,7 +435139,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @method
      * @name kucoin#fetchUtaOrder
      * @description fetch uta order
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-order-details
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-details
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -435613,7 +435717,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.kucoin.com/docs-new/rest/spot-trading/orders/get-trade-history
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-trade-history
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-trade-history
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
      * @param {string} id order id
      * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch trades for
@@ -435633,7 +435737,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @name kucoin#fetchMyTrades
      * @see https://www.kucoin.com/docs-new/rest/spot-trading/orders/get-trade-history
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-trade-history
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
      * @description fetch all trades made by the user
      * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch trades for
@@ -435867,7 +435971,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
     /**
      * @method
      * @name kucoin#fetchMyUtaTrades
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
      * @description fetch all trades made by the user
      * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch trades for
@@ -435957,7 +436061,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @name kucoin#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-trade-history
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-trades
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trades
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-trade-history
      * @param {string} symbol unified symbol of the market to fetch trades for
      * @param {int} [since] timestamp in ms of the earliest trade to fetch
@@ -436172,7 +436276,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         }
         const priceString = this.safeString2(trade, 'price', 'dealPrice');
         const amountString = this.safeString2(trade, 'size', 'amount');
-        const side = this.safeString(trade, 'side');
+        const side = this.safeStringLower(trade, 'side'); // uta returns BUY or SELL
         let fee = undefined;
         const feeCostString = this.safeString(trade, 'fee');
         if (feeCostString !== undefined) {
@@ -436301,7 +436405,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         }
         const priceString = this.safeString2(trade, 'price', 'dealPrice');
         const amountString = this.safeString2(trade, 'size', 'amount');
-        const side = this.safeString(trade, 'side');
+        const side = this.safeStringLower(trade, 'side'); // uta returns BUY or SELL
         let fee = undefined;
         const feeCostString = this.safeString(trade, 'fee');
         if (feeCostString !== undefined) {
@@ -436991,7 +437095,11 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
     }
     parseBalanceHelper(entry) {
         const account = this.account();
-        account['used'] = this.safeString2(entry, 'holdBalance', 'hold');
+        account['used'] = this.safeStringN(entry, [
+            'holdBalance',
+            'hold',
+            'locked'
+        ]);
         account['free'] = this.safeString2(entry, 'availableBalance', 'available');
         account['total'] = this.safeString2(entry, 'totalBalance', 'total');
         const debt = this.safeString(entry, 'liability');
@@ -437007,8 +437115,8 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-cross-margin
      * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-isolated-margin
      * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-futures
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-uta
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-classic
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-account-currency-assets-uta
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/classic-account-balance
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {object} [params.marginMode] 'cross' or 'isolated', margin type for fetching margin balance
      * @param {object} [params.type] extra parameters specific to the exchange API endpoint
@@ -437253,8 +437361,8 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @method
      * @name kucoin#fetchUtaBalance
      * @description helper method for fetching balance with unified trading account (uta) endpoint
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-uta
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-classic
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-account-currency-assets-uta
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/classic-account-balance
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'unified', 'spot', 'funding', 'cross', 'isolated' or 'swap' (default is 'unified')
      * @param {string} [params.marginMode] 'cross' or 'isolated', margin type for fetching margin balance, only applicable if type is margin (default is cross)
@@ -437326,13 +437434,13 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         //                     "currencies": [
         //                         {
         //                             "currency": "LTC",
-        //                             "hold": "0",
+        //                             "locked": "0",
         //                             "available": "0",
         //                             "liability": "0",
         //                             "balance": "0",
         //                             "equity": "0"},{
         //                             "currency": "USDT",
-        //                             "hold": "0",
+        //                             "locked": "0",
         //                             "available": "6",
         //                             "liability": "0",
         //                             "balance": "6",
@@ -437387,7 +437495,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @name kucoin#transfer
      * @description transfer currency internally between wallets on the same account
      * @see https://www.kucoin.com/docs-new/rest/account-info/transfer/flex-transfer?lang=en_US&
-     * @see https://www.kucoin.com/docs-new/rest/ua/flex-transfer
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/flex-transfer
      * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from
@@ -437411,7 +437519,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @method
      * @name kucoin#transferUta
      * @description transfer currency internally between wallets on the same account with uta endpoint
-     * @see https://www.kucoin.com/docs-new/rest/ua/flex-transfer
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/flex-transfer
      * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from
@@ -437458,12 +437566,14 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         const exchangeIds = this.ids === undefined ? [] : this.ids;
         const fromIsolated = this.inArray(fromId, exchangeIds);
         const toIsolated = this.inArray(toId, exchangeIds);
+        let fromAccountTag = 'DEFAULT';
+        let toAccountTag = 'DEFAULT';
         if (fromIsolated) {
-            request['fromAccountSymbol'] = fromId;
+            fromAccountTag = fromId;
             fromId = 'ISOLATED';
         }
         if (toIsolated) {
-            request['toAccountSymbol'] = toId;
+            toAccountTag = toId;
             toId = 'ISOLATED';
         }
         const utaAccountsByType = this.options['utaAccountsByType'];
@@ -437471,13 +437581,15 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         toId = this.safeString(utaAccountsByType, toId, toId);
         request['fromAccountType'] = fromId.toUpperCase();
         request['toAccountType'] = toId.toUpperCase();
-        const types = {
-            'INTERNAL': '0',
-            'PARENT_TO_SUB': '1',
-            'SUB_TO_PARENT': '2',
-            'SUB_TO_SUB': '3'
+        request['fromAccountTag'] = fromAccountTag; // required, the market id for isolated margin accounts
+        request['toAccountTag'] = toAccountTag;
+        const transferTypes = {
+            '0': 'INTERNAL',
+            '1': 'PARENT_TO_SUB',
+            '2': 'SUB_TO_PARENT',
+            '3': 'SUB_TO_SUB'
         };
-        request['type'] = this.safeString(types, transferTypeOption, transferTypeOption);
+        request['transferType'] = this.safeString(transferTypes, transferTypeOption, transferTypeOption);
         const response = await this.utaPrivatePostAccountTransfer(this.extend(request, paramsClientOid));
         //
         //
@@ -437914,7 +438026,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-tradehf
      * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-marginhf
      * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-futures
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-account-ledger
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/account-ledger
      * @param {string} [code] unified currency code, default is undefined
      * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
      * @param {int} [limit] max number of ledger entries to return, default is undefined
@@ -438086,7 +438198,8 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         const methodVersions = this.safeDict(apiVersions, method, {});
         const defaultVersion = this.safeString(methodVersions, path, this.options['version']);
         const version = this.safeString(params, 'version', defaultVersion);
-        if (this.safeString(api, 0) === 'utaV2' && path === 'market/orderbook') {
+        const apiName = this.safeString(api, 0);
+        if ((apiName === 'utaV2' || apiName === 'utaPrivate') && path === 'market/orderbook') {
             // https://www.kucoin.com/docs-new/change-log 2026.11.02: weight depends on the requested depth
             // 5PW <= 20, 20PW <= 100, 50PW <= 500, 250PW above or FULL, doubled like every other cost in this file
             const depth = this.safeInteger(params, 'limit'); // undefined for 'FULL'
@@ -438491,7 +438604,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @method
      * @name kucoin#fetchCrossBorrowRate
      * @description fetch the rate of interest to borrow a currency for margin trading
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-borrowing-rates-and-limits
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-borrowing-rates-and-limits
      * @param {string} code unified currency code
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [borrow rate structure]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
@@ -438794,8 +438907,8 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @description set the level of leverage for a market
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/debit/modify-leverage // margin
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/modify-cross-margin-leverage // contract
-     * @see https://www.kucoin.com/docs-new/rest/ua/modify-cross-margin-leverage-uta // margin uta
-     * @see https://www.kucoin.com/docs-new/rest/ua/modify-leverage-uta // contract uta
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/modify-cross-margin-leverage-uta // margin uta
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/modify-leverage-uta // contract uta
      * @param {int } [leverage] New leverage multiplier. Must be greater than 1 and up to two decimal places, and cannot be less than the user's current debt leverage or greater than the system's maximum leverage
      * @param {string} [symbol] unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -438858,7 +438971,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @name kucoin#setContractLeverage
      * @description set the level of leverage for a market
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/modify-cross-margin-leverage
-     * @see https://www.kucoin.com/docs-new/rest/ua/modify-leverage-uta
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/modify-leverage-uta
      * @param {float} leverage the rate of leverage
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -438908,7 +439021,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @method
      * @name kucoin#fetchFundingInterval
      * @description fetch the current funding rate interval
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-current-funding-rate
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-current-funding
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-current-funding-rate
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -438920,7 +439033,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @method
      * @name kucoin#fetchFundingRate
      * @description fetch the current funding rate
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-current-funding-rate
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-current-funding
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-current-funding-rate
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -438940,20 +439053,23 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
             //
             //     {
             //         "code": "200000",
-            //         "data": {
-            //             "symbol": ".ETHUSDTMFPI8H",
-            //             "nextFundingRate": -3.4E-5,
-            //             "fundingTime": 1776700800000,
-            //             "fundingRateCap": 0.00375,
-            //             "fundingRateFloor": -0.00375,
-            //             "currentGranularity": 28800000,
-            //             "newGranularity": 28800000,
-            //             "newGranularityStartTime": 1750147200000
-            //         }
+            //         "data": [
+            //             {
+            //                 "symbol": "ETHUSDTM",
+            //                 "nextFundingRate": "-0.000034",
+            //                 "fundingTime": 1776700800000,
+            //                 "fundingRateCap": "0.00375",
+            //                 "fundingRateFloor": "-0.00375",
+            //                 "currentGranularity": 28800000,
+            //                 "newGranularity": 28800000,
+            //                 "newGranularityStartTime": 1750147200000
+            //             }
+            //         ]
             //     }
             //
             const response = await this.utaGetMarketFundingRate(this.extend(request, paramsUta));
-            const data = this.safeDict(response, 'data', {});
+            const rates = this.safeList(response, 'data', []);
+            const data = this.safeDict(rates, 0, {});
             return this.parseFundingRate(data, market);
         } else {
             //
@@ -439026,11 +439142,11 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
     parseFundingRate(data, market = undefined) {
         // uta
         //     {
-        //         "symbol": ".ETHUSDTMFPI8H",
-        //         "nextFundingRate": -3.4E-5,
+        //         "symbol": "ETHUSDTM",
+        //         "nextFundingRate": "-0.000034",
         //         "fundingTime": 1776700800000,
-        //         "fundingRateCap": 0.00375,
-        //         "fundingRateFloor": -0.00375,
+        //         "fundingRateCap": "0.00375",
+        //         "fundingRateFloor": "-0.00375",
         //         "currentGranularity": 28800000,
         //         "newGranularity": 28800000,
         //         "newGranularityStartTime": 1750147200000
@@ -439051,7 +439167,6 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         //
         const fundingTimestamp = this.safeInteger(data, 'fundingTime');
         const previousFundingTimestamp = this.safeInteger(data, 'timePoint');
-        const nextFundingTimestamp = this.safeInteger(data, 'newGranularityStartTime');
         const marketId = this.safeString(data, 'symbol');
         const granularity = this.safeString2(data, 'granularity', 'currentGranularity');
         return {
@@ -439067,8 +439182,8 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
             'fundingTimestamp': fundingTimestamp,
             'fundingDatetime': this.iso8601(fundingTimestamp),
             'nextFundingRate': undefined,
-            'nextFundingTimestamp': nextFundingTimestamp,
-            'nextFundingDatetime': this.iso8601(nextFundingTimestamp),
+            'nextFundingTimestamp': undefined,
+            'nextFundingDatetime': undefined,
             'previousFundingRate': undefined,
             'previousFundingTimestamp': previousFundingTimestamp,
             'previousFundingDatetime': this.iso8601(previousFundingTimestamp),
@@ -439090,7 +439205,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @name kucoin#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-public-funding-history
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-history-funding-rate
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-history-funding-rate
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] not used by kucuoinfutures
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
@@ -439302,7 +439417,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @method
      * @name kucoin#fetchPosition
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-position-details
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-position-list-uta
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-list-uta
      * @description fetch data on an open position
      * @param {string} symbol unified market symbol of the market the position is held in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -439404,7 +439519,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @name kucoin#fetchPositions
      * @description fetch all open positions
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-position-list
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-position-list-uta
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-list-uta
      * @param {string[]|undefined} symbols list of unified market symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -439420,7 +439535,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         if (utaOption) {
             const response = await this.utaPrivateGetAccountModePositionOpenList(this.extend({
                 'accountMode': 'unified',
-                'limit': 200
+                'pageSize': 200
             }, paramsUta));
             const data = this.safeList(response, 'data', []);
             return this.parsePositions(data, symbols);
@@ -439481,7 +439596,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @name kucoin#fetchPositionsHistory
      * @description fetches historical positions
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-positions-history
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-position-history-uta
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-history-uta
      * @param {string[]} [symbols] list of unified market symbols
      * @param {int} [since] the earliest time in ms to fetch position history for
      * @param {int} [limit] the maximum number of entries to retrieve
@@ -439819,7 +439934,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @name kucoin#cancelOrders
      * @description cancel multiple orders for contract markets
      * @see https://www.kucoin.com/docs-new/3470241e0
-     * @see https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-id
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-id
      * @param {string[]} ids order ids
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -440378,7 +440493,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @method
      * @name kucoin#fetchLeverageTiers
      * @description retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-position-tiers
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-tiers
      * @param {string[]} symbols list of unified market symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
@@ -440447,7 +440562,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @method
      * @name kucoin#fetchOpenInterests
      * @description Retrieves the open interest for a list of symbols
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-futures-open-interset
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-futures-open-interest
      * @param {string[]} [symbols] Unified CCXT market symbol
      * @param {object} [params] exchange specific parameters
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
@@ -440506,7 +440621,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
      * @method
      * @name kucoin#fetchOpenInterestHistory
      * @description Retrieves the open interest history of a currency
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-futures-open-interset
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-futures-open-interest
      * @param {string} symbol Unified CCXT market symbol
      * @param {string} timeframe '5m', '15m', '30m', '1h', '4h' or '1d'
      * @param {int} [since] the time(ms) of the earliest record to retrieve as a unix timestamp
@@ -440616,7 +440731,13 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         }
         let isUtaPrivate = false;
         if (apiName === 'uta' || apiName === 'utaPrivate') {
-            const utaVersion = apiName === 'utaPrivate' && path === 'account/mode' ? 'v2' : 'v1';
+            // these endpoints were not carried over to v2 under the same path
+            const isUtaV1Only = this.inArray(path, [
+                'market/cross-config',
+                'dcp/query',
+                'dcp/set'
+            ]);
+            const utaVersion = isUtaV1Only ? 'v1' : 'v2';
             endpoint = '/api/ua/' + utaVersion + '/' + this.implodeParams(path, paramsOmitted);
             if (apiName === 'utaPrivate') {
                 isUtaPrivate = true;
@@ -440635,7 +440756,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
             if ((method === 'GET' || method === 'DELETE') && path !== 'orders/multi-cancel') {
                 endpoint += '?' + this.rawencode(query);
             } else {
-                if (endpoint === '/api/ua/v1/classic/order/place' || endpoint === '/api/ua/v1/classic/order/place/batch' || endpoint === '/api/ua/v1/classic/order/cancel' || endpoint === '/api/ua/v1/classic/order/cancel/batch') {
+                if (endpoint === '/api/ua/v2/classic/order/place' || endpoint === '/api/ua/v2/classic/order/place/batch' || endpoint === '/api/ua/v2/classic/order/cancel' || endpoint === '/api/ua/v2/classic/order/cancel/batch') {
                     endpoint += '?tradeType=' + tradeType;
                 }
                 endpart = this.json(query);
