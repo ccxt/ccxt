@@ -3623,7 +3623,6 @@ export default class okx extends Exchange {
             return await this.privatePostTradeOrderAlgo (request);
         }
         if (method === 'privatePostTradeBatchOrders') {
-            // Submit a single order in an array to the batch endpoint for the lower rate limit.
             return await this.privatePostTradeBatchOrders ([ request ]);
         }
         throw new ExchangeError (this.id + ' createOrder() this.options["createOrder"] must be either privatePostTradeOrder or privatePostTradeOrderAlgo');
