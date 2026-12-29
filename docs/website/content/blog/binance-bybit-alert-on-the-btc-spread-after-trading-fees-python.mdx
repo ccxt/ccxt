@@ -1,0 +1,71 @@
+---
+title: "Alert on the BTC spread after trading fees — Binance and Bybit with CCXT in Python"
+description: "Use CCXT fetch_order_book in Python on Binance and Bybit. Check both directions at the same size."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, bybit, arbitrage]
+---
+
+Check both directions at the same size. A quoted profit disappears when the best level is too small or the fee on each leg eats the spread.
+
+In CCXT, `fetch_order_book` returns bid and ask levels in one snapshot.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key. Set `BUY_FEE` and `SELL_FEE` as decimal fees in the environment. Both are required. `BTC` defaults to 0.01.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+binance = ccxt.binance({})
+bybit = ccxt.bybit({})
+symbol = "BTC/USDT"
+qty = float(os.getenv("BTC", "0.01"))
+
+
+def quote(v, pair, fx):
+    book = v.fetch_order_book(pair)
+
+    def walk(side):
+        left = qty
+        cost = 0
+        for level in book[side]:
+            take = min(left, level[1] * (v.market(pair).get("contractSize") or 1))
+            cost += take * level[0]
+            left -= take
+            if left <= 0:
+                return cost * fx / qty
+        raise ValueError("Insufficient depth")
+
+    return walk("asks"), walk("bids")
+
+
+x = quote(binance, symbol, 1)
+y = quote(bybit, symbol, 1)
+fee1 = float(os.environ["BUY_FEE"])
+fee2 = float(os.environ["SELL_FEE"])
+for buy, sell, src, dst in [(x, y, binance, bybit), (y, x, bybit, binance)]:
+    gap = sell[1] * (1 - fee2) - buy[0] * (1 + fee1)
+    print("ALERT" if gap > 0 else "No edge", src.id, dst.id, gap * qty)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Use decimal fees. Buying at 100 and selling at 100.15 with a 0.001 fee on each leg loses roughly 0.05 per unit. Evaluate both legs with the correct account fee schedule before acting on an alert.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

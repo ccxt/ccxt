@@ -18,8 +18,11 @@ export const blogDescription =
 export const POSTS_PER_PAGE = 6;
 
 export function getSortedPosts(): BlogPost[] {
+  // newest first; posts sharing a timestamp fall back to their URL so the order is
+  // the same on every page, in the RSS feed and in llms.txt
   return [...blog.getPages()].sort(
-    (a, b) => new Date(b.data.date).getTime() - new Date(a.data.date).getTime(),
+    (a, b) =>
+      new Date(b.data.date).getTime() - new Date(a.data.date).getTime() || a.url.localeCompare(b.url),
   );
 }
 
@@ -33,18 +36,30 @@ export interface BlogListItem {
   dateIso: string;
   dateLabel: string;
   tags: string[];
+  readingMinutes: number;
 }
 
-export function getPostList(): BlogListItem[] {
-  return getSortedPosts().map((post) => ({
-    url: post.url,
-    title: post.data.title,
-    description: post.data.description ?? '',
-    author: post.data.author,
-    dateIso: new Date(post.data.date).toISOString(),
-    dateLabel: formatPostDate(post.data.date),
-    tags: post.data.tags,
-  }));
+// Reading time the way dev.to computes it: words (split on non-word characters) at
+// 275 a minute, rounded up.
+async function getReadingMinutes(post: BlogPost): Promise<number> {
+  const raw = await post.data.getText('raw');
+  const body = raw.replace(/^---\n[\s\S]*?\n---\n/, '');
+  return Math.max(1, Math.ceil(body.split(/\W+/).length / 275));
+}
+
+export async function getPostList(): Promise<BlogListItem[]> {
+  return Promise.all(
+    getSortedPosts().map(async (post) => ({
+      url: post.url,
+      title: post.data.title,
+      description: post.data.description ?? '',
+      author: post.data.author,
+      dateIso: new Date(post.data.date).toISOString(),
+      dateLabel: formatPostDate(post.data.date),
+      tags: post.data.tags,
+      readingMinutes: await getReadingMinutes(post),
+    })),
+  );
 }
 
 export function getTotalPages(): number {

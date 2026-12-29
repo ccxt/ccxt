@@ -1,0 +1,48 @@
+---
+title: "Find active dollar-quoted spot pairs and their minimum sizes — Bybit with CCXT in Python"
+description: "Use CCXT load_markets in Python on Bybit. Start with an exact USD filter."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, market-data]
+---
+
+Start with an exact USD filter. If no pair qualifies, rerun with QUOTE=USDT for a separate stablecoin watchlist. Keep the two units distinct.
+
+In CCXT, `load_markets` caches the exchange’s instrument definitions on the client.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key. Set `QUOTE` in the environment or keep the defaults shown in the code.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+exchange = ccxt.bybit({})
+quote = os.getenv("QUOTE", "USD")
+rows = [
+    (m["symbol"], m["limits"]["amount"]["min"])
+    for m in exchange.load_markets().values()
+    if m["spot"] and m["active"] and m["quote"] == quote
+]
+print(rows or f"No active {quote} spot pairs")
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Use the unified symbol when calling CCXT. Keep the native market ID for matching the instrument to its exchange documentation. Refresh the market cache when listings change.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

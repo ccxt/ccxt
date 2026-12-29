@@ -5,7 +5,7 @@ import { blogDescription, getPostList, POSTS_PER_PAGE } from '@/lib/blog';
 
 // `page` is the page of the route (/blog is 1, /blog/page/N is N). The list gets
 // every post, because filtering and custom page sizes are applied in the browser.
-export function BlogIndex({ page }: { page: number }) {
+export async function BlogIndex({ page }: { page: number }) {
   return (
     <main className="flex-1 w-full max-w-3xl mx-auto px-4 py-12">
       <div className="flex items-start justify-between gap-4">
@@ -22,7 +22,7 @@ export function BlogIndex({ page }: { page: number }) {
           RSS
         </Link>
       </div>
-      <BlogList posts={getPostList()} routePage={page} defaultPerPage={POSTS_PER_PAGE} />
+      <BlogList posts={await getPostList()} routePage={page} defaultPerPage={POSTS_PER_PAGE} />
     </main>
   );
 }

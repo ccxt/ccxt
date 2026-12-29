@@ -1,0 +1,55 @@
+---
+title: "Confirm a budget-sized spot order interactively — Bybit with CCXT in Python"
+description: "Use CCXT create_limit_buy_order in Python on Bybit. Enter a base currency, a USDT budget and a limit price."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, orders]
+---
+
+Enter a base currency, a USDT budget and a limit price. Ask for the exact confirmation word after showing the rounded amount and cost.
+
+In CCXT, `create_limit_buy_order` submits a buy with an explicit price ceiling.
+
+## Run the example
+
+Save the code as `example.py`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.bybit(
+    {"apiKey": os.environ["BYBIT_API_KEY"], "secret": os.environ["BYBIT_SECRET"]}
+)
+coin = input("Base asset ").strip().upper()
+pair = coin + "/USDT"
+budget = float(input("USDT budget "))
+p = float(input("Limit price "))
+exchange.load_markets()
+p = float(exchange.price_to_precision(pair, p))
+q = float(exchange.amount_to_precision(pair, budget / p))
+print(pair, q, p, q * p)
+if q * p <= budget and input("Type BUY ") == "BUY":
+    print(exchange.create_limit_buy_order(pair, q, p)["id"])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

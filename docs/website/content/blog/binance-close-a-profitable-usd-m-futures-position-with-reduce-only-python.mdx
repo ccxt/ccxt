@@ -1,0 +1,55 @@
+---
+title: "Close a profitable USD-M futures position with reduce-only — Binance USD-M with CCXT in Python"
+description: "Use CCXT create_order in Python on Binance USD-M. Use the opposite side and the live position quantity in one-way mode."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, derivatives, orders]
+---
+
+Use the opposite side and the live position quantity in one-way mode. Unrealized profit can move before the exit fills.
+
+In CCXT, `create_order` translates the market, side, size and options into an exchange order.
+
+## Run the example
+
+Save the code as `example.py`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. Set `TARGET_USDT` in the environment. It is required and has no default. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.binanceusdm(
+    {"apiKey": os.environ["BINANCE_API_KEY"], "secret": os.environ["BINANCE_SECRET"]}
+)
+symbol = "BTC/USDT:USDT"
+target = float(os.environ["TARGET_USDT"])
+for p in exchange.fetch_positions([symbol]):
+    if p["contracts"] and p["unrealizedPnl"] >= target:
+        side = "sell" if p["side"] == "long" else "buy"
+        print(
+            exchange.create_order(
+                symbol, "market", side, p["contracts"], None, {"reduceOnly": True}
+            )["id"]
+        )
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Read the settlement asset after the colon in a CCXT contract symbol. For example, `BTC/USDT:USDT` settles in USDT. Check `contractSize` before interpreting a contract count as BTC.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance USD-M methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

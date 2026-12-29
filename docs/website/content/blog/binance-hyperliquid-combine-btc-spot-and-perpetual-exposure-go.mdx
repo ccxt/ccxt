@@ -1,0 +1,77 @@
+---
+title: "Combine BTC spot and perpetual exposure — Binance and Hyperliquid with CCXT in Go"
+description: "Use CCXT FetchPositions in Go on Binance and Hyperliquid. Use BTC as the common unit."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, binance, hyperliquid, portfolio, derivatives]
+---
+
+Use BTC as the common unit. Short exposure offsets a spot holding only after converting contracts to base units.
+
+In CCXT, `FetchPositions` reads position sizes, margin information and PnL for the selected account.
+
+## Run the example
+
+Save the code as `main.go`. Set `BINANCE_API_KEY`, `BINANCE_SECRET` and `HL_ADDRESS` in the process environment. Use a read-only key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"os"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	e := ccxt.NewBinance(map[string]any{"timeout": 10000, "apiKey": os.Getenv("BINANCE_API_KEY"), "secret": os.Getenv("BINANCE_SECRET")})
+	a := ccxt.NewHyperliquid(map[string]any{"timeout": 10000})
+	wallet := must(e.FetchBalance(map[string]any{"type": "spot"}))
+	spot := 0.
+	if q := wallet.Total["BTC"]; q != nil {
+		spot = *q
+	}
+	for _, p := range must(a.FetchPositions(ccxt.WithFetchPositionsParams(map[string]any{"user": os.Getenv("HL_ADDRESS")}))) {
+		if val(p.Symbol) == "BTC/USDC:USDC" && p.Contracts != nil {
+			side := 1.
+			if val(p.Side) == "short" {
+				side = -1
+			}
+			spot += side * *p.Contracts
+		}
+	}
+	fmt.Println("net BTC", spot)
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Keep the account, currency and observation time alongside each value. When reconciling changes, separate transfers from trading activity.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

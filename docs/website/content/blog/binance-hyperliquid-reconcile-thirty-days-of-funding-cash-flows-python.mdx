@@ -1,0 +1,67 @@
+---
+title: "Reconcile thirty days of funding cash flows — Binance USD-M and Hyperliquid with CCXT in Python"
+description: "Use CCXT fetch_funding_history in Python on Binance USD-M and Hyperliquid. Filter the account ledger from a start thirty days back."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, hyperliquid, funding, derivatives]
+---
+
+Filter the account ledger from a start thirty days back. Hyperliquid reports funding for every coin together, so the code pages the whole ledger and keeps the BTC rows. Inspect the first and last returned records since one page can omit earlier settlements.
+
+In CCXT, `fetch_funding_history` retrieves the signed payments recorded in the account ledger.
+
+## Run the example
+
+Save the code as `example.py`. Set `BINANCE_API_KEY`, `BINANCE_SECRET` and `HL_ADDRESS` in the process environment. Use a read-only key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+binanceusdm = ccxt.binanceusdm(
+    {"apiKey": os.environ["BINANCE_API_KEY"], "secret": os.environ["BINANCE_SECRET"]}
+)
+hyperliquid = ccxt.hyperliquid({})
+start = binanceusdm.milliseconds() - 30 * 86400000
+for v in [binanceusdm, hyperliquid]:
+    hl = v.id == "hyperliquid"
+    params = {"user": os.environ["HL_ADDRESS"]} if hl else {}
+    pair = "BTC/USDC:USDC" if hl else "BTC/USDT:USDT"
+    since = start
+    seen = set()
+    totals = {}
+    while since < v.milliseconds():
+        page = v.fetch_funding_history(None if hl else pair, since, 100, params)
+        fresh = [r for r in page if (r["timestamp"], r["symbol"]) not in seen]
+        if not fresh:
+            break
+        for r in fresh:
+            seen.add((r["timestamp"], r["symbol"]))
+            if r["symbol"] != pair:
+                continue
+            coin = r.get("code") or pair.split(":")[1]
+            print(v.id, r["datetime"], coin, r["amount"])
+            totals[coin] = totals.get(coin, 0) + r["amount"]
+        since = max(r["timestamp"] for r in fresh)
+    print(v.id, totals)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Check each exchange’s earliest returned record against the requested start date. If the venue limits query windows, split the month into smaller ranges and reconcile their boundaries before relying on the total.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance USD-M methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

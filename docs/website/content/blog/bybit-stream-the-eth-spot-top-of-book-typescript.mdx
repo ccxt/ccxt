@@ -1,0 +1,51 @@
+---
+title: "Stream the ETH spot top of book — Bybit with CCXT in TypeScript"
+description: "Use CCXT watchOrderBook in TypeScript on Bybit. Publish a fresh object on every update."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, order-books, websockets]
+---
+
+Publish a fresh object on every update. Keeping a reference to the entire mutable WebSocket book can change a snapshot after you hand it to another consumer.
+
+In CCXT, `watchOrderBook` maintains a local order book from WebSocket updates.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.pro.bybit({})
+try {
+  let latest
+  while (true) {
+    const book = await e.watchOrderBook('ETH/USDT')
+    if (book.bids.length && book.asks.length) {
+      latest = { bid: book.bids[0][0], ask: book.asks[0][0], received: Date.now() }
+      console.log(latest)
+    }
+  }
+} finally {
+  await e.close()
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+A reconnect can leave a gap between the last event and the new subscription. Record the last event time or identifier so you can reconcile the gap against a REST snapshot or recent trades.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

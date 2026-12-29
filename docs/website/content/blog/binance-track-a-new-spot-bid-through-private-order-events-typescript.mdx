@@ -1,0 +1,69 @@
+---
+title: "Track a new spot bid through private order events — Binance with CCXT in TypeScript"
+description: "Use CCXT watchOrders in TypeScript on Binance. Start the private subscription before submitting."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, binance, orders, websockets]
+---
+
+Start the private subscription before submitting. Match events by ID. If the stream stays silent for 30 seconds or misses an immediate fill, the example reads the order over REST with `fetchOrder`.
+
+In CCXT, `watchOrders` delivers changes to account orders.
+
+## Run the example
+
+Save the code as `example.mts`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. Configure `PRICE` for this run. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+import { setTimeout as sleep } from 'node:timers/promises'
+if (process.env.SUBMIT !== 'yes') throw Error('Set SUBMIT=yes to proceed')
+const p = Number(process.env.PRICE)
+if (!(p > 0)) throw Error('Missing PRICE')
+const e = new ccxt.pro.binance({
+  apiKey: process.env.BINANCE_API_KEY,
+  secret: process.env.BINANCE_SECRET,
+})
+const s = 'BTC/USDT'
+try {
+  let next = e.watchOrders(s)
+  const id = (await e.createLimitBuyOrder(s, 0.001, p)).id
+  if (!id) throw Error('No order ID')
+  console.log(id)
+  while (true) {
+    const batch = await Promise.race([
+      next,
+      sleep(30000, undefined, { ref: false }),
+    ])
+    const match = batch
+      ? batch.find((x) => x.id === id)
+      : await e.fetchOrder(id, s)
+    if (batch) next = e.watchOrders(s)
+    if (match) {
+      console.log(match.status, match.filled)
+      if (match.status !== 'open') break
+    }
+  }
+} finally {
+  await e.close()
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

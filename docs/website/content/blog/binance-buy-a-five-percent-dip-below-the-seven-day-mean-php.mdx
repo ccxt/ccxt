@@ -1,0 +1,55 @@
+---
+title: "Simulate buying a five percent dip below the seven-day mean — Binance with CCXT in PHP"
+description: "Use CCXT fetch_ohlcv in PHP on Binance. Compute the average before including the latest observation."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, php, binance, strategies, ohlcv]
+---
+
+Compute the average before including the latest observation. A price of 94 against an average of 100 qualifies while 96 does not.
+
+In CCXT, `fetch_ohlcv` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.php`. Public market data requires no API key. All trading decisions stay in the simulation. The script sends no orders.
+
+```bash
+composer require ccxt/ccxt
+```
+
+```php
+<?php
+require __DIR__ . '/vendor/autoload.php';
+$e = new \ccxt\binance([]);
+$s = 'BTC/USDT';
+$bars = $e->fetch_ohlcv($s, '1d', null, 40);
+array_pop($bars);
+$c = array_column($bars, 4);
+$held = false;
+for ($i = 7; $i < count($c); $i++) {
+    $avg = array_sum(array_slice($c, $i - 7, 7)) / 7;
+    $t = gmdate('c', intdiv($bars[$i][0], 1000));
+    if (!$held && $c[$i] <= 0.95 * $avg) {
+        $held = true;
+        echo "Paper entry $t $c[$i]\n";
+    } elseif ($held && $c[$i] >= $avg) {
+        $held = false;
+        echo "Paper exit $t $c[$i]\n";
+    }
+}
+```
+
+```bash
+php example.php
+```
+
+## Check the result
+
+Use the signal time to check the decision against the input prices. A simulated fill at a candle close assumes that price was still available after the signal. Include fees and slippage before interpreting returns.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

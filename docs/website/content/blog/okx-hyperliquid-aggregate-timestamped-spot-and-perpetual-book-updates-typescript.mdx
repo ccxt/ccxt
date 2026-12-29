@@ -1,0 +1,60 @@
+---
+title: "Aggregate timestamped spot and perpetual book updates — OKX and Hyperliquid with CCXT in TypeScript"
+description: "Use CCXT watchOrderBook in TypeScript on OKX and Hyperliquid. Store the exchange timestamp separately from the local receive time."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, okx, hyperliquid, order-books, websockets, derivatives]
+---
+
+Store the exchange timestamp separately from the local receive time. A missing source clock must stay unknown when comparing freshness.
+
+In CCXT, `watchOrderBook` maintains a local order book from WebSocket updates.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.pro.okx({})
+const a = new ccxt.pro.hyperliquid({})
+try {
+  async function read(x: typeof e | typeof a, pair: string) {
+    while (true) {
+      const book = await x.watchOrderBook(pair)
+      console.log(
+        x.id,
+        pair,
+        book.timestamp,
+        Date.now(),
+        book.bids[0]?.[0],
+        book.asks[0]?.[0],
+      )
+    }
+  }
+  await Promise.all([read(e, 'BTC/USDT'), read(a, 'BTC/USDC:USDC')])
+} finally {
+  await e.close()
+  await a.close()
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+A reconnect can leave a gap between the last event and the new subscription. Record the last event time or identifier so you can reconcile the gap against a REST snapshot or recent trades.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

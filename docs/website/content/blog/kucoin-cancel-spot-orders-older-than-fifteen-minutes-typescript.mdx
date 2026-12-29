@@ -1,0 +1,53 @@
+---
+title: "Cancel spot orders older than fifteen minutes — KuCoin with CCXT in TypeScript"
+description: "Use CCXT cancelOrder in TypeScript on KuCoin. Measure age from the order creation timestamp."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, kucoin, orders]
+---
+
+Measure age from the order creation timestamp. Skip records with an unknown timestamp and check for fills after cancellation.
+
+In CCXT, `cancelOrder` requests cancellation of a specific order.
+
+## Run the example
+
+Save the code as `example.mts`. Set `KUCOIN_API_KEY`, `KUCOIN_SECRET` and `KUCOIN_PASSPHRASE` in the process environment. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+if (process.env.SUBMIT !== 'yes') throw Error('Set SUBMIT=yes to proceed')
+const e = new ccxt.kucoin({
+  apiKey: process.env.KUCOIN_API_KEY,
+  secret: process.env.KUCOIN_SECRET,
+  password: process.env.KUCOIN_PASSPHRASE,
+})
+const s = 'BTC/USDT'
+const cutoff = Date.now() - 900000
+for (const o of await e.fetchOpenOrders(s)) {
+  if (o.id && o.timestamp && o.timestamp < cutoff) {
+    await e.cancelOrder(o.id, s)
+    const after = await e.fetchOrder(o.id, s)
+    console.log(o.id, after.status, after.filled, after.remaining)
+  }
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

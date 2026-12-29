@@ -1,0 +1,65 @@
+---
+title: "Build a reusable read client with backoff — KuCoin with CCXT in PHP"
+description: "Use CCXT fetch_ticker in PHP on KuCoin. Separate throttling from other transport failures."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, php, kucoin, market-data]
+---
+
+Separate throttling from other transport failures. Give the exchange extra time to recover after a rate limit response.
+
+In CCXT, `fetch_ticker` retrieves the latest ticker snapshot for one instrument.
+
+## Run the example
+
+Save the code as `example.php`. Public market data requires no API key.
+
+```bash
+composer require ccxt/ccxt
+```
+
+```php
+<?php
+require __DIR__ . '/vendor/autoload.php';
+$e = new \ccxt\kucoin([]);
+$s = 'BTC/USDT';
+function readWithRetry(callable $read)
+{
+    for ($n = 0; ; $n++) {
+        try {
+            return $read();
+        } catch (\ccxt\NetworkError $err) {
+            if ($n >= 3) {
+                throw $err;
+            }
+            sleep(($err instanceof \ccxt\RateLimitExceeded ? 5 : 1) * 2 ** $n);
+        }
+    }
+}
+function quote($exchange, string $symbol): array
+{
+    $tick = readWithRetry(fn() => $exchange->fetch_ticker($symbol));
+    return [
+        'symbol' => $symbol,
+        'last' => $tick['last'],
+        'time' => $tick['timestamp'],
+    ];
+}
+foreach ([$s, 'ETH/USDT'] as $symbol) {
+    print_r(quote($e, $symbol));
+}
+```
+
+```bash
+php example.php
+```
+
+## Check the result
+
+Compare the exchange timestamp with your local receipt time where available. A successful response may still carry an old last trade on a thinly traded market.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

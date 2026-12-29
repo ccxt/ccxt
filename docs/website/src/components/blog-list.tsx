@@ -228,14 +228,25 @@ export function BlogList({ posts, routePage, defaultPerPage }: {
             href={post.url}
             className="block rounded-xl border bg-fd-card p-6 transition-colors hover:bg-fd-accent"
           >
-            <time dateTime={post.dateIso} className="text-sm text-fd-muted-foreground">
-              {post.dateLabel}
-            </time>
+            <p className="text-sm text-fd-muted-foreground">
+              <time dateTime={post.dateIso}>{post.dateLabel}</time>
+              {post.author ? (
+                <>
+                  {' · By '}
+                  <span className="font-medium text-fd-foreground">{post.author}</span>
+                </>
+              ) : null}
+            </p>
             <h2 className="mt-1 text-xl font-semibold text-fd-foreground">{post.title}</h2>
             {post.description ? (
               <p className="mt-2 text-sm text-fd-muted-foreground">{post.description}</p>
             ) : null}
-            <BlogTags tags={post.tags} className="mt-4" />
+            <div className="mt-4 flex items-end justify-between gap-4">
+              <BlogTags tags={post.tags} />
+              <span className="shrink-0 text-xs text-fd-muted-foreground">
+                {post.readingMinutes} min read
+              </span>
+            </div>
           </Link>
         ))}
         {visible.length === 0 ? (
@@ -271,6 +282,11 @@ export function BlogList({ posts, routePage, defaultPerPage }: {
             : null}
         </nav>
       ) : null}
+      <p className="mt-8 text-center text-sm text-fd-muted-foreground">
+        {hasFilters
+          ? `Showing ${filtered.length} of ${posts.length} articles`
+          : `${posts.length} ${posts.length === 1 ? 'article' : 'articles'} published`}
+      </p>
     </>
   );
 }

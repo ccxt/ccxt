@@ -1,0 +1,69 @@
+---
+title: "Build a configurable market and limit order ticket — Binance and Bybit with CCXT in TypeScript"
+description: "Use CCXT createOrder in TypeScript on Binance and Bybit. Validate symbol, type and amount before selecting the exchange."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, binance, bybit, orders]
+---
+
+Validate symbol, type and amount before selecting the exchange. This example sells base units so the same quantity convention applies to both order types.
+
+In CCXT, `createOrder` translates the market, side, size and options into an exchange order.
+
+## Run the example
+
+Save the code as `example.mts`. Set `BINANCE_API_KEY`, `BINANCE_SECRET`, `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+if (process.env.SUBMIT !== 'yes') throw Error('Set SUBMIT=yes to proceed')
+const e = new ccxt.binance({
+  apiKey: process.env.BINANCE_API_KEY,
+  secret: process.env.BINANCE_SECRET,
+})
+const a = new ccxt.bybit({
+  apiKey: process.env.BYBIT_API_KEY,
+  secret: process.env.BYBIT_SECRET,
+})
+const [venue, pair, type, size, price] = process.argv.slice(2)
+if (
+  !['binance', 'bybit'].includes(venue) ||
+  !pair ||
+  !['limit', 'market'].includes(type) ||
+  !(Number(size) > 0) ||
+  (type === 'limit' && !(Number(price) > 0))
+)
+  throw Error('Pass venue pair type size [price]')
+const x = venue === 'binance' ? e : a
+console.log(
+  (
+    await x.createOrder(
+      pair,
+      type,
+      'sell',
+      Number(size),
+      type === 'limit' ? Number(price) : undefined,
+    )
+  ).id,
+)
+```
+
+```bash
+npx tsx example.mts VENUE SYMBOL TYPE SIZE PRICE
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

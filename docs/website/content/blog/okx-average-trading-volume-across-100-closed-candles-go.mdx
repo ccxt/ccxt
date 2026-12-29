@@ -1,0 +1,71 @@
+---
+title: "Average trading volume across 100 closed candles — OKX with CCXT in Go"
+description: "Use CCXT FetchOHLCV in Go on OKX. Request an extra row for the current hour and verify the sample size."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, okx, ohlcv]
+---
+
+Request an extra row for the current hour and verify the sample size. An average over fewer bars would answer a different question.
+
+In CCXT, `FetchOHLCV` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"log"
+	"time"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func main() {
+	e := ccxt.NewOkx(map[string]any{"timeout": 10000})
+	s := "BTC/USDT"
+	bars := must(e.FetchOHLCV(s, ccxt.WithFetchOHLCVTimeframe("1h"), ccxt.WithFetchOHLCVLimit(101)))
+	closed := []float64{}
+	for _, r := range bars {
+		if r.Timestamp+3600000 <= time.Now().UnixMilli() {
+			closed = append(closed, r.Volume)
+		}
+	}
+	if len(closed) < 100 {
+		log.Fatal("Missing candles")
+	}
+	sum := 0.
+	for _, v := range closed[len(closed)-100:] {
+		sum += v
+	}
+	fmt.Println(sum / 100)
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+The six values in a CCXT candle are opening time in milliseconds, open, high, low, close and volume. A candle beginning at 10:00 on an hourly chart remains provisional until 11:00.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

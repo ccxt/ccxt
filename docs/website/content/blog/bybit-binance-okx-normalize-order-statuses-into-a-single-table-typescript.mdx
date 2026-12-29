@@ -1,0 +1,72 @@
+---
+title: "Normalize order statuses into a single table — Bybit, Binance and OKX with CCXT in TypeScript"
+description: "Use CCXT status for the lifecycle and filled quantity for partial execution."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, binance, okx, orders]
+---
+
+Use CCXT status for the lifecycle and filled quantity for partial execution. A canceled order with a positive fill still changed the portfolio.
+
+Binance supports `fetchOrders`. Bybit and OKX do not, so the example checks `has` and merges their open, closed and canceled order lists instead.
+
+## Run the example
+
+Save the code as `example.mts`. Set `BYBIT_API_KEY`, `BYBIT_SECRET`, `BINANCE_API_KEY`, `BINANCE_SECRET`, `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` in the process environment. Use a read-only key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.bybit({
+  apiKey: process.env.BYBIT_API_KEY,
+  secret: process.env.BYBIT_SECRET,
+})
+const a = new ccxt.binance({
+  apiKey: process.env.BINANCE_API_KEY,
+  secret: process.env.BINANCE_SECRET,
+})
+const b = new ccxt.okx({
+  apiKey: process.env.OKX_API_KEY,
+  secret: process.env.OKX_SECRET,
+  password: process.env.OKX_PASSPHRASE,
+})
+const s = 'BTC/USDT'
+async function history(x: typeof e | typeof a | typeof b) {
+  if (x.has['fetchOrders']) return x.fetchOrders(s)
+  const open = await x.fetchOpenOrders(s)
+  const past = x.has['fetchCanceledAndClosedOrders']
+    ? await x.fetchCanceledAndClosedOrders(s)
+    : [...(await x.fetchClosedOrders(s)), ...(await x.fetchCanceledOrders(s))]
+  return [...open, ...past]
+}
+for (const x of [e, a, b]) {
+  const rows = await history(x)
+  console.table(
+    rows.map((o) => ({
+      venue: x.id,
+      id: o.id,
+      state: o.status,
+      filled: o.filled,
+      remaining: o.remaining,
+    })),
+  )
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
