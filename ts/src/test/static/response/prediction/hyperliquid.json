@@ -65,7 +65,7 @@
                         "maker": 0.0002,
                         "contractSize": null,
                         "expiry": 1796018400000,
-                        "expiryDatetime": "2026-11-30T06:00:00Z",
+                        "expiryDatetime": "2026-11-30T06:00:00.000Z",
                         "strike": null,
                         "optionType": null,
                         "precision": {

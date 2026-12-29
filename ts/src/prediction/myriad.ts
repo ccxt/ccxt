@@ -2086,7 +2086,7 @@ export default class myriad extends Exchange {
             'created': created,
             'createdDatetime': createdDatetime,
             'end': endTimestamp,
-            'endDatetime': endDate,
+            'endDatetime': this.iso8601 (endTimestamp),
             'lastUpdatedAt': undefined,
             'resolutionSource': this.safeString (raw, 'resolutionSource'),
             'info': raw,
@@ -2108,6 +2108,7 @@ export default class myriad extends Exchange {
         const slug = this.safeString (raw, 'slug', marketId);
         const rawOutcomes: Dict[] = this.safeList (raw, 'outcomes', []);
         const endDate = this.safeString (raw, 'expiresAt');
+        const expiry = (endDate !== undefined && endDate !== '') ? this.parse8601 (endDate) : undefined;
         const state = this.safeString (raw, 'state', 'open');
         const active = state === 'open';
         // resolution: resolvedOutcomeId is "-1" until the market resolves, then the winning outcome id
@@ -2221,8 +2222,8 @@ export default class myriad extends Exchange {
             'linear': undefined,
             'inverse': undefined,
             'contractSize': undefined,
-            'expiry': this.parse8601 (endDate),
-            'expiryDatetime': endDate,
+            'expiry': expiry,
+            'expiryDatetime': this.iso8601 (expiry),
             'strike': undefined,
             'optionType': undefined,
             'taker': takerFee,
@@ -3205,7 +3206,7 @@ export default class myriad extends Exchange {
             'created': created,
             'createdDatetime': createdDatetime,
             'end': endTimestamp,
-            'endDatetime': endDate,
+            'endDatetime': this.iso8601 (endTimestamp),
             'lastUpdatedAt': this.parse8601 (this.safeString (rawEvent, 'updatedAt')),
             'resolutionSource': this.safeString (rawEvent, 'resolutionSource'),
             'info': rawEvent,
