@@ -5104,11 +5104,12 @@ export default class okx extends Exchange {
             request['state'] = 'filled';
         }
         const send = this.omit (query, [ 'method', 'stop', 'trigger', 'trailing' ]);
+        // ts-expect-error
         let response: Dict = {};
         if (isAlgoEndpoint) {
             response = await this.privateGetTradeOrdersAlgoHistory (this.extend (request, send));
         } else if (methodString === 'privateGetTradeOrdersHistoryArchive') {
-            response =  await this.privateGetTradeOrdersHistoryArchive (this.extend (request, send));
+            response = await this.privateGetTradeOrdersHistoryArchive (this.extend (request, send));
         } else {
             response = await this.privateGetTradeOrdersHistory (this.extend (request, send));
         }
