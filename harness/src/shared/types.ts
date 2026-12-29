@@ -50,6 +50,8 @@ export interface OrderRecord extends OrderIntent {
   source: string;
   error?: string;
   time: number;
+  /** When the last fill was seen. A resting order can fill long after it was placed. */
+  filledAt?: number;
 }
 
 export interface Position {

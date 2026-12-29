@@ -54,7 +54,7 @@ export function CandleChart({ rows, fills, resting, drawings = NONE }: { rows?: 
       c.candles.applyOptions({ priceFormat: { type: 'price', precision: d, minMove: 10 ** -d } });
       c.candles.setData(rows.map(bar));
       c.volume.setData(rows.map(vol));
-      c.api.timeScale().setVisibleLogicalRange({ from: rows.length - 120, to: rows.length + 14 });
+      c.api.timeScale().setVisibleLogicalRange({ from: rows.length - 90, to: rows.length + 14 });
       c.first = rows[0][0];
     } else {
       for (const r of rows.slice(-5)) {
@@ -72,8 +72,9 @@ export function CandleChart({ rows, fills, resting, drawings = NONE }: { rows?: 
     // Fills of one side in one candle share an arrow, so a busy strategy stays readable.
     const groups = new Map<string, { time: number; side: string; count: number; usd: number }>();
     for (const f of fills) {
-      if (f.time < rows[0][0]) continue;
-      const time = f.time - (f.time % step);
+      const at = f.filledAt ?? f.time;
+      if (at < rows[0][0]) continue;
+      const time = at - (at % step);
       const g = groups.get(time + f.side) ?? { time, side: f.side, count: 0, usd: 0 };
       g.count++;
       g.usd += f.valueUsd * Math.min(1, f.filled / f.amount);
@@ -81,7 +82,7 @@ export function CandleChart({ rows, fills, resting, drawings = NONE }: { rows?: 
     }
     c.markers.setMarkers(
       [...groups.values()]
-        .map((g) => ({ time: local(g.time), position: g.side === 'buy' ? ('belowBar' as const) : ('aboveBar' as const), shape: g.side === 'buy' ? ('arrowUp' as const) : ('arrowDown' as const), color: css(g.side === 'buy' ? '--up' : '--down'), text: `${g.side === 'buy' ? 'Buy' : 'Sell'} ${usd(g.usd, 0)}${g.count > 1 ? ` (${g.count})` : ''}` }))
+        .map((g) => ({ time: local(g.time), position: g.side === 'buy' ? ('belowBar' as const) : ('aboveBar' as const), shape: g.side === 'buy' ? ('arrowUp' as const) : ('arrowDown' as const), color: css(g.side === 'buy' ? '--up' : '--down'), text: usd(g.usd, 0), size: 1.6 }))
         .sort((a, b) => Number(a.time) - Number(b.time)),
     );
   }, [fills, rows?.length, theme]);

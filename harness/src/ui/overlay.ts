@@ -9,7 +9,8 @@ export class Overlay implements ISeriesPrimitive<Time> {
   private drawings: Drawing[] = [];
   private start = 0;
   private step = 1;
-  /** Prices that should stay in view, as long as they are near the market. */
+  private rows: number[][] = [];
+  /** Prices that should stay in view if they are close enough. */
   private keep: number[] = [];
 
   constructor(private color: (tone?: Drawing['tone']) => string, private font: string, private back: string) {}
@@ -26,12 +27,18 @@ export class Overlay implements ISeriesPrimitive<Time> {
     this.drawings = drawings;
     this.start = rows[0][0];
     this.step = rows.length > 1 ? rows[1][0] - rows[0][0] : 60_000;
-    const last = rows[rows.length - 1][4];
-    this.keep = [...orderPrices, ...drawings.flatMap((d) => (d.kind === 'trend' ? [] : [d.price, d.price2 ?? d.price]))].filter((p) => Math.abs(p / last - 1) < 0.03);
+    this.rows = rows;
+    this.keep = [...orderPrices, ...drawings.flatMap((d) => (d.kind === 'trend' ? [] : [d.price, d.price2 ?? d.price]))];
     this.redraw?.();
   }
-  autoscaleInfo(): AutoscaleInfo | null {
-    return this.keep.length ? { priceRange: { minValue: Math.min(...this.keep), maxValue: Math.max(...this.keep) } } : null;
+  /** Makes room for nearby orders and levels. Far ones stay off screen, or they would flatten the candles. */
+  autoscaleInfo(from: number, to: number): AutoscaleInfo | null {
+    const seen = this.rows.slice(Math.max(0, Math.floor(from)), Math.max(0, Math.ceil(to)) + 1);
+    if (!seen.length) return null;
+    const [low, high] = [Math.min(...seen.map((r) => r[3])), Math.max(...seen.map((r) => r[2]))];
+    const room = (high - low) * 0.35;
+    const near = this.keep.filter((p) => p > low - room && p < high + room);
+    return near.length ? { priceRange: { minValue: Math.min(...near), maxValue: Math.max(...near) } } : null;
   }
   private x(time: number) {
     return this.chart!.timeScale().logicalToCoordinate(((time - this.start) / this.step) as any);

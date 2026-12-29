@@ -236,6 +236,7 @@ export class Orders {
     this.store.append('journal.jsonl', { event: 'send', origin, order: record });
     try {
       Object.assign(record, await account.broker.place(intent));
+      if (record.filled) record.filledAt = Date.now();
     } catch (e: any) {
       const unknown = ['RequestTimeout', 'NetworkError', 'ExchangeNotAvailable'].includes(e.constructor?.name);
       record.error = `${e.constructor?.name ?? 'Error'}: ${String(e.message).slice(0, 400)}`;
@@ -311,6 +312,7 @@ export class Orders {
       for (const record of this.records.filter((r) => r.account === id && r.status === 'open')) {
         const now = await account.broker.status(record.exchangeId!, record.symbol).catch(() => undefined);
         if (now && (now.status !== record.status || now.filled !== record.filled)) {
+          if (now.filled > record.filled) record.filledAt = Date.now();
           Object.assign(record, now);
           this.persist(record);
           if (now.status === 'filled') this.hooks.notice('info', 'Order filled', `${record.side} ${record.filled} ${record.symbol} at ${record.average?.toPrecision(7)} on ${account.config.name}`);
