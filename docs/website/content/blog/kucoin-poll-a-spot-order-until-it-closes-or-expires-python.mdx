@@ -1,0 +1,58 @@
+---
+title: "Poll a spot order until it closes or expires — KuCoin with CCXT in Python"
+description: "Use CCXT fetch_order in Python on KuCoin. Use an explicit timeout and print the cumulative fill."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, kucoin, orders]
+---
+
+Use an explicit timeout and print the cumulative fill. A canceled order may still have been partly filled.
+
+In CCXT, `fetch_order` looks up an order by its exchange identifier.
+
+## Run the example
+
+Save the code as `example.py`. Set `KUCOIN_API_KEY`, `KUCOIN_SECRET` and `KUCOIN_PASSPHRASE` in the process environment. Use a read-only key. Configure `ORDER_ID` for this run.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+import time
+
+import ccxt
+
+exchange = ccxt.kucoin(
+    {
+        "apiKey": os.environ["KUCOIN_API_KEY"],
+        "secret": os.environ["KUCOIN_SECRET"],
+        "password": os.environ["KUCOIN_PASSPHRASE"],
+    }
+)
+symbol = "BTC/USDT"
+oid = os.environ["ORDER_ID"]
+for _ in range(60):
+    order = exchange.fetch_order(oid, symbol)
+    print(oid, order["status"], order["filled"])
+    if order["status"] in ("closed", "canceled", "expired", "rejected"):
+        break
+    time.sleep(2)
+else:
+    print("Still unresolved")
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

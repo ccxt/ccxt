@@ -1,0 +1,51 @@
+---
+title: "Put exchange and wallet positions in one table — Bybit and Hyperliquid with CCXT in Python"
+description: "Use CCXT fetch_positions in Python on Bybit and Hyperliquid. Keep the venue and settlement currency next to each position."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, hyperliquid, portfolio]
+---
+
+Keep the venue and settlement currency next to each position. The same BTC underlying can have different contract sizes on the two platforms.
+
+In CCXT, `fetch_positions` reads position sizes, margin information and PnL for the selected account.
+
+## Run the example
+
+Save the code as `example.py`. Set `BYBIT_API_KEY`, `BYBIT_SECRET` and `HL_ADDRESS` in the process environment. Use a read-only key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+bybit = ccxt.bybit(
+    {"apiKey": os.environ["BYBIT_API_KEY"], "secret": os.environ["BYBIT_SECRET"]}
+)
+hyperliquid = ccxt.hyperliquid({})
+for x, pair, params in [
+    (bybit, "BTC/USDT:USDT", {}),
+    (hyperliquid, "BTC/USDC:USDC", {"user": os.environ["HL_ADDRESS"]}),
+]:
+    for p in x.fetch_positions([pair], params):
+        print(x.id, pair, p["side"], p["contracts"], p.get("unrealizedPnl"))
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Keep the account, currency and observation time alongside each value. When reconciling changes, separate transfers from trading activity.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

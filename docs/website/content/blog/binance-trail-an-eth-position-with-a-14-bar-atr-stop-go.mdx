@@ -1,0 +1,79 @@
+---
+title: "Trail an ETH position with a 14-bar ATR stop — Binance with CCXT in Go"
+description: "Use CCXT FetchOHLCV in Go on Binance. True range includes gaps from the previous close."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, binance, strategies, backtesting]
+---
+
+True range includes gaps from the previous close. Ratchet the stop upward only after checking whether the previous stop was hit.
+
+In CCXT, `FetchOHLCV` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Set `ENTRY` to a USDT price level. The paper entry happens at the first closed bar whose close is at or above it. All trading decisions stay in the simulation. The script sends no orders. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"math"
+	"os"
+	"strconv"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func main() {
+	e := ccxt.NewBinance(map[string]any{"timeout": 10000})
+	threshold := must(strconv.ParseFloat(os.Getenv("ENTRY"), 64))
+	bars := must(e.FetchOHLCV("ETH/USDT", ccxt.WithFetchOHLCVTimeframe("1h"), ccxt.WithFetchOHLCVLimit(150)))
+	stop := 0.
+	for i := 14; i < len(bars)-1; i++ {
+		bar := bars[i]
+		if stop > 0 && bar.Low <= stop {
+			fmt.Println("paper stop", stop)
+			break
+		}
+		if stop == 0 && bar.Close < threshold {
+			continue
+		}
+		atr := 0.
+		for j := i - 13; j <= i; j++ {
+			p := bars[j-1].Close
+			atr += math.Max(bars[j].High, p) - math.Min(bars[j].Low, p)
+		}
+		if stop == 0 {
+			fmt.Println("paper entry", bar.Close)
+		}
+		stop = math.Max(stop, bar.Close-2*atr/14)
+		fmt.Println(stop)
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Use the signal time to check the decision against the input prices. A simulated fill at a candle close assumes that price was still available after the signal. Include fees and slippage before interpreting returns.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

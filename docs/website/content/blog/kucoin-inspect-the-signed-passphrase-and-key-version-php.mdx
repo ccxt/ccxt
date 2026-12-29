@@ -1,0 +1,53 @@
+---
+title: "Inspect the signed passphrase and key version — KuCoin with CCXT in PHP"
+description: "Use CCXT sign in PHP on KuCoin. Provide the original API passphrase once."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, php, kucoin, security, signing]
+---
+
+Provide the original API passphrase once. The adapter transforms it for the signed request and includes a version header.
+
+In CCXT, `sign` constructs the authenticated request locally.
+
+## Run the example
+
+Save the code as `example.php`. Set `KUCOIN_API_KEY`, `KUCOIN_SECRET` and `KUCOIN_PASSPHRASE` in the process environment. Use a read-only key.
+
+```bash
+composer require ccxt/ccxt
+```
+
+```php
+<?php
+require __DIR__ . '/vendor/autoload.php';
+$e = new \ccxt\kucoin([
+    'apiKey' => getenv('KUCOIN_API_KEY'),
+    'secret' => getenv('KUCOIN_SECRET'),
+    'password' => getenv('KUCOIN_PASSPHRASE'),
+]);
+$req = $e->sign('accounts', ['private'], 'GET');
+$h = $req['headers'];
+if (
+    empty($h['KC-API-SIGN']) ||
+    $h['KC-API-PASSPHRASE'] === getenv('KUCOIN_PASSPHRASE')
+) {
+    throw new Exception('Check credentials');
+}
+echo 'Key version ', $h['KC-API-KEY-VERSION'], PHP_EOL;
+$e->fetch_balance();
+```
+
+```bash
+php example.php
+```
+
+## Check the result
+
+Keep credentials and signed request data out of logs. If a private read fails, check the selected account, network, key permissions and local clock before rotating the key.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

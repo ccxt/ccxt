@@ -1,0 +1,62 @@
+---
+title: "Emit BTC funding metrics every minute — Hyperliquid with CCXT in Go"
+description: "Use CCXT FetchFundingRate in Go on Hyperliquid. Keep the rate as a fraction in metrics storage."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, hyperliquid, funding, derivatives]
+---
+
+Keep the rate as a fraction in metrics storage. Multiply by 100 only when rendering a percentage.
+
+In CCXT, `FetchFundingRate` reads the current funding estimate for a single contract.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"time"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func main() {
+	e := ccxt.NewHyperliquid(map[string]any{"timeout": 10000})
+	s := "BTC/USDC:USDC"
+	for {
+		r := must(e.FetchFundingRate(s))
+		if r.FundingRate != nil {
+			fmt.Printf("btc_funding_rate %g\n", *r.FundingRate)
+		}
+		time.Sleep(time.Minute)
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+A funding rate of 0.0001 equals 0.01% per interval. Multiply by position notional and check the position side to estimate the transfer. Actual cash flows come from account history.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

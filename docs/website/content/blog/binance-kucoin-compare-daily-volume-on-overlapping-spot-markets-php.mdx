@@ -1,0 +1,50 @@
+---
+title: "Compare daily volume on overlapping spot markets — Binance and KuCoin with CCXT in PHP"
+description: "Use CCXT fetch_tickers in PHP on Binance and KuCoin. Use active spot symbols as the intersection key and preserve each venue’s turnover separately."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, php, binance, kucoin, market-data]
+---
+
+Use active spot symbols as the intersection key and preserve each venue’s turnover separately. Missing volume should remain unknown.
+
+In CCXT, `fetch_tickers` returns a collection of tickers keyed by symbol.
+
+## Run the example
+
+Save the code as `example.php`. Public market data requires no API key.
+
+```bash
+composer require ccxt/ccxt
+```
+
+```php
+<?php
+require __DIR__ . '/vendor/autoload.php';
+$e = new \ccxt\binance([]);
+$a = new \ccxt\kucoin([]);
+$left = $e->fetch_tickers(null, ['type' => 'spot']);
+$right = $a->fetch_tickers(null, ['type' => 'spot']);
+foreach (array_intersect_key($left, $right) as $p => $t) {
+    $m = $e->market($p);
+    $n = $a->market($p);
+    if ($m['spot'] && $n['spot'] && $m['active'] && $n['active']) {
+        print_r([$p, $t['quoteVolume'], $right[$p]['quoteVolume']]);
+    }
+}
+```
+
+```bash
+php example.php
+```
+
+## Check the result
+
+Compare the exchange timestamp with your local receipt time where available. A successful response may still carry an old last trade on a thinly traded market.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

@@ -1,0 +1,53 @@
+---
+title: "Compare three ETH spot prices for discrepancies — Bybit, Binance and OKX with CCXT in TypeScript"
+description: "Use CCXT fetchTicker in TypeScript on Bybit, Binance and OKX. Use the same ETH/USDT pair on all venues."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, binance, okx, arbitrage]
+---
+
+Use the same ETH/USDT pair on all venues. The last trade is a screening input and may be older than the current order book. The script prints the three prices sorted from low to high and says whether the gap exceeds 0.5%.
+
+In CCXT, `fetchTicker` retrieves the latest ticker snapshot for one instrument.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.bybit({})
+const a = new ccxt.binance({})
+const b = new ccxt.okx({})
+const rows = await Promise.all(
+  [e, a, b].map(async (x) => {
+    const p = (await x.fetchTicker('ETH/USDT')).last
+    if (p == null) throw Error('No last price on ' + x.id)
+    return { venue: x.id, p }
+  }),
+)
+rows.sort((x, y) => x.p - y.p)
+const gap = rows[2].p / rows[0].p - 1
+console.log(rows, gap, gap > 0.005 ? 'above 0.5%' : 'within 0.5%')
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Last trades and displayed quotes can come from different instants. Check executable depth, fees and settlement currencies at the intended size before treating a gap as an opportunity.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

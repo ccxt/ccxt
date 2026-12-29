@@ -1,0 +1,46 @@
+---
+title: "Retrieve open spot orders over private REST — Bybit with CCXT in PHP"
+description: "Use CCXT fetch_open_orders in PHP on Bybit. Track the remaining amount for each order."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, php, bybit, orders, rest-api]
+---
+
+Track the remaining amount for each order. A partially filled order can still appear in the open list.
+
+In CCXT, `fetch_open_orders` lists orders that may still execute.
+
+## Run the example
+
+Save the code as `example.php`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Use a read-only key.
+
+```bash
+composer require ccxt/ccxt
+```
+
+```php
+<?php
+require __DIR__ . '/vendor/autoload.php';
+$e = new \ccxt\bybit([
+    'apiKey' => getenv('BYBIT_API_KEY'),
+    'secret' => getenv('BYBIT_SECRET'),
+]);
+$s = 'BTC/USDT';
+foreach ($e->fetch_open_orders($s) as $o) {
+    print_r([$o['id'], $o['side'], $o['price'], $o['remaining']]);
+}
+```
+
+```bash
+php example.php
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

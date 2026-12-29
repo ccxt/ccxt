@@ -1,0 +1,59 @@
+---
+title: "Configure a ticker client with timeouts and retries — Binance with CCXT in TypeScript"
+description: "Use CCXT fetchTicker in TypeScript on Binance. Use a trusted HTTPS proxy setting for custom routing."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, binance, error-handling]
+---
+
+Use a trusted HTTPS proxy setting for custom routing. Limit retry logic to reads and propagate authentication or symbol errors immediately.
+
+In CCXT, `fetchTicker` retrieves the latest ticker snapshot for one instrument.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key. Set `TIMEOUT_MS`, `PROXY` and `ATTEMPTS` in the environment or keep the defaults shown in the code.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+import { setTimeout as sleep } from 'node:timers/promises'
+const e = new ccxt.binance({})
+const s = 'BTC/USDT'
+e.timeout = Number(process.env.TIMEOUT_MS ?? 10000)
+if (process.env.PROXY) e.httpsProxy = process.env.PROXY
+async function read<T>(
+  fn: () => Promise<T>,
+  limit = Number(process.env.ATTEMPTS ?? 4),
+): Promise<T> {
+  for (let n = 1; ; n++) {
+    try {
+      return await fn()
+    } catch (err) {
+      if (!(err instanceof ccxt.NetworkError) || n >= limit) throw err
+      await sleep(
+        (err instanceof ccxt.RateLimitExceeded ? 5000 : 1000) * 2 ** (n - 1),
+      )
+    }
+  }
+}
+console.log((await read(() => e.fetchTicker(s))).last)
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+CCXT throttles requests per client by default. Share one instance across retries and keep the retry budget finite. Other processes may share the same exchange quota.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

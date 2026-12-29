@@ -1,0 +1,55 @@
+---
+title: "Cancel one spot order in a demo account — OKX with CCXT in Python"
+description: "Use CCXT cancel_order in Python on OKX. Use demo credentials for both the open order check and the cancellation."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, okx, orders, testnet, rest-api]
+---
+
+Use demo credentials for both the open order check and the cancellation. Require the exact ID before attempting a write.
+
+In CCXT, `cancel_order` requests cancellation of a specific order.
+
+## Run the example
+
+Save the code as `example.py`. Use credentials and account identifiers from the OKX demo environment only. Set `TEST_OKX_API_KEY`, `TEST_OKX_SECRET` and `TEST_OKX_PASSPHRASE` in the process environment. `ORDER_ID` is required and has no default. **Demo account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.okx(
+    {
+        "apiKey": os.environ["TEST_OKX_API_KEY"],
+        "secret": os.environ["TEST_OKX_SECRET"],
+        "password": os.environ["TEST_OKX_PASSPHRASE"],
+    }
+)
+exchange.set_sandbox_mode(True)
+symbol = "BTC/USDT"
+oid = os.environ["ORDER_ID"]
+if oid in {o["id"] for o in exchange.fetch_open_orders(symbol)}:
+    exchange.cancel_order(oid, symbol)
+    print(exchange.fetch_order(oid, symbol)["status"])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

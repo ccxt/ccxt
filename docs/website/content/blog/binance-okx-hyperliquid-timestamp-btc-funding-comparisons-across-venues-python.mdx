@@ -1,0 +1,58 @@
+---
+title: "Timestamp BTC funding comparisons across venues — Binance USD-M, OKX and Hyperliquid with CCXT in Python"
+description: "Use CCXT fetch_funding_rate in Python on Binance USD-M, OKX and Hyperliquid. Record observation time alongside the next settlement."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, okx, hyperliquid, funding, derivatives]
+---
+
+Record observation time alongside the next settlement. Funding forecasts can move between requests.
+
+In CCXT, `fetch_funding_rate` reads the current funding estimate for a single contract.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key. Binance USD-M returns no interval with the funding rate, so `BINANCEUSDM_INTERVAL` is required. Check the contract’s current interval and set it, for example `8h`.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+binanceusdm = ccxt.binanceusdm({})
+okx = ccxt.okx({})
+hyperliquid = ccxt.hyperliquid({})
+for v in [binanceusdm, okx, hyperliquid]:
+    pair = "BTC/USDC:USDC" if v.id == "hyperliquid" else "BTC/USDT:USDT"
+    r = v.fetch_funding_rate(pair)
+    interval = r.get("interval") or os.environ[v.id.upper() + "_INTERVAL"]
+    hours = v.parse_timeframe(interval) / 3600
+    print(
+        v.iso8601(v.milliseconds()),
+        v.id,
+        pair,
+        r["fundingRate"] / hours,
+        "per hour",
+        r.get("fundingDatetime"),
+    )
+```
+
+```bash
+BINANCEUSDM_INTERVAL=8h python example.py
+```
+
+## Check the result
+
+Any venue that omits the interval reads it from the uppercase exchange ID plus `_INTERVAL`. OKX and Hyperliquid return it themselves. Divide the rate by its verified hours before comparing venues.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance USD-M methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

@@ -1,0 +1,58 @@
+---
+title: "Configure bounded retries for a typed client — Bybit with CCXT in TypeScript"
+description: "Use CCXT fetchTicker in TypeScript on Bybit. Set the timeout and attempt budget independently."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, market-data]
+---
+
+Set the timeout and attempt budget independently. Limit retries to transient read failures so invalid arguments fail fast.
+
+In CCXT, `fetchTicker` retrieves the latest ticker snapshot for one instrument.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key. Set `TIMEOUT_MS` and `ATTEMPTS` in the environment or keep the defaults shown in the code.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+import { setTimeout as sleep } from 'node:timers/promises'
+const e = new ccxt.bybit({})
+const s = 'BTC/USDT'
+e.timeout = Number(process.env.TIMEOUT_MS ?? 10000)
+async function read<T>(
+  fn: () => Promise<T>,
+  limit = Number(process.env.ATTEMPTS ?? 4),
+): Promise<T> {
+  for (let n = 1; ; n++) {
+    try {
+      return await fn()
+    } catch (err) {
+      if (!(err instanceof ccxt.NetworkError) || n >= limit) throw err
+      await sleep(
+        (err instanceof ccxt.RateLimitExceeded ? 5000 : 1000) * 2 ** (n - 1),
+      )
+    }
+  }
+}
+console.log((await read(() => e.fetchTicker(s))).last)
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Compare the exchange timestamp with your local receipt time where available. A successful response may still carry an old last trade on a thinly traded market.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

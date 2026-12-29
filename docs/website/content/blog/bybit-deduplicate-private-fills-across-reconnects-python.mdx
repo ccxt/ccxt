@@ -1,0 +1,79 @@
+---
+title: "Deduplicate private fills across reconnects — Bybit with CCXT in Python"
+description: "Use CCXT watch_my_trades in Python on Bybit. Persist execution IDs in SQLite before printing."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, orders, websockets]
+---
+
+Persist execution IDs in SQLite before printing. This suppresses duplicates after a restart, though a crash between commit and output can still lose a line.
+
+In CCXT, `watch_my_trades` delivers account executions as they arrive.
+
+## Run the example
+
+Save the code as `example.py`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Use a read-only key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import asyncio
+import os
+
+import ccxt.pro as ccxt
+
+
+async def main():
+    exchange = ccxt.bybit(
+        {"apiKey": os.environ["BYBIT_API_KEY"], "secret": os.environ["BYBIT_SECRET"]}
+    )
+    symbol = "BTC/USDT"
+    try:
+        import json
+        import sqlite3
+
+        db = sqlite3.connect("journal.db")
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS fills (venue TEXT,pair TEXT,id TEXT,data TEXT,PRIMARY KEY(venue,pair,id))"
+        )
+        while True:
+            for t in await exchange.watch_my_trades(symbol):
+                if not t["id"]:
+                    continue
+                with db:
+                    added = db.execute(
+                        "INSERT OR IGNORE INTO fills VALUES(?,?,?,?)",
+                        (exchange.id, t["symbol"], t["id"], json.dumps(t)),
+                    ).rowcount
+                if added:
+                    print(
+                        t["id"],
+                        t["price"],
+                        t["amount"],
+                        t.get("fee"),
+                        t["info"].get("closedPnl"),
+                        flush=True,
+                    )
+
+    finally:
+        await exchange.close()
+
+
+asyncio.run(main())
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

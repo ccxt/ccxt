@@ -1,0 +1,69 @@
+---
+title: "Inspect a timestamped HMAC-SHA256 account request — Binance with CCXT in Go"
+description: "Use CCXT Sign in Go on Binance. CCXT includes the timestamp in the signed query."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, binance, security, signing]
+---
+
+CCXT includes the timestamp in the signed query. Validate the signature locally and send a fresh read request to avoid replaying an expired URL.
+
+In CCXT, `Sign` constructs the authenticated request locally.
+
+## Run the example
+
+Save the code as `main.go`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. Use a read-only key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"net/url"
+	"os"
+	"strings"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func main() {
+	e := ccxt.NewBinance(map[string]any{"timeout": 10000, "apiKey": os.Getenv("BINANCE_API_KEY"), "secret": os.Getenv("BINANCE_SECRET")})
+	req := e.Sign("account", []any{"private"}, "GET", map[string]any{})
+	u := must(url.Parse(req["url"].(string)))
+	payload, sig, ok := strings.Cut(u.RawQuery, "&signature=")
+	mac := hmac.New(sha256.New, []byte(os.Getenv("BINANCE_SECRET")))
+	mac.Write([]byte(payload))
+	if !ok || u.Query().Get("timestamp") == "" || !hmac.Equal(mac.Sum(nil), must(hex.DecodeString(sig))) {
+		panic("Signature mismatch")
+	}
+	must(e.FetchBalance())
+	fmt.Println("Account readable")
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Keep credentials and signed request data out of logs. If a private read fails, check the selected account, network, key permissions and local clock before rotating the key.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

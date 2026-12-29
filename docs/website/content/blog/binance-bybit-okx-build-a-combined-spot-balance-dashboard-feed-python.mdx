@@ -1,0 +1,68 @@
+---
+title: "Build a combined spot balance dashboard feed — Binance, Bybit and OKX with CCXT in Python"
+description: "Use CCXT fetch_balance in Python on Binance, Bybit and OKX. Use one account snapshot per venue and aggregate only total quantities."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, bybit, okx, balances, portfolio]
+---
+
+Use one account snapshot per venue and aggregate only total quantities. Adding free and used again would count each holding twice. Check Bybit unified wallet scope before combining it with spot-only wallets.
+
+In CCXT, `fetch_balance` returns the wallet amounts grouped by currency.
+
+## Run the example
+
+Save the code as `example.py`. Set `BINANCE_API_KEY`, `BINANCE_SECRET`, `BYBIT_API_KEY`, `BYBIT_SECRET`, `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` in the process environment. Use a read-only key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import json
+import os
+
+import ccxt
+
+binance = ccxt.binance(
+    {"apiKey": os.environ["BINANCE_API_KEY"], "secret": os.environ["BINANCE_SECRET"]}
+)
+bybit = ccxt.bybit(
+    {"apiKey": os.environ["BYBIT_API_KEY"], "secret": os.environ["BYBIT_SECRET"]}
+)
+okx = ccxt.okx(
+    {
+        "apiKey": os.environ["OKX_API_KEY"],
+        "secret": os.environ["OKX_SECRET"],
+        "password": os.environ["OKX_PASSPHRASE"],
+    }
+)
+
+
+def portfolio(*clients):
+    result = {}
+    for client in {v.id: v for v in clients}.values():
+        for coin, amount in client.fetch_balance()["total"].items():
+            if amount:
+                result.setdefault(coin, {})[client.id] = amount
+    return {k: {"total": sum(v.values()), "accounts": v} for k, v in result.items()}
+
+
+print(json.dumps(portfolio(binance, bybit, okx)))
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+For a simple cash balance, 0.2 BTC available and 0.1 BTC reserved gives 0.3 BTC total. Margin accounts may also include debt and collateral adjustments.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

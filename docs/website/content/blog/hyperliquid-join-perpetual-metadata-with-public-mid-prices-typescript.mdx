@@ -1,0 +1,50 @@
+---
+title: "Join perpetual metadata with public mid-prices — Hyperliquid with CCXT in TypeScript"
+description: "Use CCXT publicPostInfo in TypeScript on Hyperliquid. Match each market’s native coin name to the keys of the mid-price snapshot."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, hyperliquid, market-data, derivatives, rest-api]
+---
+
+Match each market’s native coin name to the keys of the mid-price snapshot. The market’s base ID is a numeric asset index and cannot serve as the key. Preserve string prices when passing the snapshot to another service.
+
+The default snapshot covers the main perpetual exchange only. The example skips HIP-3 markets from builder-deployed exchanges.
+
+In CCXT, `publicPostInfo` accesses the native information endpoint through CCXT.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.hyperliquid({})
+const markets = await e.loadMarkets()
+const mids = (await e.publicPostInfo({ type: 'allMids' })) as Record<string, string>
+for (const m of Object.values(markets)) {
+  // HIP-3 markets are absent from the default allMids snapshot.
+  if (!m?.swap || m.info.hip3) continue
+  const coin: unknown = m.info.name
+  if (typeof coin === 'string')
+    console.log(m.symbol, m.precision.amount, mids[coin] ?? 'unavailable')
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Compare the exchange timestamp with your local receipt time where available. A successful response may still carry an old last trade on a thinly traded market.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

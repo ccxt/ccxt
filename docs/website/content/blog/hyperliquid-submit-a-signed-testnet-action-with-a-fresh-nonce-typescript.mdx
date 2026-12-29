@@ -1,0 +1,63 @@
+---
+title: "Submit a signed testnet action with a fresh nonce — Hyperliquid with CCXT in TypeScript"
+description: "Use CCXT createOrder in TypeScript on Hyperliquid. CCXT generates a millisecond nonce while signing the order action."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, hyperliquid, security, orders, signing, testnet]
+---
+
+CCXT generates a millisecond nonce while signing the order action. Within one client it raises the nonce when two actions share a millisecond. A queue keeps submissions from the same agent in order. Separate processes sharing an agent key need their own coordination.
+
+In CCXT, `createOrder` translates the market, side, size and options into an exchange order.
+
+## Run the example
+
+Save the code as `example.mts`. Use credentials and account identifiers from the test network only. Set `TEST_HL_ADDRESS` and `TEST_HL_AGENT_KEY` in the process environment. Configure `SIZE` and `PRICE` for this run. **Testnet only.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+if (process.env.SUBMIT !== 'yes') throw Error('Set SUBMIT=yes to proceed')
+const e = new ccxt.hyperliquid({
+  walletAddress: process.env.TEST_HL_ADDRESS,
+  privateKey: process.env.TEST_HL_AGENT_KEY,
+})
+e.setSandboxMode(true)
+const s = 'BTC/USDC:USDC'
+async function submit(pair: string, size: number, price: number) {
+  if (!(size > 0 && price > 0)) throw Error('Set SIZE and PRICE')
+  return e.createOrder(pair, 'limit', 'buy', size, price, { postOnly: true })
+}
+// CCXT keeps nonces increasing within this client. The queue keeps submissions in order.
+let pending = Promise.resolve()
+function enqueue<T>(action: () => Promise<T>): Promise<T> {
+  const result = pending.then(action)
+  pending = result.then(
+    () => undefined,
+    () => undefined,
+  )
+  return result
+}
+const order = await enqueue(() =>
+  submit(s, Number(process.env.SIZE), Number(process.env.PRICE)),
+)
+console.log(order.id, order.status)
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Keep credentials and signed request data out of logs. If a private read fails, check the selected account, network, key permissions and local clock before rotating the key.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

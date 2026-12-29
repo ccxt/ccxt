@@ -1,0 +1,56 @@
+---
+title: "Run the same moving-average rule on two spot venues — Binance and OKX with CCXT in Python"
+description: "Use CCXT fetch_ohlcv in Python on Binance and OKX. A common candle format lets you pass either client to the strategy."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, okx, strategies, ohlcv]
+---
+
+A common candle format lets you pass either client to the strategy. Different closes can produce different signals at the same time.
+
+In CCXT, `fetch_ohlcv` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key. All trading decisions stay in the simulation. The script sends no orders.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+from statistics import mean
+
+import ccxt
+
+binance = ccxt.binance({})
+okx = ccxt.okx({})
+symbol = "BTC/USDT"
+
+
+def signal(client):
+    rows = client.fetch_ohlcv(symbol, "1h", limit=51)[:-1]
+    c = [r[4] for r in rows]
+    if len(c) != 50:
+        raise ValueError("Short history")
+    return "paper long" if mean(c[-10:]) > mean(c) else "flat"
+
+
+for client in (binance, okx):
+    print(client.id, signal(client))
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Use the signal time to check the decision against the input prices. A simulated fill at a candle close assumes that price was still available after the signal. Include fees and slippage before interpreting returns.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

@@ -1,0 +1,75 @@
+---
+title: "Refresh three perpetual funding quotes concurrently — Binance USD-M, OKX and Hyperliquid with CCXT in Python"
+description: "Use CCXT fetch_funding_rate in Python on Binance USD-M, OKX and Hyperliquid. Record completion time for each venue."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, okx, hyperliquid, funding, derivatives]
+---
+
+Record completion time for each venue. Return exceptions separately so a slow or unavailable venue leaves the remaining quotes usable.
+
+In CCXT, `fetch_funding_rate` reads the current funding estimate for a single contract.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import asyncio
+
+import ccxt.async_support as ccxt
+
+
+async def main():
+    binanceusdm = ccxt.binanceusdm({})
+    okx = ccxt.okx({})
+    hyperliquid = ccxt.hyperliquid({})
+    try:
+
+        async def rate(v):
+            pair = "BTC/USDC:USDC" if v.id == "hyperliquid" else "BTC/USDT:USDT"
+            r = await v.fetch_funding_rate(pair)
+            return (
+                v.id,
+                pair,
+                r["fundingRate"],
+                r.get("interval"),
+                v.iso8601(v.milliseconds()),
+            )
+
+        while True:
+            print(
+                await asyncio.gather(
+                    *(rate(v) for v in [binanceusdm, okx, hyperliquid]),
+                    return_exceptions=True
+                )
+            )
+            await asyncio.sleep(60)
+    finally:
+        await binanceusdm.close()
+        await okx.close()
+        await hyperliquid.close()
+
+
+asyncio.run(main())
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+The rate is a fraction per funding interval. One venue can settle several times during a single settlement period on another venue. Binance USD-M returns no interval with the rate, so that field prints `None` there. Confirm its interval separately.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Binance USD-M methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)
