@@ -1210,10 +1210,10 @@ class kucoin(Exchange, ImplicitAPI):
                             'cost': 20,
                         },
                         'market/index-price': {
-                            'cost': 20,
+                            'cost': 4,
                         },
                         'market/position-tiers': {
-                            'cost': 40,
+                            'cost': 30,
                         },
                         'market/open-interest': {
                             'cost': 20,
@@ -1307,6 +1307,9 @@ class kucoin(Exchange, ImplicitAPI):
                         'dcp/query': {
                             'cost': 4,
                         },
+                        'account/get-dcp': {
+                            'cost': 4,
+                        },
                         'unified/account/leverage': {
                             'cost': 20,
                         },
@@ -1343,9 +1346,12 @@ class kucoin(Exchange, ImplicitAPI):
                             'cost': 40,
                         },
                         'sub-account/canTransferOut': {
-                            'cost': 10,
+                            'cost': 30,
                         },
                         'dcp/set': {
+                            'cost': 4,
+                        },
+                        'account/set-dcp': {
                             'cost': 4,
                         },
                         '{accountMode}/account/modify-leverage-margin-cross': {
@@ -1504,6 +1510,7 @@ class kucoin(Exchange, ImplicitAPI):
                     '330012': InvalidOrder,
                     '330005': InvalidOrder,
                     '100001': OrderNotFound,
+                    '100040': OrderNotFound,
                     '100004': BadRequest,
                     '300003': InsufficientFunds,
                     '300012': InvalidOrder,
@@ -1511,6 +1518,40 @@ class kucoin(Exchange, ImplicitAPI):
                     '300011': InvalidOrder,
                     '300009': InvalidOrder,
                     '330008': InsufficientFunds,
+                    # uta v2 errors, see https://www.kucoin.com/docs-new/v2/error-code/uta-api
+                    '116052': OrderNotFound,
+                    '116101': OrderNotFound,
+                    '116102': OrderNotFound,
+                    '110179': OrderNotFound,
+                    '110103': OrderNotFound,
+                    '116150': InsufficientFunds,
+                    '116307': InsufficientFunds,
+                    '116355': InsufficientFunds,
+                    '331035': InsufficientFunds,
+                    '331036': InsufficientFunds,
+                    '332009': InsufficientFunds,
+                    '110126': InvalidOrder,
+                    '110130': InvalidOrder,
+                    '110148': InvalidOrder,
+                    '110184': InvalidOrder,
+                    '116206': InvalidOrder,
+                    '116190': BadSymbol,
+                    '116403': BadSymbol,
+                    '138004': BadSymbol,
+                    '140100': BadSymbol,
+                    '148000': BadSymbol,
+                    '148001': BadSymbol,
+                    '138003': BadRequest,
+                    '138006': BadRequest,
+                    '148029': BadRequest,
+                    '148011': ExchangeNotAvailable,
+                    '330011': ExchangeNotAvailable,
+                    '110188': RateLimitExceeded,
+                    '111235': RateLimitExceeded,
+                    '330003': RateLimitExceeded,
+                    '400305': RateLimitExceeded,
+                    '429001': RateLimitExceeded,
+                    '411400': PermissionDenied,
                 },
                 'broad': {
                     'pageSize should not greater than 500': BadRequest,
@@ -2222,7 +2263,7 @@ class kucoin(Exchange, ImplicitAPI):
 
         https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-service-status
         https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-service-status
-        https://www.kucoin.com/docs-new/rest/ua/get-service-status
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-service-status
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.type]: spot or swap
@@ -2296,7 +2337,7 @@ class kucoin(Exchange, ImplicitAPI):
         retrieves data on all markets for kucoin
 
         https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-symbols
-        https://www.kucoin.com/docs-new/rest/ua/get-symbol
+        https://www.kucoin.com/docs-new/v2/rest/ua/instrument
         https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-all-symbols
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -2662,10 +2703,9 @@ class kucoin(Exchange, ImplicitAPI):
         #                     "quoteOrderStep": "0.0001",
         #                     "tickSize": "0.0001",
         #                     "feeCurrency": "USDT",
-        #                     "tradingStatus": "1",
-        #                     "marginMode": "2",
+        #                     "tradingStatus": "TradingEnabled",
         #                     "priceLimitRatio": "0.05",
-        #                     "feeCategory": 1,
+        #                     "feeCategory": "classA",
         #                     "makerFeeCoefficient": "1.00",
         #                     "takerFeeCoefficient": "1.00",
         #                     "st": false
@@ -2689,11 +2729,11 @@ class kucoin(Exchange, ImplicitAPI):
         #                     "quoteCurrency": "USDT",
         #                     "maxBaseOrderSize": "1000000",
         #                     "tickSize": "0.1",
-        #                     "tradingStatus": "1",
+        #                     "tradingStatus": "Open",
         #                     "settlementCurrency": "USDT",
         #                     "contractType": "0",
         #                     "isInverse": false,
-        #                     "launchTime": 1585555200000,
+        #                     "tradingStartTime": "1585555200000",
         #                     "expiryTime": null,
         #                     "settlementTime": null,
         #                     "maxPrice": "1000000.0",
@@ -2702,7 +2742,7 @@ class kucoin(Exchange, ImplicitAPI):
         #                     "makerFeeRate": "0.00020",
         #                     "takerFeeRate": "0.00060",
         #                     "settlementFeeRate": null,
-        #                     "maxLeverage": 125,
+        #                     "maxLeverage": "125",
         #                     "indexSourceExchanges": ["okex","binance","kucoin","bybit","bitmart","gateio"],
         #                     "k": "490.0",
         #                     "m": "300.0",
@@ -2732,16 +2772,12 @@ class kucoin(Exchange, ImplicitAPI):
             if (base is None) or (quote is None):
                 continue
             settle = self.safe_currency_code(settleId)
-            hasMargin = self.safe_string(market, 'marginMode')
-            isMarginable = False
-            if hasMargin == '1':
-                isMarginable = True
             symbol = base + '/' + quote
             if settle is not None:
                 symbol += ':' + settle
             contractType = self.safe_string(market, 'contractType')
             expiry = self.safe_integer(market, 'expiryTime')
-            active = self.safe_string(market, 'tradingStatus')
+            tradingStatus = self.safe_string(market, 'tradingStatus')
             type = None
             spot = False
             swap = False
@@ -2749,6 +2785,7 @@ class kucoin(Exchange, ImplicitAPI):
             contract = False
             linear = False
             inverse = False
+            isMarginable = False
             if contractType is not None:
                 contract = True
                 if quote == settle:
@@ -2764,6 +2801,7 @@ class kucoin(Exchange, ImplicitAPI):
             else:
                 type = 'spot'
                 spot = True
+                isMarginable = None  # v2 does not tell which spot pairs support margin trading
             result.append({
                 'id': id,
                 'symbol': symbol,
@@ -2779,12 +2817,12 @@ class kucoin(Exchange, ImplicitAPI):
                 'swap': swap,
                 'future': future,
                 'option': False,
-                'active': (active == '1'),
+                'active': (tradingStatus == 'TradingEnabled') or (tradingStatus == 'Open'),
                 'contract': contract,
                 'linear': linear,
                 'inverse': inverse,
-                'taker': self.safe_number(market, 'makerFeeRate'),
-                'maker': self.safe_number(market, 'takerFeeRate'),
+                'taker': self.safe_number(market, 'takerFeeRate'),
+                'maker': self.safe_number(market, 'makerFeeRate'),
                 'contractSize': self.safe_number(market, 'unitSize'),
                 'expiry': expiry,
                 'expiryDatetime': self.iso8601(expiry),
@@ -2812,7 +2850,7 @@ class kucoin(Exchange, ImplicitAPI):
                         'max': self.safe_number(market, 'maxQuoteOrderSize'),
                     },
                 },
-                'created': self.safe_integer(market, 'launchTime'),
+                'created': self.safe_integer(market, 'tradingStartTime'),
                 'info': market,
             })
         if self.safe_bool(self.options, 'adjustForTimeDifference', False):
@@ -2848,7 +2886,7 @@ class kucoin(Exchange, ImplicitAPI):
         fetches all available currencies on an exchange
 
         https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-currencies
-        https://www.kucoin.com/docs-new/rest/ua/get-currencies
+        https://www.kucoin.com/docs-new/v2/rest/ua/currencies
 
         :param dict params: extra parameters specific to the exchange API endpoint
         :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
@@ -2910,11 +2948,11 @@ class kucoin(Exchange, ImplicitAPI):
         id = self.safe_string(currency, 'currency')
         code = self.safe_currency_code(id)
         networks = {}
-        chains = self.safe_list_2(currency, 'chains', 'items', [])
+        chains = self.safe_list_2(currency, 'chains', 'list', [])
         chainsLength = len(chains)
         for j in range(0, chainsLength):
             chain = self.safe_dict(chains, j, {})
-            chainId = self.safe_string(chain, 'chainId')
+            chainId = self.safe_string_2(chain, 'chainId', 'chain')
             networkCode = self.network_id_to_code(chainId, code)
             if networkCode is not None:
                 networks[networkCode] = {
@@ -3319,6 +3357,8 @@ class kucoin(Exchange, ImplicitAPI):
         baseVolume = self.safe_string_2(ticker, 'vol', 'baseVolume')
         quoteVolume = self.safe_string_2(ticker, 'volValue', 'quoteVolume')
         timestamp = self.safe_integer_n(ticker, ['time', 'datetime', 'timePoint'])
+        if timestamp is None:
+            timestamp = self.safe_integer_product(ticker, 'ts', 0.000001)  # uta futures tickers have their own time in nanoseconds
         return self.safe_ticker({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -3484,7 +3524,7 @@ class kucoin(Exchange, ImplicitAPI):
 
         https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-tickers
         https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-all-tickers
-        https://www.kucoin.com/docs-new/rest/ua/get-ticker
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-ticker
 
         :param str[]|None [symbols]: unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -3574,7 +3614,9 @@ class kucoin(Exchange, ImplicitAPI):
     def parse_spot_or_uta_tickers(self, response: dict, symbolsNormalized: Strings) -> Tickers:
         data = self.safe_dict(response, 'data', {})
         tickers = self.safe_list_2(data, 'ticker', 'list', [])
-        time = self.safe_integer_2(data, 'time', 'ts')
+        time = self.safe_integer(data, 'time')
+        if time is None:
+            time = self.safe_integer_product(data, 'ts', 0.000001)  # uta returns nanoseconds
         result = {}
         for i in range(0, len(tickers)):
             ticker = self.parse_spot_or_uta_ticker(self.extend(tickers[i], {
@@ -3677,7 +3719,7 @@ class kucoin(Exchange, ImplicitAPI):
 
         https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-24hr-stats
         https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-ticker
-        https://www.kucoin.com/docs-new/rest/ua/get-ticker
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-ticker
 
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -3819,7 +3861,7 @@ class kucoin(Exchange, ImplicitAPI):
         #
         timestampString = self.safe_string(ohlcv, 0)
         if timestampString is not None and len(timestampString) <= 10:
-            # kucoin spot and uta return seconds timestamps
+            # kucoin spot returns seconds timestamps
             return [
                 self.safe_timestamp(ohlcv, 0),
                 self.safe_number(ohlcv, 1),
@@ -3829,7 +3871,7 @@ class kucoin(Exchange, ImplicitAPI):
                 self.safe_number(ohlcv, 5),
             ]
         else:
-            # kucoin futures return milliseconds timestamps
+            # kucoin futures and fetchUTAOHLCV () return milliseconds timestamps
             return [
                 self.safe_integer(ohlcv, 0),
                 self.safe_number(ohlcv, 1),
@@ -3845,7 +3887,7 @@ class kucoin(Exchange, ImplicitAPI):
 
         https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-klines
         https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-klines
-        https://www.kucoin.com/docs-new/rest/ua/get-klines
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-klines
 
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
@@ -3874,7 +3916,7 @@ class kucoin(Exchange, ImplicitAPI):
         @ignore
         helper method for fetchOHLCV
 
-        https://www.kucoin.com/docs-new/rest/ua/get-klines
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-klines
 
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
@@ -3919,14 +3961,14 @@ class kucoin(Exchange, ImplicitAPI):
         priceTypePrice, paramsPrice = self.handle_option_string_and_params(paramsMarketType, 'fetchOHLCV', 'price', priceType)
         if priceTypePrice is not None:
             priceTypes = {
-                'mark': 'mark-price',
-                'index': 'index-price',
-                'premiumIndex': 'premium-index',
+                'mark': 'MARK_PRICE',
+                'index': 'INDEX_PRICE',
+                'premiumIndex': 'PREMIUM_INDEX',
             }
-            suffix = self.safe_string(priceTypes, priceTypePrice)
-            if suffix is None:
+            klineType = self.safe_string(priceTypes, priceTypePrice)
+            if klineType is None:
                 raise NotSupported(self.id + ' fetchOHLCV() price parameter must be one of "mark", "index", or "premiumIndex"')
-            request['symbol'] = self.safe_string(market, 'id', '') + '-' + suffix
+            request['klineType'] = klineType
         response = await self.utaGetMarketKline(self.extend(request, paramsPrice))
         #
         #     {
@@ -3935,16 +3977,30 @@ class kucoin(Exchange, ImplicitAPI):
         #             "tradeType": "SPOT",
         #             "symbol": "BTC-USDT",
         #             "list": [
-        #                 ["1762240200","104581.4","104527.1","104620.1","104526.4","5.57665554","583263.661804122"],
-        #                 ["1762240140","104565.6","104581.3","104601.7","104511.3","6.48505114","677973.775916968"],
-        #                 ["1762240080","104621.5","104571.3","104704.7","104571.3","14.51713618","1519468.954060838"]
+        #                 [1798138800,"48581.3","48618.4","48250","48273.8","93.48112454","4524605.628424288"], // time, open, high, low, close, volume, turnover
+        #                 [1798135200,"49469.6","49474.9","48424.3","48581.3","176.1924524","8599147.526171594"]
         #             ]
         #         }
         #     }
         #
         data = self.safe_dict(response, 'data', {})
         result = self.safe_list(data, 'list', [])
-        return self.parse_ohlcvs(result, market, timeframe, sinceResolved, limitResolved)
+        candles = []
+        for i in range(0, len(result)):
+            # uta candles are ordered as open, high, low, close, while classic spot candles are ordered as open, close, high, low
+            # so the time is converted to milliseconds and the rows are parsed like the futures candles
+            # uta counts both sides of every trade, so its volume is twice the volume of the classic candles
+            candle = self.safe_list(result, i, [])
+            volume = self.safe_string(candle, 5)
+            candles.append([
+                self.safe_timestamp(candle, 0),
+                self.safe_string(candle, 1),
+                self.safe_string(candle, 2),
+                self.safe_string(candle, 3),
+                self.safe_string(candle, 4),
+                Precise.string_div(volume, '2'),
+            ])
+        return self.parse_ohlcvs(candles, market, timeframe, sinceResolved, limitResolved)
 
     async def fetch_spot_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
@@ -4105,7 +4161,7 @@ class kucoin(Exchange, ImplicitAPI):
         fetch the deposit address for a currency associated with this account
 
         https://www.kucoin.com/docs-new/rest/account-info/deposit/get-deposit-address-v3/en
-        https://www.kucoin.com/docs-new/rest/ua/get-deposit-address
+        https://www.kucoin.com/docs-new/v2/rest/ua/deposit-address
 
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -4203,6 +4259,9 @@ class kucoin(Exchange, ImplicitAPI):
                 # contains spaces
                 self.check_address(address)
         chainId = self.safe_string(depositAddress, 'chainId')
+        if (chainId is None) and (self.safe_string(depositAddress, 'toAccountType') is not None):
+            # uta returns the chain id as "chain", while classic v2 returns the chain name there
+            chainId = self.safe_string(depositAddress, 'chain')
         return {
             'info': depositAddress,
             'currency': code,
@@ -4214,7 +4273,7 @@ class kucoin(Exchange, ImplicitAPI):
     async def fetch_deposit_addresses_by_network(self, code: str, params: dict = {}) -> DepositAddresses:
         """
         https://www.kucoin.com/docs-new/rest/account-info/deposit/get-deposit-address-v3/en
-        https://www.kucoin.com/docs-new/rest/ua/get-deposit-address
+        https://www.kucoin.com/docs-new/v2/rest/ua/deposit-address
 
         fetch the deposit address for a currency associated with this account
         :param str code: unified currency code
@@ -4247,8 +4306,8 @@ class kucoin(Exchange, ImplicitAPI):
             #                 "address": "0xf30a9b6968183668dbce515bd6449438ab3252b3",
             #                 "memo": "",
             #                 "remark": "",
-            #                 "chainId": "eth",
-            #                 "to": "FUNDING",
+            #                 "chain": "eth",
+            #                 "toAccountType": "FUNDING",
             #                 "expirationDate": 0,
             #                 "currency": "USDT",
             #                 "contractAddress": "0xdac17f958d2ee523a2206206994597c13d831ec7",
@@ -4458,7 +4517,7 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-order
         https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-order-test
         https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-take-profit-and-stop-loss-order
-        https://www.kucoin.com/docs-new/rest/ua/place-order
+        https://www.kucoin.com/docs-new/v2/rest/ua/place-order
 
         :param str symbol: Unified CCXT market symbol
         :param str type: 'limit' or 'market'
@@ -4844,7 +4903,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         helper method for creating uta orders
 
-        https://www.kucoin.com/docs-new/rest/ua/place-order
+        https://www.kucoin.com/docs-new/v2/rest/ua/place-order
 
         :param str symbol: Unified CCXT market symbol
         :param str type: 'limit' or 'market'
@@ -5315,7 +5374,7 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/margin-trading/orders/cancel-stop-order-by-clientoid
         https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-order-by-orderld
         https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-order-by-clientoid
-        https://www.kucoin.com/docs-new/rest/ua/cancel-order
+        https://www.kucoin.com/docs-new/v2/rest/ua/cancel-order
 
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
@@ -5534,7 +5593,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         helper method for cancelling uta orders
 
-        https://www.kucoin.com/docs-new/rest/ua/cancel-order
+        https://www.kucoin.com/docs-new/v2/rest/ua/cancel-order
 
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
@@ -5595,7 +5654,7 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/margin-trading/orders/batch-cancel-stop-orders
         https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-all-orders
         https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-all-stop-orders
-        https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-symbol
+        https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-symbol
 
         :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -5717,7 +5776,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         helper method for cancelling all uta orders
 
-        https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-symbol
+        https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-symbol
 
         :param str symbol: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -5778,8 +5837,8 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-list
         https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-order-list
         https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-stop-order-list
-        https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
-        https://www.kucoin.com/docs-new/rest/ua/get-order-history
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
 
         :param str status: 'active' or 'closed', only 'active' is valid for stop orders
         :param str symbol: unified symbol for the market to retrieve orders from
@@ -6070,8 +6129,8 @@ class kucoin(Exchange, ImplicitAPI):
         """
         helper method for fetching orders by status with uta endpoint
 
-        https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
-        https://www.kucoin.com/docs-new/rest/ua/get-order-history
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
 
         :param str status: 'active' or 'closed', only 'active' is valid for stop orders
         :param str symbol: unified symbol for the market to retrieve orders from
@@ -6203,7 +6262,7 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-stop-order-list
         https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-open-orders
         https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-closed-orders
-        https://www.kucoin.com/docs-new/rest/ua/get-order-history
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
@@ -6236,7 +6295,7 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-open-orders
         https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-closed-orders
         https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-list
-        https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
 
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch open orders for
@@ -6274,7 +6333,7 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-by-clientoid
         https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-order-by-orderld
         https://www.kucoin.com/docs-new/rest/futures-trading/get-stop-order-by-clientoid
-        https://www.kucoin.com/docs-new/rest/ua/get-order-details
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-order-details
 
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
@@ -6459,7 +6518,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         fetch uta order
 
-        https://www.kucoin.com/docs-new/rest/ua/get-order-details
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-order-details
 
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
@@ -7001,7 +7060,7 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/spot-trading/orders/get-trade-history
         https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-trade-history
         https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-trade-history
-        https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
 
         :param str id: order id
         :param str symbol: unified market symbol
@@ -7021,7 +7080,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         https://www.kucoin.com/docs-new/rest/spot-trading/orders/get-trade-history
         https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-trade-history
-        https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
 
         fetch all trades made by the user
         :param str symbol: unified market symbol
@@ -7235,7 +7294,7 @@ class kucoin(Exchange, ImplicitAPI):
 
     async def fetch_my_uta_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-        https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
 
         fetch all trades made by the user
         :param str symbol: unified market symbol
@@ -7320,7 +7379,7 @@ class kucoin(Exchange, ImplicitAPI):
         get the list of most recent trades for a particular symbol
 
         https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-trade-history
-        https://www.kucoin.com/docs-new/rest/ua/get-trades
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-trades
         https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-trade-history
 
         :param str symbol: unified symbol of the market to fetch trades for
@@ -7528,7 +7587,7 @@ class kucoin(Exchange, ImplicitAPI):
             timestamp = self.parse_to_int(nanoseconds / 1000000)
         priceString = self.safe_string_2(trade, 'price', 'dealPrice')
         amountString = self.safe_string_2(trade, 'size', 'amount')
-        side = self.safe_string(trade, 'side')
+        side = self.safe_string_lower(trade, 'side')  # uta returns BUY or SELL
         fee = None
         feeCostString = self.safe_string(trade, 'fee')
         if feeCostString is not None:
@@ -7652,7 +7711,7 @@ class kucoin(Exchange, ImplicitAPI):
             timestamp = self.parse_to_int(nanoseconds / 1000000)
         priceString = self.safe_string_2(trade, 'price', 'dealPrice')
         amountString = self.safe_string_2(trade, 'size', 'amount')
-        side = self.safe_string(trade, 'side')
+        side = self.safe_string_lower(trade, 'side')  # uta returns BUY or SELL
         fee = None
         feeCostString = self.safe_string(trade, 'fee')
         if feeCostString is not None:
@@ -8299,7 +8358,7 @@ class kucoin(Exchange, ImplicitAPI):
 
     def parse_balance_helper(self, entry: dict) -> BalanceAccount:
         account = self.account()
-        account['used'] = self.safe_string_2(entry, 'holdBalance', 'hold')
+        account['used'] = self.safe_string_n(entry, ['holdBalance', 'hold', 'locked'])
         account['free'] = self.safe_string_2(entry, 'availableBalance', 'available')
         account['total'] = self.safe_string_2(entry, 'totalBalance', 'total')
         debt = self.safe_string(entry, 'liability')
@@ -8315,8 +8374,8 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-cross-margin
         https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-isolated-margin
         https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-futures
-        https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-uta
-        https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-classic
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-account-currency-assets-uta
+        https://www.kucoin.com/docs-new/v2/rest/ua/classic-account-balance
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param dict [params.marginMode]: 'cross' or 'isolated', margin type for fetching margin balance
@@ -8541,8 +8600,8 @@ class kucoin(Exchange, ImplicitAPI):
         """
         helper method for fetching balance with unified trading account (uta) endpoint
 
-        https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-uta
-        https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-classic
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-account-currency-assets-uta
+        https://www.kucoin.com/docs-new/v2/rest/ua/classic-account-balance
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.type]: 'unified', 'spot', 'funding', 'cross', 'isolated' or 'swap' (default is 'unified')
@@ -8604,7 +8663,7 @@ class kucoin(Exchange, ImplicitAPI):
         transfer currency internally between wallets on the same account
 
         https://www.kucoin.com/docs-new/rest/account-info/transfer/flex-transfer?lang=en_US&
-        https://www.kucoin.com/docs-new/rest/ua/flex-transfer
+        https://www.kucoin.com/docs-new/v2/rest/ua/flex-transfer
 
         :param str code: unified currency code
         :param float amount: amount to transfer
@@ -8627,7 +8686,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         transfer currency internally between wallets on the same account with uta endpoint
 
-        https://www.kucoin.com/docs-new/rest/ua/flex-transfer
+        https://www.kucoin.com/docs-new/v2/rest/ua/flex-transfer
 
         :param str code: unified currency code
         :param float amount: amount to transfer
@@ -8671,24 +8730,28 @@ class kucoin(Exchange, ImplicitAPI):
         exchangeIds = [] if (self.ids is None) else self.ids
         fromIsolated = (fromId in exchangeIds)
         toIsolated = (toId in exchangeIds)
+        fromAccountTag = 'DEFAULT'
+        toAccountTag = 'DEFAULT'
         if fromIsolated:
-            request['fromAccountSymbol'] = fromId
+            fromAccountTag = fromId
             fromId = 'ISOLATED'
         if toIsolated:
-            request['toAccountSymbol'] = toId
+            toAccountTag = toId
             toId = 'ISOLATED'
         utaAccountsByType = self.options['utaAccountsByType']
         fromId = self.safe_string(utaAccountsByType, fromId, fromId)
         toId = self.safe_string(utaAccountsByType, toId, toId)
         request['fromAccountType'] = fromId.upper()
         request['toAccountType'] = toId.upper()
-        types = {
-            'INTERNAL': '0',
-            'PARENT_TO_SUB': '1',
-            'SUB_TO_PARENT': '2',
-            'SUB_TO_SUB': '3',
+        request['fromAccountTag'] = fromAccountTag  # required, the market id for isolated margin accounts
+        request['toAccountTag'] = toAccountTag
+        transferTypes = {
+            '0': 'INTERNAL',
+            '1': 'PARENT_TO_SUB',
+            '2': 'SUB_TO_PARENT',
+            '3': 'SUB_TO_SUB',
         }
-        request['type'] = self.safe_string(types, transferTypeOption, transferTypeOption)
+        request['transferType'] = self.safe_string(transferTypes, transferTypeOption, transferTypeOption)
         response = await self.utaPrivatePostAccountTransfer(self.extend(request, paramsClientOid))
         #
         #
@@ -9085,7 +9148,7 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-tradehf
         https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-marginhf
         https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-futures
-        https://www.kucoin.com/docs-new/rest/ua/get-account-ledger
+        https://www.kucoin.com/docs-new/v2/rest/ua/account-ledger
 
         :param str [code]: unified currency code, default is None
         :param int [since]: timestamp in ms of the earliest ledger entry, default is None
@@ -9237,7 +9300,8 @@ class kucoin(Exchange, ImplicitAPI):
         methodVersions = self.safe_dict(apiVersions, method, {})
         defaultVersion = self.safe_string(methodVersions, path, self.options['version'])
         version = self.safe_string(params, 'version', defaultVersion)
-        if (self.safe_string(api, 0) == 'utaV2') and (path == 'market/orderbook'):
+        apiName = self.safe_string(api, 0)
+        if ((apiName == 'utaV2') or (apiName == 'utaPrivate')) and (path == 'market/orderbook'):
             # https://www.kucoin.com/docs-new/change-log 2026.11.02: weight depends on the requested depth
             # 5PW <= 20, 20PW <= 100, 50PW <= 500, 250PW above or FULL, doubled like every other cost in this file
             depth = self.safe_integer(params, 'limit')  # undefined for 'FULL'
@@ -9620,7 +9684,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         fetch the rate of interest to borrow a currency for margin trading
 
-        https://www.kucoin.com/docs-new/rest/ua/get-borrowing-rates-and-limits
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-borrowing-rates-and-limits
 
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -9920,8 +9984,8 @@ class kucoin(Exchange, ImplicitAPI):
 
         https://www.kucoin.com/docs-new/rest/margin-trading/debit/modify-leverage // margin
         https://www.kucoin.com/docs-new/rest/futures-trading/positions/modify-cross-margin-leverage // contract
-        https://www.kucoin.com/docs-new/rest/ua/modify-cross-margin-leverage-uta // margin uta
-        https://www.kucoin.com/docs-new/rest/ua/modify-leverage-uta // contract uta
+        https://www.kucoin.com/docs-new/v2/rest/ua/modify-cross-margin-leverage-uta // margin uta
+        https://www.kucoin.com/docs-new/v2/rest/ua/modify-leverage-uta // contract uta
 
         :param int  [leverage]: New leverage multiplier. Must be greater than 1 and up to two decimal places, and cannot be less than the user's current debt leverage or greater than the system's maximum leverage
         :param str [symbol]: unified market symbol
@@ -9975,7 +10039,7 @@ class kucoin(Exchange, ImplicitAPI):
         set the level of leverage for a market
 
         https://www.kucoin.com/docs-new/rest/futures-trading/positions/modify-cross-margin-leverage
-        https://www.kucoin.com/docs-new/rest/ua/modify-leverage-uta
+        https://www.kucoin.com/docs-new/v2/rest/ua/modify-leverage-uta
 
         :param float leverage: the rate of leverage
         :param str symbol: unified market symbol
@@ -10022,7 +10086,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         fetch the current funding rate interval
 
-        https://www.kucoin.com/docs-new/rest/ua/get-current-funding-rate
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-current-funding
         https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-current-funding-rate
 
         :param str symbol: unified market symbol
@@ -10035,7 +10099,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         fetch the current funding rate
 
-        https://www.kucoin.com/docs-new/rest/ua/get-current-funding-rate
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-current-funding
         https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-current-funding-rate
 
         :param str symbol: unified market symbol
@@ -10055,20 +10119,23 @@ class kucoin(Exchange, ImplicitAPI):
             #
             #     {
             #         "code": "200000",
-            #         "data": {
-            #             "symbol": ".ETHUSDTMFPI8H",
-            #             "nextFundingRate": -3.4E-5,
-            #             "fundingTime": 1776700800000,
-            #             "fundingRateCap": 0.00375,
-            #             "fundingRateFloor": -0.00375,
-            #             "currentGranularity": 28800000,
-            #             "newGranularity": 28800000,
-            #             "newGranularityStartTime": 1750147200000
-            #         }
+            #         "data": [
+            #             {
+            #                 "symbol": "ETHUSDTM",
+            #                 "nextFundingRate": "-0.000034",
+            #                 "fundingTime": 1776700800000,
+            #                 "fundingRateCap": "0.00375",
+            #                 "fundingRateFloor": "-0.00375",
+            #                 "currentGranularity": 28800000,
+            #                 "newGranularity": 28800000,
+            #                 "newGranularityStartTime": 1750147200000
+            #             }
+            #         ]
             #     }
             #
             response = await self.utaGetMarketFundingRate(self.extend(request, paramsUta))
-            data = self.safe_dict(response, 'data', {})
+            rates = self.safe_list(response, 'data', [])
+            data = self.safe_dict(rates, 0, {})
             return self.parse_funding_rate(data, market)
         else:
             #
@@ -10138,11 +10205,11 @@ class kucoin(Exchange, ImplicitAPI):
     def parse_funding_rate(self, data: dict, market: Market = None) -> FundingRate:
         # uta
         #     {
-        #         "symbol": ".ETHUSDTMFPI8H",
-        #         "nextFundingRate": -3.4E-5,
+        #         "symbol": "ETHUSDTM",
+        #         "nextFundingRate": "-0.000034",
         #         "fundingTime": 1776700800000,
-        #         "fundingRateCap": 0.00375,
-        #         "fundingRateFloor": -0.00375,
+        #         "fundingRateCap": "0.00375",
+        #         "fundingRateFloor": "-0.00375",
         #         "currentGranularity": 28800000,
         #         "newGranularity": 28800000,
         #         "newGranularityStartTime": 1750147200000
@@ -10163,7 +10230,6 @@ class kucoin(Exchange, ImplicitAPI):
         #
         fundingTimestamp = self.safe_integer(data, 'fundingTime')
         previousFundingTimestamp = self.safe_integer(data, 'timePoint')
-        nextFundingTimestamp = self.safe_integer(data, 'newGranularityStartTime')
         marketId = self.safe_string(data, 'symbol')
         granularity = self.safe_string_2(data, 'granularity', 'currentGranularity')
         return {
@@ -10179,8 +10245,8 @@ class kucoin(Exchange, ImplicitAPI):
             'fundingTimestamp': fundingTimestamp,
             'fundingDatetime': self.iso8601(fundingTimestamp),
             'nextFundingRate': None,
-            'nextFundingTimestamp': nextFundingTimestamp,
-            'nextFundingDatetime': self.iso8601(nextFundingTimestamp),
+            'nextFundingTimestamp': None,
+            'nextFundingDatetime': None,
             'previousFundingRate': None,
             'previousFundingTimestamp': previousFundingTimestamp,
             'previousFundingDatetime': self.iso8601(previousFundingTimestamp),
@@ -10202,7 +10268,7 @@ class kucoin(Exchange, ImplicitAPI):
         fetches historical funding rate prices
 
         https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-public-funding-history
-        https://www.kucoin.com/docs-new/rest/ua/get-history-funding-rate
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-history-funding-rate
 
         :param str symbol: unified symbol of the market to fetch the funding rate history for
         :param int [since]: not used by kucuoinfutures
@@ -10403,7 +10469,7 @@ class kucoin(Exchange, ImplicitAPI):
     async def fetch_position(self, symbol: str, params: dict = {}) -> Position:
         """
         https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-position-details
-        https://www.kucoin.com/docs-new/rest/ua/get-position-list-uta
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-position-list-uta
 
         fetch data on an open position
         :param str symbol: unified market symbol of the market the position is held in
@@ -10504,7 +10570,7 @@ class kucoin(Exchange, ImplicitAPI):
         fetch all open positions
 
         https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-position-list
-        https://www.kucoin.com/docs-new/rest/ua/get-position-list-uta
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-position-list-uta
 
         :param str[]|None symbols: list of unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -10520,7 +10586,7 @@ class kucoin(Exchange, ImplicitAPI):
         if utaOption:
             response = await self.utaPrivateGetAccountModePositionOpenList(self.extend({
                 'accountMode': 'unified',
-                'limit': 200,
+                'pageSize': 200,
             }, paramsUta))
             data = self.safe_list(response, 'data', [])
             return self.parse_positions(data, symbols)
@@ -10580,7 +10646,7 @@ class kucoin(Exchange, ImplicitAPI):
         fetches historical positions
 
         https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-positions-history
-        https://www.kucoin.com/docs-new/rest/ua/get-position-history-uta
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-position-history-uta
 
         :param str[] [symbols]: list of unified market symbols
         :param int [since]: the earliest time in ms to fetch position history for
@@ -10816,7 +10882,7 @@ class kucoin(Exchange, ImplicitAPI):
         cancel multiple orders for contract markets
 
         https://www.kucoin.com/docs-new/3470241e0
-        https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-id
+        https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-id
 
         :param str[] ids: order ids
         :param str symbol: unified symbol of the market the order was made in
@@ -11346,7 +11412,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes
 
-        https://www.kucoin.com/docs-new/rest/ua/get-position-tiers
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-position-tiers
 
         :param str[] symbols: list of unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -11410,7 +11476,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         Retrieves the open interest for a list of symbols
 
-        https://www.kucoin.com/docs-new/rest/ua/get-futures-open-interset
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-futures-open-interest
 
         :param str[] [symbols]: Unified CCXT market symbol
         :param dict [params]: exchange specific parameters
@@ -11467,7 +11533,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         Retrieves the open interest history of a currency
 
-        https://www.kucoin.com/docs-new/rest/ua/get-futures-open-interset
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-futures-open-interest
 
         :param str symbol: Unified CCXT market symbol
         :param str timeframe: '5m', '15m', '30m', '1h', '4h' or '1d'
@@ -11567,7 +11633,9 @@ class kucoin(Exchange, ImplicitAPI):
             endpoint = '/api/v1/' + self.implode_params(path, paramsOmitted)
         isUtaPrivate = False
         if (apiName == 'uta') or (apiName == 'utaPrivate'):
-            utaVersion = 'v2' if ((apiName == 'utaPrivate') and (path == 'account/mode')) else 'v1'
+            # these endpoints were not carried over to v2 under the same path
+            isUtaV1Only = (path in ['market/cross-config', 'dcp/query', 'dcp/set'])
+            utaVersion = 'v1' if isUtaV1Only else 'v2'
             endpoint = '/api/ua/' + utaVersion + '/' + self.implode_params(path, paramsOmitted)
             if apiName == 'utaPrivate':
                 isUtaPrivate = True
@@ -11583,7 +11651,7 @@ class kucoin(Exchange, ImplicitAPI):
             if ((method == 'GET') or (method == 'DELETE')) and (path != 'orders/multi-cancel'):
                 endpoint += '?' + self.rawencode(query)
             else:
-                if (endpoint == '/api/ua/v1/classic/order/place') or (endpoint == '/api/ua/v1/classic/order/place/batch') or (endpoint == '/api/ua/v1/classic/order/cancel') or (endpoint == '/api/ua/v1/classic/order/cancel/batch'):
+                if (endpoint == '/api/ua/v2/classic/order/place') or (endpoint == '/api/ua/v2/classic/order/place/batch') or (endpoint == '/api/ua/v2/classic/order/cancel') or (endpoint == '/api/ua/v2/classic/order/cancel/batch'):
                     endpoint += '?tradeType=' + tradeType
                 endpart = self.json(query)
                 bodyJson = endpart
