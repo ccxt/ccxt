@@ -5104,13 +5104,16 @@ export default class okx extends Exchange {
             request['state'] = 'filled';
         }
         const send = this.omit (query, [ 'method', 'stop', 'trigger', 'trailing' ]);
-        let response: NullableDict = undefined;
+        let responseData: Dict = {};
         if (isAlgoEndpoint) {
-            response = await this.privateGetTradeOrdersAlgoHistory (this.extend (request, send));
+            const response = await this.privateGetTradeOrdersAlgoHistory (this.extend (request, send));
+            responseData = response;
         } else if (methodString === 'privateGetTradeOrdersHistoryArchive') {
-            response = await this.privateGetTradeOrdersHistoryArchive (this.extend (request, send));
+            const response = await this.privateGetTradeOrdersHistoryArchive (this.extend (request, send));
+            responseData = response;
         } else {
-            response = await this.privateGetTradeOrdersHistory (this.extend (request, send));
+            const response = await this.privateGetTradeOrdersHistory (this.extend (request, send));
+            responseData = response;
         }
         //
         //     {
@@ -5207,7 +5210,7 @@ export default class okx extends Exchange {
         //         "msg": ""
         //     }
         //
-        const data = this.safeList (response, 'data', []) as List;
+        const data = this.safeList (responseData, 'data', []) as List;
         return this.parseOrders (data, market, since, limit);
     }
 
