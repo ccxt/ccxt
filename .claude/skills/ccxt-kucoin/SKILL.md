@@ -86,7 +86,7 @@ Generated from `ts/src/kucoin.ts` and `ts/src/pro/kucoin.ts`. Check `exchange.ha
 | Market types | spot, margin, swap, future |
 | `options.defaultType` | not set |
 | Sandbox via `setSandboxMode(true)` | no (`features.<type>.sandbox` is false) |
-| Demo trading via `enableDemoTrading(true)` | no |
+| Demo trading via `enableDemoTrading(true)` | no (do not call it: it does not throw, it leaves the instance without API URLs) |
 | Built-in rate limit | one request per 7.5 ms, weighted per endpoint |
 | CCXT docs (Markdown) | [unified API](https://docs.ccxt.com/docs/exchanges/kucoin.md), [implicit API](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api.md) |
 | Exchange API docs | https://docs.kucoin.com |

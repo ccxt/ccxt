@@ -489,6 +489,8 @@ Install comprehensive language-specific skills for AI coding assistants (Claude 
 npx skills add ccxt/ccxt
 ```
 
+The same command also installs exchange-specific skills for Binance, Bybit, OKX, KuCoin, Bitget, Hyperliquid and Gate (`ccxt-binance`, `ccxt-bybit`, `ccxt-okx`, `ccxt-kucoin`, `ccxt-bitget`, `ccxt-hyperliquid`, `ccxt-gate`). Each covers that exchange's credentials, symbols and market types, testnet or demo trading, known pitfalls, and a reference of the unified methods, order features and `params` it supports, generated from the CCXT source. Read them directly at `https://raw.githubusercontent.com/ccxt/ccxt/master/.claude/skills/ccxt-<exchange>/SKILL.md`.
+
 ---
 
 ## Install

@@ -85,7 +85,7 @@ Generated from `ts/src/gate.ts` and `ts/src/pro/gate.ts`. Check `exchange.has['<
 | Market types | spot, margin, swap, future, option |
 | `options.defaultType` | not set |
 | Sandbox via `setSandboxMode(true)` | yes |
-| Demo trading via `enableDemoTrading(true)` | no |
+| Demo trading via `enableDemoTrading(true)` | no (do not call it: it does not throw, it leaves the instance without API URLs) |
 | Built-in rate limit | one request per 50 ms, weighted per endpoint |
 | CCXT docs (Markdown) | [unified API](https://docs.ccxt.com/docs/exchanges/gate.md), [implicit API](https://docs.ccxt.com/docs/exchanges/gate/implicit-api.md) |
 | Exchange API docs | https://www.gate.com/docs/developers/apiv4/en |

@@ -48,7 +48,7 @@ exchange = ccxt.okx({
 
 ## Demo trading
 
-`setSandboxMode(true)` turns on OKX demo trading: CCXT sends the `x-simulated-trading` header and you must use API keys created in the demo environment. Use `setSandboxMode`, not `enableDemoTrading`: OKX has no separate demo host for the latter to switch to.
+`setSandboxMode(true)` turns on OKX demo trading: CCXT sends the `x-simulated-trading` header and you must use API keys created in the demo environment. Do not call `enableDemoTrading(true)` on OKX. It does not throw, but OKX has no demo URLs for it to switch to, so it leaves the instance without API URLs and every later request fails.
 
 ## Gotchas
 
@@ -82,7 +82,7 @@ Generated from `ts/src/okx.ts` and `ts/src/pro/okx.ts`. Check `exchange.has['<me
 | Market types | spot, margin, swap, future, option |
 | `options.defaultType` | `spot` |
 | Sandbox via `setSandboxMode(true)` | yes |
-| Demo trading via `enableDemoTrading(true)` | no |
+| Demo trading via `enableDemoTrading(true)` | no (do not call it: it does not throw, it leaves the instance without API URLs) |
 | Built-in rate limit | one request per 110 ms, weighted per endpoint |
 | CCXT docs (Markdown) | [unified API](https://docs.ccxt.com/docs/exchanges/okx.md), [implicit API](https://docs.ccxt.com/docs/exchanges/okx/implicit-api.md) |
 | Exchange API docs | https://www.okx.com/docs-v5/en/ |

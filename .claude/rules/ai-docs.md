@@ -15,7 +15,7 @@ Scope: `llms.txt`, `llms-full.txt` and `.claude/skills/ccxt-{typescript,python,p
 `.claude/skills/ccxt-{binance,bybit,okx,kucoin,bitget,hyperliquid,gate}/SKILL.md` are partly generated:
 
 - Everything between `<!-- BEGIN GENERATED REFERENCE ... -->` and `<!-- END GENERATED REFERENCE -->` comes from `build/generate-exchange-skills.ts` (`has`, `features`, `timeframes`, `requiredCredentials`, the JSDoc `params.*` lines of the main methods, and `ts/src/abstract/<id>.ts`). Never edit it by hand: change the exchange source (usually its JSDoc or `describe()`), then run `npm run generate-exchange-skills`.
-- Everything above the marker is hand-written. Every statement there must be checked against `ts/src/<id>.ts` or by running the adapter offline, the same as the language skills. Behaviour is easy to assume wrongly: for example KuCoin's `setSandboxMode(true)` does not throw, it leaves the instance without API URLs.
+- Everything above the marker is hand-written. Every statement there must be checked against `ts/src/<id>.ts` or by running the adapter offline, the same as the language skills. Behaviour is easy to assume wrongly: for example KuCoin's `setSandboxMode(true)` and OKX's `enableDemoTrading(true)` do not throw, they leave the instance without API URLs.
 - When an exchange change alters what the notes say (default market type, sandbox or demo support, a method that starts or stops being supported, a renamed param), update the notes in the same PR.
 
 ## Gate

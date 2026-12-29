@@ -81,7 +81,7 @@ Generated from `ts/src/hyperliquid.ts` and `ts/src/pro/hyperliquid.ts`. Check `e
 | Market types | spot, swap |
 | `options.defaultType` | `swap` |
 | Sandbox via `setSandboxMode(true)` | yes |
-| Demo trading via `enableDemoTrading(true)` | no |
+| Demo trading via `enableDemoTrading(true)` | no (do not call it: it does not throw, it leaves the instance without API URLs) |
 | Built-in rate limit | one request per 50 ms, weighted per endpoint |
 | CCXT docs (Markdown) | [unified API](https://docs.ccxt.com/docs/exchanges/hyperliquid.md), [implicit API](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api.md) |
 | Exchange API docs | https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api |
