@@ -95,3 +95,11 @@ class Future(asyncio.Future):
         out.add_done_callback(_out_done)
 
         return out
+
+
+class SharedFuture(Future):
+
+    def __await__(self):
+        # callers must await this directly, so that each one gets its own mirror
+        # and a cancelled caller does not cancel the login for the others
+        return Future.race([self]).__await__()
