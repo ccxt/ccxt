@@ -4719,6 +4719,10 @@ export default class okx extends Exchange {
             request['limit'] = Math.min (limit, maxLimit); // default 100, max 100
         }
         const algoOrderTypes: Dict = this.options['algoOrderTypes'];
+        const defaultMethod = this.safeString (this.options['fetchOpenOrders'], 'method', 'privateGetTradeOrdersPending');
+        if (this.safeString (paramsPaginate, 'method', defaultMethod) !== undefined) {
+            throw new BadRequest (this.id + ' fetchOpenOrders no longer uses the "method" parameter, for trigger orders use unified approach by setting params["trigger"] = true');
+        }
         let isAlgoEndpoint = false;
         const ordType = this.safeString (paramsPaginate, 'ordType');
         const trigger = this.safeBool2 (paramsPaginate, 'stop', 'trigger');
