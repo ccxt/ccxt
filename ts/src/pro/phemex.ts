@@ -164,8 +164,8 @@ export default class phemex extends phemexRest {
         const symbol = this.safeString (marketResolved, 'symbol');
         const lastString = this.fromEp (this.safeString (ticker, 4), marketValue);
         const last = this.parseNumber (lastString);
-        const quoteVolume = this.parseNumber (this.fromEv (this.safeString (ticker, 6), marketValue));
-        const baseVolume = this.parseNumber (this.fromEv (this.safeString (ticker, 5), marketValue));
+        const quoteVolume = this.safeNumber (ticker, 6);
+        const baseVolume = this.safeNumber (ticker, 5);
         let change: Num = undefined;
         let percentage: Num = undefined;
         let average: Num = undefined;
