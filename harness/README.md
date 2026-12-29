@@ -48,11 +48,13 @@ chat, widgets, panels   key vault, tray   CCXT, strategies, limits, AI loop
 ```bash
 npm test             # offline: limits, approvals, sandbox, backtest, AI loop, MCP
 npm run test:live    # engine against live public prices, with paper money
+npm run test:account # small orders on a demo or testnet account; see the top of the file
 npm run test:app     # the real app, with a scripted model (Linux server: xvfb-run -a)
 ```
 
 ## Limits to know about
 
+- OKX accounts from Europe are the exchange `myokx`, and trade USDC or EUR markets rather than USDT.
 - Backtests cover candle strategies. Order books and tickers are rebuilt from closes, so arbitrage and market making need paper trading to judge. The app warns about this.
 - Paper trading has no queue position, no latency and no market impact, and limits perpetuals to 1x.
 - The value of a real account is what CCXT's default `fetchBalance` and `fetchPositions` return. On exchanges with separate spot and futures wallets, the other wallet is not counted, so the daily loss stop does not see it.

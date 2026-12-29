@@ -345,6 +345,8 @@ export class Orders {
       };
     } catch (e: any) {
       account.error = `${e.constructor?.name ?? 'Error'}: ${String(e.message).slice(0, 300)}`;
+      // OKX keeps its regions apart, so a good key looks missing when it is used on the wrong one.
+      if (account.config.exchange === 'okx' && account.error.includes('50119')) account.error = 'OKX does not know this key. If the account is from Europe, add it as "myokx" instead. If it is from the US, add it as "okxus".';
     }
     account.refreshed = Date.now();
     this.hooks.changed('accounts');
