@@ -7987,12 +7987,93 @@ export default class binance extends Exchange {
             }
         }
         if (isOptionType) {
+            //
+            //     [
+            //         {
+            //             "orderId": 4728833085436977152,
+            //             "symbol": "ETH-230211-1500-C",
+            //             "price": "10.0",
+            //             "quantity": "1.00",
+            //             "executedQty": "0.00",
+            //             "fee": "0",
+            //             "side": "BUY",
+            //             "type": "LIMIT",
+            //             "timeInForce": "GTC",
+            //             "reduceOnly": false,
+            //             "postOnly": false,
+            //             "createTime": 1676083034462,
+            //             "updateTime": 1676083034462,
+            //             "status": "ACCEPTED",
+            //             "avgPrice": "0",
+            //             "source": "API",
+            //             "clientOrderId": "",
+            //             "priceScale": 1,
+            //             "quantityScale": 2,
+            //             "optionSide": "CALL",
+            //             "quoteAsset": "USDT",
+            //             "lastTrade": {"id":"69","time":"1676084430567","price":"24.9","qty":"1.00"},
+            //             "mmp": false
+            //         }
+            //     ]
+            //
             return this.parseOrders (await this.eapiPrivateGetHistoryOrders (this.extend (request, paramsPaginate)), market, since, limitResolved);
         } else if (isLinearType) {
             if (isPortfolioMargin) {
                 if (isConditional === true) {
+                    //
+                    //     [
+                    //         {
+                    //             "newClientStrategyId": "x-xcKtGhcuaf166172ed504cd1bc0396",
+                    //             "strategyId": 3733211,
+                    //             "strategyStatus": "CANCELLED",
+                    //             "strategyType": "STOP",
+                    //             "origQty": "0.010",
+                    //             "price": "35000",
+                    //             "orderId": 0,
+                    //             "reduceOnly": false,
+                    //             "side": "BUY",
+                    //             "positionSide": "BOTH",
+                    //             "stopPrice": "50000",
+                    //             "symbol": "BTCUSDT",
+                    //             "type": "LIMIT",
+                    //             "bookTime": 1707270098774,
+                    //             "updateTime": 1707270119261,
+                    //             "timeInForce": "GTC",
+                    //             "triggerTime": 0,
+                    //             "workingType": "CONTRACT_PRICE",
+                    //             "priceProtect": false,
+                    //             "goodTillDate": 0,
+                    //             "selfTradePreventionMode": "NONE"
+                    //         },
+                    //     ]
+                    //
                     return this.parseOrders (await this.papiGetUmAlgoAllAlgoOrders (this.extend (request, paramsPaginate)), market, since, limitResolved);
                 }
+                //
+                //     [
+                //         {
+                //             "orderId": 259235347005,
+                //             "symbol": "BTCUSDT",
+                //             "status": "CANCELED",
+                //             "clientOrderId": "x-xcKtGhcu402881c9103f42bdb4183b",
+                //             "price": "35000",
+                //             "avgPrice": "0.00000",
+                //             "origQty": "0.010",
+                //             "executedQty": "0",
+                //             "cumQuote": "0",
+                //             "timeInForce": "GTC",
+                //             "type": "LIMIT",
+                //             "reduceOnly": false,
+                //             "side": "BUY",
+                //             "origType": "LIMIT",
+                //             "time": 1707194702167,
+                //             "updateTime": 1707197804748,
+                //             "positionSide": "BOTH",
+                //             "selfTradePreventionMode": "NONE",
+                //             "goodTillDate": 0
+                //         },
+                //     ]
+                //
                 return this.parseOrders (await this.papiGetUmAllOrders (this.extend (request, paramsPaginate)), market, since, limitResolved);
             }
             if (isConditional === true) {
@@ -8071,11 +8152,100 @@ export default class binance extends Exchange {
                 if (isConditional === true) {
                     return this.parseOrders (await this.papiGetCmConditionalAllOrders (this.extend (request, paramsPaginate)), market, since, limitResolved);
                 }
+                //
+                //     [
+                //         {
+                //             "orderId": 71328442983,
+                //             "symbol": "ETHUSD_PERP",
+                //             "pair": "ETHUSD",
+                //             "status": "CANCELED",
+                //             "clientOrderId": "x-xcKtGhcu4b3e3d8515dd4dc5ba9ccc",
+                //             "price": "2000",
+                //             "avgPrice": "0.00",
+                //             "origQty": "1",
+                //             "executedQty": "0",
+                //             "cumBase": "0",
+                //             "timeInForce": "GTC",
+                //             "type": "LIMIT",
+                //             "reduceOnly": false,
+                //             "side": "BUY",
+                //             "origType": "LIMIT",
+                //             "time": 1707197843046,
+                //             "updateTime": 1707197941373,
+                //             "positionSide": "BOTH"
+                //         },
+                //     ]
+                //
                 return this.parseOrders (await this.papiGetCmAllOrders (this.extend (request, paramsPaginate)), market, since, limitResolved);
             }
             if (isConditional === true) {
+                //
+                //    [
+                //        {
+                //            "algoId": 2000001971678755,
+                //            "clientAlgoId": "web_algo_cont_q7vz1kzbvkghwhdoif",
+                //            "algoType": "CONDITIONAL",
+                //            "orderType": "TAKE_PROFIT",
+                //            "symbol": "ETHUSD_PERP",
+                //            "side": "BUY",
+                //            "positionSide": "BOTH",
+                //            "timeInForce": "GTC",
+                //            "quantity": "14",
+                //            "algoStatus": "NEW",
+                //            "actualOrderId": "",
+                //            "actualPrice": "0.00",
+                //            "triggerPrice": "1433.00",
+                //            "price": "1444.00",
+                //            "icebergQuantity": null,
+                //            "tpOrderType": "",
+                //            "selfTradePreventionMode": "EXPIRE_MAKER",
+                //            "workingType": "CONTRACT_PRICE",
+                //            "priceMatch": "NONE",
+                //            "closePosition": false,
+                //            "priceProtect": true,
+                //            "reduceOnly": false,
+                //            "createTime": 1798554763155,
+                //            "updateTime": 1798554763155,
+                //            "triggerTime": 0,
+                //            "goodTillDate": 0,
+                //            "isActivated": false
+                //        },
+                //        ...
+                //
                 return this.parseOrders (await this.dapiPrivateGetAllAlgoOrders (this.extend (request, paramsPaginate)), market, since, limitResolved);
             }
+            //
+            //    [
+            //        {
+            //            "orderId": 178312944222,
+            //            "symbol": "ETHUSD_PERP",
+            //            "status": "NEW",
+            //            "clientOrderId": "web_usdt_6oaetwn5uh0ilkrwt9ahizr",
+            //            "price": "1400",
+            //            "avgPrice": "0.00",
+            //            "origQty": "68",
+            //            "executedQty": "0",
+            //            "cumQuote": "0",
+            //            "cumBase": "0",
+            //            "timeInForce": "GTC",
+            //            "type": "LIMIT",
+            //            "reduceOnly": false,
+            //            "closePosition": false,
+            //            "side": "BUY",
+            //            "positionSide": "BOTH",
+            //            "stopPrice": "0",
+            //            "workingType": "CONTRACT_PRICE",
+            //            "priceMatch": "NONE",
+            //            "selfTradePreventionMode": "EXPIRE_MAKER",
+            //            "goodTillDate": 0,
+            //            "priceProtect": false,
+            //            "origType": "LIMIT",
+            //            "time": 1798554634801,
+            //            "updateTime": 1798554634801,
+            //            "pair": "ETHUSD"
+            //        }
+            //    ]
+            //
             return this.parseOrders (await this.dapiPrivateGetAllOrders (this.extend (request, paramsPaginate)), market, since, limitResolved);
         } else if (isPortfolioMargin) {
             //
@@ -8193,115 +8363,6 @@ export default class binance extends Exchange {
             //
             return this.parseOrders (await this.privateGetAllOrders (this.extend (request, paramsPaginate)), market, since, limitResolved);
         }
-        // options
-        //
-        //     [
-        //         {
-        //             "orderId": 4728833085436977152,
-        //             "symbol": "ETH-230211-1500-C",
-        //             "price": "10.0",
-        //             "quantity": "1.00",
-        //             "executedQty": "0.00",
-        //             "fee": "0",
-        //             "side": "BUY",
-        //             "type": "LIMIT",
-        //             "timeInForce": "GTC",
-        //             "reduceOnly": false,
-        //             "postOnly": false,
-        //             "createTime": 1676083034462,
-        //             "updateTime": 1676083034462,
-        //             "status": "ACCEPTED",
-        //             "avgPrice": "0",
-        //             "source": "API",
-        //             "clientOrderId": "",
-        //             "priceScale": 1,
-        //             "quantityScale": 2,
-        //             "optionSide": "CALL",
-        //             "quoteAsset": "USDT",
-        //             "lastTrade": {"id":"69","time":"1676084430567","price":"24.9","qty":"1.00"},
-        //             "mmp": false
-        //         }
-        //     ]
-        //
-        // inverse portfolio margin
-        //
-        //     [
-        //         {
-        //             "orderId": 71328442983,
-        //             "symbol": "ETHUSD_PERP",
-        //             "pair": "ETHUSD",
-        //             "status": "CANCELED",
-        //             "clientOrderId": "x-xcKtGhcu4b3e3d8515dd4dc5ba9ccc",
-        //             "price": "2000",
-        //             "avgPrice": "0.00",
-        //             "origQty": "1",
-        //             "executedQty": "0",
-        //             "cumBase": "0",
-        //             "timeInForce": "GTC",
-        //             "type": "LIMIT",
-        //             "reduceOnly": false,
-        //             "side": "BUY",
-        //             "origType": "LIMIT",
-        //             "time": 1707197843046,
-        //             "updateTime": 1707197941373,
-        //             "positionSide": "BOTH"
-        //         },
-        //     ]
-        //
-        // linear portfolio margin
-        //
-        //     [
-        //         {
-        //             "orderId": 259235347005,
-        //             "symbol": "BTCUSDT",
-        //             "status": "CANCELED",
-        //             "clientOrderId": "x-xcKtGhcu402881c9103f42bdb4183b",
-        //             "price": "35000",
-        //             "avgPrice": "0.00000",
-        //             "origQty": "0.010",
-        //             "executedQty": "0",
-        //             "cumQuote": "0",
-        //             "timeInForce": "GTC",
-        //             "type": "LIMIT",
-        //             "reduceOnly": false,
-        //             "side": "BUY",
-        //             "origType": "LIMIT",
-        //             "time": 1707194702167,
-        //             "updateTime": 1707197804748,
-        //             "positionSide": "BOTH",
-        //             "selfTradePreventionMode": "NONE",
-        //             "goodTillDate": 0
-        //         },
-        //     ]
-        //
-        // conditional portfolio margin
-        //
-        //     [
-        //         {
-        //             "newClientStrategyId": "x-xcKtGhcuaf166172ed504cd1bc0396",
-        //             "strategyId": 3733211,
-        //             "strategyStatus": "CANCELLED",
-        //             "strategyType": "STOP",
-        //             "origQty": "0.010",
-        //             "price": "35000",
-        //             "orderId": 0,
-        //             "reduceOnly": false,
-        //             "side": "BUY",
-        //             "positionSide": "BOTH",
-        //             "stopPrice": "50000",
-        //             "symbol": "BTCUSDT",
-        //             "type": "LIMIT",
-        //             "bookTime": 1707270098774,
-        //             "updateTime": 1707270119261,
-        //             "timeInForce": "GTC",
-        //             "triggerTime": 0,
-        //             "workingType": "CONTRACT_PRICE",
-        //             "priceProtect": false,
-        //             "goodTillDate": 0,
-        //             "selfTradePreventionMode": "NONE"
-        //         },
-        //     ]
-        //
     }
 
     /**
