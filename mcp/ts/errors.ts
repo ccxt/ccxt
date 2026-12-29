@@ -207,11 +207,13 @@ export function toErrorEnvelope (error: any, context: ErrorContext = {}): Envelo
         hint = 'this is a ccxt-mcp bug or environment problem, not an exchange response — report it at https://github.com/ccxt/ccxt/issues';
     }
     // a timeout/network failure AFTER a mutating call was dispatched means the order may
-    // or may not exist — never auto-retry, reconcile instead
-    if (context.mutating && (code === 'TIMEOUT' || code === 'EXCHANGE_UNAVAILABLE')) {
+    // or may not exist — never auto-retry, reconcile instead. A plain OperationFailed (a valid
+    // request that failed non-deterministically, e.g. binance -1006 "execution status unknown") is the same
+    const operationFailed = (code === 'EXCHANGE_ERROR') && names.includes ('OperationFailed');
+    if (context.mutating && (code === 'TIMEOUT' || code === 'EXCHANGE_UNAVAILABLE' || operationFailed)) {
         code = 'UNKNOWN_OUTCOME';
         retryable = false;
-        hint = 'the write was dispatched but its outcome is unknown — do NOT resubmit; reconcile with get_orders (status "open") '
+        hint = 'the write was dispatched but its outcome is unknown — do NOT resubmit; reconcile with get_orders (status "open", then "closed" — a market order may already be filled) '
             + (context.clientOrderId ? 'looking for clientOrderId ' + context.clientOrderId + ' ' : '')
             + 'before doing anything else';
     }

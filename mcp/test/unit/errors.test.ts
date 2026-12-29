@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isBenignStreamClose, toErrorEnvelope } from '../../ts/errors.js';
+import { ccxt } from '../../ts/ccxt-loader.js';
 
 class ExchangeClosedByUser extends Error {}
 class NetworkError extends Error {}
@@ -27,6 +28,16 @@ test ('a genuine exchange-unavailable (non-DNS) keeps the plain retry hint', () 
     const env: any = toErrorEnvelope (err, { 'exchange': 'binance' });
     assert.equal (env.error.code, 'EXCHANGE_UNAVAILABLE');
     assert.ok (!/local network\/DNS/i.test (env.error.hint), 'a real 503 is not reclassified as local');
+});
+
+test ('a plain OperationFailed after a write is an unknown outcome, not an exchange error', () => {
+    const err = new ccxt.OperationFailed ('binance {"code":-1006,"msg":"An unexpected response was received from the message bus. Execution status unknown."}');
+    const write: any = toErrorEnvelope (err, { 'exchange': 'binance', 'mutating': true });
+    assert.equal (write.error.code, 'UNKNOWN_OUTCOME');
+    assert.equal (write.error.retryable, false);
+    assert.match (write.error.hint, /"closed"/, 'reconcile also looks at closed orders');
+    assert.equal ((toErrorEnvelope (err, { 'exchange': 'binance' }) as any).error.code, 'EXCHANGE_ERROR', 'reads are unchanged');
+    assert.equal ((toErrorEnvelope (new ccxt.BadRequest ('x'), { 'mutating': true }) as any).error.code, 'BAD_REQUEST', 'definite rejections stay as they are');
 });
 
 test ('isBenignStreamClose does not swallow genuine faults', () => {
