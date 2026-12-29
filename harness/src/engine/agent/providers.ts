@@ -181,6 +181,8 @@ class OpenAIProvider implements Provider {
         stream: true,
         stream_options: { include_usage: true },
         ...(this.config.effort ? { reasoning_effort: this.config.effort } : {}),
+        // Claude only reuses the unchanged start of a conversation when asked to. Other models do it by themselves.
+        ...(this.config.baseUrl?.includes('openrouter.ai') && this.config.model.startsWith('anthropic/') ? ({ cache_control: { type: 'ephemeral' } } as object) : {}),
       },
       { signal: req.signal },
     );

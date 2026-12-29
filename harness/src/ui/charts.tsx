@@ -9,7 +9,7 @@ const local = (ms: number) => Math.floor(ms / 1000 - new Date(ms).getTimezoneOff
 function open(el: HTMLElement) {
   return createChart(el, {
     autoSize: true,
-    layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: css('--muted'), fontFamily: css('--chart-font'), fontSize: 11 },
+    layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: css('--muted'), fontFamily: css('--chart-font'), fontSize: Number(css('--chart-size')) },
     grid: { vertLines: { visible: false }, horzLines: { color: css('--line') } },
     rightPriceScale: { borderVisible: false },
     timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 3 },

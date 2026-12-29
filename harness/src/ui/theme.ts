@@ -35,7 +35,7 @@ const apply = () => {
   set.forEach((name) => root.style.removeProperty(name));
   const vars = lookVars();
   if (look) {
-    Object.assign(vars, { '--volume': look.colors.line, '--s1': look.colors.accent, '--s3': look.colors.up });
+    vars['--volume'] = look.colors.line; // chart lines keep their own palette, which is built to be told apart
     if (look.surface === 'blocks') Object.assign(vars, { '--tile-back': tile(look.colors.back, 0.3), '--tile-raised': tile(look.colors.raised, 0.16), '--tile-edge': tile(look.colors.back, 0.3, look.colors.up) });
   }
   set = Object.keys(vars);
@@ -57,7 +57,7 @@ export function setLook(next: Look | undefined) {
   if (JSON.stringify(next) === JSON.stringify(look)) return;
   look = next;
   // Charts measure text when they are drawn, so wait for the font.
-  void document.fonts.load(`14px ${next?.font === 'pixel' ? "'Pixelify Sans'" : "'IBM Plex Sans'"}`).then(apply, apply);
+  void document.fonts.load(`14px ${next?.font === 'pixel' ? "'VT323'" : "'IBM Plex Sans'"}`).then(apply, apply);
 }
 /** Changes whenever any color does, so that charts drawn on a canvas can redraw. */
 export const useTheme = () => useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => version);
