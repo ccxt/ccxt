@@ -2384,6 +2384,20 @@
         ],
         "fetchClosedOrders": [
             {
+                "description": "swap no symbol",
+                "method": "fetchClosedOrders",
+                "url": "https://fapi.binance.com/fapi/v1/allOrders?timestamp=1798546082469&recvWindow=10000&signature=0dce361c0328818a034b77047f996506e81bcd7de8a27537d96a79cb5b693e0b",
+                "input": [
+                    null,
+                    null,
+                    null,
+                    {
+                        "type": "swap"
+                    }
+                ],
+                "output": null
+            },
+            {
                 "description": "closed orders, should not provide limit in the request",
                 "method": "fetchClosedOrders",
                 "url": "https://api.binance.com/api/v3/allOrders?timestamp=1707669100824&symbol=LTCUSDT&recvWindow=10000&signature=e84b020042f478f2d7857ed9544737864d9b2fd23e85f55009bb3b2c6ad62215",
