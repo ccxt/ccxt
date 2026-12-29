@@ -47,6 +47,24 @@ Two further skills cover CCXT tooling rather than a language:
 
 `ccxt-mcp` is *documentation about* the MCP server, not the server itself. Install the **skill** to get help setting the server up; install the **server** ([MCP.md](MCP.md)) to let an agent actually call exchanges. `ccxt-mcp` has no individual installer flag or menu entry — it is installed by `--all` (the default when the script is piped from curl) or by copying it manually.
 
+### Exchange-specific skills
+
+Seven more skills each cover one exchange, in any language: how to authenticate, which symbols and market types it has, how its testnet or demo mode works, the pitfalls that are specific to it, and a reference of the unified methods, order features and `params` it supports.
+
+| Skill | Exchange | Notes |
+|-------|----------|-------|
+| **ccxt-binance** | Binance | spot, margin, USD-M and COIN-M futures, options; spot testnet and demo trading |
+| **ccxt-bybit** | Bybit | V5 API; swap is the default market type; unified accounts; testnet and demo trading |
+| **ccxt-okx** | OKX | key, secret and passphrase; demo trading through sandbox mode |
+| **ccxt-kucoin** | KuCoin | key, secret and passphrase; spot, margin and futures; no sandbox |
+| **ccxt-bitget** | Bitget | key, secret and passphrase; classic and unified accounts; demo trading |
+| **ccxt-hyperliquid** | Hyperliquid | wallet address and private key; USDC-settled perpetuals and spot; testnet |
+| **ccxt-gate** | Gate | market type and settle currency; unified accounts; testnet |
+
+Use one together with a language skill: the language skill explains how to write the code, the exchange skill explains what that exchange accepts. The reference section of each exchange skill is generated from the CCXT source (`npm run generate-exchange-skills`), so it matches the library version it shipped with.
+
+With the install script, `--exchanges` installs all seven and `--exchange=<id>` installs one (for example `--exchange=okx`).
+
 ## Installation
 
 ### Prerequisites

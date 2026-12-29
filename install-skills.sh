@@ -22,7 +22,9 @@ BLUE=$(printf '\033[0;34m')
 NC=$(printf '\033[0m') # No Color
 
 # Skill names (space-separated list instead of a bash array)
-ALL_SKILLS="ccxt-typescript ccxt-python ccxt-php ccxt-csharp ccxt-go ccxt-java ccxt-rust ccxt-cli ccxt-mcp"
+# Exchange-specific skills (credentials, symbols, testnet, supported methods, params)
+EXCHANGE_SKILLS="ccxt-binance ccxt-bybit ccxt-okx ccxt-kucoin ccxt-bitget ccxt-hyperliquid ccxt-gate"
+ALL_SKILLS="ccxt-typescript ccxt-python ccxt-php ccxt-csharp ccxt-go ccxt-java ccxt-rust ccxt-cli ccxt-mcp $EXCHANGE_SKILLS"
 
 # GitHub URL for remote installation
 GITHUB_RAW_URL="https://raw.githubusercontent.com/ccxt/ccxt/master/.claude/skills"
@@ -76,6 +78,9 @@ OPTIONS:
     --java          Install only ccxt-java skill
     --rust          Install only ccxt-rust skill
     --cli           Install only ccxt-cli skill
+    --exchanges     Install the exchange-specific skills (binance, bybit, okx,
+                    kucoin, bitget, hyperliquid, gate)
+    --exchange=ID   Install one exchange-specific skill, e.g. --exchange=okx
     --all           Install all skills (default)
     --remote        Force download from GitHub, even inside the repo
     --github        Alias for --remote
@@ -86,6 +91,7 @@ EXAMPLES:
     $0 --all               # Install all skills
     $0 --typescript        # Install only TypeScript skill
     $0 --python --php      # Install Python and PHP skills
+    $0 --python --exchange=bybit   # Python plus the Bybit skill
     $0 --remote --go       # Install Go skill from GitHub, ignore working tree
 
 The skills will be installed to:
@@ -267,10 +273,11 @@ interactive_mode() {
     echo "  6) ccxt-java       - Java (Java 21+, REST & WebSocket)"
     echo "  7) ccxt-rust       - Rust (async/tokio, REST & WebSocket)"
     echo "  8) ccxt-cli        - Command-line interface (terminal, no code)"
-    echo "  9) All skills      - Install all of the above"
-    echo " 10) Exit            - Cancel installation"
+    echo "  9) Exchange skills - Binance, Bybit, OKX, KuCoin, Bitget, Hyperliquid, Gate"
+    echo " 10) All skills      - Install all of the above"
+    echo " 11) Exit            - Cancel installation"
     echo ""
-    printf 'Enter your choice (1-10): '
+    printf 'Enter your choice (1-11): '
 
     # When the script is piped into sh (curl ... | sh), stdin is the script
     # itself and is already at EOF, so read from the terminal directly.
@@ -312,9 +319,12 @@ interactive_mode() {
             selected_skills="ccxt-cli"
             ;;
         9)
-            selected_skills="$ALL_SKILLS"
+            selected_skills="$EXCHANGE_SKILLS"
             ;;
         10)
+            selected_skills="$ALL_SKILLS"
+            ;;
+        11)
             echo "Installation cancelled."
             exit 0
             ;;
@@ -365,6 +375,22 @@ main() {
                 ;;
             --cli)
                 selected_skills="$selected_skills ccxt-cli"
+                ;;
+            --exchanges)
+                selected_skills="$selected_skills $EXCHANGE_SKILLS"
+                ;;
+            --exchange=*)
+                exchange_skill="ccxt-${1#--exchange=}"
+                case " $EXCHANGE_SKILLS " in
+                    *" $exchange_skill "*)
+                        selected_skills="$selected_skills $exchange_skill"
+                        ;;
+                    *)
+                        print_error "No exchange skill for: ${1#--exchange=}"
+                        echo "Available: $(printf '%s' "$EXCHANGE_SKILLS" | sed 's/ccxt-//g')"
+                        exit 1
+                        ;;
+                esac
                 ;;
             --all)
                 selected_skills="$ALL_SKILLS"
@@ -461,7 +487,10 @@ main() {
     for skill in $selected_skills; do
         lang=$(printf '%s' "$skill" | sed 's/ccxt-//')
         echo "  /$skill"
-        echo "    Get help using CCXT in $lang"
+        case " $EXCHANGE_SKILLS " in
+            *" $skill "*) echo "    Get help using $lang through CCXT" ;;
+            *) echo "    Get help using CCXT in $lang" ;;
+        esac
         echo ""
     done
     echo "You can also ask questions like:"
