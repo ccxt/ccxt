@@ -3369,7 +3369,7 @@ class cryptocom extends Exchange {
         }
         $request = array(
             'instrument_name' => $market['id'],
-            'valuation_type' => 'estimated_funding_rate',
+            'valuation_type' => 'funding_rate',
             'count' => 1,
         );
         $response = $this->v1PublicGetPublicGetValuations($this->extend($request, $params));
