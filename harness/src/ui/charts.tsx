@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { AreaSeries, CandlestickSeries, ColorType, createChart, createSeriesMarkers, CrosshairMode, HistogramSeries, LineSeries, type IChartApi, type ISeriesApi, type ISeriesMarkersPluginApi, type Time } from 'lightweight-charts';
-import type { OrderRecord } from '../shared/types';
+import { AreaSeries, CandlestickSeries, ColorType, createChart, createSeriesMarkers, CrosshairMode, HistogramSeries, LineSeries, LineStyle, type IChartApi, type IPriceLine, type ISeriesApi, type ISeriesMarkersPluginApi, type Time } from 'lightweight-charts';
+import type { Drawing, OrderRecord } from '../shared/types';
+import { usd } from './format';
+import { Overlay } from './overlay';
 import { useTheme } from './theme';
 
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -19,9 +21,12 @@ function open(el: HTMLElement) {
 
 const digits = (p: number) => (p >= 1000 ? 1 : p >= 10 ? 2 : p >= 0.1 ? 4 : 7);
 
-export function CandleChart({ rows, fills }: { rows?: number[][]; fills: OrderRecord[] }) {
+const NONE: Drawing[] = [];
+const worth = (o: OrderRecord) => (o.valueUsd ? usd(o.valueUsd, 0) : String(o.amount));
+
+export function CandleChart({ rows, fills, resting, drawings = NONE }: { rows?: number[][]; fills: OrderRecord[]; resting: OrderRecord[]; drawings?: Drawing[] }) {
   const el = useRef<HTMLDivElement>(null);
-  const chart = useRef<{ api: IChartApi; candles: ISeriesApi<'Candlestick'>; volume: ISeriesApi<'Histogram'>; markers: ISeriesMarkersPluginApi<Time>; first?: number; last: number } | undefined>(undefined);
+  const chart = useRef<{ api: IChartApi; candles: ISeriesApi<'Candlestick'>; volume: ISeriesApi<'Histogram'>; markers: ISeriesMarkersPluginApi<Time>; overlay: Overlay; lines: Map<string, IPriceLine>; first?: number; last: number } | undefined>(undefined);
   const theme = useTheme();
   useEffect(() => {
     const api = open(el.current!);
@@ -30,7 +35,10 @@ export function CandleChart({ rows, fills }: { rows?: number[][]; fills: OrderRe
     const volume = api.addSeries(HistogramSeries, { priceScaleId: '', priceFormat: { type: 'volume' }, color: css('--volume'), lastValueVisible: false, priceLineVisible: false });
     volume.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
     candles.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: 0.2 } });
-    chart.current = { api, candles, volume, markers: createSeriesMarkers(candles, []), last: 0 };
+    const tones = { up, down, accent: css('--accent'), muted: css('--muted') };
+    const overlay = new Overlay((t) => tones[t ?? 'accent'], `${css('--chart-size')}px ${css('--chart-font')}`, css('--bg'));
+    candles.attachPrimitive(overlay);
+    chart.current = { api, candles, volume, markers: createSeriesMarkers(candles, []), overlay, lines: new Map(), last: 0 };
     return () => {
       chart.current = undefined;
       api.remove();
@@ -46,7 +54,7 @@ export function CandleChart({ rows, fills }: { rows?: number[][]; fills: OrderRe
       c.candles.applyOptions({ priceFormat: { type: 'price', precision: d, minMove: 10 ** -d } });
       c.candles.setData(rows.map(bar));
       c.volume.setData(rows.map(vol));
-      c.api.timeScale().setVisibleLogicalRange({ from: rows.length - 120, to: rows.length + 3 });
+      c.api.timeScale().setVisibleLogicalRange({ from: rows.length - 120, to: rows.length + 14 });
       c.first = rows[0][0];
     } else {
       for (const r of rows.slice(-5)) {
@@ -61,13 +69,35 @@ export function CandleChart({ rows, fills }: { rows?: number[][]; fills: OrderRe
     const c = chart.current;
     if (!c || !rows?.length) return;
     const step = rows.length > 1 ? rows[1][0] - rows[0][0] : 60_000;
+    // Fills of one side in one candle share an arrow, so a busy strategy stays readable.
+    const groups = new Map<string, { time: number; side: string; count: number; usd: number }>();
+    for (const f of fills) {
+      if (f.time < rows[0][0]) continue;
+      const time = f.time - (f.time % step);
+      const g = groups.get(time + f.side) ?? { time, side: f.side, count: 0, usd: 0 };
+      g.count++;
+      g.usd += f.valueUsd * Math.min(1, f.filled / f.amount);
+      groups.set(time + f.side, g);
+    }
     c.markers.setMarkers(
-      fills
-        .filter((f) => f.time >= rows[0][0])
-        .map((f) => ({ time: local(f.time - (f.time % step)), position: f.side === 'buy' ? ('belowBar' as const) : ('aboveBar' as const), shape: f.side === 'buy' ? ('arrowUp' as const) : ('arrowDown' as const), color: css(f.side === 'buy' ? '--up' : '--down') }))
+      [...groups.values()]
+        .map((g) => ({ time: local(g.time), position: g.side === 'buy' ? ('belowBar' as const) : ('aboveBar' as const), shape: g.side === 'buy' ? ('arrowUp' as const) : ('arrowDown' as const), color: css(g.side === 'buy' ? '--up' : '--down'), text: `${g.side === 'buy' ? 'Buy' : 'Sell'} ${usd(g.usd, 0)}${g.count > 1 ? ` (${g.count})` : ''}` }))
         .sort((a, b) => Number(a.time) - Number(b.time)),
     );
   }, [fills, rows?.length, theme]);
+  useEffect(() => {
+    const c = chart.current;
+    if (!c || !rows?.length) return;
+    const ids = new Set(resting.map((o) => o.id));
+    for (const [id, line] of c.lines) if (!ids.has(id)) { c.candles.removePriceLine(line); c.lines.delete(id); }
+    for (const o of resting) {
+      const options = { price: o.price!, color: css(o.side === 'buy' ? '--up' : '--down'), lineWidth: 2 as const, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: `${o.side === 'buy' ? 'Buy' : 'Sell'} ${worth(o)}` };
+      const old = c.lines.get(o.id);
+      if (old) old.applyOptions(options);
+      else c.lines.set(o.id, c.candles.createPriceLine(options));
+    }
+    c.overlay.set(drawings, resting.map((o) => o.price!), rows);
+  }, [resting, drawings, rows?.length, theme]);
   return <div ref={el} className="fill" />;
 }
 

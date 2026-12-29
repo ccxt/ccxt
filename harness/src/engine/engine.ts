@@ -99,6 +99,15 @@ export class Engine {
       notice: (...a) => this.notice(...a),
       halt: (reason, by) => this.halt(reason, by),
       layout: (deskId, widgets, mode) => this.layout(deskId, widgets, mode),
+      draw: (deskId, exchange, symbol, drawings, mode) => {
+        const desk = this.desk(deskId);
+        const key = `${exchange}|${symbol}`;
+        const all = [...(mode === 'add' ? (desk.drawings?.[key] ?? []) : []), ...drawings].slice(-24);
+        desk.drawings = { ...desk.drawings, [key]: all };
+        if (!all.length) delete desk.drawings[key];
+        this.dirty.add('desks');
+        return all.length;
+      },
       savePanel: (id, title, html) => this.savePanel(id, title, html),
       setLook: (look) => {
         this.settings.look = look;
@@ -172,6 +181,7 @@ export class Engine {
       strategies: [...this.strategies.views.values()].filter((s) => s.deskId === deskId).map((s) => ({ id: s.id, name: s.name, status: s.status, metrics: s.metrics, error: s.error })),
       watches: this.watches.all.filter((w) => w.deskId === deskId).map((w) => ({ id: w.id, name: w.name, condition: w.condition, action: w.action, error: w.error })),
       layout: desk.widgets.map((w) => ({ kind: w.kind, props: w.props, x: w.x, y: w.y, w: w.w, h: w.h })),
+      drawings: desk.drawings,
       mcpServers: this.mcp.views().map((m) => ({ name: m.name, status: m.status, tools: m.tools, events: m.events })),
       playbooks: this.playbooks().map((p) => `${p.name}: ${p.summary}`),
     };
@@ -494,6 +504,12 @@ export class Engine {
       this.settings.mcp = servers;
       this.saveSettings();
       await this.mcp.sync(servers);
+    },
+    clearDrawings: ({ deskId, exchange, symbol }) => {
+      const desk = this.desk(deskId);
+      const { [`${exchange}|${symbol}`]: _, ...rest } = desk.drawings ?? {};
+      desk.drawings = rest;
+      this.dirty.add('desks');
     },
     clearLook: () => {
       this.settings.look = undefined;

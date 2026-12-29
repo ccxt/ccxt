@@ -173,6 +173,17 @@ export interface PanelSpec {
   version: number;
 }
 
+/** Something the AI drew on a price chart. Times are ms. `price2` is the far edge of a zone or the second point of a trend line. */
+export interface Drawing {
+  kind: 'level' | 'zone' | 'trend' | 'note';
+  price: number;
+  price2?: number;
+  time?: number;
+  time2?: number;
+  label?: string;
+  tone?: 'up' | 'down' | 'accent' | 'muted';
+}
+
 export type DeskState = 'idle' | 'working' | 'blocked' | 'watching';
 
 export interface ChatItem {
@@ -189,6 +200,8 @@ export interface Desk {
   state: DeskState;
   widgets: WidgetSpec[];
   chat: ChatItem[];
+  /** By "exchange|symbol", so they survive a new layout. */
+  drawings?: Record<string, Drawing[]>;
   usage: { input: number; output: number; cached: number };
 }
 

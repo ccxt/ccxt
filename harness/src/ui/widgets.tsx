@@ -11,25 +11,33 @@ const Empty = ({ children }: { children: ReactNode }) => <p className="empty">{c
 const Waiting = ({ error }: { error?: string }) => <Empty>{error ?? 'Waiting for the first update…'}</Empty>;
 const Tag = ({ env }: { env: string }) => <span className={`tag ${env === 'live' ? 'live' : ''}`}>{env === 'live' ? 'Real money' : env === 'paper' ? 'Paper' : env === 'demo' ? 'Demo' : 'Testnet'}</span>;
 
-function Chart({ props }: Props) {
+function Chart({ props, deskId }: Props) {
   const [timeframe, setTimeframe] = useState(props.timeframe ?? '15m');
   useEffect(() => setTimeframe(props.timeframe ?? '15m'), [props.timeframe]);
   const rows = useFeed<number[][]>(`candles|${props.exchange}|${props.symbol}|${timeframe}`);
   const ticker = useFeed<any>(`ticker|${props.exchange}|${props.symbol}`);
-  const { orders, accounts } = useApp();
+  const { orders, accounts, desks } = useApp();
+  const drawings = desks.find((d) => d.id === deskId)?.drawings?.[`${props.exchange}|${props.symbol}`];
   const here = accounts.filter((a) => a.exchange === props.exchange).map((a) => a.id).join();
   const fills = useMemo(() => orders.filter((o) => o.symbol === props.symbol && o.filled > 0 && here.split(',').includes(o.account)), [orders, props.symbol, here]);
+  const resting = useMemo(() => {
+    const mine = accounts.filter((a) => a.exchange === props.exchange);
+    const all = [...mine.flatMap((a) => a.openOrders), ...orders.filter((o) => mine.some((a) => a.id === o.account))];
+    return [...new Map(all.map((o) => [o.exchangeId ?? o.id, o])).values()].filter((o) => o.symbol === props.symbol && o.status === 'open' && o.price);
+  }, [orders, accounts, props.symbol, props.exchange]);
   return (
     <div className="column fill">
       <div className="bar">
         <b className="num big">{price(ticker?.last)}</b>
         <span className={`num ${tone(ticker?.changePct)}`}>{ticker?.changePct !== undefined && signed(ticker.changePct, 2, '%')}</span>
+        {resting.length > 0 && <span className="muted">{resting.length} open {resting.length === 1 ? 'order' : 'orders'}</span>}
         <span className="grow" />
+        {drawings && <button className="link" onClick={() => void call('clearDrawings', { deskId, exchange: props.exchange, symbol: props.symbol })}>Clear drawings</button>}
         <div className="segments" role="group" aria-label="Candle size">
           {['1m', '5m', '15m', '1h', '4h', '1d'].map((t) => <button key={t} aria-pressed={t === timeframe} onClick={() => setTimeframe(t)}>{t}</button>)}
         </div>
       </div>
-      <div className="grow relative">{rows ? <CandleChart key={`${props.exchange}${props.symbol}${timeframe}`} rows={rows} fills={fills} /> : <Waiting />}</div>
+      <div className="grow relative">{rows ? <CandleChart key={`${props.exchange}${props.symbol}${timeframe}`} rows={rows} fills={fills} resting={resting} drawings={drawings} /> : <Waiting />}</div>
     </div>
   );
 }

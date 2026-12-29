@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import ccxt from 'ccxt';
-import type { Approval, StrategyView } from '../../shared/types';
+import type { Approval, Drawing, StrategyView } from '../../shared/types';
 import type { Mcp } from '../mcp';
 import { Markets, type Book } from '../markets';
 import type { News } from '../news';
@@ -30,6 +30,7 @@ export interface ToolHost {
   notice(level: 'info' | 'warn' | 'critical', title: string, text: string, deskId?: string): void;
   halt(reason: string, by: string): Promise<string>;
   layout(deskId: string, widgets: any[], mode: 'replace' | 'add'): any[];
+  draw(deskId: string, exchange: string, symbol: string, drawings: Drawing[], mode: 'replace' | 'add'): number;
   savePanel(id: string | undefined, title: string, html: string, deskId: string): { id: string; version: number };
   playbook(name: string): string;
   savePlaybook(name: string, text: string): void;
@@ -336,7 +337,7 @@ export function buildTools(host: ToolHost) {
     tool({
       name: 'layout_set',
       description: `Arrange the workspace on a grid 12 columns wide; one row is 40 px and about 18 rows fit on screen. "replace" swaps the whole layout, "add" keeps it. Widgets and their props:
-chart {exchange, symbol, timeframe} | book {exchange, symbol} | watchlist {markets: [{exchange, symbol}]} | arbitrage {symbols, exchanges, sizeUsd} | funding {exchanges, symbols} | portfolio {} | orders {} | equity {} | strategy {id} status, log and start/stop | metric {strategy, keys: [names]} live chart of a strategy's metrics | news {query} | ticket {exchange, symbol, account} manual order form | prediction {exchange, outcomes: [{outcome, label}], title} | watches {} | note {markdown} | compare {markets: [{exchange, symbol, label}], timeframe} 2 to 4 prices on one scale, with their correlation | panel {id} your own HTML from panel_save.
+chart {exchange, symbol, timeframe} candles, with your open orders and fills if an account trades that exchange and symbol, and your chart_draw drawings | book {exchange, symbol} | watchlist {markets: [{exchange, symbol}]} | arbitrage {symbols, exchanges, sizeUsd} | funding {exchanges, symbols} | portfolio {} | orders {} | equity {} | strategy {id} status, log and start/stop | metric {strategy, keys: [names]} live chart of a strategy's metrics | news {query} | ticket {exchange, symbol, account} manual order form | prediction {exchange, outcomes: [{outcome, label}], title} | watches {} | note {markdown} | compare {markets: [{exchange, symbol, label}], timeframe} 2 to 4 prices on one scale, with their correlation | panel {id} your own HTML from panel_save.
 Prefer these; use a panel only for something they cannot show. Give the main chart at least w 6, h 9.`,
       input: z.object({ mode: z.enum(['replace', 'add']), widgets: z.array(Widget).max(16) }),
       label: (a) => (a.mode === 'replace' ? 'Arranging the workspace' : 'Adding to the workspace'),
@@ -350,6 +351,26 @@ Prefer these; use a panel only for something they cannot show. Give the main cha
           if (w.kind === 'metric') p.strategy = strategies.get(p.strategy).id;
         }
         return host.layout(ctx.deskId, a.widgets, a.mode);
+      },
+    }),
+    tool({
+      name: 'chart_draw',
+      description: `Draw on the price chart of one market, on every candle size. The user sees it at once. Open orders and fills already appear on a chart of the same exchange and symbol, so do not draw those. Use prices and candle times (ms) you have read, never guesses.
+level {price} horizontal line | zone {price, price2} band, optionally from "time" | trend {time, price, time2, price2} line through two candles, projected onward | note {time, price, label} a remark at one candle.
+tone: up for support or a target, down for resistance or a stop, accent for your plan, muted for context. Labels are 1 to 4 words. Up to 6 drawings read well. "replace" with an empty list clears the chart.`,
+      input: z.object({
+        exchange: z.string(), symbol: z.string(), mode: z.enum(['replace', 'add']),
+        drawings: z.array(z.object({ kind: z.enum(['level', 'zone', 'trend', 'note']), price: z.number().positive(), price2: z.number().positive().optional(), time: z.number().optional(), time2: z.number().optional(), label: z.string().max(40).optional(), tone: z.enum(['up', 'down', 'accent', 'muted']).optional() })).max(12),
+      }),
+      label: (a) => (a.drawings.length ? `Drawing on ${a.symbol}` : `Clearing the drawings on ${a.symbol}`),
+      run: async (a, ctx) => {
+        await markets.market(a.exchange, a.symbol);
+        for (const d of a.drawings) {
+          if ((d.kind === 'zone' || d.kind === 'trend') && d.price2 === undefined) throw new Error(`A ${d.kind} needs price2`);
+          if (d.kind === 'trend' && !(d.time! < d.time2!)) throw new Error('A trend needs time and a later time2, in ms');
+          if (d.kind === 'note' && !(d.time && d.label)) throw new Error('A note needs time and label');
+        }
+        return { onChart: host.draw(ctx.deskId, a.exchange, a.symbol, a.drawings, a.mode) };
       },
     }),
     tool({

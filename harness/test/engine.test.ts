@@ -253,6 +253,16 @@ test('the agent loop: tools, bad arguments, unknown tools', async () => {
   assert.match(results[2], /no tool called/);
   assert.ok(!JSON.stringify(t.mock.requests).includes('sk-hidden') || t.mock.requests.every((r) => !JSON.stringify(r.messages).includes('sk-hidden')), 'the model never sees a key');
 });
+test('the AI draws on a chart, a new layout keeps the drawings, and the user can clear them', async () => {
+  const level = { kind: 'level', price: 100, label: 'Support', tone: 'up' };
+  const draw = (mode: string, drawings: any[]) => ({ name: 'chart_draw', args: { exchange: 'okx', symbol: 'BTC/USDT', mode, drawings } });
+  const t = await chat([{ calls: [draw('replace', [level]), draw('add', [{ kind: 'zone', price: 90 }]), draw('add', [{ kind: 'trend', time: 1, price: 90, time2: 2, price2: 95 }])] }, { calls: [{ name: 'layout_set', args: { mode: 'replace', widgets: [] } }] }, { text: 'Drawn.' }]);
+  await t.idle();
+  assert.deepEqual(t.desk().drawings?.['okx|BTC/USDT'].map((d) => d.kind), ['level', 'trend']);
+  assert.match(JSON.stringify(t.mock.requests[1].messages), /A zone needs price2/);
+  t.engine.rpc.clearDrawings({ deskId: t.desk().id, exchange: 'okx', symbol: 'BTC/USDT' });
+  assert.deepEqual(t.desk().drawings, {});
+});
 test('reading the news in one message makes a later message ask before real money moves', async () => {
   const t = await chat([{ calls: [{ name: 'news_search', args: {} }] }, { text: 'Read it.' }], { mode: 'auto' });
   await t.idle();

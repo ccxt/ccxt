@@ -70,7 +70,7 @@ export class Orders {
   private dayStart: Record<string, { day: number; usd: number }>;
   private queue = new Map<string, Promise<unknown>>();
   private pending: { account: string; time: number; usd: number }[] = [];
-  private timer = setInterval(() => void this.poll(), 15_000);
+  private timer = setInterval(() => void this.poll(), 4_000);
 
   constructor(private store: Store, private markets: Markets, private hooks: OrderHooks) {
     const latest = new Map<string, OrderRecord>();
@@ -297,7 +297,11 @@ export class Orders {
   }
 
   private async poll() {
-    for (const account of this.accounts.values()) await this.refresh(account.config.id);
+    // Resting orders can fill at any moment, so an account that has some is read more often.
+    for (const account of this.accounts.values()) {
+      const waiting = account.state?.open.length || this.records.some((r) => r.account === account.config.id && r.status === 'open');
+      if (waiting || Date.now() - (account.refreshed ?? 0) > 14_000) await this.refresh(account.config.id);
+    }
   }
 
   async refresh(id: string) {
