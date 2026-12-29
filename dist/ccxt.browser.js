@@ -330047,7 +330047,7 @@ class cryptocom extends _abstract_cryptocom_js__rspack_import_0/* ["default"] */
         }
         const request = {
             'instrument_name': market['id'],
-            'valuation_type': 'estimated_funding_rate',
+            'valuation_type': 'funding_rate',
             'count': 1
         };
         const response = await this.v1PublicGetPublicGetValuations(this.extend(request, params));
@@ -392816,7 +392816,7 @@ class htx extends _abstract_htx_js__rspack_import_0/* ["default"] */.A {
                 // },
                 'logo': 'https://user-images.githubusercontent.com/1294454/76137448-22748a80-604e-11ea-8069-6e389271911d.jpg',
                 'hostnames': {
-                    'contract': 'api.hbdm.vn',
+                    'contract': 'api.hbdm.com',
                     'spot': 'api.huobi.pro'
                 },
                 'api': {
@@ -592941,24 +592941,24 @@ class htx extends _htx_js__rspack_import_0/* ["default"] */.A {
                             },
                             'future': {
                                 'linear': {
-                                    'public': 'wss://api.hbdm.vn/linear-swap-ws',
-                                    'private': 'wss://api.hbdm.vn/linear-swap-notification',
-                                    'privateV5': 'wss://api.hbdm.vn/ws/v5/notification'
+                                    'public': 'wss://api.hbdm.com/linear-swap-ws',
+                                    'private': 'wss://api.hbdm.com/linear-swap-notification',
+                                    'privateV5': 'wss://api.hbdm.com/ws/v5/notification'
                                 },
                                 'inverse': {
-                                    'public': 'wss://api.hbdm.vn/ws',
-                                    'private': 'wss://api.hbdm.vn/notification'
+                                    'public': 'wss://api.hbdm.com/ws',
+                                    'private': 'wss://api.hbdm.com/notification'
                                 }
                             },
                             'swap': {
                                 'inverse': {
-                                    'public': 'wss://api.hbdm.vn/swap-ws',
-                                    'private': 'wss://api.hbdm.vn/swap-notification'
+                                    'public': 'wss://api.hbdm.com/swap-ws',
+                                    'private': 'wss://api.hbdm.com/swap-notification'
                                 },
                                 'linear': {
-                                    'public': 'wss://api.hbdm.vn/linear-swap-ws',
-                                    'private': 'wss://api.hbdm.vn/linear-swap-notification',
-                                    'privateV5': 'wss://api.hbdm.vn/ws/v5/notification'
+                                    'public': 'wss://api.hbdm.com/linear-swap-ws',
+                                    'private': 'wss://api.hbdm.com/linear-swap-notification',
+                                    'privateV5': 'wss://api.hbdm.com/ws/v5/notification'
                                 }
                             }
                         },
@@ -592971,24 +592971,24 @@ class htx extends _htx_js__rspack_import_0/* ["default"] */.A {
                             },
                             'future': {
                                 'linear': {
-                                    'public': 'wss://api.hbdm.vn/linear-swap-ws',
-                                    'private': 'wss://api.hbdm.vn/linear-swap-notification',
-                                    'privateV5': 'wss://api.hbdm.vn/ws/v5/notification'
+                                    'public': 'wss://api.hbdm.com/linear-swap-ws',
+                                    'private': 'wss://api.hbdm.com/linear-swap-notification',
+                                    'privateV5': 'wss://api.hbdm.com/ws/v5/notification'
                                 },
                                 'inverse': {
-                                    'public': 'wss://api.hbdm.vn/ws',
-                                    'private': 'wss://api.hbdm.vn/notification'
+                                    'public': 'wss://api.hbdm.com/ws',
+                                    'private': 'wss://api.hbdm.com/notification'
                                 }
                             },
                             'swap': {
                                 'linear': {
-                                    'public': 'wss://api.hbdm.vn/linear-swap-ws',
-                                    'private': 'wss://api.hbdm.vn/linear-swap-notification',
-                                    'privateV5': 'wss://api.hbdm.vn/ws/v5/notification'
+                                    'public': 'wss://api.hbdm.com/linear-swap-ws',
+                                    'private': 'wss://api.hbdm.com/linear-swap-notification',
+                                    'privateV5': 'wss://api.hbdm.com/ws/v5/notification'
                                 },
                                 'inverse': {
-                                    'public': 'wss://api.hbdm.vn/swap-ws',
-                                    'private': 'wss://api.hbdm.vn/swap-notification'
+                                    'public': 'wss://api.hbdm.com/swap-ws',
+                                    'private': 'wss://api.hbdm.com/swap-notification'
                                 }
                             }
                         }
@@ -660116,7 +660116,8 @@ class whitebit extends _abstract_whitebit_js__rspack_import_0/* ["default"] */.A
             '14': 'pending',
             '15': 'pending',
             '16': 'pending',
-            '17': 'pending'
+            '17': 'pending',
+            '26': 'pending'
         };
         return this.safeString(statuses, status, status);
     }
