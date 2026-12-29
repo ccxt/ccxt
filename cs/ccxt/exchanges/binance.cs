@@ -5295,6 +5295,16 @@ public partial class binance : Exchange
                 request["icebergQty"] = this.amountToPrecision(symbol, icebergAmount);
             }
         }
+        if ((isAlgoOrder == true))
+        {
+            string triggerPriceType = this.safeString(paramsStp, "triggerPriceType");
+            if ((triggerPriceType != null))
+            {
+                Dictionary<string, object> types = new Dictionary<string, object>() { { "last", "CONTRACT_PRICE" }, { "mark", "MARK_PRICE" } };
+                request["workingType"] = this.safeString(types, triggerPriceType, triggerPriceType);
+                omitKeys.Add("triggerPriceType");
+            }
+        }
         Dictionary<string, object> requestParams = this.omit(paramsStp, omitKeys);
         return this.extend(request, requestParams);
     }
@@ -5923,6 +5933,7 @@ public partial class binance : Exchange
     * @param {boolean} [params.trigger] set to true if you would like to fetch portfolio margin account conditional orders
     * @param {boolean} [params.stock] set to true if you would like to fetch tokenized stock orders
     * @param {string} [params.subType] "linear" or "inverse"
+    * @param {boolean} [params.warnWithoutSymbol] whether to warn if symbol is not provided
     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
     */
     public async override Task<List<ccxt.Order>> FetchOpenOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
@@ -5960,7 +5971,9 @@ public partial class binance : Exchange
         {
             bool? warnWithoutSymbol = this.safeBool((this.options != null && this.options.ContainsKey("fetchOpenOrders") ? this.options["fetchOpenOrders"] : null), "warnWithoutSymbol");
             bool? optValue = this.safeBool(this.options, "warnOnFetchOpenOrdersWithoutSymbol");
-            if ((((optValue == true)) || (((optValue == null) && ((warnWithoutSymbol == true))))))
+            (bool? paramValue, IDictionary<string, object> paramsSymbolWarn) = this.handleParamBool(paramsMarginMode, "warnWithoutSymbol");
+            paramsMarginMode = paramsSymbolWarn;
+            if ((((paramValue != false)) && ((((optValue == true)) || (((optValue == null) && ((warnWithoutSymbol == true))))))))
             {
                 throw new ExchangeError((((this.id + " fetchOpenOrders() WARNING: fetching open orders without specifying a symbol has stricter rate limits (10 times more for spot, 40 times more for other markets) compared to requesting with symbol argument. To acknowledge this warning, set ") + this.id) + ".options[\"fetchOpenOrders\"][\"warnWithoutSymbol\"] = false to suppress this warning message."));
             }

@@ -1,0 +1,66 @@
+---
+title: "Read perpetual account value alongside open positions — Hyperliquid with CCXT in Go"
+description: "Use CCXT FetchPositions in Go on Hyperliquid. Query the same public address for both snapshots."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, hyperliquid, portfolio, derivatives]
+---
+
+Query the same public address for both snapshots. The clearinghouse account value excludes separate spot holdings under the standard account model.
+
+In CCXT, `FetchPositions` reads position sizes, margin information and PnL for the selected account.
+
+## Run the example
+
+Save the code as `main.go`. Set `HL_ADDRESS` in the process environment. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"os"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	e := ccxt.NewHyperliquid(map[string]any{"timeout": 10000})
+	params := map[string]any{"user": os.Getenv("HL_ADDRESS"), "type": "swap"}
+	bal := must(e.FetchBalance(params))
+	fmt.Println("USDC", val(bal.Total["USDC"]))
+	for _, p := range must(e.FetchPositions(ccxt.WithFetchPositionsParams(map[string]any{"user": os.Getenv("HL_ADDRESS")}))) {
+		fmt.Println(val(p.Symbol), val(p.Contracts), val(p.UnrealizedPnl))
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Keep the account, currency and observation time alongside each value. When reconciling changes, separate transfers from trading activity.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

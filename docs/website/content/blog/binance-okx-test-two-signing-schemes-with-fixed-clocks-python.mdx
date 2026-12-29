@@ -1,0 +1,61 @@
+---
+title: "Test two signing schemes with fixed clocks — Binance and OKX with CCXT in Python"
+description: "Use CCXT sign in Python on Binance and OKX. Use one fixed instant and synthetic credentials."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, okx, security, testing, signing]
+---
+
+Use one fixed instant and synthetic credentials. Verify the hex digest of the query separately from the Base64 digest of the timestamp and path.
+
+In CCXT, `sign` constructs the authenticated request locally.
+
+## Run the example
+
+Save the code as `example.py`. This example runs locally without sending a request.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import base64
+import hmac
+from urllib.parse import urlsplit
+
+import ccxt
+
+binance = ccxt.binance({})
+okx = ccxt.okx({})
+binance.apiKey = binance.secret = "demo"
+binance.nonce = lambda: 1700000000000
+url = urlsplit(binance.sign("account", ["private"], "GET", {"recvWindow": 5000})["url"])
+query, signature = url.query.split("&signature=")
+assert query == "timestamp=1700000000000&recvWindow=5000"
+assert hmac.compare_digest(
+    signature, hmac.digest(b"demo", query.encode(), "sha256").hex()
+)
+print("Query verified")
+okx.apiKey = okx.secret = okx.password = "demo"
+okx.milliseconds = lambda: 1700000000000
+headers = okx.sign("account/balance", ["private"], "GET", {"ccy": "BTC"})["headers"]
+payload = b"2023-11-14T22:13:20.000ZGET/api/v5/account/balance?ccy=BTC"
+assert (
+    headers["OK-ACCESS-SIGN"]
+    == base64.b64encode(hmac.digest(b"demo", payload, "sha256")).decode()
+)
+print("Path verified")
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Both fixtures use the same instant, represented as milliseconds for the query and an ISO timestamp for the path. Change one parameter and check that the corresponding assertion fails.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

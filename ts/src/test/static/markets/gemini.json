@@ -492,7 +492,7 @@
         "subType": "linear",
         "taker": 0.004,
         "maker": 0.002,
-        "contractSize": 0.1,
+        "contractSize": 1,
         "expiry": null,
         "expiryDatetime": null,
         "strike": null,

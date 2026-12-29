@@ -934,6 +934,7 @@ fetch all unfilled currently open orders
 | params.trigger | <code>boolean</code> | No | set to true if you would like to fetch portfolio margin account conditional orders |
 | params.stock | <code>boolean</code> | No | set to true if you would like to fetch tokenized stock orders |
 | params.subType | <code>string</code> | No | "linear" or "inverse" |
+| params.warnWithoutSymbol | <code>boolean</code> | No | whether to warn if symbol is not provided |
 
 
 ```javascript

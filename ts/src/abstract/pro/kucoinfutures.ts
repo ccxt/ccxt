@@ -1282,11 +1282,11 @@ abstract class kucoin extends _kucoin {
     }
 
     override utaGetMarketIndexPrice (params = {}): Promise<Dict> {
-        return this.request ('market/index-price', [ 'uta' ], 'GET', params, { 'cost': 20 });
+        return this.request ('market/index-price', [ 'uta' ], 'GET', params, { 'cost': 4 });
     }
 
     override utaGetMarketPositionTiers (params = {}): Promise<Dict> {
-        return this.request ('market/position-tiers', [ 'uta' ], 'GET', params, { 'cost': 40 });
+        return this.request ('market/position-tiers', [ 'uta' ], 'GET', params, { 'cost': 30 });
     }
 
     override utaGetMarketOpenInterest (params = {}): Promise<Dict> {
@@ -1401,6 +1401,10 @@ abstract class kucoin extends _kucoin {
         return this.request ('dcp/query', [ 'utaPrivate' ], 'GET', params, { 'cost': 4 });
     }
 
+    override utaPrivateGetAccountGetDcp (params = {}): Promise<Dict> {
+        return this.request ('account/get-dcp', [ 'utaPrivate' ], 'GET', params, { 'cost': 4 });
+    }
+
     override utaPrivateGetUnifiedAccountLeverage (params = {}): Promise<Dict> {
         return this.request ('unified/account/leverage', [ 'utaPrivate' ], 'GET', params, { 'cost': 20 });
     }
@@ -1446,11 +1450,15 @@ abstract class kucoin extends _kucoin {
     }
 
     override utaPrivatePostSubAccountCanTransferOut (params = {}): Promise<Dict> {
-        return this.request ('sub-account/canTransferOut', [ 'utaPrivate' ], 'POST', params, { 'cost': 10 });
+        return this.request ('sub-account/canTransferOut', [ 'utaPrivate' ], 'POST', params, { 'cost': 30 });
     }
 
     override utaPrivatePostDcpSet (params = {}): Promise<Dict> {
         return this.request ('dcp/set', [ 'utaPrivate' ], 'POST', params, { 'cost': 4 });
+    }
+
+    override utaPrivatePostAccountSetDcp (params = {}): Promise<Dict> {
+        return this.request ('account/set-dcp', [ 'utaPrivate' ], 'POST', params, { 'cost': 4 });
     }
 
     override utaPrivatePostAccountModeAccountModifyLeverageMarginCross (params = {}): Promise<Dict> {

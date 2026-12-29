@@ -1187,10 +1187,10 @@ class kucoin extends Exchange {
                             'cost' => 20,
                         ),
                         'market/index-price' => array(
-                            'cost' => 20,
+                            'cost' => 4,
                         ),
                         'market/position-tiers' => array(
-                            'cost' => 40,
+                            'cost' => 30,
                         ),
                         'market/open-interest' => array(
                             'cost' => 20,
@@ -1284,6 +1284,9 @@ class kucoin extends Exchange {
                         'dcp/query' => array(
                             'cost' => 4,
                         ),
+                        'account/get-dcp' => array(
+                            'cost' => 4,
+                        ),
                         'unified/account/leverage' => array(
                             'cost' => 20,
                         ),
@@ -1320,9 +1323,12 @@ class kucoin extends Exchange {
                             'cost' => 40,
                         ),
                         'sub-account/canTransferOut' => array(
-                            'cost' => 10,
+                            'cost' => 30,
                         ),
                         'dcp/set' => array(
+                            'cost' => 4,
+                        ),
+                        'account/set-dcp' => array(
                             'cost' => 4,
                         ),
                         '{accountMode}/account/modify-leverage-margin-cross' => array(
@@ -1481,6 +1487,7 @@ class kucoin extends Exchange {
                     '330012' => '\\ccxt\\InvalidOrder',
                     '330005' => '\\ccxt\\InvalidOrder',
                     '100001' => '\\ccxt\\OrderNotFound',
+                    '100040' => '\\ccxt\\OrderNotFound',
                     '100004' => '\\ccxt\\BadRequest',
                     '300003' => '\\ccxt\\InsufficientFunds',
                     '300012' => '\\ccxt\\InvalidOrder',
@@ -1488,6 +1495,40 @@ class kucoin extends Exchange {
                     '300011' => '\\ccxt\\InvalidOrder',
                     '300009' => '\\ccxt\\InvalidOrder',
                     '330008' => '\\ccxt\\InsufficientFunds',
+                    // uta v2 errors, see https://www.kucoin.com/docs-new/v2/error-code/uta-api
+                    '116052' => '\\ccxt\\OrderNotFound',
+                    '116101' => '\\ccxt\\OrderNotFound',
+                    '116102' => '\\ccxt\\OrderNotFound',
+                    '110179' => '\\ccxt\\OrderNotFound',
+                    '110103' => '\\ccxt\\OrderNotFound',
+                    '116150' => '\\ccxt\\InsufficientFunds',
+                    '116307' => '\\ccxt\\InsufficientFunds',
+                    '116355' => '\\ccxt\\InsufficientFunds',
+                    '331035' => '\\ccxt\\InsufficientFunds',
+                    '331036' => '\\ccxt\\InsufficientFunds',
+                    '332009' => '\\ccxt\\InsufficientFunds',
+                    '110126' => '\\ccxt\\InvalidOrder',
+                    '110130' => '\\ccxt\\InvalidOrder',
+                    '110148' => '\\ccxt\\InvalidOrder',
+                    '110184' => '\\ccxt\\InvalidOrder',
+                    '116206' => '\\ccxt\\InvalidOrder',
+                    '116190' => '\\ccxt\\BadSymbol',
+                    '116403' => '\\ccxt\\BadSymbol',
+                    '138004' => '\\ccxt\\BadSymbol',
+                    '140100' => '\\ccxt\\BadSymbol',
+                    '148000' => '\\ccxt\\BadSymbol',
+                    '148001' => '\\ccxt\\BadSymbol',
+                    '138003' => '\\ccxt\\BadRequest',
+                    '138006' => '\\ccxt\\BadRequest',
+                    '148029' => '\\ccxt\\BadRequest',
+                    '148011' => '\\ccxt\\ExchangeNotAvailable',
+                    '330011' => '\\ccxt\\ExchangeNotAvailable',
+                    '110188' => '\\ccxt\\RateLimitExceeded',
+                    '111235' => '\\ccxt\\RateLimitExceeded',
+                    '330003' => '\\ccxt\\RateLimitExceeded',
+                    '400305' => '\\ccxt\\RateLimitExceeded',
+                    '429001' => '\\ccxt\\RateLimitExceeded',
+                    '411400' => '\\ccxt\\PermissionDenied',
                 ),
                 'broad' => array(
                     'pageSize should not greater than 500' => '\\ccxt\\BadRequest',
@@ -2203,7 +2244,7 @@ class kucoin extends Exchange {
          *
          * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-service-status
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-service-status
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-service-status
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-service-status
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params.type] spot or swap
@@ -2281,7 +2322,7 @@ class kucoin extends Exchange {
          * retrieves data on all markets for kucoin
          *
          * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-symbols
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-symbol
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/instrument
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-all-symbols
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -2672,10 +2713,9 @@ class kucoin extends Exchange {
         //                     "quoteOrderStep": "0.0001",
         //                     "tickSize": "0.0001",
         //                     "feeCurrency": "USDT",
-        //                     "tradingStatus": "1",
-        //                     "marginMode": "2",
+        //                     "tradingStatus": "TradingEnabled",
         //                     "priceLimitRatio": "0.05",
-        //                     "feeCategory": 1,
+        //                     "feeCategory": "classA",
         //                     "makerFeeCoefficient": "1.00",
         //                     "takerFeeCoefficient": "1.00",
         //                     "st": false
@@ -2699,11 +2739,11 @@ class kucoin extends Exchange {
         //                     "quoteCurrency": "USDT",
         //                     "maxBaseOrderSize": "1000000",
         //                     "tickSize": "0.1",
-        //                     "tradingStatus": "1",
+        //                     "tradingStatus": "Open",
         //                     "settlementCurrency": "USDT",
         //                     "contractType": "0",
         //                     "isInverse": false,
-        //                     "launchTime": 1585555200000,
+        //                     "tradingStartTime": "1585555200000",
         //                     "expiryTime": null,
         //                     "settlementTime": null,
         //                     "maxPrice": "1000000.0",
@@ -2712,7 +2752,7 @@ class kucoin extends Exchange {
         //                     "makerFeeRate": "0.00020",
         //                     "takerFeeRate": "0.00060",
         //                     "settlementFeeRate": null,
-        //                     "maxLeverage": 125,
+        //                     "maxLeverage": "125",
         //                     "indexSourceExchanges": ["okex","binance","kucoin","bybit","bitmart","gateio"],
         //                     "k": "490.0",
         //                     "m": "300.0",
@@ -2743,18 +2783,13 @@ class kucoin extends Exchange {
                 continue;
             }
             $settle = $this->safe_currency_code($settleId);
-            $hasMargin = $this->safe_string($market, 'marginMode');
-            $isMarginable = false;
-            if ($hasMargin === '1') {
-                $isMarginable = true;
-            }
             $symbol = $base . '/' . $quote;
             if ($settle !== null) {
                 $symbol .= ':' . $settle;
             }
             $contractType = $this->safe_string($market, 'contractType');
             $expiry = $this->safe_integer($market, 'expiryTime');
-            $active = $this->safe_string($market, 'tradingStatus');
+            $tradingStatus = $this->safe_string($market, 'tradingStatus');
             $type = null;
             $spot = false;
             $swap = false;
@@ -2762,6 +2797,7 @@ class kucoin extends Exchange {
             $contract = false;
             $linear = false;
             $inverse = false;
+            $isMarginable = false;
             if ($contractType !== null) {
                 $contract = true;
                 if ($quote === $settle) {
@@ -2779,6 +2815,7 @@ class kucoin extends Exchange {
             } else {
                 $type = 'spot';
                 $spot = true;
+                $isMarginable = null; // v2 does not tell which spot pairs support margin trading
             }
             $result[] = array(
                 'id' => $id,
@@ -2795,12 +2832,12 @@ class kucoin extends Exchange {
                 'swap' => $swap,
                 'future' => $future,
                 'option' => false,
-                'active' => ($active === '1'),
+                'active' => ($tradingStatus === 'TradingEnabled') || ($tradingStatus === 'Open'),
                 'contract' => $contract,
                 'linear' => $linear,
                 'inverse' => $inverse,
-                'taker' => $this->safe_number($market, 'makerFeeRate'),
-                'maker' => $this->safe_number($market, 'takerFeeRate'),
+                'taker' => $this->safe_number($market, 'takerFeeRate'),
+                'maker' => $this->safe_number($market, 'makerFeeRate'),
                 'contractSize' => $this->safe_number($market, 'unitSize'),
                 'expiry' => $expiry,
                 'expiryDatetime' => $this->iso8601($expiry),
@@ -2828,7 +2865,7 @@ class kucoin extends Exchange {
                         'max' => $this->safe_number($market, 'maxQuoteOrderSize'),
                     ),
                 ),
-                'created' => $this->safe_integer($market, 'launchTime'),
+                'created' => $this->safe_integer($market, 'tradingStartTime'),
                 'info' => $market,
             );
         }
@@ -2872,7 +2909,7 @@ class kucoin extends Exchange {
          * fetches all available currencies on an exchange
          *
          * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-currencies
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-currencies
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/currencies
          *
          * @param {array} $params extra parameters specific to the exchange API endpoint
          * @param {boolean} [$params.uta] set to true for the unified trading account (uta), defaults to false
@@ -2937,11 +2974,11 @@ class kucoin extends Exchange {
         $id = $this->safe_string($currency, 'currency');
         $code = $this->safe_currency_code($id);
         $networks = array();
-        $chains = $this->safe_list_2($currency, 'chains', 'items', array());
+        $chains = $this->safe_list_2($currency, 'chains', 'list', array());
         $chainsLength = count($chains);
         for ($j = 0; $j < $chainsLength; $j++) {
             $chain = $this->safe_dict($chains, $j, array());
-            $chainId = $this->safe_string($chain, 'chainId');
+            $chainId = $this->safe_string_2($chain, 'chainId', 'chain');
             $networkCode = $this->network_id_to_code($chainId, $code);
             if ($networkCode !== null) {
                 $networks[$networkCode] = array(
@@ -3369,6 +3406,9 @@ class kucoin extends Exchange {
         $baseVolume = $this->safe_string_2($ticker, 'vol', 'baseVolume');
         $quoteVolume = $this->safe_string_2($ticker, 'volValue', 'quoteVolume');
         $timestamp = $this->safe_integer_n($ticker, array('time', 'datetime', 'timePoint'));
+        if ($timestamp === null) {
+            $timestamp = $this->safe_integer_product($ticker, 'ts', 0.000001); // uta futures tickers have their own time in nanoseconds
+        }
         return $this->safe_ticker(array(
             'symbol' => $symbol,
             'timestamp' => $timestamp,
@@ -3539,7 +3579,7 @@ class kucoin extends Exchange {
          *
          * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-tickers
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-all-tickers
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-ticker
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-ticker
          *
          * @param {string[]|undefined} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -3635,7 +3675,10 @@ class kucoin extends Exchange {
     public function parse_spot_or_uta_tickers(array $response, ?array $symbolsNormalized): array {
         $data = $this->safe_dict($response, 'data', array());
         $tickers = $this->safe_list_2($data, 'ticker', 'list', array());
-        $time = $this->safe_integer_2($data, 'time', 'ts');
+        $time = $this->safe_integer($data, 'time');
+        if ($time === null) {
+            $time = $this->safe_integer_product($data, 'ts', 0.000001); // uta returns nanoseconds
+        }
         $result = array();
         for ($i = 0; $i < count($tickers); $i++) {
             $ticker = $this->parse_spot_or_uta_ticker($this->extend($tickers[$i], array(
@@ -3744,7 +3787,7 @@ class kucoin extends Exchange {
          *
          * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-24hr-stats
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-ticker
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-ticker
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-ticker
          *
          * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -3892,7 +3935,7 @@ class kucoin extends Exchange {
         //
         $timestampString = $this->safe_string($ohlcv, 0);
         if ($timestampString !== null && mb_strlen($timestampString) <= 10) {
-            // kucoin spot and uta return seconds timestamps
+            // kucoin spot returns seconds timestamps
             return array(
                 $this->safe_timestamp($ohlcv, 0),
                 $this->safe_number($ohlcv, 1),
@@ -3902,7 +3945,7 @@ class kucoin extends Exchange {
                 $this->safe_number($ohlcv, 5),
             );
         } else {
-            // kucoin futures return milliseconds timestamps
+            // kucoin futures and fetchUTAOHLCV () return milliseconds timestamps
             return array(
                 $this->safe_integer($ohlcv, 0),
                 $this->safe_number($ohlcv, 1),
@@ -3920,7 +3963,7 @@ class kucoin extends Exchange {
          *
          * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-klines
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-klines
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-klines
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-klines
          *
          * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
@@ -3952,7 +3995,7 @@ class kucoin extends Exchange {
          * @ignore
          * helper method for fetchOHLCV
          *
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-klines
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-klines
          *
          * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
@@ -4002,15 +4045,15 @@ class kucoin extends Exchange {
         list($priceTypePrice, $paramsPrice) = $this->handle_option_string_and_params($paramsMarketType, 'fetchOHLCV', 'price', $priceType);
         if ($priceTypePrice !== null) {
             $priceTypes = array(
-                'mark' => 'mark-price',
-                'index' => 'index-price',
-                'premiumIndex' => 'premium-index',
+                'mark' => 'MARK_PRICE',
+                'index' => 'INDEX_PRICE',
+                'premiumIndex' => 'PREMIUM_INDEX',
             );
-            $suffix = $this->safe_string($priceTypes, $priceTypePrice);
-            if ($suffix === null) {
+            $klineType = $this->safe_string($priceTypes, $priceTypePrice);
+            if ($klineType === null) {
                 throw new NotSupported($this->id . ' fetchOHLCV() price parameter must be one of "mark", "index", or "premiumIndex"');
             }
-            $request['symbol'] = $this->safe_string($market, 'id', '') . '-' . $suffix;
+            $request['klineType'] = $klineType;
         }
         $response = $this->utaGetMarketKline($this->extend($request, $paramsPrice));
         //
@@ -4020,16 +4063,31 @@ class kucoin extends Exchange {
         //             "tradeType": "SPOT",
         //             "symbol": "BTC-USDT",
         //             "list": [
-        //                 ["1762240200","104581.4","104527.1","104620.1","104526.4","5.57665554","583263.661804122"],
-        //                 ["1762240140","104565.6","104581.3","104601.7","104511.3","6.48505114","677973.775916968"],
-        //                 ["1762240080","104621.5","104571.3","104704.7","104571.3","14.51713618","1519468.954060838"]
+        //                 [1798138800,"48581.3","48618.4","48250","48273.8","93.48112454","4524605.628424288"], // time, open, high, low, close, volume, turnover
+        //                 [1798135200,"49469.6","49474.9","48424.3","48581.3","176.1924524","8599147.526171594"]
         //             ]
         //         }
         //     }
         //
         $data = $this->safe_dict($response, 'data', array());
         $result = $this->safe_list($data, 'list', array());
-        return $this->parse_ohlcvs($result, $market, $timeframe, $sinceResolved, $limitResolved);
+        $candles = array();
+        for ($i = 0; $i < count($result); $i++) {
+            // uta candles are ordered as open, high, low, close, while classic spot candles are ordered as open, close, high, low
+            // so the time is converted to milliseconds and the rows are parsed like the futures candles
+            // uta counts both sides of every trade, so its volume is twice the volume of the classic candles
+            $candle = $this->safe_list($result, $i, array());
+            $volume = $this->safe_string($candle, 5);
+            $candles[] = array(
+                $this->safe_timestamp($candle, 0),
+                $this->safe_string($candle, 1),
+                $this->safe_string($candle, 2),
+                $this->safe_string($candle, 3),
+                $this->safe_string($candle, 4),
+                Precise::string_div($volume, '2'),
+            );
+        }
+        return $this->parse_ohlcvs($candles, $market, $timeframe, $sinceResolved, $limitResolved);
     }
 
     public function fetch_spot_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -4205,7 +4263,7 @@ class kucoin extends Exchange {
          * fetch the deposit address for a currency associated with this account
          *
          * @see https://www.kucoin.com/docs-new/rest/account-info/deposit/get-deposit-address-v3/en
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-deposit-address
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/deposit-address
          *
          * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -4315,6 +4373,10 @@ class kucoin extends Exchange {
             }
         }
         $chainId = $this->safe_string($depositAddress, 'chainId');
+        if (($chainId === null) && ($this->safe_string($depositAddress, 'toAccountType') !== null)) {
+            // uta returns the chain id as "chain", while classic v2 returns the chain name there
+            $chainId = $this->safe_string($depositAddress, 'chain');
+        }
         return array(
             'info' => $depositAddress,
             'currency' => $code,
@@ -4327,7 +4389,7 @@ class kucoin extends Exchange {
     public function fetch_deposit_addresses_by_network(string $code, $params = array()): array {
         /**
          * @see https://www.kucoin.com/docs-new/rest/account-info/deposit/get-deposit-address-v3/en
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-deposit-address
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/deposit-address
          *
          * fetch the deposit address for a currency associated with this account
          * @param {string} $code unified currency code
@@ -4363,8 +4425,8 @@ class kucoin extends Exchange {
             //                 "address": "0xf30a9b6968183668dbce515bd6449438ab3252b3",
             //                 "memo": "",
             //                 "remark": "",
-            //                 "chainId": "eth",
-            //                 "to": "FUNDING",
+            //                 "chain": "eth",
+            //                 "toAccountType": "FUNDING",
             //                 "expirationDate": 0,
             //                 "currency": "USDT",
             //                 "contractAddress": "0xdac17f958d2ee523a2206206994597c13d831ec7",
@@ -4591,7 +4653,7 @@ class kucoin extends Exchange {
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-order
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-order-test
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-take-profit-and-stop-loss-order
-         * @see https://www.kucoin.com/docs-new/rest/ua/place-order
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/place-order
          *
          * @param {string} $symbol Unified CCXT market symbol
          * @param {string} $type 'limit' or 'market'
@@ -5032,7 +5094,7 @@ class kucoin extends Exchange {
         /**
          * helper method for creating uta orders
          *
-         * @see https://www.kucoin.com/docs-new/rest/ua/place-order
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/place-order
          *
          * @param {string} $symbol Unified CCXT market symbol
          * @param {string} $type 'limit' or 'market'
@@ -5563,7 +5625,7 @@ class kucoin extends Exchange {
          * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/cancel-stop-order-by-clientoid
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-order-by-orderld
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-order-by-clientoid
-         * @see https://www.kucoin.com/docs-new/rest/ua/cancel-order
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/cancel-order
          *
          * @param {string} $id order id
          * @param {string} $symbol unified symbol of the market the order was made in
@@ -5802,7 +5864,7 @@ class kucoin extends Exchange {
         /**
          * helper method for cancelling uta orders
          *
-         * @see https://www.kucoin.com/docs-new/rest/ua/cancel-order
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/cancel-order
          *
          * @param {string} $id order id
          * @param {string} $symbol unified symbol of the market the order was made in
@@ -5869,7 +5931,7 @@ class kucoin extends Exchange {
          * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/batch-cancel-stop-orders
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-all-orders
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-all-stop-orders
-         * @see https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-symbol
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-symbol
          *
          * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -6010,7 +6072,7 @@ class kucoin extends Exchange {
         /**
          * helper method for cancelling all uta orders
          *
-         * @see https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-symbol
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-symbol
          *
          * @param {string} $symbol unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -6076,8 +6138,8 @@ class kucoin extends Exchange {
          * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-list
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-order-list
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-stop-order-list
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-order-history
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
          *
          * @param {string} $status 'active' or 'closed', only 'active' is valid for stop orders
          * @param {string} $symbol unified symbol for the market to retrieve orders from
@@ -6398,8 +6460,8 @@ class kucoin extends Exchange {
         /**
          * helper method for fetching orders by status with uta endpoint
          *
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-order-history
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
          *
          * @param {string} $status 'active' or 'closed', only 'active' is valid for stop orders
          * @param {string} $symbol unified symbol for the market to retrieve orders from
@@ -6542,7 +6604,7 @@ class kucoin extends Exchange {
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-stop-order-list
          * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-open-orders
          * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-closed-orders
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-order-history
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
          *
          * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
@@ -6578,7 +6640,7 @@ class kucoin extends Exchange {
          * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-open-orders
          * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-closed-orders
          * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-list
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
          *
          * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
@@ -6619,7 +6681,7 @@ class kucoin extends Exchange {
          * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-by-clientoid
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-order-by-orderld
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/get-stop-order-by-clientoid
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-order-details
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-details
          *
          * @param {string} $id order id
          * @param {string} $symbol unified symbol of the market the order was made in
@@ -6834,7 +6896,7 @@ class kucoin extends Exchange {
         /**
          * fetch uta order
          *
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-order-details
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-details
          *
          * @param {string} $id order id
          * @param {string} $symbol unified symbol of the market the order was made in
@@ -7408,7 +7470,7 @@ class kucoin extends Exchange {
          * @see https://www.kucoin.com/docs-new/rest/spot-trading/orders/get-trade-history
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-trade-history
          * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-trade-history
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
          *
          * @param {string} $id order id
          * @param {string} $symbol unified market symbol
@@ -7429,7 +7491,7 @@ class kucoin extends Exchange {
         /**
          * @see https://www.kucoin.com/docs-new/rest/spot-trading/orders/get-trade-history
          * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-trade-history
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
          *
          * fetch all trades made by the user
          * @param {string} $symbol unified market symbol
@@ -7665,7 +7727,7 @@ class kucoin extends Exchange {
 
     public function fetch_my_uta_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
          *
          * fetch all trades made by the user
          * @param {string} $symbol unified market symbol
@@ -7757,7 +7819,7 @@ class kucoin extends Exchange {
          * get the list of most recent trades for a particular symbol
          *
          * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-trade-history
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-trades
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trades
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-trade-history
          *
          * @param {string} $symbol unified symbol of the market to fetch trades for
@@ -7975,7 +8037,7 @@ class kucoin extends Exchange {
         }
         $priceString = $this->safe_string_2($trade, 'price', 'dealPrice');
         $amountString = $this->safe_string_2($trade, 'size', 'amount');
-        $side = $this->safe_string($trade, 'side');
+        $side = $this->safe_string_lower($trade, 'side'); // uta returns BUY or SELL
         $fee = null;
         $feeCostString = $this->safe_string($trade, 'fee');
         if ($feeCostString !== null) {
@@ -8105,7 +8167,7 @@ class kucoin extends Exchange {
         }
         $priceString = $this->safe_string_2($trade, 'price', 'dealPrice');
         $amountString = $this->safe_string_2($trade, 'size', 'amount');
-        $side = $this->safe_string($trade, 'side');
+        $side = $this->safe_string_lower($trade, 'side'); // uta returns BUY or SELL
         $fee = null;
         $feeCostString = $this->safe_string($trade, 'fee');
         if ($feeCostString !== null) {
@@ -8808,7 +8870,7 @@ class kucoin extends Exchange {
 
     public function parse_balance_helper(array $entry): array {
         $account = $this->account();
-        $account['used'] = $this->safe_string_2($entry, 'holdBalance', 'hold');
+        $account['used'] = $this->safe_string_n($entry, array('holdBalance', 'hold', 'locked'));
         $account['free'] = $this->safe_string_2($entry, 'availableBalance', 'available');
         $account['total'] = $this->safe_string_2($entry, 'totalBalance', 'total');
         $debt = $this->safe_string($entry, 'liability');
@@ -8825,8 +8887,8 @@ class kucoin extends Exchange {
          * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-cross-margin
          * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-isolated-margin
          * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-futures
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-uta
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-classic
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-account-currency-assets-uta
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/classic-account-balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {array} [$params.marginMode] 'cross' or 'isolated', margin type for fetching margin balance
@@ -9076,8 +9138,8 @@ class kucoin extends Exchange {
         /**
          * helper method for fetching balance with unified trading account (uta) endpoint
          *
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-uta
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-classic
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-account-currency-assets-uta
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/classic-account-balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params.type] 'unified', 'spot', 'funding', 'cross', 'isolated' or 'swap' (default is 'unified')
@@ -9149,7 +9211,7 @@ class kucoin extends Exchange {
          * transfer currency internally between wallets on the same account
          *
          * @see https://www.kucoin.com/docs-new/rest/account-info/transfer/flex-transfer?lang=en_US&
-         * @see https://www.kucoin.com/docs-new/rest/ua/flex-transfer
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/flex-transfer
          *
          * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
@@ -9175,7 +9237,7 @@ class kucoin extends Exchange {
         /**
          * transfer currency internally between wallets on the same account with uta endpoint
          *
-         * @see https://www.kucoin.com/docs-new/rest/ua/flex-transfer
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/flex-transfer
          *
          * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
@@ -9223,12 +9285,14 @@ class kucoin extends Exchange {
         $exchangeIds = ($this->ids === null) ? array() : $this->ids;
         $fromIsolated = in_array($fromId, $exchangeIds, true);
         $toIsolated = in_array($toId, $exchangeIds, true);
+        $fromAccountTag = 'DEFAULT';
+        $toAccountTag = 'DEFAULT';
         if ($fromIsolated) {
-            $request['fromAccountSymbol'] = $fromId;
+            $fromAccountTag = $fromId;
             $fromId = 'ISOLATED';
         }
         if ($toIsolated) {
-            $request['toAccountSymbol'] = $toId;
+            $toAccountTag = $toId;
             $toId = 'ISOLATED';
         }
         $utaAccountsByType = $this->options['utaAccountsByType'];
@@ -9236,13 +9300,15 @@ class kucoin extends Exchange {
         $toId = $this->safe_string($utaAccountsByType, $toId, $toId);
         $request['fromAccountType'] = strtoupper($fromId);
         $request['toAccountType'] = strtoupper($toId);
-        $types = array(
-            'INTERNAL' => '0',
-            'PARENT_TO_SUB' => '1',
-            'SUB_TO_PARENT' => '2',
-            'SUB_TO_SUB' => '3',
+        $request['fromAccountTag'] = $fromAccountTag; // required, the market id for isolated margin accounts
+        $request['toAccountTag'] = $toAccountTag;
+        $transferTypes = array(
+            '0' => 'INTERNAL',
+            '1' => 'PARENT_TO_SUB',
+            '2' => 'SUB_TO_PARENT',
+            '3' => 'SUB_TO_SUB',
         );
-        $request['type'] = $this->safe_string($types, $transferTypeOption, $transferTypeOption);
+        $request['transferType'] = $this->safe_string($transferTypes, $transferTypeOption, $transferTypeOption);
         $response = $this->utaPrivatePostAccountTransfer($this->extend($request, $paramsClientOid));
         //
         //
@@ -9667,7 +9733,7 @@ class kucoin extends Exchange {
          * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-tradehf
          * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-marginhf
          * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-futures
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-account-ledger
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/account-ledger
          *
          * @param {string} [$code] unified currency code, default is undefined
          * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
@@ -9839,7 +9905,8 @@ class kucoin extends Exchange {
         $methodVersions = $this->safe_dict($apiVersions, $method, array());
         $defaultVersion = $this->safe_string($methodVersions, $path, $this->options['version']);
         $version = $this->safe_string($params, 'version', $defaultVersion);
-        if (($this->safe_string($api, 0) === 'utaV2') && ($path === 'market/orderbook')) {
+        $apiName = $this->safe_string($api, 0);
+        if ((($apiName === 'utaV2') || ($apiName === 'utaPrivate')) && ($path === 'market/orderbook')) {
             // https://www.kucoin.com/docs-new/change-log 2026.11.02: weight depends on the requested depth
             // 5PW <= 20, 20PW <= 100, 50PW <= 500, 250PW above or FULL, doubled like every other cost in this file
             $depth = $this->safe_integer($params, 'limit'); // undefined for 'FULL'
@@ -10250,7 +10317,7 @@ class kucoin extends Exchange {
         /**
          * fetch the rate of interest to borrow a currency for margin trading
          *
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-borrowing-rates-and-limits
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-borrowing-rates-and-limits
          *
          * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -10569,8 +10636,8 @@ class kucoin extends Exchange {
          *
          * @see https://www.kucoin.com/docs-new/rest/margin-trading/debit/modify-leverage // margin
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/modify-cross-margin-leverage // contract
-         * @see https://www.kucoin.com/docs-new/rest/ua/modify-cross-margin-leverage-uta // margin uta
-         * @see https://www.kucoin.com/docs-new/rest/ua/modify-leverage-uta // contract uta
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/modify-cross-margin-leverage-uta // margin uta
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/modify-leverage-uta // contract uta
          *
          * @param {int } [$leverage] New leverage multiplier. Must be greater than 1 and up to two decimal places, and cannot be less than the user's current debt leverage or greater than the system's maximum leverage
          * @param {string} [$symbol] unified market symbol
@@ -10635,7 +10702,7 @@ class kucoin extends Exchange {
          * set the level of leverage for a market
          *
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/modify-cross-margin-leverage
-         * @see https://www.kucoin.com/docs-new/rest/ua/modify-leverage-uta
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/modify-leverage-uta
          *
          * @param {float} $leverage the rate of leverage
          * @param {string} $symbol unified market symbol
@@ -10687,7 +10754,7 @@ class kucoin extends Exchange {
         /**
          * fetch the current funding rate interval
          *
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-current-funding-rate
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-current-funding
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-current-funding-rate
          *
          * @param {string} $symbol unified market symbol
@@ -10701,7 +10768,7 @@ class kucoin extends Exchange {
         /**
          * fetch the current funding rate
          *
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-current-funding-rate
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-current-funding
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-current-funding-rate
          *
          * @param {string} $symbol unified market symbol
@@ -10722,20 +10789,23 @@ class kucoin extends Exchange {
             //
             //     {
             //         "code": "200000",
-            //         "data": {
-            //             "symbol": ".ETHUSDTMFPI8H",
-            //             "nextFundingRate": -3.4E-5,
-            //             "fundingTime": 1776700800000,
-            //             "fundingRateCap": 0.00375,
-            //             "fundingRateFloor": -0.00375,
-            //             "currentGranularity": 28800000,
-            //             "newGranularity": 28800000,
-            //             "newGranularityStartTime": 1750147200000
-            //         }
+            //         "data": [
+            //             {
+            //                 "symbol": "ETHUSDTM",
+            //                 "nextFundingRate": "-0.000034",
+            //                 "fundingTime": 1776700800000,
+            //                 "fundingRateCap": "0.00375",
+            //                 "fundingRateFloor": "-0.00375",
+            //                 "currentGranularity": 28800000,
+            //                 "newGranularity": 28800000,
+            //                 "newGranularityStartTime": 1750147200000
+            //             }
+            //         ]
             //     }
             //
             $response = $this->utaGetMarketFundingRate($this->extend($request, $paramsUta));
-            $data = $this->safe_dict($response, 'data', array());
+            $rates = $this->safe_list($response, 'data', array());
+            $data = $this->safe_dict($rates, 0, array());
             return $this->parse_funding_rate($data, $market);
         } else {
             //
@@ -10811,11 +10881,11 @@ class kucoin extends Exchange {
     public function parse_funding_rate(?array $data, ?array $market = null): array {
         // uta
         //     {
-        //         "symbol": ".ETHUSDTMFPI8H",
-        //         "nextFundingRate": -3.4E-5,
+        //         "symbol": "ETHUSDTM",
+        //         "nextFundingRate": "-0.000034",
         //         "fundingTime": 1776700800000,
-        //         "fundingRateCap": 0.00375,
-        //         "fundingRateFloor": -0.00375,
+        //         "fundingRateCap": "0.00375",
+        //         "fundingRateFloor": "-0.00375",
         //         "currentGranularity": 28800000,
         //         "newGranularity": 28800000,
         //         "newGranularityStartTime": 1750147200000
@@ -10836,7 +10906,6 @@ class kucoin extends Exchange {
         //
         $fundingTimestamp = $this->safe_integer($data, 'fundingTime');
         $previousFundingTimestamp = $this->safe_integer($data, 'timePoint');
-        $nextFundingTimestamp = $this->safe_integer($data, 'newGranularityStartTime');
         $marketId = $this->safe_string($data, 'symbol');
         $granularity = $this->safe_string_2($data, 'granularity', 'currentGranularity');
         return array(
@@ -10852,8 +10921,8 @@ class kucoin extends Exchange {
             'fundingTimestamp' => $fundingTimestamp,
             'fundingDatetime' => $this->iso8601($fundingTimestamp),
             'nextFundingRate' => null,
-            'nextFundingTimestamp' => $nextFundingTimestamp,
-            'nextFundingDatetime' => $this->iso8601($nextFundingTimestamp),
+            'nextFundingTimestamp' => null,
+            'nextFundingDatetime' => null,
             'previousFundingRate' => null,
             'previousFundingTimestamp' => $previousFundingTimestamp,
             'previousFundingDatetime' => $this->iso8601($previousFundingTimestamp),
@@ -10877,7 +10946,7 @@ class kucoin extends Exchange {
          * fetches historical funding rate prices
          *
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-public-funding-history
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-history-funding-rate
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-history-funding-rate
          *
          * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
          * @param {int} [$since] not used by kucuoinfutures
@@ -11093,7 +11162,7 @@ class kucoin extends Exchange {
     public function fetch_position(string $symbol, $params = array()): array {
         /**
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-position-details
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-position-list-uta
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-list-uta
          *
          * fetch data on an open position
          * @param {string} $symbol unified market symbol of the market the position is held in
@@ -11197,7 +11266,7 @@ class kucoin extends Exchange {
          * fetch all open positions
          *
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-position-list
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-position-list-uta
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-list-uta
          *
          * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -11214,7 +11283,7 @@ class kucoin extends Exchange {
         if ($utaOption) {
             $response = $this->utaPrivateGetAccountModePositionOpenList($this->extend(array(
                 'accountMode' => 'unified',
-                'limit' => 200,
+                'pageSize' => 200,
             ), $paramsUta));
             $data = $this->safe_list($response, 'data', array());
             return $this->parse_positions($data, $symbols);
@@ -11276,7 +11345,7 @@ class kucoin extends Exchange {
          * fetches historical positions
          *
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-positions-history
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-position-history-uta
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-history-uta
          *
          * @param {string[]} [$symbols] list of unified market symbols
          * @param {int} [$since] the earliest time in ms to fetch position history for
@@ -11535,7 +11604,7 @@ class kucoin extends Exchange {
          * cancel multiple orders for contract markets
          *
          * @see https://www.kucoin.com/docs-new/3470241e0
-         * @see https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-id
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-id
          *
          * @param {string[]} $ids order ids
          * @param {string} $symbol unified symbol of the market the order was made in
@@ -12104,7 +12173,7 @@ class kucoin extends Exchange {
         /**
          * retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes
          *
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-position-tiers
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-tiers
          *
          * @param {string[]} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -12175,7 +12244,7 @@ class kucoin extends Exchange {
         /**
          * Retrieves the open interest for a list of symbols
          *
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-futures-open-interset
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-futures-open-interest
          *
          * @param {string[]} [$symbols] Unified CCXT market symbol
          * @param {array} [$params] exchange specific parameters
@@ -12237,7 +12306,7 @@ class kucoin extends Exchange {
         /**
          * Retrieves the open interest history of a currency
          *
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-futures-open-interset
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-futures-open-interest
          *
          * @param {string} $symbol Unified CCXT market symbol
          * @param {string} $timeframe '5m', '15m', '30m', '1h', '4h' or '1d'
@@ -12350,7 +12419,9 @@ class kucoin extends Exchange {
         }
         $isUtaPrivate = false;
         if (($apiName === 'uta') || ($apiName === 'utaPrivate')) {
-            $utaVersion = (($apiName === 'utaPrivate') && ($path === 'account/mode')) ? 'v2' : 'v1';
+            // these endpoints were not carried over to v2 under the same path
+            $isUtaV1Only = in_array($path, array('market/cross-config', 'dcp/query', 'dcp/set'), true);
+            $utaVersion = $isUtaV1Only ? 'v1' : 'v2';
             $endpoint = '/api/ua/' . $utaVersion . '/' . $this->implode_params($path, $paramsOmitted);
             if ($apiName === 'utaPrivate') {
                 $isUtaPrivate = true;
@@ -12369,7 +12440,7 @@ class kucoin extends Exchange {
             if ((($method === 'GET') || ($method === 'DELETE')) && ($path !== 'orders/multi-cancel')) {
                 $endpoint .= '?' . $this->rawencode($query);
             } else {
-                if (($endpoint === '/api/ua/v1/classic/order/place') || ($endpoint === '/api/ua/v1/classic/order/place/batch') || ($endpoint === '/api/ua/v1/classic/order/cancel') || ($endpoint === '/api/ua/v1/classic/order/cancel/batch')) {
+                if (($endpoint === '/api/ua/v2/classic/order/place') || ($endpoint === '/api/ua/v2/classic/order/place/batch') || ($endpoint === '/api/ua/v2/classic/order/cancel') || ($endpoint === '/api/ua/v2/classic/order/cancel/batch')) {
                     $endpoint .= '?tradeType=' . $tradeType;
                 }
                 $endpart = $this->json($query);

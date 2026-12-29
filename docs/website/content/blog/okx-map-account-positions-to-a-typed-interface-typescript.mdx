@@ -1,0 +1,60 @@
+---
+title: "Map account positions to a typed interface — OKX with CCXT in TypeScript"
+description: "Use CCXT fetchPositions in TypeScript on OKX. Keep the side separate from the contract count."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, okx, derivatives]
+---
+
+Keep the side separate from the contract count. A missing PnL stays undefined so consumers can distinguish it from a flat result.
+
+In CCXT, `fetchPositions` reads position sizes, margin information and PnL for the selected account.
+
+## Run the example
+
+Save the code as `example.mts`. Set `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` in the process environment. Use a read-only key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.okx({
+  apiKey: process.env.OKX_API_KEY,
+  secret: process.env.OKX_SECRET,
+  password: process.env.OKX_PASSPHRASE,
+})
+interface Exposure {
+  symbol: string
+  side?: string
+  contracts: number
+  pnl?: number
+}
+async function positions(): Promise<Exposure[]> {
+  return (await e.fetchPositions())
+    .filter((p) => p.symbol && p.contracts)
+    .map((p) => ({
+      symbol: p.symbol!,
+      side: p.side,
+      contracts: p.contracts!,
+      pnl: p.unrealizedPnl,
+    }))
+}
+console.table(await positions())
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Read the settlement asset after the colon in a CCXT contract symbol. For example, `BTC/USDT:USDT` settles in USDT. Check `contractSize` before interpreting a contract count as BTC.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

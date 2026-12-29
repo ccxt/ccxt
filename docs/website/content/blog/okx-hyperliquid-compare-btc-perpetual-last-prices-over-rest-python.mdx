@@ -1,0 +1,46 @@
+---
+title: "Compare BTC perpetual ticker prices over REST — OKX and Hyperliquid with CCXT in Python"
+description: "Use CCXT fetch_ticker in Python on OKX and Hyperliquid. Label each settlement currency explicitly."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, okx, hyperliquid, derivatives, rest-api]
+---
+
+Label each settlement currency explicitly. Convert quotes to a common unit before computing an executable spread. The Hyperliquid ticker carries no last-trade price or timestamp, so CCXT fills `last` with the mid price. The script labels that value and stamps the row with local time.
+
+In CCXT, `fetch_ticker` retrieves the latest ticker snapshot for one instrument.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import ccxt
+
+okx = ccxt.okx({})
+hyperliquid = ccxt.hyperliquid({})
+for client, pair in [(okx, "BTC/USDT:USDT"), (hyperliquid, "BTC/USDC:USDC")]:
+    t = client.fetch_ticker(pair)
+    kind = "mid" if client.id == "hyperliquid" else "last"
+    seen = t["datetime"] or client.iso8601(client.milliseconds())
+    print(client.id, pair, kind, t["last"], seen)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Read the settlement asset after the colon in a CCXT contract symbol. For example, `BTC/USDT:USDT` settles in USDT. Check `contractSize` before interpreting a contract count as BTC.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

@@ -1,0 +1,78 @@
+---
+title: "Alert on the distance to liquidation — Hyperliquid with CCXT in Go"
+description: "Use CCXT FetchPositions in Go on Hyperliquid. Measure the absolute mark-to-liquidation gap relative to the mark."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, hyperliquid, derivatives, portfolio]
+---
+
+Measure the absolute mark-to-liquidation gap relative to the mark. A missing liquidation price is unknown and should never appear as a zero-distance alert.
+
+In CCXT, `FetchPositions` reads position sizes, margin information and PnL for the selected account.
+
+## Run the example
+
+Save the code as `main.go`. Set `HL_ADDRESS` in the process environment. Set `DISTANCE` to the alert threshold as a fraction of the mark price. For example, `0.1` alerts within 10% of liquidation. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"math"
+	"os"
+	"strconv"
+	"time"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	e := ccxt.NewHyperliquid(map[string]any{"timeout": 10000})
+	limit, err := strconv.ParseFloat(os.Getenv("DISTANCE"), 64)
+	if err != nil {
+		panic("Set DISTANCE to a fraction such as 0.1")
+	}
+	for {
+		for _, p := range must(e.FetchPositions(ccxt.WithFetchPositionsParams(map[string]any{"user": os.Getenv("HL_ADDRESS")}))) {
+			if p.MarkPrice != nil && p.LiquidationPrice != nil && *p.MarkPrice > 0 {
+				d := math.Abs(*p.MarkPrice-*p.LiquidationPrice) / *p.MarkPrice
+				if d < limit {
+					fmt.Println("ALERT", val(p.Symbol), d)
+				}
+			}
+		}
+		time.Sleep(time.Minute)
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Read the settlement asset after the colon in a CCXT contract symbol. For example, `BTC/USDC:USDC` settles in USDC. Check `contractSize` before interpreting a contract count as BTC.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

@@ -1,0 +1,62 @@
+---
+title: "Compute a midpoint and spread in basis points — OKX with CCXT in Go"
+description: "Use CCXT FetchOrderBook in Go on OKX. Use the midpoint as the denominator."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, okx, order-books]
+---
+
+Use the midpoint as the denominator. A one-dollar spread around 10,000 is one basis point, while the same spread around 100 is one hundred.
+
+In CCXT, `FetchOrderBook` returns bid and ask levels in one snapshot.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"log"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func main() {
+	e := ccxt.NewOkx(map[string]any{"timeout": 10000})
+	s := "BTC/USDT"
+	book := must(e.FetchOrderBook(s))
+	if len(book.Bids) == 0 || len(book.Asks) == 0 {
+		log.Fatal("Book incomplete")
+	}
+	bid, ask := book.Bids[0][0], book.Asks[0][0]
+	mid := (bid + ask) / 2
+	fmt.Println(mid, 10000*(ask-bid)/mid)
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+If either side is empty, skip that observation. A missing ask cannot be substituted with zero when calculating a spread.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

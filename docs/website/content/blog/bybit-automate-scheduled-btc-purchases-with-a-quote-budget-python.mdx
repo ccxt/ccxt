@@ -1,0 +1,60 @@
+---
+title: "Automate scheduled BTC purchases with a quote budget — Bybit with CCXT in Python"
+description: "Use CCXT create_market_buy_order_with_cost in Python on Bybit. Use a scheduler to invoke the script."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, strategies, orders]
+---
+
+Use a scheduler to invoke the script. Supply a unique numeric label for each period in SLOT and reuse it for retries so the same scheduled purchase cannot run twice locally.
+
+In CCXT, `create_market_buy_order_with_cost` expresses the purchase budget in the quote currency.
+
+## Run the example
+
+Save the code as `example.py`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. `SLOT` and `BUDGET_USDT` are required and have no defaults. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+from pathlib import Path
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.bybit(
+    {"apiKey": os.environ["BYBIT_API_KEY"], "secret": os.environ["BYBIT_SECRET"]}
+)
+symbol = "BTC/USDT"
+slot = str(int(os.environ["SLOT"]))
+cost = float(os.environ["BUDGET_USDT"])
+if cost <= 0:
+    raise ValueError("Budget")
+lock = Path(f"purchase-{slot}.lock")
+lock.touch(exist_ok=False)
+try:
+    order = exchange.create_market_buy_order_with_cost(symbol, cost)
+except ccxt.ExchangeError:
+    lock.unlink()  # rejected by the exchange, so release the slot
+    raise
+lock.write_text(order["id"] + "\n")
+print(order["id"])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Have your scheduler pass a positive integer such as `20261229` for a daily purchase. The same slot can only be reserved once per working directory. An exchange rejection clears the file so a corrected run can retry. A timeout keeps it. Reconcile any uncertain order before clearing its file yourself.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

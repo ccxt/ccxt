@@ -1,0 +1,64 @@
+---
+title: "Buffer spot trades with an asyncio queue — Bybit with CCXT in Python"
+description: "Use CCXT watch_trades in Python on Bybit. A bounded queue slows the producer when processing falls behind."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, websockets]
+---
+
+A bounded queue slows the producer when processing falls behind. Track queue size to spot sustained pressure before the socket disconnects.
+
+In CCXT, `watch_trades` streams batches of public trade events.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import asyncio
+
+import ccxt.pro as ccxt
+
+
+async def main():
+    exchange = ccxt.bybit({})
+    symbol = "BTC/USDT"
+    try:
+        q = asyncio.Queue(1000)
+
+        async def producer():
+            while True:
+                for t in await exchange.watch_trades(symbol):
+                    await q.put(t)
+
+        async def consumer():
+            while True:
+                t = await q.get()
+                print(t["id"], t["amount"], q.qsize())
+                q.task_done()
+
+        await asyncio.gather(producer(), consumer())
+    finally:
+        await exchange.close()
+
+
+asyncio.run(main())
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+A reconnect can leave a gap between the last event and the new subscription. Record the last event time or identifier so you can reconcile the gap against a REST snapshot or recent trades.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

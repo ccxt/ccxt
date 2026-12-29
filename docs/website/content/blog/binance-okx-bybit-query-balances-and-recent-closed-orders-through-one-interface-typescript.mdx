@@ -1,0 +1,64 @@
+---
+title: "Query balances and recent closed orders through one interface — Binance, OKX and Bybit with CCXT in TypeScript"
+description: "Use CCXT fetchBalance in TypeScript on Binance, OKX and Bybit. A symbol argument limits order history while balances cover a whole account."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, binance, okx, bybit, portfolio]
+---
+
+A symbol argument limits order history while balances cover a whole account. Preserve the venue ID in every result to distinguish identical order numbers.
+
+In CCXT, `fetchBalance` returns the wallet amounts grouped by currency.
+
+## Run the example
+
+Save the code as `example.mts`. Set `BINANCE_API_KEY`, `BINANCE_SECRET`, `OKX_API_KEY`, `OKX_SECRET`, `OKX_PASSPHRASE`, `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Use a read-only key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.binance({
+  apiKey: process.env.BINANCE_API_KEY,
+  secret: process.env.BINANCE_SECRET,
+})
+const a = new ccxt.okx({
+  apiKey: process.env.OKX_API_KEY,
+  secret: process.env.OKX_SECRET,
+  password: process.env.OKX_PASSPHRASE,
+})
+const b = new ccxt.bybit({
+  apiKey: process.env.BYBIT_API_KEY,
+  secret: process.env.BYBIT_SECRET,
+})
+const s = 'BTC/USDT'
+async function report(x: typeof e | typeof a | typeof b) {
+  const balance = await x.fetchBalance({ type: 'spot' })
+  const orders = await x.fetchClosedOrders(s)
+  return {
+    venue: x.id,
+    total: balance.total,
+    orders: orders.map((o) => [o.id, o.status]),
+  }
+}
+console.log(await Promise.all([e, a, b].map(report)))
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Keep the account, currency and observation time alongside each value. When reconciling changes, separate transfers from trading activity.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

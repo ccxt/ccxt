@@ -9091,6 +9091,15 @@ class binance(Exchange, ImplicitAPI):
         if icebergAmount is not None:
             if market['spot']:
                 request['icebergQty'] = self.amount_to_precision(symbol, icebergAmount)
+        if isAlgoOrder:
+            triggerPriceType = self.safe_string(paramsStp, 'triggerPriceType')
+            if triggerPriceType is not None:
+                types = {
+                    'last': 'CONTRACT_PRICE',
+                    'mark': 'MARK_PRICE',
+                }
+                request['workingType'] = self.safe_string(types, triggerPriceType, triggerPriceType)
+                omitKeys.append('triggerPriceType')
         requestParams = self.omit(paramsStp, omitKeys)
         return self.extend(request, requestParams)
 
@@ -9592,6 +9601,7 @@ class binance(Exchange, ImplicitAPI):
         :param boolean [params.trigger]: set to True if you would like to fetch portfolio margin account conditional orders
         :param boolean [params.stock]: set to True if you would like to fetch tokenized stock orders
         :param str [params.subType]: "linear" or "inverse"
+        :param boolean [params.warnWithoutSymbol]: whether to warn if symbol is not provided
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -9617,7 +9627,9 @@ class binance(Exchange, ImplicitAPI):
         elif not stock:
             warnWithoutSymbol = self.safe_bool(self.options['fetchOpenOrders'], 'warnWithoutSymbol')
             optValue = self.safe_bool(self.options, 'warnOnFetchOpenOrdersWithoutSymbol')  # for backward compatibility
-            if (optValue is True) or (optValue is None and (warnWithoutSymbol is True)):
+            paramValue, paramsSymbolWarn = self.handle_param_bool(paramsMarginMode, 'warnWithoutSymbol')
+            paramsMarginMode = paramsSymbolWarn
+            if (paramValue is not False) and ((optValue is True) or (optValue is None and (warnWithoutSymbol is True))):
                 raise ExchangeError(self.id + ' fetchOpenOrders() WARNING: fetching open orders without specifying a symbol has stricter rate limits (10 times more for spot, 40 times more for other markets) compared to requesting with symbol argument. To acknowledge this warning, set ' + self.id + '.options["fetchOpenOrders"]["warnWithoutSymbol"] = false to suppress this warning message.')
         type, paramsMarginMode = self.handle_market_type_and_params('fetchOpenOrders', market, paramsMarginMode, 'spot')
         subType = None

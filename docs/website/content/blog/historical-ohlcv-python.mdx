@@ -1,0 +1,76 @@
+---
+title: "How to download historical cryptocurrency OHLCV data in Python"
+description: "Download seven days of hourly BTC/USDT candles from Binance and Bybit with CCXT, align them in pandas and find missing hours before comparing returns."
+author: CCXT Team
+date: 2026-12-28T13:15:00Z
+tags: [tutorials, python, ohlcv, market-data]
+---
+
+If you ask two exchanges for their last 168 candles, do you get the same week?
+One exchange might include the current hour while the other is still publishing
+its last close. A comparison by row number can quietly put 10:00 on one side
+and 11:00 on the other.
+
+Use CCXT's `fetch_ohlcv` to request the same UTC window on both exchanges.
+Each row contains the opening time in milliseconds, then open, high, low,
+close and volume. That first field gives us a key for joining the two series.
+
+## Download the same seven days on Binance and Bybit
+
+Install `python -m pip install ccxt pandas`. Save this as `history.py` and
+run `python history.py`. Both requests use public spot markets.
+
+```python
+import ccxt
+import pandas as pd
+
+symbol = "BTC/USDT"
+end = pd.Timestamp.now(tz="UTC").floor("h")
+hours = pd.date_range(end=end, periods=169, freq="h")[:-1]
+start_ms = hours[0].value // 1_000_000
+step_ms = 3_600_000
+
+def history(exchange):
+    cursor = start_ms
+    rows = []
+    while cursor < end.value // 1_000_000:
+        page = exchange.fetch_ohlcv(symbol, "1h", since=cursor, limit=100)
+        if not page:
+            break
+        newest = max(row[0] for row in page)
+        if newest < cursor:
+            break
+        rows.extend(page)
+        cursor = newest + step_ms
+
+    frame = pd.DataFrame(rows, columns=[
+        "time", "open", "high", "low", "close", "volume"
+    ])
+    frame["time"] = pd.to_datetime(frame["time"], unit="ms", utc=True)
+    frame = frame.drop_duplicates("time", keep="last").set_index("time")
+    return frame.reindex(hours).rename_axis("time")
+
+data = {ex.id: history(ex) for ex in (ccxt.binance(), ccxt.bybit())}
+table = pd.concat(data, axis=1)
+table.to_csv("btc-hourly.csv")
+closes = table.xs("close", axis=1, level=1)
+print("Missing hourly closes", closes.isna().sum().to_dict())
+print(closes.pct_change(fill_method=None).tail() * 100)
+```
+
+## Check the gaps before computing returns
+
+Open `btc-hourly.csv`. The first header row names the exchanges and the
+second names the fields. Each of the 168 timestamps has a place even when
+an exchange returns no candle. The unfinished hour falls outside the index.
+
+Suppose the 09:00 close is 100 and the 11:00 close is 104, with 10:00 missing.
+Dropping the empty row first would turn a two-hour move into a 4% hourly
+return. With `fill_method=None`, both affected returns stay missing. Inspect
+the source data before deciding whether a gap represents inactivity or an
+incomplete download.
+
+For a single exchange and a plain CSV without pandas, see
+[the OKX daily download](/blog/okx-historical-candles-python-csv).
+When the data is ready, [Backtest before you bet](/blog/backtest-before-you-bet)
+walks through how to keep future prices out of a simulation.

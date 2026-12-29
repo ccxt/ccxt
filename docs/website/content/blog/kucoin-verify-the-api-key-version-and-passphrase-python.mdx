@@ -1,0 +1,52 @@
+---
+title: "Verify the API key version and passphrase — KuCoin with CCXT in Python"
+description: "Use CCXT fetch_balance in Python on KuCoin. The adapter signs the passphrase for its supported key version."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, kucoin, security]
+---
+
+The adapter signs the passphrase for its supported key version. Check the generated version header locally before contacting the account endpoint.
+
+In CCXT, `fetch_balance` returns the wallet amounts grouped by currency.
+
+## Run the example
+
+Save the code as `example.py`. Set `KUCOIN_API_KEY`, `KUCOIN_SECRET` and `KUCOIN_PASSPHRASE` in the process environment. Use a read-only key. Configure `KEY_VERSION` for this run.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+exchange = ccxt.kucoin(
+    {
+        "apiKey": os.environ["KUCOIN_API_KEY"],
+        "secret": os.environ["KUCOIN_SECRET"],
+        "password": os.environ["KUCOIN_PASSPHRASE"],
+    }
+)
+req = exchange.sign("accounts", ["private"], "GET")
+if req["headers"]["KC-API-KEY-VERSION"] != os.environ["KEY_VERSION"]:
+    raise ValueError("Check adapter and key version")
+exchange.fetch_balance()
+print("Account readable")
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+For a version 2 credential, set `KEY_VERSION` to `2`. The adapter supplies the version header. CCXT always sends `2`, so any other `KEY_VERSION` stops the program before the balance call.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

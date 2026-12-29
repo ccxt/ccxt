@@ -1,0 +1,63 @@
+---
+title: "Calculate execution fees by currency — KuCoin with CCXT in Go"
+description: "Use CCXT FetchMyTrades in Go on KuCoin. Fees can arrive in a third token."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, kucoin, portfolio]
+---
+
+Fees can arrive in a third token. Accumulate by currency and keep rebates signed instead of adding unlike units together. One call returns a single page of recent fills, so the totals cover that page only.
+
+In CCXT, `FetchMyTrades` returns individual fills associated with your account.
+
+## Run the example
+
+Save the code as `main.go`. Set `KUCOIN_API_KEY`, `KUCOIN_SECRET` and `KUCOIN_PASSPHRASE` in the process environment. Use a read-only key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"os"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func main() {
+	e := ccxt.NewKucoin(map[string]any{"timeout": 10000, "apiKey": os.Getenv("KUCOIN_API_KEY"), "secret": os.Getenv("KUCOIN_SECRET"), "password": os.Getenv("KUCOIN_PASSPHRASE")})
+	s := "BTC/USDT"
+	totals := map[string]float64{}
+	for _, r := range must(e.FetchMyTrades(ccxt.WithFetchMyTradesSymbol(s))) {
+		f := r.Fee
+		if f.Currency != nil && f.Cost != nil {
+			totals[*f.Currency] += *f.Cost
+		}
+	}
+	fmt.Println(totals)
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Keep the account, currency and observation time alongside each value. When reconciling changes, separate transfers from trading activity.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

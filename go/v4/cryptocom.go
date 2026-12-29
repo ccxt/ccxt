@@ -4025,7 +4025,7 @@ func (this *Cryptocom) fetchFundingRateBody(ch chan AsyncResult[FundingRate], sy
 	}
 	var request map[string]any = map[string]any{
 		"instrument_name": market["id"],
-		"valuation_type":  "estimated_funding_rate",
+		"valuation_type":  "funding_rate",
 		"count":           1,
 	}
 	r1 := <-this.V1PublicGetPublicGetValuations(this.Extend(request, params))

@@ -1380,13 +1380,14 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @description get the list of most recent trades for a particular symbol
+     * @description get the list of most recent trades for a particular symbol, the trades of a user address if one is given or set as the wallet address, otherwise the market's public trades
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
-     * @param {int} [params.until] timestamp in ms of the latest trade
+     * @param {int} [params.until] timestamp in ms of the latest trade, user trades only
      * @param {string} [params.address] wallet address that made trades
      * @param {string} [params.user] wallet address that made trades
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {string} [params.method] 'userFills' (the default with a user address) or 'recentTrades' (the default without one), recentTrades returns the market's last trades of all users, since and limit are applied to them on the client side
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
@@ -1394,15 +1395,55 @@ public class Hyperliquid extends HyperliquidApi {
 
     private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
         if (params == null) { params = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchTrades", params);
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionalPublicAddress("fetchTrades", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsPublicAddress = _arr0.second();
+        String defaultMethod = (((((userAddress) == null))) ? ("recentTrades") : ("userFills"));
+        String method = this.safeString(this.handleOptionAndParams(paramsPublicAddress, "fetchTrades", "method", defaultMethod), 0L);
+        Map<String, Object> paramsMethod = this.safeDict(this.handleOptionAndParams(paramsPublicAddress, "fetchTrades", "method", defaultMethod), 1L, new HashMap<String, Object>());
+        if ((((!java.util.Objects.equals(method, "recentTrades"))) && ((((userAddress) == null))))) {
+            throw new ArgumentsRequired((this.id + " fetchTrades() requires a user parameter inside 'params' or the wallet address set"));
+        }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
+        }
+        if (java.util.Objects.equals(method, "recentTrades")) {
+            if (((market) == null)) {
+                throw new ArgumentsRequired((this.id + " fetchTrades() requires a symbol argument for the market's public trades"));
+            }
+            String coin = (String) ((((Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) ? (this.safeString(market, "baseName")) : (((market) == null ? null : (market).get("id")))));
+            Map<String, Object> recentRequest = new HashMap<String, Object>();
+            recentRequest.put("type", "recentTrades");
+            recentRequest.put("coin", coin);
+            Object recentResponse = (this.publicPostInfo(this.extend(recentRequest, paramsMethod))).join();
+            List<Object> recentTrades = this.infoList(recentResponse);
+            //
+            //     [
+            //         {
+            //             "coin": "ETH",
+            //             "side": "B",
+            //             "px": "1589.3",
+            //             "sz": "0.0157",
+            //             "time": 1798358636076,
+            //             "hash": "0xf571ec38731fbadff6eb044bdeb8fa01cf00041e0e12d9b2993a978b321394ca",
+            //             "tid": 14781995055106,
+            //             "users": [ "0x1111111111111111111111111111111111111111", "0x2222222222222222222222222222222222222222" ]
+            //         }
+            //     ]
+            //
+            // newest first, trades of one timestamp in reverse execution order and trade ids are not sequential,
+            // so the order is kept by parsing in reverse instead of sorting by timestamp and id
+            Long recentLength = Long.valueOf((long) (recentTrades).size());
+            List<Object> result = new ArrayList<Object>();
+            for (int i = 0; i < java.util.Objects.requireNonNullElse(recentLength, 0L).intValue(); i++) {
+                Map<String, Object> recentTrade = this.safeDict(recentTrades, ((java.util.Objects.requireNonNullElse(recentLength, 0L).longValue() - 1L) - (long) (i)), new HashMap<String, Object>());
+                (result).add(this.parseTrade(recentTrade, market));
+            }
+            return BaseExchange.toArray(this.filterBySymbolSinceLimit(result, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false), Trade.class, Trade::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("user", userAddress);
@@ -1412,8 +1453,8 @@ public class Hyperliquid extends HyperliquidApi {
         } else {
             (request).put("type", "userFills");
         }
-        Long until = this.safeInteger(paramsPublicAddress, "until");
-        Map<String, Object> paramsOmitted = this.omit(paramsPublicAddress, "until");
+        Long until = this.safeInteger(paramsMethod, "until");
+        Map<String, Object> paramsOmitted = this.omit(paramsMethod, "until");
         if (((until) != null)) {
             (request).put("endTime", until);
         }
@@ -6387,6 +6428,24 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     public Pair<String, Map<String, Object>> handlePublicAddress(String methodName, Map<String, Object> params) {
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionalPublicAddress(methodName, params);
+        String user = _arr0.first();
+        Map<String, Object> paramsAddress = _arr0.second();
+        if (((user) == null)) {
+            throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a user parameter inside 'params' or the wallet address set"));
+        }
+        return new Pair<>(user, paramsAddress);
+    }
+
+    /**
+     * @description resolves the user address from params, the method's options or the wallet address, like handlePublicAddress, but returns undefined instead of throwing when none is set
+     * @param {string} methodName the unified method whose options are read
+     * @param {string} [params.user] user address
+     * @param {string} [params.subAccountAddress] sub account user address
+     * @param {string} [params.address] user address
+     * @returns {Array} the user address or undefined, and the params without the address keys that were read
+     */
+    public Pair<String, Map<String, Object>> handleOptionalPublicAddress(String methodName, Map<String, Object> params) {
         Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams2(params, methodName, "user", "subAccountAddress", null);
         String userAux = _arr0.first();
         Map<String, Object> paramsUser = _arr0.second();
@@ -6399,7 +6458,7 @@ public class Hyperliquid extends HyperliquidApi {
         if ((((((this.walletAddress) != null))) && ((!java.util.Objects.equals(this.walletAddress, ""))))) {
             return new Pair<>(this.walletAddress, paramsAddress);
         }
-        throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a user parameter inside 'params' or the wallet address set"));
+        return new Pair<>(null, paramsAddress);
     }
 
     public String coinToMarketId(String coin) {

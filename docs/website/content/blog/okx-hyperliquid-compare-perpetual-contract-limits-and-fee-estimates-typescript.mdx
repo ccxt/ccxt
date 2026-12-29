@@ -1,0 +1,58 @@
+---
+title: "Compare perpetual contract limits and fee estimates — OKX and Hyperliquid with CCXT in TypeScript"
+description: "Use CCXT loadMarkets in TypeScript on OKX and Hyperliquid. Read contract size and minimum amount together."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, okx, hyperliquid, derivatives]
+---
+
+Read contract size and minimum amount together. Published maker and taker rates are estimates and can differ from an account tier.
+
+In CCXT, `loadMarkets` caches the exchange’s instrument definitions on the client.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key. Set `BASE` in the environment or keep the defaults shown in the code.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.okx({})
+const a = new ccxt.hyperliquid({})
+const coin = process.env.BASE ?? 'BTC'
+for (const [x, pair] of [
+  [e, coin + '/USDT:USDT'],
+  [a, coin + '/USDC:USDC'],
+] as const) {
+  await x.loadMarkets()
+  const m = x.market(pair)
+  console.log(
+    x.id,
+    pair,
+    m.contractSize,
+    m.precision.amount,
+    m.limits,
+    m.maker,
+    m.taker,
+  )
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Read the settlement asset after the colon in a CCXT contract symbol. For example, `BTC/USDT:USDT` settles in USDT. Check `contractSize` before interpreting a contract count as BTC.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

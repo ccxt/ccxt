@@ -2529,7 +2529,7 @@ public partial class cryptocom : Exchange
         {
             throw new BadSymbol((this.id + " fetchFundingRate() supports swap contracts only"));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "instrument_name", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "valuation_type", "estimated_funding_rate" }, { "count", 1 } };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instrument_name", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "valuation_type", "funding_rate" }, { "count", 1 } };
         Dictionary<string, object> response = await this.v1PublicGetPublicGetValuations(this.extend(request, parameters));
         //
         //     {

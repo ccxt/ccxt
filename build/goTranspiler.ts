@@ -59,7 +59,7 @@ const VIRTUAL_BASE_METHODS: Record<string, boolean> = Object.fromEntries([
         + ' parseIncome parseLedgerEntry parseLiquidation parseMarginMode parseMarginModification parseMarket parseMarketLeverageTiers'
         + ' parseOHLCV parseOpenInterest parseOption parseOrder parseOrderSide parseOrderStatus parseOrderType parsePosition parseTicker'
         + ' parseTrade parseWsTrade parseGreeks parseTransaction parseTransfer parseWithdrawal parseLeverage parseWithdrawalStatus safeMarket'
-        + ' market setSandboxMode safeCurrencyCode parseConversion sign nonce handleDelta parseLastPrice parseADLRank').split(' ').map(name => [name, false]),
+        + ' market setSandboxMode safeCurrencyCode parseConversion sign nonce handleDelta handleBookDelta parseLastPrice parseADLRank').split(' ').map(name => [name, false]),
 ]);
 
 // This order also determines the inherited wrappers in the prediction package.

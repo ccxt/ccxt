@@ -1681,27 +1681,69 @@ export default class hyperliquid extends Exchange {
     /**
      * @method
      * @name hyperliquid#fetchTrades
-     * @description get the list of most recent trades for a particular symbol
+     * @description get the list of most recent trades for a particular symbol, the trades of a user address if one is given or set as the wallet address, otherwise the market's public trades
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
      * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch trades for
      * @param {int} [limit] the maximum number of trades structures to retrieve
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest trade
+     * @param {int} [params.until] timestamp in ms of the latest trade, user trades only
      * @param {string} [params.address] wallet address that made trades
      * @param {string} [params.user] wallet address that made trades
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {string} [params.method] 'userFills' (the default with a user address) or 'recentTrades' (the default without one), recentTrades returns the market's last trades of all users, since and limit are applied to them on the client side
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     async fetchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        const [userAddress, paramsPublicAddress] = this.handlePublicAddress('fetchTrades', params);
+        const [userAddress, paramsPublicAddress] = this.handleOptionalPublicAddress('fetchTrades', params);
+        const defaultMethod = (userAddress === undefined) ? 'recentTrades' : 'userFills';
+        const method = this.safeString(this.handleOptionAndParams(paramsPublicAddress, 'fetchTrades', 'method', defaultMethod), 0);
+        const paramsMethod = this.safeDict(this.handleOptionAndParams(paramsPublicAddress, 'fetchTrades', 'method', defaultMethod), 1, {});
+        if ((method !== 'recentTrades') && (userAddress === undefined)) {
+            throw new ArgumentsRequired(this.id + ' fetchTrades() requires a user parameter inside \'params\' or the wallet address set');
+        }
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
+        }
+        if (method === 'recentTrades') {
+            if (market === undefined) {
+                throw new ArgumentsRequired(this.id + ' fetchTrades() requires a symbol argument for the market\'s public trades');
+            }
+            const coin = (market['swap']) ? this.safeString(market, 'baseName') : market['id'];
+            const recentRequest = {
+                'type': 'recentTrades',
+                'coin': coin,
+            };
+            const recentResponse = await this.publicPostInfo(this.extend(recentRequest, paramsMethod));
+            const recentTrades = this.infoList(recentResponse);
+            //
+            //     [
+            //         {
+            //             "coin": "ETH",
+            //             "side": "B",
+            //             "px": "1589.3",
+            //             "sz": "0.0157",
+            //             "time": 1798358636076,
+            //             "hash": "0xf571ec38731fbadff6eb044bdeb8fa01cf00041e0e12d9b2993a978b321394ca",
+            //             "tid": 14781995055106,
+            //             "users": [ "0x1111111111111111111111111111111111111111", "0x2222222222222222222222222222222222222222" ]
+            //         }
+            //     ]
+            //
+            // newest first, trades of one timestamp in reverse execution order and trade ids are not sequential,
+            // so the order is kept by parsing in reverse instead of sorting by timestamp and id
+            const recentLength = recentTrades.length;
+            const result = [];
+            for (let i = 0; i < recentLength; i++) {
+                const recentTrade = this.safeDict(recentTrades, recentLength - 1 - i, {});
+                result.push(this.parseTrade(recentTrade, market));
+            }
+            return this.filterBySymbolSinceLimit(result, market['symbol'], since, limit);
         }
         const request = {
             'user': userAddress,
@@ -1713,8 +1755,8 @@ export default class hyperliquid extends Exchange {
         else {
             request['type'] = 'userFills';
         }
-        const until = this.safeInteger(paramsPublicAddress, 'until');
-        const paramsOmitted = this.omit(paramsPublicAddress, 'until');
+        const until = this.safeInteger(paramsMethod, 'until');
+        const paramsOmitted = this.omit(paramsMethod, 'until');
         if (until !== undefined) {
             request['endTime'] = until;
         }
@@ -6457,6 +6499,25 @@ export default class hyperliquid extends Exchange {
         return address;
     }
     handlePublicAddress(methodName, params) {
+        const [user, paramsAddress] = this.handleOptionalPublicAddress(methodName, params);
+        if (user === undefined) {
+            throw new ArgumentsRequired(this.id + ' ' + methodName + '() requires a user parameter inside \'params\' or the wallet address set');
+        }
+        return [user, paramsAddress];
+    }
+    /**
+     * @method
+     * @ignore
+     * @name hyperliquid#handleOptionalPublicAddress
+     * @description resolves the user address from params, the method's options or the wallet address, like handlePublicAddress, but returns undefined instead of throwing when none is set
+     * @param {string} methodName the unified method whose options are read
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} [params.user] user address
+     * @param {string} [params.subAccountAddress] sub account user address
+     * @param {string} [params.address] user address
+     * @returns {Array} the user address or undefined, and the params without the address keys that were read
+     */
+    handleOptionalPublicAddress(methodName, params) {
         const [userAux, paramsUser] = this.handleOptionStringAndParams2(params, methodName, 'user', 'subAccountAddress');
         const [user, paramsAddress] = this.handleOptionStringAndParams(paramsUser, methodName, 'address', userAux);
         if ((user !== undefined) && (user !== '')) {
@@ -6465,7 +6526,7 @@ export default class hyperliquid extends Exchange {
         if ((this.walletAddress !== undefined) && (this.walletAddress !== '')) {
             return [this.walletAddress, paramsAddress];
         }
-        throw new ArgumentsRequired(this.id + ' ' + methodName + '() requires a user parameter inside \'params\' or the wallet address set');
+        return [undefined, paramsAddress];
     }
     coinToMarketId(coin) {
         // handle also hip3 tokens like flx:CRCL

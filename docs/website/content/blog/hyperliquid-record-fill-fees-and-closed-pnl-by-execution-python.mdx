@@ -1,0 +1,78 @@
+---
+title: "Record fill fees and closed PnL by execution — Hyperliquid with CCXT in Python"
+description: "Use CCXT watch_my_trades in Python on Hyperliquid. Hyperliquid includes closed PnL on the exchange record."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, hyperliquid, portfolio, websockets]
+---
+
+Hyperliquid includes closed PnL on the exchange record. Keep it separate from fees and deduplicate replays by fill ID.
+
+In CCXT, `watch_my_trades` delivers account executions as they arrive.
+
+## Run the example
+
+Save the code as `example.py`. Set `HL_ADDRESS` in the process environment.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import asyncio
+import os
+
+import ccxt.pro as ccxt
+
+
+async def main():
+    exchange = ccxt.hyperliquid({})
+    try:
+        import json
+        import sqlite3
+
+        db = sqlite3.connect("journal.db")
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS fills (venue TEXT,pair TEXT,id TEXT,data TEXT,PRIMARY KEY(venue,pair,id))"
+        )
+        while True:
+            for t in await exchange.watch_my_trades(
+                params={"user": os.environ["HL_ADDRESS"]}
+            ):
+                if not t["id"]:
+                    continue
+                with db:
+                    added = db.execute(
+                        "INSERT OR IGNORE INTO fills VALUES(?,?,?,?)",
+                        (exchange.id, t["symbol"], t["id"], json.dumps(t)),
+                    ).rowcount
+                if added:
+                    print(
+                        t["id"],
+                        t["price"],
+                        t["amount"],
+                        t.get("fee"),
+                        t["info"].get("closedPnl"),
+                        flush=True,
+                    )
+
+    finally:
+        await exchange.close()
+
+
+asyncio.run(main())
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Keep the original fee currency with the fee. Check whether a record closes an existing position before attributing its realized amount to an exit.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

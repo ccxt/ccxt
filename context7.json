@@ -1,4 +1,15 @@
 {
+  "$schema": "https://context7.com/schema/context7.json",
   "url": "https://context7.com/ccxt/ccxt",
-  "public_key": "pk_Vb9D1V6EHAn6SdbD8MSnY"
+  "public_key": "pk_Vb9D1V6EHAn6SdbD8MSnY",
+  "projectTitle": "CCXT — Cryptocurrency Exchange SDK",
+  "description": "Unified cryptocurrency trading SDK for 100+ exchanges including Binance, Bybit, OKX, KuCoin, Bitget and Hyperliquid. Supports Python, TypeScript, JavaScript, PHP, Go, C#, Java and Rust. Provides REST and WebSocket APIs for trading bots, market data, OHLCV candles, funding rates, order books, authentication, balances and order execution. Includes exchange-specific endpoints and unified methods.",
+  "folders": [
+    "wiki",
+    "docs/website/content/blog",
+    "examples",
+    "rust",
+    "cli",
+    "mcp"
+  ]
 }

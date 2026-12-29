@@ -1,0 +1,69 @@
+---
+title: "Validate BTC spot price and quantity before a limit order — Binance with CCXT in Python"
+description: "Use CCXT create_limit_buy_order in Python on Binance. Format the price and quantity separately."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, orders]
+---
+
+Format the price and quantity separately. Check the cost as well because an on-grid quantity can still fall below the minimum notional.
+
+In CCXT, `create_limit_buy_order` submits a buy with an explicit price ceiling.
+
+## Run the example
+
+Save the code as `example.py`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. `SIZE` and `PRICE` are required and have no defaults. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+from decimal import Decimal
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.binance(
+    {"apiKey": os.environ["BINANCE_API_KEY"], "secret": os.environ["BINANCE_SECRET"]}
+)
+symbol = "BTC/USDT"
+
+
+def validate(pair, q, p):
+    exchange.load_markets()
+    rules = exchange.market(pair)["limits"]
+    if q != Decimal(exchange.amount_to_precision(pair, str(q))) or p != Decimal(
+        exchange.price_to_precision(pair, str(p))
+    ):
+        raise ValueError("Off grid")
+    for key, v in [("price", p), ("amount", q), ("cost", q * p)]:
+        bounds = rules[key]
+        if (
+            v <= 0
+            or v < Decimal(str(bounds["min"] or 0))
+            or v > Decimal(str(bounds["max"] or "Infinity"))
+        ):
+            raise ValueError(key)
+    return float(q), float(p)
+
+
+q, p = validate(symbol, Decimal(os.environ["SIZE"]), Decimal(os.environ["PRICE"]))
+print(exchange.create_limit_buy_order(symbol, q, p)["id"])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

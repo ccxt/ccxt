@@ -1,0 +1,54 @@
+---
+title: "Detect 15-minute SOL Bollinger breakouts — Bybit with CCXT in TypeScript"
+description: "Use CCXT fetchOHLCV in TypeScript on Bybit. Exclude the candidate candle from its own band."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, strategies, ohlcv, backtesting]
+---
+
+Exclude the candidate candle from its own band. A close above the previous twenty closes plus two standard deviations opens a paper position.
+
+In CCXT, `fetchOHLCV` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key. All trading decisions stay in the simulation. The script sends no orders.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.bybit({})
+const rows = await e.fetchOHLCV('SOL/USDT', '15m', undefined, 120)
+let long = false
+const c = rows.filter((r) => r[0]! + 900000 <= Date.now()).map((r) => r[4]!)
+for (let i = 20; i < c.length; i++) {
+  const w = c.slice(i - 20, i),
+    mean = w.reduce((x, y) => x + y) / 20,
+    sd = Math.sqrt(w.reduce((v, p) => v + (p - mean) ** 2, 0) / 20)
+  if (!long && c[i] > mean + 2 * sd) {
+    long = true
+    console.log('paper buy', c[i])
+  } else if (long && c[i] < mean) {
+    long = false
+    console.log('paper exit', c[i])
+  }
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Use the signal time to check the decision against the input prices. A simulated fill at a candle close assumes that price was still available after the signal. Include fees and slippage before interpreting returns.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

@@ -1,0 +1,62 @@
+---
+title: "Compute rolling BTC VWAP from spot trades — Bybit with CCXT in TypeScript"
+description: "Use CCXT watchTrades in TypeScript on Bybit. Weight every trade by base amount."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, websockets]
+---
+
+Weight every trade by base amount. Remove expired executions before calculating the next volume-weighted average.
+
+In CCXT, `watchTrades` streams batches of public trade events.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.pro.bybit({})
+const s = 'BTC/USDT'
+try {
+  let rows: { id: string; ms: number; q: number; p: number }[] = []
+  while (true) {
+    for (const t of await e.watchTrades(s)) {
+      if (
+        t.id &&
+        t.timestamp &&
+        t.amount &&
+        t.price &&
+        !rows.some((r) => r.id === t.id)
+      )
+        rows.push({ id: t.id, ms: t.timestamp, q: t.amount, p: t.price })
+    }
+    rows = rows.filter((t) => t.ms > Date.now() - 60000)
+    const volume = rows.reduce((v, t) => v + t.q, 0)
+    console.log(
+      volume ? rows.reduce((v, t) => v + t.p * t.q, 0) / volume : undefined,
+    )
+  }
+} finally {
+  await e.close()
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+One BTC at 100 and three BTC at 104 produce a VWAP of 103. A plain mean of the two prices would give 102. The rolling result updates when another trade arrives.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

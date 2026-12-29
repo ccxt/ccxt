@@ -1133,7 +1133,7 @@ class gemini extends Exchange {
         if ($settle !== null) {
             $symbol = $base . '/' . $quote . ':' . $settle;
             $swap = true;
-            $contractSize = $tickSize; // always same
+            $contractSize = $this->parse_number('1'); // sizes are in the base currency
             $linear = true; // always linear
             $inverse = false;
         }

@@ -1,0 +1,57 @@
+---
+title: "Measure live order book imbalance — Bybit with CCXT in Python"
+description: "Use CCXT watch_order_book in Python on Bybit. Sum the first ten levels on each side."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, order-books, websockets]
+---
+
+Sum the first ten levels on each side. A reading near one indicates more displayed bid size within this window.
+
+In CCXT, `watch_order_book` maintains a local order book from WebSocket updates.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import asyncio
+
+import ccxt.pro as ccxt
+
+
+async def main():
+    exchange = ccxt.bybit({})
+    symbol = "BTC/USDT"
+    try:
+        while True:
+            book = await exchange.watch_order_book(symbol)
+            bid, ask = [
+                sum(row[1] for row in book[side][:10]) for side in ("bids", "asks")
+            ]
+            if bid + ask:
+                print((bid - ask) / (bid + ask))
+    finally:
+        await exchange.close()
+
+
+asyncio.run(main())
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+With 12 BTC of bids and 8 BTC of asks, the result is 0.2. The ratio ranges from −1 to 1 and measures displayed liquidity at this depth.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
