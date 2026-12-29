@@ -1244,7 +1244,13 @@ export default class xt extends xtRest {
         const data = this.safeDict (message, 'data', {});
         const marketId = this.safeString (data, 's');
         if (marketId !== undefined) {
-            const event = this.safeString (message, 'event', '');
+            const isLimitedDepth = this.safeString (message, 'topic') === 'depth';
+            let event = this.safeString (message, 'event', '');
+            if (!isLimitedDepth) {
+                // contract updates have a suffix that is not in the subscription: depth_update@btc_usdt,100ms
+                const splitEvent = event.split (',');
+                event = this.safeString (splitEvent, 0, '');
+            }
             const contractUrl = this.safeString (this.urls['api']['ws'], 'contract', '');
             let tradeType = 'spot';
             if (client.url.indexOf (contractUrl) >= 0) {
@@ -1261,7 +1267,7 @@ export default class xt extends xtRest {
                 this.orderbooks[symbol] = this.orderBook ({}, limit);
             }
             const orderbook = this.orderbooks[symbol];
-            if (this.safeString (message, 'topic') === 'depth') {
+            if (isLimitedDepth) {
                 // every frame of the limited depth stream is the whole book of the subscribed levels
                 const snapshot = this.parseOrderBook (data, symbol, this.safeInteger (data, 't'), 'b', 'a');
                 snapshot['nonce'] = this.safeIntegerN (data, [ 'i', 'u', 'id' ]);

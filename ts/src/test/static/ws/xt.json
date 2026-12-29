@@ -295,6 +295,127 @@
                         "symbol": "BTC/USDT:USDT"
                     }
                 ]
+            },
+            {
+                "description": "swap without levels, the event of the updates has a suffix that is not in the subscription",
+                "url": "wss://fstream.xt.com/ws/market",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "options": {
+                    "watchOrderBook": {
+                        "snapshotDelay": 2
+                    }
+                },
+                "httpResponse": {
+                    "returnCode": 0,
+                    "msgInfo": "success",
+                    "error": null,
+                    "result": {
+                        "t": 1798112855085,
+                        "s": "btc_usdt",
+                        "u": 1681504555240,
+                        "b": [
+                            [
+                                "49211.9",
+                                "5"
+                            ],
+                            [
+                                "49211.8",
+                                "6"
+                            ]
+                        ],
+                        "a": [
+                            [
+                                "49212.0",
+                                "214448"
+                            ],
+                            [
+                                "49212.2",
+                                "3292"
+                            ]
+                        ]
+                    }
+                },
+                "messages": [
+                    {
+                        "topic": "depth_update",
+                        "event": "depth_update@btc_usdt,100ms",
+                        "data": {
+                            "s": "btc_usdt",
+                            "pu": "1681504555230",
+                            "fu": "1681504555231",
+                            "u": "1681504555231",
+                            "a": [],
+                            "b": [
+                                [
+                                    "49211.9",
+                                    "2"
+                                ]
+                            ]
+                        }
+                    },
+                    {
+                        "topic": "depth_update",
+                        "event": "depth_update@btc_usdt,100ms",
+                        "data": {
+                            "s": "btc_usdt",
+                            "pu": "1681504555231",
+                            "fu": "1681504555232",
+                            "u": "1681504555232",
+                            "a": [
+                                [
+                                    "49212.2",
+                                    "3292"
+                                ]
+                            ],
+                            "b": []
+                        }
+                    },
+                    {
+                        "topic": "depth_update",
+                        "event": "depth_update@btc_usdt,100ms",
+                        "data": {
+                            "s": "btc_usdt",
+                            "pu": "1681504555232",
+                            "fu": "1681504555233",
+                            "u": "1681504555233",
+                            "a": [
+                                [
+                                    "49212.3",
+                                    "1"
+                                ]
+                            ],
+                            "b": []
+                        }
+                    }
+                ],
+                "parsedResponse": {
+                    "symbol": "BTC/USDT:USDT",
+                    "bids": [
+                        [
+                            49211.9,
+                            5
+                        ],
+                        [
+                            49211.8,
+                            6
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            49212.0,
+                            214448
+                        ],
+                        [
+                            49212.2,
+                            3292
+                        ]
+                    ],
+                    "timestamp": 1798112855085,
+                    "datetime": "2026-12-24T11:47:35.085Z",
+                    "nonce": 1681504555240
+                }
             }
         ]
     }
