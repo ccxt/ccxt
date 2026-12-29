@@ -172,7 +172,8 @@ void app.whenReady().then(async () => {
 
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }]) : null);
   try {
-    tray = new Tray(nativeImage.createFromPath(path.join(here, 'tray.png')));
+    const icon = nativeImage.createFromPath(path.join(here, 'tray.png'));
+    tray = new Tray(process.platform === 'darwin' ? icon.resize({ width: 18, height: 18, quality: 'best' }) : icon);
     tray.setToolTip('CCXT Harness is running');
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: 'Open CCXT Harness', click: showWindow },

@@ -21,7 +21,8 @@
     "files": [
       "dist/**",
       "!dist/**/*.map",
-      "playbooks/**"
+      "playbooks/**",
+      "!node_modules/bufferutil/build/**"
     ],
     "asarUnpack": [
       "playbooks/**"
@@ -35,7 +36,10 @@
       "target": [
         "dmg",
         "zip"
-      ]
+      ],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "CCXT-Harness-${version}-mac-${arch}.${ext}"
     },
     "win": {
       "target": [
@@ -48,7 +52,8 @@
       ],
       "category": "Office"
     },
-    "publish": null
+    "publish": null,
+    "npmRebuild": false
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

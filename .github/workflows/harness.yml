@@ -1,0 +1,59 @@
+name: Harness
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ master ]
+    paths:
+      - 'harness/**'
+      - '.github/workflows/harness.yml'
+  pull_request:
+    paths:
+      - 'harness/**'
+      - '.github/workflows/harness.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harness-${{ github.ref }}
+  cancel-in-progress: true
+
+# The harness is self-contained (its own package.json and lockfile), so this never touches the transpilers.
+# Building on a Mac gives a signed-for-this-machine bundle and tests the real Keychain.
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: harness
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: harness/package-lock.json
+      - run: npm ci
+      - name: Types and offline tests
+        run: npm run typecheck && npm test
+      - name: Build the installer
+        run: npm run dist -- --mac --arm64
+      - name: Check the signature
+        run: codesign --verify --deep --strict --verbose=2 "release/mac-arm64/CCXT Harness.app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-arm64
+          path: harness/release/*.dmg
+          if-no-files-found: error
+      - name: Drive the built app
+        run: npx tsx test/app.ts
+        env:
+          APP: ${{ github.workspace }}/harness/release/mac-arm64/CCXT Harness.app/Contents/MacOS/CCXT Harness
+          SHOTS: ${{ runner.temp }}/shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/shots

@@ -45,6 +45,9 @@ input, select, textarea { background: var(--back); border: 1px solid var(--line)
 
 .app { display: grid; grid-template: auto minmax(0, 1fr) / 208px minmax(0, 1fr); height: 100%; gap: 1px; background: var(--line); }
 .rail { grid-row: 1 / 3; background: var(--back); padding: 14px 8px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+/* On macOS the window has no title bar: leave room for its buttons, and let the empty parts of the top edge drag it. */
+[data-platform=darwin] .rail { padding-top: 40px; -webkit-app-region: drag; } [data-platform=darwin] .top { -webkit-app-region: drag; }
+[data-platform=darwin] :is(button, input, a, .relative, .desk) { -webkit-app-region: no-drag; }
 .rail h2 { padding: 0 8px 8px; }
 .desk { display: flex; border-radius: 5px; } .desk[aria-current] { background: var(--raised); } .desk .icon { visibility: hidden; } .desk:hover .icon, .desk:focus-within .icon { visibility: visible; }
 .pick { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 7px 8px; white-space: normal; } .pick span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

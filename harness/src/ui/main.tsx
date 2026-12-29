@@ -159,5 +159,6 @@ function App() {
   );
 }
 
+document.documentElement.dataset.platform = window.harness.platform;
 createRoot(document.getElementById('root')!).render(<App />);
 void load();

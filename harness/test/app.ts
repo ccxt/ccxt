@@ -233,7 +233,17 @@ await step('everything is there after a restart, with strategies stopped', async
   assert.equal(await page.locator('.widget').count(), 10);
   await page.getByText('only when the gap beats both fees').waitFor();
   assert.equal(await page.getByText('Running', { exact: true }).count(), 0);
+  const { persistent } = await page.evaluate(() => window.harness.vault());
+  if (process.platform === 'darwin') assert.ok(persistent, 'the Keychain is not in use');
+  if (persistent) {
+    const before = mock.requests.length;
+    await page.locator('textarea').last().fill('Are you there?');
+    await page.getByRole('button', { name: 'Send' }).click();
+    while (mock.requests.length === before) await page.waitForTimeout(100);
+    assert.equal(mock.requests.at(-1).auth, 'Bearer test-key-123');
+  }
   await app.close();
+  return persistent ? 'saved keys were read back' : 'no keyring here, so keys were not saved';
 });
 mock.close();
 fs.rmSync(data, { recursive: true, force: true });
