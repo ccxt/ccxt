@@ -3625,7 +3625,7 @@ export default class okx extends Exchange {
         if (method === 'privatePostTradeBatchOrders') {
             return await this.privatePostTradeBatchOrders ([ request ]);
         }
-        throw new ExchangeError (this.id + ' createOrder() this.options["createOrder"] must be either privatePostTradeOrder or privatePostTradeOrderAlgo');
+        throw new ExchangeError (this.id + ' createOrder() this.options["createOrder"] must be either privatePostTradeBatchOrders or privatePostTradeOrder or privatePostTradeOrderAlgo');
     }
 
     /**
