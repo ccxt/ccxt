@@ -262,6 +262,8 @@ export interface ChatItem {
   time: number;
   role: 'user' | 'assistant' | 'tool' | 'event' | 'error';
   text: string;
+  /** Names of the files the user sent with it. */
+  files?: string[];
   tool?: { name: string; label: string; status: 'running' | 'ok' | 'error'; detail?: string };
 }
 
@@ -333,6 +335,22 @@ export interface McpView extends McpServerConfig {
   events: string[];
 }
 
+export interface TelegramSettings {
+  /** The bot's user name. Its token is a secret and lives in the vault. */
+  bot: string;
+  /** The one Telegram account that may answer. Missing until the user has pressed Start with the right code. */
+  user?: number;
+  name?: string;
+  alerts: boolean;
+  approvals: boolean;
+}
+
+export interface TelegramView {
+  status: 'off' | 'pairing' | 'ready' | 'problem';
+  code?: string;
+  error?: string;
+}
+
 export interface Settings {
   accounts: AccountConfig[];
   providers: ProviderConfig[];
@@ -341,6 +359,9 @@ export interface Settings {
   maxWakesPerHour: number;
   look?: Look;
   halted?: { time: number; reason: string; by: string };
+  telegram?: TelegramSettings;
+  /** Tools that are not marked read-only, but that the user lets a feed window call again and again. */
+  feeds?: string[];
 }
 
 export interface Snapshot {
@@ -354,6 +375,7 @@ export interface Snapshot {
   orders: OrderRecord[];
   news: NewsItem[];
   mcp: McpView[];
+  telegram: TelegramView;
   panels: PanelSpec[];
   playbooks: { name: string; summary: string; own: boolean }[];
   equity: [number, number][];

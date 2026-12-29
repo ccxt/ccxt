@@ -21,7 +21,7 @@ const PICKS: [string, string, string][] = [
   ['~anthropic/claude-sonnet-latest', 'Claude Sonnet', 'Stronger at building strategies'],
   ['~anthropic/claude-opus-latest', 'Claude Opus', 'Strongest here, and the most expensive'],
 ];
-const dollars = (v: number) => (v === 0 ? 'free' : `$${v >= 1 ? Number(v.toFixed(2)) : Number(v.toPrecision(2))}`);
+const dollars = (v: number) => (v === 0 ? 'free' : `$${v > 0.0999 ? (Number.isInteger(v) ? v : v.toFixed(2)) : Number(v.toPrecision(2))}`);
 const cost = (m: ModelInfo) => (m.input === undefined ? '' : m.input === 0 && !m.output ? 'Free' : `${dollars(m.input)} in, ${dollars(m.output!)} out`);
 
 function ModelPicker({ models, value, onPick }: { models: ModelInfo[]; value: string; onPick: (id: string) => void }) {
@@ -218,6 +218,8 @@ function Accounts() {
   );
 }
 
+const NEWS = { name: 'Crypto news', url: 'https://cryptocurrency.cv/api/mcp' };
+
 function McpServers() {
   const { mcp, settings } = useApp();
   const [adding, setAdding] = useState(false);
@@ -229,6 +231,7 @@ function McpServers() {
     <>
       <p>MCP servers give the AI more to read and do, such as news feeds, on-chain data or your own tools. What they return is treated as outside text: after reading it, the AI needs your approval for every real-money order it places itself.</p>
       {mcp.map((m) => <div className="item" key={m.id}><div><b>{m.name}</b><small>{m.url ?? [m.command, ...(m.args ?? [])].join(' ')}</small>{m.error && <small className="down">{m.error}</small>}</div><span className="grow" /><small className="muted">{m.status === 'ready' ? `${m.tools} tools${m.events.length ? `, ${m.events.length} events` : ''}` : m.status}</small><button onClick={() => void call('saveMcp', { servers: settings.mcp.filter((s) => s.id !== m.id) })}>Remove</button></div>)}
+      {!adding && !mcp.some((m) => m.url === NEWS.url) && <div className="item"><div><b>{NEWS.name}</b> <span className="tag">Suggested</span><small>Headlines from many crypto outlets, whale transfers and events. Free, no account. Run by cryptocurrency.cv, not by us.</small></div><span className="grow" /><button disabled={busy} onClick={() => void run(() => call('saveMcp', { servers: [...settings.mcp, { ...NEWS, id: uid('mcp') }] }))}>{busy ? 'Connecting' : 'Connect'}</button></div>}
       {!adding ? <button onClick={() => setAdding(true)}>Add a server</button> : (
         <form onSubmit={(e) => {
           e.preventDefault();
@@ -252,6 +255,40 @@ function McpServers() {
   );
 }
 
+function Phone() {
+  const { settings, telegram } = useApp();
+  const t = settings.telegram;
+  const [token, setToken] = useState('');
+  const [note, setNote] = useState('');
+  const { run, error, busy } = useAction();
+  const link = `https://t.me/${t?.bot}?start=${telegram.code}`;
+  const about = <p>Get alerts on your phone and approve or decline orders there, through a Telegram bot that belongs to you. This app talks to Telegram, and nothing can reach into your computer. Your exchange keys stay here. The messages, with order sizes and account names, pass through Telegram.</p>;
+  if (!t) return (
+    <form onSubmit={(e) => { e.preventDefault(); void run(() => call('saveTelegram', { secrets: { token: token.trim() } })).then((ok) => ok && setToken('')); }}>
+      {about}
+      <ol className="steps"><li>In Telegram, open <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a> and send <code>/newbot</code>.</li><li>Choose any name. It answers with a token.</li><li>Paste the token here.</li></ol>
+      <Field label="Bot token" hint="Encrypted by your computer. Anyone who has it can send messages as your bot, so keep it private."><input type="password" autoComplete="off" required value={token} onChange={(e) => setToken(e.target.value)} /></Field>
+      {error && <p className="error">{error}</p>}
+      <button className="primary" disabled={busy}>{busy ? 'Checking' : 'Connect the bot'}</button>
+    </form>
+  );
+  const set = (change: object) => void run(() => call('saveTelegram', change));
+  return (
+    <>
+      {about}
+      <div className="item"><div><b>@{t.bot}</b><small>{t.user ? `Answers only to ${t.name}` : 'Waiting for you to press Start'}</small>{telegram.error && <small className="down">{telegram.error}</small>}</div><span className="grow" /><button onClick={() => void run(() => call('removeTelegram'))}>Disconnect</button></div>
+      {!t.user && telegram.code && <><p>Open <a href={link} target="_blank" rel="noreferrer">your bot in Telegram</a> and press Start. On your phone, find <b>@{t.bot}</b> and send it this code:</p><p className="code num">{telegram.code}</p><p className="muted">The first account to send this code is the only one the bot will ever listen to.</p></>}
+      {t.user && <>
+        <label className="check"><input type="checkbox" checked={t.alerts} onChange={(e) => set({ alerts: e.target.checked })} /><span>Send alerts<small>Everything that appears under Alerts</small></span></label>
+        <label className="check"><input type="checkbox" checked={t.approvals} onChange={(e) => set({ approvals: e.target.checked })} /><span>Ask for approvals<small>With Approve and Decline buttons. Unanswered requests decline themselves after 10 minutes.</small></span></label>
+        <p className="muted">This works while the app is running and your computer is awake.</p>
+        <div className="bar"><button disabled={busy} onClick={() => void run(async () => { await call('testTelegram'); setNote('Sent. It should arrive in a few seconds.'); })}>Send a test message</button>{note && <small className="muted">{note}</small>}</div>
+      </>}
+      {error && <p className="error">{error}</p>}
+    </>
+  );
+}
+
 function General() {
   const { settings, playbooks } = useApp();
   const [theme, choose] = useState(themeChoice());
@@ -269,7 +306,7 @@ function General() {
   );
 }
 
-const TABS = { ai: ['AI', Providers], accounts: ['Accounts and limits', Accounts], mcp: ['MCP servers', McpServers], general: ['General', General] } as const;
+const TABS = { ai: ['AI', Providers], accounts: ['Accounts and limits', Accounts], mcp: ['MCP connectors', McpServers], phone: ['Phone', Phone], general: ['General', General] } as const;
 export type SettingsTab = keyof typeof TABS;
 
 export function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {

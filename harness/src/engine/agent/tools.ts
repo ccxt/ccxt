@@ -28,6 +28,7 @@ export interface ToolHost {
   news: News;
   mcp: Mcp;
   approve(request: Omit<Approval, 'id' | 'expires'>): Promise<boolean>;
+  feeds: { has(name: string): boolean; allow(name: string): void };
   notice(level: 'info' | 'warn' | 'critical', title: string, text: string, deskId?: string): void;
   halt(reason: string, by: string): Promise<string>;
   layout(deskId: string, widgets: any[], mode: 'replace' | 'add'): any[];
@@ -63,7 +64,7 @@ const Input = z.object({
 });
 
 const Widget = z.object({
-  kind: z.enum(['chart', 'book', 'watchlist', 'arbitrage', 'funding', 'portfolio', 'orders', 'equity', 'strategy', 'metric', 'news', 'ticket', 'prediction', 'watches', 'note', 'compare', 'panel']),
+  kind: z.enum(['chart', 'book', 'watchlist', 'arbitrage', 'funding', 'portfolio', 'orders', 'equity', 'strategy', 'metric', 'news', 'ticket', 'prediction', 'watches', 'note', 'compare', 'feed', 'panel']),
   title: z.string().optional(),
   props: z.record(z.string(), z.any()).optional(),
   x: z.number().int().min(0).max(11),
@@ -365,7 +366,7 @@ type says how it executes: market, or limit with price. The rest is optional:
     tool({
       name: 'layout_set',
       description: `Arrange the workspace on a grid 12 columns wide; one row is 40 px and about 18 rows fit on screen. "replace" swaps the whole layout, "add" keeps it. Widgets and their props:
-chart {exchange, symbol, timeframe} candles, with your open orders and fills if an account trades that exchange and symbol, and your chart_draw drawings | book {exchange, symbol} | watchlist {markets: [{exchange, symbol}]} | arbitrage {symbols, exchanges, sizeUsd} | funding {exchanges, symbols} | portfolio {} | orders {} | equity {} | strategy {id} status, log and start/stop | metric {strategy, keys: [names]} live chart of a strategy's metrics | news {query} | ticket {exchange, symbol, account} manual order form | prediction {exchange, outcomes: [{outcome, label}], title} | watches {} | note {markdown} | compare {markets: [{exchange, symbol, label}], timeframe} 2 to 4 prices on one scale, with their correlation | panel {id} your own HTML from panel_save.
+chart {exchange, symbol, timeframe} candles, with your open orders and fills if an account trades that exchange and symbol, and your chart_draw drawings | book {exchange, symbol} | watchlist {markets: [{exchange, symbol}]} | arbitrage {symbols, exchanges, sizeUsd} | funding {exchanges, symbols} | portfolio {} | orders {} | equity {} | strategy {id} status, log and start/stop | metric {strategy, keys: [names]} live chart of a strategy's metrics | news {query} the built-in headlines | feed {server, tool, arguments, minutes} live list of what an MCP tool returns, such as news, whale transfers or events, refreshed every few minutes (default 2). Call the tool once with mcp_call first, to choose arguments that give useful rows | ticket {exchange, symbol, account} manual order form | prediction {exchange, outcomes: [{outcome, label}], title} | watches {} | note {markdown} | compare {markets: [{exchange, symbol, label}], timeframe} 2 to 4 prices on one scale, with their correlation | panel {id} your own HTML from panel_save.
 Prefer these; use a panel only for something they cannot show. Give the main chart at least w 6, h 9.`,
       input: z.object({ mode: z.enum(['replace', 'add']), widgets: z.array(Widget).max(16) }),
       label: (a) => (a.mode === 'replace' ? 'Arranging the workspace' : 'Adding to the workspace'),
@@ -376,6 +377,15 @@ Prefer these; use a panel only for something they cannot show. Give the main cha
           if (w.kind === 'compare') await compareMarkets(markets, p.markets, p.timeframe);
           if (w.kind === 'watchlist') for (const m of p.markets ?? []) await markets.market(m.exchange, m.symbol);
           if (w.kind === 'strategy') p.id = strategies.get(p.id).id;
+          if (w.kind === 'feed') {
+            const t = host.mcp.tool(p.server, p.tool);
+            const name = `${p.server}/${p.tool}`;
+            if (t.annotations?.readOnlyHint !== true && !host.feeds.has(name)) {
+              const ok = await host.approve({ kind: 'tool', deskId: ctx.deskId, title: `Let a window keep calling ${p.tool} on ${p.server}`, why: String(t.description ?? '').slice(0, 300), lines: [{ label: 'Arguments', value: JSON.stringify(p.arguments ?? {}).slice(0, 1500) }] });
+              if (!ok) throw new Error('The user did not approve this feed.');
+              host.feeds.allow(name);
+            }
+          }
           if (w.kind === 'metric') p.strategy = strategies.get(p.strategy).id;
         }
         return host.layout(ctx.deskId, a.widgets, a.mode);

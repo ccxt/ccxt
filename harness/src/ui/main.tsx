@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GridLayout, useContainerWidth } from 'react-grid-layout';
 import type { Desk, Notice } from '../shared/types';
-import { Chat, Composer } from './chat';
+import { Chat, Composer, type Held } from './chat';
 import { setLook } from './theme';
 import { ago, signed, tone, usd } from './format';
 import { Modal, ProviderForm, SettingsDialog, type SettingsTab } from './settings';
@@ -114,14 +114,14 @@ function Workspace({ desk }: { desk: Desk }) {
   );
 }
 
-function Start({ desk, onNeedProvider }: { desk: Desk; onNeedProvider: (text: string) => void }) {
+function Start({ desk, onNeedProvider }: { desk: Desk; onNeedProvider: (held: Held) => void }) {
   const { settings, accounts } = useApp();
   return (
     <main className="start">
       <div>
         <h1>What should this desk do?</h1>
         <Composer desk={desk} big onNeedProvider={onNeedProvider} />
-        <ul>{EXAMPLES.map((e) => <li key={e}><button onClick={() => (settings.activeProvider ? void call('chat', { deskId: desk.id, text: e }) : onNeedProvider(e))}>{e}</button></li>)}</ul>
+        <ul>{EXAMPLES.map((e) => <li key={e}><button onClick={() => (settings.activeProvider ? void call('chat', { deskId: desk.id, text: e }) : onNeedProvider({ text: e, files: [] }))}>{e}</button></li>)}</ul>
         <p className="muted">{accounts.every((a) => a.env === 'paper') ? 'Trading on paper: live prices, simulated money. Add real accounts in Settings when you are ready.' : 'It uses paper accounts unless you name a real one.'}</p>
       </div>
     </main>
@@ -143,7 +143,12 @@ function App() {
   const state = useStore();
   const [picked, setPicked] = useState(() => localStorage.getItem('desk') ?? '');
   const [settings, setSettings] = useState<SettingsTab>();
-  const [held, setHeld] = useState<string>();
+  const [held, setHeld] = useState<Held>();
+  useEffect(() => {
+    const open = (e: Event) => setSettings((e as CustomEvent).detail);
+    window.addEventListener('settings', open);
+    return () => window.removeEventListener('settings', open);
+  }, []);
   const look = state?.settings.look;
   useEffect(() => setLook(look), [look]);
   if (!state) return <Starting />;
@@ -167,7 +172,7 @@ function App() {
       {held !== undefined && (
         <Modal label="Choose your AI" onClose={() => setHeld(undefined)}>
           <div className="confirm wide"><h2>Which AI should run your desk?</h2><p>Your message is kept and sent as soon as this is set up.</p>
-            <ProviderForm onSaved={() => { void call('chat', { deskId: desk.id, text: held }); setHeld(undefined); }} /></div>
+            <ProviderForm onSaved={() => { void call('chat', { deskId: desk.id, ...held }); setHeld(undefined); }} /></div>
         </Modal>
       )}
     </div>

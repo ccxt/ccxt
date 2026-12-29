@@ -7,10 +7,13 @@ import { buildTools, external, compareMarkets, scanArbitrage, searchPrediction }
 import { Markets, parseTopic } from './markets';
 import { Mcp } from './mcp';
 import { News } from './news';
+import { readFiles } from '../shared/files';
+import { readFeed, type FeedItem } from '../shared/feed';
 import { describeOrder, readIntent } from '../shared/order';
 import { Orders } from './orders';
 import { Store, uid } from './store';
 import { Strategies } from './strategies';
+import { Telegram } from './telegram';
 import { Watches } from './watches';
 
 const APPROVAL_MS = 10 * 60_000;
@@ -30,16 +33,18 @@ export class Engine {
   readonly watches: Watches;
   readonly news: News;
   readonly mcp: Mcp;
+  readonly telegram: Telegram;
   settings: Settings;
   private desks: Desk[];
   private agents = new Map<string, Agent>();
   private panels: PanelSpec[] = [];
-  private approvals = new Map<string, { approval: Approval; settle: (ok: boolean) => void }>();
+  private approvals = new Map<string, { approval: Approval; settle: (ok: boolean, how?: string) => void }>();
   private notices: Notice[];
   private equity: [number, number][];
   private wakes: number[] = [];
   private tools: ReturnType<typeof buildTools>;
   private feeds = new Map<string, { count: number; stop: () => void }>();
+  private feedCache = new Map<string, { time: number; items: Promise<FeedItem[]> }>();
   private dirty = new Set<string>();
   private flusher = setInterval(() => this.flush(), 200);
   private equityTimer = setInterval(() => this.recordEquity(), 60_000);
@@ -63,9 +68,20 @@ export class Engine {
       const p = f.endsWith('.json') ? this.store.read<PanelSpec | undefined>(`panels/${f}`, undefined) : undefined;
       if (p) this.panels.push(p);
     }
+    this.telegram = new Telegram({
+      settings: () => this.settings.telegram,
+      save: (next) => {
+        this.settings.telegram = next;
+        this.saveSettings();
+      },
+      token: () => this.secrets.telegram?.token,
+      decide: (id, ok) => this.decide(id, ok, ok ? 'Approved by you on Telegram.' : 'Declined by you on Telegram.'),
+      changed: () => this.dirty.add('telegram'),
+    });
     this.orders = new Orders(this.store, this.markets, {
       settings: () => this.settings,
       approve: (r) => this.approve(r),
+      carriedOut: (text) => this.telegram.outcome(text),
       notice: (...a) => this.notice(...a),
       changed: (what) => this.dirty.add(what),
     });
@@ -98,6 +114,13 @@ export class Engine {
       markets: this.markets, orders: this.orders, strategies: this.strategies, watches: this.watches, news: this.news, mcp: this.mcp,
       approve: (r) => this.approve(r),
       notice: (...a) => this.notice(...a),
+      feeds: {
+        has: (name) => this.settings.feeds?.includes(name) ?? false,
+        allow: (name) => {
+          this.settings.feeds = [...(this.settings.feeds ?? []), name];
+          this.saveSettings();
+        },
+      },
       halt: (reason, by) => this.halt(reason, by),
       layout: (deskId, widgets, mode) => this.layout(deskId, widgets, mode),
       draw: (deskId, exchange, symbol, drawings, mode) => {
@@ -131,6 +154,7 @@ export class Engine {
       },
     });
     for (const d of this.desks) this.agent(d.id);
+    this.telegram.start();
   }
 
   private blankDesk(name: string): Desk {
@@ -244,6 +268,7 @@ export class Engine {
     this.notices = [...this.notices, n].slice(-100);
     this.store.append('notices.jsonl', n);
     this.emit('notice', n);
+    this.telegram.notice(n);
   }
 
   /** An unattended AI turn. Rate-limited because each one costs the user money. */
@@ -263,10 +288,11 @@ export class Engine {
   private approve(request: Omit<Approval, 'id' | 'expires'>): Promise<boolean> {
     const approval: Approval = { ...request, id: uid('ask'), expires: Date.now() + APPROVAL_MS };
     const answer = new Promise<boolean>((resolve) => {
-      const timer = setTimeout(() => settle(false), APPROVAL_MS);
-      const settle = (ok: boolean) => {
+      const timer = setTimeout(() => settle(false, 'Nobody answered in time, so it was declined.'), APPROVAL_MS);
+      const settle = (ok: boolean, how = ok ? 'Approved in the app.' : 'No longer open. Nothing was done.') => {
         clearTimeout(timer);
         this.approvals.delete(approval.id);
+        this.telegram.settled(approval.id, how);
         this.store.append('journal.jsonl', { event: 'approval', time: Date.now(), ok, approval });
         this.dirty.add('approvals');
         resolve(ok);
@@ -275,7 +301,20 @@ export class Engine {
     });
     this.dirty.add('approvals');
     this.emit('attention', approval);
+    this.telegram.ask(approval);
     return approval.deskId && this.agents.has(approval.deskId) ? this.agent(approval.deskId).block(answer) : answer;
+  }
+
+  /** Timers stand still while a computer sleeps, so the clock is checked too: a late yes must not trade. */
+  private decide(id: string, ok: boolean, how: string) {
+    const open = this.approvals.get(id);
+    if (!open) return false;
+    if (Date.now() > open.approval.expires) {
+      open.settle(false, 'Nobody answered in time, so it was declined.');
+      return false;
+    }
+    open.settle(ok, how);
+    return true;
   }
 
   private async halt(reason: string, by: string) {
@@ -328,6 +367,7 @@ export class Engine {
       case 'watches': return this.watches.all;
       case 'news': return this.news.items.slice(0, 100);
       case 'mcp': return this.mcp.views();
+      case 'telegram': return this.telegram.view;
       case 'settings': return this.settings;
       case 'approvals': return [...this.approvals.values()].map((a) => a.approval);
       case 'playbooks': return this.playbooks();
@@ -338,7 +378,7 @@ export class Engine {
     return {
       settings: this.settings, desks: this.deskViews(), accounts: this.orders.views(), strategies: [...this.strategies.views.values()], watches: this.watches.all,
       approvals: [...this.approvals.values()].map((a) => a.approval), notices: this.notices, orders: this.orders.records.slice(-200), news: this.news.items.slice(0, 100),
-      mcp: this.mcp.views(), panels: this.panels, playbooks: this.playbooks(), equity: this.equity,
+      mcp: this.mcp.views(), telegram: this.telegram.view, panels: this.panels, playbooks: this.playbooks(), equity: this.equity,
     };
   }
 
@@ -385,6 +425,18 @@ export class Engine {
         return { exchange, symbol, error: String(e.message).slice(0, 80) };
       }
     }))),
+    /** Windows showing the same feed share one call, at most one a minute. */
+    feed: async ({ server, tool, arguments: args = {} }) => {
+      const key = JSON.stringify([server, tool, args]);
+      const old = this.feedCache.get(key);
+      if (old && Date.now() - old.time < 55_000) return { time: old.time, items: await old.items };
+      if (this.mcp.tool(server, tool).annotations?.readOnlyHint !== true && !this.settings.feeds?.includes(`${server}/${tool}`)) throw new Error(`${tool} was not approved for a window. Ask the AI to add it again.`);
+      const entry = { time: Date.now(), items: this.mcp.call(server, tool, args).then(readFeed) };
+      if (this.feedCache.size > 30) this.feedCache.clear();
+      this.feedCache.set(key, entry);
+      entry.items.catch(() => this.feedCache.delete(key));
+      return { time: entry.time, items: await entry.items };
+    },
     metricHistory: ({ id }) => this.strategies.history.get(id) ?? [],
     marketSearch: async ({ exchange, query }) => {
       if (Markets.isPrediction(exchange)) return (await searchPrediction(exchange, query)).flatMap((e) => e.markets.flatMap((m: any) => m.outcomes.map((o: any) => ({ symbol: o.outcome, title: `${m.title}: ${o.label}` }))));
@@ -393,14 +445,17 @@ export class Engine {
       return Object.values<any>(ex.markets).filter((m) => m.active !== false && m.symbol.includes(q)).sort((a, b) => a.symbol.length - b.symbol.length).slice(0, 30).map((m) => ({ symbol: m.symbol, title: m.type }));
     },
 
-    chat: ({ deskId, text }) => {
+    chat: ({ deskId, text, files: raw }) => {
       const desk = this.desk(deskId);
       const clean = String(text).trim().slice(0, 50_000);
-      if (!clean) return;
+      const files = readFiles(raw);
+      if (!clean && !files.length) return;
       const agent = this.agent(deskId);
-      agent.say('user', clean);
-      if (desk.name === 'New desk') desk.name = clean.replace(/\s+/g, ' ').slice(0, 38) + (clean.length > 38 ? '…' : '');
-      agent.send({ text: clean, attended: true, external: false });
+      agent.say('user', clean, undefined, files.length ? files.map((f) => f.name) : undefined);
+      const title = clean || files[0].name;
+      if (desk.name === 'New desk') desk.name = title.replace(/\s+/g, ' ').slice(0, 38) + (title.length > 38 ? '…' : '');
+      // Someone else may have written the file, so it counts as outside text, like a web page.
+      agent.send({ text: clean || 'I attached this. What does it mean for my trading?', attended: true, external: files.length > 0, files });
       this.dirty.add('desks');
     },
     stopAgent: ({ deskId }) => {
@@ -441,7 +496,7 @@ export class Engine {
       this.dirty.add('desks');
     },
 
-    decide: ({ id, ok }) => this.approvals.get(id)?.settle(Boolean(ok)),
+    decide: ({ id, ok }) => this.decide(id, Boolean(ok), ok ? 'Approved in the app.' : 'Declined in the app.'),
     order: ({ intent }) => this.orders.submit([readIntent(intent)], { kind: 'user', label: 'You' }),
     support: ({ exchange, symbol }) => this.markets.support(exchange, symbol),
     cancelOrder: ({ id }) => this.orders.cancel(id),
@@ -513,6 +568,23 @@ export class Engine {
       this.saveSettings();
       await this.mcp.sync(servers);
     },
+    saveTelegram: async ({ secrets, alerts, approvals }) => {
+      const old = this.settings.telegram;
+      if (secrets) {
+        const bot = await this.telegram.check(String(secrets.token));
+        this.secrets.telegram = { token: String(secrets.token) };
+        this.settings.telegram = { bot, alerts: true, approvals: true };
+        this.telegram.start();
+      } else if (old) this.settings.telegram = { ...old, alerts: Boolean(alerts ?? old.alerts), approvals: Boolean(approvals ?? old.approvals) };
+      this.saveSettings();
+    },
+    testTelegram: () => this.telegram.test(),
+    removeTelegram: () => {
+      this.telegram.stop();
+      this.settings.telegram = undefined;
+      delete this.secrets.telegram;
+      this.saveSettings();
+    },
     clearDrawings: ({ deskId, exchange, symbol }) => {
       const desk = this.desk(deskId);
       const { [`${exchange}|${symbol}`]: _, ...rest } = desk.drawings ?? {};
@@ -550,6 +622,7 @@ export class Engine {
     this.flush();
     this.store.write('desks.json', this.desks);
     for (const a of this.agents.values()) a.stop();
+    this.telegram.stop();
     this.strategies.close();
     this.watches.close();
     this.news.close();

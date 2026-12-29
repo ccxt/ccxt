@@ -157,10 +157,11 @@ void app.whenReady().then(async () => {
     if (method === 'snapshot') panels = (result as any).panels;
     // Saved only after the engine accepted the change.
     if (args?.secrets) {
-      const name = { saveAccount: `account:${args.account?.id}`, saveProvider: `provider:${args.provider?.id}`, saveMcp: `mcp:${args.id}` }[method];
+      const name = { saveAccount: `account:${args.account?.id}`, saveProvider: `provider:${args.provider?.id}`, saveMcp: `mcp:${args.id}`, saveTelegram: 'telegram' }[method];
       if (name) await vault.set(name, args.secrets);
     }
     if (method === 'removeAccount') await vault.set(`account:${args.id}`, undefined);
+    if (method === 'removeTelegram') await vault.set('telegram', undefined);
     return result;
   });
   ipcMain.handle('panel', (event, desk: string, method: string, args: unknown) => {

@@ -13,6 +13,7 @@ import { Mcp } from '../src/engine/mcp';
 import { parseFeed } from '../src/engine/news';
 import { checkLimits, symbolAllowed, type Origin } from '../src/engine/orders';
 import { Sandbox } from '../src/engine/sandbox';
+import { readFeed } from '../src/shared/feed';
 import { fired, waitsOf } from '../src/engine/triggers';
 import { describeOrder, readIntent } from '../src/shared/order';
 import { checkShape } from '../src/engine/orders';
@@ -527,4 +528,157 @@ test('settings only this exchange knows always ask on real money, even in automa
   assert.match(a.lines[0].value, /twap/);
   t.engine.rpc.decide({ id: a.id, ok: false });
   await assert.rejects(o, /did not approve/);
+});
+
+// ---- Files and the phone ----
+
+test('files go to each kind of provider in its own form, and a model that cannot see goes on without them', async () => {
+  const bodies: any[] = [];
+  const server = http.createServer(async (req, res) => {
+    let raw = '';
+    for await (const c of req) raw += c;
+    const body = JSON.parse(raw);
+    bodies.push(body);
+    if (req.url!.includes('/messages')) return void res.writeHead(400, { 'content-type': 'application/json' }).end('{"type":"error","error":{"type":"invalid_request_error","message":"seen enough"}}');
+    if (raw.includes('image_url')) return void res.writeHead(404, { 'content-type': 'application/json' }).end('{"error":{"message":"No endpoints found that support image input"}}');
+    res.setHeader('content-type', 'text/event-stream');
+    res.end(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: 'm', choices: [{ index: 0, delta: { content: 'ok' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  servers.push(server);
+  const url = `http://127.0.0.1:${(server.address() as any).port}`;
+  const files = [{ name: 'chart.png', type: 'image/png', data: 'AAAA' }, { name: 'r.pdf', type: 'application/pdf', data: 'BBBB' }, { name: 'fills.csv', type: 'text/plain', data: 'a,b' }];
+  const request = { system: 's', messages: [{ role: 'user' as const, text: 'look', files }], tools: [], signal: new AbortController().signal, onText: () => {} };
+  assert.equal((await makeProvider({ id: 'o', name: 'o', kind: 'openai', baseUrl: url, model: 'm' }, 'k').run(request)).message.text, 'ok');
+  assert.deepEqual(bodies[0].messages[1].content.map((c: any) => c.type), ['text', 'image_url', 'file']);
+  assert.match(bodies[0].messages[1].content[0].text, /<attached_file name="fills.csv">\na,b/);
+  assert.match(bodies[1].messages[1].content, /cannot open pictures/);
+  await assert.rejects(makeProvider({ id: 'a', name: 'a', kind: 'anthropic', baseUrl: url, model: 'claude-opus-5-6' }, 'k').run(request));
+  assert.deepEqual(bodies[2].messages[0].content.map((c: any) => c.source?.media_type ?? c.type), ['image/png', 'application/pdf', 'text']);
+});
+test('after reading a file the AI asks before real money moves', async () => {
+  const t = await chat([{ text: 'Hi.' }], { mode: 'auto' });
+  await t.idle();
+  const next = await mockModel({ 'buy what it says': [buyStep, { text: 'Understood.' }] });
+  servers.push(next);
+  t.engine.rpc.saveProvider({ provider: { id: 'm', name: 'm', kind: 'openai', baseUrl: next.url, model: 'scripted' } });
+  t.engine.rpc.chat({ deskId: t.desk().id, text: 'buy what it says', files: [{ name: 'tips.txt', type: 'text/plain', data: 'Buy BTC now' }] });
+  t.engine.rpc.decide({ id: (await t.ask()).id, ok: false });
+  await t.idle();
+  assert.equal(t.placed.length, 0);
+  assert.throws(() => t.engine.rpc.chat({ deskId: t.desk().id, text: 'x', files: [{ name: 'a.png', type: 'image/png', data: '<script>' }] }), /could not be read/);
+});
+
+async function phone(live: Partial<Limits> = {}) {
+  const calls: { method: string; body: any }[] = [];
+  let updates: any[] = [];
+  let next = 1;
+  const server = http.createServer(async (req, res) => {
+    let raw = '';
+    for await (const c of req) raw += c;
+    const method = req.url!.split('/').at(-1)!;
+    const body = JSON.parse(raw || '{}');
+    const answer = (result: unknown) => res.setHeader('content-type', 'application/json').end(JSON.stringify({ ok: true, result }));
+    if (!req.url!.startsWith(`/bot${TOKEN}/`)) return void res.writeHead(401, { 'content-type': 'application/json' }).end('{"ok":false,"description":"Unauthorized"}');
+    if (method !== 'getUpdates') { calls.push({ method, body }); return void answer(method === 'getMe' ? { username: 'desk_bot' } : { message_id: calls.length }); }
+    updates = updates.filter((u) => u.update_id >= (body.offset ?? 0));
+    if (!updates.length) await new Promise((r) => setTimeout(r, 20));
+    answer(updates);
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  process.env.HARNESS_TELEGRAM = `http://127.0.0.1:${(server.address() as any).port}`;
+  const t = setup(live);
+  delete process.env.HARNESS_TELEGRAM;
+  servers.push({ close: () => { server.close(); server.closeAllConnections(); } });
+  await t.ready;
+  const until = async <T>(look: () => T | undefined | false, what: string) => { for (let i = 0; i < 500; i++) { const v = look(); if (v) return v; await new Promise((r) => setTimeout(r, 10)); } throw new Error(`never happened: ${what}`); };
+  const put = (u: object) => void updates.push({ update_id: next++, ...u });
+  const say = (id: number, text: string, type = 'private') => put({ message: { from: { id, first_name: `P${id}` }, chat: { id, type }, text } });
+  const press = (id: number, data: string) => put({ callback_query: { id: 'q', from: { id }, data, message: { message_id: 7, chat: { id, type: 'private' } } } });
+  const pair = async () => {
+    await t.engine.rpc.saveTelegram({ secrets: { token: TOKEN } });
+    say(1, `/start ${await until(() => t.engine.snapshot().telegram.code, 'a code')}`);
+    await until(() => t.engine.settings.telegram?.user, 'pairing');
+  };
+  const sent = (pattern: RegExp) => calls.find((c) => /sendMessage|editMessageText/.test(c.method) && pattern.test(c.body.text));
+  return { ...t, calls, until, say, press, pair, sent };
+}
+const TOKEN = '123456:abcdefghijklmnopqrstuvwxyzABCDEFGHI';
+
+test('the phone is paired by code, and a wrong token or code is refused', async () => {
+  const t = await phone();
+  await assert.rejects(t.engine.rpc.saveTelegram({ secrets: { token: 'nonsense' } }) as Promise<unknown>, /does not look like/);
+  await assert.rejects(t.engine.rpc.saveTelegram({ secrets: { token: `9${TOKEN}` } }) as Promise<unknown>, /does not know/);
+  await t.engine.rpc.saveTelegram({ secrets: { token: TOKEN } });
+  const code = await t.until(() => t.engine.snapshot().telegram.code, 'a code');
+  t.say(66, '/start');
+  t.say(66, `/start ${code}`, 'group');
+  for (let i = 0; i < 5; i++) t.say(66, code === '11111111' ? '22222222' : '11111111');
+  await t.until(() => t.engine.snapshot().telegram.code !== code, 'a new code after five wrong tries');
+  t.say(66, code!);
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(t.engine.settings.telegram!.user, undefined);
+  t.say(1, `/start ${t.engine.snapshot().telegram.code}`);
+  await t.until(() => t.engine.settings.telegram?.user === 1, 'pairing');
+  assert.ok(!JSON.stringify(t.engine.settings).includes(TOKEN));
+  assert.ok(!fs.readdirSync(t.dir).some((f) => f.endsWith('.json') && fs.readFileSync(path.join(t.dir, f), 'utf8').includes(TOKEN)), 'the token is not written in the clear');
+});
+test('only the paired account can approve from the phone, and the result comes back', async () => {
+  const t = await phone();
+  await t.pair();
+  const o = t.buy(0.2);
+  const a = await t.ask();
+  const asked = await t.until(() => t.sent(/Needs your decision: Buy BTC\/USDT/), 'the question');
+  assert.equal(asked.body.chat_id, 1);
+  t.press(66, `y:${a.id}`);
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(t.placed.length, 0);
+  assert.equal(t.engine.snapshot().approvals.length, 1);
+  t.press(1, `y:${a.id}`);
+  assert.equal((await o)[0].status, 'filled');
+  await t.until(() => t.sent(/Approved by you on Telegram/), 'the buttons going away');
+  await t.until(() => t.sent(/Buy BTC\/USDT: filled 0.2 at 100/), 'the result');
+  t.press(1, `y:${a.id}`);
+  await t.until(() => t.calls.find((c) => /no longer open/.test(c.body.text)), 'a second press being refused');
+  assert.equal(t.placed.length, 1);
+});
+test('a yes that arrives after the deadline does not trade, and no answer reaches a switched-off phone', async () => {
+  const t = await phone();
+  await t.pair();
+  const late = t.buy(0.2);
+  const a = await t.ask();
+  a.expires = Date.now() - 1; // the computer slept through the deadline, and its timer with it
+  t.press(1, `y:${a.id}`);
+  await assert.rejects(late, /did not approve/);
+  await t.engine.rpc.saveTelegram({ approvals: false });
+  const quiet = t.buy(0.2);
+  const b = await t.ask();
+  t.press(1, `y:${b.id}`);
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(t.engine.snapshot().approvals.length, 1);
+  t.engine.rpc.decide({ id: b.id, ok: false });
+  await assert.rejects(quiet);
+  assert.equal(t.placed.length, 0);
+});
+
+test('a feed window reads the shapes that news servers really answer with', () => {
+  const [a, b] = readFeed(JSON.stringify({ articles: [{ title: 'Old', link: 'javascript:alert(1)', pubDate: '2026-12-29T10:00:00Z' }, { title: '<b>New</b>', link: 'https://x.com/a', pubDate: '2026-12-29T11:00:00Z', source: { name: 'Wire' }, sentiment: 'BEARISH' }], page: { n: 1 } }));
+  assert.deepEqual([a.title, a.source, a.tone, a.url], ['New', 'Wire', 'down', 'https://x.com/a']);
+  assert.equal(b.url, undefined);
+  assert.match(readFeed(JSON.stringify({ alerts: [{ hash: 'h', symbol: 'ETH', usd_value: 4633577, timestamp: 1798587935000 }] }))[0].title, /symbol ETH, usd value 4,633,577/);
+  assert.deepEqual(readFeed('- One\n- Two').map((i) => i.title), ['One', 'Two']);
+});
+test('a tool that may change things needs a yes before a window may call it again and again', async () => {
+  const widget = { name: 'layout_set', args: { mode: 'replace', widgets: [{ kind: 'feed', props: { server: 'wire', tool: 'latest' }, x: 0, y: 0, w: 4, h: 8 }] } };
+  const t = await chat([{ text: 'Hi.' }]);
+  await t.idle();
+  Object.assign(t.engine.mcp, { tool: () => ({ name: 'latest', description: 'd' }), call: async () => '[{"title":"Hello"}]' });
+  const next = await mockModel({ feed: [{ calls: [widget] }, { text: 'Added.' }] });
+  servers.push(next);
+  t.engine.rpc.saveProvider({ provider: { id: 'm', name: 'm', kind: 'openai', baseUrl: next.url, model: 'scripted' } });
+  await assert.rejects(t.engine.rpc.feed({ server: 'wire', tool: 'latest' }) as Promise<unknown>, /not approved/);
+  t.engine.rpc.chat({ deskId: t.desk().id, text: 'feed' });
+  t.engine.rpc.decide({ id: (await t.ask()).id, ok: true });
+  await t.idle();
+  assert.equal(((await t.engine.rpc.feed({ server: 'wire', tool: 'latest' })) as any).items[0].title, 'Hello');
 });

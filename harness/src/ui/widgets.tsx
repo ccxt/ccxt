@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AccountView, OrderSupport, StrategyView, WidgetSpec } from '../shared/types';
+import type { FeedItem } from '../shared/feed';
 import { describeOrder, kindName } from '../shared/order';
 import { CandleChart, LineChart, type Line } from './charts';
 import { ago, amount, clock, decimals, Markdown, price, signed, tone, usd, venue, words } from './format';
@@ -286,6 +287,33 @@ function NewsList({ props }: Props) {
   return <ul className="news">{items.slice(0, 40).map((n) => <li key={n.id}><a href={/^https:/.test(n.url) ? n.url : undefined} target="_blank" rel="noreferrer">{n.title}</a><small>{n.source}, {ago(n.time)}</small></li>)}</ul>;
 }
 
+/** Rows from an MCP tool. Everything in them was written by strangers, so they are shown as plain text. */
+function Feed({ props }: Props) {
+  const { mcp } = useApp();
+  const ready = mcp.some((m) => m.status === 'ready' && (m.id === props.server || m.name.toLowerCase() === String(props.server).toLowerCase()));
+  const minutes = Math.max(1, Number(props.minutes) || 2);
+  // The key makes it ask again as soon as the server connects after a start.
+  return <FeedRows key={String(ready)} props={props} minutes={minutes} ready={ready} />;
+}
+function FeedRows({ props, minutes, ready }: { props: Record<string, any>; minutes: number; ready: boolean }) {
+  const { value, error } = usePoll<{ time: number; items: FeedItem[] }>('feed', { server: props.server, tool: props.tool, arguments: props.arguments }, ready ? minutes * 60_000 : 5_000);
+  const seen = useRef<Set<string>>(undefined);
+  const fresh = useMemo(() => {
+    if (!value) return new Set<string>();
+    const next = seen.current ? value.items.filter((i) => !seen.current!.has(i.id)).map((i) => i.id) : [];
+    seen.current = new Set([...(seen.current ?? []), ...value.items.map((i) => i.id)]);
+    return new Set(next);
+  }, [value]);
+  if (!value) return <Waiting error={ready ? error : `Connecting to ${props.server}…`} />;
+  return (
+    <div className="column">
+      <ul className="news">{value.items.map((n) => <li key={n.id} className={`${n.tone ?? ''} ${fresh.has(n.id) ? 'fresh' : ''}`}><a href={n.url} target="_blank" rel="noreferrer" title={n.summary}>{n.title}</a><small>{[n.source, n.time && ago(n.time)].filter(Boolean).join(', ')}{n.tone && <span className={n.tone}> {n.tone === 'up' ? 'Bullish' : 'Bearish'}</span>}</small></li>)}</ul>
+      {!value.items.length && <Empty>Nothing to show right now.</Empty>}
+      <p className="foot">From {props.server} through MCP. {error ? `Last try failed: ${error}` : `Checked ${ago(value.time)}, every ${minutes} min`}</p>
+    </div>
+  );
+}
+
 type TicketKind = 'market' | 'limit' | 'trigger' | 'stopLoss' | 'takeProfit' | 'trailing';
 const ORDER_KINDS: [TicketKind, string, (s?: OrderSupport) => boolean | undefined][] = [
   ['market', 'Market', () => true], ['limit', 'Limit', () => true], ['trigger', 'Trigger', (s) => s?.trigger],
@@ -442,6 +470,7 @@ const KINDS: Record<string, { view: (p: Props) => ReactNode; title: (p: any) => 
   strategy: { view: Strategy, title: () => 'Strategy' },
   metric: { view: Metric, title: () => 'Live metrics', flush: true },
   news: { view: NewsList, title: () => 'News' },
+  feed: { view: Feed, title: (p) => String(p.server) },
   ticket: { view: Ticket, title: (p) => `Trade ${p.symbol}` },
   prediction: { view: Prediction, title: (p) => `Prediction market, ${venue(p.exchange)}` },
   watches: { view: Watches, title: () => 'Watching for' },

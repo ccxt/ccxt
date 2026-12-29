@@ -11,8 +11,8 @@ export async function mockModel(scripts: Record<string, Step[]>) {
     for await (const c of req) body += c;
     const { messages } = JSON.parse(body);
     requests.push({ messages, auth: req.headers.authorization });
-    const at = messages.findLastIndex((m: any) => m.role === 'user' && Object.keys(scripts).some((k) => String(m.content).includes(k)));
-    const script = scripts[Object.keys(scripts).find((k) => String(messages[at]?.content).includes(k)) ?? ''] ?? [];
+    const at = messages.findLastIndex((m: any) => m.role === 'user' && Object.keys(scripts).some((k) => JSON.stringify(m.content).includes(k)));
+    const script = scripts[Object.keys(scripts).find((k) => JSON.stringify(messages[at]?.content ?? '').includes(k)) ?? ''] ?? [];
     const since = messages.slice(at + 1);
     const step = script[since.filter((m: any) => m.role === 'assistant').length] ?? { text: 'Done.' };
     const results = since.filter((m: any) => m.role === 'tool').map((m: any) => String(m.content));

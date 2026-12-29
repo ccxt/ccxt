@@ -103,6 +103,8 @@ interface Account {
 export interface OrderHooks {
   settings(): Settings;
   approve(request: Omit<Approval, 'id' | 'expires'>): Promise<boolean>;
+  /** What the exchange did with orders the user approved. */
+  carriedOut?(text: string): void;
   notice(level: 'info' | 'warn' | 'critical', title: string, text: string, deskId?: string): void;
   changed(what: 'accounts' | 'orders'): void;
 }
@@ -300,9 +302,14 @@ export class Orders {
         });
         if (!ok) throw new RiskError('The user did not approve this order.');
         release = await this.lock(ids);
-        await checkAll(); // the market, the limits or the halt switch may have moved while waiting
+        // The market, the limits or the halt switch may have moved while waiting.
+        await checkAll().catch((e) => {
+          this.hooks.carriedOut?.(`Approved, but not sent: ${e.message}`);
+          throw e;
+        });
       }
       const results = await Promise.all(legs.map((leg) => this.send(leg.account, leg.intent, leg.priced!, origin)));
+      if (needsClick) this.hooks.carriedOut?.(results.map((r) => `${r.side === 'buy' ? 'Buy' : 'Sell'} ${r.symbol}: ${r.status === 'rejected' ? `refused. ${r.error ?? ''}` : r.status === 'filled' ? `filled ${r.filled}${r.average ? ` at ${r.average}` : ''}` : `${r.status}, ${r.filled} of ${r.amount} filled`}`).join('\n'));
       const failed = results.filter((r) => r.status === 'rejected');
       if (failed.length && failed.length < results.length) {
         this.hooks.notice('critical', 'Only part of a paired trade went through', `${results.filter((r) => r.status !== 'rejected').map((r) => `${r.side} ${r.filled}/${r.amount} ${r.symbol} went through`).join('; ')}. ${failed.map((r) => `${r.side} ${r.symbol} failed: ${r.error}`).join('; ')}. You are holding an unhedged position.`, origin.deskId);
