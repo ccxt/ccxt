@@ -1,0 +1,944 @@
+{
+    "USA/USDC:USDC": {
+        "id": "65536",
+        "lowercaseId": null,
+        "symbol": "USA/USDC:USDC",
+        "base": "USA",
+        "quote": "USDC",
+        "settle": "USDC",
+        "baseId": "USA",
+        "quoteId": "USDC",
+        "settleId": "USDC",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": 0.001,
+        "maker": 0.0001,
+        "contractSize": 1,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.000001,
+            "price": 0.01
+        },
+        "limits": {
+            "leverage": {
+                "min": 1,
+                "max": 10
+            },
+            "amount": {
+                "min": 0.000001,
+                "max": 481.904486
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": true,
+            "isolated": true
+        },
+        "created": null,
+        "info": {
+            "marketId": 65536,
+            "name": "USA",
+            "status": "Active",
+            "markPrice": "20011434621",
+            "bestBid": "20027000000",
+            "bestAsk": "20030000000",
+            "oraclePrice": "20005000000",
+            "oracleStatus": "Active",
+            "fundingRate": "8000",
+            "openInterestLong": "24755734",
+            "openInterestShort": "24755734",
+            "maxOpenInterest": "481904486",
+            "initialMarginRatioBps": 1000,
+            "maintenanceMarginRatioBps": 500,
+            "backstopAccountId": 14,
+            "feeTiersEndpoint": "/v1/fee-tiers",
+            "lastOraclePrice": "20005000000",
+            "lastOracleTimestamp": 1798635124679,
+            "oracleValidUntil": 1798725900,
+            "tickSize": "1000000",
+            "lastFundingTimestamp": 1798650925083,
+            "fundingIntervalSecs": 3600,
+            "assetClass": "RealEstate",
+            "priceBandBps": 1000,
+            "interestRateMicroBps": 64,
+            "maxFundingRateBps": 50,
+            "premiumMultiplierBps": 2500,
+            "depthThresholdLamports": "2000000000",
+            "marginTiers": [
+                {
+                    "notionalFloor": "0",
+                    "maxLeverage": 10,
+                    "maintenanceMarginRatioBps": 500,
+                    "maintenanceDeduction": "0"
+                },
+                {
+                    "notionalFloor": "500000000000",
+                    "maxLeverage": 5,
+                    "maintenanceMarginRatioBps": 1000,
+                    "maintenanceDeduction": "25000000000"
+                }
+            ],
+            "isolatedOnly": false
+        },
+        "tierBased": null,
+        "percentage": null
+    },
+    "NYC/USDC:USDC": {
+        "id": "65537",
+        "lowercaseId": null,
+        "symbol": "NYC/USDC:USDC",
+        "base": "NYC",
+        "quote": "USDC",
+        "settle": "USDC",
+        "baseId": "NYC",
+        "quoteId": "USDC",
+        "settleId": "USDC",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": 0.001,
+        "maker": 0.0001,
+        "contractSize": 1,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.000001,
+            "price": 0.01
+        },
+        "limits": {
+            "leverage": {
+                "min": 1,
+                "max": 10
+            },
+            "amount": {
+                "min": 0.000001,
+                "max": 209.582093
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": true,
+            "isolated": true
+        },
+        "created": null,
+        "info": {
+            "marketId": 65537,
+            "name": "NYC",
+            "status": "Active",
+            "markPrice": "44498026008",
+            "bestBid": "44318000000",
+            "bestAsk": "44679000000",
+            "oraclePrice": "44648000000",
+            "oracleStatus": "Active",
+            "fundingRate": "-38244",
+            "openInterestLong": "101121",
+            "openInterestShort": "101121",
+            "maxOpenInterest": "209582093",
+            "initialMarginRatioBps": 1000,
+            "maintenanceMarginRatioBps": 500,
+            "backstopAccountId": 14,
+            "feeTiersEndpoint": "/v1/fee-tiers",
+            "lastOraclePrice": "44648000000",
+            "lastOracleTimestamp": 1798635125321,
+            "oracleValidUntil": 1798725900,
+            "tickSize": "1000000",
+            "lastFundingTimestamp": 1798650925083,
+            "fundingIntervalSecs": 3600,
+            "assetClass": "RealEstate",
+            "priceBandBps": 1000,
+            "interestRateMicroBps": 64,
+            "maxFundingRateBps": 50,
+            "premiumMultiplierBps": 2500,
+            "depthThresholdLamports": "2000000000",
+            "marginTiers": [
+                {
+                    "notionalFloor": "0",
+                    "maxLeverage": 10,
+                    "maintenanceMarginRatioBps": 500,
+                    "maintenanceDeduction": "0"
+                },
+                {
+                    "notionalFloor": "500000000000",
+                    "maxLeverage": 5,
+                    "maintenanceMarginRatioBps": 1000,
+                    "maintenanceDeduction": "25000000000"
+                }
+            ],
+            "isolatedOnly": false
+        },
+        "tierBased": null,
+        "percentage": null
+    },
+    "CHICAGO/USDC:USDC": {
+        "id": "65538",
+        "lowercaseId": null,
+        "symbol": "CHICAGO/USDC:USDC",
+        "base": "CHICAGO",
+        "quote": "USDC",
+        "settle": "USDC",
+        "baseId": "Chicago",
+        "quoteId": "USDC",
+        "settleId": "USDC",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": 0.001,
+        "maker": 0.0001,
+        "contractSize": 1,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.000001,
+            "price": 0.01
+        },
+        "limits": {
+            "leverage": {
+                "min": 1,
+                "max": 10
+            },
+            "amount": {
+                "min": 0.000001,
+                "max": 460.214459
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": true,
+            "isolated": true
+        },
+        "created": null,
+        "info": {
+            "marketId": 65538,
+            "name": "Chicago",
+            "status": "Active",
+            "markPrice": "20972863075",
+            "bestBid": "20991000000",
+            "bestAsk": "20998000000",
+            "oraclePrice": "20969000000",
+            "oracleStatus": "Active",
+            "fundingRate": "8000",
+            "openInterestLong": "521009",
+            "openInterestShort": "521009",
+            "maxOpenInterest": "460214459",
+            "initialMarginRatioBps": 1000,
+            "maintenanceMarginRatioBps": 500,
+            "backstopAccountId": 14,
+            "feeTiersEndpoint": "/v1/fee-tiers",
+            "lastOraclePrice": "20969000000",
+            "lastOracleTimestamp": 1798635124251,
+            "oracleValidUntil": 1798725900,
+            "tickSize": "1000000",
+            "lastFundingTimestamp": 1798650926799,
+            "fundingIntervalSecs": 3600,
+            "assetClass": "RealEstate",
+            "priceBandBps": 1000,
+            "interestRateMicroBps": 64,
+            "maxFundingRateBps": 50,
+            "premiumMultiplierBps": 2500,
+            "depthThresholdLamports": "2000000000",
+            "marginTiers": [
+                {
+                    "notionalFloor": "0",
+                    "maxLeverage": 10,
+                    "maintenanceMarginRatioBps": 500,
+                    "maintenanceDeduction": "0"
+                },
+                {
+                    "notionalFloor": "500000000000",
+                    "maxLeverage": 5,
+                    "maintenanceMarginRatioBps": 1000,
+                    "maintenanceDeduction": "25000000000"
+                }
+            ],
+            "isolatedOnly": false
+        },
+        "tierBased": null,
+        "percentage": null
+    },
+    "LOSANGELES/USDC:USDC": {
+        "id": "65539",
+        "lowercaseId": null,
+        "symbol": "LOSANGELES/USDC:USDC",
+        "base": "LOSANGELES",
+        "quote": "USDC",
+        "settle": "USDC",
+        "baseId": "LosAngeles",
+        "quoteId": "USDC",
+        "settleId": "USDC",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": 0.001,
+        "maker": 0.0001,
+        "contractSize": 1,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.000001,
+            "price": 0.01
+        },
+        "limits": {
+            "leverage": {
+                "min": 1,
+                "max": 10
+            },
+            "amount": {
+                "min": 0.000001,
+                "max": 164.079677
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": true,
+            "isolated": true
+        },
+        "created": null,
+        "info": {
+            "marketId": 65539,
+            "name": "LosAngeles",
+            "status": "Active",
+            "markPrice": "58195506523",
+            "bestBid": "57953000000",
+            "bestAsk": "58438000000",
+            "oraclePrice": "57985000000",
+            "oracleStatus": "Active",
+            "fundingRate": "47117",
+            "openInterestLong": "47808",
+            "openInterestShort": "47808",
+            "maxOpenInterest": "164079677",
+            "initialMarginRatioBps": 1000,
+            "maintenanceMarginRatioBps": 500,
+            "backstopAccountId": 14,
+            "feeTiersEndpoint": "/v1/fee-tiers",
+            "lastOraclePrice": "57985000000",
+            "lastOracleTimestamp": 1798635124466,
+            "oracleValidUntil": 1798725900,
+            "tickSize": "1000000",
+            "lastFundingTimestamp": 1798650926799,
+            "fundingIntervalSecs": 3600,
+            "assetClass": "RealEstate",
+            "priceBandBps": 1000,
+            "interestRateMicroBps": 64,
+            "maxFundingRateBps": 50,
+            "premiumMultiplierBps": 2500,
+            "depthThresholdLamports": "2000000000",
+            "marginTiers": [
+                {
+                    "notionalFloor": "0",
+                    "maxLeverage": 10,
+                    "maintenanceMarginRatioBps": 500,
+                    "maintenanceDeduction": "0"
+                },
+                {
+                    "notionalFloor": "500000000000",
+                    "maxLeverage": 5,
+                    "maintenanceMarginRatioBps": 1000,
+                    "maintenanceDeduction": "25000000000"
+                }
+            ],
+            "isolatedOnly": false
+        },
+        "tierBased": null,
+        "percentage": null
+    },
+    "MIAMI/USDC:USDC": {
+        "id": "65540",
+        "lowercaseId": null,
+        "symbol": "MIAMI/USDC:USDC",
+        "base": "MIAMI",
+        "quote": "USDC",
+        "settle": "USDC",
+        "baseId": "Miami",
+        "quoteId": "USDC",
+        "settleId": "USDC",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": 0.001,
+        "maker": 0.0001,
+        "contractSize": 1,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.000001,
+            "price": 0.01
+        },
+        "limits": {
+            "leverage": {
+                "min": 1,
+                "max": 10
+            },
+            "amount": {
+                "min": 0.000001,
+                "max": 251.016617
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": true,
+            "isolated": true
+        },
+        "created": null,
+        "info": {
+            "marketId": 65540,
+            "name": "Miami",
+            "status": "Active",
+            "markPrice": "40793669922",
+            "bestBid": "40627000000",
+            "bestAsk": "40684000000",
+            "oraclePrice": "40669000000",
+            "oracleStatus": "Active",
+            "fundingRate": "29439",
+            "openInterestLong": "2346519",
+            "openInterestShort": "2346519",
+            "maxOpenInterest": "251016617",
+            "initialMarginRatioBps": 1000,
+            "maintenanceMarginRatioBps": 500,
+            "backstopAccountId": 14,
+            "feeTiersEndpoint": "/v1/fee-tiers",
+            "lastOraclePrice": "40669000000",
+            "lastOracleTimestamp": 1798635125535,
+            "oracleValidUntil": 1798725900,
+            "tickSize": "1000000",
+            "lastFundingTimestamp": 1798650923374,
+            "fundingIntervalSecs": 3600,
+            "assetClass": "RealEstate",
+            "priceBandBps": 1000,
+            "interestRateMicroBps": 64,
+            "maxFundingRateBps": 50,
+            "premiumMultiplierBps": 2500,
+            "depthThresholdLamports": "2000000000",
+            "marginTiers": [
+                {
+                    "notionalFloor": "0",
+                    "maxLeverage": 10,
+                    "maintenanceMarginRatioBps": 500,
+                    "maintenanceDeduction": "0"
+                },
+                {
+                    "notionalFloor": "500000000000",
+                    "maxLeverage": 5,
+                    "maintenanceMarginRatioBps": 1000,
+                    "maintenanceDeduction": "25000000000"
+                }
+            ],
+            "isolatedOnly": false
+        },
+        "tierBased": null,
+        "percentage": null
+    },
+    "AUSTIN/USDC:USDC": {
+        "id": "65541",
+        "lowercaseId": null,
+        "symbol": "AUSTIN/USDC:USDC",
+        "base": "AUSTIN",
+        "quote": "USDC",
+        "settle": "USDC",
+        "baseId": "Austin",
+        "quoteId": "USDC",
+        "settleId": "USDC",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": 0.001,
+        "maker": 0.0001,
+        "contractSize": 1,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.000001,
+            "price": 0.01
+        },
+        "limits": {
+            "leverage": {
+                "min": 1,
+                "max": 10
+            },
+            "amount": {
+                "min": 0.000001,
+                "max": 493.048022
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": true,
+            "isolated": true
+        },
+        "created": null,
+        "info": {
+            "marketId": 65541,
+            "name": "Austin",
+            "status": "Active",
+            "markPrice": "18304646697",
+            "bestBid": "18316000000",
+            "bestAsk": "18328000000",
+            "oraclePrice": "18331000000",
+            "oracleStatus": "Active",
+            "fundingRate": "8000",
+            "openInterestLong": "3124583",
+            "openInterestShort": "3124583",
+            "maxOpenInterest": "493048022",
+            "initialMarginRatioBps": 1000,
+            "maintenanceMarginRatioBps": 500,
+            "backstopAccountId": 14,
+            "feeTiersEndpoint": "/v1/fee-tiers",
+            "lastOraclePrice": "18331000000",
+            "lastOracleTimestamp": 1798635124039,
+            "oracleValidUntil": 1798725900,
+            "tickSize": "1000000",
+            "lastFundingTimestamp": 1798650925083,
+            "fundingIntervalSecs": 3600,
+            "assetClass": "RealEstate",
+            "priceBandBps": 1000,
+            "interestRateMicroBps": 64,
+            "maxFundingRateBps": 50,
+            "premiumMultiplierBps": 2500,
+            "depthThresholdLamports": "2000000000",
+            "marginTiers": [
+                {
+                    "notionalFloor": "0",
+                    "maxLeverage": 10,
+                    "maintenanceMarginRatioBps": 500,
+                    "maintenanceDeduction": "0"
+                },
+                {
+                    "notionalFloor": "500000000000",
+                    "maxLeverage": 5,
+                    "maintenanceMarginRatioBps": 1000,
+                    "maintenanceDeduction": "25000000000"
+                }
+            ],
+            "isolatedOnly": false
+        },
+        "tierBased": null,
+        "percentage": null
+    },
+    "WASHINGTONDC/USDC:USDC": {
+        "id": "65542",
+        "lowercaseId": null,
+        "symbol": "WASHINGTONDC/USDC:USDC",
+        "base": "WASHINGTONDC",
+        "quote": "USDC",
+        "settle": "USDC",
+        "baseId": "WashingtonDC",
+        "quoteId": "USDC",
+        "settleId": "USDC",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": 0.001,
+        "maker": 0.0001,
+        "contractSize": 1,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.000001,
+            "price": 0.01
+        },
+        "limits": {
+            "leverage": {
+                "min": 1,
+                "max": 10
+            },
+            "amount": {
+                "min": 0.000001,
+                "max": 351.296283
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": true,
+            "isolated": true
+        },
+        "created": null,
+        "info": {
+            "marketId": 65542,
+            "name": "WashingtonDC",
+            "status": "Active",
+            "markPrice": "26326388604",
+            "bestBid": "26215000000",
+            "bestAsk": "26429000000",
+            "oraclePrice": "26425000000",
+            "oracleStatus": "Active",
+            "fundingRate": "-50245",
+            "openInterestLong": "452332",
+            "openInterestShort": "452332",
+            "maxOpenInterest": "351296283",
+            "initialMarginRatioBps": 1000,
+            "maintenanceMarginRatioBps": 500,
+            "backstopAccountId": 14,
+            "feeTiersEndpoint": "/v1/fee-tiers",
+            "lastOraclePrice": "26425000000",
+            "lastOracleTimestamp": 1798635125107,
+            "oracleValidUntil": 1798725900,
+            "tickSize": "1000000",
+            "lastFundingTimestamp": 1798650925083,
+            "fundingIntervalSecs": 3600,
+            "assetClass": "RealEstate",
+            "priceBandBps": 1000,
+            "interestRateMicroBps": 64,
+            "maxFundingRateBps": 50,
+            "premiumMultiplierBps": 2500,
+            "depthThresholdLamports": "2000000000",
+            "marginTiers": [
+                {
+                    "notionalFloor": "0",
+                    "maxLeverage": 10,
+                    "maintenanceMarginRatioBps": 500,
+                    "maintenanceDeduction": "0"
+                },
+                {
+                    "notionalFloor": "500000000000",
+                    "maxLeverage": 5,
+                    "maintenanceMarginRatioBps": 1000,
+                    "maintenanceDeduction": "25000000000"
+                }
+            ],
+            "isolatedOnly": false
+        },
+        "tierBased": null,
+        "percentage": null
+    },
+    "SANFRANCISCO/USDC:USDC": {
+        "id": "65543",
+        "lowercaseId": null,
+        "symbol": "SANFRANCISCO/USDC:USDC",
+        "base": "SANFRANCISCO",
+        "quote": "USDC",
+        "settle": "USDC",
+        "baseId": "SanFrancisco",
+        "quoteId": "USDC",
+        "settleId": "USDC",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": 0.001,
+        "maker": 0.0001,
+        "contractSize": 1,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.000001,
+            "price": 0.01
+        },
+        "limits": {
+            "leverage": {
+                "min": 1,
+                "max": 10
+            },
+            "amount": {
+                "min": 0.000001,
+                "max": 149.859881
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": true,
+            "isolated": true
+        },
+        "created": null,
+        "info": {
+            "marketId": 65543,
+            "name": "SanFrancisco",
+            "status": "Active",
+            "markPrice": "58878006472",
+            "bestBid": "58646000000",
+            "bestAsk": "59110000000",
+            "oraclePrice": "59062000000",
+            "oracleStatus": "Active",
+            "fundingRate": "-31314",
+            "openInterestLong": "721166",
+            "openInterestShort": "721166",
+            "maxOpenInterest": "149859881",
+            "initialMarginRatioBps": 1000,
+            "maintenanceMarginRatioBps": 500,
+            "backstopAccountId": 14,
+            "feeTiersEndpoint": "/v1/fee-tiers",
+            "lastOraclePrice": "59062000000",
+            "lastOracleTimestamp": 1798635124891,
+            "oracleValidUntil": 1798725900,
+            "tickSize": "1000000",
+            "lastFundingTimestamp": 1798650925083,
+            "fundingIntervalSecs": 3600,
+            "assetClass": "RealEstate",
+            "priceBandBps": 1000,
+            "interestRateMicroBps": 64,
+            "maxFundingRateBps": 50,
+            "premiumMultiplierBps": 2500,
+            "depthThresholdLamports": "2000000000",
+            "marginTiers": [
+                {
+                    "notionalFloor": "0",
+                    "maxLeverage": 10,
+                    "maintenanceMarginRatioBps": 500,
+                    "maintenanceDeduction": "0"
+                },
+                {
+                    "notionalFloor": "500000000000",
+                    "maxLeverage": 5,
+                    "maintenanceMarginRatioBps": 1000,
+                    "maintenanceDeduction": "25000000000"
+                }
+            ],
+            "isolatedOnly": false
+        },
+        "tierBased": null,
+        "percentage": null
+    },
+    "SOL/USDC:USDC": {
+        "id": "65544",
+        "lowercaseId": null,
+        "symbol": "SOL/USDC:USDC",
+        "base": "SOL",
+        "quote": "USDC",
+        "settle": "USDC",
+        "baseId": "SOL-PERP",
+        "quoteId": "USDC",
+        "settleId": "USDC",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": 0.0005,
+        "maker": 0.0001,
+        "contractSize": 1,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.000001,
+            "price": 0.01
+        },
+        "limits": {
+            "leverage": {
+                "min": 1,
+                "max": 20
+            },
+            "amount": {
+                "min": 0.000001,
+                "max": 4000
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": false,
+            "isolated": true
+        },
+        "created": null,
+        "info": {
+            "marketId": 65544,
+            "name": "SOL-PERP",
+            "status": "Active",
+            "markPrice": "5930260722",
+            "bestBid": "5925000000",
+            "bestAsk": "5937000000",
+            "oraclePrice": "5931500000",
+            "oracleStatus": "Active",
+            "fundingRate": "12500",
+            "openInterestLong": "1065875",
+            "openInterestShort": "1065875",
+            "maxOpenInterest": "4000000000",
+            "initialMarginRatioBps": 500,
+            "maintenanceMarginRatioBps": 250,
+            "backstopAccountId": 14,
+            "feeTiersEndpoint": "/v1/fee-tiers",
+            "lastOraclePrice": "5931500000",
+            "lastOracleTimestamp": 1798652359303,
+            "oracleValidUntil": 1798652389,
+            "tickSize": "1000000",
+            "lastFundingTimestamp": 1798651894401,
+            "fundingIntervalSecs": 3600,
+            "assetClass": "Crypto",
+            "priceBandBps": 500,
+            "interestRateMicroBps": 100,
+            "maxFundingRateBps": 50,
+            "premiumMultiplierBps": 10000,
+            "depthThresholdLamports": "20000000000",
+            "marginTiers": [
+                {
+                    "notionalFloor": "0",
+                    "maxLeverage": 20,
+                    "maintenanceMarginRatioBps": 250,
+                    "maintenanceDeduction": "0"
+                },
+                {
+                    "notionalFloor": "25000000000",
+                    "maxLeverage": 10,
+                    "maintenanceMarginRatioBps": 500,
+                    "maintenanceDeduction": "625000000"
+                },
+                {
+                    "notionalFloor": "100000000000",
+                    "maxLeverage": 5,
+                    "maintenanceMarginRatioBps": 1000,
+                    "maintenanceDeduction": "5625000000"
+                }
+            ],
+            "isolatedOnly": true
+        },
+        "tierBased": null,
+        "percentage": null
+    }
+}

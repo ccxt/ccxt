@@ -1,0 +1,341 @@
+{
+    "exchange": "parcl",
+    "skipKeys": [],
+    "privateKey": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+    "walletAddress": "79b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad049664",
+    "options": {
+        "accountId": "27"
+    },
+    "methods": {
+        "fetchMarkets": [
+            {
+                "description": "fetch all active markets",
+                "method": "fetchMarkets",
+                "url": "https://validator.v4.parcl.co/v1/markets",
+                "input": [],
+                "output": null
+            }
+        ],
+        "fetchStatus": [
+            {
+                "description": "fetch validator node status",
+                "method": "fetchStatus",
+                "url": "https://validator.v4.parcl.co/v1/node/info",
+                "input": [],
+                "output": null
+            }
+        ],
+        "fetchTime": [
+            {
+                "description": "fetch validator block timestamp",
+                "method": "fetchTime",
+                "url": "https://validator.v4.parcl.co/v1/node/info",
+                "input": [],
+                "output": null
+            }
+        ],
+        "fetchTicker": [
+            {
+                "description": "fetch single market ticker for NYC",
+                "method": "fetchTicker",
+                "url": "https://validator.v4.parcl.co/v1/markets/65537",
+                "input": [
+                    "NYC/USDC:USDC"
+                ],
+                "output": null
+            }
+        ],
+        "fetchTickers": [
+            {
+                "description": "fetch all market tickers",
+                "method": "fetchTickers",
+                "url": "https://validator.v4.parcl.co/v1/markets",
+                "input": [],
+                "output": null
+            }
+        ],
+        "fetchOrderBook": [
+            {
+                "description": "fetch orderbook for NYC",
+                "method": "fetchOrderBook",
+                "url": "https://validator.v4.parcl.co/v1/markets/65537/orderbook",
+                "input": [
+                    "NYC/USDC:USDC"
+                ],
+                "output": null
+            }
+        ],
+        "fetchTrades": [
+            {
+                "description": "fetch recent public trades for NYC",
+                "method": "fetchTrades",
+                "url": "https://validator.v4.parcl.co/v1/markets/65537/trades",
+                "input": [
+                    "NYC/USDC:USDC"
+                ],
+                "output": null
+            }
+        ],
+        "fetchFundingRate": [
+            {
+                "description": "fetch funding rate for NYC",
+                "method": "fetchFundingRate",
+                "url": "https://validator.v4.parcl.co/v1/markets/65537/funding",
+                "input": [
+                    "NYC/USDC:USDC"
+                ],
+                "output": null
+            }
+        ],
+        "fetchFundingRates": [
+            {
+                "description": "fetch funding rates for all markets",
+                "method": "fetchFundingRates",
+                "url": "https://validator.v4.parcl.co/v1/markets",
+                "input": [],
+                "output": null
+            }
+        ],
+        "fetchOpenInterest": [
+            {
+                "description": "fetch open interest for NYC",
+                "method": "fetchOpenInterest",
+                "url": "https://validator.v4.parcl.co/v1/markets/65537",
+                "input": [
+                    "NYC/USDC:USDC"
+                ],
+                "output": null
+            }
+        ],
+        "fetchOpenInterests": [
+            {
+                "description": "fetch open interests for all markets",
+                "method": "fetchOpenInterests",
+                "url": "https://validator.v4.parcl.co/v1/markets",
+                "input": [],
+                "output": null
+            }
+        ],
+        "fetchOHLCV": [
+            {
+                "description": "fetch daily oracle price history for NYC",
+                "method": "fetchOHLCV",
+                "url": "https://validator.v4.parcl.co/v1/oracle/65537/history",
+                "input": [
+                    "NYC/USDC:USDC",
+                    "1d"
+                ],
+                "output": null
+            }
+        ],
+        "fetchTradingFees": [
+            {
+                "description": "fetch protocol fee tier schedule",
+                "method": "fetchTradingFees",
+                "url": "https://validator.v4.parcl.co/v1/fee-tiers",
+                "input": [],
+                "output": null
+            }
+        ],
+        "fetchBalance": [
+            {
+                "description": "fetch account balance for uid 27",
+                "method": "fetchBalance",
+                "url": "https://validator.v4.parcl.co/v1/accounts/27",
+                "input": [],
+                "output": null
+            }
+        ],
+        "fetchPositions": [
+            {
+                "description": "fetch open positions for uid 27",
+                "method": "fetchPositions",
+                "url": "https://validator.v4.parcl.co/v1/accounts/27/positions",
+                "input": [],
+                "output": null
+            }
+        ],
+        "fetchOpenOrders": [
+            {
+                "description": "fetch open orders for uid 27",
+                "method": "fetchOpenOrders",
+                "url": "https://validator.v4.parcl.co/v1/accounts/27/orders",
+                "input": [],
+                "output": null
+            }
+        ],
+        "createOrder": [
+            {
+                "description": "create post-only limit buy order on NYC",
+                "method": "createOrder",
+                "url": "https://validator.v4.parcl.co/v1/tx",
+                "input": [
+                    "NYC/USDC:USDC",
+                    "limit",
+                    "buy",
+                    0.1,
+                    445,
+                    {
+                        "postOnly": true,
+                        "nonce": 1798652400123,
+                        "timestamp": 1798652400
+                    }
+                ],
+                "output": "{\"chain_id\":\"parcl-v4:mainnet:chain-1\",\"nonce\":1798652400123,\"signature\":[194,123,157,64,156,202,137,66,10,248,38,252,98,14,87,245,83,60,69,235,52,34,214,105,133,33,83,123,62,156,200,31,139,144,219,8,178,124,8,58,15,216,117,144,63,15,237,112,130,93,106,138,155,147,69,32,114,49,74,158,84,137,252,12],\"signer\":[121,181,86,46,143,230,84,249,64,120,177,18,232,169,139,167,144,31,133,58,230,149,190,215,224,227,145,11,173,4,150,100],\"timestamp\":1798652400,\"transaction\":{\"PlaceOrder\":{\"account_id\":27,\"market_id\":65537,\"order_type\":\"Limit\",\"post_only\":true,\"price\":44500000000,\"reduce_only\":false,\"side\":\"Long\",\"size\":100000,\"time_in_force\":\"GTC\"}}}"
+            },
+            {
+                "description": "create market sell order with slippage cap on NYC",
+                "method": "createOrder",
+                "url": "https://validator.v4.parcl.co/v1/tx",
+                "input": [
+                    "NYC/USDC:USDC",
+                    "market",
+                    "sell",
+                    0.25,
+                    null,
+                    {
+                        "maxSlippageBps": 50,
+                        "reduceOnly": true,
+                        "nonce": 1798652400124,
+                        "timestamp": 1798652400
+                    }
+                ],
+                "output": "{\"chain_id\":\"parcl-v4:mainnet:chain-1\",\"nonce\":1798652400124,\"signature\":[103,174,57,111,42,48,124,195,62,241,207,158,106,0,93,75,237,238,187,133,94,3,91,147,231,249,115,134,66,188,43,229,219,132,124,154,111,84,175,91,153,253,121,103,94,109,106,162,134,76,81,66,38,139,56,16,173,44,245,199,221,65,6,5],\"signer\":[121,181,86,46,143,230,84,249,64,120,177,18,232,169,139,167,144,31,133,58,230,149,190,215,224,227,145,11,173,4,150,100],\"timestamp\":1798652400,\"transaction\":{\"PlaceOrder\":{\"account_id\":27,\"market_id\":65537,\"max_slippage_bps\":50,\"order_type\":\"Market\",\"post_only\":false,\"price\":0,\"reduce_only\":true,\"side\":\"Short\",\"size\":250000,\"time_in_force\":\"IOC\"}}}"
+            },
+            {
+                "description": "create isolated limit buy order on SOL-PERP with leverage and TP/SL",
+                "method": "createOrder",
+                "url": "https://validator.v4.parcl.co/v1/tx",
+                "input": [
+                    "SOL/USDC:USDC",
+                    "limit",
+                    "buy",
+                    1.5,
+                    59.2,
+                    {
+                        "leverage": 10,
+                        "takeProfitPrice": 65,
+                        "stopLossPrice": 55,
+                        "nonce": 1798652400125,
+                        "timestamp": 1798652400
+                    }
+                ],
+                "output": "{\"chain_id\":\"parcl-v4:mainnet:chain-1\",\"nonce\":1798652400125,\"signature\":[61,137,9,184,66,225,7,211,35,119,34,161,225,96,163,98,150,148,166,68,103,140,250,63,100,176,37,237,145,224,201,79,225,28,223,80,165,48,218,135,200,84,250,190,15,212,58,138,71,134,61,92,151,11,187,96,132,180,87,242,220,231,99,8],\"signer\":[121,181,86,46,143,230,84,249,64,120,177,18,232,169,139,167,144,31,133,58,230,149,190,215,224,227,145,11,173,4,150,100],\"timestamp\":1798652400,\"transaction\":{\"PlaceOrder\":{\"account_id\":27,\"leverage\":10,\"margin_mode\":\"Isolated\",\"market_id\":65544,\"order_type\":\"Limit\",\"post_only\":false,\"price\":5920000000,\"reduce_only\":false,\"side\":\"Long\",\"size\":1500000,\"stop_loss\":{\"order_type\":\"StopMarket\",\"trigger_price\":5500000000},\"take_profit\":{\"order_type\":\"StopMarket\",\"trigger_price\":6500000000},\"time_in_force\":\"GTC\"}}}"
+            },
+            {
+                "description": "create stop-limit order on NYC",
+                "method": "createOrder",
+                "url": "https://validator.v4.parcl.co/v1/tx",
+                "input": [
+                    "NYC/USDC:USDC",
+                    "limit",
+                    "buy",
+                    0.5,
+                    450,
+                    {
+                        "triggerPrice": 448,
+                        "nonce": 1798652400126,
+                        "timestamp": 1798652400
+                    }
+                ],
+                "output": "{\"chain_id\":\"parcl-v4:mainnet:chain-1\",\"nonce\":1798652400126,\"signature\":[15,32,163,245,87,213,46,203,68,81,3,193,217,217,30,10,54,178,187,252,39,204,179,49,133,91,141,126,107,230,12,81,57,38,62,38,39,104,152,209,27,187,220,195,33,101,103,66,66,160,100,104,153,134,138,44,202,97,138,112,29,41,88,2],\"signer\":[121,181,86,46,143,230,84,249,64,120,177,18,232,169,139,167,144,31,133,58,230,149,190,215,224,227,145,11,173,4,150,100],\"timestamp\":1798652400,\"transaction\":{\"PlaceOrder\":{\"account_id\":27,\"market_id\":65537,\"order_type\":\"StopLimit\",\"post_only\":false,\"price\":45000000000,\"reduce_only\":false,\"side\":\"Long\",\"size\":500000,\"time_in_force\":\"GTC\",\"trigger_price\":44800000000}}}"
+            }
+        ],
+        "editOrder": [
+            {
+                "description": "modify resting order price and size",
+                "method": "editOrder",
+                "url": "https://validator.v4.parcl.co/v1/tx",
+                "input": [
+                    "12345",
+                    "NYC/USDC:USDC",
+                    "limit",
+                    "buy",
+                    0.2,
+                    446.5,
+                    {
+                        "nonce": 1798652400127,
+                        "timestamp": 1798652400
+                    }
+                ],
+                "output": "{\"chain_id\":\"parcl-v4:mainnet:chain-1\",\"nonce\":1798652400127,\"signature\":[16,71,174,47,146,168,105,36,28,169,160,64,32,247,230,174,99,66,164,228,87,91,7,249,177,99,15,125,198,25,255,119,183,110,210,20,89,88,132,51,24,157,198,28,187,163,162,17,213,207,174,132,162,51,8,120,33,94,66,52,253,199,98,10],\"signer\":[121,181,86,46,143,230,84,249,64,120,177,18,232,169,139,167,144,31,133,58,230,149,190,215,224,227,145,11,173,4,150,100],\"timestamp\":1798652400,\"transaction\":{\"ModifyOrder\":{\"new_price\":44650000000,\"new_size\":200000,\"order_id\":12345}}}"
+            }
+        ],
+        "cancelOrder": [
+            {
+                "description": "cancel resting order by id",
+                "method": "cancelOrder",
+                "url": "https://validator.v4.parcl.co/v1/tx",
+                "input": [
+                    "12345",
+                    "NYC/USDC:USDC",
+                    {
+                        "nonce": 1798652400128,
+                        "timestamp": 1798652400
+                    }
+                ],
+                "output": "{\"chain_id\":\"parcl-v4:mainnet:chain-1\",\"nonce\":1798652400128,\"signature\":[3,109,10,235,0,33,103,197,208,60,38,118,34,37,145,138,61,69,15,8,125,53,98,178,216,186,194,225,129,162,81,59,87,233,176,144,223,52,32,237,58,237,196,2,96,69,4,68,104,165,41,96,56,28,71,19,127,212,22,120,16,27,228,15],\"signer\":[121,181,86,46,143,230,84,249,64,120,177,18,232,169,139,167,144,31,133,58,230,149,190,215,224,227,145,11,173,4,150,100],\"timestamp\":1798652400,\"transaction\":{\"CancelOrder\":{\"order_id\":12345}}}"
+            }
+        ],
+        "cancelAllOrders": [
+            {
+                "description": "cancel all open orders for NYC",
+                "method": "cancelAllOrders",
+                "url": "https://validator.v4.parcl.co/v1/tx",
+                "input": [
+                    "NYC/USDC:USDC",
+                    {
+                        "nonce": 1798652400129,
+                        "timestamp": 1798652400
+                    }
+                ],
+                "output": "{\"chain_id\":\"parcl-v4:mainnet:chain-1\",\"nonce\":1798652400129,\"signature\":[229,112,101,17,82,152,29,29,170,5,213,76,107,189,198,120,241,94,248,150,170,183,128,7,139,69,221,32,48,101,118,56,29,162,218,234,243,74,184,54,65,176,25,36,148,61,118,198,170,3,201,128,215,181,205,122,128,118,161,122,244,176,46,15],\"signer\":[121,181,86,46,143,230,84,249,64,120,177,18,232,169,139,167,144,31,133,58,230,149,190,215,224,227,145,11,173,4,150,100],\"timestamp\":1798652400,\"transaction\":{\"CancelAllOrders\":{\"account_id\":27,\"market_id\":65537}}}"
+            },
+            {
+                "description": "cancel all open orders across all markets",
+                "method": "cancelAllOrders",
+                "url": "https://validator.v4.parcl.co/v1/tx",
+                "input": [
+                    null,
+                    {
+                        "nonce": 1798652400130,
+                        "timestamp": 1798652400
+                    }
+                ],
+                "output": "{\"chain_id\":\"parcl-v4:mainnet:chain-1\",\"nonce\":1798652400130,\"signature\":[70,7,104,141,152,193,185,139,219,39,189,13,214,235,220,51,24,99,71,218,127,57,222,133,137,158,169,191,226,133,251,116,11,183,215,94,155,66,198,77,173,155,105,190,21,79,230,15,53,27,66,181,238,22,72,30,216,174,139,38,173,177,10,4],\"signer\":[121,181,86,46,143,230,84,249,64,120,177,18,232,169,139,167,144,31,133,58,230,149,190,215,224,227,145,11,173,4,150,100],\"timestamp\":1798652400,\"transaction\":{\"CancelAllOrders\":{\"account_id\":27}}}"
+            }
+        ],
+        "addMargin": [
+            {
+                "description": "add isolated margin to SOL-PERP position",
+                "method": "addMargin",
+                "url": "https://validator.v4.parcl.co/v1/tx",
+                "input": [
+                    "SOL/USDC:USDC",
+                    50,
+                    {
+                        "nonce": 1798652400131,
+                        "timestamp": 1798652400
+                    }
+                ],
+                "output": "{\"chain_id\":\"parcl-v4:mainnet:chain-1\",\"nonce\":1798652400131,\"signature\":[237,56,36,226,8,95,20,11,8,87,195,137,138,250,225,250,71,242,108,112,235,205,34,137,163,249,116,153,31,112,129,115,145,207,39,228,220,95,46,37,0,113,5,29,125,54,236,165,35,214,90,33,90,92,122,155,9,40,133,206,24,78,245,7],\"signer\":[121,181,86,46,143,230,84,249,64,120,177,18,232,169,139,167,144,31,133,58,230,149,190,215,224,227,145,11,173,4,150,100],\"timestamp\":1798652400,\"transaction\":{\"AdjustIsolatedMargin\":{\"account_id\":27,\"delta\":50000000,\"market_id\":65544}}}"
+            }
+        ],
+        "reduceMargin": [
+            {
+                "description": "reduce isolated margin from SOL-PERP position",
+                "method": "reduceMargin",
+                "url": "https://validator.v4.parcl.co/v1/tx",
+                "input": [
+                    "SOL/USDC:USDC",
+                    25,
+                    {
+                        "nonce": 1798652400132,
+                        "timestamp": 1798652400
+                    }
+                ],
+                "output": "{\"chain_id\":\"parcl-v4:mainnet:chain-1\",\"nonce\":1798652400132,\"signature\":[27,197,177,223,145,183,177,239,95,100,46,243,129,83,87,31,143,0,189,5,106,155,130,96,123,196,28,47,190,192,149,117,75,149,197,138,165,16,7,217,150,34,200,241,67,146,14,234,69,53,98,12,87,126,236,84,145,254,239,192,125,20,99,0],\"signer\":[121,181,86,46,143,230,84,249,64,120,177,18,232,169,139,167,144,31,133,58,230,149,190,215,224,227,145,11,173,4,150,100],\"timestamp\":1798652400,\"transaction\":{\"AdjustIsolatedMargin\":{\"account_id\":27,\"delta\":-25000000,\"market_id\":65544}}}"
+            }
+        ]
+    }
+}

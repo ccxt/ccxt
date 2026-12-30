@@ -137,6 +137,7 @@ import onetrading from  './src/onetrading.js'
 import p2b from  './src/p2b.js'
 import pacifica from  './src/pacifica.js'
 import paradex from  './src/paradex.js'
+import parcl from  './src/parcl.js'
 import paymium from  './src/paymium.js'
 import phemex from  './src/phemex.js'
 import poloniex from  './src/poloniex.js'
@@ -336,6 +337,7 @@ const exchanges = {
     'p2b':                    p2b,
     'pacifica':               pacifica,
     'paradex':                paradex,
+    'parcl':                  parcl,
     'paymium':                paymium,
     'phemex':                 phemex,
     'poloniex':               poloniex,
@@ -716,6 +718,7 @@ export {
     p2b,
     pacifica,
     paradex,
+    parcl,
     paymium,
     phemex,
     poloniex,
