@@ -3,7 +3,7 @@
 // Hono, PostHog and the shared mcp/ts code inlined. The runtime image then needs nothing
 // but `node dist/server.mjs` — no node_modules, no source tree, nothing to write.
 //
-// The MCP Apps views (mcp/ts/ui/*) are read at build time and inlined through a define, so
+// The MCP Apps views (mcp/ts/ui/*, mcp/hosted/ui/*) are read at build time and inlined through a define, so
 // the bundle never looks for them on disk; their versioned URIs come out identical to the
 // local server's for the same files.
 import fs from 'node:fs';
@@ -13,13 +13,16 @@ import { build } from 'esbuild';
 
 const here = path.dirname (fileURLToPath (import.meta.url));
 const root = path.join (here, '..');
-const uiDir = path.join (root, '..', 'ts', 'ui');
+// the shared views, and the alerts panel and the "Create alert" button that only this server has
+const uiDirs = [ path.join (root, '..', 'ts', 'ui'), path.join (root, 'ui') ];
 const pkg = JSON.parse (fs.readFileSync (path.join (root, 'package.json'), 'utf8'));
 
 const assets = {};
-for (const file of fs.readdirSync (uiDir).sort ()) {
-    if (/^[a-z0-9][a-z0-9.-]*\.(html|css|js)$/.test (file)) {
-        assets[file] = fs.readFileSync (path.join (uiDir, file), 'utf8');
+for (const uiDir of uiDirs) {
+    for (const file of fs.readdirSync (uiDir).sort ()) {
+        if (/^[a-z0-9][a-z0-9.-]*\.(html|css|js)$/.test (file)) {
+            assets[file] = fs.readFileSync (path.join (uiDir, file), 'utf8');
+        }
     }
 }
 

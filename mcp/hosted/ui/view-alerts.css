@@ -1,0 +1,40 @@
+/* The market views' "Create alert" button, its box, and what is picked. Amber is only ever an alert. */
+:root { --alert: #a35200; --alert-ink: #ffffff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --alert: #fbbf24; --alert-ink: #1a1200; } }
+:root[data-theme="dark"] { --alert: #fbbf24; --alert-ink: #1a1200; }
+#alert-new { font-weight: 600; color: var(--alert); border-color: color-mix(in srgb, var(--alert) 55%, transparent); }
+#alert-new[aria-pressed="true"] { border-color: var(--alert); }
+.alert-box { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
+.alert-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.alert-row + .alert-row, .alert-box .goes, .goes + .alert-row, .copybox { margin-top: 10px; }
+.alert-box button { min-height: 36px; padding: 5px 12px; }
+.alert-box .segmented button[aria-pressed="true"] { color: var(--alert); }
+.alert-box label { display: inline-flex; align-items: center; gap: 7px; color: var(--text-2); }
+.alert-box input, .alert-box select { font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; width: 9em; min-height: 36px; padding: 4px 9px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
+.alert-box input:focus-visible, .alert-box select:focus-visible, .copybox textarea:focus-visible { outline: 2px solid var(--alert); outline-offset: 1px; }
+.alert-box select { width: auto; max-width: 14em; font-weight: 400; }
+.alert-box input::placeholder { color: var(--text-3); font-weight: 400; }
+.alert-said { margin-top: 10px; color: var(--text-2); }
+.alert-said:empty { display: none; }
+.alert-box:has(+ .alert-said:empty), .alert-said { margin-bottom: 10px; }
+.alert-box .goes .hint { color: var(--text-2); }
+.picking tbody tr { cursor: pointer; }
+.picking tbody tr:hover { background: var(--bg-2); }
+.picking tbody tr.alert-picked { background: color-mix(in srgb, var(--alert) 16%, transparent); box-shadow: inset 3px 0 0 var(--alert); }
+.alert-box small:empty { display: none; }
+.alert-box small { color: var(--text-2); overflow-wrap: anywhere; }
+.alert-box .goes small { display: block; color: var(--text-2); font-size: 12px; }
+.alert-box .goes p, .copybox p { margin: 2px 0 0; overflow-wrap: anywhere; }
+.alert-box button.primary { background: var(--alert); border-color: var(--alert); color: var(--alert-ink); font-weight: 600; }
+.alert-box button.primary:hover:not(:disabled) { background: var(--alert); color: var(--alert-ink); filter: brightness(1.08); }
+.copybox textarea { display: block; width: 100%; margin: 8px 0; padding: 8px 10px; font: 13px/1.45 var(--mono); color: var(--text); background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius); resize: vertical; }
+.alert-line { stroke: var(--alert); stroke-width: 1.5; stroke-dasharray: 6 4; pointer-events: none; }
+.alert-knob, .alert-pill { fill: var(--alert); }
+.alert-handle { cursor: grab; touch-action: none; }
+svg text.alert-pill-text { fill: var(--alert-ink); font-weight: 600; pointer-events: none; }
+svg text.alert-note { fill: var(--alert); font-weight: 600; pointer-events: none; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+@media (pointer: coarse), (max-width: 640px) {
+    .alert-box button, .alert-box input, .alert-box select, .copybox button, #alert-new { min-height: 44px; }
+    .picking tbody tr { height: 44px; }
+    #alert-new { padding: 3px 14px; order: 1; }
+}

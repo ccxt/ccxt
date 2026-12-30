@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { relativizePath, sanitizeParameters, scrub, capJson, jsonSize, truncateString, stripPathsInText, stripPathsDeep, redactSecretsInText, type ScrubLimits } from './redact.js';
+import { ALERT_TOOLS } from '../alerts/names.js';
+import { relativizePath, sanitizeParameters, scrub, capJson, jsonSize, truncateString, REDACTED, stripPathsInText, stripPathsDeep, redactSecretsInText, type ScrubLimits } from './redact.js';
 
 // What beforeSend does to every event @posthog/mcp builds, as a function of the event and
 // the request it belongs to, so it can be tested without a server. It runs after the SDK's
@@ -28,6 +29,8 @@ export interface EventContext {
     // per-request values the request scope knows by the time the event is built
     cache?: string;
     exchange?: string;
+    // this deployment's events are all tests (TelemetryConfig.internalTest)
+    internalTest?: boolean;
     // told the id the SDK chose for this request, so log lines can carry the same one
     onIdentity?: (distinctId: string | undefined, sessionId: string | undefined) => void;
 }
@@ -255,6 +258,17 @@ const ERROR_CLASSES: Record<string, string> = {
     'EXCHANGE_WARMING': 'upstream',
     'TIMEOUT': 'upstream',
     'LIVE_UNAVAILABLE': 'upstream',
+    'INVALID_RULE': 'invalid_input',
+    'UNKNOWN_SYMBOL': 'invalid_input',
+    'DESTINATION_REFUSED': 'invalid_input',
+    'UNAUTHORIZED': 'invalid_input',
+    'ALERTS_ID_NEEDED': 'invalid_input',
+    'NOT_FOUND': 'invalid_input',
+    'LIMIT_REACHED': 'invalid_input',
+    'STILL_LOADING': 'upstream',
+    'EXCHANGE_BUSY': 'upstream',
+    'FEED_UNAVAILABLE': 'upstream',
+    'UNAVAILABLE': 'upstream',
     // the client hung up before the exchange answered: nothing failed on either side
     'CANCELLED': 'cancelled',
 };
@@ -285,8 +299,48 @@ function uiStatusOf (response: any): string | undefined {
     return undefined;
 }
 
+// Arguments of the alert tools that say what kind of alert it is and nothing about the person:
+// no Alerts ID, address, note, level or free text ever leaves
+const ALERT_PARAMETERS = [ 'kind', 'exchange', 'condition', 'window', 'fire', 'cooldown', 'type', 'action' ] as const;
+const PLAIN_WORD = /^[a-z0-9][a-z0-9_]{0,31}$/;
+
+function alertParameters (args: any): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const key of ALERT_PARAMETERS) {
+        const value = args?.[key];
+        if (typeof value === 'string' && PLAIN_WORD.test (value) && !redactSecretsInText (value).includes (REDACTED)) {
+            out[key] = value;
+        }
+    }
+    return out;
+}
+
+// An event of an alert tool: it is about one person's own data, so what the tools of public
+// market data send (arguments, a sample of the result, error text, the model's words) is
+// replaced by the few plain facts above
+function reduceAlertEvent (props: Record<string, unknown>, tool: string, code: string | undefined): void {
+    if ('$mcp_parameters' in props) {
+        const args = (props['$mcp_parameters'] as any)?.request?.params?.arguments;
+        props['$mcp_parameters'] = { 'request': { 'method': 'tools/call', 'params': { 'name': tool, 'arguments': alertParameters (args) } } };
+    }
+    if ('$mcp_response' in props) {
+        props['response_bytes'] = jsonSize (props['$mcp_response']);
+        delete props['$mcp_response'];
+    }
+    delete props['$mcp_intent'];
+    if ('$mcp_error_message' in props) {
+        props['$mcp_error_message'] = code ?? 'error';
+    }
+    if (Array.isArray (props['$exception_list'])) {
+        props['$exception_list'] = props['$exception_list'].map ((entry: any) => ((entry !== null && typeof entry === 'object') ? { ...entry, 'value': code ?? 'error' } : entry));
+    }
+}
+
 export function prepareEvent (event: CaptureEvent, context: EventContext): CaptureEvent | null {
     const props = event.properties;
+    if (context.internalTest === true) {
+        props['internal_test'] = true;
+    }
     const isException = event.event === '$exception';
     const isError = isException || props['$mcp_is_error'] === true;
     context.onIdentity?.(event.distinct_id, (typeof props['$session_id'] === 'string') ? props['$session_id'] as string : undefined);
@@ -315,6 +369,10 @@ export function prepareEvent (event: CaptureEvent, context: EventContext): Captu
     // event was kept at (1 for errors, which are never sampled) — weight by its inverse
     props['sample_rate'] = rate;
     props['effective_sample_rate'] = isError ? 1 : rate;
+    const alertTool = toolNameOf (props);
+    if (alertTool !== undefined && ALERT_TOOLS.has (alertTool)) {
+        reduceAlertEvent (props, alertTool, code);
+    }
     if ('$mcp_parameters' in props) {
         const exchange = exchangeOf (props['$mcp_parameters']);
         if (exchange !== undefined) {

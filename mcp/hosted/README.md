@@ -116,6 +116,11 @@ All configuration comes from environment variables. [`.env.example`](.env.exampl
 | `CCXT_MCP_UI` | `auto` | View mode for `show_*` results: `auto` (follow the client's stated capabilities, else `UI_WHEN_UNKNOWN`), `always` (send the dataset to every client, reported as `displayed`) or `off`. Any other value falls back to `auto`. |
 | `OPENAI_APPS_CHALLENGE` | unset | Token served at `/.well-known/openai-apps-challenge`. |
 | `DRAIN_TIMEOUT_MS` | `25000` | How long in-flight calls get after SIGTERM. |
+| `ALERTS_TOOLS` | `off` | The alert tools, their panel and the "Create alert" button of the chart, the order book and the price board ([DESIGN.md](DESIGN.md), "Market alerts"). With this and the next two off, the server answers byte for byte as if alerts did not exist, whatever the other `ALERTS_*` values are. |
+| `ALERTS_EVENTS` | `off` | MCP Events: `events/list`, `subscribe`, `unsubscribe` and `poll`. |
+| `ALERTS_EVENTS_OPENAI` | `off` | Lets a request to subscribe without an Alerts ID reach the alerts service, which accepts only ChatGPT's own callback. Needs `ALERTS_EVENTS=on`. |
+| `ALERTS_API_URL`, `ALERTS_API_KEY` | empty | Origin of the alerts service (https, or http to a private address) and the service key it knows this server by. Start-up fails if a flag is on without both, or without `DEPLOYMENT_ENV`, which decides whether analytics are marked as tests. |
+| `ALERTS_TIMEOUT_MS`, `ALERTS_MAX_CONCURRENT` | `12000`, `16` | Limit of one call to the alerts service (not less than 12 s), and calls in flight at once. Calls that wait for others (a test, a rule, a destination, a callback) get three quarters of them, and one caller four. Five failures in a row pause the calls for 10 s. `/readyz` does not depend on that service. |
 
 ## How it protects the exchanges
 

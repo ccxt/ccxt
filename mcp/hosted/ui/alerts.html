@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CCXT alerts</title>
+<style>
+/* @include shared.css */
+/* @include alerts.css */
+</style>
+</head>
+<body>
+<div class="panel-head">
+    <div class="title"><h1>Your alerts</h1><span class="venue" id="count"></span></div>
+    <button type="button" id="refresh" hidden>Refresh</button>
+</div>
+<div id="notice"></div>
+<div id="list"></div>
+<div class="section" id="places"></div>
+<div class="foot" id="foot" hidden></div>
+<div class="status" id="status" role="status">Waiting for data…</div>
+<script>
+/* @include bridge.js */
+/* @include alerts-bridge.js */
+</script>
+<script>
+(function () {
+    'use strict';
+    var app = window.ccxtApp;
+    var host = window.ccxtAlerts;
+    var HISTORY_FIRST = 5;
+    var KINDS = { telegram: 'Telegram', webhook: 'Webhook', discord: 'Discord', slack: 'Slack', claude_task: 'Claude task' };
+    var REASONS = {
+        no_destination: 'Nowhere to send it', poll_only: 'Read by an app', too_old: 'Too old to send', log_mode: 'Sending is off', address_limit: 'Too many messages to this address',
+        destination_paused: 'Destination paused', destination_gone: 'Destination removed', alert_stopped: 'The alert was stopped', subscription_ended: 'The app stopped listening',
+        timeout: 'No answer in time', dns: 'Address not found', tls: 'Bad certificate', refused: 'Connection refused', blocked: 'Address not allowed', http_4xx: 'Refused by the receiver', http_5xx: 'Error at the receiver', retries_over: 'No success after every try'
+    };
+    var WORKED = { pause: 'Paused.', resume: 'Resumed.', 'delete': 'Deleted.', renew: 'Renewed.', remove_destination: 'Removed.' };
+    var STARTING_MS = [ 3000, 5000, 8000, 15000 ]; // when to look again at an alert that was just made
+    var data = null;
+    var pass = null;
+    var passUntil = 0;
+    var idText = '';
+    var open = {}; // alert id -> its details are shown
+    var history = {}; // alert id -> rows, or 'loading' / an error text
+    var allHistory = {};
+    var asking = ''; // the key of the one question that waits for a yes
+    var working = ''; // the key of the button whose call is running
+    var newId = '';
+    var looks = 0; // how often it was looked at again
+    var lookTimer = null;
+    var statusRow = ''; // the row the last press was in: the status line belongs there
+    var nodes = {};
+    [ 'count', 'refresh', 'notice', 'list', 'places', 'foot', 'status' ].forEach (function (id) { nodes[id] = document.getElementById (id); });
+
+    function setStatus (text, isError) {
+        nodes.status.textContent = text || '';
+        nodes.status.className = 'status' + (isError ? ' error' : '');
+    }
+
+    // whether the buttons act by themselves; without a valid pass they ask in the chat
+    function direct () {
+        return !!pass && passUntil > Date.now () && host.canCall ();
+    }
+
+    function takePass (meta) {
+        var given = meta && meta['ccxt/alerts'];
+        if (given && typeof given.pass === 'string') {
+            pass = given.pass;
+            passUntil = Date.parse (given.expiresAt) || 0;
+        }
+    }
+
+    function when (iso) {
+        var time = Date.parse (iso);
+        return isNaN (time) ? '–' : app.dateTime (time, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function day (iso) {
+        var time = Date.parse (iso);
+        return isNaN (time) ? '–' : app.dateTime (time, { dateStyle: 'long' });
+    }
+
+    function nameOf (destination) {
+        if (destination.kind === 'mcp') {
+            return 'MCP Events subscription' + (destination.app ? ' (' + destination.app + ')' : '');
+        }
+        return KINDS[destination.kind] || String (destination.kind);
+    }
+
+    function health (destination) {
+        var words = { live: 'Working', pending: 'Not connected yet', paused: 'Paused after repeated failures. A test that arrives starts it again', gone: 'Stopped: the receiver is gone', ended: 'Ended', deleted: 'Deleted' };
+        var text = words[destination.state] || String (destination.state);
+        if (destination.lastResult && destination.state !== 'pending') {
+            text += '. Last result: ' + (REASONS[destination.lastResult] || destination.lastResult);
+        } else if (destination.lastOkAt) {
+            text += '. Last received ' + when (destination.lastOkAt);
+        }
+        return text + '.';
+    }
+
+    // ---- actions -------------------------------------------------------------------------
+
+    function envelopeOf (result) {
+        var content = (result && result.content) || [];
+        try {
+            return JSON.parse (content[0].text);
+        } catch (error) {
+            return {};
+        }
+    }
+
+    // one call of alerts_panel. Resolves with the envelope of its text; the lists it brings
+    // replace those on screen
+    function act (action, id, extra) {
+        var args = { action: action, pass: pass };
+        if (id) {
+            args.id = id;
+        }
+        Object.keys (extra || {}).forEach (function (key) { args[key] = extra[key]; });
+        return host.callTool ('alerts_panel', args).then (function (result) {
+            var envelope = envelopeOf (result);
+            var structured = (result && result.structuredContent) || {};
+            if (!result || result.isError || envelope.ok === false) {
+                var body = envelope.error || {};
+                if (body.code === 'UNAUTHORIZED') {
+                    pass = null;
+                }
+                throw new Error ((body.code === 'UNAUTHORIZED') ? 'This panel is too old to change things. Ask to see your alerts again.' : (body.message || 'The request failed.'));
+            }
+            takePass (result._meta || result.meta);
+            if (structured.gone) {
+                data = structured;
+            }
+            // an ID that was just replaced ends the passes made with it
+            if (structured.stale && action === 'replace_id') {
+                pass = null;
+            }
+            [ 'alerts', 'destinations' ].forEach (function (list) {
+                if (Array.isArray (structured[list])) {
+                    data[list] = structured[list];
+                    delete data.failed;
+                }
+            });
+            idText = structured.id || idText;
+            return { envelope: envelope, structured: structured };
+        });
+    }
+
+    function inChat (text) {
+        setStatus ('Asking in the chat…');
+        host.sendMessage (text).then (function (sent) {
+            setStatus (sent ? 'Sent to the chat. The assistant does it from there.' : '');
+            if (!sent) {
+                var box = host.copyBox ('Copy this into the chat:', text, 3);
+                nodes.status.appendChild (box);
+                box.querySelector ('textarea').focus ();
+            }
+        });
+    }
+
+    // runs one action from a button, or asks for it in the chat
+    function press (key, action, id, request, done) {
+        if (working) {
+            return;
+        }
+        asking = '';
+        if (!direct ()) {
+            statusRow = id || '';
+            render ();
+            inChat (request);
+            return;
+        }
+        working = key;
+        statusRow = id || '';
+        setStatus ('');
+        render ();
+        act (action, id).then (function (answer) {
+            working = '';
+            var said = done ? done (answer) : '';
+            if (answer.structured.stale && WORKED[action]) {
+                changeRow (action, id);
+                said = WORKED[action] + ' The list could not be loaded again, so other changes may be missing.';
+            }
+            setStatus (said);
+            if (action === 'test' || action === 'test_destination') {
+                history = {};
+                Object.keys (open).forEach (function (alertId) { if (open[alertId]) { loadHistory (alertId); } });
+            }
+            giveBack (key);
+        }, function (error) {
+            working = '';
+            setStatus (error.message, true);
+            giveBack (key);
+        });
+    }
+
+    // the change was made, but the lists did not come with the answer: show it in the one we have
+    function changeRow (action, id) {
+        var other = function (item) { return item.id !== id; };
+        if (action === 'delete') {
+            data.alerts = data.alerts.filter (other);
+            statusRow = '';
+        } else if (action === 'remove_destination') {
+            data.destinations = data.destinations.filter (other);
+            data.alerts.forEach (function (alert) { alert.destinations = (alert.destinations || []).filter (other); });
+            statusRow = '';
+        } else if (action !== 'renew') {
+            data.alerts.filter (function (alert) { return alert.id === id; }).forEach (function (alert) {
+                alert.state = (action === 'pause') ? 'paused' : 'active';
+                alert.status = WORKED[action];
+            });
+        }
+    }
+
+    // the pressed button lost the keyboard focus while it was disabled
+    function giveBack (key) {
+        render ((document.activeElement === document.body) ? key : '');
+    }
+
+    function loadHistory (id) {
+        if (!direct ()) {
+            return;
+        }
+        history[id] = 'loading';
+        act ('history', id).then (function (answer) {
+            history[id] = answer.structured.history || [];
+            render ();
+        }, function (error) {
+            history[id] = error.message;
+            render ();
+        });
+    }
+
+    function testResult (answer) {
+        // nowhere to send to: one row without a destination
+        var deliveries = (answer.structured.deliveries || []).filter (function (delivery) { return delivery.destination; });
+        if (!deliveries.length) {
+            return 'The test has nowhere to go yet.';
+        }
+        return deliveries.map (function (delivery) { return nameOf (delivery.destination || {}) + ': ' + resultText (delivery); }).join (' ');
+    }
+
+    function resultText (row) {
+        if (row.state === 'delivered') {
+            return 'Received' + (row.httpStatus ? ', ' + row.httpStatus : '') + (app.isNumber (row.tookMs) ? ' in ' + row.tookMs + ' ms' : '') + ((row.attempts > 1) ? ', try ' + row.attempts : '') + '.';
+        }
+        if (row.state === 'queued' || row.state === 'sending') {
+            return row.reason ? (REASONS[row.reason] || row.reason) + '. Trying again.' : 'On its way.';
+        }
+        return (REASONS[row.reason] || ((row.state === 'skipped') ? 'Not sent' : 'Failed')) + (row.httpStatus ? ' (' + row.httpStatus + ')' : '') + '.';
+    }
+
+    // ---- drawing -------------------------------------------------------------------------
+
+    function button (key, text, onClick, className, pressedLabel) {
+        var node = app.element ('button', className || '', (working === key) ? (pressedLabel || 'Working…') : text);
+        node.type = 'button';
+        node.disabled = !!working;
+        node.setAttribute ('data-key', key);
+        node.addEventListener ('click', onClick);
+        return node;
+    }
+
+    function group (buttons) {
+        var node = app.element ('div', 'buttons');
+        buttons.forEach (function (item) { node.appendChild (item); });
+        return node;
+    }
+
+    function ask (key) {
+        return function () {
+            asking = key;
+            render (key + ':no');
+        };
+    }
+
+    function dismiss (key) {
+        return function () {
+            asking = '';
+            render (key);
+        };
+    }
+
+    // the service says so until the first price of a new market arrives, a few seconds
+    function isStarting (alert) {
+        return alert.state === 'active' && /Starting to watch/.test (alert.status || '');
+    }
+
+    function lookAgain () {
+        if (lookTimer || looks >= STARTING_MS.length || !direct () || !data.alerts.some (isStarting)) {
+            return;
+        }
+        lookTimer = setTimeout (function () {
+            var next = function () {
+                lookTimer = null;
+                render ();
+            };
+            looks += 1;
+            // not under a question, a press or a text that is being copied
+            if (working || asking || document.querySelector ('textarea') || !direct ()) {
+                next ();
+            } else {
+                act ('list').then (next, next);
+            }
+        }, STARTING_MS[looks]);
+    }
+
+    function stateOf (alert) {
+        if (alert.state === 'paused') {
+            return [ 'Paused', '' ];
+        }
+        if (alert.state !== 'active') {
+            return [ 'Ended', '' ];
+        }
+        if (alert.delivery === 'waiting') {
+            return [ 'Nowhere to send yet', 'wait' ];
+        }
+        if (isStarting (alert)) {
+            return [ 'Starting', '' ];
+        }
+        return (alert.feed && alert.feed.mode === 'unavailable') ? [ 'No data', 'bad' ] : [ 'Watching', 'on' ];
+    }
+
+    function currentText (alert) {
+        if (!alert.current || !alert.current.value) {
+            return '';
+        }
+        var plain = /^-?[0-9]+(\.[0-9]+)?$/.test (alert.current.value);
+        return (plain ? app.price (Number (alert.current.value), Math.max (0, (alert.current.value.split ('.')[1] || '').length)) : alert.current.value) + ' now';
+    }
+
+    function short (alert) {
+        return String (alert.sentence || '').replace (/\.$/, '');
+    }
+
+    function definition (list, term, parts) {
+        list.appendChild (app.element ('dt', '', term));
+        parts.forEach (function (part) {
+            var node = app.element ('dd');
+            (Array.isArray (part) ? part : [ part ]).forEach (function (item) { node.appendChild ((typeof item === 'string') ? app.element ('span', '', item) : item); });
+            list.appendChild (node);
+        });
+    }
+
+    function details (alert) {
+        var node = app.element ('div', 'detail');
+        var list = document.createElement ('dl');
+        var places = alert.destinations || [];
+        var subscription = places.filter (function (place) { return place.kind === 'mcp'; })[0];
+        definition (list, 'Sent to', places.length ? places.map (function (place) {
+            return [ nameOf (place), app.element ('span', 'address', place.address || ''), app.element ('small', '', health (place)) ];
+        }) : [ 'Nowhere yet. Ask in the chat to add Telegram, a webhook, Discord or Slack.' ]);
+        definition (list, 'Status', [ alert.status || '–' ]);
+        if (alert.note) {
+            definition (list, 'Your note', [ alert.note ]);
+        }
+        definition (list, 'Last fired', [ alert.lastFiredAt ? when (alert.lastFiredAt) : 'Not yet' ]);
+        definition (list, 'Created', [ day (alert.createdAt) + ((alert.channel === 'api') ? ', by a script' : ((alert.channel === 'mcp_events' && subscription && subscription.app) ? ', by ' + subscription.app : '')) ]);
+        if (alert.state === 'active' || alert.state === 'paused') {
+            definition (list, 'Ends', [ (subscription && subscription.refreshBefore && alert.channel === 'mcp_events') ? when (subscription.refreshBefore) + ', unless ' + (subscription.app || 'the app') + ' renews it' : day (alert.expiresAt) + ', unless your Alerts ID is used before then' ]);
+        }
+        node.appendChild (list);
+        var actions = [ button ('test:' + alert.id, 'Send a test', function () {
+            press ('test:' + alert.id, 'test', alert.id, 'Send a test of my CCXT alert ' + alert.id + ' (' + short (alert) + ').', testResult);
+        }, '', 'Sending…') ];
+        if (alert.state === 'active' || alert.state === 'paused') {
+            actions.push (button ('renew:' + alert.id, 'Keep for 30 more days', function () {
+                press ('renew:' + alert.id, 'renew', alert.id, 'Renew my CCXT alert ' + alert.id + ' (' + short (alert) + ').', function () { return 'Renewed.'; });
+            }));
+        }
+        node.appendChild (group (actions));
+        node.appendChild (app.element ('h2', '', 'History'));
+        node.appendChild (historyOf (alert));
+        return node;
+    }
+
+    function historyOf (alert) {
+        var rows = history[alert.id];
+        var node = app.element ('div');
+        if (!Array.isArray (rows)) {
+            node.appendChild (app.element ('small', '', (rows === 'loading') ? 'Loading…' : (rows || 'Ask in the chat what fired.')));
+            return node;
+        }
+        if (!rows.length) {
+            node.appendChild (app.element ('small', '', 'Nothing yet. It has not fired.'));
+            return node;
+        }
+        rows.slice (0, allHistory[alert.id] ? rows.length : HISTORY_FIRST).forEach (function (row) {
+            var line = app.element ('div', 'event');
+            line.appendChild (app.element ('span', '', when (row.firedAt)));
+            line.appendChild (app.element ('span', '', row.sentence || ''));
+            line.appendChild (app.element ('span', '', (row.destination ? nameOf (row.destination) + ': ' : '') + resultText (row)));
+            node.appendChild (line);
+        });
+        if (rows.length > HISTORY_FIRST && !allHistory[alert.id]) {
+            node.appendChild (group ([ button ('all:' + alert.id, 'Show all ' + rows.length, function () {
+                allHistory[alert.id] = true;
+                render ('test:' + alert.id);
+            }) ]));
+        }
+        return node;
+    }
+
+    function alertRow (alert) {
+        var node = app.element ('div', 'row');
+        node.setAttribute ('data-id', alert.id);
+        var top = app.element ('div', 'top');
+        var left = app.element ('div');
+        var line = app.element ('small');
+        var state = stateOf (alert);
+        var key = 'delete:' + alert.id;
+        var request = ' my CCXT alert ' + alert.id + ' (' + short (alert) + ').';
+        left.appendChild (app.element ('div', 'name', short (alert)));
+        line.appendChild (app.element ('span', 'state ' + state[1], state[0]));
+        [ (alert.destinations || []).map (nameOf).filter (function (name, index, all) { return all.indexOf (name) === index; }).join (', '), currentText (alert) ].forEach (function (text) {
+            if (text) {
+                line.appendChild (document.createTextNode (' · ' + text));
+            }
+        });
+        left.appendChild (line);
+        top.appendChild (left);
+        if (asking === key) {
+            top.appendChild (group ([
+                button (key + ':yes', 'Delete it', function () { press (key, 'delete', alert.id, 'Delete' + request, function () { return 'Deleted.'; }); }, 'danger'),
+                button (key + ':no', 'Keep it', dismiss (key))
+            ]));
+        } else {
+            var details_ = button ('open:' + alert.id, open[alert.id] ? 'Hide' : 'Details', function () {
+                open[alert.id] = !open[alert.id];
+                if (open[alert.id] && !Array.isArray (history[alert.id])) {
+                    loadHistory (alert.id);
+                }
+                render ('open:' + alert.id);
+            });
+            details_.setAttribute ('aria-expanded', String (!!open[alert.id]));
+            var pause = (alert.state === 'active') ? 'pause' : 'resume';
+            top.appendChild (group ([
+                details_,
+                button ('pause:' + alert.id, (pause === 'pause') ? 'Pause' : 'Resume', function () {
+                    press ('pause:' + alert.id, pause, alert.id, ((pause === 'pause') ? 'Pause' : 'Resume') + request);
+                }),
+                button (key, 'Delete', ask (key), 'danger')
+            ]));
+        }
+        node.appendChild (top);
+        if (asking === key && alert.channel === 'mcp_events') {
+            node.appendChild (app.element ('small', '', 'An app made this one and could subscribe again. To end it for good, stop it in that app too.'));
+        }
+        if (open[alert.id]) {
+            node.appendChild (details (alert));
+        }
+        return node;
+    }
+
+    function placeRow (place) {
+        var node = app.element ('div', 'row');
+        node.setAttribute ('data-id', place.id);
+        var top = app.element ('div', 'top');
+        var left = app.element ('div');
+        var key = 'remove:' + place.id;
+        left.appendChild (app.element ('div', 'name', nameOf (place) + (place.label ? ' · ' + place.label : '')));
+        if (place.address) {
+            left.appendChild (app.element ('span', 'address', place.address));
+        }
+        left.appendChild (app.element ('small', '', health (place)));
+        top.appendChild (left);
+        if (asking === key) {
+            top.appendChild (group ([
+                button (key + ':yes', 'Remove it', function () { press (key, 'remove_destination', place.id, 'Remove the destination ' + place.id + ' (' + nameOf (place) + ') from my CCXT alerts.', function () { return 'Removed.'; }); }, 'danger'),
+                button (key + ':no', 'Keep it', dismiss (key))
+            ]));
+        } else {
+            var buttons = [ button (key, 'Remove', ask (key), 'danger') ];
+            if (place.kind !== 'mcp') {
+                buttons.unshift (button ('try:' + place.id, 'Test', function () {
+                    press ('try:' + place.id, 'test_destination', place.id, 'Send a test to the destination ' + place.id + ' (' + nameOf (place) + ') of my CCXT alerts.', function (answer) { return answer.structured.deliveries ? testResult (answer) : 'Tested.'; });
+                }, '', 'Sending…'));
+            }
+            top.appendChild (group (buttons));
+        }
+        node.appendChild (top);
+        return node;
+    }
+
+    function notice (text, buttons) {
+        var node = app.element ('div', 'notice');
+        node.appendChild (app.element ('p', '', text));
+        if (buttons) {
+            node.appendChild (group (buttons));
+        }
+        return node;
+    }
+
+    // The new ID is shown once, so first make sure that this app passes a tool's text on to the
+    // panel at all: otherwise the old ID would stop working and nobody would know the new one
+    function replaceId () {
+        working = 'replace';
+        statusRow = '';
+        setStatus ('');
+        render ();
+        act ('list').then (function (answer) {
+            if (answer.envelope.ok !== true || !pass) {
+                throw new Error ('This app would not show the new ID here, so nothing was changed.');
+            }
+            return act ('replace_id', '', { confirm: true });
+        }).then (function (answer) {
+            var found = /al_[A-Za-z0-9]{8,64}/.exec ((answer.envelope.data && answer.envelope.data.message) || '');
+            working = '';
+            asking = '';
+            newId = found ? found[0] : '';
+            setStatus ('Your Alerts ID was replaced. The old one no longer works.');
+            render ();
+        }, function (error) {
+            working = '';
+            asking = '';
+            setStatus (error.message, true);
+            render ();
+        });
+    }
+
+    function deleteAll () {
+        working = 'everything';
+        statusRow = '';
+        setStatus ('');
+        render ();
+        act ('delete_all', '', { confirm: true }).then (function () {
+            working = '';
+            asking = '';
+            pass = null;
+            newId = '';
+            setStatus ('');
+            render ();
+        }, function (error) {
+            working = '';
+            setStatus (error.message, true);
+            render ();
+        });
+    }
+
+    function drawNotice () {
+        nodes.notice.textContent = '';
+        if (newId) {
+            var box = notice ('This is your new Alerts ID. Keep it: it is shown only now. If the old one is in the settings of this connector, replace it there too.');
+            box.appendChild (host.copyBox ('', newId, 1));
+            box.appendChild (group ([ button ('tell', 'Give it to this chat', function () { statusRow = ''; render (); inChat ('My new CCXT Alerts ID is ' + newId + '. Use it from now on.'); }) ]));
+            nodes.notice.appendChild (box);
+        } else if (asking === 'replace') {
+            nodes.notice.appendChild (notice ('Replace your Alerts ID? The old one, and every link and panel made with it, stops working at once. Your alerts, destinations and history stay.', [ button ('replace', 'Replace it', replaceId, 'primary'), button ('replace:no', 'Keep the old one', dismiss ('replace:ask')) ]));
+        } else if (asking === 'everything') {
+            nodes.notice.appendChild (notice ('Delete everything? All alerts, destinations and history of this Alerts ID go, and it stops working. This cannot be undone.', [ button ('everything', 'Delete everything', deleteAll, 'danger'), button ('everything:no', 'Keep everything', dismiss ('everything:ask')) ]));
+        } else if (!direct ()) {
+            nodes.notice.appendChild (notice ('The buttons here ask in the chat. To use them directly, ask to see your alerts again.'));
+        }
+    }
+
+    function render (focusKey) {
+        var active = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute ('data-key');
+        nodes.list.textContent = '';
+        nodes.places.textContent = '';
+        nodes.foot.textContent = '';
+        nodes.notice.textContent = '';
+        nodes.foot.hidden = true;
+        nodes.refresh.hidden = !data || !direct ();
+        nodes.refresh.disabled = !!working;
+        document.body.insertBefore (nodes.status, nodes.foot.nextSibling);
+        if (!data) {
+            return;
+        }
+        if (data.gone) {
+            nodes.count.textContent = '';
+            nodes.list.appendChild (app.element ('p', 'none', 'Everything was deleted. A new alert in the chat starts again with a new Alerts ID. If the old one is in the settings of this connector, remove it there first: it would be sent with every call.'));
+            return;
+        }
+        if (data.failed) {
+            nodes.count.textContent = '';
+            nodes.list.appendChild (app.element ('p', 'none', 'The alert is saved, but this panel could not load. Ask to see your alerts.'));
+            return;
+        }
+        drawNotice ();
+        var watching = data.alerts.filter (function (alert) { return alert.state === 'active'; }).length;
+        var paused = data.alerts.filter (function (alert) { return alert.state === 'paused'; }).length;
+        nodes.count.textContent = watching + ' watching' + (paused ? ', ' + paused + ' paused' : '');
+        data.alerts.forEach (function (alert) { nodes.list.appendChild (alertRow (alert)); });
+        if (!data.alerts.length) {
+            nodes.list.appendChild (app.element ('p', 'none', 'No alerts. Ask for one in the chat, or place one on a chart.'));
+        }
+        nodes.places.appendChild (app.element ('h2', '', 'Destinations'));
+        data.destinations.forEach (function (place) { nodes.places.appendChild (placeRow (place)); });
+        var add = app.element ('div', 'row');
+        add.appendChild (group ([ button ('add', 'Add a destination', function () { statusRow = ''; render (); inChat ('Add a destination for my CCXT alerts. Ask me which: Telegram, a webhook, Discord, Slack or a Claude task.'); }) ]));
+        nodes.places.appendChild (add);
+        nodes.foot.hidden = false;
+        var identity = app.element ('div');
+        identity.appendChild (app.element ('small', '', 'Alerts ID, the key to all of this. Keep it safe.'));
+        identity.appendChild (app.element ('span', 'id', idText));
+        nodes.foot.appendChild (identity);
+        if (direct ()) {
+            nodes.foot.appendChild (group ([ button ('replace:ask', 'Replace my ID', function () { asking = 'replace'; newId = ''; render ('replace:no'); }), button ('everything:ask', 'Delete everything', function () { asking = 'everything'; newId = ''; render ('everything:no'); }, 'danger') ]));
+        }
+        var home = Array.prototype.filter.call (document.querySelectorAll ('.row[data-id]'), function (row) { return row.getAttribute ('data-id') === statusRow; })[0];
+        if (home) {
+            home.appendChild (nodes.status);
+        }
+        lookAgain ();
+        var key = focusKey || active;
+        var target = key && Array.prototype.filter.call (document.querySelectorAll ('[data-key]'), function (node) { return node.getAttribute ('data-key') === key; })[0];
+        if (target) {
+            target.focus ({ preventScroll: !/:no$/.test (key) });
+        }
+    }
+
+    function refresh () {
+        press ('refresh', 'list', '', '', function () { return ''; });
+    }
+
+    // the pass can arrive after the data did
+    function loadOpen () {
+        Object.keys (open).forEach (function (id) {
+            if (open[id] && history[id] === undefined) {
+                loadHistory (id);
+            }
+        });
+    }
+
+    // a chat that is opened again replays the old answer: draw it, then ask for the present state
+    function settle () {
+        loadOpen ();
+        if (data && !data.gone && direct () && Date.now () - (data.asOf || 0) > 60000) {
+            refresh ();
+        } else {
+            render ();
+        }
+    }
+
+    host.onMeta (function (meta) {
+        takePass (meta);
+        if (data) {
+            settle ();
+        }
+    });
+    nodes.refresh.addEventListener ('click', refresh);
+    app.connect ({
+        name: 'ccxt-alerts',
+        onResult: function (payload) {
+            if (!payload || payload.view !== 'alerts' || !(payload.failed || (Array.isArray (payload.alerts) && Array.isArray (payload.destinations)))) {
+                setStatus ('The app sent data this panel cannot show.', true);
+                return;
+            }
+            data = payload;
+            idText = payload.id || idText;
+            if (payload.focus) {
+                open[payload.focus] = true;
+            }
+            setStatus ('');
+            loadOpen ();
+            render ();
+        },
+        onError: function (message) { setStatus (message, true); },
+        onContext: function () { render (); }
+    }).then (settle, function () {
+        setStatus ('Could not connect to the app.', true);
+    });
+}) ();
+</script>
+</body>
+</html>

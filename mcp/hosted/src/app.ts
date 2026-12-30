@@ -6,7 +6,7 @@ import { buildServer, type SharedState } from '../../ts/factory.js';
 import type { HostedConfig } from './config.js';
 import { canonicalUrl } from './config.js';
 import { CidrSet, PROXY_PEERS } from './ip.js';
-import { clientIp, identifyClient, jsonDepthExceeds, RateLimiter, requestCost } from './limits.js';
+import { clientIp, identifyClient, jsonDepthExceeds, RateLimiter, requestCost, type ClientIdentity } from './limits.js';
 import { EXCHANGE_ALIASES } from './guard/exchanges.js';
 import { HostedToolProfile, HOSTED_INSTRUCTIONS, HOSTED_TOOLS } from './profile.js';
 import { LIVE_TOOL } from '../../ts/tools/live.js';
@@ -14,6 +14,11 @@ import { viewAnalyticsCsp, viewContentsMeta } from '../../ts/ui.js';
 import { runInCallScope, currentCallScope, summariseCache, type CallScope } from './scope.js';
 import type { HostedExchanges } from './guard/exchanges.js';
 import type { Telemetry, RequestSummary } from './telemetry/index.js';
+import { clientFamily, isInternalTest } from './telemetry/analytics.js';
+import type { Alerts } from './alerts/index.js';
+import { ALERT_TOOLS } from './alerts/names.js';
+import { alertsIdFromHeader, type AlertsCaller } from './alerts/identity.js';
+import { nameHeaderProblem, NAMED_EVENT_METHODS } from './alerts/events.js';
 
 // The hosted HTTP surface. Middleware runs in this order on every request, each step able
 // to answer on its own:
@@ -35,6 +40,7 @@ export interface HostedAppDeps {
     shared: SharedState;
     exchanges: HostedExchanges;
     telemetry: Telemetry;
+    alerts?: Alerts; // market alerts (src/alerts), when one of their flags is on
     startedAt?: number;
     now?: () => number;
 }
@@ -109,7 +115,7 @@ interface MessageFacts {
     modern: boolean;
 }
 
-function messageFacts (body: any, headers: Headers, allowlist: readonly string[]): MessageFacts {
+function messageFacts (body: any, headers: Headers, allowlist: readonly string[], alertTools: boolean): MessageFacts {
     const params = (body !== null && typeof body === 'object') ? body.params : undefined;
     const meta = (params !== null && typeof params === 'object') ? params._meta : undefined;
     // these three reach log lines and the request summary: only values of a known shape are
@@ -117,7 +123,7 @@ function messageFacts (body: any, headers: Headers, allowlist: readonly string[]
     const rawMethod = (typeof body?.method === 'string') ? body.method : undefined;
     const method = (rawMethod === undefined) ? undefined : (MCP_METHOD.test (rawMethod) ? rawMethod : 'unknown');
     const rawName = (rawMethod === 'tools/call' && typeof params?.name === 'string') ? params.name : undefined;
-    const name = (rawName === undefined) ? undefined : (Object.prototype.hasOwnProperty.call (HOSTED_TOOLS, rawName) ? rawName : 'unknown');
+    const name = (rawName === undefined) ? undefined : ((Object.prototype.hasOwnProperty.call (HOSTED_TOOLS, rawName) || (alertTools && ALERT_TOOLS.has (rawName))) ? rawName : 'unknown');
     const rawExchange = params?.arguments?.exchange;
     const exchange = (typeof rawExchange === 'string' && EXCHANGE_ID.test (rawExchange) && (allowlist.includes (rawExchange) || Object.prototype.hasOwnProperty.call (EXCHANGE_ALIASES, rawExchange))) ? rawExchange : undefined;
     const clientName = (typeof meta?.[CLIENT_INFO_META]?.name === 'string')
@@ -178,7 +184,9 @@ export function prototypeIntact (): boolean {
 }
 
 export function createHostedApp (deps: HostedAppDeps): HostedApp {
-    const { config, shared, exchanges, telemetry } = deps;
+    const { config, shared, exchanges, telemetry, alerts } = deps;
+    const alertTools = alerts?.config.tools === true;
+    const events = alerts?.config.events === true;
     const now = deps.now ?? Date.now;
     const startedAt = deps.startedAt ?? now ();
     const resource = canonicalUrl (config);
@@ -186,7 +194,8 @@ export function createHostedApp (deps: HostedAppDeps): HostedApp {
     // lets them reach that one origin only if the views' contents declare it
     const viewAnalytics = telemetry.viewAnalytics?.();
     const viewCsp = (viewAnalytics === undefined) ? undefined : viewAnalyticsCsp (viewAnalytics);
-    const profile = new HostedToolProfile (() => !(telemetry.injectsContext?.() ?? false));
+    const acceptContext = () => !(telemetry.injectsContext?.() ?? false);
+    const profile = alerts?.profile (acceptContext) ?? new HostedToolProfile (acceptContext);
     const limiter = new RateLimiter (config.rateLimit.maxKeys, now);
     const ranges = { 'anthropic': new CidrSet (config.hostRanges.anthropic), 'openai': new CidrSet (config.hostRanges.openai) };
     const clientBudget = { 'perMinute': config.rateLimit.perMinute, 'burst': config.rateLimit.burst };
@@ -198,6 +207,16 @@ export function createHostedApp (deps: HostedAppDeps): HostedApp {
     let draining = false;
     const openListens = new Map<string, number> ();
     const drainWaiters: Array<() => void> = [];
+
+    const alertsCaller = (headers: Headers, facts: MessageFacts, identity: ClientIdentity, userAgent: string | undefined): AlertsCaller => ({
+        'alertsId': alertsIdFromHeader (headers.get ('authorization')),
+        'client': telemetry.hashClient (identity.key),
+        'scope': identity.budget,
+        'family': clientFamily (facts.clientName, userAgent),
+        'openai': identity.host === 'openai',
+        'clientName': facts.clientName,
+        'internalTest': alerts?.config.internalTest === true || isInternalTest (userAgent),
+    });
 
     // One McpServer per request over the process-wide shared state. It runs inside the call
     // scope, so the era the SDK picked is recorded for the request summary.
@@ -211,7 +230,8 @@ export function createHostedApp (deps: HostedAppDeps): HostedApp {
             'hosted': true,
             'era': request.era,
             'authInfo': request.authInfo,
-            'instructions': HOSTED_INSTRUCTIONS,
+            'instructions': alerts?.instructions ?? HOSTED_INSTRUCTIONS,
+            'extend': alerts?.extend,
             'ui': { 'whenUnknown': config.uiWhenUnknown },
             // ChatGPT reads the views' dedicated origin from resources/read; Claude computes
             // its own, so the key goes only to requests from OpenAI's ranges
@@ -346,7 +366,7 @@ export function createHostedApp (deps: HostedAppDeps): HostedApp {
         if (draining) {
             // a view's poll is answered in-band, so a restart never turns its live mode off
             if (body !== undefined && !Array.isArray (body)) {
-                const drainFacts = messageFacts (body, c.req.raw.headers, exchanges.allowlist);
+                const drainFacts = messageFacts (body, c.req.raw.headers, exchanges.allowlist, alertTools);
                 if (drainFacts.method === 'tools/call' && drainFacts.toolName === LIVE_TOOL) {
                     shared.live?.countRefused?.('draining');
                     return liveRefusal (c, drainFacts, 5, 'this server is restarting', config.version, 'LIVE_UNAVAILABLE', { 'connection': 'close' });
@@ -364,7 +384,7 @@ export function createHostedApp (deps: HostedAppDeps): HostedApp {
         if (jsonDepthExceeds (body, config.maxJsonDepth)) {
             return rpcError (c, 400, -32600, 'request JSON is nested deeper than ' + config.maxJsonDepth + ' levels');
         }
-        const facts = messageFacts (body, c.req.raw.headers, exchanges.allowlist);
+        const facts = messageFacts (body, c.req.raw.headers, exchanges.allowlist, alertTools);
         // 5. per-client rate limit
         const identity = identifyClient (ip, facts.subject, ranges);
         const info = { requestId, 'clientKey': identity.key, 'clientHash': '', 'userAgent': c.req.header ('user-agent')?.slice (0, 200), 'authState': 'anonymous' as const, ip, 'groupSessions': identity.budget === 'client', 'identity': (identity.key.startsWith ('openai-subject:') ? 'openai_subject' : ((identity.budget === 'host') ? 'host_shared' : 'address')) as 'openai_subject' | 'host_shared' | 'address' };
@@ -378,7 +398,7 @@ export function createHostedApp (deps: HostedAppDeps): HostedApp {
         const budget = live
             ? ((identity.budget === 'host') ? liveHostBudget : liveClientBudget)
             : ((identity.budget === 'host') ? hostBudget : clientBudget);
-        const retryAfter = limiter.take (bucketKey, budget, requestCost (facts.method));
+        const retryAfter = limiter.take (bucketKey, budget, (events && facts.method === 'events/subscribe') ? 1 : requestCost (facts.method));
         if (retryAfter !== undefined) {
             if (live) {
                 const limitedBy = (identity.budget === 'host') ? 'host' : 'client';
@@ -388,6 +408,12 @@ export function createHostedApp (deps: HostedAppDeps): HostedApp {
             }
             void early ({ requestId, 'status': 429, 'mcpMethod': facts.method, 'toolName': facts.toolName, 'exchange': facts.exchange, 'ok': false, 'errorCode': 'RATE_LIMITED', 'durationMs': now () - started });
             return rpcError (c, 429, -32000, 'rate limit exceeded for this client: retry after ' + retryAfter + ' s', facts.id, { 'retry-after': String (retryAfter) });
+        }
+        // 5b. the SDK knows Mcp-Name for its own methods only
+        const nameProblem = (events && facts.modern && facts.method !== undefined) ? nameHeaderProblem (facts.method, body.params?.name, c.req.raw.headers.get ('mcp-name'), { 'clientName': facts.clientName, 'openai': identity.host === 'openai' }) : undefined;
+        if (nameProblem !== undefined) {
+            void early ({ requestId, 'status': 400, 'mcpMethod': facts.method, 'ok': false, 'errorCode': 'JSONRPC_-32020', 'durationMs': now () - started });
+            return rpcError (c, 400, -32020, 'Bad Request: ' + nameProblem, facts.id);
         }
         // 6. global concurrency cap (listen streams are long-lived and capped by the SDK)
         const listen = facts.method === 'subscriptions/listen';
@@ -429,6 +455,7 @@ export function createHostedApp (deps: HostedAppDeps): HostedApp {
             'upstreamCalls': 0,
             'cache': new Set (),
             'exchange': facts.exchange,
+            'alerts': (alerts === undefined) ? undefined : alertsCaller (c.req.raw.headers, facts, identity, info.userAgent),
             'onCache': (outcome, exchange) => telemetry.annotate ({ 'cache': outcome, exchange }),
         };
         if (!listen) {
@@ -477,7 +504,13 @@ export function createHostedApp (deps: HostedAppDeps): HostedApp {
                 }
             }, { 'once': true });
         }
-        const forSdk = new Request (c.req.raw.url, { 'method': 'POST', 'headers': c.req.raw.headers, 'signal': own.signal });
+        let sdkHeaders = c.req.raw.headers;
+        if (alerts !== undefined) {
+            // an Alerts ID goes to the alerts service only (scope.alerts), never further in here
+            sdkHeaders = new Headers (sdkHeaders);
+            sdkHeaders.delete ('authorization');
+        }
+        const forSdk = new Request (c.req.raw.url, { 'method': 'POST', 'headers': sdkHeaders, 'signal': own.signal });
         let response: Response;
         try {
             response = await telemetry.runWithRequest (info, () => runInCallScope (scope, async () => {
@@ -508,7 +541,7 @@ export function createHostedApp (deps: HostedAppDeps): HostedApp {
             return rpcError (c, 500, -32603, 'internal error', facts.id);
         }
         const summarise = (text: string) => {
-            const outcome = (facts.method === 'tools/call') ? outcomeOf (text) : {};
+            const outcome = (facts.method === 'tools/call' || (events && NAMED_EVENT_METHODS.has (facts.method ?? ''))) ? outcomeOf (text) : {};
             const summary: RequestSummary = {
                 requestId,
                 'status': response.status,

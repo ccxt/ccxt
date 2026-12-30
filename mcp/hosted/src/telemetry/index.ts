@@ -359,7 +359,7 @@ export async function createTelemetry (partial: Partial<TelemetryConfig> = {}): 
                     'client_identity': state?.info.identity ?? null,
                     // this repository's own smoke checks (scripts/smoke.mjs, deploy/remote-deploy.sh)
                     // say so in their User-Agent, so dashboards can leave them out
-                    'internal_test': isInternalTest (state?.info.userAgent),
+                    'internal_test': config.internalTest || isInternalTest (state?.info.userAgent),
                 };
             },
             'beforeSend': (event: any) => {
@@ -373,6 +373,7 @@ export async function createTelemetry (partial: Partial<TelemetryConfig> = {}): 
                         'responsePreviewBytes': config.responsePreview ? config.responsePreviewBytes : 0,
                         'cache': state?.cache,
                         'exchange': state?.exchange,
+                        'internalTest': config.internalTest,
                         'onIdentity': (distinctId, sessionId) => {
                             if (state !== undefined) {
                                 state.distinctId = distinctId ?? state.distinctId;
@@ -460,7 +461,7 @@ export async function createTelemetry (partial: Partial<TelemetryConfig> = {}): 
             'client_name': (summary.clientName === undefined) ? undefined : truncateString (summary.clientName, 128),
             // a category derived from the name or User-Agent, not the header value itself
             'client_family': clientFamily (summary.clientName, state?.info.userAgent),
-            'internal_test': isInternalTest (state?.info.userAgent) || undefined,
+            'internal_test': config.internalTest || isInternalTest (state?.info.userAgent) || undefined,
             'limited_by': summary.limitedBy,
         };
         const fallback: RequestState = state ?? { 'info': { 'requestId': summary.requestId, 'clientKey': '', 'clientHash': '', 'authState': 'anonymous' } };

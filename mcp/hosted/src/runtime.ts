@@ -7,7 +7,9 @@ import { currentCallScope, summariseCache } from './scope.js';
 import { UpstreamGuard } from './guard/upstream.js';
 import { RouterGuard } from './guard/router.js';
 import { routerUserAgent } from '../../ts/tools/route.js';
-import { loadViewCatalog } from './views.js';
+import { viewReader } from './views.js';
+import { buildViewCatalog } from '../../ts/ui.js';
+import { createAlerts, type Alerts } from './alerts/index.js';
 import type { Telemetry } from './telemetry/index.js';
 
 // Process-wide state of the hosted server, built once. The ccxt-mcp config is built in code
@@ -61,6 +63,7 @@ export interface HostedRuntime {
     guard: UpstreamGuard;
     live: LiveHub;
     router: RouterGuard | undefined; // undefined when the ccxt build has no OrderRouter
+    alerts: Alerts | undefined; // undefined when no alerts flag is on
 }
 
 // fetch_route's router: the real OrderRouter client behind the hosted limits. The facade
@@ -152,6 +155,9 @@ export function createRuntime (config: HostedConfig, ccxt: any, telemetry: Telem
     });
     const live = createLiveHub (config, exchanges, guard, telemetry, overrides.now);
     const router = createRouterGuard (config, ccxt, overrides.now);
+    // with telemetry on, the views report a press on a store badge to the same project
+    const read = viewReader (telemetry.viewAnalytics?.());
+    const alerts = (config.alerts === undefined) ? undefined : createAlerts (config.alerts, read, overrides.now);
     const shared = createSharedState ({
         'config': hostedMcpConfig (),
         'ccxtModule': ccxtFacade (ccxt, exchanges.allowlist),
@@ -167,10 +173,9 @@ export function createRuntime (config: HostedConfig, ccxt: any, telemetry: Telem
         'version': config.version,
         'pools': exchanges,
         'journal': NULL_JOURNAL,
-        // with telemetry on, the views report a press on a store badge to the same project
-        'views': loadViewCatalog (telemetry.viewAnalytics?.()),
+        'views': buildViewCatalog ((alerts === undefined) ? read : alerts.views (read)),
         live,
         router,
     });
-    return { shared, exchanges, guard, live, router };
+    return { shared, exchanges, guard, live, router, alerts };
 }

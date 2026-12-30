@@ -1,5 +1,7 @@
 import { OPENAI_CONNECTOR_RANGES } from './data/openai-egress.js';
 import { LIVE_MAX_POLL_MS, type LiveOptions } from '../../ts/live/hub.js';
+import { int, onOff } from './env.js';
+import { loadAlertsConfig, type AlertsConfig } from './alerts/config.js';
 
 // Runtime configuration of the hosted server, read from the environment once at start-up.
 // Every default is safe to deploy; .env.example lists the same variables. Telemetry has its
@@ -77,6 +79,8 @@ export interface HostedConfig {
     // the connector URL, so it gets none. undefined = never sent (UI_DOMAIN_OPENAI=off)
     uiDomainOpenai: string | undefined;
     openaiAppsChallenge: string | undefined;
+    // market alerts (src/alerts): undefined unless one of the ALERTS_* flags is on
+    alerts: AlertsConfig | undefined;
     drainTimeoutMs: number;
     version: string;
 }
@@ -95,32 +99,6 @@ export const DEFAULT_EXCHANGES = [ 'binance', 'bitfinex', 'bitget', 'bitstamp', 
 export const ANTHROPIC_EGRESS_RANGES = [ '160.79.104.0/21', '153.61.208.0/20' ];
 
 const LOCAL_HOSTS = [ 'localhost', '127.0.0.1', '[::1]' ];
-
-function int (env: Record<string, string | undefined>, name: string, fallback: number, min = 0): number {
-    const raw = env[name];
-    if (raw === undefined || raw.trim () === '') {
-        return fallback;
-    }
-    const value = Number (raw);
-    if (!Number.isFinite (value) || value < min) {
-        throw new Error (name + ' must be a number >= ' + min + ', got ' + JSON.stringify (raw));
-    }
-    return Math.floor (value);
-}
-
-function onOff (env: Record<string, string | undefined>, name: string, fallback: boolean): boolean {
-    const raw = (env[name] ?? '').trim ().toLowerCase ();
-    if (raw === '') {
-        return fallback;
-    }
-    if ([ 'on', 'true', '1', 'yes' ].includes (raw)) {
-        return true;
-    }
-    if ([ 'off', 'false', '0', 'no' ].includes (raw)) {
-        return false;
-    }
-    throw new Error (name + ' must be "on" or "off", got ' + JSON.stringify (env[name]));
-}
 
 function list (raw: string | undefined): string[] {
     return (raw ?? '').split (',').map ((item) => item.trim ()).filter ((item) => item.length > 0);
@@ -303,6 +281,7 @@ export function loadConfig (env: Record<string, string | undefined> = process.en
         'uiWhenUnknown': uiWhenUnknown as 'attach' | 'omit',
         uiDomainOpenai,
         'openaiAppsChallenge': (challenge.length > 0) ? challenge : undefined,
+        'alerts': loadAlertsConfig (env),
         'drainTimeoutMs': int (env, 'DRAIN_TIMEOUT_MS', 25000, 0),
         version,
     };

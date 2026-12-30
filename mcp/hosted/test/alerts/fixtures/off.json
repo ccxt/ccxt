@@ -1,0 +1,1334 @@
+{
+    "analyticsOff": {
+        "legacy initialize": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "3905",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 3905,
+            "sha256": "72548e15fd6a8457976ec6bd2f6363e074dd0d61d96a2060433fac271996af74"
+        },
+        "legacy tools/list": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "27108",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 27108,
+            "sha256": "62490a3876663d97900f9902b46330b1a45abb0f2557c18d6024e37a1aab243a"
+        },
+        "legacy resources/list": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "1084",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 1084,
+            "sha256": "25ec7d05ff04788c415cc7b415b4b74dcf9f60cff051e18179c6ea43d91034a1"
+        },
+        "legacy resources/templates/list": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "1384",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 1384,
+            "sha256": "02571225c9b37265ccdcaa6672e2464e5549c32a4caf859f92cd74fb303272f3"
+        },
+        "legacy prompts/list": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "100",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 100,
+            "sha256": "a1a3d137d285bef304039bd573475671f7af86ce29d9ed5f7a97d06c3e9af3ea"
+        },
+        "legacy resources/read ccxt-chart": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "94853",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 94853,
+            "sha256": "8636088d34d174abebbdb2061543f5f8c2ec0168112280da6cf2f5b308937a7c"
+        },
+        "legacy resources/read ccxt-orderbook": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "95770",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 95770,
+            "sha256": "86d1daf5e7d000791c34b123e18d18e6600ffc8c4f427967f987cc2370607a0d"
+        },
+        "legacy resources/read ccxt-tickers": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "106910",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 106910,
+            "sha256": "a3cad83f652db088dd2edbd5786973b40092a4f0aab6a38f76b3a0afc7992b44"
+        },
+        "legacy resources/read ccxt-table": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "76246",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 76246,
+            "sha256": "f11ef559000e8b5b2bc4c3f22e49335d7299389c58b2e4696ffc86791893e656"
+        },
+        "legacy tools/call get_tickers": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "transfer-encoding": "chunked",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 314,
+            "sha256": "f085d9c48380620a1f1d25e1a1456d84ef0f3d3f0612b45a946f18650dcd3038"
+        },
+        "legacy tools/call get_tickers with an Alerts ID": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "314",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 314,
+            "sha256": "f085d9c48380620a1f1d25e1a1456d84ef0f3d3f0612b45a946f18650dcd3038"
+        },
+        "legacy tools/call show_chart": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "transfer-encoding": "chunked",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 1367,
+            "sha256": "4bc41284da7a6dec90d0ab725a826ab01ea5a3d9473f9563149a39bf5714ee3f"
+        },
+        "legacy tools/call create_alert": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "111",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 111,
+            "sha256": "dab3d82967335c649dffc2cd20b3d531150896aec4d72705f790268e9a92fe1a"
+        },
+        "legacy tools/call alerts_panel": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "111",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 111,
+            "sha256": "8744e6afda874cff84bde42e84cc61c0feb69a8c834b452414e26232950d41e9"
+        },
+        "legacy events/list": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "100",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 100,
+            "sha256": "a1a3d137d285bef304039bd573475671f7af86ce29d9ed5f7a97d06c3e9af3ea"
+        },
+        "legacy events/subscribe": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "100",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 100,
+            "sha256": "a1a3d137d285bef304039bd573475671f7af86ce29d9ed5f7a97d06c3e9af3ea"
+        },
+        "legacy events/unsubscribe": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "100",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 100,
+            "sha256": "a1a3d137d285bef304039bd573475671f7af86ce29d9ed5f7a97d06c3e9af3ea"
+        },
+        "legacy events/poll": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "100",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 100,
+            "sha256": "a1a3d137d285bef304039bd573475671f7af86ce29d9ed5f7a97d06c3e9af3ea"
+        },
+        "modern server/discover": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "3980",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 3980,
+            "sha256": "f8428221d9cdf0e1309a32bf7b719a3fe838829649269279a21f0922c54e8097"
+        },
+        "modern tools/list": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "27229",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 27229,
+            "sha256": "1a0b4ab9dd88239cb2002240f4247fd200ac3b8534735b6f4b6a81fc9624b67b"
+        },
+        "modern resources/list": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "1205",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 1205,
+            "sha256": "a5bedeefa6c8d2171ab93ac7b99f02305e1e7be57554a618b37fb909db084815"
+        },
+        "modern resources/templates/list": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "1505",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 1505,
+            "sha256": "d82318e4adfe9790db0162567b7f850fd23c445673c73ed435a63fecf81db7d8"
+        },
+        "modern prompts/list": {
+            "status": 404,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "77",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 77,
+            "sha256": "75e0bb273c496d4e723d781bb28b7d5107123bc7f9969f15732c9fab94df5d96"
+        },
+        "modern resources/read ccxt-chart": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "94977",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 94977,
+            "sha256": "50f91672d47e35deac1af06124f0e38aff7eb401b83012718ee4b9d82825fc6e"
+        },
+        "modern resources/read ccxt-orderbook": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "95894",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 95894,
+            "sha256": "4d725e4caf360c720620fd317fec33ae59969b3c72fc3670708de89995887509"
+        },
+        "modern resources/read ccxt-tickers": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "107034",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 107034,
+            "sha256": "bd552ffc91a2728f27d02f8bec284498e90ec13e24ea528ce11c14720e2b9e56"
+        },
+        "modern resources/read ccxt-table": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "76370",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 76370,
+            "sha256": "8df5bb8168c0d44f79f4c5d388a84ee1478bde1de8326ba99a399ea9ff8ac203"
+        },
+        "modern tools/call get_tickers": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "399",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 399,
+            "sha256": "291ac4f29f5e75d5bb87c01cf965f58bb92d5fd831c125cfd570e4fffa833010"
+        },
+        "modern tools/call get_tickers with an Alerts ID": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "399",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 399,
+            "sha256": "291ac4f29f5e75d5bb87c01cf965f58bb92d5fd831c125cfd570e4fffa833010"
+        },
+        "modern tools/call show_chart": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "1272",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 1272,
+            "sha256": "5928a467744e7308a8de0dd6552be10961439595d8b9b5f07b9d33d69d80df39"
+        },
+        "modern tools/call create_alert": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "88",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 88,
+            "sha256": "e4a1ad2d3b8a53263c30f86dcf4d16b207ef5be217adcbccaf82f59d4898eed7"
+        },
+        "modern tools/call alerts_panel": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "88",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 88,
+            "sha256": "616e8ff6665e91acf9c4706a6569885d7ff34935e4902bb8e972700eb0706ef0"
+        },
+        "modern events/list": {
+            "status": 404,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "77",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 77,
+            "sha256": "75e0bb273c496d4e723d781bb28b7d5107123bc7f9969f15732c9fab94df5d96"
+        },
+        "modern events/subscribe": {
+            "status": 404,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "77",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 77,
+            "sha256": "75e0bb273c496d4e723d781bb28b7d5107123bc7f9969f15732c9fab94df5d96"
+        },
+        "modern events/unsubscribe": {
+            "status": 404,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "77",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 77,
+            "sha256": "75e0bb273c496d4e723d781bb28b7d5107123bc7f9969f15732c9fab94df5d96"
+        },
+        "modern events/poll": {
+            "status": 404,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "77",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 77,
+            "sha256": "75e0bb273c496d4e723d781bb28b7d5107123bc7f9969f15732c9fab94df5d96"
+        },
+        "GET /mcp": {
+            "status": 405,
+            "headers": {
+                "allow": "POST",
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "83",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 83,
+            "sha256": "de7a13d37986d4b029ae82e2e4852f527953956683356db75f8c040d7022a08f"
+        },
+        "GET protected resource": {
+            "status": 404,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "78",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 78,
+            "sha256": "bef9ad44bcfeae84f4b054f7627cf1892a1c3aa98a5f769685fb328fc0fcfeaa"
+        },
+        "GET /u/x/mcp": {
+            "status": 404,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "13",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/plain; charset=UTF-8",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 13,
+            "sha256": "7d04f7431bbfa41a04bcc7e6b98b9de0d919756c4c671c5785c99fff45f16402"
+        }
+    },
+    "analyticsOn": {
+        "legacy initialize": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "3905",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 3905,
+            "sha256": "72548e15fd6a8457976ec6bd2f6363e074dd0d61d96a2060433fac271996af74"
+        },
+        "legacy tools/list": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "29005",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 29005,
+            "sha256": "7d6f675b12f4a8c9c781f8e0767c5d74a9f346313afbc3bb3909139c46a71425"
+        },
+        "legacy resources/list": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "1084",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 1084,
+            "sha256": "9a8c69d93b4d1e8a4ef132e081f8235ece0e985517c0c5278cf7de261500744e"
+        },
+        "legacy resources/templates/list": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "1384",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 1384,
+            "sha256": "02571225c9b37265ccdcaa6672e2464e5549c32a4caf859f92cd74fb303272f3"
+        },
+        "legacy prompts/list": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "100",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 100,
+            "sha256": "a1a3d137d285bef304039bd573475671f7af86ce29d9ed5f7a97d06c3e9af3ea"
+        },
+        "legacy resources/read ccxt-chart": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "95032",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 95032,
+            "sha256": "84dd485aa242830e78f4642a3dc3cca4ad8ce5d42ffd73e42ecc55a26a4ab619"
+        },
+        "legacy resources/read ccxt-orderbook": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "95949",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 95949,
+            "sha256": "f12f6b86297168cc483c98a92ad8d5d7c64456015dec78997d5c10ecf7475143"
+        },
+        "legacy resources/read ccxt-tickers": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "107089",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 107089,
+            "sha256": "8b9db22bbc2eed275dd5b62f87c8d037829b425b21f6a4a1d22e050a7f58dfb7"
+        },
+        "legacy resources/read ccxt-table": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "76425",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 76425,
+            "sha256": "9960ce662c08610801e7900f2f9820d9ecc28478ef3429bf7921359d58ccfddc"
+        },
+        "legacy tools/call get_tickers": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "transfer-encoding": "chunked",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 314,
+            "sha256": "f085d9c48380620a1f1d25e1a1456d84ef0f3d3f0612b45a946f18650dcd3038"
+        },
+        "legacy tools/call get_tickers with an Alerts ID": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "transfer-encoding": "chunked",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 314,
+            "sha256": "f085d9c48380620a1f1d25e1a1456d84ef0f3d3f0612b45a946f18650dcd3038"
+        },
+        "legacy tools/call show_chart": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "transfer-encoding": "chunked",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 1367,
+            "sha256": "4bc41284da7a6dec90d0ab725a826ab01ea5a3d9473f9563149a39bf5714ee3f"
+        },
+        "legacy tools/call create_alert": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "111",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 111,
+            "sha256": "dab3d82967335c649dffc2cd20b3d531150896aec4d72705f790268e9a92fe1a"
+        },
+        "legacy tools/call alerts_panel": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "111",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 111,
+            "sha256": "8744e6afda874cff84bde42e84cc61c0feb69a8c834b452414e26232950d41e9"
+        },
+        "legacy events/list": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "100",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 100,
+            "sha256": "a1a3d137d285bef304039bd573475671f7af86ce29d9ed5f7a97d06c3e9af3ea"
+        },
+        "legacy events/subscribe": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "100",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 100,
+            "sha256": "a1a3d137d285bef304039bd573475671f7af86ce29d9ed5f7a97d06c3e9af3ea"
+        },
+        "legacy events/unsubscribe": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "100",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 100,
+            "sha256": "a1a3d137d285bef304039bd573475671f7af86ce29d9ed5f7a97d06c3e9af3ea"
+        },
+        "legacy events/poll": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store, no-cache, no-transform",
+                "connection": "keep-alive",
+                "content-length": "100",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/event-stream",
+                "date": "varies",
+                "referrer-policy": "no-referrer",
+                "x-accel-buffering": "no",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 100,
+            "sha256": "a1a3d137d285bef304039bd573475671f7af86ce29d9ed5f7a97d06c3e9af3ea"
+        },
+        "modern server/discover": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "3980",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 3980,
+            "sha256": "f8428221d9cdf0e1309a32bf7b719a3fe838829649269279a21f0922c54e8097"
+        },
+        "modern tools/list": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "29126",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 29126,
+            "sha256": "3e914216b8a0964e25b764e88abc765c7fafed829fb6bc2ab76eeb7b25870946"
+        },
+        "modern resources/list": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "1205",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 1205,
+            "sha256": "983ffdca00d316b04fc1ad6e77cd66721ab1553fe128f420ac2b631ca6119f8c"
+        },
+        "modern resources/templates/list": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "1505",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 1505,
+            "sha256": "d82318e4adfe9790db0162567b7f850fd23c445673c73ed435a63fecf81db7d8"
+        },
+        "modern prompts/list": {
+            "status": 404,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "77",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 77,
+            "sha256": "75e0bb273c496d4e723d781bb28b7d5107123bc7f9969f15732c9fab94df5d96"
+        },
+        "modern resources/read ccxt-chart": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "95156",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 95156,
+            "sha256": "66ac6a186ec302312a4447fc75f012e7d4b1dad252cd74b0cc8fb4a3ea541ec1"
+        },
+        "modern resources/read ccxt-orderbook": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "96073",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 96073,
+            "sha256": "ceac91568c536f6e76da1eb38d63010ab25139a90a8822d44eef95cf574ef5a3"
+        },
+        "modern resources/read ccxt-tickers": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "107213",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 107213,
+            "sha256": "ab6f3fb9647c80988ba01a5bdb43093355ba7bee9c387278bd16a79691263cbe"
+        },
+        "modern resources/read ccxt-table": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "76549",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 76549,
+            "sha256": "8ead441b7162acc212c162a3238ab1cc178ddbec0360de9e481fc8ad83e6f7c7"
+        },
+        "modern tools/call get_tickers": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "399",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 399,
+            "sha256": "291ac4f29f5e75d5bb87c01cf965f58bb92d5fd831c125cfd570e4fffa833010"
+        },
+        "modern tools/call get_tickers with an Alerts ID": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "399",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 399,
+            "sha256": "291ac4f29f5e75d5bb87c01cf965f58bb92d5fd831c125cfd570e4fffa833010"
+        },
+        "modern tools/call show_chart": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "1272",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 1272,
+            "sha256": "5928a467744e7308a8de0dd6552be10961439595d8b9b5f07b9d33d69d80df39"
+        },
+        "modern tools/call create_alert": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "88",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 88,
+            "sha256": "e4a1ad2d3b8a53263c30f86dcf4d16b207ef5be217adcbccaf82f59d4898eed7"
+        },
+        "modern tools/call alerts_panel": {
+            "status": 200,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "88",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 88,
+            "sha256": "616e8ff6665e91acf9c4706a6569885d7ff34935e4902bb8e972700eb0706ef0"
+        },
+        "modern events/list": {
+            "status": 404,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "77",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 77,
+            "sha256": "75e0bb273c496d4e723d781bb28b7d5107123bc7f9969f15732c9fab94df5d96"
+        },
+        "modern events/subscribe": {
+            "status": 404,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "77",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 77,
+            "sha256": "75e0bb273c496d4e723d781bb28b7d5107123bc7f9969f15732c9fab94df5d96"
+        },
+        "modern events/unsubscribe": {
+            "status": 404,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "77",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 77,
+            "sha256": "75e0bb273c496d4e723d781bb28b7d5107123bc7f9969f15732c9fab94df5d96"
+        },
+        "modern events/poll": {
+            "status": 404,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "77",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 77,
+            "sha256": "75e0bb273c496d4e723d781bb28b7d5107123bc7f9969f15732c9fab94df5d96"
+        },
+        "GET /mcp": {
+            "status": 405,
+            "headers": {
+                "allow": "POST",
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "83",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 83,
+            "sha256": "de7a13d37986d4b029ae82e2e4852f527953956683356db75f8c040d7022a08f"
+        },
+        "GET protected resource": {
+            "status": 404,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "78",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "application/json",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 78,
+            "sha256": "bef9ad44bcfeae84f4b054f7627cf1892a1c3aa98a5f769685fb328fc0fcfeaa"
+        },
+        "GET /u/x/mcp": {
+            "status": 404,
+            "headers": {
+                "cache-control": "no-store",
+                "connection": "keep-alive",
+                "content-length": "13",
+                "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+                "content-type": "text/plain; charset=UTF-8",
+                "date": "varies",
+                "keep-alive": "timeout=65",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+                "x-request-id": "varies"
+            },
+            "bytes": 13,
+            "sha256": "7d04f7431bbfa41a04bcc7e6b98b9de0d919756c4c671c5785c99fff45f16402"
+        }
+    }
+}

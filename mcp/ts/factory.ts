@@ -102,6 +102,10 @@ export interface BuildServerOptions {
     // a deployment's own server instructions (the hosted server describes a narrower surface);
     // defaults to SERVER_INSTRUCTIONS, trimmed to the named tool profile
     instructions?: string;
+    // a deployment's own tools, resources, request handlers and capabilities, added to each
+    // server after the built-in tools. Tools pass the registration guard like any other, so
+    // the profile must classify and allow them (ToolProfile.classify)
+    extend?: (server: McpServer, ctx: ServerContext) => void;
 }
 
 const HOSTED_LIST_HINT = { 'ttlMs': 60000, 'cacheScope': 'public' } as const;
@@ -172,6 +176,7 @@ export function buildServer (shared: SharedState, options: BuildServerOptions = 
     };
     installRegistrationGuard (server, ctx, profile);
     registerAllTools (server, ctx);
+    options.extend?.(server, ctx);
     return { server, ctx };
 }
 

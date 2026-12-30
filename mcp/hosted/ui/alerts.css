@@ -1,0 +1,55 @@
+/* The alerts panel. Amber is only ever an alert (the chart's button uses the same). */
+:root { --alert: #a35200; --alert-ink: #ffffff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --alert: #fbbf24; --alert-ink: #1a1200; } }
+:root[data-theme="dark"] { --alert: #fbbf24; --alert-ink: #1a1200; }
+body { font-size: 14px; }
+button { min-height: 36px; padding: 5px 12px; font-weight: 500; }
+button.danger { color: var(--down); }
+button.primary { background: var(--alert); border-color: var(--alert); color: var(--alert-ink); font-weight: 600; }
+button.primary:hover:not(:disabled) { background: var(--alert); color: var(--alert-ink); filter: brightness(1.08); }
+button:focus-visible { outline-color: var(--alert); }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 36px; margin-bottom: 10px; }
+.title h1 { font-size: 17px; }
+small { display: block; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+.row { border-top: 1px solid var(--border); padding: 11px 0; }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; }
+.name { font-weight: 600; overflow-wrap: anywhere; }
+.state { font-weight: 600; }
+.state.on { color: var(--up); }
+.state.wait { color: var(--alert); }
+.state.bad { color: var(--down); }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.detail { background: var(--bg-2); border-radius: var(--radius); padding: 12px 14px; margin-top: 11px; }
+.detail button { background: var(--bg); }
+dl { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 7px 12px; margin: 0 0 12px; }
+dt { color: var(--text-2); }
+dd { margin: 0; overflow-wrap: anywhere; }
+dd + dd { grid-column: 2; }
+.address { display: block; font: 13px/1.45 var(--mono); overflow-wrap: anywhere; }
+h2 { font-size: 14px; font-weight: 600; margin: 16px 0 4px; }
+.section > h2 { font-size: 15px; margin: 18px 0 6px; }
+.event { display: grid; grid-template-columns: 116px minmax(0, 1.4fr) minmax(0, 1fr); gap: 2px 12px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 13px; font-variant-numeric: tabular-nums; }
+.event > :first-child { color: var(--text-2); }
+.event span { overflow-wrap: anywhere; }
+.notice { border-left: 3px solid var(--alert); background: var(--bg-2); border-radius: 0 var(--radius) var(--radius) 0; padding: 9px 12px; margin: 10px 0; }
+.notice p { margin: 0; }
+.notice .buttons { margin-top: 9px; }
+.foot { border-top: 1px solid var(--border); padding-top: 11px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 14px; }
+.foot .id { font: 14px var(--mono); }
+.copybox { margin-top: 10px; }
+.copybox p { margin: 0; }
+.copybox textarea { display: block; width: 100%; margin: 8px 0; padding: 8px 10px; font: 13px/1.45 var(--mono); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); resize: vertical; }
+.copybox textarea:focus-visible { outline: 2px solid var(--alert); outline-offset: 1px; }
+/* the status line sits in the row it is about, or at the end */
+.row .status { min-height: 0; margin-top: 8px; }
+.row .status:empty { display: none; }
+.none { color: var(--text-2); padding: 14px 0; margin: 0; }
+@media (pointer: coarse), (max-width: 640px) { button { min-height: 44px; } }
+@media (max-width: 640px) {
+    .top { grid-template-columns: minmax(0, 1fr); }
+    .detail { padding: 11px 10px; }
+    dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    dd { margin-bottom: 8px; }
+    dd + dd { grid-column: 1; }
+    .event { grid-template-columns: minmax(0, 1fr); }
+}

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { z } from 'zod';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { createSharedState, buildServer, type BuildServerOptions } from '../../ts/factory.js';
 import { ToolError } from '../../ts/errors.js';
@@ -126,4 +127,29 @@ test ('seams: UNKNOWN_EXCHANGE points to the local server only on the hosted dep
         assert.equal (hint.includes ('local ccxt-mcp server'), hosted, hint);
         await client.close ();
     }
+});
+
+test ('seams: extend adds a deployment\'s own tool, which the profile classifies and allows, behind the credential guard', async () => {
+    const extend: BuildServerOptions['extend'] = (server, ctx) => {
+        server.registerTool ('own_tool', { 'title': 'Own', 'description': 'own', 'inputSchema': z.looseObject ({ 'text': z.string () }), 'annotations': {} }, async (args: any) => ({ 'content': [ { 'type': 'text' as const, 'text': JSON.stringify ({ 'ok': true, 'data': args.text + ' ' + ctx.era }) } ] }));
+    };
+    const seen: string[] = [];
+    const profile: ToolProfile = {
+        'name': 'own',
+        'allows': (tool, access) => {
+            seen.push (tool + ' ' + access);
+            return tool === 'own_tool' || tool === 'get_tickers';
+        },
+        // asked only for names this package does not know: get_balance stays an account tool
+        'classify': () => 'alerts',
+    };
+    const { client } = await connect ({}, { profile, extend });
+    assert.deepEqual ((await client.listTools ()).tools.map ((tool) => tool.name).sort (), [ 'get_tickers', 'own_tool' ]);
+    assert.ok (seen.includes ('own_tool alerts'));
+    assert.ok (seen.includes ('get_balance account'));
+    assert.equal (payload (await client.callTool ({ 'name': 'own_tool', 'arguments': { 'text': 'hello' } })).data, 'hello legacy');
+    assert.equal (payload (await client.callTool ({ 'name': 'own_tool', 'arguments': { 'text': 'hello', 'apiKey': 'x' } })).error.code, 'BAD_REQUEST');
+    await client.close ();
+    // without classify, a tool outside TOOL_ACCESS still cannot be registered at all
+    await assert.rejects (connect ({}, { 'profile': { ...profile, 'classify': undefined }, extend }), /own_tool has no access class/);
 });
