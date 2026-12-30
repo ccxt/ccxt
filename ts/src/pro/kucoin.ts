@@ -3580,7 +3580,8 @@ export default class kucoin extends kucoinRest {
         // instead it requires a custom json-based text ping-pong
         // https://docs.kucoin.com/#ping
         const id = this.requestId ().toString ();
-        if (client.url === this.getUtaUrl ()) {
+        const utaUrl = this.safeString (this.urls['api']['ws'], 'private');
+        if (client.url === utaUrl) {
             // the uta private channels reject the "type" format
             return {
                 'id': id,
