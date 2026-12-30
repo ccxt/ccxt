@@ -52,6 +52,57 @@ function ModelPicker({ models, value, onPick }: { models: ModelInfo[]; value: st
   );
 }
 
+/** Sign in with ChatGPT: the browser does the sign-in, and this waits for it. Wording follows OpenAI's guidelines. */
+function ChatGPTForm({ onSaved, onBack, old }: { onSaved: () => void; onBack?: () => void; old?: ProviderConfig }) {
+  const { settings } = useApp();
+  const { chatgpt } = settings;
+  const [models, setModels] = useState<ModelInfo[]>();
+  const [model, setModel] = useState(old?.model ?? settings.providers.find((p) => p.kind === 'chatgpt')?.model ?? '');
+  const [waiting, setWaiting] = useState(false);
+  const { run, error, busy } = useAction();
+  const config = (): ProviderConfig => ({ ...old, id: 'chatgpt', name: 'ChatGPT subscription', kind: 'chatgpt', model });
+  const list = () => run(async () => {
+    const r = await call('listModels', { provider: config() });
+    if (r.error) throw new Error(r.error);
+    setModels(r.models);
+    if (!r.models.some((m: ModelInfo) => m.id === model)) setModel(r.models[0]?.id ?? '');
+  });
+  useEffect(() => { if (chatgpt?.signedIn) void list(); }, [chatgpt?.signedIn]);
+  useEffect(() => () => void call('chatgptCancel').catch(() => {}), []);
+  const connect = () => run(async () => {
+    window.open(await call('chatgptStart'), '_blank', 'noreferrer');
+    setWaiting(true);
+    try {
+      await call('chatgptFinished');
+    } finally {
+      setWaiting(false);
+    }
+  });
+  const usage = <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">Manage usage</a>;
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); void run(() => call('saveProvider', { provider: config() })).then((ok) => ok && onSaved()); }}>
+      <div className="bar"><h4>ChatGPT subscription</h4>{onBack && <button type="button" className="link" onClick={onBack}>Choose another</button>}</div>
+      {!chatgpt?.signedIn ? <>
+        <p>Use your ChatGPT plan here instead of an API key. You sign in on OpenAI's page in your browser. This app can then use the plan, and cannot see your ChatGPT chats.</p>
+        <p className="muted">Your plan's limits are shared with your other apps, and it uses more of them the more the AI works for you. You can set a limit for this app in ChatGPT.</p>
+        {waiting
+          ? <div className="bar"><p role="status">Waiting for you to finish in the browser</p><button type="button" onClick={() => void call('chatgptCancel')}>Cancel</button></div>
+          : <button type="button" className="chatgpt" disabled={busy} onClick={() => void connect()}>Continue with ChatGPT</button>}
+      </> : <>
+        <p><b>You're using your ChatGPT plan.</b> What the AI does here counts toward it. {usage}</p>
+        <div className="bar"><small className="muted">Signed in{chatgpt.account?.email ? ` as ${chatgpt.account.email}` : ''}</small><button type="button" className="link" disabled={busy} onClick={() => void run(async () => {
+          const { confirmed } = await call('chatgptSignOut');
+          setModels(undefined);
+          if (!confirmed) throw new Error('You are signed out here, but OpenAI did not confirm it. You can also disconnect the app in ChatGPT, Settings.');
+        })}>Sign out</button></div>
+        {models ? <Group label={model ? `Model: ${model}` : 'Choose a model'}><ModelPicker models={models} value={model} onPick={setModel} /></Group> : busy && <p className="muted">Loading your models</p>}
+        <button className="primary" disabled={busy || !model || !models}>Use this AI</button>
+      </>}
+      {error && <p className="error">{error}</p>}
+    </form>
+  );
+}
+
 export function ProviderForm({ onSaved, old }: { onSaved: () => void; old?: ProviderConfig }) {
   const [presets, setPresets] = useState<any[]>([]);
   const [preset, setPreset] = useState<any>(old && { ...old, local: false });
@@ -88,7 +139,8 @@ export function ProviderForm({ onSaved, old }: { onSaved: () => void; old?: Prov
     const found = await read();
     if (!model && !open && found[0]) setModel(found[0].id);
   });
-  if (!preset) return <div className="choices">{presets.map((p) => <button key={p.id} onClick={() => choose(p)}><b>{p.name}</b><small>{p.local ? 'Free, private, runs here' : p.id === 'openrouter' ? 'One key for hundreds of models, from very cheap to the strongest' : p.id === 'custom' ? 'Any server with a chat API' : 'Your own API key'}</small></button>)}</div>;
+  if (!preset) return <div className="choices">{presets.map((p) => <button key={p.id} onClick={() => choose(p)}><b>{p.name}</b><small>{p.local ? 'Free, private, runs here' : p.kind === 'chatgpt' ? 'Use the plan you already pay for. No API key' : p.id === 'openrouter' ? 'One key for hundreds of models, from very cheap to the strongest' : p.id === 'custom' ? 'Any server with a chat API' : 'Your own API key'}</small></button>)}</div>;
+  if (preset.kind === 'chatgpt') return <ChatGPTForm old={old} onSaved={onSaved} onBack={old ? undefined : () => setPreset(undefined)} />;
   return (
     <form onSubmit={(e) => {
       e.preventDefault();

@@ -2,7 +2,8 @@ import type { ChatItem, Desk, ProviderConfig } from '../../shared/types';
 import type { Attachment } from '../../shared/files';
 import { uid, type Store } from '../store';
 import { COMPACT, SYSTEM } from './prompt';
-import { makeProvider, type Message, type ToolCall } from './providers';
+import { SignInEnded } from './chatgpt';
+import { makeProvider, type Key, type Message, type ToolCall } from './providers';
 import type { buildTools } from './tools';
 
 const MAX_STEPS = 40;
@@ -22,7 +23,7 @@ interface History {
 }
 
 export interface AgentHooks {
-  provider(): { config: ProviderConfig; key: string } | undefined;
+  provider(): { config: ProviderConfig; key: Key } | undefined;
   state(deskId: string): unknown;
   notes(): string;
   tools: ReturnType<typeof buildTools>;
@@ -210,6 +211,11 @@ export class Agent {
 export function explain(e: any): string {
   const status = e?.status;
   const text = String(e?.message ?? e).slice(0, 400);
+  if (e instanceof SignInEnded) return text;
+  const code = String(e?.code ?? e?.error?.code ?? '');
+  if (code === 'subscription_sharing_usage_limit_exceeded') return 'You have reached a usage limit of your ChatGPT plan, or the limit you set for this app. See chatgpt.com/settings/usage, or choose another AI in Settings.';
+  if (code === 'subscription_sharing_user_not_eligible') return 'This ChatGPT account or workspace may not use its plan in other apps. Choose another AI in Settings.';
+  if (/^subscription_sharing_(usage|user)_unavailable$/.test(code)) return 'OpenAI could not check your ChatGPT plan just now. Try again in a few minutes.';
   if (status === 401 || status === 403) return `The AI provider rejected the key. Check it in Settings. (${text})`;
   if (status === 404) return `The AI provider does not know this model. Pick another in Settings. (${text})`;
   if (status === 429) return `The AI provider says you are over its rate or spending limit. (${text})`;

@@ -132,8 +132,9 @@ function ProviderName() {
   const { settings } = useApp();
   const p = settings.providers.find((x) => x.id === settings.activeProvider);
   if (!p) return <small className="muted">No AI chosen yet</small>;
-  if (settings.providers.length === 1) return <button type="button" className="quiet" title="Change the AI model" onClick={() => openSettings('ai')}>{p.model}</button>;
-  return <select className="quiet" aria-label="AI model" value={p.id} onChange={(e) => (e.target.value ? void call('useProvider', { id: e.target.value }) : openSettings('ai'))}>{settings.providers.map((x) => <option key={x.id} value={x.id}>{x.model}</option>)}<option value="">Change models…</option></select>;
+  const plan = p.kind === 'chatgpt' && <small className="muted">Using ChatGPT plan. <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">Manage usage</a></small>;
+  if (settings.providers.length === 1) return <> <button type="button" className="quiet" title="Change the AI model" onClick={() => openSettings('ai')}>{p.model}</button>{plan}</>;
+  return <><select className="quiet" aria-label="AI model" value={p.id} onChange={(e) => (e.target.value ? void call('useProvider', { id: e.target.value }) : openSettings('ai'))}>{settings.providers.map((x) => <option key={x.id} value={x.id}>{x.model}</option>)}<option value="">Change models…</option></select>{plan}</>;
 }
 
 export function Chat({ desk, onNeedProvider }: { desk: Desk; onNeedProvider: (held: Held) => void }) {

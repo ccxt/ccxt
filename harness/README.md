@@ -69,6 +69,10 @@ Settings, Phone connects a Telegram bot that you create yourself. The app sends 
 - **Panels** run in a frame with no origin and no network. Every order from a panel asks you.
 - **MCP servers** started by a command run with your permissions. Add only ones you trust.
 
+## Which AI
+
+An API key from Anthropic, OpenAI, OpenRouter and others, a model on your own computer, or your **ChatGPT plan**. The plan uses [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source), the flow OpenAI offers to open-source apps that run on the user's computer. The sign-in is encrypted like the other keys, and OpenAI lets the app use the plan but not read chats. OpenAI asks paid or hosted apps to apply first, so check that before charging for this app.
+
 ## Updates and counts
 
 - **Updates.** The app looks for a new version every six hours, downloads it in the background, and installs it when you quit or press Restart to update. It never replaces itself while it runs. Each version is signed with a release key, and a copy refuses anything that key did not sign. The version before is kept in `updates` in the app's data folder. You can turn this off in Settings, General.

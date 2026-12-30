@@ -44,6 +44,7 @@ function startEngine() {
   const child = utilityProcess.fork(path.join(here, 'engine.mjs'), [], { serviceName: 'Trading engine', stdio: 'inherit' });
   engine = child;
   child.on('message', (message: any) => {
+    if (message.vault) return void vault.set(message.vault.name, message.vault.values ?? undefined).catch((e) => console.error('A sign-in could not be saved', e));
     if (message.event) {
       if (message.event === 'panels') panels = message.payload;
       if (message.event === 'notice') notify(message.payload.title, message.payload.text, message.payload.level === 'critical');

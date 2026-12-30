@@ -17,7 +17,14 @@ const send = (message: unknown) => post(hidden.length ? JSON.parse(redact(JSON.s
 parent.on('message', async ({ data }: any) => {
   if (data.start) {
     learn(data.start.secrets);
-    engine = new Engine(data.start.dir, data.start.secrets, data.start.playbooks, (event, payload) => send({ event, payload: payload === undefined ? null : payload }));
+    engine = new Engine(data.start.dir, data.start.secrets, data.start.playbooks, (event, payload: any) => {
+      // Renewed sign-ins go to the key store as they are. The main process does not pass them on.
+      if (event === 'vault') {
+        learn(payload.values);
+        return post({ vault: payload });
+      }
+      send({ event, payload: payload === undefined ? null : payload });
+    });
     send({ event: 'ready', payload: null });
     return;
   }

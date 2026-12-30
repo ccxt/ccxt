@@ -337,7 +337,10 @@ export interface NewsItem {
   summary: string;
 }
 
-export type ProviderKind = 'anthropic' | 'openai';
+export type ProviderKind = 'anthropic' | 'openai' | 'chatgpt';
+
+/** Who signed in with ChatGPT. The tokens are with the other secrets. */
+export interface ChatGPTAccount { clientId: string; sub: string; email?: string }
 
 export interface ProviderConfig {
   id: string;
@@ -398,6 +401,7 @@ export interface Settings {
   /** Tools that are not marked read-only, but that the user lets a feed window call again and again. */
   feeds?: string[];
   usage?: UsageSettings;
+  chatgpt?: { host: string; account?: ChatGPTAccount; signedIn: boolean };
 }
 
 export interface Snapshot {

@@ -294,6 +294,21 @@ await step('settings and a testnet account', async () => {
   await page.getByRole('button', { name: 'Close' }).last().click();
   await page.keyboard.press('Escape');
 });
+await step('the ChatGPT plan is offered, and the sign-in can be cancelled', async () => {
+  // Only up to the browser. The address is caught here, so nothing opens and OpenAI hears nothing.
+  await app.evaluate(({ shell }) => { (globalThis as any).opened = []; shell.openExternal = async (url: string) => void (globalThis as any).opened.push(url); });
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Add another AI' }).click();
+  await page.getByRole('button', { name: /ChatGPT subscription/ }).click();
+  await shot('17-chatgpt');
+  await page.getByRole('button', { name: 'Continue with ChatGPT' }).click();
+  await page.getByText('Waiting for you to finish in the browser').waitFor();
+  const [url] = await app.evaluate(() => (globalThis as any).opened as string[]);
+  assert.match(url, /^https:\/\/auth\.openai\.com\/api\/accounts\/authorize\?client_id=dynamic_agent_client&agent_name_hint=CCXT\+Harness&/);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByText('The sign-in was cancelled.').waitFor();
+  await page.getByRole('button', { name: 'Close', exact: true }).last().click();
+});
 await step('About: logo, version, support and the chart license', async () => {
   await page.getByRole('button', { name: 'About CCXT Harness' }).click();
   await page.getByText(/^Version \d+\.\d+\.\d+$/).waitFor();

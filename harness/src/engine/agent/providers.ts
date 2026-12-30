@@ -3,6 +3,8 @@ import OpenAI from 'openai';
 import { isPicture, type Attachment } from '../../shared/files';
 import type { ProviderConfig } from '../../shared/types';
 
+import { CHATGPT, SignInEnded } from './chatgpt';
+
 export interface ToolDef {
   name: string;
   description: string;
@@ -24,7 +26,7 @@ export interface ToolCall {
  */
 export type Message =
   | { role: 'user'; text: string; files?: Attachment[] }
-  | { role: 'assistant'; text: string; calls: ToolCall[]; raw?: { kind: 'anthropic' | 'openai'; baseUrl?: string; model?: string; value: any } }
+  | { role: 'assistant'; text: string; calls: ToolCall[]; raw?: { kind: 'anthropic' | 'openai' | 'chatgpt'; baseUrl?: string; model?: string; value: any } }
   | { role: 'tool'; results: { id: string; text: string; error?: boolean }[]; note?: string; files?: Attachment[] };
 
 export interface Reply {
@@ -75,8 +77,9 @@ export interface Provider {
 }
 
 /** Presets for the settings page. Anything else that speaks the OpenAI chat format works as "custom". */
-export const PRESETS: { id: string; name: string; kind: 'anthropic' | 'openai'; baseUrl?: string; model: string; keyUrl?: string; local?: boolean }[] = [
+export const PRESETS: { id: string; name: string; kind: ProviderConfig['kind']; baseUrl?: string; model: string; keyUrl?: string; local?: boolean }[] = [
   { id: 'anthropic', name: 'Anthropic', kind: 'anthropic', model: 'claude-opus-5-6', keyUrl: 'https://platform.claude.com/settings/keys' },
+  { id: 'chatgpt', name: 'ChatGPT subscription', kind: 'chatgpt', model: '' },
   { id: 'openai', name: 'OpenAI', kind: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-6.3-astra', keyUrl: 'https://platform.openai.com/api-keys' },
   { id: 'openrouter', name: 'OpenRouter', kind: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: '', keyUrl: 'https://openrouter.ai/keys' },
   { id: 'deepseek', name: 'DeepSeek', kind: 'openai', baseUrl: 'https://api.deepseek.com', model: '', keyUrl: 'https://platform.deepseek.com/api_keys' },
@@ -176,12 +179,37 @@ class AnthropicProvider implements Provider {
   }
 }
 
-class OpenAIProvider implements Provider {
-  private client: OpenAI;
+abstract class OpenAIFormat implements Provider {
   /** Set once the model has refused a picture or PDF, so the rest of the turn goes on without them. */
-  private blind = false;
+  protected blind = false;
+  abstract models(): Promise<ModelInfo[]>;
+  protected abstract once(req: Request): Promise<Reply>;
+
+  async run(req: Request): Promise<Reply> {
+    try {
+      return await this.once(req);
+    } catch (e: any) {
+      const sent = !this.blind && req.messages.some((m) => m.role !== 'assistant' && binary(m.files).length);
+      if (!sent || ![400, 404, 415, 422].includes(e?.status)) throw e;
+      this.blind = true;
+      return this.once(req);
+    }
+  }
+}
+
+const readCall = (id: string, name: string, json: string): ToolCall => {
+  try {
+    return { id, name, args: JSON.parse(json || '{}') };
+  } catch {
+    return { id, name, args: {}, invalid: json };
+  }
+};
+
+class OpenAIProvider extends OpenAIFormat {
+  private client: OpenAI;
 
   constructor(private config: ProviderConfig, key: string) {
+    super();
     this.client = new OpenAI({ apiKey: key || 'none', baseURL: config.baseUrl, timeout: 15 * 60_000 });
   }
 
@@ -224,18 +252,7 @@ class OpenAIProvider implements Provider {
     return out;
   }
 
-  async run(req: Request): Promise<Reply> {
-    try {
-      return await this.once(req);
-    } catch (e: any) {
-      const sent = !this.blind && req.messages.some((m) => m.role !== 'assistant' && binary(m.files).length);
-      if (!sent || ![400, 404, 415, 422].includes(e?.status)) throw e;
-      this.blind = true;
-      return this.once(req);
-    }
-  }
-
-  private async once(req: Request): Promise<Reply> {
+  protected async once(req: Request): Promise<Reply> {
     const stream = await this.client.chat.completions.create(
       {
         model: this.config.model,
@@ -286,14 +303,7 @@ class OpenAIProvider implements Provider {
       }
       if (choice.finish_reason) finish = choice.finish_reason;
     }
-    const parsed: ToolCall[] = [...calls.values()].map((c, i) => {
-      const id = c.id || `call_${Date.now().toString(36)}_${i}`;
-      try {
-        return { id, name: c.name, args: JSON.parse(c.json || '{}') };
-      } catch {
-        return { id, name: c.name, args: {}, invalid: c.json };
-      }
-    });
+    const parsed = [...calls.values()].map((c, i) => readCall(c.id || `call_${Date.now().toString(36)}_${i}`, c.name, c.json));
     const cut = finish === 'length';
     // Some local servers put their thinking into the text itself.
     const visible = text.replace(/<think>[\s\S]*?<\/think>\s*/g, '');
@@ -306,5 +316,89 @@ class OpenAIProvider implements Provider {
   }
 }
 
-export const makeProvider = (config: ProviderConfig, key: string): Provider =>
-  config.kind === 'anthropic' ? new AnthropicProvider(config, key) : new OpenAIProvider(config, key);
+/** The user's ChatGPT plan. It takes the Responses format only, keeps nothing, and wants tools grouped under a name. */
+class ChatGPTProvider extends OpenAIFormat {
+  private client: OpenAI;
+
+  constructor(private config: ProviderConfig, private token: () => Promise<string>, private api: string) {
+    super();
+    this.client = new OpenAI({ apiKey: token, baseURL: api, timeout: 15 * 60_000, maxRetries: 2 });
+  }
+
+  async models() {
+    const res = await fetch(`${this.api}/models`, { headers: { authorization: `Bearer ${await this.token()}` }, signal: AbortSignal.timeout(20_000) });
+    if (!res.ok) throw Object.assign(new Error((await res.text()).slice(0, 300)), { status: res.status });
+    const { models } = await res.json();
+    return (models as any[]).filter((m) => m.visibility === 'list').map((m) => ({ id: String(m.slug), name: String(m.display_name ?? m.slug) }));
+  }
+
+  private user(text: string, files?: Attachment[]) {
+    return {
+      role: 'user',
+      content: [
+        { type: 'input_text', text: withText(text, files, this.blind) },
+        ...(this.blind ? [] : binary(files)).map((f) => {
+          const url = `data:${f.type};base64,${f.data}`;
+          return isPicture(f.type) ? { type: 'input_image', image_url: url, detail: 'auto' } : { type: 'input_file', filename: f.name, file_data: url };
+        }),
+      ],
+    };
+  }
+
+  private convert(messages: Message[]): any[] {
+    return messages.flatMap((m): any[] => {
+      if (m.role === 'user') return [this.user(m.text, m.files)];
+      if (m.role === 'tool') return [...m.results.map((r) => ({ type: 'function_call_output', call_id: r.id, output: r.error ? `Error: ${r.text}` : r.text || '(empty)' })), ...(m.note ? [this.user(m.note, m.files)] : [])];
+      if (m.raw?.kind === 'chatgpt' && m.raw.model === this.config.model && m.raw.value.length) return m.raw.value;
+      return [
+        ...(m.text || !m.calls.length ? [{ role: 'assistant', content: m.text || '(no reply)' }] : []),
+        ...m.calls.map((c) => ({ type: 'function_call', call_id: c.id, namespace: 'desk', name: c.name, arguments: c.invalid ?? JSON.stringify(c.args ?? {}) })),
+      ];
+    });
+  }
+
+  protected async once(req: Request): Promise<Reply> {
+    const stream = await this.client.responses.create(
+      {
+        model: this.config.model,
+        instructions: req.system,
+        input: this.convert(req.messages),
+        ...(req.tools.length ? { tools: [{ type: 'namespace' as const, name: 'desk', description: 'The tools of this trading desk', tools: req.tools.map((t) => ({ type: 'function' as const, name: t.name, description: t.description, parameters: t.schema, strict: false })) }] } : {}),
+        ...(this.config.effort ? { reasoning: { effort: this.config.effort } } : {}),
+        include: ['reasoning.encrypted_content'], // nothing is stored there, so the thinking has to travel with the history
+        store: false,
+        stream: true,
+      },
+      { signal: req.signal },
+    );
+    let end: any;
+    let failed: any;
+    const items: any[] = [];
+    for await (const event of stream as AsyncIterable<any>) {
+      if (event.type === 'response.output_text.delta') req.onText(event.delta);
+      else if (event.type === 'response.output_item.done') items[event.output_index] = event.item;
+      else if (event.type === 'response.completed' || event.type === 'response.incomplete') end = event.response;
+      else if (event.type === 'response.failed') failed = event.response.error ?? {};
+      else if (event.type === 'error') failed = event;
+    }
+    if (failed) throw Object.assign(new Error(failed.message ?? failed.code ?? 'The answer failed'), { code: failed.code });
+    if (!end) throw new Error('The answer stopped before it was complete. Try again.');
+    const output = items.filter(Boolean).length ? items.filter(Boolean) : (end.output ?? []);
+    const parts = output.flatMap((i: any) => (i.type === 'message' ? i.content : []));
+    const calls = output.filter((i: any) => i.type === 'function_call').map((i: any) => readCall(i.call_id, i.name, i.arguments));
+    const why = end.incomplete_details?.reason;
+    const refused = parts.find((p: any) => p.type === 'refusal');
+    const cut = Boolean(end.status === 'incomplete' && why !== 'content_filter');
+    // Items are sent back as they came, without the ids of a store that does not keep them.
+    const value = cut ? [] : output.map(({ status, id, ...i }: any) => (i.type === 'reasoning' ? { id, ...i } : i));
+    return {
+      message: { role: 'assistant', text: parts.map((p: any) => p.text ?? p.refusal ?? '').join(''), calls: cut ? [] : calls, raw: { kind: 'chatgpt', model: this.config.model, value } },
+      usage: { input: end.usage?.input_tokens ?? 0, output: end.usage?.output_tokens ?? 0, cached: end.usage?.input_tokens_details?.cached_tokens ?? 0 },
+      stop: cut ? 'length' : why === 'content_filter' || refused ? 'refusal' : calls.length ? 'tools' : 'end',
+    };
+  }
+}
+
+export type Key = string | (() => Promise<string>);
+export const makeProvider = (config: ProviderConfig, key: Key, chatgptApi = CHATGPT.api): Provider =>
+  config.kind === 'chatgpt' ? new ChatGPTProvider(config, typeof key === 'function' ? key : () => Promise.reject(new SignInEnded()), chatgptApi) : config.kind === 'anthropic' ? new AnthropicProvider(config, key as string) : new OpenAIProvider(config, key as string);

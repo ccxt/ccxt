@@ -131,3 +131,4 @@ dialog { border: 1px solid var(--line); border-radius: 8px; background: var(--bg
 .rail .brand { border: 0; background: none; padding: 4px; align-self: flex-start; color: var(--muted); line-height: 0; } .rail .brand:hover { color: var(--text); }
 .about { display: flex; gap: 14px; align-items: center; } .about small { display: block; } a.button { border: 1px solid var(--line); border-radius: 5px; background: var(--raised); color: var(--text); padding: 5px 12px; text-decoration: none; }
 .notes { white-space: pre-line; }
+button.chatgpt { background: #000; color: #fff; border-color: #555; padding: 9px 18px; justify-self: start; }

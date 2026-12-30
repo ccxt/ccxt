@@ -1,7 +1,9 @@
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
-import type { Approval, Desk, Limits, Notice, OrderRecord, PanelSpec, Secrets, Settings, Snapshot, WidgetSpec } from '../shared/types';
+import type { Approval, Desk, Limits, Notice, OrderRecord, PanelSpec, ProviderConfig, Secrets, Settings, Snapshot, WidgetSpec } from '../shared/types';
 import { Agent, explain } from './agent/agent';
+import { ChatGPT, type Tokens } from './agent/chatgpt';
 import { makeProvider, PRESETS } from './agent/providers';
 import { buildTools, external, compareMarkets, scanArbitrage, searchPrediction } from './agent/tools';
 import { Markets, parseTopic } from './markets';
@@ -48,6 +50,7 @@ export class Engine {
   private equity: [number, number][];
   private wakes: number[] = [];
   private usage: Usage;
+  private chatgpt: ChatGPT;
   private tools: ReturnType<typeof buildTools>;
   private feeds = new Map<string, { count: number; stop: () => void }>();
   private feedCache = new Map<string, { time: number; items: Promise<FeedItem[]> }>();
@@ -97,6 +100,24 @@ export class Engine {
       notice: (...a) => this.notice(...a),
       changed: (what) => this.dirty.add(what),
     });
+    this.chatgpt = new ChatGPT({
+      account: () => this.settings.chatgpt?.account,
+      tokens: () => this.secrets.chatgpt as Tokens | undefined,
+      host: () => {
+        this.settings.chatgpt ??= { host: `urn:uuid:${crypto.randomUUID()}`, signedIn: false };
+        this.saveSettings();
+        return this.settings.chatgpt.host;
+      },
+      save: (account, tokens) => {
+        this.settings.chatgpt = { ...this.settings.chatgpt!, account, signedIn: Boolean(tokens) };
+        if (tokens) this.secrets.chatgpt = tokens;
+        else delete this.secrets.chatgpt;
+        this.emit('vault', { name: 'chatgpt', values: tokens });
+        this.saveSettings();
+      },
+    });
+    // Where the system could not keep the tokens, the sign-in is gone too.
+    if (this.settings.chatgpt) this.settings.chatgpt.signedIn = Boolean(this.secrets.chatgpt);
     this.usage = new Usage(release.usage, version, () => this.settings.usage, (next) => {
       this.settings.usage = next;
       this.saveSettings();
@@ -215,7 +236,7 @@ export class Engine {
       a = new Agent(deskId, this.store, {
         provider: () => {
           const config = this.settings.providers.find((p) => p.id === this.settings.activeProvider);
-          return config && { config, key: this.secrets[`provider:${config.id}`]?.apiKey ?? '' };
+          return config && { config, key: this.keyOf(config) };
         },
         notes: () => this.store.readText('notes.md') ?? '',
         state: (id) => this.deskState(id),
@@ -310,6 +331,10 @@ export class Engine {
     } catch (e: any) {
       this.notice('warn', `Could not open ${config.name}`, e.message);
     }
+  }
+
+  private keyOf(config: ProviderConfig) {
+    return config.kind === 'chatgpt' ? () => this.chatgpt.token() : (this.secrets[`provider:${config.id}`]?.apiKey ?? '');
   }
 
   private saveSettings() {
@@ -643,6 +668,15 @@ export class Engine {
       if (secrets) this.secrets[`provider:${provider.id}`] = secrets;
       this.saveSettings();
     },
+    /** Gives the address to open. chatgptFinished then waits until the user has answered in the browser. */
+    chatgptStart: () => this.chatgpt.start(),
+    chatgptFinished: () => this.chatgpt.finished(),
+    chatgptCancel: () => this.chatgpt.cancel(),
+    chatgptSignOut: async () => {
+      this.settings.providers = this.settings.providers.filter((p) => p.kind !== 'chatgpt');
+      if (!this.settings.providers.some((p) => p.id === this.settings.activeProvider)) this.settings.activeProvider = this.settings.providers[0]?.id;
+      return { confirmed: await this.chatgpt.signOut() };
+    },
     useProvider: ({ id }) => {
       this.settings.activeProvider = id;
       this.saveSettings();
@@ -655,7 +689,7 @@ export class Engine {
     },
     listModels: async ({ provider, key }) => {
       try {
-        return { models: await makeProvider(provider, key ?? this.secrets[`provider:${provider.id}`]?.apiKey ?? '').models() };
+        return { models: await makeProvider(provider, key ?? this.keyOf(provider)).models() };
       } catch (e) {
         return { error: explain(e) };
       }
@@ -760,6 +794,7 @@ export class Engine {
     clearInterval(this.flusher);
     clearInterval(this.equityTimer);
     this.usage.close();
+    this.chatgpt.cancel();
     for (const t of this.followers.values()) clearTimeout(t);
     this.flush();
     this.store.write('desks.json', this.desks);
