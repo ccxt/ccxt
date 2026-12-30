@@ -1,0 +1,70 @@
+---
+title: "Read current funding rates for three perpetuals — Bitget with CCXT in Rust"
+description: "Fetch the current funding rate of the BTC, ETH and SOL USDT perpetuals on Bitget with fetch_funding_rate in Rust."
+author: CCXT Team
+date: 2026-12-30T09:11:00Z
+tags: [tutorials, rust, bitget, funding, derivatives]
+---
+
+Perpetual swaps have no expiry, so exchanges use a funding payment between longs and shorts to keep the contract price near the spot price. This program reads the current funding rate for three USDT perpetuals on Bitget.
+
+A perpetual has a different symbol from the spot pair: `BTC/USDT:USDT` is the BTC contract quoted in USDT and settled in USDT.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bitget, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbols = ["BTC/USDT:USDT", "ETH/USDT:USDT", "SOL/USDT:USDT"];
+
+    let mut exchange = Bitget::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    for symbol in symbols {
+        let funding = exchange.fetch_funding_rate(symbol, Params::none()).await?;
+        match funding.funding_rate {
+            Some(rate) => println!(
+                "{symbol:<14} {:>8.4}% per interval, next settlement {}",
+                rate * 100.0,
+                funding.funding_datetime.as_deref().unwrap_or("unknown")
+            ),
+            None => println!("{symbol:<14} no funding rate published"),
+        }
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+Each line shows the rate and the next settlement time:
+
+```text
+BTC/USDT:USDT    0.0067% per interval, next settlement 2026-12-30T16:00:00.000Z
+ETH/USDT:USDT    0.0021% per interval, next settlement 2026-12-30T16:00:00.000Z
+SOL/USDT:USDT    0.0100% per interval, next settlement 2026-12-30T16:00:00.000Z
+```
+
+A positive rate means longs pay shorts at the settlement; a negative rate means shorts pay longs. CCXT returns the rate as a fraction, so the program multiplies by 100 to show a percentage.
+
+The rate applies to one funding interval, and the interval is set per contract. Check the interval before comparing two contracts or annualizing a rate.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

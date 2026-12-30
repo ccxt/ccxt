@@ -1,0 +1,90 @@
+---
+title: "Download 30 days of hourly ETH candles with pagination — Bybit with CCXT in Rust"
+description: "Page through 30 days of hourly ETH/USDT candles on Bybit with fetch_ohlcv and a since cursor in Rust, and write them to a CSV file."
+author: CCXT Team
+date: 2026-12-30T09:05:00Z
+tags: [tutorials, rust, bybit, ohlcv, market-data]
+---
+
+One request returns a limited number of candles, so a longer history takes several requests. This program downloads 30 days of hourly ETH/USDT candles from Bybit, 500 at a time, into `eth-usdt-1h-30d.csv`.
+
+The loop passes a `since` timestamp to `fetch_ohlcv` and moves it forward to one hour after the newest candle of each page.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use std::fs::File;
+use std::io::Write;
+
+use ccxt::{Bybit, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "ETH/USDT";
+    let hour_ms: i64 = 3_600_000;
+    let days = 30;
+
+    let mut exchange = Bybit::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    let now = exchange.milliseconds();
+    let mut since = now - days * 24 * hour_ms;
+    let mut file = File::create("eth-usdt-1h-30d.csv")?;
+    writeln!(file, "timestamp,open,high,low,close,volume")?;
+    let mut rows = 0;
+
+    while since < now {
+        let page = exchange
+            .fetch_ohlcv(symbol, Some("1h"), Some(since), Some(500), Params::none())
+            .await?;
+        let Some(last) = page.last() else { break };
+        let newest = last[0] as i64;
+        for c in &page {
+            let opened = c[0] as i64;
+            if opened < since || opened + hour_ms > now {
+                continue; // already written, or still forming
+            }
+            writeln!(file, "{},{},{},{},{},{}", opened, c[1], c[2], c[3], c[4], c[5])?;
+            rows += 1;
+        }
+        if newest < since {
+            break; // the exchange returned nothing new
+        }
+        since = newest + hour_ms;
+    }
+    println!("Wrote {rows} hourly candles to eth-usdt-1h-30d.csv");
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The program reports the row count:
+
+```text
+Wrote 719 hourly candles to eth-usdt-1h-30d.csv
+```
+
+Thirty days is 720 hours. You get one fewer because the start time is "now minus 30 days", which falls inside an hour, so the first full candle starts at the next hour.
+
+Three checks keep the file clean. Candles older than the cursor are skipped, so a page that overlaps the previous one adds no duplicates. The candle that is still forming is skipped. And the loop stops if a page brings nothing newer, so it cannot spin forever. In the file every timestamp should be exactly 3,600,000 ms after the one before it.
+
+CCXT's built-in rate limiter spaces the requests, so no sleep is needed between pages.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

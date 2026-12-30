@@ -1,0 +1,102 @@
+---
+title: "Round an order to the market rules before sending it — Bitget with CCXT in Rust"
+description: "Read the BTC/USDT trading rules on Bitget in Rust, round an amount and a price with amount_to_precision and price_to_precision, and check the minimums locally."
+author: CCXT Team
+date: 2026-12-30T09:19:00Z
+tags: [tutorials, rust, bitget, orders, markets]
+---
+
+Every market has rules: the smallest price step, the smallest amount step, a minimum amount and a minimum order value. An order that breaks one is rejected. This program reads the rules for BTC/USDT on Bitget and checks an order against them before any order is sent.
+
+The rules come with the market list, so after `load_markets` the checks need no further request.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. `SIZE` and `PRICE` are optional and default to 0.00123456789 and 45000.123456, values chosen to show the rounding. Public market data needs no API key.
+
+```rust
+use std::env;
+
+use ccxt::{Bitget, ExchangeBase, ExchangeRuntime};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let amount: f64 = env::var("SIZE").unwrap_or("0.00123456789".into()).parse()?;
+    let price: f64 = env::var("PRICE").unwrap_or("45000.123456".into()).parse()?;
+
+    let mut exchange = Bitget::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    let market = exchange.market(symbol)?;
+    println!("{symbol}: amount step {:?}, price tick {:?}", market.precision.amount, market.precision.price);
+    println!("minimum amount {:?}, minimum cost {:?}", market.limits.amount.min, market.limits.cost.min);
+
+    let amount: f64 = exchange
+        .amount_to_precision(Some(symbol), amount)
+        .ok_or("cannot round the amount")?
+        .parse()?;
+    let price: f64 = exchange
+        .price_to_precision(Some(symbol), price)
+        .ok_or("cannot round the price")?
+        .parse()?;
+    let cost = amount * price;
+    println!("rounded order: {amount} at {price}, cost {cost:.2}");
+
+    let mut problems = Vec::new();
+    if amount <= 0.0 {
+        problems.push("the amount rounds down to zero".to_string());
+    }
+    if let Some(min) = market.limits.amount.min {
+        if amount < min {
+            problems.push(format!("amount {amount} is below the minimum {min}"));
+        }
+    }
+    if let Some(min) = market.limits.cost.min {
+        if cost < min {
+            problems.push(format!("cost {cost:.2} is below the minimum {min}"));
+        }
+    }
+    if problems.is_empty() {
+        println!("The order passes the local checks");
+    } else {
+        for problem in problems {
+            println!("Rejected locally: {problem}");
+        }
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+With the defaults the output is:
+
+```text
+BTC/USDT: amount step Some(1e-6), price tick Some(0.01)
+minimum amount Some(0.0), minimum cost Some(1.0)
+rounded order: 0.001234 at 45000.12, cost 55.53
+The order passes the local checks
+```
+
+`amount_to_precision` truncates: 0.00123456789 becomes 0.001234, never 0.001235, so a rounded sell can never exceed what you hold. `price_to_precision` rounds to the nearest tick. Both return a string, which avoids floating-point noise like 0.0012340000001 reaching the exchange.
+
+Run it with `SIZE=0.00001` to see a rejection: the order value falls below the one-USDT minimum. Check the cost after rounding, because truncating the amount can push an order that looked valid under the minimum.
+
+A minimum that an exchange does not publish is `None`, so the checks skip it.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

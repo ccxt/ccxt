@@ -1,0 +1,83 @@
+---
+title: "Compare the BTC price on four exchanges — Binance, Bybit, OKX and Bitget with CCXT in Rust"
+description: "Fetch the BTC/USDT last price from Binance, Bybit, OKX and Bitget with one generic Rust function and print the gap between venues."
+author: CCXT Team
+date: 2026-12-30T09:15:00Z
+tags: [tutorials, rust, binance, bybit, okx, bitget, market-data, arbitrage]
+---
+
+The same pair trades at slightly different prices on different exchanges. This program reads the BTC/USDT last price on Binance, Bybit, OKX and Bitget and prints how far apart they are.
+
+Each exchange is its own Rust type, but all of them implement the `TypedExchange` trait. One generic function, `last_price`, therefore works for all four with no per-exchange code.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchanges this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance,bybit,okx,bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, Bitget, Bybit, ExchangeError, Okx, Params, TypedExchange};
+
+// The same code runs against any exchange through the TypedExchange trait.
+async fn last_price<E: TypedExchange>(exchange: &mut E, symbol: &str) -> Result<f64, ExchangeError> {
+    exchange.load_markets(false, ()).await?;
+    let ticker = exchange.fetch_ticker(symbol, Params::none()).await?;
+    ticker
+        .last
+        .ok_or_else(|| ExchangeError::new("BadResponse", "ticker has no last price"))
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let prices = [
+        ("binance", last_price(&mut Binance::new(None), symbol).await?),
+        ("bybit", last_price(&mut Bybit::new(None), symbol).await?),
+        ("okx", last_price(&mut Okx::new(None), symbol).await?),
+        ("bitget", last_price(&mut Bitget::new(None), symbol).await?),
+    ];
+
+    let low = prices.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
+    let high = prices.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max);
+    for (id, price) in prices {
+        println!("{id:<8} {price:>12.2}  {:+.4}% from the lowest", (price / low - 1.0) * 100.0);
+    }
+    println!("{symbol} gap between venues: {:.2} ({:.4}%)", high - low, (high / low - 1.0) * 100.0);
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output lists each venue against the lowest price:
+
+```text
+binance      48909.49  +0.0000% from the lowest
+bybit        48922.00  +0.0256% from the lowest
+okx          48932.80  +0.0477% from the lowest
+bitget       48927.84  +0.0375% from the lowest
+BTC/USDT gap between venues: 23.31 (0.0477%)
+```
+
+A gap of a few hundredths of a percent is normal and is not an arbitrage opportunity. Trading fees on both sides are larger than that, and the four prices were read one after another, a second or more apart. The last price is also just the most recent trade; what you can actually buy and sell at is the ask on one venue and the bid on the other.
+
+The setup enables only the four exchanges used, which keeps the build short.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)
