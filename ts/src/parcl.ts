@@ -3,7 +3,7 @@
 
 import { ed25519 } from '@noble/curves/ed25519.js';
 import Exchange from './abstract/parcl.js';
-import { ExchangeError, ArgumentsRequired, InvalidOrder, OrderNotFound, BadRequest, BadSymbol, InsufficientFunds, PermissionDenied, RateLimitExceeded, ExchangeNotAvailable, RequestTimeout, NotSupported, AuthenticationError, InvalidNonce } from './base/errors.js';
+import { ExchangeError, ArgumentsRequired, InvalidOrder, OrderNotFound, BadRequest, BadSymbol, InsufficientFunds, PermissionDenied, AccountNotEnabled, RateLimitExceeded, ExchangeNotAvailable, RequestTimeout, NotSupported, AuthenticationError, InvalidNonce } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { eddsa } from './base/functions/crypto.js';
@@ -183,6 +183,11 @@ export default class parcl extends Exchange {
             },
             'exceptions': {
                 'exact': {
+                    'request_budget_exhausted': RateLimitExceeded,
+                    'congestion_quota_exhausted': RateLimitExceeded,
+                    'known_signer_not_ready': RateLimitExceeded,
+                    'mempool_admission_throttled': RateLimitExceeded,
+                    'account_pending_activation': AccountNotEnabled,
                     'KnownSignerNotReady': RateLimitExceeded,
                     '400': BadRequest,
                     '401': AuthenticationError,
@@ -197,8 +202,8 @@ export default class parcl extends Exchange {
                     'invalid signature': AuthenticationError,
                     'not authorized': PermissionDenied,
                     'unauthorized': PermissionDenied,
+                    'insufficient margin': InsufficientFunds,
                     'insufficient': InsufficientFunds,
-                    'margin': InsufficientFunds,
                     'order not found': OrderNotFound,
                     'market not found': BadSymbol,
                     'not found': BadRequest,
@@ -357,7 +362,8 @@ export default class parcl extends Exchange {
     }
 
     hexToByteArray (hex: string): int[] {
-        const clean = this.stripHexPrefix (hex).toLowerCase ();
+        const stripped = this.stripHexPrefix (hex);
+        const clean = stripped.toLowerCase ();
         const hexMap: Dict = {
             '0': 0,
             '1': 1,
@@ -1182,7 +1188,8 @@ export default class parcl extends Exchange {
      */
     override async fetchPosition (symbol: string, params: Dict = {}): Promise<Position> {
         const positions = await this.fetchPositions ([ symbol ], params);
-        return this.safeDict (positions, 0, {}) as Position;
+        const position = this.safeDict (positions, 0);
+        return position as Position;
     }
 
     /**
@@ -1488,12 +1495,14 @@ export default class parcl extends Exchange {
         placeOrder['size'] = sizeInt;
         if (stopLossPrice !== undefined) {
             placeOrder['stop_loss'] = {
+                'limit_price': null,
                 'order_type': 'StopMarket',
                 'trigger_price': this.scaleUpToInt (this.priceToPrecision (symbol, stopLossPrice), '100000000'),
             };
         }
         if (takeProfitPrice !== undefined) {
             placeOrder['take_profit'] = {
+                'limit_price': null,
                 'order_type': 'StopMarket',
                 'trigger_price': this.scaleUpToInt (this.priceToPrecision (symbol, takeProfitPrice), '100000000'),
             };
@@ -1872,7 +1881,7 @@ export default class parcl extends Exchange {
             return undefined;
         }
         const status = this.safeString (response, 'status');
-        const errorCode = this.safeString (response, 'error_code');
+        const errorCode = this.safeString2 (response, 'errorCode', 'error_code');
         const errorMessage = this.safeString (response, 'error', '');
         const isFailedTx = (status === 'failed') || (status === 'timeout');
         const hasError = (errorMessage !== '');
