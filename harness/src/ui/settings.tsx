@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AccountConfig, AccountEnv, Limits, McpServerConfig, ProviderConfig } from '../shared/types';
 import type { ModelInfo } from '../engine/agent/providers';
-import { usd } from './format';
 import { Logo } from './logo';
 import { Recordings } from './recordings';
-import { call, useAction, useApp } from './store';
+import { ago, usd } from './format';
+import { call, useAction, useApp, useUpdate } from './store';
 import { setTheme, themeChoice, type ThemeChoice } from './theme';
 
 declare const APP_VERSION: string;
@@ -292,8 +292,61 @@ function Phone() {
   );
 }
 
+/** What a count holds. usageEvent() in the engine sends exactly this. */
+const COUNTED = 'Once a day it sends a random number made for this copy, the app version, and your system and chip type. Never your keys, accounts, orders, chats or markets.';
+
+export function UsageQuestion({ onDone }: { onDone: () => void }) {
+  const { run, error, busy } = useAction();
+  const answer = (allowed: boolean) => void run(() => call('saveUsage', { allowed })).then((ok) => ok && onDone());
+  return (
+    <Modal label="Anonymous usage counts" onClose={onDone}>
+      <div className="confirm">
+        <h2>May this app count you, anonymously?</h2>
+        <p>It tells us how many people use CCXT Harness, and on which systems. {COUNTED}</p>
+        <p className="muted">The counts are kept by PostHog in the EU, without your internet address. You can change this in Settings, General.</p>
+        {error && <p className="error">{error}</p>}
+        <div className="bar"><button className="primary" disabled={busy} onClick={() => answer(true)}>Yes, count me</button><button disabled={busy} onClick={() => answer(false)}>No, send nothing</button></div>
+      </div>
+    </Modal>
+  );
+}
+
+/** Restarting stops strategies, so with any running the button says so and asks once more. */
+export function RestartToUpdate({ className }: { className?: string }) {
+  const running = useApp().strategies.filter((s) => s.status === 'running').length;
+  const update = useUpdate();
+  const [sure, setSure] = useState(false);
+  if (update?.phase !== 'ready') return null;
+  const stops = `${running === 1 ? '1 strategy stops' : `${running} strategies stop`} until you start ${running === 1 ? 'it' : 'them'} again`;
+  return (
+    <>
+      <button className={className} onClick={() => (running ? setSure(true) : void window.harness.update('restart'))}>Restart to update</button>
+      {sure && <Modal label="Restart to update" onClose={() => setSure(false)}><div className="confirm"><h2>Restart now?</h2><p>{stops}. Open orders and positions stay on the exchange.</p><div className="bar"><button className="primary" onClick={() => void window.harness.update('restart')}>Restart</button><button onClick={() => setSure(false)}>Later</button></div></div></Modal>}
+    </>
+  );
+}
+
+function UpdateStatus() {
+  const u = useUpdate();
+  if (!u) return null;
+  const text = {
+    off: u.text, checking: 'Looking for a new version', downloading: `Downloading version ${u.version}, ${u.percent ?? 0}%`, failed: u.text,
+    current: u.checked ? `This is the newest version. Checked ${ago(u.checked)}.` : 'Not checked yet.',
+    ready: `Version ${u.version} is ready. It is installed when you quit or restart.`, manual: `Version ${u.version} is out. ${u.text}`,
+  }[u.phase];
+  return (
+    <>
+      <h4>Updates</h4>
+      {u.phase !== 'off' && <label className="check"><input type="checkbox" checked={u.auto} onChange={(e) => void window.harness.update('auto', e.target.checked)} /><span>Update automatically<small>Downloads new versions in the background, and installs them when you quit the app</small></span></label>}
+      <p className={u.phase === 'failed' ? 'error' : 'muted'} role="status">{text}</p>
+      {u.notes && ['downloading', 'ready', 'manual'].includes(u.phase) && <p className="notes">{u.notes}</p>}
+      {u.phase !== 'off' && <div className="bar"><RestartToUpdate className="primary" />{u.phase === 'manual' && u.page && <a className="button" href={u.page} target="_blank" rel="noreferrer">Open the download page</a>}<button disabled={u.phase === 'checking' || u.phase === 'downloading'} onClick={() => void window.harness.update('check')}>Check now</button></div>}
+    </>
+  );
+}
+
 function General() {
-  const { settings, playbooks } = useApp();
+  const { settings, playbooks, countsUsage } = useApp();
   const [theme, choose] = useState(themeChoice());
   const { look } = useApp().settings;
   const [wakes, setWakes] = useState(String(settings.maxWakesPerHour));
@@ -301,6 +354,8 @@ function General() {
     <>
       <Group label="Appearance"><div className="segments wide">{(['dark', 'light', 'system'] as ThemeChoice[]).map((t) => <button type="button" key={t} aria-pressed={!look && theme === t} onClick={() => { setTheme(t); choose(t); if (look) void call('clearLook'); }}>{t === 'dark' ? 'Dark' : t === 'light' ? 'Light' : 'Follow system'}</button>)}</div>{look && <small>The AI's look “{look.name}” is on. Choose one of these to leave it.</small>}</Group>
       <Field label="Times an hour the AI may wake itself" hint="Watches can start the AI while you are away, and each wake uses your AI credit. Strategies do not count: they run without the AI."><input className="num" inputMode="numeric" value={wakes} onChange={(e) => setWakes(e.target.value)} onBlur={() => void call('saveWakes', { value: wakes })} /></Field>
+      <UpdateStatus />
+      {countsUsage && <><h4>Privacy</h4><label className="check"><input type="checkbox" checked={settings.usage?.allowed ?? false} onChange={(e) => void call('saveUsage', { allowed: e.target.checked })} /><span>Send anonymous usage counts<small>{COUNTED} Turning this off deletes the random number.</small></span></label></>}
       <h4>Playbooks</h4>
       <p className="muted">Instructions the AI reads when a task needs them. It can write new ones, and you can edit yours as text files.</p>
       <ul className="plain">{playbooks.map((p) => <li key={p.name}><b>{p.name}</b> {p.own && <span className="tag">Yours</span>}<small>{p.summary}</small></li>)}</ul>

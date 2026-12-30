@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { UpdateState } from '../shared/release';
 import type { Snapshot } from '../shared/types';
 
 declare global {
@@ -8,6 +9,7 @@ declare global {
       call(method: string, args?: unknown): Promise<any>;
       panel(desk: string, method: string, args?: unknown): Promise<any>;
       vault(): Promise<{ persistent: boolean; problem?: string; unlocking?: boolean }>;
+      update(action?: 'check' | 'auto' | 'restart', value?: unknown): Promise<UpdateState>;
       openData(): Promise<void>;
       on(listener: (event: string, payload: any) => void): void;
     };
@@ -61,6 +63,7 @@ export async function load() {
 }
 
 window.harness.on((event, payload) => {
+  if (event === 'update') return void window.dispatchEvent(new CustomEvent('update', { detail: payload }));
   if (event === 'ready') return void (state && load()); // the engine restarted
   if (event === 'data') {
     const feed = feeds.get(payload.topic);
@@ -95,6 +98,17 @@ window.harness.on((event, payload) => {
   if (event === 'equity') return set({ equity: [...state.equity, payload] });
   if (event in state) set({ [event]: payload } as Partial<State>);
 });
+
+export function useUpdate() {
+  const [state, setState] = useState<UpdateState>();
+  useEffect(() => {
+    void window.harness.update().then(setState);
+    const heard = (e: Event) => setState((e as CustomEvent).detail);
+    window.addEventListener('update', heard);
+    return () => window.removeEventListener('update', heard);
+  }, []);
+  return state;
+}
 
 export const useStore = () => useSyncExternalStore((w) => (watchers.add(w), () => watchers.delete(w)), () => state);
 export const useApp = () => useStore()!;

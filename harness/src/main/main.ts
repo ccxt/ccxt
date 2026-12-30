@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { PanelSpec } from '../shared/types';
 import { panelDocument, PANEL_CSP } from './panel';
+import { release, version } from '../shared/release';
+import { Updates } from './updates';
 import { Vault } from './vault';
 
 const here = import.meta.dirname;
@@ -27,7 +29,9 @@ let win: BrowserWindow | undefined;
 let tray: Tray | undefined;
 let engine: UtilityProcess | undefined;
 let vault: Vault;
+let updates: Updates;
 let quitting = false;
+let reopen = false;
 let nextId = 1;
 let panels: PanelSpec[] = [];
 let started!: () => void;
@@ -123,7 +127,14 @@ app.on('before-quit', (event) => {
   if (quitting) return;
   event.preventDefault();
   quitting = true;
-  const done = () => app.exit(0);
+  let finished = false;
+  const done = () => {
+    if (finished) return;
+    finished = true;
+    updates?.apply();
+    if (reopen) updates.reopen();
+    app.exit(0);
+  };
   if (!engine) return done();
   engine.once('exit', done);
   engine.postMessage({ close: true });
@@ -173,6 +184,17 @@ void app.whenReady().then(async () => {
     fromUi(event);
     return { persistent: vault.persistent, problem: vault.problem, unlocking };
   });
+  updates = new Updates({ config: release, version, dir: path.join(app.getPath('userData'), 'updates'), packaged: app.isPackaged, changed: (state) => win?.webContents.send('event', 'update', state) });
+  ipcMain.handle('update', (event, action: string, value: unknown) => {
+    fromUi(event);
+    if (action === 'check') void updates.check();
+    if (action === 'auto') updates.setAuto(Boolean(value));
+    if (action === 'restart' && updates.state.phase === 'ready') {
+      reopen = true;
+      app.quit();
+    }
+    return updates.state;
+  });
   ipcMain.handle('openData', (event) => {
     fromUi(event);
     return shell.openPath(path.join(app.getPath('userData'), 'desk'));
@@ -199,4 +221,5 @@ void app.whenReady().then(async () => {
   await vault.open();
   unlocking = false;
   startEngine();
+  updates.start();
 });

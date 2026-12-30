@@ -381,6 +381,9 @@ export interface TelegramView {
   error?: string;
 }
 
+/** Saved with the settings. No answer yet means nothing is sent. */
+export interface UsageSettings { allowed: boolean; id?: string; counted?: boolean; last?: string }
+
 export interface Settings {
   accounts: AccountConfig[];
   providers: ProviderConfig[];
@@ -394,6 +397,7 @@ export interface Settings {
   telegram?: TelegramSettings;
   /** Tools that are not marked read-only, but that the user lets a feed window call again and again. */
   feeds?: string[];
+  usage?: UsageSettings;
 }
 
 export interface Snapshot {
@@ -412,6 +416,8 @@ export interface Snapshot {
   recordings: { markets: RecordingView[]; usedBytes: number };
   playbooks: { name: string; summary: string; own: boolean }[];
   equity: [number, number][];
+  /** This build can count usage, so the user may be asked. */
+  countsUsage: boolean;
 }
 
 /** Secrets never enter Settings. The vault maps "account:<id>" and "provider:<id>" to these. */

@@ -14,7 +14,7 @@ import type { Desk, Notice } from '../shared/types';
 import { Chat, Composer, type Held } from './chat';
 import { setLook } from './theme';
 import { ago, signed, tone, usd } from './format';
-import { Modal, ProviderForm, SettingsDialog, type SettingsTab } from './settings';
+import { Modal, ProviderForm, RestartToUpdate, SettingsDialog, UsageQuestion, type SettingsTab } from './settings';
 import { call, load, useAction, useApp, useStore } from './store';
 import { Widget } from './widgets';
 
@@ -79,6 +79,7 @@ function Top({ onSettings, onPick }: { onSettings: (t: SettingsTab) => void; onP
         <button aria-expanded={list} onClick={() => setList(!list)}>Alerts</button>
         {list && <div className="popover">{notices.length ? [...notices].reverse().slice(0, 40).map((n) => <div key={n.id} className={`alert ${n.level}`}><b>{n.title}</b><p>{n.text}</p><small>{ago(n.time)}</small></div>) : <p className="empty">No alerts yet.</p>}</div>}
       </div>
+      <RestartToUpdate className="primary" />
       <button onClick={() => onSettings('ai')}>Settings</button>
       {settings.halted
         ? <button className="resume" onClick={() => run(() => call('resume'))}>Trading is halted. Resume</button>
@@ -151,6 +152,7 @@ function App() {
   const [picked, setPicked] = useState(() => localStorage.getItem('desk') ?? '');
   const [settings, setSettings] = useState<SettingsTab>();
   const [held, setHeld] = useState<Held>();
+  const [asked, setAsked] = useState(false);
   useEffect(() => {
     const open = (e: Event) => setSettings((e as CustomEvent).detail);
     window.addEventListener('settings', open);
@@ -176,6 +178,7 @@ function App() {
       </div>
       <Toasts />
       {settings && <SettingsDialog tab={settings} onClose={() => setSettings(undefined)} />}
+      {state.countsUsage && !state.settings.usage && !asked && <UsageQuestion onDone={() => setAsked(true)} />}
       {held !== undefined && (
         <Modal label="Choose your AI" onClose={() => setHeld(undefined)}>
           <div className="confirm wide"><h2>Which AI should run your desk?</h2><p>Your message is kept and sent as soon as this is set up.</p>

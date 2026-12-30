@@ -112,6 +112,15 @@ const step = async (name: string, work: () => Promise<unknown>) => {
   }
 };
 
+await step('asks once about anonymous counts, and no means no', async () => {
+  const no = page.getByRole('button', { name: 'No, send nothing' });
+  await no.waitFor();
+  await shot('0-usage-question');
+  await no.click();
+  await no.waitFor({ state: 'detached' });
+  const { usage } = await page.evaluate(() => window.harness.call('snapshot').then((s) => s.settings));
+  assert.deepEqual(usage, { allowed: false });
+});
 await step('opens on one text box', async () => {
   await page.getByRole('heading', { name: 'What should this desk do?' }).waitFor({ timeout: 20_000 });
   assert.equal(await page.getByRole('textbox').count(), 1);

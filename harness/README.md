@@ -69,6 +69,20 @@ Settings, Phone connects a Telegram bot that you create yourself. The app sends 
 - **Panels** run in a frame with no origin and no network. Every order from a panel asks you.
 - **MCP servers** started by a command run with your permissions. Add only ones you trust.
 
+## Updates and counts
+
+- **Updates.** The app looks for a new version every six hours, downloads it in the background, and installs it when you quit or press Restart to update. It never replaces itself while it runs. Each version is signed with a release key, and a copy refuses anything that key did not sign. The version before is kept in `updates` in the app's data folder. You can turn this off in Settings, General.
+- **Counts.** On the first start the app asks whether it may count you. After a yes it sends one event when installed and one a day: a random number, the version, the system and the chip type. Nothing is sent before a yes, and a no deletes the number. See `usageEvent` in `src/engine/usage.ts`.
+
+To release, on an Apple silicon Mac that holds the release key: raise `version` in `package.json`, commit, then
+
+```bash
+npm run release -- build "What changed"   # tests, builds, signs. Publishes nothing
+npm run release -- publish                # every copy gets it
+```
+
+Only Apple silicon Macs update themselves so far. The updater also handles a Linux AppImage, but the release command does not build one yet.
+
 ## Tests
 
 ```bash
@@ -76,6 +90,7 @@ npm test             # offline: limits, approvals, sandbox, backtest, AI loop, M
 npm run test:live    # engine against live public prices, with paper money
 npm run test:record  # record live order books for 18 minutes, then backtest on them
 npm run test:account # small orders on a demo or testnet account; see the top of the file
+npm run test:update  # builds two versions and turns the first into the second
 npm run test:app     # the real app, with a scripted model (Linux server: xvfb-run -a)
 ```
 

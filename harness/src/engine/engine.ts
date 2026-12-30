@@ -7,6 +7,7 @@ import { buildTools, external, compareMarkets, scanArbitrage, searchPrediction }
 import { Markets, parseTopic } from './markets';
 import { Mcp } from './mcp';
 import { News } from './news';
+import { release, version } from '../shared/release';
 import { readFiles } from '../shared/files';
 import { readFeed, type FeedItem } from '../shared/feed';
 import { cleanChartProps, cleanDrawing, describeDrawing, drawingLines, drawingName, indicatorName, type ChartProps, type ChartView, type Drawing, type Indicator } from '../shared/chart';
@@ -16,6 +17,7 @@ import { Recorder } from './recorder';
 import { Store, uid } from './store';
 import { Strategies } from './strategies';
 import { Telegram } from './telegram';
+import { Usage } from './usage';
 import { Watches } from './watches';
 
 const APPROVAL_MS = 10 * 60_000;
@@ -45,6 +47,7 @@ export class Engine {
   private notices: Notice[];
   private equity: [number, number][];
   private wakes: number[] = [];
+  private usage: Usage;
   private tools: ReturnType<typeof buildTools>;
   private feeds = new Map<string, { count: number; stop: () => void }>();
   private feedCache = new Map<string, { time: number; items: Promise<FeedItem[]> }>();
@@ -93,6 +96,10 @@ export class Engine {
       carriedOut: (text) => this.telegram.outcome(text),
       notice: (...a) => this.notice(...a),
       changed: (what) => this.dirty.add(what),
+    });
+    this.usage = new Usage(release.usage, version, () => this.settings.usage, (next) => {
+      this.settings.usage = next;
+      this.saveSettings();
     });
     for (const a of this.settings.accounts) this.connectAccount(a.id);
     this.recorder = new Recorder(this.store, this.markets, {
@@ -460,7 +467,7 @@ export class Engine {
     return {
       settings: this.settings, desks: this.deskViews(), accounts: this.orders.views(), strategies: [...this.strategies.views.values()], watches: this.watches.all,
       approvals: [...this.approvals.values()].map((a) => a.approval), notices: this.notices, orders: this.orders.records.slice(-200), news: this.news.items.slice(0, 100),
-      mcp: this.mcp.views(), telegram: this.telegram.view, panels: this.panels, playbooks: this.playbooks(), equity: this.equity, recordings: this.recordings(),
+      mcp: this.mcp.views(), telegram: this.telegram.view, panels: this.panels, playbooks: this.playbooks(), equity: this.equity, recordings: this.recordings(), countsUsage: this.usage.available,
     };
   }
 
@@ -723,6 +730,7 @@ export class Engine {
         condition: d ? { kind: 'drawing', exchange, symbol, drawing: d.id, direction: 'any' } : { kind: 'price', exchange, symbol, op: Number(price) > Number(last) ? 'above' : 'below', value: Number(price) },
       });
     },
+    saveUsage: ({ allowed }) => void this.usage.choose(Boolean(allowed)),
     clearLook: () => {
       this.settings.look = undefined;
       this.saveSettings();
@@ -751,6 +759,7 @@ export class Engine {
   async close() {
     clearInterval(this.flusher);
     clearInterval(this.equityTimer);
+    this.usage.close();
     for (const t of this.followers.values()) clearTimeout(t);
     this.flush();
     this.store.write('desks.json', this.desks);
