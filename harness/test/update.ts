@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { extractFile } from '@electron/asar';
 import { _electron } from 'playwright-core';
 
 const NAME = 'CCXT Harness Update Test';
@@ -40,7 +41,10 @@ const build = (version: string, target: string) => {
   const out = path.join(work, version);
   const env = { ...process.env, RELEASE_CONFIG: config, RELEASE_VERSION: version };
   execFileSync('node', ['build.mjs'], { cwd: root, env, stdio: 'pipe' });
-  execFileSync('npx', ['electron-builder', mac ? '--mac' : '--linux', target, ...(mac ? ['--arm64'] : []), `-c.productName=${NAME}`, '-c.appId=com.ccxt.harness.updatetest', `-c.extraMetadata.version=${version}`, `-c.directories.output=${out}`], { cwd: root, env, stdio: 'pipe' });
+  execFileSync('npx', ['electron-builder', mac ? '--mac' : '--linux', target, ...(mac ? ['--arm64'] : []), `-c.productName=${NAME}`, '-c.appId=com.ccxt.harness.updatetest', `-c.extraMetadata.version=${version}`, `-c.extraMetadata.productName=${NAME}`, `-c.directories.output=${out}`], { cwd: root, env, stdio: 'pipe' });
+  // Electron names the data folder after this. With the real name, a test copy opened by macOS would use the person's own data.
+  const asar = path.join(out, mac ? `mac-arm64/${NAME}.app/Contents/Resources/app.asar` : 'linux-unpacked/resources/app.asar');
+  assert.equal(JSON.parse(extractFile(asar, 'package.json').toString()).productName, NAME);
   return out;
 };
 const publish = (version: string, bytes: Uint8Array, change: object = {}) => {
