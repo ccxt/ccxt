@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReplayResult } from '../shared/types';
-import { ago, signed, tone, usd, venue } from './format';
+import { signed, tone, usd, venue } from './format';
 import { call, useAction, useApp } from './store';
 
 const size = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(2)} GB` : `${(bytes / 1e6).toFixed(1)} MB`);
@@ -19,14 +19,13 @@ export function Recordings({ manage }: { manage?: boolean }) {
       {manage && <p className="muted">Live order books and trades, saved on this computer so strategies can be tested against what was really in the market. Recording runs while the app is open and this computer is awake.</p>}
       {recordings.markets.length > 0 && (
         <table>
-          <thead><tr><th>Market</th><th className="num">Recorded</th><th className="num">Size</th><th /></tr></thead>
+          <thead><tr><th>Market</th><th className="num">Recorded</th><th /></tr></thead>
           <tbody>{recordings.markets.map((r) => {
             const key = `${r.exchange}|${r.symbol}`;
             return (
               <tr key={key}>
                 <td>{r.symbol}<small>{venue(r.exchange)}, {r.status === 'recording' ? <span className="up">recording</span> : r.status === 'waiting' ? 'waiting for data' : 'stopped'}</small>{r.problem && r.on && <small className="down">{r.problem}</small>}</td>
-                <td className="num">{r.from && r.to ? span(r.to - r.from) : '–'}{r.from && <small>since {ago(r.from) === 'now' ? 'just now' : `${ago(r.from)} ago`}</small>}</td>
-                <td className="num">{size(r.bytes)}</td>
+                <td className="num">{r.from && r.to ? span(r.to - r.from) : '–'}<small>{size(r.bytes)}</small></td>
                 <td className="num">
                   {deleting === key ? <><button className="danger" disabled={busy} onClick={() => run(async () => { await call('recordingDelete', r); setDeleting(undefined); })}>Delete for good</button> <button onClick={() => setDeleting(undefined)}>Keep</button></> : (
                     <><button className="link" disabled={busy} onClick={() => run(() => call(r.on ? 'recordingStop' : 'recordingStart', { exchange: r.exchange, symbol: r.symbol }))}>{r.on ? 'Stop' : 'Record'}</button>{manage && <> <button className="link" onClick={() => setDeleting(key)}>Delete</button></>}</>

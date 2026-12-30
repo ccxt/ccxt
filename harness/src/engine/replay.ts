@@ -509,7 +509,7 @@ export async function runReplay(input: ReplayInput): Promise<Outcome> {
   if (skipped / ticks > 0.05) warnings.push(`The strategy could not run ${((skipped / ticks) * 100).toFixed(0)}% of the time, because a recording had a gap or an order book had not changed for a minute.`);
   const broken = [...groups.values()].filter((g) => g.size > 1 && g.rejected > 0 && g.rejected < g.size);
   if (broken.length) warnings.push(`${broken.length} paired trades had only some legs accepted. Live, the app stops the strategy at the first one, which here was at ${new Date(broken[0].time).toISOString().slice(0, 19)}Z.`);
-  if (to - from < 6 * 3_600_000) warnings.push(`This covers only ${((to - from) / 3_600_000).toFixed(1)} hours of market. That is one kind of day at most.`);
+  if (to - from < 6 * 3_600_000) warnings.push(`This covers only ${to - from < 3_600_000 ? `${Math.round((to - from) / 60_000)} minutes` : `${((to - from) / 3_600_000).toFixed(1)} hours`} of market, which is too little to judge a strategy.`);
   if (accounts.length && count.filled + count.partlyFilled < 20) warnings.push(`Only ${count.filled + count.partlyFilled} orders filled. That is too few to tell skill from luck.`);
   const endUsd = startUsd === undefined ? 0 : total();
   const holdUsd = startUsd === undefined ? 0 : untouched() - startHold;
