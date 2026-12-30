@@ -67,7 +67,7 @@ jobs:
       matrix:
         include:
           - name: mac
-            os: macos-latest
+            os: macos-15
             app: release/mac-arm64/CCXT Harness.app/Contents/MacOS/CCXT Harness
           - name: windows
             os: windows-latest
