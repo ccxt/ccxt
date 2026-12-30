@@ -90,7 +90,8 @@ const inAsar = () => {
     return 'nothing';
   }
 };
-const running = () => execFileSync('tasklist', ['/FI', `IMAGENAME eq ${NAME}.exe`, '/NH'], { encoding: 'utf8' }).includes('.exe');
+// As a table, tasklist cuts long names short.
+const running = () => execFileSync('tasklist', ['/FI', `IMAGENAME eq ${NAME}.exe`, '/NH', '/FO', 'CSV'], { encoding: 'utf8' }).includes('.exe');
 const now = () => (win ? inAsar() : mac ? execFileSync('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', path.join(installed, 'Contents/Info.plist')], { encoding: 'utf8' }).trim() : fs.readFileSync(installed, 'utf8') === next.toString() ? '0.1.1' : '0.1.0');
 const data = path.join(work, 'data');
 const launch = async () => {
@@ -213,9 +214,14 @@ try {
   server.close();
   if (mac) fs.rmSync(installed, { recursive: true, force: true });
   if (win) {
+    try {
+      execFileSync('taskkill', ['/F', '/T', '/IM', `${NAME}.exe`], { stdio: 'ignore' });
+    } catch {
+      // It is not running.
+    }
     execFileSync(path.join(installed, `Uninstall ${NAME}.exe`), ['/S'], { stdio: 'ignore' });
     await new Promise((r) => setTimeout(r, 5000));
-    fs.rmSync(path.join(process.env.APPDATA!, NAME), { recursive: true, force: true });
+    fs.rmSync(path.join(process.env.APPDATA!, NAME), { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
   fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
 }

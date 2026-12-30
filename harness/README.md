@@ -94,7 +94,7 @@ npm run release -- build "What changed"   # tests, builds, signs. Publishes noth
 npm run release -- publish                # every Mac copy gets it
 ```
 
-Apple silicon Macs and Windows (x64) update themselves. The updater also handles a Linux AppImage, but no release builds one yet. The installers are not signed with a paid certificate, so the first start needs one extra step: on a Mac, System Settings, Privacy & Security, Open Anyway; on Windows, More info, Run anyway. Updates do not ask again.
+Apple silicon Macs and Windows (x64) update themselves. The updater also handles a Linux AppImage, but no release builds one yet. The installers are not signed with a paid certificate, so the first start needs one extra step: on a Mac, System Settings, Privacy & Security, Open Anyway; on Windows, More info, Run anyway. Updates skip this step.
 
 ## Tests
 
