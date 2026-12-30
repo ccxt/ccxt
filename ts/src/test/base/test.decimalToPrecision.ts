@@ -204,12 +204,6 @@ function testDecimalToPrecision () {
     assert (exchange.decimalToPrecision ('-1650', TRUNCATE, 1100, TICK_SIZE) === '-1100');
     assert (exchange.decimalToPrecision ('-1650', ROUND, 1100, TICK_SIZE) === '-2200');
 
-    // scientific-notation strings, as produced by (1e-8).toString() in JS
-    assert (exchange.decimalToPrecision ('1e-8', ROUND, 8, DECIMAL_PLACES) === '0.00000001');
-    assert (exchange.decimalToPrecision ('7.8E-7', ROUND, 8, DECIMAL_PLACES) === '0.00000078');
-    assert (exchange.decimalToPrecision ('-2.5e-7', TRUNCATE, 8, DECIMAL_PLACES) === '-0.00000025');
-    assert (exchange.decimalToPrecision ('1.5e3', ROUND, 2, DECIMAL_PLACES) === '1500');
-
     assert (exchange.decimalToPrecision ('0.0006', TRUNCATE, 0.0001, TICK_SIZE) === '0.0006');
     assert (exchange.decimalToPrecision ('-0.0006', TRUNCATE, 0.0001, TICK_SIZE) === '-0.0006');
     assert (exchange.decimalToPrecision ('0.6', TRUNCATE, 0.2, TICK_SIZE) === '0.6');

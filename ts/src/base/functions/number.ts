@@ -45,13 +45,16 @@ function numberToString (x: any): string | undefined { // avoids scientific nota
         const sign = match[1];
         const digits = match[2] + (match[3] || '');
         const point = match[2].length + parseInt (match[4]);
+        if (/^0+$/.test (digits)) {
+            return sign + '0';
+        }
         if (point <= 0) {
             return sign + '0.' + '0'.repeat (-point) + digits;
         }
-        if (point >= digits.length) {
-            return sign + digits + '0'.repeat (point - digits.length);
-        }
-        return sign + digits.slice (0, point) + '.' + digits.slice (point);
+        const integer = (point >= digits.length) ? digits + '0'.repeat (point - digits.length) : digits.slice (0, point);
+        const fraction = (point >= digits.length) ? '' : '.' + digits.slice (point);
+        // strip leading zeros from the integer part, keeping a single 0 ('0.5e1' -> '5')
+        return sign + integer.replace (/^0+(?=\d)/, '') + fraction;
     }
     const s = x.toString ();
     if (s.indexOf ('e') < 0) return s; // fast path: nothing to expand without scientific notation

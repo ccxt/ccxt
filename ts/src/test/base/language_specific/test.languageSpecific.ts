@@ -14,6 +14,7 @@ import testOnJsonResponse from './test.onJsonResponse.js';
 import testDecodeProtoMsg from './test.decodeProtoMsg.js';
 import testDydxProto from './test.dydxProto.js';
 import testPrecisionFromStringZero from './test.precisionFromString.js';
+import testDecimalToPrecisionScientific from './test.decimalToPrecisionScientific.js';
 import testBingxTestOrder from './test.bingxTestOrder.js';
 import testFetchTradesDiagnostics from './test.fetchTradesDiagnostics.js';
 import testOptionTypes from './test.optionTypes.js';
@@ -34,6 +35,7 @@ async function testLanguageSpecific () {
     testDydxProto ();
     testOptionTypes ();
     testPrecisionFromStringZero ();
+    testDecimalToPrecisionScientific ();
     await testBingxTestOrder ();
     await testFetchTradesDiagnostics ();
     await testValidateServerSsl ();
