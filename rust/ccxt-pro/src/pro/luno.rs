@@ -509,7 +509,7 @@ impl Luno {
             if (client).has_subscription(Some((subscriptionHash).as_str())) {
                 client.remove_subscription(Some((subscriptionHash).as_str()));
             }
-            let mut error: Dict = <Dict as EndpointBody>::from_body(Value::from(invalid_nonce(format!("{}{}{}{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrderBook() received an out-of-sequence update for ", symbolValue, ", expected ", (expectedSequence).to_string(), " but got ", (if let Some(__n) = messageSequence { __n.to_string() } else { String::new() }))))).unwrap_or_default();
+            let mut error: ExchangeError = invalid_nonce(format!("{}{}{}{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrderBook() received an out-of-sequence update for ", symbolValue, ", expected ", (expectedSequence).to_string(), " but got ", (if let Some(__n) = messageSequence { __n.to_string() } else { String::new() })));
             let _ = (client).reset(error);
             let _ = (client).url();
             return false;
