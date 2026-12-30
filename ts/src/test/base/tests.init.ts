@@ -69,6 +69,7 @@ import testIsDictionary from './test.isDictionary.js';
 import testEncodeDecode from './test.encodeDecode.js';
 // import testParseMarkets from './test.parseMarkets.js';
 import testModPow from './test.modPow.js';
+import testCalculateFee from './test.calculateFee.js';
 
 async function baseTestsInit () {
     await testLanguageSpecific ();
@@ -139,6 +140,7 @@ async function baseTestsInit () {
     testIsJsonEncodedObject ();
     testEncodeDecode ();
     testModPow ();
+    testCalculateFee ();
     // testParseMarkets ();
     return true;
 }

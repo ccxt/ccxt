@@ -4941,7 +4941,20 @@ export class BaseExchange {
         }
         let cost: Str = this.numberToString (amount);
         let key: Str = undefined;
-        if (useQuote) {
+        const isContract = this.safeBool (market, 'contract', false) && !this.safeBool (market, 'option', false);
+        if (isContract) {
+            // amount is in contracts, so scale it by the contract size to get
+            // the notional in settle currency (same formula as safeTrade)
+            const contractSize = this.safeString (market, 'contractSize', '1');
+            cost = Precise.stringMul (cost, contractSize);
+            const priceString = this.numberToString (price);
+            if (this.safeBool (market, 'inverse', false)) {
+                cost = Precise.stringDiv (cost, priceString);
+            } else {
+                cost = Precise.stringMul (cost, priceString);
+            }
+            key = 'settle';
+        } else if (useQuote) {
             const priceString = this.numberToString (price);
             cost = Precise.stringMul (cost, priceString);
             key = 'quote';
