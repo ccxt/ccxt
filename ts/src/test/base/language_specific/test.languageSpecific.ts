@@ -19,6 +19,7 @@ import testFetchTradesDiagnostics from './test.fetchTradesDiagnostics.js';
 import testOptionTypes from './test.optionTypes.js';
 import testValidateServerSsl from './test.validateServerSsl.js';
 import testUndiciBody from './test.undiciBody.js';
+import testFilterByLimitZero from './test.filterByLimitZero.js';
 // todo: import testConfig from './test.config.js';
 // import './test.time.js' :todo
 
