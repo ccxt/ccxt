@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { AreaSeries, CandlestickSeries, ColorType, createChart, createSeriesMarkers, CrosshairMode, HistogramSeries, LineSeries, LineStyle, type IChartApi, type IPriceLine, type ISeriesApi, type ISeriesMarkersPluginApi, type Time } from 'lightweight-charts';
 import type { Drawing, OrderRecord } from '../shared/types';
-import { orderLines } from '../shared/order';
+import { orderLines, type OrderLine } from '../shared/order';
 import { usd } from './format';
 import { Overlay } from './overlay';
 import { useTheme } from './theme';
@@ -23,7 +23,12 @@ function open(el: HTMLElement) {
 const digits = (p: number) => (p >= 1000 ? 1 : p >= 10 ? 2 : p >= 0.1 ? 4 : 7);
 
 const NONE: Drawing[] = [];
-const worth = (o: OrderRecord) => (o.valueUsd ? usd(o.valueUsd, 0) : String(o.amount));
+const worth = (o: OrderRecord) => {
+  const level = o.stopLossPrice ?? o.takeProfitPrice ?? o.triggerPrice ?? o.price;
+  // Orders read back from an exchange carry no value. On a dollar spot market it is plain to see.
+  const value = o.valueUsd || (level && /\/(USDT|USDC|USD)$/.test(o.symbol) ? o.amount * level : 0);
+  return value ? usd(value, 0) : String(o.amount);
+};
 
 export function CandleChart({ rows, fills, resting, drawings = NONE }: { rows?: number[][]; fills: OrderRecord[]; resting: OrderRecord[]; drawings?: Drawing[] }) {
   const el = useRef<HTMLDivElement>(null);
@@ -90,7 +95,13 @@ export function CandleChart({ rows, fills, resting, drawings = NONE }: { rows?: 
   useEffect(() => {
     const c = chart.current;
     if (!c || !rows?.length) return;
-    const wanted = new Map(resting.flatMap((o) => orderLines(o, worth(o)).map((l) => [o.id + l.key, l] as const)));
+    // Several orders at one price are one line, or their labels would pile up.
+    const wanted = new Map<string, OrderLine & { count: number }>();
+    for (const l of resting.flatMap((o) => orderLines(o, worth(o)))) {
+      const id = `${l.price}|${l.tone}|${l.waiting}`;
+      const old = wanted.get(id);
+      wanted.set(id, old ? { ...old, count: old.count + 1, title: `${old.title.split(' ')[0]} x${old.count + 1}` } : { ...l, count: 1 });
+    }
     for (const [id, line] of c.lines) if (!wanted.has(id)) { c.candles.removePriceLine(line); c.lines.delete(id); }
     for (const [id, l] of wanted) {
       // Dashes rest in the book now. Dots wait for the market to get there.
