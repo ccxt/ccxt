@@ -183,7 +183,7 @@ const MUTATING_BASE_METHODS = new Set([
 // Exchange-specific base subclasses under base/exchanges/ across all ports;
 // normalize to Exchange so IR printers treat inherited helpers as base methods.
 const EXCHANGE_BASE_SUBCLASSES = new Set([
-    'DydxExchange', 'MexcExchange', 'StarknetExchange', 'ZklinkExchange',
+    'BydfiExchange', 'DydxExchange', 'MexcExchange', 'StarknetExchange', 'ZklinkExchange',
 ]);
 
 function normalizeDeclaringClass(declNode: any): string | undefined {

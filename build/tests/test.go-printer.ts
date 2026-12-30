@@ -65,6 +65,7 @@ test('Go forwards optional arguments only to goroutines that extract them', () =
 test('Go embeds exchange-specific base structs for exchanges backed by base/exchanges', () => {
     const cases: Array<[string, string]> = [
         ['dydx', 'DydxExchange'],
+        ['bydfi', 'BydfiExchange'],
         ['mexc', 'MexcExchange'],
         ['paradex', 'StarknetExchange'],
         ['extended', 'StarknetExchange'],

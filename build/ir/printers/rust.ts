@@ -193,6 +193,7 @@ interface ExchangeBaseSubclass {
 
 const EXCHANGE_BASE_SUBCLASSES: Record<string, ExchangeBaseSubclass> = {
     dydx: { structName: 'DydxExchange', traitName: 'DydxExchangeBase', accessor: 'dydx_exchange' },
+    bydfi: { structName: 'BydfiExchange', traitName: 'BydfiExchangeBase', accessor: 'bydfi_exchange' },
     mexc: { structName: 'MexcExchange', traitName: 'MexcExchangeBase', accessor: 'mexc_exchange' },
     paradex: { structName: 'StarknetExchange', traitName: 'StarknetExchangeBase', accessor: 'starknet_exchange' },
     extended: { structName: 'StarknetExchange', traitName: 'StarknetExchangeBase', accessor: 'starknet_exchange' },

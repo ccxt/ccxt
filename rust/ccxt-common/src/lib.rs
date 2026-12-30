@@ -36,6 +36,7 @@ pub use value::{Value, safe_string};
 pub use exchange::{Exchange, TypedExchange, ExchangeVisitor};
 pub use base::exchanges::{
     DydxExchange, DydxExchangeBase,
+    BydfiExchange, BydfiExchangeBase,
     MexcExchange, MexcExchangeBase,
     StarknetExchange, StarknetExchangeBase,
     ZklinkExchange, ZklinkExchangeBase,

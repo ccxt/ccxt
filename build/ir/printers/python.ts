@@ -87,6 +87,7 @@ const WS_ORDERBOOK_CLASSES = new Set([
 
 const PYTHON_EXCHANGE_BASE_CLASSES = new Map<string, { className: string; moduleName: string }>([
     ['dydx', { className: 'DydxExchange', moduleName: 'dydx_exchange' }],
+    ['bydfi', { className: 'BydfiExchange', moduleName: 'bydfi_exchange' }],
     ['mexc', { className: 'MexcExchange', moduleName: 'mexc_exchange' }],
     ['paradex', { className: 'StarknetExchange', moduleName: 'starknet_exchange' }],
     ['extended', { className: 'StarknetExchange', moduleName: 'starknet_exchange' }],

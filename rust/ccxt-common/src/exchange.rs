@@ -1907,7 +1907,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     /// Base `loadOrderBook`: fetch the REST depth snapshot, splice the buffered
     /// WS cache onto it, and resolve the watcher. Venues spawn this after
     /// buffering enough deltas (bitstamp, …). Runs in the drive loop so it can
-    /// reach the venue's `get_cache_index` / `handle_deltas` overrides.
+    /// reach the venue's `get_cache_index` / `handle_book_deltas` overrides.
     fn ws_load_order_book(
         &mut self,
         args: Vec<Value>,
@@ -1945,7 +1945,16 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
                 let items = crate::pro::order_book::BookSlot::cache_items(&book);
                 let deltas: Vec<Value> = items.iter().skip(idx as usize).cloned().collect();
                 let stored = Value::from(&book);
-                self.dispatch_to_derived("handle_deltas", &[stored.clone(), Value::from(deltas)]).await;
+                // A batch override returns null on success too. Only fall back on a dispatch miss.
+                self.internals.dynamic_dispatch_miss = None;
+                self.dispatch_to_derived("handle_book_deltas", &[stored.clone(), Value::from(deltas)]).await;
+                if self.internals.dynamic_dispatch_miss.as_deref() == Some("handle_book_deltas") {
+                    self.internals.dynamic_dispatch_miss = None;
+                    // Mirror the TS base loop for venues that only override handleBookDelta.
+                    for delta in items.iter().skip(idx as usize) {
+                        self.dispatch_to_derived("handle_book_delta", &[stored.clone(), delta.clone()]).await;
+                    }
+                }
                 crate::pro::order_book::BookSlot::set_book_meta(&mut book, "cache", Value::from(Vec::<Value>::new()));
                 client_handle.resolve(stored, message_hash.as_str());
                 return;
@@ -3613,6 +3622,64 @@ mod typed_by_id_tests {
         assert_eq!(ex.currencies_by_id_typed().records_by_id("XBt").unwrap()[0].active, None);
         ex.markets_by_id = None;
         assert!(ex.markets_by_id_typed().records_by_id("BTCUSDT").is_none());
+    }
+}
+
+#[cfg(test)]
+mod order_book_replay_tests {
+    use super::{DerivedExchange, Exchange, ExchangeRuntime};
+    use crate::exchange_generated::ExchangeBase;
+    use crate::pro::order_book::{Book, OrderBook};
+    use crate::Value;
+
+    struct ReplayCore {
+        exchange: Exchange,
+        batch: bool,
+        calls: Vec<Value>,
+    }
+    impl std::ops::Deref for ReplayCore {
+        type Target = Exchange;
+        fn deref(&self) -> &Exchange { &self.exchange }
+    }
+    impl std::ops::DerefMut for ReplayCore {
+        fn deref_mut(&mut self) -> &mut Exchange { &mut self.exchange }
+    }
+    impl DerivedExchange for ReplayCore {}
+    impl ExchangeBase for ReplayCore {
+        fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [Value])
+            -> std::pin::Pin<Box<dyn std::future::Future<Output = Value> + Send + 'a>>
+        {
+            Box::pin(async move {
+                match method {
+                    "fetch_rest_order_book_safe" => Value::from(serde_json::json!({"nonce": 10, "bids": [], "asks": []})),
+                    "get_cache_index" => Value::Int(1),
+                    "handle_book_deltas" if self.batch => {
+                        self.calls.push(args[1].clone());
+                        Value::Null
+                    }
+                    "handle_book_delta" => {
+                        self.calls.push(args[1].clone());
+                        Value::Null
+                    }
+                    _ => self.call_dynamic_base(method, args).await,
+                }
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn replays_only_the_pending_updates_once_in_order() {
+        for batch in [true, false] {
+            let mut core = ReplayCore { exchange: Exchange::new(None), batch, calls: Vec::new() };
+            let mut book = Book::from_value(OrderBook::new(Value::Null, Value::Null));
+            for nonce in 10..=12 { book.cache_push(Value::Int(nonce)); }
+            core.orderbooks.insert("A/B".into(), book);
+            core.ws_load_order_book(vec![Value::Null, Value::from("orderbook:A/B"), Value::from("A/B")]).await;
+            let pending = vec![Value::Int(11), Value::Int(12)];
+            let expected = if batch { vec![Value::from(pending)] } else { pending };
+            assert_eq!(core.calls, expected, "batch={batch}");
+            assert!(core.orderbooks["A/B"].cache_items().is_empty());
+        }
     }
 }
 

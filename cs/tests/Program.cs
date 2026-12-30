@@ -156,6 +156,7 @@ public class Tests
             {
                 WsCacheTests();
                 WsCacheRegressionTests();
+                baseTestInstance.testBydfiProto();
                 WsOrderBookTests();
                 WsOrderBookDefaultsTests();
                 WsOrderBookCopyAtomicityTests();
