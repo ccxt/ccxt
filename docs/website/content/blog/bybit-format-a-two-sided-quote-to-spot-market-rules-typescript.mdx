@@ -1,0 +1,59 @@
+---
+title: "Format a two-sided quote to spot market rules — Bybit with CCXT in TypeScript"
+description: "Use CCXT fetchOrderBook in TypeScript on Bybit. Round a bid, an ask and a size to market precision, then check the amount minimum, the cost minimum and the tick."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, market-making]
+---
+
+Compare the formatted size with the amount minimum and the cheaper bid with the cost minimum. Reject a spread that collapses to a single tick.
+
+In CCXT, `fetchOrderBook` returns bid and ask levels in one snapshot. `priceToPrecision` and `amountToPrecision` round a value to the rules of the loaded market.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key. `SIZE` defaults to 0.001 BTC and `EDGE` defaults to 0.001, the distance of each quote from the mid price as a fraction. The script only formats a quote. It sends no orders.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.bybit({})
+const s = 'BTC/USDT'
+await e.loadMarkets()
+const m = e.market(s),
+  tick = m.precision.price,
+  edge = Number(process.env.EDGE ?? 0.001)
+if (tick == null) throw Error('No price precision')
+if (!(edge >= 0)) throw Error('Invalid EDGE')
+const book = await e.fetchOrderBook(s, 1),
+  best = book.bids[0]?.[0],
+  offer = book.asks[0]?.[0]
+if (best == null || offer == null) throw Error('Empty book')
+const mid = (best + offer) / 2,
+  bid = e.priceToPrecision(s, mid * (1 - edge)),
+  ask = e.priceToPrecision(s, mid * (1 + edge)),
+  size = e.amountToPrecision(s, Number(process.env.SIZE ?? 0.001))
+if (Number(ask) - Number(bid) < tick * 1.5) throw Error('Spread within one tick')
+if (Number(size) < (m.limits.amount?.min ?? 0)) throw Error('Below minimum amount')
+if (Number(size) * Number(bid) < (m.limits.cost?.min ?? 0))
+  throw Error('Below minimum cost')
+console.log({ bid, ask, size, tick })
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+The formatted values are strings, so they keep the exact decimals the market accepts. With `EDGE=0` both quotes round to the same price or to adjacent ticks, and the script rejects them. The cost check uses the bid because it is the cheaper side.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

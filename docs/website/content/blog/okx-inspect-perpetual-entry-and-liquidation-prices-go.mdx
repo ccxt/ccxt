@@ -1,0 +1,65 @@
+---
+title: "Inspect perpetual entry and liquidation prices — OKX with CCXT in Go"
+description: "Use CCXT FetchPositions in Go on OKX. A missing liquidation estimate can occur under shared collateral."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, okx, portfolio, derivatives]
+---
+
+A missing liquidation estimate can occur under shared collateral. Print a missing marker and keep the original position side next to the unsigned contract count.
+
+In CCXT, `FetchPositions` reads position sizes, margin information and PnL for the selected account.
+
+## Run the example
+
+Save the code as `main.go`. Set `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` in the process environment. Use a read-only key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"os"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	e := ccxt.NewOkx(map[string]any{"timeout": 10000, "apiKey": os.Getenv("OKX_API_KEY"), "secret": os.Getenv("OKX_SECRET"), "password": os.Getenv("OKX_PASSPHRASE")})
+	for _, p := range must(e.FetchPositions(ccxt.WithFetchPositionsParams(map[string]any{"instType": "SWAP"}))) {
+		if p.Contracts != nil && *p.Contracts != 0 {
+			fmt.Println(val(p.Symbol), val(p.Side), *p.Contracts, val(p.EntryPrice), val(p.LiquidationPrice))
+		}
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Keep the account, currency and observation time alongside each value. When reconciling changes, separate transfers from trading activity.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

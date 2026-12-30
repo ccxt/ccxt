@@ -1,0 +1,81 @@
+---
+title: "Run a Friday BTC purchase from a scheduler and log the order — Bybit with CCXT in Go"
+description: "Use CCXT CreateMarketBuyOrderWithCost in Go on Bybit. Reserve a UTC date before submitting so a repeated job cannot buy twice on the same host."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, bybit, orders, strategies]
+---
+
+Reserve a UTC date before submitting so a repeated job cannot buy twice on the same host. An order ID records acceptance. Reconcile its fills before treating the budget as spent.
+
+The program does not schedule itself. Run it from an external scheduler such as cron. It exits on any day except Friday and when the date file already exists. A failed submission is written to the same file. Check the account, then delete the file to retry.
+
+In CCXT, `CreateMarketBuyOrderWithCost` expresses the purchase budget in the quote currency.
+
+## Run the example
+
+Save the code as `main.go`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"os"
+	"time"
+)
+
+func check(err error) {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+}
+func main() {
+	if os.Getenv("SUBMIT") != "yes" {
+		panic("Set SUBMIT=yes to proceed")
+	}
+	e := ccxt.NewBybit(map[string]any{"timeout": 10000, "apiKey": os.Getenv("BYBIT_API_KEY"), "secret": os.Getenv("BYBIT_SECRET")})
+	s := "BTC/USDT"
+	now := time.Now().UTC()
+	if now.Weekday() != time.Friday {
+		return
+	}
+	name := now.Format("2006-01-02") + ".json"
+	f, err := os.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if errors.Is(err, os.ErrExist) {
+		fmt.Println("Already ran today:", name)
+		return
+	}
+	check(err)
+	defer f.Close()
+	o, err := e.CreateMarketBuyOrderWithCost(s, 50)
+	if err != nil {
+		check(json.NewEncoder(f).Encode(map[string]string{"error": err.Error()}))
+		fmt.Println("Order failed:", err)
+		return
+	}
+	check(json.NewEncoder(f).Encode(o))
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

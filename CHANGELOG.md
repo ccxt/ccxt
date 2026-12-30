@@ -1,3 +1,34 @@
+<a id="v4.6.0"></a>
+# [v4.6.0](https://github.com/ccxt/ccxt/releases/tag/v4.6.0) - 2026-12-29
+
+## What's Changed
+* feat(binance): add triggerPriceType support for orders by [@ttodua](https://github.com/ttodua) in [#31707](https://github.com/ccxt/ccxt/pull/31707)
+* feat(binance): warnWithoutSymbol param support in fetchOpenOrders by [@ttodua](https://github.com/ttodua) in [#31720](https://github.com/ccxt/ccxt/pull/31720)
+* fix(cli): support quoted params in windows by [@ttodua](https://github.com/ttodua) in [#31721](https://github.com/ccxt/ccxt/pull/31721)
+* feat(hyperliquid): fetchTrades returns the market's public trades without a user address by [@CarstenNZ](https://github.com/CarstenNZ) in [#31746](https://github.com/ccxt/ccxt/pull/31746)
+* fix(gemini): contractSize of perpetuals is the price step instead of 1 by [@stooq1](https://github.com/stooq1) in [#31749](https://github.com/ccxt/ccxt/pull/31749)
+* feat(docs): add new articles, add tags and filtering by [@carlosmiei](https://github.com/carlosmiei) in [#31756](https://github.com/ccxt/ccxt/pull/31756)
+* chore: add md references to llms.txt by [@carlosmiei](https://github.com/carlosmiei) in [#31757](https://github.com/ccxt/ccxt/pull/31757)
+* doc(clock): show OS-related instructions by [@ttodua](https://github.com/ttodua) in [#31752](https://github.com/ccxt/ccxt/pull/31752)
+* chore: improve docs and add more articles by [@carlosmiei](https://github.com/carlosmiei) in [#31779](https://github.com/ccxt/ccxt/pull/31779)
+* chore: improve context7 file by [@carlosmiei](https://github.com/carlosmiei) in [#31780](https://github.com/ccxt/ccxt/pull/31780)
+* fix(docs): use processed markdown for blog reading time and smoke-test /blog by [@cryptotestor](https://github.com/cryptotestor) in [#31781](https://github.com/ccxt/ccxt/pull/31781)
+* fix(mcp): report OperationFailed after a write as UNKNOWN_OUTCOME by [@cryptotestor](https://github.com/cryptotestor) in [#31778](https://github.com/ccxt/ccxt/pull/31778)
+* fix(htx): use api.hbdm.com, api.hbdm.vn is being discontinued by [@pcriadoperez](https://github.com/pcriadoperez) in [#31772](https://github.com/ccxt/ccxt/pull/31772)
+* fix(whitebit): parse transaction status 26 as pending by [@pcriadoperez](https://github.com/pcriadoperez) in [#31771](https://github.com/ccxt/ccxt/pull/31771)
+* docs(upbit): correct the hostname of Upbit Indonesia by [@pcriadoperez](https://github.com/pcriadoperez) in [#31770](https://github.com/ccxt/ccxt/pull/31770)
+* fix(cryptocom): fetchFundingRate returns the estimate for the next interval by [@stooq1](https://github.com/stooq1) in [#31775](https://github.com/ccxt/ccxt/pull/31775)
+* fix(build): dispatch handleBookDelta to the exchange in Go by [@pcriadoperez](https://github.com/pcriadoperez) in [#31765](https://github.com/ccxt/ccxt/pull/31765)
+* feat(kucoin): move the unified account API to V2 and fix its candles by [@pcriadoperez](https://github.com/pcriadoperez) in [#31762](https://github.com/ccxt/ccxt/pull/31762)
+
+## New Contributors
+* [@CarstenNZ](https://github.com/CarstenNZ) made their first contribution in [#31746](https://github.com/ccxt/ccxt/pull/31746)
+
+**Full Changelog**: https://github.com/ccxt/ccxt/compare/v4.5.99...v4.6.0
+
+[Changes][v4.6.0]
+
+
 <a id="v4.5.99"></a>
 # [v4.5.99](https://github.com/ccxt/ccxt/releases/tag/v4.5.99) - 2026-12-24
 
@@ -15096,6 +15127,7 @@
 [Changes][4.3.22]
 
 
+[v4.6.0]: https://github.com/ccxt/ccxt/compare/v4.5.99...v4.6.0
 [v4.5.99]: https://github.com/ccxt/ccxt/compare/v4.5.98...v4.5.99
 [v4.5.98]: https://github.com/ccxt/ccxt/compare/v4.5.97...v4.5.98
 [v4.5.97]: https://github.com/ccxt/ccxt/compare/v4.5.96...v4.5.97

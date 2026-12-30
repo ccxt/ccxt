@@ -1,0 +1,58 @@
+---
+title: "Sign a BTC testnet limit order with an API wallet — Hyperliquid with CCXT in Python"
+description: "Use CCXT create_limit_buy_order in Python on Hyperliquid. The approved agent signs on behalf of the main trading account."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, hyperliquid, orders, security, testnet]
+---
+
+The approved agent signs on behalf of the main trading account. Set the testnet account address and the agent key separately before requesting market data.
+
+In CCXT, `create_limit_buy_order` submits a buy with an explicit price ceiling.
+
+## Run the example
+
+Save the code as `example.py`. Use credentials and account identifiers from the test network only. Set `TEST_HL_ADDRESS` and `TEST_HL_AGENT_KEY` in the process environment. `SIZE` and `PRICE` are required and have no defaults. **Testnet only.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.hyperliquid(
+    {
+        "walletAddress": os.environ["TEST_HL_ADDRESS"],
+        "privateKey": os.environ["TEST_HL_AGENT_KEY"],
+    }
+)
+exchange.set_sandbox_mode(True)
+symbol = "BTC/USDC:USDC"
+print(
+    exchange.create_limit_buy_order(
+        symbol,
+        float(os.environ["SIZE"]),
+        float(os.environ["PRICE"]),
+        {"timeInForce": "Alo"},
+    )["id"]
+)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

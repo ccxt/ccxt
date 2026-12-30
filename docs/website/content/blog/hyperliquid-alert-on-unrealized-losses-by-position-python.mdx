@@ -1,0 +1,55 @@
+---
+title: "Alert on unrealized losses by position — Hyperliquid with CCXT in Python"
+description: "Use CCXT fetch_positions in Python on Hyperliquid. Use a signed PnL floor in settlement currency."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, hyperliquid, derivatives]
+---
+
+Use a signed PnL floor in settlement currency. Emit one alert per crossing and rearm after recovery.
+
+In CCXT, `fetch_positions` reads position sizes, margin information and PnL for the selected account.
+
+## Run the example
+
+Save the code as `example.py`. Set `HL_ADDRESS` in the process environment. Configure `PNL_FLOOR` for this run.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+import time
+
+import ccxt
+
+exchange = ccxt.hyperliquid({})
+floor = float(os.environ["PNL_FLOOR"])
+old = set()
+while True:
+    positions = exchange.fetch_positions(params={"user": os.environ["HL_ADDRESS"]})
+    now = {
+        p["symbol"]
+        for p in positions
+        if p["unrealizedPnl"] is not None and p["unrealizedPnl"] < floor
+    }
+    for pair in now - old:
+        print("ALERT", pair, "below", floor, flush=True)
+    old = now
+    time.sleep(30)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Read the settlement asset after the colon in a CCXT contract symbol. For example, `BTC/USDT:USDT` settles in USDT. Check `contractSize` before interpreting a contract count as BTC.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

@@ -1,0 +1,52 @@
+---
+title: "Select an open spot order to cancel by ID — KuCoin with CCXT in TypeScript"
+description: "Use CCXT cancelOrder in TypeScript on KuCoin. Pass exactly one order ID after the filename."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, kucoin, orders]
+---
+
+Pass exactly one order ID after the filename. A missing selector keeps the report read-only and no broad cancellation request is needed.
+
+In CCXT, `cancelOrder` requests cancellation of a specific order.
+
+## Run the example
+
+Save the code as `example.mts`. Set `KUCOIN_API_KEY`, `KUCOIN_SECRET` and `KUCOIN_PASSPHRASE` in the process environment. **Live account.** The listing is read-only. The cancellation proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes. Run once without an ID to list orders. Append one open order ID to the command to request its cancellation.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.kucoin({
+  apiKey: process.env.KUCOIN_API_KEY,
+  secret: process.env.KUCOIN_SECRET,
+  password: process.env.KUCOIN_PASSPHRASE,
+})
+const s = 'BTC/USDT'
+const rows = await e.fetchOpenOrders(s)
+console.table(rows.map((o) => ({ id: o.id, remaining: o.remaining })))
+const id = process.argv[2]
+if (id) {
+  if (process.env.SUBMIT !== 'yes') throw Error('Set SUBMIT=yes to proceed')
+  if (!rows.some((o) => o.id === id)) throw Error('No matching order')
+  console.log((await e.cancelOrder(id, s)).id)
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

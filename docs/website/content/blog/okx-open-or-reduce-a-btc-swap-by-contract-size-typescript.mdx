@@ -1,0 +1,64 @@
+---
+title: "Open or reduce a BTC swap by contract size — OKX with CCXT in TypeScript"
+description: "Use CCXT createOrder in TypeScript on OKX. Choose net or long-short mode to match your account settings."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, okx, derivatives, orders]
+---
+
+Choose net or long-short mode to match your account settings. In net mode a reduce-only sale limits the risk of opening an unintended short.
+
+In CCXT, `createOrder` translates the market, side, size and options into an exchange order.
+
+## Run the example
+
+Save the code as `example.mts`. Set `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` in the process environment. Set `ACTION` to `open` or `close` and `SIZE` to the order quantity in BTC. Both are required. `MODE` defaults to net mode. Set `MODE=hedged` for long-short mode. The script converts `SIZE` into contracts and sends a market order. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+if (process.env.SUBMIT !== 'yes') throw Error('Set SUBMIT=yes to proceed')
+const e = new ccxt.okx({
+  apiKey: process.env.OKX_API_KEY,
+  secret: process.env.OKX_SECRET,
+  password: process.env.OKX_PASSPHRASE,
+})
+const s = 'BTC/USDT:USDT'
+const close = process.env.ACTION === 'close',
+  hedged = process.env.MODE === 'hedged',
+  btc = Number(process.env.SIZE)
+if (!['open', 'close'].includes(process.env.ACTION ?? ''))
+  throw Error('Choose ACTION')
+if (!(btc > 0)) throw Error('Set SIZE in BTC')
+await e.loadMarkets()
+const m = e.market(s)
+if (!m.contractSize) throw Error('Missing contract size')
+const size = Number(e.amountToPrecision(s, btc / m.contractSize))
+if (!(size > 0)) throw Error('SIZE is below one contract increment')
+const params = {
+  tdMode: 'cross',
+  ...(hedged ? { posSide: 'long' } : { posSide: 'net', reduceOnly: close }),
+}
+console.log(
+  (await e.createOrder(s, 'market', close ? 'sell' : 'buy', size, undefined, params))
+    .id,
+)
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Read the settlement asset after the colon in a CCXT contract symbol. For example, `BTC/USDT:USDT` settles in USDT. Check `contractSize` before interpreting a contract count as BTC.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

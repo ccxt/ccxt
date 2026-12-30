@@ -1,0 +1,49 @@
+---
+title: "Size a perpetual order from a stop distance — Bybit with CCXT in TypeScript"
+description: "Use CCXT loadMarkets in TypeScript on Bybit. A 100 USDT loss budget with a 500 USDT stop distance corresponds to 0.2 BTC before fees and slippage."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, derivatives]
+---
+
+A 100 USDT loss budget with a 500 USDT stop distance corresponds to 0.2 BTC before fees and slippage. Convert that base size into contracts.
+
+In CCXT, `loadMarkets` caches the exchange’s instrument definitions on the client.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key. Set `RISK` and `DISTANCE` in the environment or keep the defaults shown in the code.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.bybit({})
+const s = 'BTC/USDT:USDT'
+const risk = Number(process.env.RISK ?? 100),
+  distance = Number(process.env.DISTANCE ?? 500)
+await e.loadMarkets()
+const m = e.market(s)
+if (!m.linear || !m.contractSize || !(distance > 0 && risk > 0))
+  throw Error('Check linear market and inputs')
+const q = Number(e.amountToPrecision(s, risk / distance / m.contractSize))
+if (q < (m.limits?.amount?.min ?? 0)) throw Error('Below minimum')
+console.log(q, q * m.contractSize * distance)
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Read the settlement asset after the colon in a CCXT contract symbol. For example, `BTC/USDT:USDT` settles in USDT. Check `contractSize` before interpreting a contract count as BTC.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

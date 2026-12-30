@@ -1,0 +1,67 @@
+---
+title: "Paper-trade a BTC range breakout with a timed exit — Hyperliquid with CCXT in TypeScript"
+description: "Use CCXT fetchOHLCV in TypeScript on Hyperliquid. Yesterday’s UTC high and low stay fixed while today’s observations change."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, hyperliquid, strategies]
+---
+
+Yesterday’s UTC high and low stay fixed while today’s observations change. Measure the holding period from entry instead of midnight. The range is read once at startup, so restart the script after 00:00 UTC.
+
+Hyperliquid’s ticker carries no last trade. CCXT fills `last` from the mid price, so the comparison uses the mid.
+
+In CCXT, `fetchOHLCV` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key. Set `MINUTES` in the environment or keep the defaults shown in the code. All trading decisions stay in the simulation. The script sends no orders.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+import { setTimeout as sleep } from 'node:timers/promises'
+const e = new ccxt.hyperliquid({})
+const pair = 'BTC/USDC:USDC',
+  day = 86400000,
+  start = Math.floor(Date.now() / day) * day,
+  hold = Number(process.env.MINUTES ?? 30) * 60000
+const prev = (await e.fetchOHLCV(pair, '1d', start - day, 2)).find(
+  (r) => r[0] === start - day,
+)
+if (!prev) throw Error('Missing previous day')
+let exit = 0
+while (true) {
+  const p = (await e.fetchTicker(pair)).last
+  if (p == null) {
+    await sleep(10000)
+    continue
+  }
+  if (exit && Date.now() >= exit) {
+    console.log('paper close', p)
+    break
+  }
+  if (!exit && (p > prev[2]! || p < prev[3]!)) {
+    exit = Date.now() + hold
+    console.log(p > prev[2]! ? 'paper long' : 'paper short', p)
+  }
+  await sleep(10000)
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Use the signal time to check the decision against the input prices. A simulated fill at a candle close assumes that price was still available after the signal. Include fees and slippage before interpreting returns.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

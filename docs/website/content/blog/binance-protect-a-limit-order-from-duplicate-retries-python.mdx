@@ -1,0 +1,56 @@
+---
+title: "Protect a limit order from duplicate retries — Binance with CCXT in Python"
+description: "Use CCXT create_limit_buy_order in Python on Binance. Persist the intent before submission."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, orders, error-handling]
+---
+
+Persist the intent before submission. A timeout leaves the reservation in place so the same job cannot submit again until you reconcile its client ID.
+
+In CCXT, `create_limit_buy_order` submits a buy with an explicit price ceiling.
+
+## Run the example
+
+Save the code as `example.py`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. Set `PRICE` in the environment. It is required and has no default. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+import uuid
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.binance(
+    {"apiKey": os.environ["BINANCE_API_KEY"], "secret": os.environ["BINANCE_SECRET"]}
+)
+symbol = "BTC/USDT"
+tag = uuid.uuid4().hex
+with open("buy-intent.txt", "x") as f:
+    f.write(tag)
+print("Reserved", tag, flush=True)
+print(
+    exchange.create_limit_buy_order(
+        symbol, 0.001, float(os.environ["PRICE"]), {"clientOrderId": tag}
+    )["id"]
+)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

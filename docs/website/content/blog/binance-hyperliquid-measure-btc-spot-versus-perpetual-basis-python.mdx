@@ -1,0 +1,52 @@
+---
+title: "Measure BTC spot versus perpetual basis — Binance and Hyperliquid with CCXT in Python"
+description: "Use CCXT fetch_order_book in Python on Binance and Hyperliquid. A positive basis means the perpetual midpoint is higher."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, hyperliquid, arbitrage, derivatives]
+---
+
+A positive basis means the perpetual midpoint is higher. The quote currencies differ, so adjust USDC to USDT before attributing the difference to the contract.
+
+In CCXT, `fetch_order_book` returns bid and ask levels in one snapshot.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import ccxt
+
+binance = ccxt.binance({})
+hyperliquid = ccxt.hyperliquid({})
+symbol = "BTC/USDT"
+
+
+def mid(x, pair):
+    book = x.fetch_order_book(pair)
+    return sum(book[k][0][0] for k in ("bids", "asks")) / 2
+
+
+spot = mid(binance, symbol)
+perp = mid(hyperliquid, "BTC/USDC:USDC") * mid(binance, "USDC/USDT")
+print("basis in bps", 10000 * (perp / spot - 1))
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Last trades and displayed quotes can come from different instants. Check executable depth, fees and settlement currencies at the intended size before treating a gap as an opportunity.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

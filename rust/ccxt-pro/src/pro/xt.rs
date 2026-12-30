@@ -112,6 +112,9 @@ impl ExchangeBase for Xt {
             }
         })
     }
+    fn handle_book_delta(&self, orderbook: &mut Option<Book>, delta: Value) {
+        Xt::handle_book_delta(self, orderbook.clone(), &delta);
+    }
 }
 
 impl Deref for Xt {

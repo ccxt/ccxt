@@ -1,0 +1,52 @@
+---
+title: "Compare open futures PnL with total margin balance — Binance USD-M with CCXT in PHP"
+description: "Use CCXT fetch_positions in PHP on Binance USD-M. Sum the unrealized PnL of open positions within the USD-M account."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, php, binance, derivatives, portfolio]
+---
+
+Sum the unrealized PnL of open positions within the USD-M account. A zero denominator makes the ratio undefined even when open PnL is zero.
+
+In CCXT, `fetch_positions` reads position sizes, margin information and PnL for the selected account.
+
+## Run the example
+
+Save the code as `example.php`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. Use a read-only key.
+
+```bash
+composer require ccxt/ccxt
+```
+
+```php
+<?php
+require __DIR__ . '/vendor/autoload.php';
+$e = new \ccxt\binanceusdm([
+    'apiKey' => getenv('BINANCE_API_KEY'),
+    'secret' => getenv('BINANCE_SECRET'),
+]);
+$pnl = 0;
+foreach ($e->fetch_positions() as $p) {
+    if (!$p['contracts']) {
+        continue;
+    }
+    print_r([$p['symbol'], $p['unrealizedPnl']]);
+    $pnl += $p['unrealizedPnl'];
+}
+$margin = (float) $e->fetch_balance()['info']['totalMarginBalance'];
+print_r([$pnl, $margin, $margin > 0 ? $pnl / $margin : null]);
+```
+
+```bash
+php example.php
+```
+
+## Check the result
+
+Read the settlement asset after the colon in a CCXT contract symbol. For example, `BTC/USDT:USDT` settles in USDT. Check `contractSize` before interpreting a contract count as BTC.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance USD-M methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

@@ -1,0 +1,55 @@
+---
+title: "Place a spot limit buy at the best ask — KuCoin with CCXT in PHP"
+description: "Use CCXT create_limit_buy_order in PHP on KuCoin. A valid size can still fail a minimum cost check."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, php, kucoin, orders, order-books]
+---
+
+A valid size can still fail a minimum cost check. Validate both rules after formatting the amount and before sending the buy.
+
+In CCXT, `create_limit_buy_order` submits a buy with an explicit price ceiling.
+
+## Run the example
+
+Save the code as `example.php`. Set `KUCOIN_API_KEY`, `KUCOIN_SECRET` and `KUCOIN_PASSPHRASE` in the process environment. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+composer require ccxt/ccxt
+```
+
+```php
+<?php
+require __DIR__ . '/vendor/autoload.php';
+if (getenv('SUBMIT') !== 'yes') {
+    exit('Set SUBMIT=yes to proceed');
+}
+$e = new \ccxt\kucoin([
+    'apiKey' => getenv('KUCOIN_API_KEY'),
+    'secret' => getenv('KUCOIN_SECRET'),
+    'password' => getenv('KUCOIN_PASSPHRASE'),
+]);
+$s = 'BTC/USDT';
+$e->load_markets();
+$l = $e->market($s)['limits'];
+$p = $e->fetch_order_book($s)['asks'][0][0] ?? throw new Exception('Empty ask');
+$q = (float) $e->amount_to_precision($s, 0.001);
+if ($q < ($l['amount']['min'] ?? 0) || $q * $p < ($l['cost']['min'] ?? 0)) {
+    throw new Exception('Below minimum');
+}
+echo $e->create_limit_buy_order($s, $q, $p)['id'];
+```
+
+```bash
+php example.php
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

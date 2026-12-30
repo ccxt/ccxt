@@ -1,0 +1,37 @@
+---
+title: "How to get Gate perpetual funding rates in Python with CCXT"
+description: "Read the Gate BTC/USDT perpetual funding rate, interval and next scheduled funding time, then convert the rate into an estimated USDT payment."
+author: CCXT Team
+date: 2026-12-28T16:34:00Z
+tags: [tutorials, python, gate, funding]
+---
+
+Gate lists both BTC spot and a USDT-settled BTC perpetual. In CCXT the spot symbol is `BTC/USDT`. Use **`BTC/USDT:USDT`** for the perpetual when requesting funding.
+
+Install `python -m pip install ccxt`. Save as `funding.py` and run `python funding.py`. The contract data is public.
+
+```python
+import ccxt
+
+gate = ccxt.gate()
+data = gate.fetch_funding_rate("BTC/USDT:USDT")
+rate = data["fundingRate"]
+if rate is None:
+    raise ValueError("Gate did not report a funding rate")
+
+print(f"Funding rate {rate:.5%}")
+print("Interval", data.get("interval") or "unknown")
+print("Scheduled funding UTC", data.get("fundingDatetime") or "unknown")
+notional = 10_000
+print(f"Estimated long cash flow {-notional * rate:+.2f} USDT")
+```
+
+## What does 0.0001 mean?
+
+At 0.0001, the rate is 0.01% for one funding event. If the rate holds, a long position worth 10,000 USDT pays 1 USDT. A negative rate reverses the direction. Use position value for this calculation, even when your posted margin is smaller.
+
+CCXT maps Gate's `funding_next_apply` to `fundingDatetime` in UTC. Check the returned interval before comparing contracts. A rate quoted every hour and the same rate quoted every eight hours imply different totals over a day.
+
+For the original Gate value, read `data["info"]["funding_rate"]`. To customize a native contract request, use `gate.public_futures_get_settle_contracts_contract({"settle": "usdt", "contract": "BTC_USDT"})`. Keep the same rate-limited client when checking more symbols. An updated CCXT adapter can absorb changes to Gate's native fields while the unified calculation stays the same.
+
+For a broader comparison, see [funding rates across exchanges](/blog/compare-crypto-funding-rates-typescript).

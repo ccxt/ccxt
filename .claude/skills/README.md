@@ -107,6 +107,29 @@ This is documentation *about* the MCP server, not the server itself.
 
 **Invoke with:** `/ccxt-mcp`
 
+## Exchange-Specific Skills
+
+Seven skills each cover one exchange, in any language: `ccxt-binance`, `ccxt-bybit`, `ccxt-okx`, `ccxt-kucoin`, `ccxt-bitget`, `ccxt-hyperliquid` and `ccxt-gate`.
+
+| Skill | Exchange | Notes |
+|-------|----------|-------|
+| **ccxt-binance** | Binance | spot, margin, USD-M and COIN-M futures, options; spot testnet and demo trading |
+| **ccxt-bybit** | Bybit | V5 API; swap is the default market type; unified accounts; testnet and demo trading |
+| **ccxt-okx** | OKX | key, secret and passphrase; demo trading through sandbox mode |
+| **ccxt-kucoin** | KuCoin | key, secret and passphrase; spot, margin and futures; no sandbox |
+| **ccxt-bitget** | Bitget | key, secret and passphrase; classic and unified accounts; demo trading |
+| **ccxt-hyperliquid** | Hyperliquid | wallet address and private key; USDC-settled perpetuals and spot; testnet |
+| **ccxt-gate** | Gate | market type and settle currency; unified accounts; testnet |
+
+Each one has two parts:
+
+- **Hand-written notes** at the top: connecting, symbols and market types, testnet or demo trading, and the gotchas specific to that exchange.
+- **A generated reference** between the `BEGIN GENERATED REFERENCE` and `END GENERATED REFERENCE` markers: supported unified methods, timeframes, order features and the exchange-specific `params` of the main methods. It is built from `ts/src/<exchange>.ts` by `npm run generate-exchange-skills`; never edit it by hand. `npm run check-ai-docs` fails when it is out of date.
+
+**Invoke with:** `/ccxt-binance`, `/ccxt-bybit`, `/ccxt-okx`, `/ccxt-kucoin`, `/ccxt-bitget`, `/ccxt-hyperliquid`, `/ccxt-gate`
+
+To add an exchange, add its id to `EXCHANGES` in `build/generate-exchange-skills.ts`, run the generator (it scaffolds the file), write the notes above the marker, and add the skill to `EXCHANGE_SKILLS` in `install-skills.sh`.
+
 ## Common Features Across All Skills
 
 Each skill includes:

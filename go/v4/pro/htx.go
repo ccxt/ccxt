@@ -62,24 +62,24 @@ func (this *Htx) Describe() map[string]any {
 						},
 						"future": map[string]any{
 							"linear": map[string]any{
-								"public":    "wss://api.hbdm.vn/linear-swap-ws",
-								"private":   "wss://api.hbdm.vn/linear-swap-notification",
-								"privateV5": "wss://api.hbdm.vn/ws/v5/notification",
+								"public":    "wss://api.hbdm.com/linear-swap-ws",
+								"private":   "wss://api.hbdm.com/linear-swap-notification",
+								"privateV5": "wss://api.hbdm.com/ws/v5/notification",
 							},
 							"inverse": map[string]any{
-								"public":  "wss://api.hbdm.vn/ws",
-								"private": "wss://api.hbdm.vn/notification",
+								"public":  "wss://api.hbdm.com/ws",
+								"private": "wss://api.hbdm.com/notification",
 							},
 						},
 						"swap": map[string]any{
 							"inverse": map[string]any{
-								"public":  "wss://api.hbdm.vn/swap-ws",
-								"private": "wss://api.hbdm.vn/swap-notification",
+								"public":  "wss://api.hbdm.com/swap-ws",
+								"private": "wss://api.hbdm.com/swap-notification",
 							},
 							"linear": map[string]any{
-								"public":    "wss://api.hbdm.vn/linear-swap-ws",
-								"private":   "wss://api.hbdm.vn/linear-swap-notification",
-								"privateV5": "wss://api.hbdm.vn/ws/v5/notification",
+								"public":    "wss://api.hbdm.com/linear-swap-ws",
+								"private":   "wss://api.hbdm.com/linear-swap-notification",
+								"privateV5": "wss://api.hbdm.com/ws/v5/notification",
 							},
 						},
 					},
@@ -92,24 +92,24 @@ func (this *Htx) Describe() map[string]any {
 						},
 						"future": map[string]any{
 							"linear": map[string]any{
-								"public":    "wss://api.hbdm.vn/linear-swap-ws",
-								"private":   "wss://api.hbdm.vn/linear-swap-notification",
-								"privateV5": "wss://api.hbdm.vn/ws/v5/notification",
+								"public":    "wss://api.hbdm.com/linear-swap-ws",
+								"private":   "wss://api.hbdm.com/linear-swap-notification",
+								"privateV5": "wss://api.hbdm.com/ws/v5/notification",
 							},
 							"inverse": map[string]any{
-								"public":  "wss://api.hbdm.vn/ws",
-								"private": "wss://api.hbdm.vn/notification",
+								"public":  "wss://api.hbdm.com/ws",
+								"private": "wss://api.hbdm.com/notification",
 							},
 						},
 						"swap": map[string]any{
 							"linear": map[string]any{
-								"public":    "wss://api.hbdm.vn/linear-swap-ws",
-								"private":   "wss://api.hbdm.vn/linear-swap-notification",
-								"privateV5": "wss://api.hbdm.vn/ws/v5/notification",
+								"public":    "wss://api.hbdm.com/linear-swap-ws",
+								"private":   "wss://api.hbdm.com/linear-swap-notification",
+								"privateV5": "wss://api.hbdm.com/ws/v5/notification",
 							},
 							"inverse": map[string]any{
-								"public":  "wss://api.hbdm.vn/swap-ws",
-								"private": "wss://api.hbdm.vn/swap-notification",
+								"public":  "wss://api.hbdm.com/swap-ws",
+								"private": "wss://api.hbdm.com/swap-notification",
 							},
 						},
 					},

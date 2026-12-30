@@ -1,0 +1,62 @@
+---
+title: "Calculate FIFO realized PnL from recent spot fills — Bybit with CCXT in TypeScript"
+description: "Use CCXT fetchMyTrades in TypeScript on Bybit. Consume the oldest buy lots first."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, portfolio]
+---
+
+Consume the oldest buy lots first. The estimate excludes fees and must stop if a sale needs inventory acquired before the fetched history.
+
+In CCXT, `fetchMyTrades` returns individual fills associated with your account.
+
+## Run the example
+
+Save the code as `example.mts`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Use a read-only key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.bybit({
+  apiKey: process.env.BYBIT_API_KEY,
+  secret: process.env.BYBIT_SECRET,
+})
+const s = 'BTC/USDT'
+const lots: { q: number; p: number }[] = []
+let pnl = 0
+const trades = await e.fetchMyTrades(s)
+for (const t of trades.sort((x, y) => x.timestamp! - y.timestamp!)) {
+  let q = t.amount!
+  if (t.side === 'buy') lots.push({ q, p: t.price! })
+  else if (t.side === 'sell') {
+    while (q > 1e-12) {
+      const l = lots[0]
+      if (!l) throw Error('Need opening inventory')
+      const n = Math.min(q, l.q)
+      pnl += n * (t.price! - l.p)
+      l.q -= n
+      q -= n
+      if (l.q < 1e-12) lots.shift()
+    }
+  }
+}
+console.log('Realized USDT before fees', pnl)
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Keep the account, currency and observation time alongside each value. When reconciling changes, separate transfers from trading activity.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

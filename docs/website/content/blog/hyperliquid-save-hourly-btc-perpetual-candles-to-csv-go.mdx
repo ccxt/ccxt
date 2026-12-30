@@ -1,0 +1,74 @@
+---
+title: "Save hourly BTC perpetual candles to CSV — Hyperliquid with CCXT in Go"
+description: "Use CCXT FetchOHLCV in Go on Hyperliquid. The unified timestamps are milliseconds."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, hyperliquid, ohlcv, derivatives]
+---
+
+The unified timestamps are milliseconds. Convert each opening time to UTC before exporting and keep the current candle out of a closed-bar dataset.
+
+In CCXT, `FetchOHLCV` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"encoding/csv"
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"os"
+	"strings"
+	"time"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func check(err error) {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+}
+func main() {
+	e := ccxt.NewHyperliquid(map[string]any{"timeout": 10000})
+	s := "BTC/USDC:USDC"
+	file := must(os.Create("bars.csv"))
+	defer file.Close()
+	w := csv.NewWriter(file)
+	for _, bar := range must(e.FetchOHLCV(s, ccxt.WithFetchOHLCVTimeframe("1h"))) {
+		if bar.Timestamp+3600000 > time.Now().UnixMilli() {
+			continue
+		}
+		check(w.Write(strings.Fields(fmt.Sprint(time.UnixMilli(bar.Timestamp).UTC().Format(time.RFC3339), " ", bar.Open, " ", bar.High, " ", bar.Low, " ", bar.Close, " ", bar.Volume))))
+	}
+	w.Flush()
+	check(w.Error())
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+The first CSV field is the opening time in UTC. The next five fields are open, high, low, close and traded volume in that order.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

@@ -1,0 +1,94 @@
+---
+title: "How to find crypto price differences between Binance and OKX in Python"
+description: "Compare ETH/USDT in both directions on Binance and OKX with CCXT. Calculate the best-price gap, walk each order book and subtract the fees for a chosen size."
+author: CCXT Team
+date: 2026-12-28T16:32:00Z
+tags: [tutorials, python, arbitrage, binance, okx]
+---
+
+Binance offers ETH for 3,000 USDT and OKX bids 3,008. The gap is 8 USDT per ETH. Does that mean you could make 16 USDT on two ETH?
+
+Only if you can buy and sell both ETH at those prices, and only before fees. We'll build a scanner that reports three numbers for each direction.
+
+- **Top gap** compares the cheapest ask on the buy venue with the highest bid on the sell venue.
+- **Gross difference** uses the actual quantities visible at each price.
+- **Net difference** subtracts estimated trading fees on both legs.
+
+## Compare both routes with one function
+
+Install `python -m pip install ccxt` and save the script as `compare.py`. Run `python compare.py` for a single public snapshot. The script sends no orders and needs no API keys.
+
+Change `size` to the number of ETH you want to compare. The 0.1% taker fees below are illustrative. Substitute your account rates before interpreting the output.
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+from time import monotonic
+import ccxt
+
+symbol = "ETH/USDT"
+size = 2.0
+fees = {"binance": 0.001, "okx": 0.001}
+venues = [ccxt.binance(), ccxt.okx()]
+
+def value(levels, quantity):
+    total = 0.0
+    for price, available, *_ in levels:
+        take = min(quantity, available)
+        total += take * price
+        quantity -= take
+        if quantity < 1e-12:
+            return total
+    return None
+
+def compare(books, buy, sell):
+    asks, bids = books[buy]["asks"], books[sell]["bids"]
+    print(f"Buy {buy} -> sell {sell}")
+    if not asks or not bids:
+        print("Missing book side")
+        return
+    gap = bids[0][0] / asks[0][0] - 1
+    print(f"Top gap {gap:+.3%}")
+    cost, proceeds = value(asks, size), value(bids, size)
+    if cost is None or proceeds is None:
+        print("Insufficient depth for", size, "ETH")
+        return
+    gross = proceeds - cost
+    net = gross - cost * fees[buy] - proceeds * fees[sell]
+    print(f"Average buy {cost/size:.2f} | average sell {proceeds/size:.2f}")
+    print(f"Gross {gross:+.3f} USDT | net {net:+.3f} USDT")
+
+def snapshot(exchange):
+    return exchange.id, exchange.fetch_order_book(symbol, limit=50)
+
+with ThreadPoolExecutor(max_workers=2) as pool:
+    list(pool.map(lambda ex: ex.load_markets(), venues))
+    start = monotonic()
+    books = dict(pool.map(snapshot, venues))
+    if monotonic() - start > 2:
+        raise RuntimeError("Slow snapshot. Take another reading.")
+    compare(books, "binance", "okx")
+    compare(books, "okx", "binance")
+```
+
+## Reproduce a positive gap that loses money
+
+Suppose Binance has just 1 ETH at 3,000 and the next ETH costs 3,006. OKX has 2 ETH bid at 3,008.
+
+| Calculation | Result |
+| --- | ---: |
+| Top gap, 3,008 divided by 3,000 minus one | +0.267% |
+| Buy 2 ETH on Binance | 6,006 USDT |
+| Sell 2 ETH on OKX | 6,016 USDT |
+| Gross difference | +10 USDT |
+| Estimated fees, 0.1% on both legs | 12.022 USDT |
+| Net difference | **−2.022 USDT** |
+
+The reverse direction needs its own calculation. It uses OKX asks and Binance bids, a different set of orders. Negating the first result would ignore the spread on both venues.
+
+## What the snapshot can tell you
+
+A positive result assumes you already have USDT on the buy venue and ETH on the sell venue. It models fees in quote currency. It excludes transfers, rebalancing, changes to the books and the risk that only one leg fills. The elapsed time check bounds the request duration. The exchanges can still publish their snapshots at different times.
+
+CCXT translates `ETH/USDT` into the appropriate market IDs and puts price and amount first on every level. Both clients rate-limit requests by default. For continuous monitoring, reuse the clients and choose a refresh interval. Each venue can take separate custom `params` in `fetch_order_book` while the comparison function stays the same. An updated CCXT adapter can handle changes to an exchange endpoint without a rewrite of the calculation.
+
+For a lightweight alert before checking depth, see [monitoring cross-exchange spreads](/blog/spread-alerts-binance-bybit-okx-python). For a different use of the same price data, see [quoting on Bybit with Binance as a reference](/blog/bybit-market-making-binance-fair-price-python).

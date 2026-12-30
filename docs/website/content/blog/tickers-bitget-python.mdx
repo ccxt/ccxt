@@ -1,0 +1,58 @@
+---
+title: "How to rank Bitget spot pairs by 24-hour USDT volume in Python"
+description: "Fetch Bitget spot tickers in one batch with CCXT and rank active USDT markets by quote volume while keeping missing data out of the results."
+author: CCXT Team
+date: 2026-12-28T15:45:00Z
+tags: [tutorials, python, bitget, market-data]
+---
+
+Which market traded more, 100 BTC or 1,000 ETH? The quantities alone
+can't answer that question. Compare the value traded in the same quote
+currency. For BTC/USDT and ETH/USDT, that means comparing USDT turnover.
+
+CCXT's `fetch_tickers` retrieves a batch of Bitget spot tickers. Use
+`load_markets` to identify the pairs, then rank them by `quoteVolume`.
+This avoids a loop of separate price requests for every symbol.
+
+## Print the ten busiest USDT spot markets
+
+Install `python -m pip install ccxt` and run the following as
+`python volume.py`. This script uses no credentials.
+
+```python
+from math import isfinite
+import ccxt
+
+exchange = ccxt.bitget()
+markets = exchange.load_markets()
+tickers = exchange.fetch_tickers(params={"type": "spot"})
+ranked = []
+missing = 0
+
+for symbol, market in markets.items():
+    if not market["spot"] or market["quote"] != "USDT" or market["active"] is not True:
+        continue
+    volume = tickers.get(symbol, {}).get("quoteVolume")
+    if volume is None or not isfinite(volume) or volume < 0:
+        missing += 1
+        continue
+    ranked.append((volume, symbol))
+
+if not ranked:
+    raise ValueError("No active USDT markets with reported quote volume")
+for volume, symbol in sorted(ranked, reverse=True)[:10]:
+    print(f"{symbol:18} {volume:20,.2f} USDT")
+print("Skipped for missing or invalid turnover", missing)
+```
+
+## Why not multiply base volume by the last price?
+
+Imagine 10 ETH changed hands at 2,000 USDT and another 10 at 2,200.
+Actual turnover was 42,000 USDT. Multiplying 20 ETH by the last price
+gives 44,000. The difference gets larger when a market moves sharply
+during the reporting window.
+
+Treat the ranking as a shortlist. A busy market can still have little
+volume available near the best bid right now. To estimate the cost of a
+specific quantity, inspect the individual levels as in
+[the order book scanner](/blog/crypto-arbitrage-scanner-python).

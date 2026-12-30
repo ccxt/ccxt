@@ -1,6 +1,6 @@
 {
   "name": "ccxt",
-  "version": "4.5.98",
+  "version": "4.6.0",
   "description": "A cryptocurrency trading API with more than 100 exchanges in JavaScript / TypeScript / Python / C# / PHP / Go",
   "unpkg": "dist/ccxt.browser.min.js",
   "type": "module",
@@ -164,7 +164,9 @@
     "transpile-types-go": "tsx build/transpileTypes.ts --lang go",
     "transpile-types-java": "tsx build/transpileTypes.ts --lang java",
     "transpile-types-check": "tsx build/transpileTypes.ts --check",
-    "check-ai-docs": "tsx build/check-ai-docs.ts",
+    "check-ai-docs": "tsx build/check-ai-docs.ts && tsx build/generate-exchange-skills.ts --check",
+    "generate-exchange-skills": "tsx build/generate-exchange-skills.ts",
+    "check-exchange-skills": "tsx build/generate-exchange-skills.ts --check",
     "force-transpile": "npm run force-transpileRest && npm run force-transpileWs",
     "force-transpile-fast": "npm run dev-force-transpile",
     "force-transpile-fast-py": "npm run fast-force-transpileRest-py && npm run fast-force-transpileWs-py",

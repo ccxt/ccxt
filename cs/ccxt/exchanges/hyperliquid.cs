@@ -1216,23 +1216,31 @@ public partial class hyperliquid : Exchange
     /**
     * @method
     * @name hyperliquid#fetchTrades
-    * @description get the list of most recent trades for a particular symbol
+    * @description get the list of most recent trades for a particular symbol, the trades of a user address if one is given or set as the wallet address, otherwise the market's public trades
     * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
     * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
     * @param {string} symbol unified market symbol
     * @param {int} [since] the earliest time in ms to fetch trades for
     * @param {int} [limit] the maximum number of trades structures to retrieve
     * @param {object} [params] extra parameters specific to the exchange API endpoint
-    * @param {int} [params.until] timestamp in ms of the latest trade
+    * @param {int} [params.until] timestamp in ms of the latest trade, user trades only
     * @param {string} [params.address] wallet address that made trades
     * @param {string} [params.user] wallet address that made trades
     * @param {string} [params.subAccountAddress] sub account user address
+    * @param {string} [params.method] 'userFills' (the default with a user address) or 'recentTrades' (the default without one), recentTrades returns the market's last trades of all users, since and limit are applied to them on the client side
     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
     */
     public async override Task<List<ccxt.Trade>> FetchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("fetchTrades", parameters);
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handleOptionalPublicAddress("fetchTrades", parameters);
+        string defaultMethod = ((((userAddress == null))) ? "recentTrades" : "userFills");
+        string method = ccxt.BaseExchange.SafeStringValue((this.handleOptionAndParams(paramsPublicAddress, "fetchTrades", "method", defaultMethod)).Item1);
+        IDictionary<string, object> paramsMethod = ((this.handleOptionAndParams(paramsPublicAddress, "fetchTrades", "method", defaultMethod)).Item2 ?? new Dictionary<string, object>() {});
+        if ((((method != "recentTrades")) && ((userAddress == null))))
+        {
+            throw new ArgumentsRequired((this.id + " fetchTrades() requires a user parameter inside 'params' or the wallet address set"));
+        }
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -1241,6 +1249,40 @@ public partial class hyperliquid : Exchange
         if ((symbol != null))
         {
             market = this.market(symbol);
+        }
+        if ((method == "recentTrades"))
+        {
+            if ((market == null))
+            {
+                throw new ArgumentsRequired((this.id + " fetchTrades() requires a symbol argument for the market's public trades"));
+            }
+            string coin = (((((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true))) ? this.safeString(market, "baseName") : ((string)(market != null && market.ContainsKey("id") ? market["id"] : null)));
+            Dictionary<string, object> recentRequest = new Dictionary<string, object>() { { "type", "recentTrades" }, { "coin", coin } };
+            List<object> recentTrades = this.infoList(await this.publicPostInfo(this.extend(recentRequest, paramsMethod)));
+            //
+            //     [
+            //         {
+            //             "coin": "ETH",
+            //             "side": "B",
+            //             "px": "1589.3",
+            //             "sz": "0.0157",
+            //             "time": 1798358636076,
+            //             "hash": "0xf571ec38731fbadff6eb044bdeb8fa01cf00041e0e12d9b2993a978b321394ca",
+            //             "tid": 14781995055106,
+            //             "users": [ "0x1111111111111111111111111111111111111111", "0x2222222222222222222222222222222222222222" ]
+            //         }
+            //     ]
+            //
+            // newest first, trades of one timestamp in reverse execution order and trade ids are not sequential,
+            // so the order is kept by parsing in reverse instead of sorting by timestamp and id
+            Int64 recentLength = ((recentTrades)?.Count ?? 0);
+            List<ccxt.Trade> result = new List<ccxt.Trade>();
+            for (int i = 0; i < ((int)recentLength); i++)
+            {
+                IDictionary<string, object> recentTrade = this.safeDict(recentTrades, ((recentLength - 1L) - i), new Dictionary<string, object>() {});
+                result.Add(this.parseTrade(recentTrade, market));
+            }
+            return this.filterBySymbolSinceLimit(result, ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)), since, limit);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "user", userAddress } };
         if ((since != null))
@@ -1252,8 +1294,8 @@ public partial class hyperliquid : Exchange
         {
             request["type"] = "userFills";
         }
-        Int64? until = this.safeInteger(paramsPublicAddress, "until");
-        Dictionary<string, object> paramsOmitted = this.omit(paramsPublicAddress, "until");
+        Int64? until = this.safeInteger(paramsMethod, "until");
+        Dictionary<string, object> paramsOmitted = this.omit(paramsMethod, "until");
         if ((until != null))
         {
             request["endTime"] = until;
@@ -5802,6 +5844,28 @@ public partial class hyperliquid : Exchange
 
     public virtual (string?, IDictionary<string, object>) handlePublicAddress(string methodName, IDictionary<string, object> parameters)
     {
+        (string user, IDictionary<string, object> paramsAddress) = this.handleOptionalPublicAddress(methodName, parameters);
+        if ((user == null))
+        {
+            throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a user parameter inside 'params' or the wallet address set"));
+        }
+        return (user, paramsAddress);
+    }
+
+    /**
+    * @method
+    * @ignore
+    * @name hyperliquid#handleOptionalPublicAddress
+    * @description resolves the user address from params, the method's options or the wallet address, like handlePublicAddress, but returns undefined instead of throwing when none is set
+    * @param {string} methodName the unified method whose options are read
+    * @param {object} params extra parameters specific to the exchange API endpoint
+    * @param {string} [params.user] user address
+    * @param {string} [params.subAccountAddress] sub account user address
+    * @param {string} [params.address] user address
+    * @returns {Array} the user address or undefined, and the params without the address keys that were read
+    */
+    public virtual (string?, IDictionary<string, object>) handleOptionalPublicAddress(string methodName, IDictionary<string, object> parameters)
+    {
         (string userAux, IDictionary<string, object> paramsUser) = this.handleOptionStringAndParams2(parameters, methodName, "user", "subAccountAddress");
         (string user, IDictionary<string, object> paramsAddress) = this.handleOptionStringAndParams(paramsUser, methodName, "address", userAux);
         if ((((user != null)) && ((user != ""))))
@@ -5812,7 +5876,7 @@ public partial class hyperliquid : Exchange
         {
             return (this.walletAddress, paramsAddress);
         }
-        throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a user parameter inside 'params' or the wallet address set"));
+        return (null, paramsAddress);
     }
 
     public virtual string coinToMarketId(string coin)

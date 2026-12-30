@@ -1,0 +1,45 @@
+---
+title: "Test private unified account access — Bybit with CCXT in PHP"
+description: "Use CCXT fetch_balance in PHP on Bybit. Check the credential fields locally before making a private call."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, php, bybit, security]
+---
+
+Check the credential fields locally before making a private call. Successful public requests alone cannot validate a key.
+
+In CCXT, `fetch_balance` returns the wallet amounts grouped by currency.
+
+## Run the example
+
+Save the code as `example.php`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Use a read-only key.
+
+```bash
+composer require ccxt/ccxt
+```
+
+```php
+<?php
+require __DIR__ . '/vendor/autoload.php';
+$e = new \ccxt\bybit([
+    'apiKey' => getenv('BYBIT_API_KEY'),
+    'secret' => getenv('BYBIT_SECRET'),
+]);
+$e->check_required_credentials();
+$e->fetch_balance(['accountType' => 'UNIFIED']);
+echo 'Unified account readable', PHP_EOL;
+```
+
+```bash
+php example.php
+```
+
+## Check the result
+
+Keep credentials and signed request data out of logs. If a private read fails, check the selected account, network, key permissions and local clock before rotating the key.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

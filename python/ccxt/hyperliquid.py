@@ -1602,7 +1602,7 @@ class hyperliquid(Exchange, ImplicitAPI):
 
     def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-        get the list of most recent trades for a particular symbol
+        get the list of most recent trades for a particular symbol, the trades of a user address if one is given or set as the wallet address, otherwise the market's public trades
 
         https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
         https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
@@ -1611,18 +1611,56 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch trades for
         :param int [limit]: the maximum number of trades structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: timestamp in ms of the latest trade
+        :param int [params.until]: timestamp in ms of the latest trade, user trades only
         :param str [params.address]: wallet address that made trades
         :param str [params.user]: wallet address that made trades
         :param str [params.subAccountAddress]: sub account user address
+        :param str [params.method]: 'userFills' (the default with a user address) or 'recentTrades' (the default without one), recentTrades returns the market's last trades of all users, since and limit are applied to them on the client side
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        userAddress, paramsPublicAddress = self.handle_public_address('fetchTrades', params)
+        userAddress, paramsPublicAddress = self.handle_optional_public_address('fetchTrades', params)
+        defaultMethod = 'recentTrades' if (userAddress is None) else 'userFills'
+        method = self.safe_string(self.handle_option_and_params(paramsPublicAddress, 'fetchTrades', 'method', defaultMethod), 0)
+        paramsMethod = self.safe_dict(self.handle_option_and_params(paramsPublicAddress, 'fetchTrades', 'method', defaultMethod), 1, {})
+        if (method != 'recentTrades') and (userAddress is None):
+            raise ArgumentsRequired(self.id + ' fetchTrades() requires a user parameter inside \'params\' or the wallet address set')
         if self.markets is None:
             self.load_markets()
         market = None
         if symbol is not None:
             market = self.market(symbol)
+        if method == 'recentTrades':
+            if market is None:
+                raise ArgumentsRequired(self.id + ' fetchTrades() requires a symbol argument for the market\'s public trades')
+            coin = self.safe_string(market, 'baseName') if (market['swap']) else market['id']
+            recentRequest = {
+                'type': 'recentTrades',
+                'coin': coin,
+            }
+            recentResponse = self.publicPostInfo(self.extend(recentRequest, paramsMethod))
+            recentTrades = self.info_list(recentResponse)
+            #
+            #     [
+            #         {
+            #             "coin": "ETH",
+            #             "side": "B",
+            #             "px": "1589.3",
+            #             "sz": "0.0157",
+            #             "time": 1798358636076,
+            #             "hash": "0xf571ec38731fbadff6eb044bdeb8fa01cf00041e0e12d9b2993a978b321394ca",
+            #             "tid": 14781995055106,
+            #             "users": [ "0x1111111111111111111111111111111111111111", "0x2222222222222222222222222222222222222222" ]
+            #         }
+            #     ]
+            #
+            # newest first, trades of one timestamp in reverse execution order and trade ids are not sequential,
+            # so the order is kept by parsing in reverse instead of sorting by timestamp and id
+            recentLength = len(recentTrades)
+            result = []
+            for i in range(0, recentLength):
+                recentTrade = self.safe_dict(recentTrades, recentLength - 1 - i, {})
+                result.append(self.parse_trade(recentTrade, market))
+            return self.filter_by_symbol_since_limit(result, market['symbol'], since, limit)
         request = {
             'user': userAddress,
         }
@@ -1631,8 +1669,8 @@ class hyperliquid(Exchange, ImplicitAPI):
             request['startTime'] = since
         else:
             request['type'] = 'userFills'
-        until = self.safe_integer(paramsPublicAddress, 'until')
-        paramsOmitted = self.omit(paramsPublicAddress, 'until')
+        until = self.safe_integer(paramsMethod, 'until')
+        paramsOmitted = self.omit(paramsMethod, 'until')
         if until is not None:
             request['endTime'] = until
         fillsResponse = self.publicPostInfo(self.extend(request, paramsOmitted))
@@ -6253,13 +6291,29 @@ class hyperliquid(Exchange, ImplicitAPI):
         return address
 
     def handle_public_address(self, methodName: str, params: dict) -> list:
+        user, paramsAddress = self.handle_optional_public_address(methodName, params)
+        if user is None:
+            raise ArgumentsRequired(self.id + ' ' + methodName + '() requires a user parameter inside \'params\' or the wallet address set')
+        return [user, paramsAddress]
+
+    def handle_optional_public_address(self, methodName: str, params: dict) -> list:
+        """
+        @ignore
+        resolves the user address from params, the method's options or the wallet address, like handlePublicAddress, but returns None instead of throwing when none is set
+        :param str methodName: the unified method whose options are read
+        :param dict params: extra parameters specific to the exchange API endpoint
+        :param str [params.user]: user address
+        :param str [params.subAccountAddress]: sub account user address
+        :param str [params.address]: user address
+        :returns Array: the user address or None, and the params without the address keys that were read
+        """
         userAux, paramsUser = self.handle_option_string_and_params_2(params, methodName, 'user', 'subAccountAddress')
         user, paramsAddress = self.handle_option_string_and_params(paramsUser, methodName, 'address', userAux)
         if (user is not None) and (user != ''):
             return [user, paramsAddress]
         if (self.walletAddress is not None) and (self.walletAddress != ''):
             return [self.walletAddress, paramsAddress]
-        raise ArgumentsRequired(self.id + ' ' + methodName + '() requires a user parameter inside \'params\' or the wallet address set')
+        return [None, paramsAddress]
 
     def coin_to_market_id(self, coin: Str) -> Str:
         # handle also hip3 tokens like flx:CRCL

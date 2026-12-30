@@ -1,0 +1,50 @@
+---
+title: "Cancel a perpetual order by asset and order ID — Hyperliquid with CCXT in TypeScript"
+description: "Use CCXT cancelOrder in TypeScript on Hyperliquid. Use the same asset that owns the order."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, hyperliquid, orders, derivatives]
+---
+
+Use the same asset that owns the order. A matching ID on a different instrument must never pass the local selection check.
+
+In CCXT, `cancelOrder` requests cancellation of a specific order.
+
+## Run the example
+
+Save the code as `example.mts`. Set `HL_ADDRESS` and `HL_AGENT_KEY` in the process environment. Set `ORDER_ID` in the environment. It is required. `SYMBOL` defaults to `BTC/USDC:USDC`. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+if (process.env.SUBMIT !== 'yes') throw Error('Set SUBMIT=yes to proceed')
+const e = new ccxt.hyperliquid({
+  walletAddress: process.env.HL_ADDRESS,
+  privateKey: process.env.HL_AGENT_KEY,
+})
+const s = 'BTC/USDC:USDC'
+const pair = process.env.SYMBOL ?? s,
+  id = process.env.ORDER_ID
+if (!id) throw Error('Set ORDER_ID')
+const orders = await e.fetchOpenOrders(pair)
+if (!orders.some((o) => o.id === id)) throw Error('Order missing')
+console.log(await e.cancelOrder(id, pair))
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

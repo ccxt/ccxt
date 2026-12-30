@@ -1,0 +1,68 @@
+---
+title: "Stream multiple perpetual books — Hyperliquid with CCXT in Go"
+description: "Use CCXT WatchOrderBook in Go on Hyperliquid. One goroutine per instrument can share a client."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, hyperliquid, websockets, derivatives]
+---
+
+One goroutine per instrument can share a client. Send immutable price values to the output channel so later updates cannot mutate a queued book.
+
+In CCXT, `WatchOrderBook` maintains a local order book from WebSocket updates.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4/pro
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxtpro "github.com/ccxt/ccxt/go/v4/pro"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func main() {
+	e := ccxtpro.NewHyperliquid(map[string]any{"timeout": 10000})
+	s := "BTC/USDC:USDC"
+	quotes := make(chan string, 20)
+	for _, pair := range []string{s, "ETH/USDC:USDC"} {
+		go func() {
+			for {
+				book := must(e.WatchOrderBook(pair))
+				if len(book.Bids)*len(book.Asks) > 0 {
+					quotes <- fmt.Sprint(pair, " ", book.Bids[0][0], " ", book.Asks[0][0])
+				}
+			}
+		}()
+	}
+	for q := range quotes {
+		fmt.Println(q)
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+A reconnect can leave a gap between the last event and the new subscription. Record the last event time or identifier so you can reconcile the gap against a REST snapshot or recent trades.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

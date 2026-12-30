@@ -1,0 +1,60 @@
+---
+title: "Cancel a resting sell when the best ask changes — Bybit with CCXT in Python"
+description: "Use CCXT cancel_order in Python on Bybit. Store the original ask and check the filled size after cancelling."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, orders]
+---
+
+Store the original ask and check the filled size after cancelling. A cancellation acknowledgement does not rule out a last execution.
+
+In CCXT, `cancel_order` requests cancellation of a specific order.
+
+## Run the example
+
+Save the code as `example.py`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+import time
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.bybit(
+    {"apiKey": os.environ["BYBIT_API_KEY"], "secret": os.environ["BYBIT_SECRET"]}
+)
+symbol = "BTC/USDT"
+ask = exchange.fetch_order_book(symbol)["asks"][0][0]
+o = exchange.create_order(symbol, "limit", "sell", 0.001, ask, {"postOnly": True})
+try:
+    for _ in range(30):
+        time.sleep(1)
+        if exchange.fetch_order_book(symbol)["asks"][0][0] != ask:
+            break
+finally:
+    try:
+        exchange.cancel_order(o["id"], symbol)
+    except ccxt.OrderNotFound:
+        pass
+print(exchange.fetch_order(o["id"], symbol, {"acknowledged": True})["filled"])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

@@ -1,0 +1,58 @@
+---
+title: "Calculate spot allocation percentages by asset — Bybit with CCXT in Python"
+description: "Use CCXT fetch_balance in Python on Bybit. The denominator here includes only priced holdings."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, portfolio]
+---
+
+The denominator here includes only priced holdings. Report unmatched assets separately so partial coverage cannot masquerade as an account-wide allocation.
+
+In CCXT, `fetch_balance` returns the wallet amounts grouped by currency.
+
+## Run the example
+
+Save the code as `example.py`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Use a read-only key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+exchange = ccxt.bybit(
+    {"apiKey": os.environ["BYBIT_API_KEY"], "secret": os.environ["BYBIT_SECRET"]}
+)
+balance = exchange.fetch_balance()["total"]
+# Bybit defaults to perpetual tickers, so request spot pairs explicitly
+quotes = exchange.fetch_tickers(params={"type": "spot"})
+values = {}
+for coin, qty in balance.items():
+    if not qty:
+        continue
+    price = 1 if coin == "USDT" else quotes.get(coin + "/USDT", {}).get("last")
+    if price:
+        values[coin] = qty * price
+    else:
+        print("Unpriced", coin)
+total = sum(values.values())
+if total:
+    print({k: round(100 * v / total, 2) for k, v in values.items()})
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+If the priced balances are 300 USDT and 0.1 ETH at 2,000 USDT, their weights are 60% and 40%. Unpriced tokens stay outside that denominator.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

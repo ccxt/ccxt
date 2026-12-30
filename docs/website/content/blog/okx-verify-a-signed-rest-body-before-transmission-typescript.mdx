@@ -1,0 +1,59 @@
+---
+title: "Verify a signed REST body before transmission — OKX with CCXT in TypeScript"
+description: "Use CCXT sign in TypeScript on OKX. The signature covers the ISO timestamp, uppercase method, request path and exact serialized body."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, okx, security, signing]
+---
+
+The signature covers the ISO timestamp, uppercase method, request path and exact serialized body. Use the bytes returned by the signer to check serialization offline.
+
+In CCXT, `sign` constructs the authenticated request locally.
+
+## Run the example
+
+Save the code as `example.mts`. This example runs locally without sending a request. Set `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` in the process environment.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+import { createHmac } from 'node:crypto'
+const e = new ccxt.okx({
+  apiKey: process.env.OKX_API_KEY,
+  secret: process.env.OKX_SECRET,
+  password: process.env.OKX_PASSPHRASE,
+})
+const method = 'POST',
+  req = e.sign('trade/order', ['private'], method, {
+    instId: 'BTC-USDT',
+    tdMode: 'cash',
+    side: 'buy',
+    ordType: 'limit',
+    sz: '0.001',
+    px: '100',
+  })
+const u = new URL(req.url),
+  h = req.headers
+const canonical =
+  h['OK-ACCESS-TIMESTAMP'] + method + u.pathname + u.search + req.body
+const expected = createHmac('sha256', process.env.OKX_SECRET!)
+  .update(canonical)
+  .digest('base64')
+console.log('Matches', expected === h['OK-ACCESS-SIGN'])
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Keep credentials and signed request data out of logs. If a private read fails, check the selected account, network, key permissions and local clock before rotating the key.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

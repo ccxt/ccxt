@@ -1,0 +1,78 @@
+---
+title: "Keep BTC and ETH ticker subscriptions alive — OKX with CCXT in Go"
+description: "Use CCXT WatchTicker in Go on OKX. CCXT Pro handles protocol heartbeats."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, okx, websockets]
+---
+
+CCXT Pro handles protocol heartbeats. Use a separate inactivity timer to flag a stalled application feed even if the socket remains open. Log each watch error before retrying so a permanent fault is not mistaken for a quiet feed.
+
+In CCXT, `WatchTicker` waits for the next ticker update.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4/pro
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxtpro "github.com/ccxt/ccxt/go/v4/pro"
+	"log"
+	"time"
+)
+
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	e := ccxtpro.NewOkx(map[string]any{"timeout": 10000})
+	s := "BTC/USDT"
+	events := make(chan string, 16)
+	for _, pair := range []string{s, "ETH/USDT"} {
+		go func() {
+			for {
+				t, err := e.WatchTicker(pair)
+				if err != nil {
+					log.Print(pair, " watch failed: ", err)
+					time.Sleep(time.Second)
+					continue
+				}
+				events <- fmt.Sprint(pair, " ", val(t.Last))
+			}
+		}()
+	}
+	for {
+		select {
+		case msg := <-events:
+			fmt.Println(msg)
+		case <-time.After(30 * time.Second):
+			log.Print("Both tickers quiet")
+		}
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+A reconnect can leave a gap between the last event and the new subscription. Record the last event time or identifier so you can reconcile the gap against a REST snapshot or recent trades.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

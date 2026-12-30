@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { BlogIndex } from '@/components/blog-index';
-import { blogAbsoluteBase, blogDescription, getPostsPage, getTotalPages } from '@/lib/blog';
+import { blogAbsoluteBase, blogDescription, getTotalPages } from '@/lib/blog';
 import { appName, basePath } from '@/lib/shared';
 
 // Render on demand, then cache (same policy as the docs pages).
@@ -20,7 +20,7 @@ function resolvePage(raw: string): number {
 export default async function BlogPageN(props: PageProps<'/[lang]/blog/page/[page]'>) {
   const params = await props.params;
   const page = resolvePage(params.page);
-  return <BlogIndex posts={getPostsPage(page)} page={page} totalPages={getTotalPages()} />;
+  return <BlogIndex page={page} />;
 }
 
 export async function generateMetadata(props: PageProps<'/[lang]/blog/page/[page]'>): Promise<Metadata> {
