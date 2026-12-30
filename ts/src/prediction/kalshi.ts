@@ -63,12 +63,15 @@ export default class kalshi extends Exchange {
                 'logo': 'https://github.com/user-attachments/assets/74fc2acb-58d0-4db0-b316-3124e7dc24db',
                 'api': {
                     'kalshi': 'https://external-api.kalshi.com/trade-api/v2',
+                    // GET requests go to the read host, the trading host stops serving them on 2027-01-14
+                    'kalshiRead': 'https://external-api-read.kalshi.com/trade-api/v2',
                     // free-text search (/v1/search/series) lives only on the elections web host —
                     // external-api returns 404 for it. discovery-only, read-only, no auth.
                     'elections': 'https://api.elections.kalshi.com/v1',
                 },
                 'test': {
                     'kalshi': 'https://external-api.demo.kalshi.co/trade-api/v2',
+                    'kalshiRead': 'https://external-api-read.demo.kalshi.co/trade-api/v2',
                     // demo has no synthetic search index; point discovery at the live elections host
                     'elections': 'https://api.elections.kalshi.com/v1',
                 },
@@ -2679,7 +2682,8 @@ export default class kalshi extends Exchange {
         const access: string = api[1];
         const baseUrls = this.urls['api'];
         const baseUrlDefault: string = this.safeString (baseUrls, 'kalshi', '');
-        const baseUrl: string = this.safeString (baseUrls, apiGroup, baseUrlDefault);
+        const hostKey = ((apiGroup === 'kalshi') && (method === 'GET')) ? 'kalshiRead' : apiGroup;
+        const baseUrl: string = this.safeString (baseUrls, hostKey, baseUrlDefault);
         const implodedPath = this.implodeParams (path, params);
         let url = baseUrl + '/' + implodedPath;
         const query = this.omit (params, this.extractParams (path));

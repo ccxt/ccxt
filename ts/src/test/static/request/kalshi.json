@@ -10,7 +10,7 @@
                 "description": "perpetuals by asset class, excluding dated and finalized contracts",
                 "method": "fetchMarkets",
                 "input": [],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets"
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/markets"
             }
         ],
         "fetchTicker": [
@@ -20,7 +20,7 @@
                 "input": [
                     "BTC/USD:USD"
                 ],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets/KXBTCPERP"
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/markets/KXBTCPERP"
             },
             {
                 "description": "USD-settled FX pair level",
@@ -28,7 +28,7 @@
                 "input": [
                     "USDJPY/USD:USD"
                 ],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets/KXUSDJPYPERP"
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/markets/KXUSDJPYPERP"
             }
         ],
         "fetchTickers": [
@@ -40,13 +40,13 @@
                         "BTC/USD:USD"
                     ]
                 ],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets"
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/markets"
             },
             {
                 "description": "all tickers",
                 "method": "fetchTickers",
                 "input": [],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets"
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/markets"
             }
         ],
         "fetchOrderBook": [
@@ -57,7 +57,7 @@
                     "BTC/USD:USD",
                     2
                 ],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets/KXBTCPERP/orderbook?depth=2"
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/markets/KXBTCPERP/orderbook?depth=2"
             },
             {
                 "description": "without a limit no depth is sent",
@@ -65,7 +65,7 @@
                 "input": [
                     "SHIB/USD:USD"
                 ],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets/KXKSHIBPERP/orderbook"
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/markets/KXKSHIBPERP/orderbook"
             }
         ],
         "fetchTrades": [
@@ -77,7 +77,7 @@
                     1797469200123,
                     2
                 ],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/trades?ticker=KXBTCPERP&min_ts=1797469200&limit=2"
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/trades?ticker=KXBTCPERP&min_ts=1797469200&limit=2"
             },
             {
                 "description": "without since and limit only the ticker is sent",
@@ -85,7 +85,7 @@
                 "input": [
                     "AAPL/USD:USD"
                 ],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/trades?ticker=KXAAPLPERP"
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/trades?ticker=KXAAPLPERP"
             },
             {
                 "description": "a limit above 1000 is capped at the maximum of the endpoint",
@@ -95,7 +95,7 @@
                     null,
                     5000
                 ],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/trades?ticker=KXBTCPERP&limit=1000"
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/trades?ticker=KXBTCPERP&limit=1000"
             }
         ],
         "fetchFundingRate": [
@@ -105,7 +105,7 @@
                 "input": [
                     "BTC/USD:USD"
                 ],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/funding_rates/estimate?ticker=KXBTCPERP"
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/funding_rates/estimate?ticker=KXBTCPERP"
             },
             {
                 "description": "daily funding for stock perpetuals",
@@ -113,7 +113,7 @@
                 "input": [
                     "AAPL/USD:USD"
                 ],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/funding_rates/estimate?ticker=KXAAPLPERP"
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/funding_rates/estimate?ticker=KXAAPLPERP"
             }
         ],
         "fetchFundingRateHistory": [
@@ -125,7 +125,7 @@
                     1797382800000,
                     2
                 ],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/funding_rates/historical?ticker=KXBTCPERP&start_ts=1797382800"
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/funding_rates/historical?ticker=KXBTCPERP&start_ts=1797382800"
             },
             {
                 "description": "without since only the ticker is sent",
@@ -133,7 +133,7 @@
                 "input": [
                     "AAPL/USD:USD"
                 ],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/funding_rates/historical?ticker=KXAAPLPERP"
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/funding_rates/historical?ticker=KXAAPLPERP"
             }
         ],
         "createOrder": [
@@ -348,7 +348,7 @@
                     "7f3a2c1e-5b6d-4e8f-9a0b-1c2d3e4f5a6b",
                     "BTC/USD:USD"
                 ],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders/7f3a2c1e-5b6d-4e8f-9a0b-1c2d3e4f5a6b",
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/orders/7f3a2c1e-5b6d-4e8f-9a0b-1c2d3e4f5a6b",
                 "headers": {
                     "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
                 }
@@ -359,7 +359,7 @@
                 "input": [
                     "01a283e2-2670-72fc-98c6-efc29b37684c"
                 ],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders/01a283e2-2670-72fc-98c6-efc29b37684c",
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/orders/01a283e2-2670-72fc-98c6-efc29b37684c",
                 "headers": {
                     "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
                 }
@@ -373,7 +373,7 @@
                     "7f3a2c1e-5b6d-4e8f-9a0b-1c2d3e4f5a6b",
                     "BTC/USD:USD"
                 ],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders/7f3a2c1e-5b6d-4e8f-9a0b-1c2d3e4f5a6b",
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/orders/7f3a2c1e-5b6d-4e8f-9a0b-1c2d3e4f5a6b",
                 "headers": {
                     "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
                 }
@@ -399,7 +399,7 @@
                 "description": "asks the exchange to compute the available balance",
                 "method": "fetchBalance",
                 "input": [],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/balance?compute_available_balance=true",
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/balance?compute_available_balance=true",
                 "headers": {
                     "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
                 }
@@ -415,7 +415,7 @@
                         "subaccount": 0
                     }
                 ],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/positions?subaccount=0",
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/positions?subaccount=0",
                 "headers": {
                     "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
                 }
@@ -428,7 +428,7 @@
                         "BTC/USD:USD"
                     ]
                 ],
-                "url": "https://external-api.kalshi.com/trade-api/v2/margin/positions",
+                "url": "https://external-api-read.kalshi.com/trade-api/v2/margin/positions",
                 "headers": {
                     "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
                 }

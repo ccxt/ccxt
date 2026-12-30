@@ -90,8 +90,15 @@ export default class kalshi extends Exchange {
                 'www': 'https://kalshi.com',
                 'fees': 'https://kalshi.com/fee-schedule?product=perps',
                 'doc': [ 'https://docs.kalshi.com/margin' ],
-                'api': { 'rest': 'https://external-api.kalshi.com' },
-                'test': { 'rest': 'https://external-api.demo.kalshi.co' },
+                // GET requests go to the read host, the trading host stops serving them on 2027-01-14
+                'api': {
+                    'rest': 'https://external-api.kalshi.com',
+                    'restRead': 'https://external-api-read.kalshi.com',
+                },
+                'test': {
+                    'rest': 'https://external-api.demo.kalshi.co',
+                    'restRead': 'https://external-api-read.demo.kalshi.co',
+                },
             },
             'api': {
                 'public': {
@@ -1030,7 +1037,8 @@ export default class kalshi extends Exchange {
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const endpoint = '/trade-api/v2/margin/' + this.implodeParams (path, params);
-        let url = this.safeString (this.urls['api'], 'rest', '') + endpoint;
+        const hostKey = (method === 'GET') ? 'restRead' : 'rest';
+        let url = this.safeString (this.urls['api'], hostKey, '') + endpoint;
         const query = this.omit (params, this.extractParams (path));
         let body: Str = undefined;
         let headers: Dict = {};
