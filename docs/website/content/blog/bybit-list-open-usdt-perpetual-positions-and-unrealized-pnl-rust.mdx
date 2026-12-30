@@ -1,0 +1,87 @@
+---
+title: "List open USDT perpetual positions and unrealized PnL — Bybit with CCXT in Rust"
+description: "Authenticate to Bybit in Rust and list open USDT-settled perpetual positions with fetch_positions, including entry price, mark price and unrealized PnL."
+author: CCXT Team
+date: 2026-12-30T09:17:00Z
+tags: [tutorials, rust, bybit, positions, derivatives]
+---
+
+This program lists the open USDT-settled perpetual positions on a Bybit account, with the size, entry price, mark price, unrealized profit or loss, and liquidation price of each.
+
+`fetch_positions` returns a `Vec<Position>`. Called without symbols, Bybit lists the positions of one settle coin at a time. CCXT defaults to USDT, and the program passes `settleCoin` in `params` to make that explicit.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the environment. A read-only key is enough.
+
+```rust
+use std::env;
+
+use ccxt::{Bybit, Config, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut exchange = Bybit::with_config(
+        Config::new()
+            .api_key(&env::var("BYBIT_API_KEY").expect("set BYBIT_API_KEY"))
+            .secret(&env::var("BYBIT_SECRET").expect("set BYBIT_SECRET")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    // Without symbols Bybit lists one settle coin at a time (CCXT defaults to USDT).
+    let positions = exchange
+        .fetch_positions(None, Params::new().with_str("settleCoin", "USDT"))
+        .await?;
+
+    let mut total = 0.0;
+    let mut open = 0;
+    for p in &positions {
+        let contracts = p.contracts.unwrap_or(0.0);
+        if contracts == 0.0 {
+            continue;
+        }
+        let pnl = p.unrealized_pnl.unwrap_or(0.0);
+        total += pnl;
+        open += 1;
+        println!(
+            "{:<16} {:<5} size {contracts} entry {:?} mark {:?} unrealized {pnl:+.2} liquidation {:?}",
+            p.symbol,
+            p.side.as_deref().unwrap_or("-"),
+            p.entry_price,
+            p.mark_price,
+            p.liquidation_price
+        );
+    }
+    println!("{open} open USDT positions, unrealized PnL {total:+.2} USDT");
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+BTC/USDT:USDT    long  size 0.01 entry Some(47250.0) mark Some(48930.5) unrealized +16.81 liquidation Some(38120.4)
+1 open USDT positions, unrealized PnL +16.81 USDT
+```
+
+Unrealized PnL is computed by the exchange from the mark price, not the last traded price, and it changes with every tick. It becomes real only when the position is closed, after fees and funding.
+
+`side` is `long` or `short`. Rows with zero contracts are skipped, because an exchange can return a symbol you have no position in. USDC-settled and inverse positions are not listed; call again with a different `settleCoin` to see those.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

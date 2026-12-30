@@ -1,0 +1,82 @@
+---
+title: "List account balances by currency — OKX with CCXT in Rust"
+description: "Authenticate to OKX with an API key, secret and passphrase in Rust and print the total, free and used balance of every currency with fetch_balance."
+author: CCXT Team
+date: 2026-12-30T09:06:00Z
+tags: [tutorials, rust, okx, balances]
+---
+
+This program signs in to OKX and prints every currency the account holds, with the total, the free amount and the amount tied up in open orders.
+
+OKX needs three credentials: the API key, the secret, and the passphrase you chose when you created the key. In CCXT the passphrase goes in `password`.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` in the environment. A read-only key is enough; do not enable trading or withdrawals for this.
+
+```rust
+use std::env;
+
+use ccxt::{Config, ExchangeRuntime, Okx};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut exchange = Okx::with_config(
+        Config::new()
+            .api_key(&env::var("OKX_API_KEY").expect("set OKX_API_KEY"))
+            .secret(&env::var("OKX_SECRET").expect("set OKX_SECRET"))
+            .password(&env::var("OKX_PASSPHRASE").expect("set OKX_PASSPHRASE")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let balance = match exchange.fetch_balance(()).await {
+        Ok(balance) => balance,
+        Err(e) if e.is("AuthenticationError") => {
+            return Err(format!("check the key, secret and passphrase: {}", e.message).into());
+        }
+        Err(e) => return Err(e.into()),
+    };
+
+    let mut codes: Vec<&String> = balance.total.keys().collect();
+    codes.sort();
+    for code in codes {
+        let total = balance.total[code];
+        if total == 0.0 {
+            continue;
+        }
+        let free = balance.free.get(code).copied().unwrap_or(0.0);
+        let used = balance.used.get(code).copied().unwrap_or(0.0);
+        println!("{code:<8} total {total:<16} free {free:<16} in orders {used}");
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+There is one line per currency with a non-zero total. The output has this shape (the values are illustrative):
+
+```text
+BTC      total 0.05             free 0.04             in orders 0.01
+USDT     total 1250.5           free 1250.5           in orders 0
+```
+
+`fetch_balance` returns three maps keyed by currency code: `total`, `free` and `used`. The program reads the codes from `total` and sorts them, because a `HashMap` has no fixed order.
+
+A wrong key, secret or passphrase surfaces as an `AuthenticationError`, which the program turns into a clearer message. To check demo-trading funds instead, build the exchange with `Config::new().sandbox(true)` and use keys created in OKX demo trading.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

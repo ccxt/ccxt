@@ -1,0 +1,91 @@
+---
+title: "Retry a ticker request after a network error — OKX with CCXT in Rust"
+description: "Wrap fetch_ticker on OKX in a Rust retry loop with exponential backoff that retries network errors and fails fast on everything else."
+author: CCXT Team
+date: 2026-12-30T09:18:00Z
+tags: [tutorials, rust, okx, error-handling, rest-api]
+---
+
+Requests to an exchange fail now and then: a timeout, a dropped connection, a rate limit. Retrying helps with those, but not with a wrong symbol or a bad API key, which fail the same way every time. This program wraps `fetch_ticker` on OKX in a retry loop that tells the two apart.
+
+Every CCXT error has a `kind` and an `is` method that follows the error hierarchy. `e.is("NetworkError")` is true for timeouts, rate limits and exchange outages, the errors worth retrying.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use std::time::Duration;
+
+use ccxt::types::Ticker;
+use ccxt::{ExchangeError, ExchangeRuntime, Okx, Params};
+
+// Retry transient failures only: everything under NetworkError.
+async fn ticker_with_retry(exchange: &mut Okx, symbol: &str) -> Result<Ticker, ExchangeError> {
+    let attempts = 5;
+    let mut delay = Duration::from_millis(500);
+    for attempt in 1..=attempts {
+        match exchange.fetch_ticker(symbol, Params::none()).await {
+            Ok(ticker) => return Ok(ticker),
+            Err(e) if e.is("NetworkError") && attempt < attempts => {
+                eprintln!("attempt {attempt} failed with {}, retrying in {delay:?}", e.kind);
+                tokio::time::sleep(delay).await;
+                delay *= 2;
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    unreachable!("the last attempt always returns")
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // CCXT turns internal panics into Err values. Silence the default hook so the
+    // expected failure below does not also print a panic message.
+    std::panic::set_hook(Box::new(|_| {}));
+
+    let mut exchange = Okx::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    let ticker = ticker_with_retry(&mut exchange, "BTC/USDT").await?;
+    println!("BTC/USDT last {:?} bid {:?} ask {:?}", ticker.last, ticker.bid, ticker.ask);
+
+    // A wrong symbol is not transient, so it fails on the first attempt.
+    match ticker_with_retry(&mut exchange, "NOPE/USDT").await {
+        Ok(_) => println!("unexpected success"),
+        Err(e) => println!("NOPE/USDT failed without retrying: {}", e.kind),
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The first call succeeds and the second fails immediately:
+
+```text
+BTC/USDT last Some(48916.7) bid Some(48916.0) ask Some(48916.1)
+NOPE/USDT failed without retrying: BadSymbol
+```
+
+`BadSymbol` is not a network error, so the loop returns it on the first attempt instead of waiting through four pointless retries. A real network error would print a line per attempt, with the delay doubling from half a second.
+
+Two things about the Rust crate show up here. Match on the error kind, never on message text, which differs between exchanges. And CCXT turns internal panics into `Err` values, so an expected failure would still print a panic message; the program installs an empty panic hook to keep the output clean. That hook also hides panics from your own code, so remove it while debugging.
+
+Do not wrap order placement in a loop like this without a client order id: a timeout does not tell you whether the order was accepted.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
