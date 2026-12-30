@@ -1102,7 +1102,16 @@ export default class bitopro extends Exchange {
         //         }
         //
         const id = this.safeString2 (order, 'id', 'orderId');
-        const timestamp = this.safeInteger2 (order, 'timestamp', 'createdTimestamp');
+        let timestamp = this.safeInteger2 (order, 'timestamp', 'createdTimestamp');
+        let lastTradeTimestamp = this.safeInteger (order, 'updatedTimestamp');
+        // some endpoints return seconds instead of milliseconds, eg. fetchOpenOrders
+        //     "createdTimestamp": 1733122154, "updatedTimestamp": 1733122154
+        if ((timestamp !== undefined) && (timestamp < 100000000000)) {
+            timestamp = timestamp * 1000;
+        }
+        if ((lastTradeTimestamp !== undefined) && (lastTradeTimestamp < 100000000000)) {
+            lastTradeTimestamp = lastTradeTimestamp * 1000;
+        }
         let side = this.safeString (order, 'action');
         if (side === undefined) {
             throw new ExchangeError (this.id + ' parseOrder() returned no side');
@@ -1138,7 +1147,7 @@ export default class bitopro extends Exchange {
             'clientOrderId': undefined,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
-            'lastTradeTimestamp': this.safeInteger (order, 'updatedTimestamp'),
+            'lastTradeTimestamp': lastTradeTimestamp,
             'symbol': symbol,
             'type': type,
             'timeInForce': timeInForce,
