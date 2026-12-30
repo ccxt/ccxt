@@ -478,7 +478,7 @@
     "@scure/base": "2.5.1",
     "@scure/starknet": "2.5.0",
     "undici": "7.30.2",
-    "ws": "8.21.0"
+    "ws": "8.23.4"
   },
   "overrides": {
     "marked": "^4.0.10",
