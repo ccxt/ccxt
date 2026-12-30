@@ -17,6 +17,10 @@ abstract class Exchange extends _Exchange {
         return this.request ('open/candles', [ 'public' ], 'GET', params, { 'cost': 1 });
     }
 
+    publicGetOpenMarkets (params = {}): Promise<List> {
+        return this.request ('open/markets/', [ 'public' ], 'GET', params, { 'cost': 1 });
+    }
+
     publicGetOpenOrderbookBaseQuote (params = {}): Promise<Dict> {
         return this.request ('open/orderbook/{base_quote}', [ 'public' ], 'GET', params, { 'cost': 1 });
     }
@@ -79,6 +83,10 @@ abstract class Exchange extends _Exchange {
 
     privateGetAuthUserOrdersFinished (params = {}): Promise<List> {
         return this.request ('auth/user/orders/finished', [ 'private' ], 'GET', params, { 'cost': 1 });
+    }
+
+    privateGetAuthUserOrdersId (params = {}): Promise<Dict> {
+        return this.request ('auth/user/orders/{id}', [ 'private' ], 'GET', params, { 'cost': 1 });
     }
 
     privateGetAuthUserWalletAddresses (params = {}): Promise<Dict> {

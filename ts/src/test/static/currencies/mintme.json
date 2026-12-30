@@ -441,6 +441,76 @@
             }
         }
     },
+    "CREATORSCLUB": {
+        "info": {
+            "name": "creatorsclub",
+            "type_of_token": "mintme",
+            "can_withdraw": true,
+            "can_deposit": true,
+            "min_withdraw": "0.0001",
+            "max_withdraw": 10000000,
+            "maker_fee": "0.005",
+            "taker_fee": "0.005",
+            "token_address": "0x0960940ce401bf2ef25db0b5e9a025af2e7b378e",
+            "contractAddress": "0x0960940ce401bf2ef25db0b5e9a025af2e7b378e",
+            "id": "CreatorsClub"
+        },
+        "id": "CreatorsClub",
+        "numericId": null,
+        "code": "CREATORSCLUB",
+        "precision": 0.0001,
+        "type": "crypto",
+        "name": "creatorsclub",
+        "active": null,
+        "deposit": true,
+        "withdraw": true,
+        "fee": null,
+        "fees": {},
+        "networks": {
+            "MINTME": {
+                "info": {
+                    "name": "creatorsclub",
+                    "type_of_token": "mintme",
+                    "can_withdraw": true,
+                    "can_deposit": true,
+                    "min_withdraw": "0.0001",
+                    "max_withdraw": 10000000,
+                    "maker_fee": "0.005",
+                    "taker_fee": "0.005",
+                    "token_address": "0x0960940ce401bf2ef25db0b5e9a025af2e7b378e",
+                    "contractAddress": "0x0960940ce401bf2ef25db0b5e9a025af2e7b378e",
+                    "id": "CreatorsClub"
+                },
+                "id": "MINTME",
+                "network": "MINTME",
+                "active": null,
+                "deposit": true,
+                "withdraw": true,
+                "fee": null,
+                "precision": 0.0001,
+                "limits": {
+                    "withdraw": {
+                        "min": null,
+                        "max": 10000000
+                    },
+                    "deposit": {
+                        "min": null,
+                        "max": null
+                    }
+                }
+            }
+        },
+        "limits": {
+            "withdraw": {
+                "min": null,
+                "max": 10000000
+            },
+            "deposit": {
+                "min": null,
+                "max": null
+            }
+        }
+    },
     "DANCE AND MUSIC": {
         "info": {
             "name": "dance and music",

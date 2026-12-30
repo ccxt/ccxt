@@ -1,11 +1,6 @@
 {
     "exchange": "mintme",
     "skipKeys": [],
-    "options": {
-        "tokenTypes": {
-            "Dance and music": "common"
-        }
-    },
     "outputType": "json",
     "apiKey": "key",
     "secret": "secret",
@@ -22,7 +17,7 @@
             {
                 "description": "all fees",
                 "method": "fetchTradingFees",
-                "url": "https://www.mintme.com/dev/api/v2/open/assets/",
+                "url": "https://www.mintme.com/dev/api/v2/open/markets/?offset=0&limit=10000",
                 "input": []
             }
         ],
@@ -279,16 +274,52 @@
                 }
             },
             {
-                "description": "the type of a token is loaded before its first order",
+                "description": "market buy on a bonding curve by cost",
                 "method": "createOrder",
-                "url": "https://www.mintme.com/dev/api/v2/auth/currencies/BITCORN",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders",
                 "input": [
-                    "BITCORN/MINTME",
-                    "limit",
+                    "CREATORSCLUB/MINTME",
+                    "market",
                     "buy",
-                    10,
-                    2
+                    0,
+                    null,
+                    {
+                        "cost": 25.123456
+                    }
                 ],
+                "output": {
+                    "base": "CreatorsClub",
+                    "quote": "MINTME",
+                    "action": "buy",
+                    "amountInput": "25.1234",
+                    "priceInput": "0",
+                    "marketPrice": true,
+                    "donationAmount": ""
+                },
+                "headers": {
+                    "X-API-ID": "key",
+                    "X-API-KEY": "secret"
+                }
+            },
+            {
+                "description": "market sell on a bonding curve",
+                "method": "createOrder",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders",
+                "input": [
+                    "CREATORSCLUB/MINTME",
+                    "market",
+                    "sell",
+                    100
+                ],
+                "output": {
+                    "base": "CreatorsClub",
+                    "quote": "MINTME",
+                    "action": "sell",
+                    "amountInput": "100",
+                    "priceInput": "0",
+                    "marketPrice": true,
+                    "donationAmount": ""
+                },
                 "headers": {
                     "X-API-ID": "key",
                     "X-API-KEY": "secret"
@@ -437,6 +468,17 @@
                 }
             }
         ],
+        "fetchOrder": [
+            {
+                "description": "token with spaces in the name",
+                "method": "fetchOrder",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders/103?base=Dance%20and%20music&quote=MINTME",
+                "input": [
+                    "103",
+                    "DANCE AND MUSIC/MINTME"
+                ]
+            }
+        ],
         "fetchOpenOrders": [
             {
                 "description": "all markets with a limit",
@@ -474,13 +516,26 @@
                 ]
             },
             {
-                "description": "one market",
+                "description": "one market with a limit",
                 "method": "fetchMyTrades",
-                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders/finished?offset=0&limit=101",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders/finished?offset=0&limit=5&base=MINTME&quote=BTC",
                 "input": [
                     "MINTME/BTC",
-                    1798063200000,
+                    null,
                     5
+                ]
+            },
+            {
+                "description": "one market with since and until",
+                "method": "fetchMyTrades",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders/finished?offset=0&limit=101&base=MINTME&quote=BTC&start=1798063201&end=1798149600",
+                "input": [
+                    "MINTME/BTC",
+                    1798063200001,
+                    5,
+                    {
+                        "until": 1798149600000
+                    }
                 ]
             }
         ],

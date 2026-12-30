@@ -2,7 +2,7 @@
 //  ---------------------------------------------------------------------------
 
 import Exchange from './abstract/mintme.js';
-import { ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, ExchangeError, ExchangeNotAvailable, InsufficientFunds, InvalidAddress, InvalidOrder, NotSupported, OrderNotFound, PermissionDenied, RateLimitExceeded } from './base/errors.js';
+import { ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, ExchangeError, ExchangeNotAvailable, InsufficientFunds, InvalidAddress, InvalidOrder, MarketClosed, NotSupported, OrderNotFillable, OrderNotFound, PermissionDenied, RateLimitExceeded, RequestTimeout } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import type { BalanceAccount, Balances, Bool, Currencies, Currency, DepositAddress, Dict, Endpoint, Int, int, List, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction } from './base/types.js';
 
@@ -53,7 +53,7 @@ export default class mintme extends Exchange {
                 'fetchMyTrades': true,
                 'fetchOHLCV': true,
                 'fetchOpenOrders': true,
-                'fetchOrder': false,
+                'fetchOrder': true,
                 'fetchOrderBook': true,
                 'fetchOrders': false,
                 'fetchStatus': false,
@@ -91,6 +91,7 @@ export default class mintme extends Exchange {
                     'get': {
                         'open/assets/': { 'cost': 1 } as Endpoint<Dict>,
                         'open/candles': { 'cost': 1 } as Endpoint<List>,
+                        'open/markets/': { 'cost': 1 } as Endpoint<List>,
                         'open/orderbook/{base_quote}': { 'cost': 1 } as Endpoint<Dict>,
                         'open/summary/': { 'cost': 1 } as Endpoint<List>,
                         'open/ticker/': { 'cost': 1 } as Endpoint<Dict>,
@@ -111,6 +112,7 @@ export default class mintme extends Exchange {
                         'auth/orders/finished': { 'cost': 1 } as Endpoint<List>,
                         'auth/user/orders/active': { 'cost': 1 } as Endpoint<List>,
                         'auth/user/orders/finished': { 'cost': 1 } as Endpoint<List>,
+                        'auth/user/orders/{id}': { 'cost': 1 } as Endpoint<Dict>,
                         'auth/user/wallet/addresses': { 'cost': 1 } as Endpoint<Dict>,
                         'auth/user/wallet/balances': { 'cost': 1 } as Endpoint<Dict>,
                         'auth/user/wallet/history': { 'cost': 1 } as Endpoint<List>,
@@ -175,7 +177,6 @@ export default class mintme extends Exchange {
                     'USDC': [ 'ETH', 'BNB' ],
                     'USDT': [ 'ETH', 'BNB' ],
                 },
-                'tokenTypes': {}, // the types of the tokens by currency id, filled by loadTokenType
             },
             'precisionMode': TICK_SIZE,
             'features': {
@@ -213,7 +214,12 @@ export default class mintme extends Exchange {
                         'untilDays': undefined,
                         'symbolRequired': false,
                     },
-                    'fetchOrder': undefined,
+                    'fetchOrder': {
+                        'marginMode': false,
+                        'trigger': false,
+                        'trailing': false,
+                        'symbolRequired': true,
+                    },
                     'fetchOpenOrders': {
                         'marginMode': false,
                         'limit': 101,
@@ -243,36 +249,45 @@ export default class mintme extends Exchange {
             },
             'exceptions': {
                 'exact': {
-                    'Unauthorized': AuthenticationError,
+                    'ACCESS_DENIED': PermissionDenied,
+                    'AMOUNT_TOO_SMALL': InvalidOrder, // {"result":11,"orderId":null,"message":"Minimum order value needs to be worth 0.01 USD...","errorCode":"AMOUNT_TOO_SMALL"}
+                    'CURRENCY_NOT_FOUND': BadRequest,
+                    'EXECUTION_UNKNOWN': RequestTimeout, // the order may have been placed
+                    'INSUFFICIENT_BALANCE': InsufficientFunds, // {"result":3,"orderId":null,"message":"Insufficient Balance","errorCode":"INSUFFICIENT_BALANCE"}
+                    'INVALID_PARAMETER': BadRequest, // {"message":"Allowed digits is 4","errorCode":"INVALID_PARAMETER","parameter":"amountInput"}
+                    'MARKET_NOT_FOUND': BadSymbol,
+                    'MISSING_PARAMETER': BadRequest,
+                    'NETWORK_UNAVAILABLE': ExchangeNotAvailable,
+                    'NOT_ENOUGH_ORDERS': OrderNotFillable, // {"result":12,"orderId":null,"message":"There are no enough traders to execute your order from.","errorCode":"NOT_ENOUGH_ORDERS"}
+                    'ORDER_FAILED': InvalidOrder,
+                    'ORDER_LIMIT_EXCEEDED': InvalidOrder,
+                    'ORDER_NOT_FOUND': OrderNotFound, // {"message":"Order ID 105, Invalid request","errorCode":"ORDER_NOT_FOUND"}
+                    'PHONE_VERIFICATION_REQUIRED': PermissionDenied, // {"message":"you need to add phone number in your profile","errorCode":"PHONE_VERIFICATION_REQUIRED"}
+                    'PRICE_CHANGED': InvalidOrder,
+                    'TOKEN_NOT_DEPLOYED': BadSymbol,
+                    'TOKEN_NOT_FOUND': BadRequest,
+                    'TOO_MANY_ACTIVE_ORDERS': InvalidOrder,
+                    'TOO_MANY_REQUESTS': RateLimitExceeded, // {"message":"Please wait at least 1 seconds before placing a new order","errorCode":"TOO_MANY_REQUESTS"}
+                    'TRADING_DISABLED': MarketClosed,
+                    'WITHDRAWAL_DISABLED': PermissionDenied,
+                    'WITHDRAWAL_LOCKED': PermissionDenied,
+                    'Unauthorized': AuthenticationError, // {"code":401,"message":"Unauthorized"}
                     'Service unavailable': ExchangeNotAvailable,
                 },
                 'broad': {
-                    'Insufficient Balance': InsufficientFunds, // {"result":3,"orderId":null,"message":"Insufficient Balance"}
-                    'Insufficient balance': InsufficientFunds,
                     'You do not have enough': InsufficientFunds, // {"message":"You do not have enough ETH"}, the balance for the withdrawal fee
-                    'Minimum order value': InvalidOrder, // {"result":11,"orderId":null,"message":"Minimum order value needs to be worth 0.1 USD. At this moment it's 0.000002068 BTC."}
-                    'Order has failed': InvalidOrder, // {"result":2,"orderId":null,"message":"Order has failed. Try again later"}
-                    'Please wait at least': RateLimitExceeded, // {"message":"Please wait at least 1 seconds before placing a new order"}
-                    'add phone number': PermissionDenied, // {"message":"you need to add phone number in your profile"}
-                    'Access denied': PermissionDenied, // {"message":"Order ID 4, Access denied"}
-                    'Market not found': BadSymbol, // {"message":"Order ID 4, Market not found"}
-                    'Currency not found': BadRequest,
-                    'only available for deployed tokens': BadSymbol, // {"message":"API is only available for deployed tokens"}
-                    'not found': BadSymbol, // {"message":"FOO or BTC not found"}
-                    'Order ID': OrderNotFound, // {"message":"Order ID 4, Invalid request"}
                     'Invalid address': InvalidAddress,
+                    'Invalid MINTME address': InvalidAddress,
                     'Invalid BTC address': InvalidAddress,
                     'Invalid ETH address': InvalidAddress,
                     'Invalid BNB address': InvalidAddress,
                     'Invalid SOL address': InvalidAddress,
                     'Invalid CRO address': InvalidAddress,
                     'Invalid AVAX address': InvalidAddress,
+                    'Invalid POL address': InvalidAddress,
                     'Invalid ARB address': InvalidAddress,
                     'Invalid BASE address': InvalidAddress,
                     'Invalid ROBINHOOD address': InvalidAddress,
-                    'Invalid MINTME address': InvalidAddress, // {"message":"Invalid MINTME address"}
-                    'Invalid POL address': InvalidAddress,
-                    'Allowed digits': BadRequest, // {"message":"Allowed digits is 4"}
                 },
             },
         });
@@ -287,49 +302,29 @@ export default class mintme extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
-        const summaryPromise = this.publicGetOpenSummary (this.allMarketsRequest (params));
-        const assetsPromise = this.publicGetOpenAssets ();
-        const [ summary, assets ] = await Promise.all ([ summaryPromise, assetsPromise ]);
-        //
-        // summary
+        const response = await this.publicGetOpenMarkets (this.allMarketsRequest (params));
         //
         //     [
         //         {
-        //             "trading_pairs": "MINTME_USDT",
-        //             "type": "spot",
-        //             "last_price": "0.001062",
-        //             "base_currency": "MINTME",
-        //             "quote_currency": "USDT",
-        //             "lowest_ask": "0.001062000000000000",
-        //             "highest_bid": "0.000950000000000000",
-        //             "base_volume": "302.8248",
-        //             "quote_volume": "0.3215999376",
-        //             "price_change_percent_24h": 0,
-        //             "highest_price_24h": "0.001062",
-        //             "lowest_price_24h": "0.001062"
+        //             "market": "MINTME_USDT",
+        //             "base": "MINTME",
+        //             "quote": "USDT",
+        //             "type": "order_book", // or bonding_curve
+        //             "trading": true,
+        //             "price_precision": 6, // null on a bonding curve
+        //             "amount_precision": 4,
+        //             "min_amount": "0.001",
+        //             "min_order_value": "0.010008",
+        //             "min_order_value_usd": "0.01",
+        //             "order_types": [ "limit", "market" ],
+        //             "maker_fee": "0.005", // null on a bonding curve
+        //             "taker_fee": "0.005",
+        //             "websocket_market": "WEBUSDT",
+        //             "min_order_value_currency": "USDT"
         //         }
         //     ]
         //
-        // assets, see fetchCurrencies
-        //
-        const entries: Dict[] = this.toArray (summary);
-        const result: Market[] = [];
-        for (let i = 0; i < entries.length; i++) {
-            const entry = entries[i];
-            const baseId = this.safeString (entry, 'base_currency', '');
-            const quoteId = this.safeString (entry, 'quote_currency', '');
-            const baseAsset = this.safeDict (assets, baseId);
-            const quoteAsset = this.safeDict (assets, quoteId);
-            if ((baseAsset === undefined) || (quoteAsset === undefined)) {
-                continue; // a token that is not deployed yet, orders are not accepted
-            }
-            const market = this.parseMarket (this.extend (entry, {
-                'base_asset': baseAsset,
-                'quote_asset': quoteAsset,
-            }));
-            result.push (market);
-        }
-        return result;
+        return this.parseMarkets (response);
     }
 
     /**
@@ -348,16 +343,14 @@ export default class mintme extends Exchange {
     }
 
     override parseMarket (market: Dict): Market {
-        const marketId = this.safeString (market, 'trading_pairs');
-        const baseId = this.safeString (market, 'base_currency');
-        const quoteId = this.safeString (market, 'quote_currency');
+        const marketId = this.safeString (market, 'market');
+        const baseId = this.safeString (market, 'base');
+        const quoteId = this.safeString (market, 'quote');
         const base = this.safeCurrencyCode (baseId);
         const quote = this.safeCurrencyCode (quoteId);
         if ((base === undefined) || (quote === undefined)) {
             return undefined;
         }
-        const baseAsset = this.safeDict (market, 'base_asset', {});
-        const quoteAsset = this.safeDict (market, 'quote_asset', {});
         return this.safeMarketStructure ({
             'id': marketId,
             'symbol': base + '/' + quote,
@@ -373,12 +366,12 @@ export default class mintme extends Exchange {
             'swap': false,
             'future': false,
             'option': false,
-            'active': true,
+            'active': this.safeBool (market, 'trading'),
             'contract': false,
             'linear': undefined,
             'inverse': undefined,
-            'taker': this.safeNumber (baseAsset, 'taker_fee'),
-            'maker': this.safeNumber (baseAsset, 'maker_fee'),
+            'taker': this.safeNumber (market, 'taker_fee'),
+            'maker': this.safeNumber (market, 'maker_fee', this.safeNumber (market, 'taker_fee')),
             'percentage': true,
             'tierBased': false,
             'feeSide': 'get',
@@ -388,10 +381,8 @@ export default class mintme extends Exchange {
             'strike': undefined,
             'optionType': undefined,
             'precision': {
-                // min_withdraw is the smallest unit of an asset, orders with more digits are rejected with "Allowed digits is 8"
-                // the order book of a token can contain finer prices from the website
-                'amount': this.safeNumber (baseAsset, 'min_withdraw'),
-                'price': this.safeNumber (quoteAsset, 'min_withdraw'),
+                'amount': this.parseNumber (this.parsePrecision (this.safeString (market, 'amount_precision'))),
+                'price': this.parseNumber (this.parsePrecision (this.safeString (market, 'price_precision'))),
             },
             'limits': {
                 'leverage': {
@@ -399,7 +390,7 @@ export default class mintme extends Exchange {
                     'max': undefined,
                 },
                 'amount': {
-                    'min': undefined,
+                    'min': this.safeNumber (market, 'min_amount'),
                     'max': this.parseNumber ('99999999.9999'),
                 },
                 'price': {
@@ -407,12 +398,12 @@ export default class mintme extends Exchange {
                     'max': this.parseNumber ('99999999.9999'),
                 },
                 'cost': {
-                    'min': undefined, // 0.1 USD converted to the quote currency at the time of the order
+                    'min': this.safeNumber (market, 'min_order_value'), // follows a value in USD
                     'max': undefined,
                 },
             },
             'created': undefined,
-            'info': this.omit (market, [ 'base_asset', 'quote_asset' ]),
+            'info': market,
         });
     }
 
@@ -531,32 +522,30 @@ export default class mintme extends Exchange {
      */
     override async fetchTradingFees (params: Dict = {}): Promise<TradingFees> {
         await this.loadMarkets ();
-        const response = await this.publicGetOpenAssets (params);
+        const response = await this.publicGetOpenMarkets (this.allMarketsRequest (params));
         //
-        //     {
-        //         "MINTME": {
-        //             "name": "mintme coin",
-        //             "can_withdraw": true,
-        //             "can_deposit": true,
-        //             "min_withdraw": "0.0001",
-        //             "maker_fee": "0.005",
+        //     [
+        //         {
+        //             "market": "MINTME_USDT",
+        //             "type": "order_book",
+        //             "maker_fee": "0.005", // null on a bonding curve
         //             "taker_fee": "0.005",
-        //             "unified_cryptoasset_id": 3361
+        //             ... // see fetchMarkets
         //         }
-        //     }
+        //     ]
         //
+        const entries: Dict[] = this.toArray (response);
         const result: Dict = {};
-        const symbols = this.symbols;
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
-            const market = this.market (symbol);
-            const baseId = this.safeString (market, 'baseId', '');
-            const asset = this.safeDict (response, baseId, {});
+        for (let i = 0; i < entries.length; i++) {
+            const entry = entries[i];
+            const market = this.safeMarket (this.safeString (entry, 'market'), undefined, '_');
+            const symbol = this.safeString (market, 'symbol', '');
+            const taker = this.safeNumber (entry, 'taker_fee');
             result[symbol] = {
-                'info': asset,
+                'info': entry,
                 'symbol': symbol,
-                'maker': this.safeNumber (asset, 'maker_fee'),
-                'taker': this.safeNumber (asset, 'taker_fee'),
+                'maker': this.safeNumber (entry, 'maker_fee', taker),
+                'taker': taker,
                 'percentage': true,
                 'tierBased': false,
             };
@@ -619,7 +608,7 @@ export default class mintme extends Exchange {
         const tickers: Dict[] = [];
         for (let i = 0; i < entries.length; i++) {
             const marketId = this.safeString (entries[i], 'trading_pairs');
-            // leave out the tokens that are not deployed yet, see fetchMarkets
+            // leave out the markets that are not in fetchMarkets
             if (this.safeList (this.markets_by_id, marketId as string) !== undefined) {
                 tickers.push (entries[i]);
             }
@@ -771,8 +760,9 @@ export default class mintme extends Exchange {
         } else {
             timestamp = this.safeTimestamp (trade, 'timestamp');
             side = this.parseOrderSide (this.safeString (trade, 'side'));
-            // the fee is taken from the received currency
-            const feeCurrency = (side === 'sell') ? this.safeString (marketResolved, 'quote') : this.safeString (marketResolved, 'base');
+            // the fee is taken from the received currency, but always from the quote currency on a bonding curve
+            const isQuoteFee = (side === 'sell') || this.isBondingCurveMarket (marketResolved);
+            const feeCurrency = isQuoteFee ? this.safeString (marketResolved, 'quote') : this.safeString (marketResolved, 'base');
             fee = {
                 'cost': this.safeString (trade, 'fee'),
                 'currency': feeCurrency,
@@ -939,15 +929,15 @@ export default class mintme extends Exchange {
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount how much of currency you want to trade in units of base currency, the part of a market order that exceeds the order book stays open at the last matched price
+     * @param {float} amount how much of currency you want to trade in units of base currency, not used by market buy orders of tokens on a bonding curve
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {float} [params.cost] *bonding curve market buy only* the amount of the quote currency to spend
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     override async createOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        await this.loadTokenType (symbol);
         const request = this.createOrderRequest (symbol, type, side, amount, price, params);
         const response = await this.privatePostAuthUserOrders (request);
         //
@@ -981,7 +971,6 @@ export default class mintme extends Exchange {
             const amount = this.safeNumber (rawOrder, 'amount');
             const price = this.safeNumber (rawOrder, 'price');
             const orderParams = this.safeDict (rawOrder, 'params', {});
-            await this.loadTokenType (symbol);
             ordersRequests.push (this.createOrderRequest (symbol, orderType, side, amount, price, orderParams));
             symbols.push (symbol);
         }
@@ -1007,46 +996,14 @@ export default class mintme extends Exchange {
     /**
      * @ignore
      * @method
-     * @name mintme#loadTokenType
-     * @description loads the type of the base token of a market once, the public endpoints do not tell the tokens that are traded on a bonding curve from the other tokens
-     * @see https://www.mintme.com/dev/documentation/v2
-     * @param {string} symbol unified symbol of the market
-     * @returns {string|undefined} the type of the token, undefined for a coin
+     * @name mintme#isBondingCurveMarket
+     * @description checks if the token of a market is sold on a bonding curve, such a market has no order book and the curve sets the price
+     * @param {object} market a market structure
+     * @returns {boolean} true for a bonding curve market
      */
-    async loadTokenType (symbol: string): Promise<Str> {
-        const market = this.market (symbol);
-        const baseId = this.safeString (market, 'baseId', '');
-        const baseCurrency = this.currency (this.safeString (market, 'base', ''));
-        const info = this.safeDict (baseCurrency, 'info', {});
-        const isToken = (this.safeString (info, 'type_of_token') !== undefined);
-        if (!isToken) {
-            return undefined;
-        }
-        const tokenTypes = this.safeDict (this.options, 'tokenTypes', {});
-        const cachedType = this.safeString (tokenTypes, baseId);
-        if (cachedType !== undefined) {
-            return cachedType;
-        }
-        const response = await this.privateGetAuthCurrenciesName ({ 'name': baseId });
-        //
-        //     {
-        //         "id": 3,
-        //         "name": "BITCORN",
-        //         "symbol": "BITCORN",
-        //         "type": "common", // or bonding-curve
-        //         "networks": [ "MINTME" ]
-        //     }
-        //
-        const tokenType = this.safeString (response, 'type');
-        if (tokenType === undefined) {
-            throw new ExchangeError (this.id + ' createOrder() could not load the type of the token ' + baseId);
-        }
-        this.lockId ();
-        const updatedTypes = this.extend (this.safeDict (this.options, 'tokenTypes', {}), {});
-        updatedTypes[baseId] = tokenType;
-        this.options['tokenTypes'] = updatedTypes;
-        this.unlockId ();
-        return tokenType;
+    isBondingCurveMarket (market: Market): boolean {
+        const info = this.safeDict (market, 'info', {});
+        return this.safeString (info, 'type') === 'bonding_curve';
     }
 
     /**
@@ -1068,12 +1025,17 @@ export default class mintme extends Exchange {
         if (!isMarketOrder && (type !== 'limit')) {
             throw new InvalidOrder (this.id + ' createOrder() does not support ' + type + ' orders, only limit and market orders are supported');
         }
-        const baseId = this.safeString (market, 'baseId', '');
-        const tokenTypes = this.safeDict (this.options, 'tokenTypes', {});
-        const isBondingCurve = (this.safeString (tokenTypes, baseId) === 'bonding-curve');
-        if (isBondingCurve && !(isMarketOrder && (side === 'sell'))) {
-            // the exchange ignores the price and reads the amount of a buy order as the amount of the quote currency to spend
-            throw new NotSupported (this.id + ' createOrder() only supports market sell orders for ' + baseId + ', the token is traded on a bonding curve');
+        const isBondingCurve = this.isBondingCurveMarket (market);
+        if (isBondingCurve && !isMarketOrder) {
+            throw new NotSupported (this.id + ' createOrder() only supports market orders for ' + symbol + ', the token is sold on a bonding curve');
+        }
+        const cost = this.safeString (params, 'cost');
+        const isBuyByCost = isBondingCurve && (side === 'buy');
+        if (isBuyByCost && (cost === undefined)) {
+            throw new ArgumentsRequired (this.id + ' createOrder() requires a params["cost"] argument for market buy orders of ' + symbol + ', the amount of the quote currency to spend, because the token is sold on a bonding curve');
+        }
+        if (!isBuyByCost && (cost !== undefined)) {
+            throw new NotSupported (this.id + ' createOrder() supports params["cost"] only for market buy orders of tokens on a bonding curve');
         }
         const triggerPrice = this.safeStringN (params, [ 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice' ]);
         if (triggerPrice !== undefined) {
@@ -1084,13 +1046,15 @@ export default class mintme extends Exchange {
         if (postOnly || (timeInForce !== 'GTC')) {
             throw new NotSupported (this.id + ' createOrder() only supports the GTC timeInForce');
         }
-        const query = this.omit (params, [ 'timeInForce', 'postOnly' ]);
+        const query = this.omit (params, [ 'timeInForce', 'postOnly', 'cost' ]);
+        // the exchange applies the same precision to the amount to spend
+        const amountString = isBuyByCost ? cost : this.numberToString (amount);
         // the exchange requires all of the fields below, a market order has to be sent with a zero price
         const request: Dict = {
             'base': market['baseId'],
             'quote': market['quoteId'],
             'action': side,
-            'amountInput': this.amountToPrecision (symbol, amount),
+            'amountInput': this.amountToPrecision (symbol, amountString),
             'priceInput': '0',
             'marketPrice': isMarketOrder,
             'donationAmount': '',
@@ -1175,6 +1139,52 @@ export default class mintme extends Exchange {
 
     /**
      * @method
+     * @name mintme#fetchOrder
+     * @description fetches information on an order made by the user, an order that was canceled before any part of it was filled is not kept by the exchange
+     * @see https://www.mintme.com/dev/documentation/v2
+     * @param {string} id order id
+     * @param {string} symbol unified symbol of the market the order was made in
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    override async fetchOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
+        if (symbol === undefined) {
+            throw new ArgumentsRequired (this.id + ' fetchOrder() requires a symbol argument');
+        }
+        await this.loadMarkets ();
+        const market = this.market (symbol);
+        const request: Dict = {
+            'id': id,
+            'base': market['baseId'],
+            'quote': market['quoteId'],
+        };
+        const response = await this.privateGetAuthUserOrdersId (this.extend (request, params));
+        //
+        //     {
+        //         "type": "limit",
+        //         "status": "partially_filled",
+        //         "amount": "5.000000000000000000",
+        //         "filledAmount": "2.000000000000000000",
+        //         "remainingAmount": "3.000000000000000000",
+        //         "averagePrice": "0.000100000000000000",
+        //         "id": 103,
+        //         "timestamp": 1798640540,
+        //         "createdTimestamp": 1798640533,
+        //         "side": 2,
+        //         "fee": "0.004000000000000000",
+        //         "market": {
+        //             "base": { "id": 1, "name": "MintMe Coin", "symbol": "MINTME", "assetMoneySymbol": "MINTME", "blockchainMoneySymbol": "MINTME" },
+        //             "quote": { "id": 2, "name": "Bitcoin", "symbol": "BTC", "assetMoneySymbol": "BTC", "blockchainMoneySymbol": "BTC" }
+        //         },
+        //         "feeCurrency": "MINTME",
+        //         "price": "0.0001"
+        //     }
+        //
+        return this.parseOrder (response, market);
+    }
+
+    /**
+     * @method
      * @name mintme#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://www.mintme.com/dev/documentation/v2
@@ -1238,6 +1248,7 @@ export default class mintme extends Exchange {
         // createOrder, createOrders
         //
         //     { "result": 1, "orderId": 4, "message": "Order Created" }
+        //     { "result": 1, "orderId": 102, "message": "Only a part of this market order was filled...", "status": "cancelled", "filledAmount": "6", "remainingAmount": "4" }
         //
         // cancelOrder, cancelOrders
         //
@@ -1259,16 +1270,47 @@ export default class mintme extends Exchange {
         //         "price": "0.0001"
         //     }
         //
+        // fetchOrder
+        //
+        //     {
+        //         "type": "limit",
+        //         "status": "partially_filled",
+        //         "amount": "5.000000000000000000",
+        //         "filledAmount": "2.000000000000000000",
+        //         "remainingAmount": "3.000000000000000000",
+        //         "averagePrice": "0.000100000000000000",
+        //         "id": 103,
+        //         "timestamp": 1798640540,
+        //         "createdTimestamp": 1798640533,
+        //         "side": 2,
+        //         "fee": "0.004000000000000000",
+        //         "market": {
+        //             "base": { "id": 1, "name": "MintMe Coin", "symbol": "MINTME", "assetMoneySymbol": "MINTME", "blockchainMoneySymbol": "MINTME" },
+        //             "quote": { "id": 2, "name": "Bitcoin", "symbol": "BTC", "assetMoneySymbol": "BTC", "blockchainMoneySymbol": "BTC" }
+        //         },
+        //         "feeCurrency": "MINTME",
+        //         "price": "0.0001"
+        //     }
+        //
         const marketResolved = this.safeMarket (this.parseMarketId (order), market, '_');
         const timestamp = this.safeTimestamp (order, 'createdTimestamp');
         const result = this.safeString (order, 'result');
-        let status: Str = undefined;
-        let orderType: Str = undefined;
-        if (timestamp !== undefined) {
+        let status = this.parseOrderStatus (this.safeString (order, 'status'));
+        let orderType = this.safeString (order, 'type');
+        if ((status === undefined) && (timestamp !== undefined)) {
+            // fetchOpenOrders
             status = 'open';
             orderType = 'limit';
         } else if ((result !== undefined) && (result !== '1')) {
             status = 'rejected';
+        }
+        const feeCurrencyId = this.safeString (order, 'feeCurrency');
+        let fee: NullableDict = undefined;
+        if (feeCurrencyId !== undefined) {
+            fee = {
+                'cost': this.safeNumber (order, 'fee'),
+                'currency': this.safeCurrencyCode (feeCurrencyId),
+            };
         }
         return this.safeOrder ({
             'info': order,
@@ -1287,13 +1329,31 @@ export default class mintme extends Exchange {
             'triggerPrice': undefined,
             'amount': undefined,
             'cost': undefined,
-            'average': undefined,
-            'filled': undefined,
-            'remaining': this.safeString (order, 'amount'),
+            'average': this.safeString (order, 'averagePrice'),
+            'filled': this.safeString (order, 'filledAmount'),
+            'remaining': this.safeString2 (order, 'remainingAmount', 'amount'),
             'status': status,
-            'fee': undefined,
+            'fee': fee,
             'trades': undefined,
         }, marketResolved);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name mintme#parseOrderStatus
+     * @description parses the status of an order
+     * @param {string} status the exchange-specific status
+     * @returns {string|undefined} the unified status
+     */
+    parseOrderStatus (status: Str): Str {
+        const statuses: Dict = {
+            'open': 'open',
+            'partially_filled': 'open',
+            'filled': 'closed',
+            'cancelled': 'canceled',
+        };
+        return this.safeString (statuses, status, status);
     }
 
     /**
@@ -1305,14 +1365,27 @@ export default class mintme extends Exchange {
      * @param {int} [since] the earliest time in ms to fetch trades for
      * @param {int} [limit] the maximum number of trades structures to retrieve
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] the latest time in ms to fetch trades for
      * @param {int} [params.offset] the number of the most recent trades to skip
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     override async fetchMyTrades (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
         await this.loadMarkets ();
         const market = this.marketOrNull (symbol);
-        const request = this.pageRequest (symbol, since, limit);
-        const response = await this.privateGetAuthUserOrdersFinished (this.extend (request, params));
+        const request = this.pageRequest (undefined, since, limit);
+        if (market !== undefined) {
+            request['base'] = this.safeString (market, 'baseId');
+            request['quote'] = this.safeString (market, 'quoteId');
+        }
+        if (since !== undefined) {
+            request['start'] = this.parseToInt (Math.ceil (since / 1000));
+        }
+        const until = this.safeInteger2 (params, 'until', 'till');
+        const query = this.omit (params, [ 'until', 'till' ]);
+        if (until !== undefined) {
+            request['end'] = this.parseToInt (until / 1000);
+        }
+        const response = await this.privateGetAuthUserOrdersFinished (this.extend (request, query));
         //
         //     [
         //         {
@@ -1681,20 +1754,21 @@ export default class mintme extends Exchange {
         }
         //
         //     {"code":401,"message":"Unauthorized"}
-        //     {"message":"Please wait at least 1 seconds before placing a new order"}
+        //     {"message":"Please wait at least 1 seconds before placing a new order","errorCode":"TOO_MANY_REQUESTS"}
         //     {"error":"Minimum withdrawal amount is 10 MINTME"}
-        //     {"result":3,"orderId":null,"message":"Insufficient Balance"}
+        //     {"result":3,"orderId":null,"message":"Insufficient Balance","errorCode":"INSUFFICIENT_BALANCE"}
         //
         const result = this.safeString (response, 'result');
         const isRejected = (result !== undefined) && (result !== '1');
-        const message = this.safeString2 (response, 'message', 'error');
-        // the withdrawal endpoint can return an error with the http status 200
-        const isUnverified = (message !== undefined) && (message.indexOf ('add phone number') >= 0);
-        if (isRejected || isUnverified || (code >= 400)) {
+        // an error can come with the http status 200
+        const errorCode = this.safeString (response, 'errorCode');
+        if (isRejected || (errorCode !== undefined) || (code >= 400)) {
+            const message = this.safeString2 (response, 'message', 'error');
             const feedback = this.id + ' ' + body;
-            this.throwExactlyMatchedException (this.exceptions['exact'], message, feedback);
             this.throwBroadlyMatchedException (this.exceptions['broad'], message, feedback);
-            if (isRejected) {
+            this.throwExactlyMatchedException (this.exceptions['exact'], errorCode, feedback);
+            this.throwExactlyMatchedException (this.exceptions['exact'], message, feedback);
+            if (code < 400) {
                 throw new ExchangeError (feedback); // unknown message
             }
         }
