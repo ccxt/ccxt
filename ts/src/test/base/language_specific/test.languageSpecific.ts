@@ -39,6 +39,7 @@ async function testLanguageSpecific () {
     await testFetchTradesDiagnostics ();
     await testValidateServerSsl ();
     await testUndiciBody ();
+    testFilterByLimitZero ();
     // testConfig ();
 }
 
