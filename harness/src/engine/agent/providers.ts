@@ -164,6 +164,7 @@ class AnthropicProvider implements Provider {
         const m = await stream.finalMessage();
         const text = m.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
         const calls = m.content.flatMap((b) => (b.type === 'tool_use' ? [{ id: b.id, name: b.name, args: b.input }] : []));
+        if ((m.stop_reason as string) === 'model_context_window_exceeded') throw Object.assign(new Error('The conversation is too long for this model.'), { code: 'context_length_exceeded' });
         const stop = m.stop_reason === 'tool_use' ? 'tools' : m.stop_reason === 'max_tokens' ? 'length' : m.stop_reason === 'refusal' ? 'refusal' : 'end';
         const cached = m.usage.cache_read_input_tokens ?? 0;
         return {
@@ -173,7 +174,7 @@ class AnthropicProvider implements Provider {
         };
       } catch (e) {
         // The SDK retries failed requests. What is left is a tool input it could not parse or a dropped stream.
-        if (e instanceof Anthropic.APIError || req.signal.aborted || shown || attempt >= 2) throw e;
+        if (e instanceof Anthropic.APIError || (e as any)?.code || req.signal.aborted || shown || attempt >= 2) throw e;
       }
     }
   }

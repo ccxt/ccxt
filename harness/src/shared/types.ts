@@ -392,12 +392,25 @@ export interface TelegramView {
 /** Saved with the settings. No answer yet means nothing is sent. */
 export interface UsageSettings { allowed: boolean; id?: string; counted?: boolean; last?: string }
 
+export type MemoryKind = 'you' | 'lessons';
+export interface MemoryView {
+  you: string;
+  lessons: string;
+  limits: Record<MemoryKind, number>;
+  /** Written after reading outside text, so the user has to say yes before every chat gets it. */
+  unsure: { kind: MemoryKind; text: string }[];
+}
+
+/** How often the AI looks in by itself, and between which local times. 0 minutes is never. */
+export interface Heartbeat { minutes: number; from: string; to: string }
+
 export interface Settings {
   accounts: AccountConfig[];
   providers: ProviderConfig[];
   activeProvider?: string;
   mcp: McpServerConfig[];
   maxWakesPerHour: number;
+  heartbeat?: Heartbeat;
   look?: Look;
   /** Disk space recordings may use. */
   recordingLimitGb?: number;
@@ -429,6 +442,7 @@ export interface Snapshot {
   panels: PanelSpec[];
   recordings: { markets: RecordingView[]; usedBytes: number };
   playbooks: { name: string; summary: string; own: boolean }[];
+  memory: MemoryView;
   equity: [number, number][];
   /** This build can count usage, so the user may be asked. */
   countsUsage: boolean;

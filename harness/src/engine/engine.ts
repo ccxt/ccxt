@@ -1,13 +1,15 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import type { AccountConfig, Approval, Desk, Limits, Notice, OrderRecord, PanelSpec, ProviderConfig, ProxyConfig, Secrets, Settings, Snapshot, WidgetSpec } from '../shared/types';
+import type { AccountConfig, Approval, Desk, Limits, MemoryKind, Notice, OrderRecord, PanelSpec, ProviderConfig, ProxyConfig, Secrets, Settings, Snapshot, WidgetSpec } from '../shared/types';
 import { Agent, explain } from './agent/agent';
 import { ChatGPT, type Tokens } from './agent/chatgpt';
 import { makeProvider, PRESETS } from './agent/providers';
 import { buildTools, external, compareMarkets, scanArbitrage, searchPrediction } from './agent/tools';
 import { tryExchange, Markets, parseTopic } from './markets';
+import { checkInText, HEARTBEAT, isDue } from './heartbeat';
 import { Mcp } from './mcp';
+import { Memory } from './memory';
 import { News } from './news';
 import { release, version } from '../shared/release';
 import { readFiles } from '../shared/files';
@@ -43,6 +45,7 @@ export class Engine {
   readonly news: News;
   readonly mcp: Mcp;
   readonly telegram: Telegram;
+  readonly memory: Memory;
   settings: Settings;
   private desks: Desk[];
   private agents = new Map<string, Agent>();
@@ -63,6 +66,9 @@ export class Engine {
   private chartNews = new Map<string, string[]>();
   private followers = new Map<string, NodeJS.Timeout>();
   private equityTimer = setInterval(() => this.recordEquity(), 60_000);
+  /** The clock is read each time, because a timer of hours stands still while the computer sleeps. */
+  private heartbeatTimer = setInterval(() => process.uptime() > 120 && this.heartbeat(), 30_000);
+  private beat: { last: number; ping: number; equity?: number };
 
   constructor(dir: string, private secrets: Secrets, private playbookDir: string, private emit: Emit) {
     this.store = new Store(dir);
@@ -75,6 +81,9 @@ export class Engine {
       mcp: [],
       maxWakesPerHour: 12,
     });
+    this.memory = new Memory(this.store, () => this.dirty.add('memory'));
+    this.beat = this.store.read('heartbeat.json', { last: Date.now(), ping: Date.now() });
+    this.store.write('heartbeat.json', this.beat);
     this.desks = this.store.read<Desk[]>('desks.json', []);
     if (!this.desks.length) this.desks = [this.blankDesk('New desk')];
     // Drawings saved by earlier versions were all made by the AI and had no id.
@@ -209,7 +218,8 @@ export class Engine {
         this.store.writeText(`playbooks/${name}.md`, text);
         this.dirty.add('playbooks');
       },
-      remember: (fact) => this.store.writeText('notes.md', `${(this.store.readText('notes.md') ?? '').slice(-6000)}- ${fact.replace(/\s+/g, ' ')}\n`),
+      remember: (kind, change, outside) => this.memory.change(kind, change, outside),
+      searchChats: (query, limit) => this.searchChats(query, limit),
       addPaperAccount: (exchange, name, start) => {
         if (this.settings.accounts.some((a) => a.name.toLowerCase() === name.toLowerCase())) throw new Error(`There is already an account called "${name}"`);
         const id = uid('paper');
@@ -241,14 +251,15 @@ export class Engine {
           const config = this.settings.providers.find((p) => p.id === this.settings.activeProvider);
           return config && { config, key: this.keyOf(config) };
         },
-        notes: () => this.store.readText('notes.md') ?? '',
-        state: (id) => this.deskState(id),
+        memory: (outside) => this.memory.text(outside),
+        state: (id, peek) => this.deskState(id, peek),
         tools: this.tools,
         chat: (id, item) => {
           const desk = this.desk(id);
           const at = desk.chat.findIndex((c) => c.id === item.id);
           if (at >= 0) desk.chat[at] = item;
           else desk.chat = [...desk.chat, item].slice(-400);
+          if (item.role === 'user' || item.role === 'assistant') this.store.append(`chats/${id}.jsonl`, { time: item.time, role: item.role, text: item.text, outside: this.agents.get(id)?.outside || undefined });
           this.emit('chat', { deskId: id, item });
           this.dirty.add('desks');
         },
@@ -262,10 +273,10 @@ export class Engine {
   }
 
   /** What the AI needs to know at the start of each turn, kept small because it is sent every time. */
-  private deskState(deskId: string) {
+  private deskState(deskId: string, peek = false) {
     const desk = this.desk(deskId);
     const news = this.chartNews.get(deskId);
-    this.chartNews.delete(deskId);
+    if (!peek) this.chartNews.delete(deskId);
     return {
       time: new Date().toISOString(),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -276,7 +287,7 @@ export class Engine {
       recording: this.recorder.views().filter((r) => r.on).map((r) => `${r.symbol} on ${r.exchange}`),
       layout: desk.widgets.map((w) => ({ id: w.kind === 'chart' ? w.id : undefined, kind: w.kind, props: w.props, x: w.x, y: w.y, w: w.w, h: w.h, onScreen: this.seen(w.id) })),
       drawings: Object.fromEntries(Object.entries(desk.drawings ?? {}).map(([k, list]) => [k, list.map((d) => ({ ...d, pricesNow: ['trend', 'channel', 'fib'].includes(d.kind) ? drawingLines(d, Date.now()).map((l) => `${l.name} ${Number(l.price.toPrecision(7))}`).join(', ') : undefined }))])),
-      userOnCharts: news,
+      userOnCharts: peek ? undefined : news,
       mcpServers: this.mcp.views().map((m) => ({ name: m.name, status: m.status, tools: m.tools, events: m.events })),
       playbooks: this.playbooks().map((p) => `${p.name}: ${p.summary}`),
     };
@@ -405,7 +416,7 @@ export class Engine {
   /** An unattended AI turn. Rate-limited because each one costs the user money. */
   private wake(deskId: string, text: string, outside: boolean) {
     if (!this.desks.some((d) => d.id === deskId)) return;
-    this.wakes = this.wakes.filter((t) => t > Date.now() - 3_600_000);
+    this.trimWakes();
     if (this.wakes.length >= this.settings.maxWakesPerHour) {
       this.notice('warn', 'The AI was not woken', `It already woke ${this.wakes.length} times in the last hour, which is your limit. The event was: ${text.slice(0, 200)}`, deskId);
       return;
@@ -414,6 +425,58 @@ export class Engine {
     const agent = this.agent(deskId);
     agent.say('event', text.replace(/<[^>]+>/g, '').trim().slice(0, 600));
     agent.send({ text, attended: false, external: outside });
+  }
+
+  private trimWakes() {
+    this.wakes = this.wakes.filter((t) => t > Date.now() - 3_600_000);
+  }
+
+  /** Once every few hours the AI looks in by itself, on the desk the user last wrote on, for all desks together. */
+  private heartbeat(now = Date.now()) {
+    const lastWrote = (d: Desk) => d.chat.findLast((c) => c.role === 'user')?.time ?? 0;
+    const desk = this.desks.reduce((a, b) => (lastWrote(b) > lastWrote(a) ? b : a), this.desks[0]);
+    const h = this.settings.heartbeat ?? HEARTBEAT;
+    if (!desk || !lastWrote(desk) || !this.settings.activeProvider || !isDue(h, Math.max(this.beat.last, lastWrote(desk)), now)) return;
+    this.trimWakes();
+    const agent = this.agent(desk.id);
+    if (agent.busy || this.wakes.length >= this.settings.maxWakesPerHour) return;
+    this.wakes.push(now);
+    const views = this.orders.views();
+    const equity = views.length && !views.some((v) => v.error || !v.dayStartUsd) ? Math.round(views.reduce((s, v) => s + v.equityUsd, 0) * 100) / 100 : undefined;
+    const since = this.beat.last;
+    const orders = this.orders.records.filter((o) => Math.max(o.time, o.filledAt ?? 0) > since);
+    const all = [...this.strategies.views.values()];
+    const facts = [
+      `Time since then: ${Math.round((now - since) / 60_000)} minutes`,
+      `Value of all accounts: ${equity === undefined ? 'not all accounts answered' : `$${equity}${this.beat.equity === undefined ? '' : `, it was $${this.beat.equity}`}`}`,
+      `Orders placed or filled: ${orders.length ? orders.slice(-15).map((o) => `${o.side} ${o.amount} ${o.symbol} (${o.status}, by ${o.source})`).join('; ') : 'none'}`,
+      `Strategies on all desks: ${all.length ? all.slice(0, 20).map((s) => `${s.name}: ${s.status}${s.error ? `, ${s.error.slice(0, 120)}` : ''}`).join('; ') : 'none'}`,
+      `Watches on all desks: ${this.watches.all.length || 'none'}`,
+      `Waiting for the user's yes: ${this.approvals.size || 'nothing'}`,
+    ];
+    const text = checkInText(facts, this.beat.ping, now);
+    this.beat = { ...this.beat, last: now, equity: equity ?? this.beat.equity };
+    this.store.write('heartbeat.json', this.beat);
+    agent.say('event', `Check-in, every ${h.minutes < 120 ? `${h.minutes} minutes` : `${Number((h.minutes / 60).toFixed(1))} hours`}. You can change this in Settings, Memory and check-ins.`);
+    agent.send({
+      text, attended: false, external: false,
+      checkIn: (said) => {
+        this.beat.ping = Date.now();
+        this.store.write('heartbeat.json', this.beat);
+        this.notice('info', `Check-in: ${desk.name}`, said.length > 600 ? `${said.slice(0, 599)}…` : said, desk.id);
+      },
+    });
+  }
+
+  private searchChats(query: string, limit: number) {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const found = this.desks.flatMap((d) => this.store.readLines<{ time: number; role: string; text: string; outside?: boolean }>(`chats/${d.id}.jsonl`)
+      .filter((l) => words.every((w) => l.text.toLowerCase().includes(w))).map((l) => ({ ...l, desk: d.name })))
+      .sort((a, b) => b.time - a.time).slice(0, limit);
+    return {
+      outside: found.some((l) => l.outside),
+      text: found.length ? found.map((l) => ({ time: new Date(l.time).toISOString().slice(0, 16), desk: l.desk, who: l.role === 'user' ? 'user' : 'you', text: l.text.slice(0, 1200) })) : 'Nothing found. Try fewer or other words.',
+    };
   }
 
   private approve(request: Omit<Approval, 'id' | 'expires'>): Promise<boolean> {
@@ -503,6 +566,7 @@ export class Engine {
       case 'approvals': return [...this.approvals.values()].map((a) => a.approval);
       case 'playbooks': return this.playbooks();
       case 'recordings': return this.recordings();
+      case 'memory': return this.memory.view();
     }
   }
 
@@ -514,7 +578,7 @@ export class Engine {
     return {
       settings: this.settings, desks: this.deskViews(), accounts: this.orders.views(), strategies: [...this.strategies.views.values()], watches: this.watches.all,
       approvals: [...this.approvals.values()].map((a) => a.approval), notices: this.notices, orders: this.orders.records.slice(-200), news: this.news.items.slice(0, 100),
-      mcp: this.mcp.views(), telegram: this.telegram.view, panels: this.panels, playbooks: this.playbooks(), equity: this.equity, recordings: this.recordings(), countsUsage: this.usage.available,
+      mcp: this.mcp.views(), telegram: this.telegram.view, panels: this.panels, playbooks: this.playbooks(), memory: this.memory.view(), equity: this.equity, recordings: this.recordings(), countsUsage: this.usage.available,
     };
   }
 
@@ -617,6 +681,7 @@ export class Engine {
       for (const w of this.watches.all.filter((x) => x.deskId === deskId)) this.watches.remove(w.id);
       this.desks = this.desks.filter((d) => d.id !== deskId);
       this.store.remove(`chats/${deskId}.json`);
+      this.store.remove(`chats/${deskId}.jsonl`);
       if (!this.desks.length) this.rpc.addDesk({});
       this.dirty.add('desks');
     },
@@ -828,6 +893,14 @@ export class Engine {
       this.settings.look = undefined;
       this.saveSettings();
     },
+    saveMemory: ({ kind, text }) => this.memory.save(memoryKind(kind), String(text)),
+    decideMemory: ({ kind, text, keep }) => this.memory.decide(memoryKind(kind), String(text), Boolean(keep)),
+    saveHeartbeat: ({ minutes, from, to }) => {
+      for (const t of [from, to]) if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) throw new Error('Times look like 08:30');
+      const m = Math.round(Number(minutes) || 0);
+      this.settings.heartbeat = { minutes: m <= 0 ? 0 : Math.max(15, Math.min(1440, m)), from, to };
+      this.saveSettings();
+    },
     saveWakes: ({ value }) => {
       this.settings.maxWakesPerHour = Math.max(0, Math.min(120, Math.round(Number(value) || 0)));
       this.saveSettings();
@@ -852,6 +925,7 @@ export class Engine {
   async close() {
     clearInterval(this.flusher);
     clearInterval(this.equityTimer);
+    clearInterval(this.heartbeatTimer);
     this.usage.close();
     this.chatgpt.cancel();
     for (const t of this.followers.values()) clearTimeout(t);
@@ -866,6 +940,8 @@ export class Engine {
     await Promise.allSettled([this.orders.close(), this.mcp.close(), this.markets.close()]);
   }
 }
+
+const memoryKind = (v: unknown): MemoryKind => (v === 'lessons' ? 'lessons' : 'you');
 
 export function checkedLimits(raw: any): Limits {
   const positive = (v: unknown, name: string) => {

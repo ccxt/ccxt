@@ -10,6 +10,11 @@ export interface WatchHooks {
   mcpEvents(condition: Extract<WatchCondition, { kind: 'mcp' }>, onEvent: (text: string) => void): Promise<() => void>;
 }
 
+/** Scheduled watches read the clock this often. One long timer would stand still while the computer sleeps, and start over with the app. */
+const TICK = 10_000;
+/** A daily check missed because the computer slept still runs this much later. */
+const LATE = 6 * 3_600_000;
+
 const wordMatch = (text: string, words: string[]) =>
   words.find((w) => new RegExp(`(^|[^\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}])`, 'iu').test(text));
 
@@ -112,22 +117,21 @@ export class Watches {
         if (Math.abs(move) >= c.pct) this.fire(watch, `${c.symbol} on ${c.exchange} moved ${move > 0 ? '+' : ''}${move.toFixed(2)}% within ${c.minutes} min, now ${t.last}`);
       }));
     } else if (c.kind === 'every') {
-      const timer = setInterval(() => this.fire(watch, `Scheduled check, every ${c.minutes} min`), Math.max(1, c.minutes) * 60_000);
+      const start = Date.now();
+      const timer = setInterval(() => {
+        if (Date.now() - (watch.lastFired ?? start) >= Math.max(1, c.minutes) * 60_000) this.fire(watch, `Scheduled check, every ${c.minutes} min`);
+      }, TICK);
       this.stops.set(id, () => clearInterval(timer));
     } else if (c.kind === 'daily') {
-      let timer: NodeJS.Timeout;
-      const next = () => {
+      const start = Date.now();
+      const timer = setInterval(() => {
         const at = new Date();
         const [h, m] = c.time.split(':').map(Number);
         at.setHours(h, m, 0, 0);
-        if (at.getTime() <= Date.now()) at.setDate(at.getDate() + 1);
-        timer = setTimeout(() => {
-          this.fire(watch, `Daily check at ${c.time}`);
-          if (this.stops.has(id)) next();
-        }, at.getTime() - Date.now());
-      };
-      next();
-      this.stops.set(id, () => clearTimeout(timer));
+        const late = Date.now() - at.getTime();
+        if (late >= 0 && late < LATE && at.getTime() > (watch.lastFired ?? start)) this.fire(watch, `Daily check at ${c.time}`);
+      }, TICK);
+      this.stops.set(id, () => clearInterval(timer));
     } else if (c.kind === 'mcp') {
       this.hooks.mcpEvents(c, (text) => this.fire(watch, text, true)).then(
         (stop) => (this.all.includes(watch) ? this.stops.set(id, stop) : stop()),

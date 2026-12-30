@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import ccxt from 'ccxt';
 import { cleanChartProps, computeIndicator, drawingLines, indicatorName, INDICATORS, type ChartProps, type ChartView, type Drawing, type IndicatorKind } from '../../shared/chart';
-import type { Approval, StrategyView } from '../../shared/types';
+import type { Approval, MemoryKind, StrategyView } from '../../shared/types';
 import type { Mcp } from '../mcp';
 import { kindName, readIntent } from '../../shared/order';
 import { Markets, type Book } from '../markets';
@@ -43,7 +43,8 @@ export interface ToolHost {
   savePanel(id: string | undefined, title: string, html: string, deskId: string): { id: string; version: number };
   playbook(name: string): string;
   savePlaybook(name: string, text: string): void;
-  remember(text: string): void;
+  remember(kind: MemoryKind, change: { add?: string; remove?: string }, outside: boolean): string;
+  searchChats(query: string, limit: number): { text: unknown; outside: boolean };
   setLook(look: Look | undefined): void;
   addPaperAccount(exchange: string, name: string, start: Record<string, number>): string;
 }
@@ -623,13 +624,20 @@ tone: up for support or a target, down for resistance or a stop, accent for your
     }),
     tool({
       name: 'remember',
-      description: 'Save a lasting fact about the user or how they want things done. Every desk sees it. Not for market data.',
-      input: z.object({ fact: z.string().max(400) }),
-      label: () => 'Saving a note',
+      description: 'Change your memory, which every chat reads. "you": lasting facts, preferences and rules of the user. "lessons": what worked or failed and why, with numbers. Add one short entry, or give replaces (a part of one entry) to correct it, or replaces alone to remove it. Not for market data or secrets.',
+      input: z.object({ about: z.enum(['you', 'lessons']), text: z.string().trim().min(3).max(400).optional(), replaces: z.string().min(3).optional() }).refine((a) => a.text || a.replaces, 'give text, replaces, or both'),
+      label: (a) => (a.text ? `Remembering: ${a.text.slice(0, 90)}` : 'Forgetting something'),
+      run: async (a, ctx) => host.remember(a.about, { add: a.text, remove: a.replaces }, ctx.tainted()),
+    }),
+    tool({
+      name: 'chat_search',
+      description: 'Search everything the user and you wrote in earlier chats, on all desks, newest first. Use it when the user refers to something you no longer see.',
+      input: z.object({ query: z.string().min(2).describe('words that must all appear'), limit: z.number().int().min(1).max(40).optional() }),
+      label: (a) => `Looking for "${a.query}" in earlier chats`,
       run: async (a, ctx) => {
-        if (ctx.tainted()) throw new Error('This turn read outside text, so notes cannot be saved in it.');
-        host.remember(a.fact);
-        return 'saved';
+        const found = host.searchChats(a.query, a.limit ?? 15);
+        if (found.outside) ctx.taint();
+        return found.text;
       },
     }),
     tool({

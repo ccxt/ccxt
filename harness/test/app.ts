@@ -310,6 +310,28 @@ await step('the ChatGPT plan is offered, and the sign-in can be cancelled', asyn
   await page.getByText('The sign-in was cancelled.').waitFor();
   await page.getByRole('button', { name: 'Close', exact: true }).last().click();
 });
+await step('memory and check-ins: written, confirmed and kept', async () => {
+  const memory = () => page.evaluate(() => window.harness.call('snapshot').then((s) => [s.memory, s.settings.heartbeat]));
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Memory and check-ins' }).click();
+  await page.getByLabel('About you').fill('- Trades BTC and ETH, never memecoins\n- Wants short answers');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).waitFor({ state: 'detached' });
+  // The AI wrote this in a chat that had read the news.
+  fs.appendFileSync(path.join(data, 'desk/memory/lessons.md'), '- 2026-12-30: OKX to KuCoin gaps under 20 bps did not cover the fees\n- (not confirmed) 2026-12-30: ETF headlines moved BTC 1.4% within ten minutes\n');
+  await page.getByLabel('How often').selectOption('Every 8 hours');
+  await page.getByLabel('About you').fill('- Trades BTC and ETH, never memecoins\n- Wants short answers.');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Keep' }).waitFor();
+  await shot('17-memory');
+  await page.getByRole('button', { name: 'Keep' }).click();
+  await page.getByRole('button', { name: 'Keep' }).waitFor({ state: 'detached' });
+  const [m, h] = await memory();
+  assert.equal(m.you, '- Trades BTC and ETH, never memecoins\n- Wants short answers.');
+  assert.equal(m.lessons.split('\n').length, 2);
+  assert.deepEqual(h, { minutes: 480, from: '08:00', to: '22:00' });
+  await page.keyboard.press('Escape');
+});
 await step('About: logo, version, support and the chart license', async () => {
   await page.getByRole('button', { name: 'About CCXT Harness' }).click();
   await page.getByText(/^Version \d+\.\d+\.\d+$/).waitFor();

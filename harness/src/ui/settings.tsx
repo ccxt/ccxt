@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { parseProxy, proxyLabel, proxyUses } from '../shared/proxy';
-import type { AccountConfig, AccountEnv, Limits, McpServerConfig, ProviderConfig, ProxyConfig } from '../shared/types';
+import { HEARTBEAT } from '../engine/heartbeat';
+import type { AccountConfig, AccountEnv, Heartbeat, Limits, MemoryKind, McpServerConfig, ProviderConfig, ProxyConfig } from '../shared/types';
 import type { ModelInfo } from '../engine/agent/providers';
 import { Logo } from './logo';
 import { Recordings } from './recordings';
@@ -104,6 +105,9 @@ function ChatGPTForm({ onSaved, onBack, old }: { onSaved: () => void; onBack?: (
   );
 }
 
+/** Part of the model's space stays free for its answer and one more round of results. */
+const roomFor = (context?: number) => context && Math.min(120_000, Math.floor(context * 0.7));
+
 export function ProviderForm({ onSaved, old }: { onSaved: () => void; old?: ProviderConfig }) {
   const [presets, setPresets] = useState<any[]>([]);
   const [preset, setPreset] = useState<any>(old && { ...old, local: false });
@@ -129,7 +133,7 @@ export function ProviderForm({ onSaved, old }: { onSaved: () => void; old?: Prov
     setModel(settings.providers.find((x) => x.id === p.id)?.model ?? p.model);
     setModels(undefined);
   };
-  const config = (): ProviderConfig => ({ ...old, id: old?.id ?? (preset.id === 'custom' ? uid('ai') : preset.id), name: preset.name, kind: preset.kind, baseUrl: baseUrl || undefined, model: model.trim() });
+  const config = (): ProviderConfig => ({ ...old, id: old?.id ?? (preset.id === 'custom' ? uid('ai') : preset.id), name: preset.name, kind: preset.kind, baseUrl: baseUrl || undefined, model: model.trim(), contextLimit: roomFor(models?.find((m) => m.id === model.trim())?.context) });
   const read = async () => {
     const r = await call('listModels', { provider: config(), key: key || undefined });
     if (r.error) throw new Error(r.error);
@@ -504,13 +508,61 @@ function General() {
   return (
     <>
       <Group label="Appearance"><div className="segments wide">{(['dark', 'light', 'system'] as ThemeChoice[]).map((t) => <button type="button" key={t} aria-pressed={!look && theme === t} onClick={() => { setTheme(t); choose(t); if (look) void call('clearLook'); }}>{t === 'dark' ? 'Dark' : t === 'light' ? 'Light' : 'Follow system'}</button>)}</div>{look && <small>The AI's look “{look.name}” is on. Choose one of these to leave it.</small>}</Group>
-      <Field label="Times an hour the AI may wake itself" hint="Watches can start the AI while you are away, and each wake uses your AI credit. Strategies do not count: they run without the AI."><input className="num" inputMode="numeric" value={wakes} onChange={(e) => setWakes(e.target.value)} onBlur={() => void call('saveWakes', { value: wakes })} /></Field>
+      <Field label="Times an hour the AI may wake itself" hint="Watches can start the AI while you are away, and each wake uses your AI credit. Check-ins count too, so 0 also stops those. Strategies do not count: they run without the AI."><input className="num" inputMode="numeric" value={wakes} onChange={(e) => setWakes(e.target.value)} onBlur={() => void call('saveWakes', { value: wakes })} /></Field>
       <UpdateStatus />
       {countsUsage && <><h4>Privacy</h4><label className="check"><input type="checkbox" checked={settings.usage?.allowed ?? false} onChange={(e) => void call('saveUsage', { allowed: e.target.checked })} /><span>Send anonymous usage counts<small>{COUNTED} Turning this off deletes the random number.</small></span></label></>}
       <h4>Playbooks</h4>
       <p className="muted">Instructions the AI reads when a task needs them. It can write new ones, and you can edit yours as text files.</p>
       <ul className="plain">{playbooks.map((p) => <li key={p.name}><b>{p.name}</b> {p.own && <span className="tag">Yours</span>}<small>{p.summary}</small></li>)}</ul>
       <button onClick={() => void window.harness.openData()}>Open the data folder</button>
+    </>
+  );
+}
+
+const EVERY: [number, string][] = [[0, 'Never'], [60, 'Every hour'], [120, 'Every 2 hours'], [240, 'Every 4 hours'], [480, 'Every 8 hours'], [1440, 'Once a day']];
+
+function CheckIns() {
+  const h = useApp().settings.heartbeat ?? HEARTBEAT;
+  const { run, error } = useAction();
+  const save = (change: Partial<Heartbeat>) => void run(() => call('saveHeartbeat', { ...h, ...change }));
+  return (
+    <>
+      <h4>Check-ins</h4>
+      <p>The AI wakes by itself, looks at your positions, strategies and orders, and sends you a short message if something is worth knowing. It does this even when no alert is set. You hear from it at least once a day.</p>
+      <Field label="How often" hint="Each check-in uses your AI credit. Writing to the AI starts the wait again."><select value={h.minutes} onChange={(e) => save({ minutes: Number(e.target.value) })}>{!EVERY.some(([m]) => m === h.minutes) && <option value={h.minutes}>Every {h.minutes} minutes</option>}{EVERY.map(([m, text]) => <option key={m} value={m}>{text}</option>)}</select></Field>
+      {h.minutes > 0 && <div className="pair"><Field label="From"><input type="time" value={h.from} onChange={(e) => e.target.value && save({ from: e.target.value })} /></Field><Field label="Until"><input type="time" value={h.to} onChange={(e) => e.target.value && save({ to: e.target.value })} /></Field></div>}
+      {error && <p className="error">{error}</p>}
+    </>
+  );
+}
+
+function MemoryText({ kind, label, hint }: { kind: MemoryKind; label: string; hint: string }) {
+  const { memory } = useApp();
+  const [text, setText] = useState<string>();
+  const { run, error, busy } = useAction();
+  const shown = text ?? memory[kind];
+  return (
+    <>
+      <Field label={label} hint={hint}><textarea rows={6} value={shown} maxLength={memory.limits[kind]} placeholder="Nothing yet" onChange={(e) => setText(e.target.value)} /></Field>
+      {error && <p className="error">{error}</p>}
+      {text !== undefined && text !== memory[kind] && <div className="bar"><button className="primary" disabled={busy} onClick={() => void run(() => call('saveMemory', { kind, text })).then((ok) => ok && setText(undefined))}>Save</button><button onClick={() => setText(undefined)}>Undo</button></div>}
+    </>
+  );
+}
+
+function MemoryPage() {
+  const { memory } = useApp();
+  return (
+    <>
+      <p>The AI reads this at the start of every chat and adds to it as it learns. These are two text files on this computer. Change or delete anything.</p>
+      {memory.unsure.length > 0 && <>
+        <h4>Waiting for your yes</h4>
+        <p className="muted">The AI wrote these after reading news, a file or a connector, so someone else may be behind them. Other chats do not see them until you keep them.</p>
+        {memory.unsure.map((u) => <div className="item" key={u.kind + u.text}><div><span>{u.text}</span></div><span className="grow" /><button onClick={() => void call('decideMemory', { ...u, keep: true })}>Keep</button><button onClick={() => void call('decideMemory', { ...u, keep: false })}>Delete</button></div>)}
+      </>}
+      <MemoryText kind="you" label="About you" hint="Your preferences and rules. One on each line." />
+      <MemoryText kind="lessons" label="Lessons" hint="What worked and what failed, from its own trades and tests." />
+      <CheckIns />
     </>
   );
 }
@@ -529,7 +581,7 @@ function About() {
   );
 }
 
-const TABS = { ai: ['AI', Providers], accounts: ['Accounts and limits', Accounts], mcp: ['MCP connectors', McpServers], phone: ['Phone', Phone], proxies: ['Proxies', Proxies], recordings: ['Recordings', () => <Recordings manage />], general: ['General', General], about: ['About', About] } as const;
+const TABS = { ai: ['AI', Providers], accounts: ['Accounts and limits', Accounts], mcp: ['MCP connectors', McpServers], memory: ['Memory and check-ins', MemoryPage], phone: ['Phone', Phone], proxies: ['Proxies', Proxies], recordings: ['Recordings', () => <Recordings manage />], general: ['General', General], about: ['About', About] } as const;
 export type SettingsTab = keyof typeof TABS;
 
 export function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
