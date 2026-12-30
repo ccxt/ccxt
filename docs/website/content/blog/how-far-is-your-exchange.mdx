@@ -105,7 +105,7 @@ host and the trading permission are two different gates.)
 The whole study is free and reproducible — no cloud bill, no fleet of VMs to spin up.
 
 **The probe network.** We used [Globalping](https://globalping.io), jsDelivr's free,
-community-run network of measurement probes, via its public HTTP API (no key required). It runs
+community-run network of measurement probes, via its public HTTP API. It runs
 an HTTPS `GET` from a real probe in each target city and returns per-phase timings: DNS, TCP
 handshake, TLS, and **time to first byte (TTFB)** — the number we report.
 
@@ -126,12 +126,13 @@ The collector is a single Node script committed alongside this post in the CCXT 
 The snapshot it produced is committed too
 ([`latency-data.json`](https://github.com/ccxt/ccxt/blob/master/docs/website/src/data/latency-data.json)),
 so you can check our numbers as well as regenerate them. Clone the repo and re-run it for a
-fresh reading — no dependencies beyond Node 18+:
+fresh reading — no dependencies beyond Node 18+ and a free
+[Globalping API token](https://dash.globalping.io/tokens):
 
 ```bash
 git clone https://github.com/ccxt/ccxt.git
 cd ccxt/docs/website
-node scripts/collect-latency.mjs 5   # 5 rounds -> src/data/latency-data.json
+GLOBALPING_TOKEN=<your token> node scripts/collect-latency.mjs 5   # 5 rounds -> src/data/latency-data.json
 ```
 
 ### Honest caveats

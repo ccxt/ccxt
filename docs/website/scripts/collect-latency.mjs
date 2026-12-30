@@ -1,9 +1,10 @@
 // Collector behind the "How far is your exchange?" blog post. Measures how long each
 // venue's public order-book endpoint takes to answer, from eight cities on six continents,
-// using Globalping (jsDelivr's free community probe network, no API key needed).
+// using Globalping (jsDelivr's free community probe network). Custom-path HTTP checks need a
+// free Globalping API token: https://dash.globalping.io/tokens
 //
 // Usage:
-//   node scripts/collect-latency.mjs [rounds]     # default 5 -> src/data/latency-data.json
+//   GLOBALPING_TOKEN=... node scripts/collect-latency.mjs [rounds]     # default 5 -> src/data/latency-data.json
 //
 // Each round asks Globalping for one HTTPS GET per venue per city and records the per-phase
 // timings it returns (DNS / TCP / TLS / first byte / total). We report the MEDIAN time to
@@ -20,6 +21,7 @@ const __dirname = dirname (fileURLToPath (import.meta.url));
 const OUT = join (__dirname, '..', 'src', 'data', 'latency-data.json');
 const API = 'https://api.globalping.io/v1/measurements';
 const ROUNDS = Number (process.argv[2] || 5);
+const TOKEN = process.env.GLOBALPING_TOKEN;
 
 const REGIONS = [
     { key: 'us-east', label: 'New York', magic: 'New York', lat: 40.71, lon: -74.01 },
@@ -84,11 +86,13 @@ async function measure (exchange, token) {
         'locations': REGIONS.map ((r) => ({ 'magic': r.magic })),
         'measurementOptions': { 'protocol': 'HTTPS', 'request': request },
     };
-    const created = await fetch (API, {
-        'method': 'POST',
-        'headers': { 'Content-Type': 'application/json' },
-        'body': JSON.stringify (body),
-    });
+    const headers = { 'Content-Type': 'application/json' };
+    if (TOKEN) headers['Authorization'] = `Bearer ${TOKEN}`;
+    const created = await fetch (API, { 'method': 'POST', 'headers': headers, 'body': JSON.stringify (body) });
+    if (created.status === 401) {
+        console.error (`globalping rejected the request (401): ${await created.text ()}\nSet GLOBALPING_TOKEN to a token from https://dash.globalping.io/tokens; ${OUT} was not written.`);
+        process.exit (1);
+    }
     if (!created.ok) {
         throw new Error (`globalping POST ${created.status}: ${await created.text ()}`);
     }
@@ -188,5 +192,9 @@ const dataset = {
     }),
     'data': venues.flatMap ((e) => REGIONS.map ((r) => summarise (e.id, r))),
 };
+if (!dataset.data.some ((cell) => cell.ttfb !== null)) {
+    console.error (`No valid samples in any cell; ${OUT} was not written.`);
+    process.exit (1);
+}
 writeFileSync (OUT, JSON.stringify (dataset));
 console.log (`Wrote ${OUT} (${dataset.data.length} cells over ${ROUNDS} rounds)`);
