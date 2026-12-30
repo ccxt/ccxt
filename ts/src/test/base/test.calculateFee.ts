@@ -54,21 +54,31 @@ function testCalculateFee () {
     });
 
     // spot: sell 10 ETH at 0.05 BTC, feeSide 'get' charges the quote currency
-    const spotFee = exchange.calculateFee ('ETH/BTC', 'limit', 'sell', 10, 0.05, 'taker');
+    const spotFee = exchange.calculateFee ('ETH/BTC', 'limit', 'sell', 10, 0.05, 'taker', {});
     assert (spotFee['currency'] === 'BTC');
     assert (spotFee['cost'] === 0.0005);
 
     // linear swap: amount is in contracts, so the fee is charged on
     // amount * contractSize * price = 10 * 0.01 * 100000 = 10000 USDT
-    const linearFee = exchange.calculateFee ('BTC/USDT:USDT', 'limit', 'buy', 10, 100000, 'taker');
+    const linearFee = exchange.calculateFee ('BTC/USDT:USDT', 'limit', 'buy', 10, 100000, 'taker', {});
     assert (linearFee['currency'] === 'USDT');
     assert (linearFee['cost'] === 5);
 
     // inverse swap: the settle-currency notional is
     // amount * contractSize / price = 1 * 100 / 100000 = 0.001 BTC
-    const inverseFee = exchange.calculateFee ('BTC/USD:BTC', 'limit', 'buy', 1, 100000, 'taker');
+    const inverseFee = exchange.calculateFee ('BTC/USD:BTC', 'limit', 'buy', 1, 100000, 'taker', {});
     assert (inverseFee['currency'] === 'BTC');
     assert (inverseFee['cost'] === 0.0000005);
+
+    // contract markets need a price to value the notional in settle
+    // currency, a missing price must not silently return an undefined cost
+    let caught = false;
+    try {
+        exchange.calculateFee ('BTC/USDT:USDT', 'market', 'buy', 10, undefined, 'taker', {});
+    } catch (error) {
+        caught = true;
+    }
+    assert (caught);
 }
 
 export default testCalculateFee;

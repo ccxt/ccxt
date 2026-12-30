@@ -4943,6 +4943,9 @@ export class BaseExchange {
         let key: Str = undefined;
         const isContract = this.safeBool (market, 'contract', false) && !this.safeBool (market, 'option', false);
         if (isContract) {
+            if (price === undefined || price <= 0) {
+                throw new ArgumentsRequired (this.id + ' calculateFee() requires a positive price for contract markets to value the fee in settle currency.');
+            }
             // amount is in contracts, so scale it by the contract size to get
             // the notional in settle currency (same formula as safeTrade)
             const contractSize = this.safeString (market, 'contractSize', '1');
