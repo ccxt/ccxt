@@ -2087,11 +2087,25 @@ export default class onetrading extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyJson, 'headers': headersSigned };
     }
 
+    /**
+     * @method
+     * @name onetrading#isLegacyApiKey
+     * @ignore
+     * @description checks whether the apiKey is a legacy bearer token, the other keys sign each request with a secret
+     * @returns {boolean} true if the apiKey is a legacy bearer token
+     */
     isLegacyApiKey (): boolean {
-        // legacy api keys are bearer tokens, the others sign each request with a secret
         return this.apiKey.indexOf ('1t_api_') !== 0;
     }
 
+    /**
+     * @method
+     * @name onetrading#createSignature
+     * @ignore
+     * @description signs a payload with the secret of the apiKey
+     * @param {string} auth the payload to sign
+     * @returns {string} the hex encoded HMAC-SHA256 signature
+     */
     createSignature (auth: string): string {
         if (this.isEmptyString (this.secret)) {
             throw new AuthenticationError (this.id + ' requires "secret" credential for this apiKey');
@@ -2121,7 +2135,9 @@ export default class onetrading extends Exchange {
         //
         //     {"message":"Forbidden"} // the key, its signature or the timestamp was not accepted
         //
-        if ((code === 403) && (this.safeString (response, 'message') === 'Forbidden')) {
+        // only private endpoints have account in their path, not every language passes requestHeaders here
+        const isPrivate = url.indexOf ('account') >= 0;
+        if (isPrivate && (code === 403) && (this.safeString (response, 'message') === 'Forbidden')) {
             throw new AuthenticationError (this.id + ' ' + body);
         }
         return undefined;
