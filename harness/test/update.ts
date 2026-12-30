@@ -13,7 +13,7 @@ import { _electron } from 'playwright-core';
 const NAME = 'CCXT Harness Update Test';
 const mac = process.platform === 'darwin';
 const root = path.join(import.meta.dirname, '..');
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-update-'));
+const work = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-update-'))); // on a Mac the temporary folder is a link, and a running app shows its real place
 const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
 const counts: any[] = [];
 let feed = '';
@@ -148,6 +148,24 @@ try {
     assert.deepEqual(await page.evaluate(() => window.harness.call('snapshot').then((s) => s.settings.usage.allowed)), true);
     ok('the new version kept the data and is up to date');
     await gone(app, () => app.close());
+
+    // 3. As a person does it: opened by macOS rather than by this test, so the app stands on its own permissions, then quit.
+    const own = path.join(os.homedir(), 'Library/Application Support', NAME);
+    assert.ok(!fs.existsSync(own), `${own} is there already`);
+    try {
+      fs.rmSync(installed, { recursive: true });
+      execFileSync('ditto', [path.join(old, 'mac-arm64', `${NAME}.app`), installed]);
+      execFileSync('open', [installed]);
+      const waiting = path.join(own, 'updates/next/app');
+      for (let i = 0; i < 300 && !fs.existsSync(waiting); i++) await new Promise((r) => setTimeout(r, 200));
+      await new Promise((r) => setTimeout(r, 8000)); // unpacking and checking the signature
+      const running = Number(execFileSync('pgrep', ['-xf', exe], { encoding: 'utf8' }).trim().split('\n')[0]);
+      await gone({ process: () => ({ pid: running }) }, async () => process.kill(running, 'SIGTERM'));
+      assert.equal(now(), '0.1.1');
+      ok('opened by macOS, it updates itself on quitting');
+    } finally {
+      fs.rmSync(own, { recursive: true, force: true });
+    }
   } else {
     for (let i = 0; i < 100 && !fs.existsSync(marker); i++) await new Promise((r) => setTimeout(r, 100));
     assert.ok(fs.existsSync(marker), 'the new version did not open');
