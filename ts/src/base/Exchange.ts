@@ -4190,10 +4190,21 @@ export class BaseExchange {
         let after = this.safeString (entry, 'after');
         const amount = this.safeString (entry, 'amount');
         if (amount !== undefined) {
+            // the unified amount is absolute and direction carries the sign,
+            // so the balance change of an outgoing entry is negative. A few
+            // exchanges still pass a signed amount, taking the absolute value
+            // first keeps those from flipping sign twice. Without a direction
+            // the amount is already the signed balance change.
+            let change: Str = amount;
+            if (direction === 'out') {
+                change = Precise.stringNeg (Precise.stringAbs (amount));
+            } else if (direction === 'in') {
+                change = Precise.stringAbs (amount);
+            }
             if (before === undefined && after !== undefined) {
-                before = Precise.stringSub (after, amount);
+                before = Precise.stringSub (after, change);
             } else if (before !== undefined && after === undefined) {
-                after = Precise.stringAdd (before, amount);
+                after = Precise.stringAdd (before, change);
             }
         }
         if (before !== undefined && after !== undefined) {
