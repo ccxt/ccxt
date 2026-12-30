@@ -1,0 +1,2305 @@
+{
+  "exchange": "btse",
+  "skipKeys": [],
+  "options": {},
+  "methods": {
+    "watchTrades": [
+      {
+        "description": "swap, the newest trade comes first in the message (live capture)",
+        "input": [
+          "BTC/USDT:USDT"
+        ],
+        "url": "wss://ws.btse.com/ws/futures",
+        "messages": [
+          {
+            "event": "subscribe",
+            "channel": [
+              "tradeHistoryApiV3:BTC-PERP"
+            ]
+          },
+          {
+            "topic": "tradeHistoryApiV3:BTC-PERP",
+            "data": [
+              {
+                "price": 48270.5,
+                "size": 34726,
+                "side": "BUY",
+                "symbol": "BTC-PERP",
+                "tradeId": 20800068,
+                "timestamp": 1798554304343
+              },
+              {
+                "price": 48270.4,
+                "size": 15250,
+                "side": "BUY",
+                "symbol": "BTC-PERP",
+                "tradeId": 20800066,
+                "timestamp": 1798554304343
+              }
+            ]
+          }
+        ],
+        "sentMessages": [
+          {
+            "op": "subscribe",
+            "args": [
+              "tradeHistoryApiV3:BTC-PERP"
+            ]
+          }
+        ],
+        "parsedResponse": [
+          {
+            "info": {
+              "price": 48270.4,
+              "size": 15250,
+              "side": "BUY",
+              "symbol": "BTC-PERP",
+              "tradeId": 20800066,
+              "timestamp": 1798554304343
+            },
+            "timestamp": 1798554304343,
+            "datetime": "2026-12-29T14:25:04.343Z",
+            "symbol": "BTC/USDT:USDT",
+            "id": "20800066",
+            "order": null,
+            "type": null,
+            "side": "buy",
+            "takerOrMaker": null,
+            "price": 48270.4,
+            "amount": 15250,
+            "cost": 7361.236,
+            "fee": {
+              "cost": null,
+              "currency": null
+            },
+            "fees": []
+          },
+          {
+            "info": {
+              "price": 48270.5,
+              "size": 34726,
+              "side": "BUY",
+              "symbol": "BTC-PERP",
+              "tradeId": 20800068,
+              "timestamp": 1798554304343
+            },
+            "timestamp": 1798554304343,
+            "datetime": "2026-12-29T14:25:04.343Z",
+            "symbol": "BTC/USDT:USDT",
+            "id": "20800068",
+            "order": null,
+            "type": null,
+            "side": "buy",
+            "takerOrMaker": null,
+            "price": 48270.5,
+            "amount": 34726,
+            "cost": 16762.41383,
+            "fee": {
+              "cost": null,
+              "currency": null
+            },
+            "fees": []
+          }
+        ]
+      },
+      {
+        "description": "spot (live capture)",
+        "input": [
+          "BTC/USD"
+        ],
+        "url": "wss://ws.btse.com/ws/spot",
+        "messages": [
+          {
+            "event": "subscribe",
+            "channel": [
+              "tradeHistoryApi:BTC-USD"
+            ]
+          },
+          {
+            "topic": "tradeHistoryApi:BTC-USD",
+            "data": [
+              {
+                "symbol": "BTC-USD",
+                "side": "BUY",
+                "size": 0.0009,
+                "price": 48261.7,
+                "tradeId": 20800731,
+                "timestamp": 1798554308702
+              },
+              {
+                "symbol": "BTC-USD",
+                "side": "BUY",
+                "size": 0.0011,
+                "price": 48261.4,
+                "tradeId": 20800729,
+                "timestamp": 1798554308702
+              }
+            ]
+          }
+        ],
+        "sentMessages": [
+          {
+            "op": "subscribe",
+            "args": [
+              "tradeHistoryApi:BTC-USD"
+            ]
+          }
+        ],
+        "parsedResponse": [
+          {
+            "info": {
+              "symbol": "BTC-USD",
+              "side": "BUY",
+              "size": 0.0011,
+              "price": 48261.4,
+              "tradeId": 20800729,
+              "timestamp": 1798554308702
+            },
+            "timestamp": 1798554308702,
+            "datetime": "2026-12-29T14:25:08.702Z",
+            "symbol": "BTC/USD",
+            "id": "20800729",
+            "order": null,
+            "type": null,
+            "side": "buy",
+            "takerOrMaker": null,
+            "price": 48261.4,
+            "amount": 0.0011,
+            "cost": 53.08754,
+            "fee": {
+              "cost": null,
+              "currency": null
+            },
+            "fees": []
+          },
+          {
+            "info": {
+              "symbol": "BTC-USD",
+              "side": "BUY",
+              "size": 0.0009,
+              "price": 48261.7,
+              "tradeId": 20800731,
+              "timestamp": 1798554308702
+            },
+            "timestamp": 1798554308702,
+            "datetime": "2026-12-29T14:25:08.702Z",
+            "symbol": "BTC/USD",
+            "id": "20800731",
+            "order": null,
+            "type": null,
+            "side": "buy",
+            "takerOrMaker": null,
+            "price": 48261.7,
+            "amount": 0.0009,
+            "cost": 43.43553,
+            "fee": {
+              "cost": null,
+              "currency": null
+            },
+            "fees": []
+          }
+        ]
+      }
+    ],
+    "watchTradesForSymbols": [
+      {
+        "description": "two swaps in one subscription",
+        "input": [
+          [
+            "BTC/USDT:USDT",
+            "ETH/USDT:USDT"
+          ]
+        ],
+        "url": "wss://ws.btse.com/ws/futures",
+        "messages": [
+          {
+            "event": "subscribe",
+            "channel": [
+              "tradeHistoryApiV3:BTC-PERP",
+              "tradeHistoryApiV3:ETH-PERP"
+            ]
+          },
+          {
+            "topic": "tradeHistoryApiV3:BTC-PERP",
+            "data": [
+              {
+                "price": 48270.5,
+                "size": 34726,
+                "side": "BUY",
+                "symbol": "BTC-PERP",
+                "tradeId": 20800068,
+                "timestamp": 1798554304343
+              }
+            ]
+          }
+        ],
+        "sentMessages": [
+          {
+            "op": "subscribe",
+            "args": [
+              "tradeHistoryApiV3:BTC-PERP",
+              "tradeHistoryApiV3:ETH-PERP"
+            ]
+          }
+        ],
+        "parsedResponse": [
+          {
+            "info": {
+              "price": 48270.5,
+              "size": 34726,
+              "side": "BUY",
+              "symbol": "BTC-PERP",
+              "tradeId": 20800068,
+              "timestamp": 1798554304343
+            },
+            "timestamp": 1798554304343,
+            "datetime": "2026-12-29T14:25:04.343Z",
+            "symbol": "BTC/USDT:USDT",
+            "id": "20800068",
+            "order": null,
+            "type": null,
+            "side": "buy",
+            "takerOrMaker": null,
+            "price": 48270.5,
+            "amount": 34726,
+            "cost": 16762.41383,
+            "fee": {
+              "cost": null,
+              "currency": null
+            },
+            "fees": []
+          }
+        ]
+      }
+    ],
+    "watchOrderBook": [
+      {
+        "description": "swap snapshot and two updates (live capture, levels cut)",
+        "input": [
+          "BTC/USDT:USDT"
+        ],
+        "url": "wss://ws.btse.com/ws/oss/futures",
+        "messages": [
+          {
+            "event": "subscribe",
+            "channel": [
+              "update:BTC-PERP_0"
+            ]
+          },
+          {
+            "topic": "update:BTC-PERP_0",
+            "data": {
+              "bids": [
+                [
+                  "48375.3",
+                  "21300"
+                ],
+                [
+                  "48374.8",
+                  "31"
+                ],
+                [
+                  "48374.6",
+                  "6450"
+                ],
+                [
+                  "48373.6",
+                  "7500"
+                ]
+              ],
+              "asks": [
+                [
+                  "48381.9",
+                  "10800"
+                ],
+                [
+                  "48383.6",
+                  "13300"
+                ],
+                [
+                  "48384.7",
+                  "14300"
+                ],
+                [
+                  "48385.7",
+                  "3000"
+                ]
+              ],
+              "seqNum": 6117449,
+              "prevSeqNum": 6117448,
+              "type": "snapshot",
+              "symbol": "BTC-PERP",
+              "timestamp": 1798555892750
+            }
+          },
+          {
+            "topic": "update:BTC-PERP_0",
+            "data": {
+              "bids": [
+                [
+                  "48374.6",
+                  "6481"
+                ],
+                [
+                  "48348.2",
+                  "1840350"
+                ],
+                [
+                  "48374.8",
+                  "0"
+                ]
+              ],
+              "asks": [],
+              "seqNum": 6117450,
+              "prevSeqNum": 6117449,
+              "type": "delta",
+              "symbol": "BTC-PERP",
+              "timestamp": 1798555893379
+            }
+          },
+          {
+            "topic": "update:BTC-PERP_0",
+            "data": {
+              "bids": [
+                [
+                  "48374.6",
+                  "6450"
+                ],
+                [
+                  "48374.4",
+                  "31"
+                ],
+                [
+                  "48348.2",
+                  "0"
+                ]
+              ],
+              "asks": [],
+              "seqNum": 6117451,
+              "prevSeqNum": 6117450,
+              "type": "delta",
+              "symbol": "BTC-PERP",
+              "timestamp": 1798555893424
+            }
+          }
+        ],
+        "sentMessages": [
+          {
+            "op": "subscribe",
+            "args": [
+              "update:BTC-PERP_0"
+            ]
+          }
+        ],
+        "parsedResponse": {
+          "bids": [
+            [
+              48375.3,
+              21300
+            ],
+            [
+              48374.6,
+              6450
+            ],
+            [
+              48374.4,
+              31
+            ],
+            [
+              48373.6,
+              7500
+            ]
+          ],
+          "asks": [
+            [
+              48381.9,
+              10800
+            ],
+            [
+              48383.6,
+              13300
+            ],
+            [
+              48384.7,
+              14300
+            ],
+            [
+              48385.7,
+              3000
+            ]
+          ],
+          "timestamp": 1798555893424,
+          "datetime": "2026-12-29T14:51:33.424Z",
+          "nonce": 6117451,
+          "symbol": "BTC/USDT:USDT"
+        }
+      },
+      {
+        "description": "swap snapshot followed by an update that it already contains, then a new one",
+        "input": [
+          "BTC/USDT:USDT"
+        ],
+        "url": "wss://ws.btse.com/ws/oss/futures",
+        "messages": [
+          {
+            "event": "subscribe",
+            "channel": [
+              "update:BTC-PERP_0"
+            ]
+          },
+          {
+            "topic": "update:BTC-PERP_0",
+            "data": {
+              "bids": [
+                [
+                  "48375.3",
+                  "21300"
+                ],
+                [
+                  "48374.8",
+                  "31"
+                ],
+                [
+                  "48374.6",
+                  "6450"
+                ],
+                [
+                  "48373.6",
+                  "7500"
+                ]
+              ],
+              "asks": [
+                [
+                  "48381.9",
+                  "10800"
+                ],
+                [
+                  "48383.6",
+                  "13300"
+                ],
+                [
+                  "48384.7",
+                  "14300"
+                ],
+                [
+                  "48385.7",
+                  "3000"
+                ]
+              ],
+              "seqNum": 6117449,
+              "prevSeqNum": 6117448,
+              "type": "snapshot",
+              "symbol": "BTC-PERP",
+              "timestamp": 1798555892750
+            }
+          },
+          {
+            "topic": "update:BTC-PERP_0",
+            "data": {
+              "bids": [
+                [
+                  "48373.6",
+                  "7500"
+                ]
+              ],
+              "asks": [],
+              "seqNum": 6117449,
+              "prevSeqNum": 6117448,
+              "type": "delta",
+              "symbol": "BTC-PERP",
+              "timestamp": 1798555892750
+            }
+          },
+          {
+            "topic": "update:BTC-PERP_0",
+            "data": {
+              "bids": [
+                [
+                  "48374.6",
+                  "6481"
+                ],
+                [
+                  "48348.2",
+                  "1840350"
+                ],
+                [
+                  "48374.8",
+                  "0"
+                ]
+              ],
+              "asks": [],
+              "seqNum": 6117450,
+              "prevSeqNum": 6117449,
+              "type": "delta",
+              "symbol": "BTC-PERP",
+              "timestamp": 1798555893379
+            }
+          }
+        ],
+        "sentMessages": [
+          {
+            "op": "subscribe",
+            "args": [
+              "update:BTC-PERP_0"
+            ]
+          }
+        ],
+        "parsedResponse": {
+          "bids": [
+            [
+              48375.3,
+              21300
+            ],
+            [
+              48374.6,
+              6481
+            ],
+            [
+              48373.6,
+              7500
+            ],
+            [
+              48348.2,
+              1840350
+            ]
+          ],
+          "asks": [
+            [
+              48381.9,
+              10800
+            ],
+            [
+              48383.6,
+              13300
+            ],
+            [
+              48384.7,
+              14300
+            ],
+            [
+              48385.7,
+              3000
+            ]
+          ],
+          "timestamp": 1798555893379,
+          "datetime": "2026-12-29T14:51:33.379Z",
+          "nonce": 6117450,
+          "symbol": "BTC/USDT:USDT"
+        }
+      },
+      {
+        "description": "swap update after a missed one is not applied and the topic is unsubscribed",
+        "disabledRS": "the rust harness watches again while frames are left, so that call gets the InvalidNonce",
+        "input": [
+          "BTC/USDT:USDT"
+        ],
+        "url": "wss://ws.btse.com/ws/oss/futures",
+        "messages": [
+          {
+            "event": "subscribe",
+            "channel": [
+              "update:BTC-PERP_0"
+            ]
+          },
+          {
+            "topic": "update:BTC-PERP_0",
+            "data": {
+              "bids": [
+                [
+                  "48375.3",
+                  "21300"
+                ],
+                [
+                  "48374.8",
+                  "31"
+                ],
+                [
+                  "48374.6",
+                  "6450"
+                ],
+                [
+                  "48373.6",
+                  "7500"
+                ]
+              ],
+              "asks": [
+                [
+                  "48381.9",
+                  "10800"
+                ],
+                [
+                  "48383.6",
+                  "13300"
+                ],
+                [
+                  "48384.7",
+                  "14300"
+                ],
+                [
+                  "48385.7",
+                  "3000"
+                ]
+              ],
+              "seqNum": 6117449,
+              "prevSeqNum": 6117448,
+              "type": "snapshot",
+              "symbol": "BTC-PERP",
+              "timestamp": 1798555892750
+            }
+          },
+          {
+            "topic": "update:BTC-PERP_0",
+            "data": {
+              "bids": [
+                [
+                  "48374.6",
+                  "6481"
+                ],
+                [
+                  "48348.2",
+                  "1840350"
+                ],
+                [
+                  "48374.8",
+                  "0"
+                ]
+              ],
+              "asks": [],
+              "seqNum": 6117451,
+              "prevSeqNum": 6117450,
+              "type": "delta",
+              "symbol": "BTC-PERP",
+              "timestamp": 1798555893379
+            }
+          }
+        ],
+        "sentMessages": [
+          {
+            "op": "subscribe",
+            "args": [
+              "update:BTC-PERP_0"
+            ]
+          },
+          {
+            "op": "unsubscribe",
+            "args": [
+              "update:BTC-PERP_0"
+            ]
+          }
+        ],
+        "parsedResponse": {
+          "bids": [
+            [
+              48375.3,
+              21300
+            ],
+            [
+              48374.8,
+              31
+            ],
+            [
+              48374.6,
+              6450
+            ],
+            [
+              48373.6,
+              7500
+            ]
+          ],
+          "asks": [
+            [
+              48381.9,
+              10800
+            ],
+            [
+              48383.6,
+              13300
+            ],
+            [
+              48384.7,
+              14300
+            ],
+            [
+              48385.7,
+              3000
+            ]
+          ],
+          "timestamp": 1798555892750,
+          "datetime": "2026-12-29T14:51:32.750Z",
+          "nonce": 6117449,
+          "symbol": "BTC/USDT:USDT"
+        }
+      },
+      {
+        "description": "swap update that crosses the book, the topic is unsubscribed",
+        "disabledRS": "the rust harness watches again while frames are left, so that call gets the InvalidNonce",
+        "input": [
+          "BTC/USDT:USDT"
+        ],
+        "url": "wss://ws.btse.com/ws/oss/futures",
+        "messages": [
+          {
+            "event": "subscribe",
+            "channel": [
+              "update:BTC-PERP_0"
+            ]
+          },
+          {
+            "topic": "update:BTC-PERP_0",
+            "data": {
+              "bids": [
+                [
+                  "48375.3",
+                  "21300"
+                ],
+                [
+                  "48374.8",
+                  "31"
+                ],
+                [
+                  "48374.6",
+                  "6450"
+                ],
+                [
+                  "48373.6",
+                  "7500"
+                ]
+              ],
+              "asks": [
+                [
+                  "48381.9",
+                  "10800"
+                ],
+                [
+                  "48383.6",
+                  "13300"
+                ],
+                [
+                  "48384.7",
+                  "14300"
+                ],
+                [
+                  "48385.7",
+                  "3000"
+                ]
+              ],
+              "seqNum": 6117449,
+              "prevSeqNum": 6117448,
+              "type": "snapshot",
+              "symbol": "BTC-PERP",
+              "timestamp": 1798555892750
+            }
+          },
+          {
+            "topic": "update:BTC-PERP_0",
+            "data": {
+              "bids": [
+                [
+                  "48381.9",
+                  "100"
+                ]
+              ],
+              "asks": [],
+              "seqNum": 6117450,
+              "prevSeqNum": 6117449,
+              "type": "delta",
+              "symbol": "BTC-PERP",
+              "timestamp": 1798555893379
+            }
+          }
+        ],
+        "sentMessages": [
+          {
+            "op": "subscribe",
+            "args": [
+              "update:BTC-PERP_0"
+            ]
+          },
+          {
+            "op": "unsubscribe",
+            "args": [
+              "update:BTC-PERP_0"
+            ]
+          }
+        ],
+        "parsedResponse": {
+          "bids": [
+            [
+              48381.9,
+              100
+            ],
+            [
+              48375.3,
+              21300
+            ],
+            [
+              48374.8,
+              31
+            ],
+            [
+              48374.6,
+              6450
+            ],
+            [
+              48373.6,
+              7500
+            ]
+          ],
+          "asks": [
+            [
+              48381.9,
+              10800
+            ],
+            [
+              48383.6,
+              13300
+            ],
+            [
+              48384.7,
+              14300
+            ],
+            [
+              48385.7,
+              3000
+            ]
+          ],
+          "timestamp": 1798555892750,
+          "datetime": "2026-12-29T14:51:32.750Z",
+          "nonce": 6117449,
+          "symbol": "BTC/USDT:USDT"
+        }
+      },
+      {
+        "description": "spot snapshot and two updates (live capture, levels cut)",
+        "input": [
+          "BTC/USD"
+        ],
+        "url": "wss://ws.btse.com/ws/oss/spot",
+        "messages": [
+          {
+            "event": "subscribe",
+            "channel": [
+              "update:BTC-USD_0"
+            ]
+          },
+          {
+            "topic": "update:BTC-USD_0",
+            "data": {
+              "bids": [
+                [
+                  "48391.6",
+                  "0.00200"
+                ],
+                [
+                  "48391.5",
+                  "0.00600"
+                ],
+                [
+                  "48391.3",
+                  "0.01250"
+                ],
+                [
+                  "48391.0",
+                  "0.01800"
+                ]
+              ],
+              "asks": [
+                [
+                  "48391.9",
+                  "0.00640"
+                ],
+                [
+                  "48392.0",
+                  "0.02400"
+                ],
+                [
+                  "48392.1",
+                  "0.00855"
+                ],
+                [
+                  "48392.3",
+                  "0.01890"
+                ]
+              ],
+              "seqNum": 13401785,
+              "prevSeqNum": 13401784,
+              "type": "snapshot",
+              "symbol": "BTC-USD",
+              "timestamp": 1798556164094
+            }
+          },
+          {
+            "topic": "update:BTC-USD_0",
+            "data": {
+              "bids": [],
+              "asks": [
+                [
+                  "48401.1",
+                  "0.05000"
+                ],
+                [
+                  "48400.9",
+                  "0.07550"
+                ],
+                [
+                  "48400.8",
+                  "0.12300"
+                ]
+              ],
+              "seqNum": 13401786,
+              "prevSeqNum": 13401785,
+              "type": "delta",
+              "symbol": "BTC-USD",
+              "timestamp": 1798556164339
+            }
+          },
+          {
+            "topic": "update:BTC-USD_0",
+            "data": {
+              "bids": [
+                [
+                  "48390.8",
+                  "0.00200"
+                ],
+                [
+                  "48390.7",
+                  "0.00400"
+                ],
+                [
+                  "48390.6",
+                  "0.01400"
+                ]
+              ],
+              "asks": [
+                [
+                  "48400.9",
+                  "0.03050"
+                ],
+                [
+                  "48400.8",
+                  "0.13550"
+                ],
+                [
+                  "48400.7",
+                  "0.06150"
+                ]
+              ],
+              "seqNum": 13401787,
+              "prevSeqNum": 13401786,
+              "type": "delta",
+              "symbol": "BTC-USD",
+              "timestamp": 1798556164374
+            }
+          }
+        ],
+        "sentMessages": [
+          {
+            "op": "subscribe",
+            "args": [
+              "update:BTC-USD_0"
+            ]
+          }
+        ],
+        "parsedResponse": {
+          "bids": [
+            [
+              48391.6,
+              0.002
+            ],
+            [
+              48391.5,
+              0.006
+            ],
+            [
+              48391.3,
+              0.0125
+            ],
+            [
+              48391,
+              0.018
+            ],
+            [
+              48390.8,
+              0.002
+            ],
+            [
+              48390.7,
+              0.004
+            ],
+            [
+              48390.6,
+              0.014
+            ]
+          ],
+          "asks": [
+            [
+              48391.9,
+              0.0064
+            ],
+            [
+              48392,
+              0.024
+            ],
+            [
+              48392.1,
+              0.00855
+            ],
+            [
+              48392.3,
+              0.0189
+            ],
+            [
+              48400.7,
+              0.0615
+            ],
+            [
+              48400.8,
+              0.1355
+            ],
+            [
+              48400.9,
+              0.0305
+            ],
+            [
+              48401.1,
+              0.05
+            ]
+          ],
+          "timestamp": 1798556164374,
+          "datetime": "2026-12-29T14:56:04.374Z",
+          "nonce": 13401787,
+          "symbol": "BTC/USD"
+        }
+      }
+    ],
+    "watchBidsAsks": [
+      {
+        "description": "swap (live capture)",
+        "input": [
+          [
+            "BTC/USDT:USDT"
+          ]
+        ],
+        "url": "wss://ws.btse.com/ws/oss/futures",
+        "messages": [
+          {
+            "event": "subscribe",
+            "channel": [
+              "snapshotL1:BTC-PERP"
+            ]
+          },
+          {
+            "topic": "snapshotL1:BTC-PERP",
+            "data": {
+              "bids": [
+                [
+                  "48375.3",
+                  "21300"
+                ]
+              ],
+              "asks": [
+                [
+                  "48381.9",
+                  "10800"
+                ]
+              ],
+              "type": "snapshotL1",
+              "symbol": "BTC-PERP",
+              "timestamp": 1798555892737
+            }
+          }
+        ],
+        "sentMessages": [
+          {
+            "op": "subscribe",
+            "args": [
+              "snapshotL1:BTC-PERP"
+            ]
+          }
+        ],
+        "parsedResponse": {
+          "BTC/USDT:USDT": {
+            "symbol": "BTC/USDT:USDT",
+            "timestamp": 1798555892737,
+            "datetime": "2026-12-29T14:51:32.737Z",
+            "bid": 48375.3,
+            "bidVolume": 21300,
+            "ask": 48381.9,
+            "askVolume": 10800,
+            "info": {
+              "bids": [
+                [
+                  "48375.3",
+                  "21300"
+                ]
+              ],
+              "asks": [
+                [
+                  "48381.9",
+                  "10800"
+                ]
+              ],
+              "type": "snapshotL1",
+              "symbol": "BTC-PERP",
+              "timestamp": 1798555892737
+            },
+            "high": null,
+            "low": null,
+            "open": null,
+            "close": null,
+            "last": null,
+            "change": null,
+            "percentage": null,
+            "average": null,
+            "vwap": null,
+            "baseVolume": null,
+            "quoteVolume": null,
+            "previousClose": null,
+            "indexPrice": null,
+            "markPrice": null
+          }
+        }
+      },
+      {
+        "description": "spot (live capture)",
+        "input": [
+          [
+            "BTC/USD"
+          ]
+        ],
+        "url": "wss://ws.btse.com/ws/oss/spot",
+        "messages": [
+          {
+            "event": "subscribe",
+            "channel": [
+              "snapshotL1:BTC-USD"
+            ]
+          },
+          {
+            "topic": "snapshotL1:BTC-USD",
+            "data": {
+              "bids": [
+                [
+                  "48391.6",
+                  "0.00200"
+                ]
+              ],
+              "asks": [
+                [
+                  "48391.9",
+                  "0.00640"
+                ]
+              ],
+              "type": "snapshotL1",
+              "symbol": "BTC-USD",
+              "timestamp": 1798556164090
+            }
+          }
+        ],
+        "sentMessages": [
+          {
+            "op": "subscribe",
+            "args": [
+              "snapshotL1:BTC-USD"
+            ]
+          }
+        ],
+        "parsedResponse": {
+          "BTC/USD": {
+            "symbol": "BTC/USD",
+            "timestamp": 1798556164090,
+            "datetime": "2026-12-29T14:56:04.090Z",
+            "bid": 48391.6,
+            "bidVolume": 0.002,
+            "ask": 48391.9,
+            "askVolume": 0.0064,
+            "info": {
+              "bids": [
+                [
+                  "48391.6",
+                  "0.00200"
+                ]
+              ],
+              "asks": [
+                [
+                  "48391.9",
+                  "0.00640"
+                ]
+              ],
+              "type": "snapshotL1",
+              "symbol": "BTC-USD",
+              "timestamp": 1798556164090
+            },
+            "high": null,
+            "low": null,
+            "open": null,
+            "close": null,
+            "last": null,
+            "change": null,
+            "percentage": null,
+            "average": null,
+            "vwap": null,
+            "baseVolume": null,
+            "quoteVolume": null,
+            "previousClose": null,
+            "indexPrice": null,
+            "markPrice": null
+          }
+        }
+      }
+    ],
+    "watchOrders": [
+      {
+        "description": "swap limit order placed, partially filled and canceled (shape of the docs)",
+        "input": [
+          "BTC/USDT:USDT"
+        ],
+        "url": "wss://ws.btse.com/ws/futures",
+        "apiKey": "test-api-key",
+        "secret": "test-secret",
+        "sentSkipKeys": [
+          "args"
+        ],
+        "sentMessages": [
+          {
+            "op": "authKeyExpires",
+            "args": [
+              "test-api-key",
+              "nonce",
+              "signature"
+            ]
+          },
+          {
+            "op": "subscribe",
+            "args": [
+              "notificationApiV4"
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "event": "login",
+            "success": true
+          },
+          {
+            "event": "subscribe",
+            "channel": [
+              "notificationApiV4"
+            ]
+          },
+          {
+            "topic": "notificationApiV4",
+            "data": [
+              {
+                "symbol": "BTC-PERP",
+                "orderID": "45e8bb8d-d708-4a90-a428-c61583f90efe",
+                "side": "BUY",
+                "orderType": 76,
+                "type": 0,
+                "price": 47000.5,
+                "triggerPrice": 0,
+                "pegPriceDeviation": 1,
+                "stealth": 1,
+                "status": 2,
+                "timestamp": 1798555300000,
+                "avgFilledPrice": 0,
+                "clOrderID": "my-order-1",
+                "postOnly": false,
+                "maker": false,
+                "positionId": "BTC-PERP-USDT",
+                "orderDetailType": null,
+                "orderUserInitiated": true,
+                "originalOrderSize": 900,
+                "currentOrderSize": 900,
+                "filledSize": 0,
+                "totalFilledSize": 0,
+                "remainingSize": 900,
+                "time_in_force": "GTC"
+              }
+            ]
+          },
+          {
+            "topic": "notificationApiV4",
+            "data": [
+              {
+                "symbol": "BTC-PERP",
+                "orderID": "45e8bb8d-d708-4a90-a428-c61583f90efe",
+                "side": "BUY",
+                "orderType": 76,
+                "type": 0,
+                "price": 47000.5,
+                "triggerPrice": 0,
+                "pegPriceDeviation": 1,
+                "stealth": 1,
+                "status": 5,
+                "timestamp": 1798555301000,
+                "avgFilledPrice": 47000.5,
+                "clOrderID": "my-order-1",
+                "postOnly": false,
+                "maker": false,
+                "positionId": "BTC-PERP-USDT",
+                "orderDetailType": null,
+                "orderUserInitiated": true,
+                "originalOrderSize": 900,
+                "currentOrderSize": 900,
+                "filledSize": 400,
+                "totalFilledSize": 400,
+                "remainingSize": 500,
+                "time_in_force": "GTC"
+              }
+            ]
+          },
+          {
+            "topic": "notificationApiV4",
+            "data": [
+              {
+                "symbol": "BTC-PERP",
+                "orderID": "45e8bb8d-d708-4a90-a428-c61583f90efe",
+                "side": "BUY",
+                "orderType": 76,
+                "type": 0,
+                "price": 47000.5,
+                "triggerPrice": 0,
+                "pegPriceDeviation": 1,
+                "stealth": 1,
+                "status": 6,
+                "timestamp": 1798555302000,
+                "avgFilledPrice": 47000.5,
+                "clOrderID": "my-order-1",
+                "postOnly": false,
+                "maker": false,
+                "positionId": "BTC-PERP-USDT",
+                "orderDetailType": null,
+                "orderUserInitiated": true,
+                "originalOrderSize": 900,
+                "currentOrderSize": 900,
+                "filledSize": 0,
+                "totalFilledSize": 400,
+                "remainingSize": 500,
+                "time_in_force": "GTC"
+              }
+            ]
+          }
+        ],
+        "parsedResponses": [
+          [
+            {
+              "info": {
+                "symbol": "BTC-PERP",
+                "orderID": "45e8bb8d-d708-4a90-a428-c61583f90efe",
+                "side": "BUY",
+                "orderType": 76,
+                "type": 0,
+                "price": 47000.5,
+                "triggerPrice": 0,
+                "pegPriceDeviation": 1,
+                "stealth": 1,
+                "status": 2,
+                "timestamp": 1798555300000,
+                "avgFilledPrice": 0,
+                "clOrderID": "my-order-1",
+                "postOnly": false,
+                "maker": false,
+                "positionId": "BTC-PERP-USDT",
+                "orderDetailType": null,
+                "orderUserInitiated": true,
+                "originalOrderSize": 900,
+                "currentOrderSize": 900,
+                "filledSize": 0,
+                "totalFilledSize": 0,
+                "remainingSize": 900,
+                "time_in_force": "GTC"
+              },
+              "id": "45e8bb8d-d708-4a90-a428-c61583f90efe",
+              "clientOrderId": "my-order-1",
+              "timestamp": 1798555300000,
+              "datetime": "2026-12-29T14:41:40.000Z",
+              "lastTradeTimestamp": null,
+              "lastUpdateTimestamp": null,
+              "status": "open",
+              "symbol": "BTC/USDT:USDT",
+              "type": "limit",
+              "timeInForce": "GTC",
+              "postOnly": false,
+              "reduceOnly": null,
+              "side": "buy",
+              "price": 47000.5,
+              "triggerPrice": null,
+              "stopLossPrice": null,
+              "takeProfitPrice": null,
+              "amount": 900,
+              "filled": 0,
+              "remaining": 900,
+              "cost": 0,
+              "trades": [],
+              "fee": null,
+              "average": null,
+              "fees": [],
+              "stopPrice": null
+            }
+          ],
+          [
+            {
+              "info": {
+                "symbol": "BTC-PERP",
+                "orderID": "45e8bb8d-d708-4a90-a428-c61583f90efe",
+                "side": "BUY",
+                "orderType": 76,
+                "type": 0,
+                "price": 47000.5,
+                "triggerPrice": 0,
+                "pegPriceDeviation": 1,
+                "stealth": 1,
+                "status": 5,
+                "timestamp": 1798555301000,
+                "avgFilledPrice": 47000.5,
+                "clOrderID": "my-order-1",
+                "postOnly": false,
+                "maker": false,
+                "positionId": "BTC-PERP-USDT",
+                "orderDetailType": null,
+                "orderUserInitiated": true,
+                "originalOrderSize": 900,
+                "currentOrderSize": 900,
+                "filledSize": 400,
+                "totalFilledSize": 400,
+                "remainingSize": 500,
+                "time_in_force": "GTC"
+              },
+              "id": "45e8bb8d-d708-4a90-a428-c61583f90efe",
+              "clientOrderId": "my-order-1",
+              "timestamp": 1798555301000,
+              "datetime": "2026-12-29T14:41:41.000Z",
+              "lastTradeTimestamp": null,
+              "lastUpdateTimestamp": null,
+              "status": "open",
+              "symbol": "BTC/USDT:USDT",
+              "type": "limit",
+              "timeInForce": "GTC",
+              "postOnly": false,
+              "reduceOnly": null,
+              "side": "buy",
+              "price": 47000.5,
+              "triggerPrice": null,
+              "stopLossPrice": null,
+              "takeProfitPrice": null,
+              "amount": 900,
+              "filled": 400,
+              "remaining": 500,
+              "cost": 188.002,
+              "trades": [],
+              "fee": null,
+              "average": 47000.5,
+              "fees": [],
+              "stopPrice": null
+            }
+          ],
+          [
+            {
+              "info": {
+                "symbol": "BTC-PERP",
+                "orderID": "45e8bb8d-d708-4a90-a428-c61583f90efe",
+                "side": "BUY",
+                "orderType": 76,
+                "type": 0,
+                "price": 47000.5,
+                "triggerPrice": 0,
+                "pegPriceDeviation": 1,
+                "stealth": 1,
+                "status": 6,
+                "timestamp": 1798555302000,
+                "avgFilledPrice": 47000.5,
+                "clOrderID": "my-order-1",
+                "postOnly": false,
+                "maker": false,
+                "positionId": "BTC-PERP-USDT",
+                "orderDetailType": null,
+                "orderUserInitiated": true,
+                "originalOrderSize": 900,
+                "currentOrderSize": 900,
+                "filledSize": 0,
+                "totalFilledSize": 400,
+                "remainingSize": 500,
+                "time_in_force": "GTC"
+              },
+              "id": "45e8bb8d-d708-4a90-a428-c61583f90efe",
+              "clientOrderId": "my-order-1",
+              "timestamp": 1798555302000,
+              "datetime": "2026-12-29T14:41:42.000Z",
+              "lastTradeTimestamp": null,
+              "lastUpdateTimestamp": null,
+              "status": "canceled",
+              "symbol": "BTC/USDT:USDT",
+              "type": "limit",
+              "timeInForce": "GTC",
+              "postOnly": false,
+              "reduceOnly": null,
+              "side": "buy",
+              "price": 47000.5,
+              "triggerPrice": null,
+              "stopLossPrice": null,
+              "takeProfitPrice": null,
+              "amount": 900,
+              "filled": 400,
+              "remaining": 500,
+              "cost": 188.002,
+              "trades": [],
+              "fee": null,
+              "average": 47000.5,
+              "fees": [],
+              "stopPrice": null
+            }
+          ]
+        ]
+      },
+      {
+        "description": "spot market order sized in the quote currency (shape of the docs)",
+        "input": [
+          "BTC/USD"
+        ],
+        "url": "wss://ws.btse.com/ws/spot",
+        "apiKey": "test-api-key",
+        "secret": "test-secret",
+        "sentSkipKeys": [
+          "args"
+        ],
+        "sentMessages": [
+          {
+            "op": "authKeyExpires",
+            "args": [
+              "test-api-key",
+              "nonce",
+              "signature"
+            ]
+          },
+          {
+            "op": "subscribe",
+            "args": [
+              "notificationApiV3"
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "event": "login",
+            "success": true
+          },
+          {
+            "event": "subscribe",
+            "channel": [
+              "notificationApiV3"
+            ]
+          },
+          {
+            "topic": "notificationApiV3",
+            "data": {
+              "symbol": "BTC-USD",
+              "orderID": "789b05fa-dd43-43e8-8626-e229ae216ead",
+              "side": "MODE_BUY",
+              "orderType": 77,
+              "txType": 0,
+              "price": 111131,
+              "triggerPrice": 0,
+              "pegPriceDeviation": 1,
+              "stealth": 1,
+              "status": 5,
+              "timestamp": 1752147703368,
+              "avgFilledPrice": 111131,
+              "clOrderID": "_W_bjvf1752147703280",
+              "maker": false,
+              "postOnly": false,
+              "orderUserInitiated": true,
+              "originalOrderBaseSize": 0,
+              "originalOrderQuoteSize": 1000,
+              "currentOrderBaseSize": 0,
+              "currentOrderQuoteSize": 1000,
+              "filledBaseSize": 0.00899,
+              "totalFilledBaseSize": 0.00899,
+              "remainingBaseSize": 0,
+              "remainingQuoteSize": 0.93231,
+              "orderCurrency": "USD",
+              "time_in_force": "GTC"
+            }
+          }
+        ],
+        "parsedResponse": [
+          {
+            "info": {
+              "symbol": "BTC-USD",
+              "orderID": "789b05fa-dd43-43e8-8626-e229ae216ead",
+              "side": "MODE_BUY",
+              "orderType": 77,
+              "txType": 0,
+              "price": 111131,
+              "triggerPrice": 0,
+              "pegPriceDeviation": 1,
+              "stealth": 1,
+              "status": 5,
+              "timestamp": 1752147703368,
+              "avgFilledPrice": 111131,
+              "clOrderID": "_W_bjvf1752147703280",
+              "maker": false,
+              "postOnly": false,
+              "orderUserInitiated": true,
+              "originalOrderBaseSize": 0,
+              "originalOrderQuoteSize": 1000,
+              "currentOrderBaseSize": 0,
+              "currentOrderQuoteSize": 1000,
+              "filledBaseSize": 0.00899,
+              "totalFilledBaseSize": 0.00899,
+              "remainingBaseSize": 0,
+              "remainingQuoteSize": 0.93231,
+              "orderCurrency": "USD",
+              "time_in_force": "GTC"
+            },
+            "id": "789b05fa-dd43-43e8-8626-e229ae216ead",
+            "clientOrderId": "_W_bjvf1752147703280",
+            "timestamp": 1752147703368,
+            "datetime": "2025-07-10T11:41:43.368Z",
+            "lastTradeTimestamp": null,
+            "lastUpdateTimestamp": null,
+            "status": "closed",
+            "symbol": "BTC/USD",
+            "type": "market",
+            "timeInForce": "GTC",
+            "postOnly": false,
+            "reduceOnly": null,
+            "side": "buy",
+            "price": 111131,
+            "triggerPrice": null,
+            "stopLossPrice": null,
+            "takeProfitPrice": null,
+            "amount": 0.00899,
+            "filled": 0.00899,
+            "remaining": 0,
+            "cost": 999.06769,
+            "trades": [],
+            "fee": null,
+            "average": 111131,
+            "fees": [],
+            "stopPrice": null
+          }
+        ]
+      }
+    ],
+    "watchMyTrades": [
+      {
+        "description": "swap taker fill (shape of the docs)",
+        "input": [
+          "BTC/USDT:USDT"
+        ],
+        "url": "wss://ws.btse.com/ws/futures",
+        "apiKey": "test-api-key",
+        "secret": "test-secret",
+        "sentSkipKeys": [
+          "args"
+        ],
+        "sentMessages": [
+          {
+            "op": "authKeyExpires",
+            "args": [
+              "test-api-key",
+              "nonce",
+              "signature"
+            ]
+          },
+          {
+            "op": "subscribe",
+            "args": [
+              "fillsV2"
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "event": "login",
+            "success": true
+          },
+          {
+            "event": "subscribe",
+            "channel": [
+              "fillsV2"
+            ]
+          },
+          {
+            "topic": "fillsV2",
+            "id": "",
+            "data": [
+              {
+                "orderId": "6aa36da1-0ed8-46c1-9327-c9d6313b3d12",
+                "serialId": 189349157,
+                "clOrderId": "_W_ekxogc1711427518228",
+                "type": "77",
+                "symbol": "BTC-PERP",
+                "side": "BUY",
+                "price": "69704.4",
+                "size": "1.0",
+                "feeAmount": "0.0348522",
+                "feeCurrency": "USDT",
+                "base": "BTC-PERP",
+                "quote": "USDT",
+                "maker": false,
+                "timestamp": 1711427518338,
+                "contractSize": 0.0001,
+                "tradeId": "e094117f-9f84-4c82-b55d-d3d2a54d0dca"
+              }
+            ]
+          }
+        ],
+        "parsedResponse": [
+          {
+            "info": {
+              "orderId": "6aa36da1-0ed8-46c1-9327-c9d6313b3d12",
+              "serialId": 189349157,
+              "clOrderId": "_W_ekxogc1711427518228",
+              "type": "77",
+              "symbol": "BTC-PERP",
+              "side": "BUY",
+              "price": "69704.4",
+              "size": "1.0",
+              "feeAmount": "0.0348522",
+              "feeCurrency": "USDT",
+              "base": "BTC-PERP",
+              "quote": "USDT",
+              "maker": false,
+              "timestamp": 1711427518338,
+              "contractSize": 0.0001,
+              "tradeId": "e094117f-9f84-4c82-b55d-d3d2a54d0dca"
+            },
+            "timestamp": 1711427518338,
+            "datetime": "2024-03-26T04:31:58.338Z",
+            "symbol": "BTC/USDT:USDT",
+            "id": "e094117f-9f84-4c82-b55d-d3d2a54d0dca",
+            "order": "6aa36da1-0ed8-46c1-9327-c9d6313b3d12",
+            "type": "market",
+            "side": "buy",
+            "takerOrMaker": "taker",
+            "price": 69704.4,
+            "amount": 1,
+            "cost": 0.697044,
+            "fee": {
+              "currency": "USDT",
+              "cost": 0.0348522
+            },
+            "fees": [
+              {
+                "currency": "USDT",
+                "cost": 0.0348522
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "description": "spot maker fill (shape of the docs)",
+        "input": [
+          "BTC/USD"
+        ],
+        "url": "wss://ws.btse.com/ws/spot",
+        "apiKey": "test-api-key",
+        "secret": "test-secret",
+        "sentSkipKeys": [
+          "args"
+        ],
+        "sentMessages": [
+          {
+            "op": "authKeyExpires",
+            "args": [
+              "test-api-key",
+              "nonce",
+              "signature"
+            ]
+          },
+          {
+            "op": "subscribe",
+            "args": [
+              "fills"
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "event": "login",
+            "success": true
+          },
+          {
+            "event": "subscribe",
+            "channel": [
+              "fills"
+            ]
+          },
+          {
+            "topic": "fills",
+            "id": "",
+            "data": [
+              {
+                "orderId": "789b05fa-dd43-43e8-8626-e229ae216ead",
+                "serialId": "49071052",
+                "clOrderId": "my-order-2",
+                "type": "76",
+                "symbol": "BTC-USD",
+                "side": "SELL",
+                "price": "48261.7",
+                "size": "0.0009",
+                "feeAmount": "0.043435",
+                "feeCurrency": "USD",
+                "base": "BTC",
+                "quote": "USD",
+                "maker": true,
+                "timestamp": 1798554308702,
+                "tradeId": "4b4bd301-6f20-4e39-a682-ce4f9b8400a0"
+              }
+            ]
+          }
+        ],
+        "parsedResponse": [
+          {
+            "info": {
+              "orderId": "789b05fa-dd43-43e8-8626-e229ae216ead",
+              "serialId": "49071052",
+              "clOrderId": "my-order-2",
+              "type": "76",
+              "symbol": "BTC-USD",
+              "side": "SELL",
+              "price": "48261.7",
+              "size": "0.0009",
+              "feeAmount": "0.043435",
+              "feeCurrency": "USD",
+              "base": "BTC",
+              "quote": "USD",
+              "maker": true,
+              "timestamp": 1798554308702,
+              "tradeId": "4b4bd301-6f20-4e39-a682-ce4f9b8400a0"
+            },
+            "timestamp": 1798554308702,
+            "datetime": "2026-12-29T14:25:08.702Z",
+            "symbol": "BTC/USD",
+            "id": "4b4bd301-6f20-4e39-a682-ce4f9b8400a0",
+            "order": "789b05fa-dd43-43e8-8626-e229ae216ead",
+            "type": "limit",
+            "side": "sell",
+            "takerOrMaker": "maker",
+            "price": 48261.7,
+            "amount": 0.0009,
+            "cost": 43.43553,
+            "fee": {
+              "currency": "USD",
+              "cost": 0.043435
+            },
+            "fees": [
+              {
+                "currency": "USD",
+                "cost": 0.043435
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "watchPositions": [
+      {
+        "description": "a position opens and closes, the closed one comes twice and without a side (shape of the docs)",
+        "input": [
+          [
+            "BTC/USDT:USDT"
+          ]
+        ],
+        "url": "wss://ws.btse.com/ws/futures",
+        "apiKey": "test-api-key",
+        "secret": "test-secret",
+        "sentSkipKeys": [
+          "args"
+        ],
+        "sentMessages": [
+          {
+            "op": "authKeyExpires",
+            "args": [
+              "test-api-key",
+              "nonce",
+              "signature"
+            ]
+          },
+          {
+            "op": "subscribe",
+            "args": [
+              "positionsV3"
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "event": "login",
+            "success": true
+          },
+          {
+            "event": "subscribe",
+            "channel": [
+              "positionsV3"
+            ]
+          },
+          {
+            "topic": "positionsV3",
+            "data": [
+              {
+                "requestId": 0,
+                "username": "test",
+                "userCurrency": null,
+                "marketName": "BTC-PERP-USDT",
+                "orderType": 90,
+                "orderMode": 66,
+                "status": 65,
+                "liquidationInProgress": false,
+                "marginType": 91,
+                "entryPrice": 111126,
+                "liquidationPrice": 0,
+                "markedPrice": 111115.5,
+                "unrealizedProfitLoss": -0.094395,
+                "totalMaintenanceMargin": 5.643945149,
+                "totalContracts": 899,
+                "isolatedLeverage": 0,
+                "totalValue": 998.928345,
+                "orderTypeName": "TYPE_FUTURES_POSITION",
+                "orderModeName": "MODE_BUY",
+                "marginTypeName": "FUTURES_MARGIN_CROSS",
+                "currentLeverage": 0.009991421,
+                "contractSize": 0.00001,
+                "takeProfitOrder": {
+                  "orderId": "72528866-cd9b-4472-a06b-b2d5c5766f5f",
+                  "side": "SELL",
+                  "triggerPrice": 116682.3,
+                  "triggerUseLastPrice": false
+                },
+                "stopLossOrder": null,
+                "positionId": "BTC-PERP-USDT",
+                "activeWalletName": "CROSS@",
+                "positionMode": "ONE_WAY",
+                "positionDirection": "LONG",
+                "settleWithNonUSDAsset": "USDT"
+              }
+            ]
+          },
+          {
+            "topic": "positionsV3",
+            "data": [
+              {
+                "requestId": 0,
+                "username": "test",
+                "userCurrency": null,
+                "marketName": "BTC-PERP-USDT",
+                "orderType": 0,
+                "orderMode": 0,
+                "status": 65,
+                "liquidationInProgress": false,
+                "marginType": 0,
+                "entryPrice": 0,
+                "liquidationPrice": 0,
+                "markedPrice": 0,
+                "unrealizedProfitLoss": 0,
+                "totalMaintenanceMargin": 0,
+                "totalContracts": 0,
+                "isolatedLeverage": 0,
+                "totalValue": 0,
+                "orderTypeName": null,
+                "orderModeName": null,
+                "marginTypeName": null,
+                "currentLeverage": 0,
+                "contractSize": 0,
+                "takeProfitOrder": null,
+                "stopLossOrder": null,
+                "positionId": "BTC-PERP-USDT",
+                "activeWalletName": null,
+                "positionMode": null,
+                "positionDirection": null,
+                "settleWithNonUSDAsset": "USDT"
+              }
+            ]
+          },
+          {
+            "topic": "positionsV3",
+            "data": [
+              {
+                "requestId": 0,
+                "username": "test",
+                "userCurrency": null,
+                "marketName": "BTC-PERP-USDT",
+                "orderType": 0,
+                "orderMode": 0,
+                "status": 65,
+                "liquidationInProgress": false,
+                "marginType": 0,
+                "entryPrice": 0,
+                "liquidationPrice": 0,
+                "markedPrice": 0,
+                "unrealizedProfitLoss": 0,
+                "totalMaintenanceMargin": 0,
+                "totalContracts": 0,
+                "isolatedLeverage": 0,
+                "totalValue": 0,
+                "orderTypeName": null,
+                "orderModeName": null,
+                "marginTypeName": null,
+                "currentLeverage": 0,
+                "contractSize": 0,
+                "takeProfitOrder": null,
+                "stopLossOrder": null,
+                "positionId": "BTC-PERP-USDT",
+                "activeWalletName": null,
+                "positionMode": null,
+                "positionDirection": null,
+                "settleWithNonUSDAsset": "USDT"
+              }
+            ]
+          }
+        ],
+        "parsedResponses": [
+          [
+            {
+              "info": {
+                "requestId": 0,
+                "username": "test",
+                "userCurrency": null,
+                "marketName": "BTC-PERP-USDT",
+                "orderType": 90,
+                "orderMode": 66,
+                "status": 65,
+                "liquidationInProgress": false,
+                "marginType": 91,
+                "entryPrice": 111126,
+                "liquidationPrice": 0,
+                "markedPrice": 111115.5,
+                "unrealizedProfitLoss": -0.094395,
+                "totalMaintenanceMargin": 5.643945149,
+                "totalContracts": 899,
+                "isolatedLeverage": 0,
+                "totalValue": 998.928345,
+                "orderTypeName": "TYPE_FUTURES_POSITION",
+                "orderModeName": "MODE_BUY",
+                "marginTypeName": "FUTURES_MARGIN_CROSS",
+                "currentLeverage": 0.009991421,
+                "contractSize": 0.00001,
+                "takeProfitOrder": {
+                  "orderId": "72528866-cd9b-4472-a06b-b2d5c5766f5f",
+                  "side": "SELL",
+                  "triggerPrice": 116682.3,
+                  "triggerUseLastPrice": false
+                },
+                "stopLossOrder": null,
+                "positionId": "BTC-PERP-USDT",
+                "activeWalletName": "CROSS@",
+                "positionMode": "ONE_WAY",
+                "positionDirection": "LONG",
+                "settleWithNonUSDAsset": "USDT"
+              },
+              "id": "BTC-PERP-USDT",
+              "symbol": "BTC/USDT:USDT",
+              "entryPrice": 111126,
+              "markPrice": 111115.5,
+              "lastPrice": null,
+              "takeProfitPrice": 116682.3,
+              "stopLossPrice": null,
+              "notional": 998.928345,
+              "collateral": null,
+              "unrealizedPnl": -0.094395,
+              "realizedPnl": null,
+              "side": "long",
+              "contracts": 899,
+              "contractSize": 0.00001,
+              "timestamp": null,
+              "datetime": null,
+              "lastUpdateTimestamp": null,
+              "hedged": false,
+              "maintenanceMargin": 5.643945149,
+              "maintenanceMarginPercentage": 0.005649999999749731,
+              "initialMargin": 99978.60614621284,
+              "initialMarginPercentage": 100.085863662436,
+              "leverage": 0.009991421,
+              "liquidationPrice": 0,
+              "marginRatio": null,
+              "marginMode": "cross",
+              "percentage": 0,
+              "positionMargin": null
+            }
+          ],
+          [
+            {
+              "info": {
+                "requestId": 0,
+                "username": "test",
+                "userCurrency": null,
+                "marketName": "BTC-PERP-USDT",
+                "orderType": 0,
+                "orderMode": 0,
+                "status": 65,
+                "liquidationInProgress": false,
+                "marginType": 0,
+                "entryPrice": 0,
+                "liquidationPrice": 0,
+                "markedPrice": 0,
+                "unrealizedProfitLoss": 0,
+                "totalMaintenanceMargin": 0,
+                "totalContracts": 0,
+                "isolatedLeverage": 0,
+                "totalValue": 0,
+                "orderTypeName": null,
+                "orderModeName": null,
+                "marginTypeName": null,
+                "currentLeverage": 0,
+                "contractSize": 0,
+                "takeProfitOrder": null,
+                "stopLossOrder": null,
+                "positionId": "BTC-PERP-USDT",
+                "activeWalletName": null,
+                "positionMode": null,
+                "positionDirection": null,
+                "settleWithNonUSDAsset": "USDT"
+              },
+              "id": "BTC-PERP-USDT",
+              "symbol": "BTC/USDT:USDT",
+              "entryPrice": 0,
+              "markPrice": 0,
+              "lastPrice": null,
+              "takeProfitPrice": null,
+              "stopLossPrice": null,
+              "notional": 0,
+              "collateral": null,
+              "unrealizedPnl": 0,
+              "realizedPnl": null,
+              "side": "long",
+              "contracts": 0,
+              "contractSize": 0.00001,
+              "timestamp": null,
+              "datetime": null,
+              "lastUpdateTimestamp": null,
+              "hedged": false,
+              "maintenanceMargin": 0,
+              "maintenanceMarginPercentage": null,
+              "initialMargin": null,
+              "initialMarginPercentage": null,
+              "leverage": 0,
+              "liquidationPrice": 0,
+              "marginRatio": null,
+              "marginMode": null,
+              "percentage": null,
+              "positionMargin": null
+            }
+          ],
+          [
+            {
+              "info": {
+                "requestId": 0,
+                "username": "test",
+                "userCurrency": null,
+                "marketName": "BTC-PERP-USDT",
+                "orderType": 0,
+                "orderMode": 0,
+                "status": 65,
+                "liquidationInProgress": false,
+                "marginType": 0,
+                "entryPrice": 0,
+                "liquidationPrice": 0,
+                "markedPrice": 0,
+                "unrealizedProfitLoss": 0,
+                "totalMaintenanceMargin": 0,
+                "totalContracts": 0,
+                "isolatedLeverage": 0,
+                "totalValue": 0,
+                "orderTypeName": null,
+                "orderModeName": null,
+                "marginTypeName": null,
+                "currentLeverage": 0,
+                "contractSize": 0,
+                "takeProfitOrder": null,
+                "stopLossOrder": null,
+                "positionId": "BTC-PERP-USDT",
+                "activeWalletName": null,
+                "positionMode": null,
+                "positionDirection": null,
+                "settleWithNonUSDAsset": "USDT"
+              },
+              "id": "BTC-PERP-USDT",
+              "symbol": "BTC/USDT:USDT",
+              "entryPrice": 0,
+              "markPrice": 0,
+              "lastPrice": null,
+              "takeProfitPrice": null,
+              "stopLossPrice": null,
+              "notional": 0,
+              "collateral": null,
+              "unrealizedPnl": 0,
+              "realizedPnl": null,
+              "side": "long",
+              "contracts": 0,
+              "contractSize": 0.00001,
+              "timestamp": null,
+              "datetime": null,
+              "lastUpdateTimestamp": null,
+              "hedged": false,
+              "maintenanceMargin": 0,
+              "maintenanceMarginPercentage": null,
+              "initialMargin": null,
+              "initialMarginPercentage": null,
+              "leverage": 0,
+              "liquidationPrice": 0,
+              "marginRatio": null,
+              "marginMode": null,
+              "percentage": null,
+              "positionMargin": null
+            }
+          ]
+        ]
+      }
+    ],
+    "unWatchTrades": [
+      {
+        "description": "swap (live capture)",
+        "input": [
+          "BTC/USDT:USDT"
+        ],
+        "url": "wss://ws.btse.com/ws/futures",
+        "messages": [
+          {
+            "event": "unsubscribe",
+            "channel": [
+              "tradeHistoryApiV3:BTC-PERP"
+            ]
+          }
+        ],
+        "sentMessages": [
+          {
+            "op": "unsubscribe",
+            "args": [
+              "tradeHistoryApiV3:BTC-PERP"
+            ]
+          }
+        ],
+        "parsedResponse": true
+      }
+    ],
+    "unWatchOrderBook": [
+      {
+        "description": "spot (live capture)",
+        "input": [
+          "BTC/USD"
+        ],
+        "url": "wss://ws.btse.com/ws/oss/spot",
+        "messages": [
+          {
+            "event": "unsubscribe",
+            "channel": [
+              "update:BTC-USD_0"
+            ]
+          }
+        ],
+        "sentMessages": [
+          {
+            "op": "unsubscribe",
+            "args": [
+              "update:BTC-USD_0"
+            ]
+          }
+        ],
+        "parsedResponse": true
+      }
+    ]
+  }
+}
