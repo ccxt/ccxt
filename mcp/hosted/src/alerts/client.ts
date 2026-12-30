@@ -70,6 +70,15 @@ export function apiError (code: string, message?: string, extra: { retryAfterSec
     return new AlertsApiError (code, message ?? HINTS[code] ?? code, { 'retryable': RETRYABLE.has (code), 'hint': HINTS[code] ?? '', ...extra });
 }
 
+// the events of an answer. One without them (a proxy's page, another version of the service) is a
+// passing fault with a retry hint, never an empty list: that would read as "nothing fired"
+export function eventsOf (answer: any): any[] {
+    if (!Array.isArray (answer?.events)) {
+        throw apiError ('UNAVAILABLE', 'The alerts service gave an answer without the events.', { 'retryAfterSeconds': 5 });
+    }
+    return answer.events;
+}
+
 function text (value: unknown): string | undefined {
     return (typeof value === 'string' && value.length > 0) ? value : undefined;
 }

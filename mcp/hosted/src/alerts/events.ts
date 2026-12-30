@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ProtocolError, type McpServer } from '@modelcontextprotocol/server';
 import type { ServerContext } from '../../../ts/types.js';
 import { currentCallScope } from '../scope.js';
-import { AlertsApiError, type AlertsClient } from './client.js';
+import { AlertsApiError, eventsOf, type AlertsClient } from './client.js';
 import { EVENT_TYPES } from './eventTypes.js';
 
 // MCP Events (SEP-3415, and OpenAI's older profile of it) by webhook and poll. These handlers
@@ -191,7 +191,7 @@ export function registerEvents (server: McpServer, ctx: ServerContext, client: A
         }
         const answer = await client.call ('POST', '/internal/events/poll', { bearer, 'body': { 'name': params.name, 'arguments': params.arguments, 'cursor': cursorOf (params.cursor), 'maxAgeMs': params.maxAgeMs ?? null, 'maxEvents': params.maxEvents ?? null } });
         return {
-            'events': answer.events.map ((event: any) => ({ 'eventId': event.eventId, 'name': event.name, 'timestamp': event.timestamp, 'data': event.data })),
+            'events': eventsOf (answer).map ((event) => ({ 'eventId': event.eventId, 'name': event.name, 'timestamp': event.timestamp, 'data': event.data })),
             'cursor': answer.cursor,
             'truncated': answer.truncated === true,
             'hasMore': answer.hasMore === true,

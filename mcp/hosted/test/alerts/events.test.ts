@@ -124,6 +124,15 @@ for (const era of ERAS) {
         }
     });
 
+    test ('V3: (' + era + ') an answer without events is a passing fault, not "nothing fired"', async (t) => {
+        t.after (() => { h.api.broken = 'no'; });
+        h.api.broken = 'empty';
+        const polled = await send (url, era, 'events/poll', { 'name': NAME, 'arguments': ARGS, 'cursor': null });
+        assert.deepEqual ([ polled.status, polled.error?.code, polled.error?.data ], [ 200, -32603, { 'reason': 'UNAVAILABLE', 'retryAfterSeconds': 5 } ]);
+        const { error } = await tool (url, era, 'get_alert_events', { alertsId });
+        assert.deepEqual ([ error?.code, error?.retryable, error?.retryAfterSeconds ], [ 'UNAVAILABLE', true, 5 ]);
+    });
+
     test ('V1: (' + era + ') poll: public events need no ID, alert.fired does', async () => {
         const params = { 'name': NAME, 'arguments': ARGS };
         const start = await send (url, era, 'events/poll', { ...params, 'cursor': null }, bearer (alertsId));

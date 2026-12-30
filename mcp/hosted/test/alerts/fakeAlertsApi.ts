@@ -65,7 +65,7 @@ export class FakeAlertsApi {
     starting = new Set<string> (); // markets without a first price yet
     refuseGets = false; // the lists fail while changes work
     delayMs = 0;
-    broken: 'no' | '500' | 'hang' | 'cut' = 'no';
+    broken: 'no' | '500' | 'hang' | 'cut' | 'empty' = 'no'; // empty: 200 with {}
     refuse: Refusal | undefined; // the next call gets this error
     webhookEchoes = true;
     openaiCallback: RegExp | undefined;
@@ -110,6 +110,10 @@ export class FakeAlertsApi {
         }
         if (this.broken === 'cut') {
             request.socket.destroy ();
+            return;
+        }
+        if (this.broken === 'empty') {
+            response.writeHead (200, { 'content-type': 'application/json' }).end ('{}');
             return;
         }
         if (this.delayMs > 0) {

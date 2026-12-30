@@ -5,7 +5,7 @@ import { run, ArgError, type ToolResult } from '../../../ts/tools/common.js';
 import { ok } from '../../../ts/format.js';
 import { attachesView, decideUiStatus, redactDeep, requestClientCapabilities, uiSupport, uiToolMeta, type UiView } from '../../../ts/ui.js';
 import { currentCallScope } from '../scope.js';
-import { API, apiError, AlertsApiError, type AlertsClient } from './client.js';
+import { API, apiError, eventsOf, AlertsApiError, type AlertsClient } from './client.js';
 import { isAlertsId, maskAlertsId } from './identity.js';
 
 // The alert tools a model sees. The sentences, the limits and every decision come from the
@@ -391,7 +391,7 @@ export function registerAlertTools (server: McpServer, ctx: ServerContext, { cli
         const query = { 'after': args.after, 'since': (args.after === undefined) ? (args.since ?? '24h') : undefined, 'alert': args.alertId };
         const answer = await client.call ('GET', API + '/events', { 'bearer': ownerOf (args.alertsId), query });
         return {
-            'events': answer.events.map ((event: any) => ({ 'eventId': event.eventId, 'name': event.name, 'firedAt': event.timestamp, ...event.data })),
+            'events': eventsOf (answer).map ((event) => ({ 'eventId': event.eventId, 'name': event.name, 'firedAt': event.timestamp, ...event.data })),
             'next': answer.next,
             'truncated': (answer.truncated === true) ? 'Older events than asked for are missing: the cursor was too old or not known.' : undefined,
         };
