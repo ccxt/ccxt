@@ -35,7 +35,24 @@ function numberToString (x: number | string): string;
 function numberToString (x: any): string | undefined;
 function numberToString (x: any): string | undefined { // avoids scientific notation for too large and too small numbers
     if (x === undefined) return undefined;
-    if (typeof x !== 'number') return x.toString ();
+    if (typeof x !== 'number') {
+        const str = x.toString ();
+        // expand scientific-notation strings such as '1e-8', which is what
+        // (1e-8).toString() produces in JS and what callers pass as amounts;
+        // the digit string is shifted as-is, so no precision is lost
+        const match = str.match (/^(-?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/);
+        if (match === null) return str;
+        const sign = match[1];
+        const digits = match[2] + (match[3] || '');
+        const point = match[2].length + parseInt (match[4]);
+        if (point <= 0) {
+            return sign + '0.' + '0'.repeat (-point) + digits;
+        }
+        if (point >= digits.length) {
+            return sign + digits + '0'.repeat (point - digits.length);
+        }
+        return sign + digits.slice (0, point) + '.' + digits.slice (point);
+    }
     const s = x.toString ();
     if (s.indexOf ('e') < 0) return s; // fast path: nothing to expand without scientific notation
     if (Math.abs (x) < 1.0) {
