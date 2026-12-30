@@ -163,6 +163,141 @@
                         "ETH": 11.1234567
                     }
                 }
+            },
+            {
+                "description": "login with an api key that has a secret, its api_token is signed at login time and so not compared",
+                "apiKey": "1t_api_production_01J6X0K2M9XQ4ZT1C8VP3RWJ6B",
+                "secret": "1t_secret_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+                "sentSkipKeys": [
+                    "api_token"
+                ],
+                "input": [],
+                "url": "wss://streams.fast.onetrading.com",
+                "messages": [
+                    {
+                        "channel_name": "SYSTEM",
+                        "type": "AUTHENTICATED",
+                        "time": "2026-10-20T13:39:15.447488Z"
+                    },
+                    {
+                        "channels": [
+                            {
+                                "name": "ACCOUNT_HISTORY"
+                            }
+                        ],
+                        "type": "SUBSCRIPTIONS",
+                        "time": "2026-10-20T13:39:16.948282Z"
+                    },
+                    {
+                        "channels": [
+                            {
+                                "name": "ACCOUNT_HISTORY"
+                            }
+                        ],
+                        "type": "SUBSCRIPTIONS",
+                        "time": "2026-10-20T13:39:16.948282Z"
+                    },
+                    {
+                        "channels": [
+                            {
+                                "name": "ACCOUNT_HISTORY"
+                            }
+                        ],
+                        "type": "SUBSCRIPTIONS",
+                        "time": "2026-10-20T13:39:16.948282Z"
+                    },
+                    {
+                        "account_id": "b355abb8-aaae-4fae-903c-c60ff74723c6",
+                        "type": "BALANCES_SNAPSHOT",
+                        "channel_name": "ACCOUNT_HISTORY",
+                        "time": "2026-10-20T13:39:17.155Z",
+                        "balances": [
+                            {
+                                "account_id": "b355abb8-aaae-4fae-903c-c60ff74723c6",
+                                "currency_code": "BTC",
+                                "change": "0",
+                                "available": "10.0",
+                                "locked": "1.1234567",
+                                "sequence": 1,
+                                "time": "2026-10-20T13:39:17.155Z"
+                            },
+                            {
+                                "account_id": "b355abb8-aaae-4fae-903c-c60ff74723c6",
+                                "currency_code": "ETH",
+                                "change": "0",
+                                "available": "10.0",
+                                "locked": "1.1234567",
+                                "sequence": 2,
+                                "time": "2026-10-20T13:39:17.155Z"
+                            }
+                        ]
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "type": "AUTHENTICATE",
+                        "api_token": "signed at login"
+                    },
+                    {
+                        "type": "SUBSCRIBE",
+                        "bp_remaining_quota": 200,
+                        "channels": [
+                            {
+                                "name": "ACCOUNT_HISTORY"
+                            }
+                        ]
+                    }
+                ],
+                "parsedResponse": {
+                    "info": {
+                        "account_id": "b355abb8-aaae-4fae-903c-c60ff74723c6",
+                        "type": "BALANCES_SNAPSHOT",
+                        "channel_name": "ACCOUNT_HISTORY",
+                        "time": "2026-10-20T13:39:17.155Z",
+                        "balances": [
+                            {
+                                "account_id": "b355abb8-aaae-4fae-903c-c60ff74723c6",
+                                "currency_code": "BTC",
+                                "change": "0",
+                                "available": "10.0",
+                                "locked": "1.1234567",
+                                "sequence": 1,
+                                "time": "2026-10-20T13:39:17.155Z"
+                            },
+                            {
+                                "account_id": "b355abb8-aaae-4fae-903c-c60ff74723c6",
+                                "currency_code": "ETH",
+                                "change": "0",
+                                "available": "10.0",
+                                "locked": "1.1234567",
+                                "sequence": 2,
+                                "time": "2026-10-20T13:39:17.155Z"
+                            }
+                        ]
+                    },
+                    "BTC": {
+                        "free": 10,
+                        "used": 1.1234567,
+                        "total": 11.1234567
+                    },
+                    "ETH": {
+                        "free": 10,
+                        "used": 1.1234567,
+                        "total": 11.1234567
+                    },
+                    "free": {
+                        "BTC": 10,
+                        "ETH": 10
+                    },
+                    "used": {
+                        "BTC": 1.1234567,
+                        "ETH": 1.1234567
+                    },
+                    "total": {
+                        "BTC": 11.1234567,
+                        "ETH": 11.1234567
+                    }
+                }
             }
         ]
     }

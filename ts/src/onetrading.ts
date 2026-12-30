@@ -2,7 +2,8 @@
 //  ---------------------------------------------------------------------------
 
 import Exchange from './abstract/onetrading.js';
-import { AuthenticationError, ExchangeError, PermissionDenied, BadRequest, ArgumentsRequired, OrderNotFound, InsufficientFunds, ExchangeNotAvailable, DDoSProtection, InvalidAddress, InvalidOrder, NotSupported } from './base/errors.js';
+import { AccountNotEnabled, AuthenticationError, BadSymbol, ExchangeError, PermissionDenied, BadRequest, ArgumentsRequired, DuplicateOrderId, OrderImmediatelyFillable, OrderNotFillable, OrderNotFound, InsufficientFunds, ExchangeNotAvailable, DDoSProtection, InvalidAddress, InvalidOrder, MarketClosed, NotSupported, RateLimitExceeded } from './base/errors.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import type { BalanceAccount, Balances, Currencies, CurrencyInterface, Dict, NullableDict, FeeString, Int, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, int, Endpoint, Bool } from './base/types.js';
@@ -40,11 +41,12 @@ export default class onetrading extends Exchange {
                 'closeAllPositions': false,
                 'closePosition': false,
                 'createDepositAddress': false,
+                'createMarketOrder': false,
                 'createOrder': true,
                 'createReduceOnlyOrder': false,
-                'createStopLimitOrder': true,
+                'createStopLimitOrder': false,
                 'createStopMarketOrder': false,
-                'createStopOrder': true,
+                'createStopOrder': false,
                 'fetchAccounts': false,
                 'fetchAllGreeks': false,
                 'fetchBalance': true,
@@ -238,7 +240,7 @@ export default class onetrading extends Exchange {
             },
             'requiredCredentials': {
                 'apiKey': true,
-                'secret': false,
+                'secret': false, // legacy api keys have none, createSignature () requires it for the others
             },
             'precisionMode': TICK_SIZE,
             'exceptions': {
@@ -247,6 +249,9 @@ export default class onetrading extends Exchange {
                     'ORDER_NOT_FOUND': OrderNotFound,
                     'ONLY_ONE_ERC20_ADDRESS_ALLOWED': InvalidAddress,
                     'DEPOSIT_ADDRESS_NOT_USED': InvalidAddress,
+                    'AUTH_ERROR': AuthenticationError,
+                    'UNAUTHORIZED': AuthenticationError,
+                    'INVALID_REQUEST_SIGNATURE': AuthenticationError,
                     'INVALID_CREDENTIALS': AuthenticationError,
                     'MISSING_CREDENTIALS': AuthenticationError,
                     'INVALID_APIKEY': AuthenticationError,
@@ -263,6 +268,9 @@ export default class onetrading extends Exchange {
                     'INTERNAL_ERROR': AuthenticationError,
                     'CLIENT_IP_BLOCKED': PermissionDenied,
                     'MISSING_PERMISSION': PermissionDenied,
+                    'PERMISSION_DENIED': PermissionDenied,
+                    'Permission denied.': PermissionDenied,
+                    'EXCHANGE_ACCOUNT_NOT_PROVISIONED': AccountNotEnabled,
                     'ILLEGAL_CHARS': BadRequest,
                     'UNSUPPORTED_MEDIA_TYPE': BadRequest,
                     'ACCOUNT_HISTORY_TIME_RANGE_TOO_BIG': BadRequest,
@@ -277,6 +285,15 @@ export default class onetrading extends Exchange {
                     'INVALID_AMOUNT': BadRequest,
                     'INVALID_PRICE': BadRequest,
                     'INVALID_LIMIT': BadRequest,
+                    'INVALID_PARAMETERS': BadRequest,
+                    'INVALID_PARAMETERS_NUMBER': BadRequest,
+                    'INVALID_PAGE_SIZE': BadRequest,
+                    'INVALID_FROM_TIMESTAMP': BadRequest,
+                    'INVALID_TO_TIMESTAMP': BadRequest,
+                    'INVALID_DATE_RANGE': BadRequest,
+                    'INVALID_IDS': BadRequest,
+                    'INVALID_CLIENT_IDS': BadRequest,
+                    'UNEXPECTED_PARAMETERS': BadRequest,
                     'INVALID_QUERY': BadRequest,
                     'INVALID_CURSOR': BadRequest,
                     'INVALID_ACCOUNT_ID': BadRequest,
@@ -296,6 +313,15 @@ export default class onetrading extends Exchange {
                     'NEGATIVE_AMOUNT': InvalidOrder,
                     'NEGATIVE_PRICE': InvalidOrder,
                     'MIN_SIZE_NOT_SATISFIED': InvalidOrder,
+                    'MIN_NOTIONAL_ERROR': InvalidOrder,
+                    'MAX_ORDER_SIZE_EXCEEDED': InvalidOrder,
+                    'MAX_ORDER_VOLUME_ERROR': InvalidOrder,
+                    'MAX_ORDER_VALUE_ERROR': InvalidOrder,
+                    'MIN_PRICE_EXCEEDED_ERROR': InvalidOrder,
+                    'MAX_PRICE_EXCEEDED_ERROR': InvalidOrder,
+                    'PRICE_OUT_OF_COLLAR_ERROR': InvalidOrder,
+                    'ONLY_POST_ONLY_ALLOWED_ERROR': InvalidOrder,
+                    'DUPLICATE_CLIENT_ID': DuplicateOrderId,
                     'BAD_AMOUNT_PRECISION': InvalidOrder,
                     'BAD_PRICE_PRECISION': InvalidOrder,
                     'BAD_TRIGGER_PRICE_PRECISION': InvalidOrder,
@@ -312,17 +338,48 @@ export default class onetrading extends Exchange {
                     'MISSING_TRADE_ID': ArgumentsRequired,
                     'INVALID_ORDER_ID': OrderNotFound,
                     'NOT_FOUND': OrderNotFound,
-                    'INSUFFICIENT_LIQUIDITY': InsufficientFunds,
+                    'INSUFFICIENT_LIQUIDITY': OrderNotFillable,
                     'INSUFFICIENT_FUNDS': InsufficientFunds,
+                    'MATCHING_POST_ONLY_RESULTS_IN_MATCH': OrderImmediatelyFillable,
+                    'MATCHING_MOVE_FAILED_PRICE_OVER_RISK_LIMIT': InvalidOrder,
+                    'FILLED_REJECTED': InvalidOrder,
+                    'REJECTED': InvalidOrder,
+                    'SELF_TRADE': InvalidOrder,
+                    'RISK_FAILED_OVER_MAX_POSITION': InvalidOrder,
+                    'RISK_INVALID_RESERVE_BID_PRICE': InvalidOrder,
+                    'RISK_MARGIN_TRADING_DISABLED': InvalidOrder,
+                    'RISK_REDUCE_ONLY_NO_CAPACITY': InvalidOrder,
+                    'RISK_REDUCE_ONLY_NO_POSITION': InvalidOrder,
+                    'RISK_REDUCE_ONLY_WRONG_SIDE': InvalidOrder,
+                    'USER_MGMT_USER_IN_DERISK': InvalidOrder,
+                    'Invalid amount.': InvalidOrder,
+                    'Invalid amount precision.': InvalidOrder,
+                    'Invalid client ID.': InvalidOrder,
+                    'Client ID must be a v4 UUID.': InvalidOrder,
+                    'Invalid instrument code.': BadSymbol,
+                    'Invalid order.': InvalidOrder,
+                    'Invalid price.': InvalidOrder,
+                    'Invalid price precision.': InvalidOrder,
+                    'Invalid side.': InvalidOrder,
+                    'Invalid time in force.': InvalidOrder,
+                    'Invalid type.': InvalidOrder,
+                    'Missing instrument code.': ArgumentsRequired,
+                    'Order unprocessable.': InvalidOrder,
+                    'Price too high.': InvalidOrder,
+                    'Price too low.': InvalidOrder,
+                    'MARKET_CLOSED': MarketClosed,
                     'NO_TRADING': ExchangeNotAvailable,
                     'SERVICE_UNAVAILABLE': ExchangeNotAvailable,
                     'GATEWAY_TIMEOUT': ExchangeNotAvailable,
+                    'TOO_MANY_REQUESTS': RateLimitExceeded,
+                    'Too many requests.': RateLimitExceeded,
                     'RATELIMIT': DDoSProtection,
                     'CF_RATELIMIT': DDoSProtection,
                     'INTERNAL_SERVER_ERROR': ExchangeError,
                 },
                 'broad': {
                     'Order not found.': OrderNotFound,
+                    'You do not have permission to trade': PermissionDenied,
                 },
             },
             'commonCurrencies': {
@@ -335,6 +392,12 @@ export default class onetrading extends Exchange {
                     'method': 'fetchPrivateTradingFees', // or 'fetchPublicTradingFees'
                 },
                 'fiat': [ 'EUR', 'CHF' ],
+                'timeInForce': {
+                    'GTC': 'GOOD_TILL_CANCELLED',
+                    'IOC': 'IMMEDIATE_OR_CANCELLED',
+                    'FOK': 'FILL_OR_KILL',
+                    'PO': 'POST_ONLY',
+                },
             },
             'features': {
                 'spot': {
@@ -1303,13 +1366,26 @@ export default class onetrading extends Exchange {
             'BOOKED': 'open',
             'FILL': 'open',
             'MOVED': 'open',
+            'MOVE_SELF_TRADE': 'open',
             'FILLED_FULLY': 'closed',
             'FILLED_CLOSED': 'canceled',
             'FILLED_REJECTED': 'rejected',
             'CANCELLED': 'canceled',
+            'DUPLICATE_CLIENT_ID': 'rejected',
             'INSUFFICIENT_FUNDS': 'rejected',
             'INSUFFICIENT_LIQUIDITY': 'rejected',
+            'MATCHING_MOVE_FAILED_PRICE_OVER_RISK_LIMIT': 'rejected',
+            'MATCHING_POST_ONLY_RESULTS_IN_MATCH': 'rejected',
+            'MAX_OPEN_ORDERS_EXCEEDED': 'rejected',
+            'REJECTED': 'rejected',
+            'SELF_TRADE': 'rejected',
             'RISK_FAILED_OVER_MAX_POSITION': 'rejected',
+            'RISK_INVALID_RESERVE_BID_PRICE': 'rejected',
+            'RISK_MARGIN_TRADING_DISABLED': 'rejected',
+            'RISK_REDUCE_ONLY_NO_CAPACITY': 'rejected',
+            'RISK_REDUCE_ONLY_NO_POSITION': 'rejected',
+            'RISK_REDUCE_ONLY_WRONG_SIDE': 'rejected',
+            'USER_MGMT_USER_IN_DERISK': 'rejected',
         };
         return this.safeString (statuses, status, status);
     }
@@ -1438,12 +1514,14 @@ export default class onetrading extends Exchange {
      * @description create a trade order
      * @see https://docs.onetrading.com/rest/trading/create-order
      * @param {string} symbol unified symbol of the market to create an order in
-     * @param {string} type 'limit'
+     * @param {string} type 'limit', the exchange has no market orders
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {float} price the price at which the order is to be fulfilled, in units of the quote currency
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {float} [params.triggerPrice] onetrading only does stop limit orders and does not do stop market
+     * @param {string} [params.timeInForce] 'GTC', 'IOC', 'FOK' or 'PO', default is 'GTC'
+     * @param {bool} [params.postOnly] true to place a post only order
+     * @param {string} [params.clientOrderId] a unique id for the order, must be a version 4 uuid
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     override async createOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
@@ -1451,53 +1529,56 @@ export default class onetrading extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const uppercaseType = type.toUpperCase ();
         this.checkRequiredArgument ('createOrder', side, 'side');
+        const uppercaseType = type.toUpperCase ();
+        if (uppercaseType !== 'LIMIT') {
+            throw new NotSupported (this.id + ' createOrder() supports limit orders only, use a limit order with timeInForce IOC to trade immediately');
+        }
+        // the exchange ignores fields it does not know, so it would place these as plain limit orders
+        const unsupportedParams = [ 'triggerPrice', 'trigger_price', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'stopLoss', 'takeProfit', 'trailingAmount', 'trailingPercent' ];
+        for (let i = 0; i < unsupportedParams.length; i++) {
+            const unsupportedParam = unsupportedParams[i];
+            if ((unsupportedParam in params) && (params[unsupportedParam] !== undefined)) {
+                throw new NotSupported (this.id + ' createOrder() does not support the ' + unsupportedParam + ' param');
+            }
+        }
+        if (this.safeBool2 (params, 'reduceOnly', 'reduce_only', false)) {
+            throw new NotSupported (this.id + ' createOrder() does not support reduceOnly orders');
+        }
+        if (price === undefined) {
+            throw new ArgumentsRequired (this.id + ' createOrder() requires a price argument');
+        }
+        const isPostOnly = this.safeBool (params, 'is_post_only', false) === true;
+        const [ postOnly, paramsPostOnly ] = this.handlePostOnly (false, isPostOnly, params);
+        const timeInForce = this.safeStringUpper2 (paramsPostOnly, 'timeInForce', 'time_in_force', 'GTC') as string;
+        let exchangeTimeInForce = this.safeString (this.options['timeInForce'], timeInForce, timeInForce);
+        if (postOnly) {
+            if ((exchangeTimeInForce !== 'GOOD_TILL_CANCELLED') && (exchangeTimeInForce !== 'POST_ONLY')) {
+                throw new InvalidOrder (this.id + ' postOnly orders cannot have timeInForce equal to ' + timeInForce);
+            }
+            exchangeTimeInForce = 'POST_ONLY';
+        }
         const request: Dict = {
             'instrument_code': market['id'],
-            'type': uppercaseType, // LIMIT, MARKET, STOP
+            'type': uppercaseType,
             'side': side.toUpperCase (), // or SELL
             'amount': this.amountToPrecision (symbol, amount),
-            // "price": "1234.5678", // required for LIMIT and STOP orders
+            'price': this.priceToPrecision (symbol, price),
             // "client_id": "d75fb03b-b599-49e9-b926-3f0b6d103206", // optional
-            // "time_in_force": "GOOD_TILL_CANCELLED", // limit orders only, GOOD_TILL_CANCELLED, GOOD_TILL_TIME, IMMEDIATE_OR_CANCELLED and FILL_OR_KILL
-            // "expire_after": "2020-07-02T19:40:13Z", // required for GOOD_TILL_TIME
-            // "is_post_only": false, // limit orders only, optional
-            // "trigger_price": "1234.5678" // required for stop orders
+            'time_in_force': exchangeTimeInForce,
         };
-        let priceIsRequired = false;
-        if (uppercaseType === 'LIMIT' || uppercaseType === 'STOP') {
-            priceIsRequired = true;
-        }
-        const triggerPrice = this.safeNumberN (params, [ 'triggerPrice', 'trigger_price', 'stopPrice' ]);
-        if (triggerPrice !== undefined) {
-            if (uppercaseType === 'MARKET') {
-                throw new BadRequest (this.id + ' createOrder() cannot place stop market orders, only stop limit');
-            }
-            request['trigger_price'] = this.priceToPrecision (symbol, triggerPrice);
-            request['type'] = 'STOP';
-        } else if (uppercaseType === 'STOP') {
-            throw new ArgumentsRequired (this.id + ' createOrder() requires a triggerPrice param for ' + type + ' orders');
-        }
-        if (priceIsRequired) {
-            request['price'] = this.priceToPrecision (symbol, price);
-        }
         const clientOrderId = this.safeString2 (params, 'clientOrderId', 'client_id');
         if (clientOrderId !== undefined) {
             request['client_id'] = clientOrderId;
         }
-        const triggerKeys: string[] = (triggerPrice !== undefined) ? [ 'triggerPrice', 'trigger_price', 'stopPrice' ] : [];
-        const clientOrderIdKeys: string[] = (clientOrderId !== undefined) ? [ 'clientOrderId', 'client_id' ] : [];
-        const paramsOmitted: Dict = this.omit (params, this.arrayConcat (this.arrayConcat (triggerKeys, clientOrderIdKeys), [ 'timeInForce' ]));
-        const timeInForce = this.safeString2 (params, 'timeInForce', 'time_in_force', 'GOOD_TILL_CANCELLED');
-        request['time_in_force'] = timeInForce;
+        const paramsOmitted: Dict = this.omit (paramsPostOnly, [ 'clientOrderId', 'client_id', 'is_post_only', 'postOnly', 'reduceOnly', 'reduce_only', 'timeInForce', 'time_in_force' ]);
         const response = await this.privatePostAccountOrders (this.extend (request, paramsOmitted));
         //
         //     {
         //         "order_id": "d5492c24-2995-4c18-993a-5b8bf8fffc0d",
         //         "client_id": "d75fb03b-b599-49e9-b926-3f0b6d103206",
         //         "account_id": "a4c699f6-338d-4a26-941f-8f9853bfc4b9",
-        //         "instrument_code": "BTC_EUR",
+        //         "instrument_code": "BTC_USD_P",
         //         "time": "2019-08-01T08:00:44.026Z",
         //         "side": "BUY",
         //         "price": "5000",
@@ -1517,8 +1598,9 @@ export default class onetrading extends Exchange {
      * @see https://docs.onetrading.com/rest/trading/cancel-order-order-id
      * @see https://docs.onetrading.com/rest/trading/cancel-order-client-id
      * @param {string} id order id
-     * @param {string} symbol not used by cancelOrder ()
+     * @param {string} [symbol] unified market symbol, required to cancel by clientOrderId
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.clientOrderId] cancel the order with this client order id instead of id
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     override async cancelOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
@@ -1528,9 +1610,29 @@ export default class onetrading extends Exchange {
         const clientOrderId = this.safeString2 (params, 'clientOrderId', 'client_id');
         const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId', 'client_id' ]);
         const request: Dict = {};
-        // responds with an empty body
+        //
+        //     {
+        //         "order_id": "e4cc5059-b6dd-4e7e-9d22-2d3576333fab",
+        //         "client_id": "316d076d-76f7-49c6-beb1-7831e0f93a9e",
+        //         "account_id": "a4c699f6-338d-4a26-941f-8f9853bfc4b9",
+        //         "instrument_code": "SOL_USD_P",
+        //         "time": "2024-11-14T15:56:37.417Z",
+        //         "side": "SELL",
+        //         "price": "150",
+        //         "amount": "1",
+        //         "type": "LIMIT",
+        //         "status": "CANCELLED"
+        //     }
+        //
         if (clientOrderId !== undefined) {
             request['client_id'] = clientOrderId;
+            // a client order id is unique per market, not per account
+            if (symbol !== undefined) {
+                const market = this.market (symbol);
+                request['instrument_code'] = market['id'];
+            } else if (this.safeString (params, 'instrument_code') === undefined) {
+                throw new ArgumentsRequired (this.id + ' cancelOrder() requires a symbol argument to cancel by clientOrderId');
+            }
             return this.parseOrder (this.extend ({}, await this.privateDeleteAccountOrdersClientClientId (this.extend (request, paramsOmitted))));
         }
         request['order_id'] = id;
@@ -1570,7 +1672,7 @@ export default class onetrading extends Exchange {
      * @description cancel multiple orders
      * @see https://docs.onetrading.com/rest/trading/cancel-all-orders
      * @param {string[]} ids order ids
-     * @param {string} symbol unified market symbol, default is undefined
+     * @param {string} [symbol] unified market symbol, only orders in this market are cancelled when it is set
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
@@ -1578,9 +1680,17 @@ export default class onetrading extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
+        const numIds = ids.length;
+        if (numIds === 0) {
+            throw new ArgumentsRequired (this.id + ' cancelOrders() requires a non-empty ids argument');
+        }
         const request: Dict = {
-            'ids': ids.join (','),
+            'ids': '[' + ids.join (',') + ']',
         };
+        if (symbol !== undefined) {
+            const market = this.market (symbol);
+            request['instrument_code'] = market['id'];
+        }
         const response = await this.privateDeleteAccountOrders (this.extend (request, params));
         //
         //     [
@@ -1704,7 +1814,7 @@ export default class onetrading extends Exchange {
         //                     "trigger_price": "12089.88",
         //                     "order_id": "d453ca12-c650-46dd-9dee-66910d96bfc0",
         //                     "account_id": "ef3a5f4c-cfcd-415e-ba89-5a9abf47b28a",
-        //                     "instrument_code": "BTC_USDT",
+        //                     "instrument_code": "BTC_USD_P",
         //                     "time": "2019-08-23T10:02:31.663Z",
         //                     "side": "SELL",
         //                     "price": "10159.76",
@@ -1719,7 +1829,7 @@ export default class onetrading extends Exchange {
         //                     {
         //                         "fee": {
         //                             "fee_amount": "0.4188869",
-        //                             "fee_currency": "USDT",
+        //                             "fee_currency": "USD",
         //                             "fee_percentage": "0.1",
         //                             "fee_group_id": "default",
         //                             "fee_type": "TAKER",
@@ -1731,7 +1841,7 @@ export default class onetrading extends Exchange {
         //                             "account_id": "ef3a5f4c-cfcd-415e-ba89-5a9abf47b28a",
         //                             "amount": "0.2",
         //                             "side": "SELL",
-        //                             "instrument_code": "BTC_USDT",
+        //                             "instrument_code": "BTC_USD_P",
         //                             "price": "10159.76",
         //                             "time": "2019-08-23T10:02:32.663Z",
         //                             "sequence": 9
@@ -1743,7 +1853,7 @@ export default class onetrading extends Exchange {
         //                 "order": {
         //                     "order_id": "5151a99e-f414-418f-8cf1-2568d0a63ea5",
         //                     "account_id": "ef3a5f4c-cfcd-415e-ba89-5a9abf47b28a",
-        //                     "instrument_code": "BTC_USDT",
+        //                     "instrument_code": "BTC_USD_P",
         //                     "time": "2019-08-23T10:01:36.773Z",
         //                     "side": "SELL",
         //                     "price": "12289.88",
@@ -1759,7 +1869,7 @@ export default class onetrading extends Exchange {
         //                 "order": {
         //                     "order_id": "ac80d857-75e1-4733-9070-fd4288395fdc",
         //                     "account_id": "ef3a5f4c-cfcd-415e-ba89-5a9abf47b28a",
-        //                     "instrument_code": "BTC_USDT",
+        //                     "instrument_code": "BTC_USD_P",
         //                     "time": "2019-08-23T10:01:25.031Z",
         //                     "side": "SELL",
         //                     "price": "11089.88",
@@ -1941,29 +2051,52 @@ export default class onetrading extends Exchange {
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
-        let url = apiUrl + '/' + this.version + '/' + this.implodeParams (path, params);
+        const endpoint = '/' + this.version + '/' + this.implodeParams (path, params);
         const query = this.omit (params, this.extractParams (path));
-        if (apiName === 'public') {
-            if (Object.keys (query).length > 0) {
-                url += '?' + this.urlencode (query);
-            }
-        } else if (apiName === 'private') {
-            this.checkRequiredCredentials ();
-            const headersSigned: NullableDict = {
-                'Accept': 'application/json',
-                'Authorization': 'Bearer ' + this.apiKey,
-            };
-            const bodyJson = (method === 'POST') ? this.json (query) : undefined;
-            if (method === 'POST') {
-                headersSigned['Content-Type'] = 'application/json';
-            } else {
-                if (Object.keys (query).length > 0) {
-                    url += '?' + this.urlencode (query);
-                }
-            }
-            return { 'url': url, 'method': method, 'body': bodyJson, 'headers': headersSigned };
+        const isPrivatePost = (apiName === 'private') && (method === 'POST');
+        const hasQueryString = !isPrivatePost && (Object.keys (query).length > 0);
+        const queryString = hasQueryString ? this.urlencode (query) : '';
+        let url = apiUrl + endpoint;
+        if (hasQueryString) {
+            url += '?' + queryString;
         }
-        return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
+        if (apiName !== 'private') {
+            return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
+        }
+        this.checkRequiredCredentials ();
+        const headersSigned: Dict = {
+            'Accept': 'application/json',
+        };
+        const bodyJson = isPrivatePost ? this.json (query) : undefined;
+        if (isPrivatePost) {
+            headersSigned['Content-Type'] = 'application/json';
+        }
+        if (this.isLegacyApiKey ()) {
+            headersSigned['Authorization'] = 'Bearer ' + this.apiKey;
+        } else {
+            const requestTime = this.milliseconds ().toString ();
+            const bodyToHash = (bodyJson === undefined) ? '' : bodyJson;
+            const bodyHash = this.hash (this.encode (bodyToHash), sha256, 'hex');
+            // the signed path starts at the version, without the /fast prefix of the base url
+            const auth = [ this.apiKey, requestTime, method, endpoint, queryString, bodyHash ].join ("\n"); // eslint-disable-line quotes
+            headersSigned['X-1T-Key'] = this.apiKey;
+            headersSigned['X-1T-Timestamp'] = requestTime;
+            headersSigned['X-1T-Content-SHA256'] = bodyHash;
+            headersSigned['X-1T-Signature'] = this.createSignature (auth);
+        }
+        return { 'url': url, 'method': method, 'body': bodyJson, 'headers': headersSigned };
+    }
+
+    isLegacyApiKey (): boolean {
+        // legacy api keys are bearer tokens, the others sign each request with a secret
+        return this.apiKey.indexOf ('1t_api_') !== 0;
+    }
+
+    createSignature (auth: string): string {
+        if (this.isEmptyString (this.secret)) {
+            throw new AuthenticationError (this.id + ' requires "secret" credential for this apiKey');
+        }
+        return this.hmac (this.encode (auth), this.encode (this.secret), sha256, 'hex');
     }
 
     override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
@@ -1980,7 +2113,16 @@ export default class onetrading extends Exchange {
             const feedback = this.id + ' ' + body;
             this.throwExactlyMatchedException (this.exceptions['exact'], message, feedback);
             this.throwBroadlyMatchedException (this.exceptions['broad'], message, feedback);
+            if (code >= 500) {
+                throw new ExchangeNotAvailable (feedback); // the request may have been processed
+            }
             throw new ExchangeError (feedback); // unknown message
+        }
+        //
+        //     {"message":"Forbidden"} // the key, its signature or the timestamp was not accepted
+        //
+        if ((code === 403) && (this.safeString (response, 'message') === 'Forbidden')) {
+            throw new AuthenticationError (this.id + ' ' + body);
         }
         return undefined;
     }
