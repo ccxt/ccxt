@@ -2711,6 +2711,10 @@ export default class kucoin extends kucoinRest {
         const uniformType = this.safeString (accountsByType, type, type);
         const isClassicFuturesMethod = (uniformType === 'contract');
         const url: string = (utaOption === true) ? this.getUtaUrl () : await this.negotiate (true, isClassicFuturesMethod);
+        if (utaOption) {
+            // before the snapshot, which never settles when the key is rejected
+            await this.loginUta ();
+        }
         const client = this.client (url);
         this.setBalanceCache (client, uniformType);
         if (this.shouldAwaitBalanceSnapshot ()) {
@@ -3004,6 +3008,7 @@ export default class kucoin extends kucoinRest {
             }
         }
         const url = this.getUtaUrl ();
+        await this.loginUta ();
         const client = this.client (url);
         this.setPositionsCache (client, utaOption === true);
         const fetchPositionSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);

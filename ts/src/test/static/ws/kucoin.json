@@ -1144,12 +1144,12 @@
                         "pingTimeout": 10000
                     },
                     {
-                        "id": "2",
+                        "id": "1",
                         "result": true,
                         "connId": "0c6247ad-e4ce-3adc-bbc8-3cd2bbe15f82"
                     },
                     {
-                        "id": "1",
+                        "id": "2",
                         "result": true,
                         "connId": "0c6247ad-e4ce-3adc-bbc8-3cd2bbe15f82"
                     },
@@ -1170,7 +1170,7 @@
                 ],
                 "sentMessages": [
                     {
-                        "id": "2",
+                        "id": "1",
                         "op": "auth",
                         "kc-api-key": "key",
                         "kc-api-timestamp": "1798662921844",
@@ -1178,7 +1178,7 @@
                         "kc-api-passphrase": "83BSnDgvVG77/EMM4JKOwnmF2++4sF+VMRXPHSOlxDo="
                     },
                     {
-                        "id": "1",
+                        "id": "2",
                         "action": "subscribe",
                         "channel": "positionAll",
                         "tradeType": "FUTURES"
