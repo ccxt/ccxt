@@ -24,7 +24,7 @@ chat, widgets, panels   key vault, tray   CCXT, strategies, limits, AI loop
 - **Desks run side by side.** Each has its own chat, layout, strategies and watches, and shows whether it is working, watching or needs you. Closing the window leaves strategies running; quit from the tray icon.
 - **The screen is built by the AI.** It arranges 18 built-in widgets, writes its own panel in HTML, or restyles the whole app. A look that would make prices or approvals hard to read is refused.
 - **It records order books and backtests on them.** You or the AI pick markets, and the app saves live books, trades and funding to files on your computer. A replay runs the same strategy code against them, with a delay, real depth, queue position and fees. The newest 30% is held back for one final test, and every try is counted, so the AI cannot fool itself or you.
-- **Watches** (price, move, schedule, news keyword, MCP event) cost nothing until they fire. Then they alert you or wake the AI, up to the number of wakes an hour that you allow.
+- **Watches** (price, a drawing on the chart, move, schedule, news keyword, MCP event) cost nothing until they fire. Then they alert you or wake the AI, up to the number of wakes an hour that you allow.
 
 - **MCP connectors** give the AI more to read and do. A window can also show what one of their tools returns, such as a news feed, and refresh it every few minutes. Open them from the plus button in the chat box or in Settings. The same button attaches pictures, PDFs, CSV and text files.
 
@@ -40,6 +40,12 @@ Spot, margin, perpetuals, dated futures and options, wherever CCXT and the excha
 | Entry with its own stop and target | They are placed once the entry fills |
 
 What an exchange supports differs per market. The app reads it from CCXT (`order_types`), the order form shows only what applies, and the AI looks it up first. Leverage is capped per account. Settings that only one exchange has can go through as extra parameters, and on real money those always ask you.
+
+## Charts
+
+The price chart works like the one in a trading terminal. Change the candle size, zoom, scroll back in time, switch between candles, bars, line, area and Heikin Ashi, use a log or percent scale, and add moving averages, Bollinger bands, VWAP, RSI, MACD, stochastic and ATR. Draw trend lines, levels, zones, channels, Fibonacci levels, long and short plans, time markers and notes, or measure a move. Drawings can be moved, colored, labeled and undone. Right-click a price to set an alert, place an order or ask the AI about it.
+
+The AI works the same chart. With every message it gets your drawings with their exact prices, what you have on screen, what you selected and what you changed. It can draw, change the chart's settings and move it to a date. Select a drawing and choose "Alert me", or "Let the AI act" and say what it should do when the price gets there. A strategy can read your lines too (`ctx.drawings`), so it can trade them within seconds without waking the AI. "AI follows my drawing", under View, gives it a turn each time you change something. That is off at first, because every turn costs money.
 
 ## Your phone
 

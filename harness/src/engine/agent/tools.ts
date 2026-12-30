@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import ccxt from 'ccxt';
-import type { Approval, Drawing, StrategyView } from '../../shared/types';
+import { cleanChartProps, computeIndicator, drawingLines, indicatorName, INDICATORS, type ChartProps, type ChartView, type Drawing, type IndicatorKind } from '../../shared/chart';
+import type { Approval, StrategyView } from '../../shared/types';
 import type { Mcp } from '../mcp';
 import { kindName, readIntent } from '../../shared/order';
 import { Markets, type Book } from '../markets';
@@ -34,7 +35,11 @@ export interface ToolHost {
   notice(level: 'info' | 'warn' | 'critical', title: string, text: string, deskId?: string): void;
   halt(reason: string, by: string): Promise<string>;
   layout(deskId: string, widgets: any[], mode: 'replace' | 'add'): any[];
-  draw(deskId: string, exchange: string, symbol: string, drawings: Drawing[], mode: 'replace' | 'add'): number;
+  draw(deskId: string, exchange: string, symbol: string, drawings: Partial<Drawing>[], mode: 'replace' | 'add'): { id: string; drawn: string }[];
+  erase(deskId: string, exchange: string, symbol: string, ids: string[]): void;
+  drawings(deskId: string, exchange: string, symbol: string): Drawing[];
+  chart(deskId: string, exchange: string, symbol: string, id?: string): { id: string; props: ChartProps; view?: ChartView } | undefined;
+  setChart(deskId: string, id: string, patch: Partial<ChartProps>): void;
   savePanel(id: string | undefined, title: string, html: string, deskId: string): { id: string; version: number };
   playbook(name: string): string;
   savePlaybook(name: string, text: string): void;
@@ -52,6 +57,10 @@ interface Tool<T extends z.ZodType = z.ZodType> {
 }
 
 const tool = <T extends z.ZodType>(t: Tool<T>) => t as unknown as Tool;
+const checkTimeframe = async (markets: Markets, exchange: string, timeframe: string) => {
+  const all = await markets.timeframes(exchange);
+  if (all.length && !all.includes(timeframe)) throw new Error(`${exchange} has no ${timeframe} candles. It has ${all.join(', ')}`);
+};
 const num = (v: any, digits = 7) => (typeof v === 'number' ? Number(v.toPrecision(digits)) : v);
 
 export const external = (source: string, text: string) => `<external source="${source.replace(/[^\w .-]/g, '')}">\n${text.replace(/<\/?external/gi, '<_external')}\n</external>`;
@@ -414,7 +423,7 @@ type says how it executes: market, or limit with price. The rest is optional:
     tool({
       name: 'layout_set',
       description: `Arrange the workspace on a grid 12 columns wide; one row is 40 px and about 18 rows fit on screen. "replace" swaps the whole layout, "add" keeps it. Widgets and their props:
-chart {exchange, symbol, timeframe} candles, with your open orders and fills if an account trades that exchange and symbol, and your chart_draw drawings | book {exchange, symbol} | watchlist {markets: [{exchange, symbol}]} | arbitrage {symbols, exchanges, sizeUsd} | funding {exchanges, symbols} | portfolio {} | orders {} | equity {} | strategy {id} status, log and start/stop | metric {strategy, keys: [names]} live chart of a strategy's metrics | news {query} the built-in headlines | feed {server, tool, arguments, minutes} live list of what an MCP tool returns, such as news, whale transfers or events, refreshed every few minutes (default 2). Call the tool once with mcp_call first, to choose arguments that give useful rows | ticket {exchange, symbol, account} manual order form | prediction {exchange, outcomes: [{outcome, label}], title} | watches {} | recordings {} what is being recorded | note {markdown} | compare {markets: [{exchange, symbol, label}], timeframe} 2 to 4 prices on one scale, with their correlation | panel {id} your own HTML from panel_save.
+chart {exchange, symbol, timeframe, indicators: [{kind, period}], style, scale} candles, with your open orders and fills if an account trades that exchange and symbol, and all drawings. A chart that stays in a new layout keeps the user's settings unless you send others; chart_set explains the values | book {exchange, symbol} | watchlist {markets: [{exchange, symbol}]} | arbitrage {symbols, exchanges, sizeUsd} | funding {exchanges, symbols} | portfolio {} | orders {} | equity {} | strategy {id} status, log and start/stop | metric {strategy, keys: [names]} live chart of a strategy's metrics | news {query} the built-in headlines | feed {server, tool, arguments, minutes} live list of what an MCP tool returns, such as news, whale transfers or events, refreshed every few minutes (default 2). Call the tool once with mcp_call first, to choose arguments that give useful rows | ticket {exchange, symbol, account} manual order form | prediction {exchange, outcomes: [{outcome, label}], title} | watches {} | recordings {} what is being recorded | note {markdown} | compare {markets: [{exchange, symbol, label}], timeframe} 2 to 4 prices on one scale, with their correlation | panel {id} your own HTML from panel_save.
 Prefer these; use a panel only for something they cannot show. Give the main chart at least w 6, h 9.`,
       input: z.object({ mode: z.enum(['replace', 'add']), widgets: z.array(Widget).max(16) }),
       label: (a) => (a.mode === 'replace' ? 'Arranging the workspace' : 'Adding to the workspace'),
@@ -422,6 +431,7 @@ Prefer these; use a panel only for something they cannot show. Give the main cha
         for (const w of a.widgets) {
           const p = w.props ?? {};
           if (['chart', 'book', 'ticket'].includes(w.kind)) await markets.market(p.exchange, p.symbol);
+          if (w.kind === 'chart' && p.timeframe) await checkTimeframe(markets, p.exchange, p.timeframe);
           if (w.kind === 'compare') await compareMarkets(markets, p.markets, p.timeframe);
           if (w.kind === 'watchlist') for (const m of p.markets ?? []) await markets.market(m.exchange, m.symbol);
           if (w.kind === 'strategy') p.id = strategies.get(p.id).id;
@@ -441,22 +451,67 @@ Prefer these; use a panel only for something they cannot show. Give the main cha
     }),
     tool({
       name: 'chart_draw',
-      description: `Draw on the price chart of one market, on every candle size. The user sees it at once. Open orders and fills already appear on a chart of the same exchange and symbol, so do not draw those. Use prices and candle times (ms) you have read, never guesses.
-level {price} horizontal line | zone {price, price2} band, optionally from "time" | trend {time, price, time2, price2} line through two candles, projected onward | note {time, price, label} a remark at one candle.
-tone: up for support or a target, down for resistance or a stop, accent for your plan, muted for context. Labels are 1 to 4 words. Up to 6 drawings read well. "replace" with an empty list clears the chart.`,
+      description: `Draw on the price chart of one market, on every candle size. The user sees it at once, and can move, change or remove it. Open orders and fills already appear on a chart of the same exchange and symbol, so do not draw those. Use prices and candle times (ms) you have read, never guesses.
+level {price} horizontal line | zone {price, price2} band, optionally from "time" to "time2" | trend {time, price, time2, price2} line through two candles, projected onward | channel: a trend plus "offset", the price distance to its parallel line | fib {time, price, time2, price2} retracement levels of the move from price to price2 | plan {price, stop, target, time} a trade idea, shown with its risk and reward | vertical {time} a moment | note {time, price, label} a remark at one candle.
+tone: up for support or a target, down for resistance or a stop, accent for your plan, muted for context. Labels are 1 to 4 words. Up to 6 drawings read well.
+"replace" removes your own earlier drawings first, "add" keeps them. The user's drawings (by: "user") always stay. To change one drawing send its id. To take drawings away use "erase" with their ids; erase the user's only when they ask.`,
       input: z.object({
-        exchange: z.string(), symbol: z.string(), mode: z.enum(['replace', 'add']),
-        drawings: z.array(z.object({ kind: z.enum(['level', 'zone', 'trend', 'note']), price: z.number().positive(), price2: z.number().positive().optional(), time: z.number().optional(), time2: z.number().optional(), label: z.string().max(40).optional(), tone: z.enum(['up', 'down', 'accent', 'muted']).optional() })).max(12),
+        exchange: z.string(), symbol: z.string(), mode: z.enum(['replace', 'add', 'erase']), ids: z.array(z.string()).optional().describe('for erase'),
+        drawings: z.array(z.object({ id: z.string().optional(), kind: z.enum(['level', 'zone', 'trend', 'channel', 'fib', 'plan', 'vertical', 'note']), price: z.number().positive().optional(), price2: z.number().positive().optional(), time: z.number().optional(), time2: z.number().optional(), offset: z.number().optional(), stop: z.number().positive().optional(), target: z.number().positive().optional(), label: z.string().max(40).optional(), tone: z.enum(['up', 'down', 'accent', 'muted']).optional() })).max(12).default([]),
       }),
-      label: (a) => (a.drawings.length ? `Drawing on ${a.symbol}` : `Clearing the drawings on ${a.symbol}`),
+      label: (a) => (a.mode === 'erase' ? `Erasing on ${a.symbol}` : a.drawings.length ? `Drawing on ${a.symbol}` : `Clearing my drawings on ${a.symbol}`),
       run: async (a, ctx) => {
         await markets.market(a.exchange, a.symbol);
-        for (const d of a.drawings) {
-          if ((d.kind === 'zone' || d.kind === 'trend') && d.price2 === undefined) throw new Error(`A ${d.kind} needs price2`);
-          if (d.kind === 'trend' && !(d.time! < d.time2!)) throw new Error('A trend needs time and a later time2, in ms');
-          if (d.kind === 'note' && !(d.time && d.label)) throw new Error('A note needs time and label');
+        if (a.mode === 'erase') {
+          host.erase(ctx.deskId, a.exchange, a.symbol, a.ids ?? []);
+          return 'erased';
         }
         return { onChart: host.draw(ctx.deskId, a.exchange, a.symbol, a.drawings, a.mode) };
+      },
+    }),
+    tool({
+      name: 'chart_set',
+      description: `Work a chart that is on screen, like the user does with its buttons: candle size, look, scale, indicators, and the stretch of time shown. Send only what should change. Indicators replace the ones there. style: candles, bars, line, area, heikin. scale: normal, log, percent. Indicators: ${Object.entries(INDICATORS).map(([k, i]) => `${k}${i.period ? ` {period, default ${i.period}}` : ''}`).join(', ')}. "from" and "to" (ms) move and zoom the chart, for example to show a past event. Do not move the view while the user is studying something else.`,
+      input: z.object({
+        exchange: z.string(), symbol: z.string(), chart: z.string().optional().describe('id of the chart window, if the market has more than one'), timeframe: z.string().optional(),
+        style: z.enum(['candles', 'bars', 'line', 'area', 'heikin']).optional(), scale: z.enum(['normal', 'log', 'percent']).optional(),
+        indicators: z.array(z.object({ kind: z.enum(Object.keys(INDICATORS) as [IndicatorKind]), period: z.number().int().min(2).max(400).optional() })).max(8).optional(),
+        from: z.number().optional(), to: z.number().optional(),
+      }),
+      label: (a) => `Setting the ${a.symbol} chart`,
+      run: async (a, ctx) => {
+        const chart = host.chart(ctx.deskId, a.exchange, a.symbol, a.chart);
+        if (!chart) throw new Error(`No chart of ${a.symbol} on ${a.exchange} is on screen. Add one with layout_set.`);
+        if (a.timeframe) await checkTimeframe(markets, a.exchange, a.timeframe);
+        if ((a.from === undefined) !== (a.to === undefined) || (a.from !== undefined && a.from >= a.to!)) throw new Error('Send both "from" and a later "to"');
+        const patch: Partial<ChartProps> = cleanChartProps(a);
+        if (a.from !== undefined) patch.focus = { from: a.from, to: a.to!, at: Date.now() };
+        host.setChart(ctx.deskId, chart.id, patch);
+        const { focus, ...now } = { ...chart.props, ...patch };
+        return now;
+      },
+    }),
+    tool({
+      name: 'chart_read',
+      description: 'Look at a chart as the user sees it: the candles in view (joined into at most 120), the latest values of its indicators, and everything drawn on it with the price each line stands for now and how far away that is. Use it when the user talks about "this", "here", their line or their chart, and before you act on a drawing.',
+      input: z.object({ exchange: z.string(), symbol: z.string(), chart: z.string().optional() }),
+      label: (a) => `Looking at the ${a.symbol} chart`,
+      run: async (a, ctx) => {
+        const chart = host.chart(ctx.deskId, a.exchange, a.symbol, a.chart);
+        if (!chart) throw new Error(`No chart of ${a.symbol} on ${a.exchange} is on screen.`);
+        const { exchange, symbol, timeframe = '15m', style, scale, indicators = [] } = chart.props;
+        let rows: number[][] = await markets.read({ id: '', kind: 'candles', exchange, symbol, timeframe });
+        const { view } = chart;
+        if (view && view.from < rows[0][0]) rows = [...(await markets.older(exchange, symbol, timeframe, rows[0][0]).catch(() => [])), ...rows];
+        const last = rows[rows.length - 1][4];
+        const seen = view ? rows.filter((r) => r[0] >= view.from && r[0] <= view.to) : rows.slice(-100);
+        const size = Math.ceil(seen.length / 120);
+        const joined = Array.from({ length: Math.ceil(seen.length / (size || 1)) }, (_, i) => seen.slice(i * size, (i + 1) * size)).map((g) => [g[0][0], g[0][1], Math.max(...g.map((r) => r[2])), Math.min(...g.map((r) => r[3])), g[g.length - 1][4], num(g.reduce((s, r) => s + (r[5] ?? 0), 0), 4)]);
+        return {
+          timeframe, style, scale, price: last, inView: view && { from: view.from, to: view.to, low: view.low, high: view.high }, candlesPerRow: size, candles: joined,
+          indicators: Object.fromEntries(indicators.map((i) => [indicatorName(i), Object.fromEntries(computeIndicator(i, rows).map((l) => [l.name, l.values.slice(-3).map((v) => num(v, 6))]))])),
+          drawings: host.drawings(ctx.deskId, exchange, symbol).map((d) => ({ ...d, selected: view?.selected === d.id || undefined, now: drawingLines(d, Date.now()).map((l) => ({ line: l.name, price: num(l.price), awayPct: num((l.price / last - 1) * 100, 3) })) })),
+        };
       },
     }),
     tool({
@@ -490,6 +545,7 @@ tone: up for support or a target, down for resistance or a stop, accent for your
         name: z.string().max(80),
         condition: z.discriminatedUnion('kind', [
           z.object({ kind: z.literal('price'), exchange: z.string(), symbol: z.string(), op: z.enum(['above', 'below']), value: z.number() }),
+          z.object({ kind: z.literal('drawing'), exchange: z.string(), symbol: z.string(), drawing: z.string().describe('id of the drawing'), direction: z.enum(['up', 'down', 'any']).describe('fires when the price goes through any line of it this way. It follows sloped lines, and the user moving it') }),
           z.object({ kind: z.literal('move'), exchange: z.string(), symbol: z.string(), pct: z.number().positive(), minutes: z.number().min(1).max(1440) }),
           z.object({ kind: z.literal('every'), minutes: z.number().min(5) }),
           z.object({ kind: z.literal('daily'), time: z.string().describe('HH:MM, local time') }),

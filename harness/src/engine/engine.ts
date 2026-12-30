@@ -9,6 +9,7 @@ import { Mcp } from './mcp';
 import { News } from './news';
 import { readFiles } from '../shared/files';
 import { readFeed, type FeedItem } from '../shared/feed';
+import { cleanChartProps, cleanDrawing, describeDrawing, drawingLines, drawingName, indicatorName, type ChartProps, type ChartView, type Drawing, type Indicator } from '../shared/chart';
 import { describeOrder, readIntent } from '../shared/order';
 import { Orders } from './orders';
 import { Recorder } from './recorder';
@@ -49,6 +50,10 @@ export class Engine {
   private feedCache = new Map<string, { time: number; items: Promise<FeedItem[]> }>();
   private dirty = new Set<string>();
   private flusher = setInterval(() => this.flush(), 200);
+  /** What the user sees on each chart window, and what they did there since the AI last looked. */
+  private chartViews = new Map<string, ChartView>();
+  private chartNews = new Map<string, string[]>();
+  private followers = new Map<string, NodeJS.Timeout>();
   private equityTimer = setInterval(() => this.recordEquity(), 60_000);
 
   constructor(dir: string, private secrets: Secrets, private playbookDir: string, private emit: Emit) {
@@ -64,6 +69,8 @@ export class Engine {
     });
     this.desks = this.store.read<Desk[]>('desks.json', []);
     if (!this.desks.length) this.desks = [this.blankDesk('New desk')];
+    // Drawings saved by earlier versions were all made by the AI and had no id.
+    for (const d of this.desks) for (const list of Object.values(d.drawings ?? {})) for (const x of list) Object.assign(x, { id: x.id ?? uid('draw'), by: x.by ?? 'ai' });
     this.notices = this.store.readLines<Notice>('notices.jsonl', 100);
     this.equity = this.store.readLines<[number, number]>('equity.jsonl', 5000);
     for (const f of this.store.list('panels')) {
@@ -99,11 +106,13 @@ export class Engine {
       changed: () => this.dirty.add('strategies'),
       metrics: (id, time, values) => this.emit('metric', { id, time, values }),
       halted: () => Boolean(this.settings.halted),
+      drawings: (deskId, exchange, symbol) => (this.desks.find((d) => d.id === deskId)?.drawings?.[`${exchange}|${symbol}`] ?? []).map((d) => ({ id: d.id, by: d.by, kind: d.kind, label: d.label, exchange, symbol, lines: Object.fromEntries(drawingLines(d, Date.now()).map((l) => [l.name, l.price])) })),
     }, this.recorder);
     this.mcp = new Mcp(() => this.dirty.add('mcp'), (id) => this.secrets[`mcp:${id}`] ?? {});
     const mcpReady = this.mcp.sync(this.settings.mcp);
     this.watches = new Watches(this.store, this.markets, {
       changed: () => this.dirty.add('watches'),
+      drawing: (deskId, exchange, symbol, id) => this.desks.find((d) => d.id === deskId)?.drawings?.[`${exchange}|${symbol}`]?.find((d) => d.id === id),
       mcpEvents: async (c, cb) => {
         await mcpReady;
         return this.mcp.subscribe(c.server, c.event, c.arguments, cb);
@@ -131,13 +140,32 @@ export class Engine {
       halt: (reason, by) => this.halt(reason, by),
       layout: (deskId, widgets, mode) => this.layout(deskId, widgets, mode),
       draw: (deskId, exchange, symbol, drawings, mode) => {
-        const desk = this.desk(deskId);
-        const key = `${exchange}|${symbol}`;
-        const all = [...(mode === 'add' ? (desk.drawings?.[key] ?? []) : []), ...drawings].slice(-24);
-        desk.drawings = { ...desk.drawings, [key]: all };
-        if (!all.length) delete desk.drawings[key];
+        const old = this.desk(deskId).drawings?.[`${exchange}|${symbol}`] ?? [];
+        const made = drawings.map((d) => {
+          const before = old.find((o) => o.id === d.id);
+          if (d.id && !before) throw new Error(`There is no drawing "${d.id}" on this chart. Leave out the id to add a new one.`);
+          return cleanDrawing(d, before?.id ?? uid('draw'), before?.by ?? 'ai');
+        });
+        // What the user drew stays, unless the AI changes that drawing by its id.
+        const kept = old.filter((o) => (mode === 'add' || o.by === 'user') && !made.some((m) => m.id === o.id));
+        this.setDrawings(deskId, exchange, symbol, [...kept, ...made]);
+        return made.map((d) => ({ id: d.id, drawn: describeDrawing(d, Date.now()) }));
+      },
+      erase: (deskId, exchange, symbol, ids) => {
+        const old = this.desk(deskId).drawings?.[`${exchange}|${symbol}`] ?? [];
+        const missing = ids.filter((id) => !old.some((d) => d.id === id));
+        if (missing.length) throw new Error(`Not on this chart: ${missing.join(', ')}`);
+        this.setDrawings(deskId, exchange, symbol, old.filter((d) => !ids.includes(d.id)));
+      },
+      drawings: (deskId, exchange, symbol) => this.desk(deskId).drawings?.[`${exchange}|${symbol}`] ?? [],
+      chart: (deskId, exchange, symbol, id) => {
+        const charts = this.desk(deskId).widgets.filter((w) => w.kind === 'chart' && (id ? w.id === id : w.props.exchange === exchange && w.props.symbol === symbol));
+        return charts[0] && { id: charts[0].id, props: charts[0].props as ChartProps, view: this.chartViews.get(charts[0].id) };
+      },
+      setChart: (deskId, id, patch) => {
+        const w = this.desk(deskId).widgets.find((x) => x.id === id)!;
+        w.props = { ...w.props, ...patch };
         this.dirty.add('desks');
-        return all.length;
       },
       savePanel: (id, title, html) => this.savePanel(id, title, html),
       setLook: (look) => {
@@ -205,6 +233,8 @@ export class Engine {
   /** What the AI needs to know at the start of each turn, kept small because it is sent every time. */
   private deskState(deskId: string) {
     const desk = this.desk(deskId);
+    const news = this.chartNews.get(deskId);
+    this.chartNews.delete(deskId);
     return {
       time: new Date().toISOString(),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -213,11 +243,43 @@ export class Engine {
       strategies: [...this.strategies.views.values()].filter((s) => s.deskId === deskId).map((s) => ({ id: s.id, name: s.name, status: s.status, metrics: s.metrics, error: s.error })),
       watches: this.watches.all.filter((w) => w.deskId === deskId).map((w) => ({ id: w.id, name: w.name, condition: w.condition, action: w.action, error: w.error })),
       recording: this.recorder.views().filter((r) => r.on).map((r) => `${r.symbol} on ${r.exchange}`),
-      layout: desk.widgets.map((w) => ({ kind: w.kind, props: w.props, x: w.x, y: w.y, w: w.w, h: w.h })),
-      drawings: desk.drawings,
+      layout: desk.widgets.map((w) => ({ id: w.kind === 'chart' ? w.id : undefined, kind: w.kind, props: w.props, x: w.x, y: w.y, w: w.w, h: w.h, onScreen: this.seen(w.id) })),
+      drawings: Object.fromEntries(Object.entries(desk.drawings ?? {}).map(([k, list]) => [k, list.map((d) => ({ ...d, pricesNow: ['trend', 'channel', 'fib'].includes(d.kind) ? drawingLines(d, Date.now()).map((l) => `${l.name} ${Number(l.price.toPrecision(7))}`).join(', ') : undefined }))])),
+      userOnCharts: news,
       mcpServers: this.mcp.views().map((m) => ({ name: m.name, status: m.status, tools: m.tools, events: m.events })),
       playbooks: this.playbooks().map((p) => `${p.name}: ${p.summary}`),
     };
+  }
+
+  private seen(widgetId: string) {
+    const v = this.chartViews.get(widgetId);
+    return v && { from: new Date(v.from).toISOString().slice(0, 16), to: new Date(v.to).toISOString().slice(0, 16), low: v.low, high: v.high, selected: v.selected };
+  }
+
+  private setDrawings(deskId: string, exchange: string, symbol: string, list: Drawing[]) {
+    const desk = this.desk(deskId);
+    const key = `${exchange}|${symbol}`;
+    // Past the limit the AI's oldest drawings go first.
+    while (list.length > 60) list = list.filter((d) => d !== (list.find((x) => x.by === 'ai') ?? list[0]));
+    const gone = (desk.drawings?.[key] ?? []).filter((o) => !list.some((d) => d.id === o.id)).map((o) => o.id);
+    const { [key]: _, ...rest } = desk.drawings ?? {};
+    desk.drawings = list.length ? { ...rest, [key]: list } : rest;
+    this.watches.forget(deskId, gone);
+    this.dirty.add('desks');
+  }
+
+  /** Kept for the AI's next turn. If a chart has "AI follows" on, the turn comes by itself once the user pauses. */
+  private userDid(deskId: string, exchange: string, symbol: string, text: string, drew: boolean) {
+    const line = `${new Date().toISOString().slice(11, 19)} ${symbol} on ${exchange}: ${text}`;
+    this.chartNews.set(deskId, [...(this.chartNews.get(deskId) ?? []), line].slice(-12));
+    if (!drew || !this.desk(deskId).widgets.some((w) => w.kind === 'chart' && w.props.follow && w.props.exchange === exchange && w.props.symbol === symbol)) return;
+    clearTimeout(this.followers.get(deskId));
+    this.followers.set(deskId, setTimeout(() => {
+      this.followers.delete(deskId);
+      const did = this.chartNews.get(deskId);
+      if (!did || !this.desks.some((d) => d.id === deskId)) return;
+      this.wake(deskId, `The user changed the chart, and asked you to follow it:\n${did.join('\n')}\nRead what it means for the plan. Act if it fits what they asked you to do, and answer in one or two sentences.`, false);
+    }, 5000));
   }
 
   private playbooks() {
@@ -250,7 +312,14 @@ export class Engine {
 
   private layout(deskId: string, widgets: Omit<WidgetSpec, 'id'>[], mode: 'replace' | 'add') {
     const desk = this.desk(deskId);
-    const made = widgets.map((w) => ({ ...w, props: w.props ?? {}, id: uid('w') }));
+    const free = mode === 'replace' ? desk.widgets.filter((w) => w.kind === 'chart') : [];
+    const made = widgets.map((w) => {
+      // A chart that stays keeps what the user set on it.
+      const at = w.kind === 'chart' ? free.findIndex((o) => o.props.exchange === w.props?.exchange && o.props.symbol === w.props?.symbol) : -1;
+      const old = at < 0 ? undefined : free.splice(at, 1)[0];
+      const { exchange, symbol } = w.props ?? {};
+      return { ...w, props: w.kind === 'chart' ? { ...old?.props, exchange, symbol, ...cleanChartProps(w.props) } : (w.props ?? {}), id: old?.id ?? uid('w') };
+    });
     if (mode === 'add') {
       const bottom = Math.max(0, ...desk.widgets.map((w) => w.y + w.h));
       const hits = (a: any, b: any) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -506,6 +575,7 @@ export class Engine {
     removeWidget: ({ deskId, id }) => {
       const desk = this.desk(deskId);
       desk.widgets = desk.widgets.filter((w) => w.id !== id);
+      this.chartViews.delete(id);
       this.dirty.add('desks');
     },
 
@@ -606,11 +676,52 @@ export class Engine {
       delete this.secrets.telegram;
       this.saveSettings();
     },
-    clearDrawings: ({ deskId, exchange, symbol }) => {
-      const desk = this.desk(deskId);
-      const { [`${exchange}|${symbol}`]: _, ...rest } = desk.drawings ?? {};
-      desk.drawings = rest;
+    olderCandles: ({ exchange, symbol, timeframe, before }) => this.markets.older(exchange, symbol, timeframe, Number(before)),
+    timeframes: ({ exchange }) => this.markets.timeframes(exchange),
+    setChart: ({ deskId, id, props }) => {
+      const w = this.desk(deskId).widgets.find((x) => x.id === id && x.kind === 'chart');
+      if (!w) return;
+      const patch = cleanChartProps(props);
+      const said = Object.entries(patch).map(([k, v]) => `${k} ${k === 'indicators' ? (v as Indicator[]).map(indicatorName).join(', ') || 'none' : v}`).join(', ');
+      w.props = { ...w.props, ...patch, focus: undefined };
       this.dirty.add('desks');
+      this.userDid(deskId, w.props.exchange, w.props.symbol, `set ${said}`, false);
+    },
+    /** Where the user has scrolled to. It reaches the AI with the next message, and is not worth saving. */
+    chartView: ({ deskId, id, view }) => {
+      const w = this.desk(deskId).widgets.find((x) => x.id === id && x.kind === 'chart');
+      if (!w || ![view.from, view.to, view.low, view.high].every(Number.isFinite)) return;
+      this.chartViews.set(id, { from: view.from, to: view.to, low: Number(view.low.toPrecision(7)), high: Number(view.high.toPrecision(7)), selected: view.selected });
+    },
+    saveDrawing: ({ deskId, exchange, symbol, drawing }) => {
+      const list = this.desk(deskId).drawings?.[`${exchange}|${symbol}`] ?? [];
+      const old = list.find((d) => d.id === drawing.id);
+      if (!old && !/^draw_[\w-]{4,40}$/.test(drawing.id)) throw new Error('Bad drawing id');
+      const next = cleanDrawing(drawing, drawing.id, old?.by ?? (drawing.by === 'ai' ? 'ai' : 'user'));
+      this.setDrawings(deskId, exchange, symbol, old ? list.map((d) => (d.id === old.id ? next : d)) : [...list, next]);
+      this.userDid(deskId, exchange, symbol, `${old ? 'changed' : 'drew'} ${describeDrawing(next, Date.now())} (id ${next.id})`, true);
+    },
+    removeDrawing: ({ deskId, exchange, symbol, id }) => {
+      const list = this.desk(deskId).drawings?.[`${exchange}|${symbol}`] ?? [];
+      const old = list.find((d) => d.id === id);
+      if (!old) return;
+      this.setDrawings(deskId, exchange, symbol, list.filter((d) => d !== old));
+      this.userDid(deskId, exchange, symbol, `removed ${describeDrawing(old, Date.now())}`, true);
+    },
+    clearDrawings: ({ deskId, exchange, symbol }) => {
+      this.setDrawings(deskId, exchange, symbol, []);
+      this.userDid(deskId, exchange, symbol, 'cleared all drawings', true);
+    },
+    /** From the chart: tell me, or let the AI act on my own words, when the price gets somewhere. */
+    chartAlert: ({ deskId, exchange, symbol, drawing, price, last, prompt }) => {
+      const d = drawing ? this.desk(deskId).drawings?.[`${exchange}|${symbol}`]?.find((x) => x.id === drawing) : undefined;
+      if (drawing && !d) throw new Error('This drawing is gone');
+      const task = prompt?.trim() ? String(prompt).trim().slice(0, 1000) : undefined;
+      return this.watches.add({
+        deskId, once: true, action: task ? 'wake' : 'notify', prompt: task && `In the user's words: ${task}`,
+        name: d ? `${symbol}: ${drawingName(d)}` : `${symbol} at ${price}`,
+        condition: d ? { kind: 'drawing', exchange, symbol, drawing: d.id, direction: 'any' } : { kind: 'price', exchange, symbol, op: Number(price) > Number(last) ? 'above' : 'below', value: Number(price) },
+      });
     },
     clearLook: () => {
       this.settings.look = undefined;
@@ -640,6 +751,7 @@ export class Engine {
   async close() {
     clearInterval(this.flusher);
     clearInterval(this.equityTimer);
+    for (const t of this.followers.values()) clearTimeout(t);
     this.flush();
     this.store.write('desks.json', this.desks);
     for (const a of this.agents.values()) a.stop();

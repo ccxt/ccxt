@@ -26,6 +26,7 @@ const DRIVER = `
   const candle = (r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4], volume: r[5] });
   const run = (ctx) => {
     logs = [];
+    ctx.drawings = ctx.drawings || [];
     ctx.state = state;
     ctx.log = (...a) => { if (logs.length < 20) logs.push(a.map((x) => typeof x === 'string' ? x : text(x)).join(' ').slice(0, 300)); };
     const out = tick(ctx) || {};

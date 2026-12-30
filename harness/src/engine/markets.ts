@@ -297,6 +297,18 @@ export class Markets {
     return [...all.values()].sort((a, b) => a[0] - b[0]).filter((r) => r[0] + step <= Date.now());
   }
 
+  /** Candles from before the ones on a chart, for scrolling back. */
+  async older(exchange: string, symbol: string, timeframe: string, before: number): Promise<Candle[]> {
+    const ex = await this.exchange(exchange);
+    const step = ex.parseTimeframe(timeframe) * 1000;
+    const rows: Candle[] = await ex.fetchOHLCV(symbol, timeframe, before - 300 * step, 300);
+    return rows.filter((r) => r[0] < before).map((r) => r.slice(0, 6) as Candle);
+  }
+
+  async timeframes(exchange: string): Promise<string[]> {
+    return Object.keys((await this.exchange(exchange)).timeframes ?? {});
+  }
+
   async close() {
     clearInterval(this.sweeper);
     for (const s of this.streams.values()) s.stopped = true;

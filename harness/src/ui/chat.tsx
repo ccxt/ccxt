@@ -91,6 +91,11 @@ export function Composer({ desk, big, onNeedProvider }: { desk: Desk; big?: bool
   };
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => box.current?.focus(), [desk.id]);
+  useEffect(() => {
+    const start = (e: Event) => { setText((t) => (e as CustomEvent).detail + t); box.current?.focus(); };
+    window.addEventListener('compose', start);
+    return () => window.removeEventListener('compose', start);
+  }, []);
   useLayoutEffect(() => {
     const el = box.current!;
     el.style.height = 'auto';

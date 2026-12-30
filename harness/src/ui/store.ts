@@ -17,6 +17,9 @@ declare global {
 /** Any part of the window can open Settings at a page. */
 export const openSettings = (tab: string) => void window.dispatchEvent(new CustomEvent('settings', { detail: tab }));
 
+/** Puts the start of a message in the chat box, for the user to finish. */
+export const compose = (text: string) => void window.dispatchEvent(new CustomEvent('compose', { detail: text }));
+
 export interface State extends Snapshot {
   /** Text the AI is writing right now, by desk. */
   drafts: Record<string, { id: string; text: string } | undefined>;

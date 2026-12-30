@@ -21,6 +21,8 @@ export interface StrategyHooks {
   changed(): void;
   metrics(id: string, time: number, metrics: Record<string, number>): void;
   halted(): boolean;
+  /** What is drawn on a market in this desk, with the prices its lines stand for now. */
+  drawings?(deskId: string, exchange: string, symbol: string): unknown[];
 }
 
 const MAX_FAILURES = 5;
@@ -110,7 +112,7 @@ export class Strategies {
           }
         : { exchange: config.exchange, equityUsd: 0, balances: {}, positions: {}, openOrders: [] };
     }
-    return { now: Date.now(), params: spec.params, data, accounts };
+    return { now: Date.now(), params: spec.params, data, accounts, drawings: [...new Set(spec.inputs.map((i) => `${i.exchange}|${i.symbol}`))].flatMap((k) => this.hooks.drawings?.(spec.deskId, ...(k.split('|') as [string, string])) ?? []) };
   }
 
   async start(id: string) {

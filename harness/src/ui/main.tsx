@@ -101,14 +101,17 @@ function Toasts() {
 function Workspace({ desk }: { desk: Desk }) {
   const { width, containerRef, mounted } = useContainerWidth();
   const layout = useMemo(() => desk.widgets.map((w) => ({ i: w.id, x: w.x, y: w.y, w: w.w, h: w.h, minW: 2, minH: 2 })), [desk.widgets]);
+  const [full, setFull] = useState<string>();
+  const alone = desk.widgets.find((w) => w.id === full);
   const save = (next: readonly any[]) => {
     const moved = next.some((n) => { const w = desk.widgets.find((x) => x.id === n.i); return w && (w.x !== n.x || w.y !== n.y || w.w !== n.w || w.h !== n.h); });
     if (moved) void call('moveWidgets', { deskId: desk.id, widgets: next.map((n) => ({ id: n.i, x: n.x, y: n.y, w: n.w, h: n.h })) });
   };
+  if (alone) return <main className="workspace"><div className="widget fill expanded"><Widget widget={alone} deskId={desk.id} expanded onExpand={() => setFull(undefined)} /></div></main>;
   return (
     <main className="workspace" ref={containerRef as any}>
       {mounted && <GridLayout width={width} layout={layout} gridConfig={{ cols: 12, rowHeight: 40, margin: [1, 1], containerPadding: [0, 0] }} dragConfig={{ enabled: true, handle: '.grip' }} onDragStop={save} onResizeStop={save}>
-        {desk.widgets.map((w) => <div key={w.id} className="widget"><Widget widget={w} deskId={desk.id} /></div>)}
+        {desk.widgets.map((w) => <div key={w.id} className="widget"><Widget widget={w} deskId={desk.id} onExpand={() => setFull(w.id)} /></div>)}
       </GridLayout>}
     </main>
   );

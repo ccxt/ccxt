@@ -278,8 +278,9 @@ test('a panel has no way to change limits, resume or answer an approval', async 
   for (const m of ['decide', 'resume', 'saveAccount', 'snapshot', 'chat', 'strategyStart']) await assert.rejects(t.engine.panel('d', m, {}), /cannot call/);
 });
 
-async function chat(steps: Step[], live: Partial<Limits> = {}) {
+async function chat(steps: Step[], live: Partial<Limits> = {}, prepare?: (engine: Engine) => void) {
   const t = setup(live);
+  prepare?.(t.engine);
   await t.ready;
   const mock = await mockModel({ go: steps });
   servers.push(mock);
@@ -311,6 +312,65 @@ test('the AI draws on a chart, a new layout keeps the drawings, and the user can
   assert.match(JSON.stringify(t.mock.requests[1].messages), /A zone needs price2/);
   t.engine.rpc.clearDrawings({ deskId: t.desk().id, exchange: 'okx', symbol: 'BTC/USDT' });
   assert.deepEqual(t.desk().drawings, {});
+});
+const KEY = { exchange: 'okx', symbol: 'BTC/USDT' };
+const mine = (deskId: string, id: string, more: object) => ({ deskId, ...KEY, drawing: { id, kind: 'level', price: 100, ...more } });
+test('the AI sees what the user drew and did, and clearing its own drawings leaves theirs', async () => {
+  const t = await chat([{ calls: [{ name: 'chart_draw', args: { ...KEY, mode: 'replace', drawings: [{ kind: 'level', price: 90 }] } }] }, { calls: [{ name: 'chart_draw', args: { ...KEY, mode: 'replace', drawings: [{ id: 'draw_mine1', kind: 'level', price: 101 }] } }] }, { text: 'Ok.' }]);
+  await t.idle();
+  const id = t.desk().id;
+  t.engine.rpc.clearDrawings({ deskId: id, ...KEY });
+  t.engine.rpc.saveDrawing(mine(id, 'draw_mine1', { label: 'My floor' }));
+  t.engine.rpc.chat({ deskId: id, text: 'go' });
+  await t.idle();
+  assert.deepEqual(t.desk().drawings?.['okx|BTC/USDT'].map((d) => [d.id, d.by, d.price]), [['draw_mine1', 'user', 101]]);
+  const state = JSON.stringify(t.mock.requests[t.mock.requests.length - 1].messages);
+  assert.match(state, /drew level .{1,4}My floor.{1,4} at 100 \(id draw_mine1\)/);
+  assert.throws(() => t.engine.rpc.saveDrawing(mine(id, 'draw_mine2', { price: -1 })), /needs a price/);
+  assert.throws(() => t.engine.rpc.saveDrawing(mine(id, '__proto__', {})), /Bad drawing id/);
+});
+test('an alert on a drawing follows the line when it is moved, fires once, and goes away with the drawing', async () => {
+  const t = setup();
+  const tick: ((v: any) => void)[] = [];
+  t.engine.markets.listen = ((_: any, f: any) => { tick.push(f); return () => {}; }) as any;
+  const id = t.engine.snapshot().desks[0].id;
+  const said = () => t.events.filter(([e]) => e === 'notice').map(([, n]) => n.text);
+  const price = (last: number) => tick.forEach((f) => f({ last }));
+  t.engine.rpc.saveDrawing(mine(id, 'draw_line', {}));
+  await t.engine.rpc.chartAlert({ deskId: id, ...KEY, drawing: 'draw_line' });
+  price(105);
+  t.engine.rpc.saveDrawing(mine(id, 'draw_line', { price: 110 }));
+  price(106);
+  price(108);
+  assert.deepEqual(said(), [], 'moving the line past the price is not a cross');
+  price(111);
+  price(105);
+  assert.equal(said().length, 1);
+  assert.match(said()[0], /went up through the level at 110/);
+  assert.equal(t.engine.snapshot().watches.length, 0);
+  const watch: any = await t.engine.rpc.chartAlert({ deskId: id, ...KEY, drawing: 'draw_line', prompt: 'buy $20' });
+  assert.deepEqual([watch.action, watch.prompt], ['wake', "In the user's words: buy $20"]);
+  t.engine.rpc.removeDrawing({ deskId: id, ...KEY, id: 'draw_line' });
+  assert.equal(t.engine.snapshot().watches.length, 0);
+});
+test('the AI works a chart: settings, a stretch of time, and reading it as the user sees it', async () => {
+  const at = Date.now() - 100 * 900_000;
+  const t = await chat([
+    { calls: [{ name: 'layout_set', args: { mode: 'replace', widgets: [{ kind: 'chart', props: { ...KEY, timeframe: '15m' }, x: 0, y: 0, w: 6, h: 9 }] } }] },
+    { calls: [{ name: 'chart_set', args: { ...KEY, scale: 'log', indicators: [{ kind: 'sma', period: 5 }], from: 1000, to: 2000 } }, { name: 'chart_set', args: { ...KEY, timeframe: '7m' } }] },
+    { calls: [{ name: 'chart_read', args: KEY }] },
+    { calls: [{ name: 'layout_set', args: { mode: 'replace', widgets: [{ kind: 'chart', props: { ...KEY, timeframe: '1h' }, x: 0, y: 0, w: 12, h: 9 }] } }] },
+    { text: 'Ok.' },
+  ], {}, (engine) => {
+    engine.markets.timeframes = async () => ['15m', '1h'];
+    engine.markets.read = async () => Array.from({ length: 100 }, (_, i) => [at + i * 900_000, 50, 51, 49, 50, 1]);
+  });
+  await t.idle();
+  const all = JSON.stringify(t.mock.requests.at(-1).messages);
+  assert.match(all, /okx has no 7m candles/);
+  assert.match(all, /SMA 5.{1,12}average.{1,6}\[50,50,50\]/);
+  const [w] = t.desk().widgets;
+  assert.deepEqual([w.props.timeframe, w.props.scale, w.props.indicators.length], ['1h', 'log', 1], 'a new layout keeps the settings of a chart that stays');
 });
 test('reading the news in one message makes a later message ask before real money moves', async () => {
   const t = await chat([{ calls: [{ name: 'news_search', args: {} }] }, { text: 'Read it.' }], { mode: 'auto' });

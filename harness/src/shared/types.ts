@@ -1,3 +1,4 @@
+import type { Drawing } from './chart';
 import type { RecordingView } from './recording';
 // Types shared by the engine process, the Electron shell and the interface.
 
@@ -245,6 +246,8 @@ export interface ReplayResult {
 export type WatchCondition =
   | { kind: 'price'; exchange: string; symbol: string; op: 'above' | 'below'; value: number }
   | { kind: 'move'; exchange: string; symbol: string; pct: number; minutes: number }
+  /** The price goes through something drawn on the chart. Sloped lines move with time. */
+  | { kind: 'drawing'; exchange: string; symbol: string; drawing: string; direction: 'up' | 'down' | 'any' }
   | { kind: 'every'; minutes: number }
   | { kind: 'daily'; time: string }
   | { kind: 'news'; keywords: string[] }
@@ -280,17 +283,6 @@ export interface PanelSpec {
   title: string;
   html: string;
   version: number;
-}
-
-/** Something the AI drew on a price chart. Times are ms. `price2` is the far edge of a zone or the second point of a trend line. */
-export interface Drawing {
-  kind: 'level' | 'zone' | 'trend' | 'note';
-  price: number;
-  price2?: number;
-  time?: number;
-  time2?: number;
-  label?: string;
-  tone?: 'up' | 'down' | 'accent' | 'muted';
 }
 
 export type DeskState = 'idle' | 'working' | 'blocked' | 'watching';

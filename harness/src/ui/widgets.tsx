@@ -2,48 +2,18 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AccountView, OrderSupport, StrategyView, WidgetSpec } from '../shared/types';
 import type { FeedItem } from '../shared/feed';
 import { describeOrder, kindName } from '../shared/order';
-import { CandleChart, LineChart, type Line } from './charts';
+import { Chart } from './chartwidget';
+import { LineChart, type Line } from './charts';
 import { ago, amount, clock, decimals, Markdown, price, signed, tone, usd, venue, words } from './format';
 import { Recordings, Replay } from './recordings';
 import { call, listen, onMetric, useAction, useApp, useFeed, usePoll } from './store';
 import { lookVars, useTheme } from './theme';
 
-type Props = { props: Record<string, any>; deskId: string };
+type Props = { props: Record<string, any>; deskId: string; id?: string };
 
 const Empty = ({ children }: { children: ReactNode }) => <p className="empty">{children}</p>;
 const Waiting = ({ error }: { error?: string }) => <Empty>{error ?? 'Waiting for the first update…'}</Empty>;
 const Tag = ({ env }: { env: string }) => <span className={`tag ${env === 'live' ? 'live' : ''}`}>{env === 'live' ? 'Real money' : env === 'paper' ? 'Paper' : env === 'demo' ? 'Demo' : 'Testnet'}</span>;
-
-function Chart({ props, deskId }: Props) {
-  const [timeframe, setTimeframe] = useState(props.timeframe ?? '15m');
-  useEffect(() => setTimeframe(props.timeframe ?? '15m'), [props.timeframe]);
-  const rows = useFeed<number[][]>(`candles|${props.exchange}|${props.symbol}|${timeframe}`);
-  const ticker = useFeed<any>(`ticker|${props.exchange}|${props.symbol}`);
-  const { orders, accounts, desks } = useApp();
-  const drawings = desks.find((d) => d.id === deskId)?.drawings?.[`${props.exchange}|${props.symbol}`];
-  const here = accounts.filter((a) => a.exchange === props.exchange).map((a) => a.id).join();
-  const fills = useMemo(() => orders.filter((o) => o.symbol === props.symbol && o.filled > 0 && here.split(',').includes(o.account)), [orders, props.symbol, here]);
-  const resting = useMemo(() => {
-    const mine = accounts.filter((a) => a.exchange === props.exchange);
-    const all = [...mine.flatMap((a) => a.openOrders), ...orders.filter((o) => mine.some((a) => a.id === o.account))];
-    return [...new Map(all.map((o) => [o.exchangeId ?? o.id, o])).values()].filter((o) => o.symbol === props.symbol && o.status === 'open');
-  }, [orders, accounts, props.symbol, props.exchange]);
-  return (
-    <div className="column fill">
-      <div className="bar">
-        <b className="num big">{price(ticker?.last)}</b>
-        <span className={`num ${tone(ticker?.changePct)}`}>{ticker?.changePct !== undefined && signed(ticker.changePct, 2, '%')}</span>
-        {resting.length > 0 && <span className="muted">{resting.length} open {resting.length === 1 ? 'order' : 'orders'}</span>}
-        <span className="grow" />
-        {drawings && <button className="link" onClick={() => void call('clearDrawings', { deskId, exchange: props.exchange, symbol: props.symbol })}>Clear drawings</button>}
-        <div className="segments" role="group" aria-label="Candle size">
-          {['1m', '5m', '15m', '1h', '4h', '1d'].map((t) => <button key={t} aria-pressed={t === timeframe} onClick={() => setTimeframe(t)}>{t}</button>)}
-        </div>
-      </div>
-      <div className="grow relative">{rows ? <CandleChart key={`${props.exchange}${props.symbol}${timeframe}`} rows={rows} fills={fills} resting={resting} drawings={drawings} /> : <Waiting />}</div>
-    </div>
-  );
-}
 
 function Book({ props }: Props) {
   const book = useFeed<any>(`book|${props.exchange}|${props.symbol}`);
@@ -327,9 +297,9 @@ function Ticket({ props }: Props) {
   const fits = accounts.filter((a) => a.exchange === props.exchange);
   const [account, setAccount] = useState(props.account ?? '');
   const chosen = fits.find((a) => a.id === account || a.name === account) ?? fits[0];
-  const [side, setSide] = useState<'buy' | 'sell'>('buy');
-  const [kind, setKind] = useState<TicketKind>('market');
-  const [f, setF] = useState<Record<string, string>>({});
+  const [side, setSide] = useState<'buy' | 'sell'>(props.side ?? 'buy');
+  const [kind, setKind] = useState<TicketKind>(props.price ? 'limit' : 'market');
+  const [f, setF] = useState<Record<string, string>>(props.price ? { price: String(Number(Number(props.price).toPrecision(6))) } : {});
   const [reduceOnly, setReduceOnly] = useState(false);
   const [postOnly, setPostOnly] = useState(false);
   const [done, setDone] = useState<string>();
@@ -408,7 +378,7 @@ const Prediction = ({ props }: Props) => <>{props.title && <h4>{props.title}</h4
 function Watches({ deskId }: Props) {
   const list = useApp().watches.filter((w) => w.deskId === deskId);
   if (!list.length) return <Empty>Nothing is being watched. Ask for something like “tell me when BTC drops 3% in an hour”.</Empty>;
-  const say = (c: any) => ({ price: `${c.symbol} ${c.op} ${c.value}`, move: `${c.symbol} moves ${c.pct}% in ${c.minutes} min`, every: `every ${c.minutes} min`, daily: `daily at ${c.time}`, news: `news: ${c.keywords?.join(', ')}`, mcp: `${c.server}: ${c.event}` })[c.kind as string];
+  const say = (c: any) => ({ drawing: `${c.symbol} reaches a drawing on its chart`, price: `${c.symbol} ${c.op} ${c.value}`, move: `${c.symbol} moves ${c.pct}% in ${c.minutes} min`, every: `every ${c.minutes} min`, daily: `daily at ${c.time}`, news: `news: ${c.keywords?.join(', ')}`, mcp: `${c.server}: ${c.event}` })[c.kind as string];
   return <table><tbody>{list.map((w) => <tr key={w.id}><td>{w.name}<small>{say(w.condition)}</small>{w.error && <small className="down">{w.error}</small>}</td><td className="muted">{w.action === 'wake' ? 'wakes the AI' : 'tells you'}{w.lastFired && <small>last {ago(w.lastFired)}</small>}</td><td className="num"><button className="link" onClick={() => void call('removeWatch', { id: w.id })}>Remove</button></td></tr>)}</tbody></table>;
 }
 
@@ -461,7 +431,7 @@ function Panel({ props, deskId }: Props) {
 const Note = ({ props }: Props) => <Markdown text={String(props.markdown ?? '')} />;
 
 const KINDS: Record<string, { view: (p: Props) => ReactNode; title: (p: any) => string; flush?: boolean }> = {
-  chart: { view: Chart, title: (p) => `${p.symbol}, ${venue(p.exchange)}`, flush: true },
+  chart: { view: ({ props, deskId, id }) => <Chart props={props as any} deskId={deskId} id={id!} ticket={(preset) => <Ticket props={{ exchange: props.exchange, symbol: props.symbol, ...preset }} deskId={deskId} />} />, title: (p) => `${p.symbol}, ${venue(p.exchange)}`, flush: true },
   book: { view: Book, title: (p) => `Order book, ${venue(p.exchange)}`, flush: true },
   watchlist: { view: Watchlist, title: () => 'Watchlist' },
   arbitrage: { view: Arbitrage, title: () => 'Arbitrage between exchanges' },
@@ -482,7 +452,7 @@ const KINDS: Record<string, { view: (p: Props) => ReactNode; title: (p: any) => 
   panel: { view: Panel, title: () => 'Panel', flush: true },
 };
 
-export function Widget({ widget, deskId }: { widget: WidgetSpec; deskId: string }) {
+export function Widget({ widget, deskId, expanded, onExpand }: { widget: WidgetSpec; deskId: string; expanded?: boolean; onExpand: () => void }) {
   const { strategies, panels } = useApp();
   const kind = KINDS[widget.kind];
   if (!kind) return null;
@@ -492,9 +462,10 @@ export function Widget({ widget, deskId }: { widget: WidgetSpec; deskId: string 
     <>
       <header className="grip">
         <h3>{widget.title || named || kind.title(widget.props)}</h3>
+        <button className="icon" aria-label={expanded ? 'Back to all widgets' : 'Fill the workspace'} title={expanded ? 'Back to all widgets' : 'Fill the workspace'} onMouseDown={(e) => e.stopPropagation()} onClick={onExpand}>{expanded ? '⤡' : '⤢'}</button>
         <button className="icon" aria-label="Remove widget" onMouseDown={(e) => e.stopPropagation()} onClick={() => void call('removeWidget', { deskId, id: widget.id })}>×</button>
       </header>
-      <div className={kind.flush ? 'body flush' : 'body'}><View props={widget.props} deskId={deskId} /></div>
+      <div className={kind.flush ? 'body flush' : 'body'}><View props={widget.props} deskId={deskId} id={widget.id} /></div>
     </>
   );
 }

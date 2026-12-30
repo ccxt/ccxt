@@ -1,10 +1,12 @@
 import type { NewsItem, Watch, WatchCondition } from '../shared/types';
+import { crossed, drawingName, type Drawing } from '../shared/chart';
 import type { Markets, Ticker } from './markets';
 import { uid, type Store } from './store';
 
 export interface WatchHooks {
   fired(watch: Watch, text: string, external: boolean): void;
   changed(): void;
+  drawing(deskId: string, exchange: string, symbol: string, id: string): Drawing | undefined;
   mcpEvents(condition: Extract<WatchCondition, { kind: 'mcp' }>, onEvent: (text: string) => void): Promise<() => void>;
 }
 
@@ -29,6 +31,11 @@ export class Watches {
   async add(input: Omit<Watch, 'id'>) {
     const c = input.condition;
     if (c.kind === 'price' || c.kind === 'move') await this.markets.market(c.exchange, c.symbol);
+    if (c.kind === 'drawing') {
+      const d = this.hooks.drawing(input.deskId, c.exchange, c.symbol, c.drawing);
+      if (!d) throw new Error(`There is no drawing "${c.drawing}" on ${c.symbol}, ${c.exchange}`);
+      if (d.kind === 'note') throw new Error('A note has no line to cross');
+    }
     if (c.kind === 'daily' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time)) throw new Error('Daily time must look like 08:30');
     if (this.all.length >= 100) throw new Error('100 watches is the limit. Remove some first.');
     const watch: Watch = { ...input, id: uid('watch') };
@@ -68,6 +75,27 @@ export class Watches {
         // Fire on the crossing, and once at the start if it is already true. Staying past the level is not news.
         if (hit && armed) this.fire(watch, `${c.symbol} on ${c.exchange} is at ${t.last}, ${c.op} ${c.value}`);
         armed = !hit;
+      }));
+    } else if (c.kind === 'drawing') {
+      let before: { time: number; price: number } | undefined;
+      let shape = '';
+      this.stops.set(id, this.markets.listen({ id: '', kind: 'ticker', exchange: c.exchange, symbol: c.symbol }, (t: Ticker) => {
+        if (!t.last) return;
+        const d = this.hooks.drawing(watch.deskId, c.exchange, c.symbol, c.drawing);
+        const now = { time: Date.now(), price: t.last };
+        const same = d && JSON.stringify(d) === shape;
+        shape = JSON.stringify(d);
+        const was = before;
+        before = now;
+        // After the user has moved a line, the first price only says which side it is on.
+        if (!d || !was || !same) return;
+        if (d.kind === 'vertical') {
+          if (was.time < d.time! && now.time >= d.time!) this.fire(watch, `The time of your ${drawingName(d)} on ${c.symbol}, ${c.exchange}, has come. The price is ${t.last}`);
+          return;
+        }
+        const hit = crossed(d, was, now);
+        if (!hit || (c.direction !== 'any' && (c.direction === 'up') !== hit.up)) return;
+        this.fire(watch, `${c.symbol} on ${c.exchange} went ${hit.up ? 'up' : 'down'} through ${['level', 'line'].includes(hit.name) ? '' : `the ${hit.name} of `}the ${drawingName(d)} at ${Number(hit.price.toPrecision(7))}, and is now at ${t.last}`);
       }));
     } else if (c.kind === 'move') {
       const seen: [number, number][] = [];
@@ -109,6 +137,11 @@ export class Watches {
         },
       );
     }
+  }
+
+  /** Nothing is left to cross once a drawing is gone. */
+  forget(deskId: string, drawings: string[]) {
+    for (const w of this.all.filter((x) => x.deskId === deskId && x.condition.kind === 'drawing' && drawings.includes(x.condition.drawing))) this.remove(w.id);
   }
 
   onNews(items: NewsItem[]) {
