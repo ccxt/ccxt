@@ -886,6 +886,339 @@
                 "disabledGO": "go derives a different ws url than the recorded fixture url so the mock transport is bypassed and the client connects live - go kucoin url negotiation parity, investigate separately",
                 "disabledJava": "java: watchTicker missing on kucoinfutures (falls to base NotSupported) and the kucoin ws url negotiation can bypass the mock and connect live, keeping the jvm alive - investigate separately"
             }
+        ],
+        "watchMyTrades": [
+            {
+                "description": "unified account my trades, signed login",
+                "input": [],
+                "options": {
+                    "uta": true
+                },
+                "url": "wss://wsapi-push.kucoin.com",
+                "messages": [
+                    {
+                        "sessionId": "5a4a6cb9-6056-4a0b-8fa5-9d040277d9ee",
+                        "connId": "0c6247ad-e4ce-3adc-bbc8-3cd2bbe15f82",
+                        "message": "welcome",
+                        "pingInterval": 18000,
+                        "pingTimeout": 10000
+                    },
+                    {
+                        "id": "2",
+                        "result": true,
+                        "connId": "0c6247ad-e4ce-3adc-bbc8-3cd2bbe15f82"
+                    },
+                    {
+                        "id": "1",
+                        "result": true,
+                        "connId": "0c6247ad-e4ce-3adc-bbc8-3cd2bbe15f82"
+                    },
+                    {
+                        "T": "execution.lite.UNIFIED",
+                        "P": "1774977429844510434",
+                        "d": {
+                            "E": "1774977429843000000",
+                            "S": "SELL",
+                            "p": "0.09211",
+                            "q": "10",
+                            "s": "BTC-USDT",
+                            "lR": "TAKER",
+                            "oT": "MARKET",
+                            "oi": "428507829452754944",
+                            "ti": "20801647764195330"
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "id": "2",
+                        "op": "auth",
+                        "kc-api-key": "key",
+                        "kc-api-timestamp": "1798662921844",
+                        "kc-api-sign": "sign",
+                        "kc-api-passphrase": "83BSnDgvVG77/EMM4JKOwnmF2++4sF+VMRXPHSOlxDo="
+                    },
+                    {
+                        "id": "1",
+                        "action": "subscribe",
+                        "channel": "execution.lite",
+                        "tradeType": "UNIFIED"
+                    }
+                ],
+                "sentSkipKeys": [
+                    "kc-api-timestamp",
+                    "kc-api-sign"
+                ],
+                "parsedResponses": [
+                    [
+                        {
+                            "info": {
+                                "E": "1774977429843000000",
+                                "S": "SELL",
+                                "p": "0.09211",
+                                "q": "10",
+                                "s": "BTC-USDT",
+                                "lR": "TAKER",
+                                "oT": "MARKET",
+                                "oi": "428507829452754944",
+                                "ti": "20801647764195330"
+                            },
+                            "id": "20801647764195330",
+                            "order": "428507829452754944",
+                            "timestamp": 1774977429843,
+                            "datetime": "2026-03-31T17:17:09.843Z",
+                            "symbol": "BTC/USDT",
+                            "type": "market",
+                            "side": "sell",
+                            "takerOrMaker": "taker",
+                            "price": 0.09211,
+                            "amount": 10,
+                            "cost": 0.9211,
+                            "fee": {
+                                "cost": null,
+                                "currency": null
+                            },
+                            "fees": []
+                        }
+                    ]
+                ]
+            }
+        ],
+        "watchOrders": [
+            {
+                "description": "unified account orders, signed login",
+                "input": [],
+                "options": {
+                    "uta": true
+                },
+                "url": "wss://wsapi-push.kucoin.com",
+                "messages": [
+                    {
+                        "sessionId": "5a4a6cb9-6056-4a0b-8fa5-9d040277d9ee",
+                        "connId": "0c6247ad-e4ce-3adc-bbc8-3cd2bbe15f82",
+                        "message": "welcome",
+                        "pingInterval": 18000,
+                        "pingTimeout": 10000
+                    },
+                    {
+                        "id": "2",
+                        "result": true,
+                        "connId": "0c6247ad-e4ce-3adc-bbc8-3cd2bbe15f82"
+                    },
+                    {
+                        "id": "1",
+                        "result": true,
+                        "connId": "0c6247ad-e4ce-3adc-bbc8-3cd2bbe15f82"
+                    },
+                    {
+                        "T": "orderAll.UNIFIED",
+                        "P": "1774794309609274499",
+                        "d": {
+                            "tT": "SPOT",
+                            "oi": "427737326394129559",
+                            "ci": "9a1840ed0b5746459ede8e6f222daf2d",
+                            "os": 2,
+                            "eT": "OPEN",
+                            "s": "BTC-USDT",
+                            "S": "BUY",
+                            "oT": "LIMIT",
+                            "p": "50000",
+                            "q": "0.001",
+                            "qU": "BASECCY",
+                            "fS": "0",
+                            "aP": "0",
+                            "f": "0",
+                            "fC": "USDT",
+                            "cS": "0",
+                            "rS": "0.001",
+                            "tIF": "GTC",
+                            "pO": false,
+                            "O": "1774793727626043888",
+                            "U": 1774794309608959200
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "id": "2",
+                        "op": "auth",
+                        "kc-api-key": "key",
+                        "kc-api-timestamp": "1798662921844",
+                        "kc-api-sign": "sign",
+                        "kc-api-passphrase": "83BSnDgvVG77/EMM4JKOwnmF2++4sF+VMRXPHSOlxDo="
+                    },
+                    {
+                        "id": "1",
+                        "action": "subscribe",
+                        "channel": "orderAll",
+                        "tradeType": "UNIFIED"
+                    }
+                ],
+                "sentSkipKeys": [
+                    "kc-api-timestamp",
+                    "kc-api-sign"
+                ],
+                "parsedResponses": [
+                    [
+                        {
+                            "info": {
+                                "tT": "SPOT",
+                                "oi": "427737326394129559",
+                                "ci": "9a1840ed0b5746459ede8e6f222daf2d",
+                                "os": 2,
+                                "eT": "OPEN",
+                                "s": "BTC-USDT",
+                                "S": "BUY",
+                                "oT": "LIMIT",
+                                "p": "50000",
+                                "q": "0.001",
+                                "qU": "BASECCY",
+                                "fS": "0",
+                                "aP": "0",
+                                "f": "0",
+                                "fC": "USDT",
+                                "cS": "0",
+                                "rS": "0.001",
+                                "tIF": "GTC",
+                                "pO": false,
+                                "O": "1774793727626043888",
+                                "U": 1774794309608959200
+                            },
+                            "id": "427737326394129559",
+                            "clientOrderId": "9a1840ed0b5746459ede8e6f222daf2d",
+                            "datetime": "2026-03-29T14:15:27.626Z",
+                            "timestamp": 1774793727626,
+                            "lastTradeTimestamp": null,
+                            "lastUpdateTimestamp": 1774794309608,
+                            "status": "open",
+                            "symbol": "BTC/USDT",
+                            "type": "limit",
+                            "timeInForce": "GTC",
+                            "side": "buy",
+                            "price": 50000,
+                            "average": null,
+                            "amount": 0.001,
+                            "filled": 0,
+                            "remaining": 0.001,
+                            "triggerPrice": null,
+                            "takeProfitPrice": null,
+                            "stopLossPrice": null,
+                            "cost": 0,
+                            "trades": [],
+                            "fee": {
+                                "cost": "0",
+                                "currency": "USDT"
+                            },
+                            "reduceOnly": null,
+                            "postOnly": false,
+                            "fees": [
+                                {
+                                    "cost": 0,
+                                    "currency": "USDT"
+                                }
+                            ],
+                            "stopPrice": null
+                        }
+                    ]
+                ]
+            }
+        ],
+        "watchPositions": [
+            {
+                "description": "classic account positions use the FUTURES trade type",
+                "input": [],
+                "options": {
+                    "uta": false,
+                    "watchPositions": {
+                        "fetchPositionsSnapshot": false,
+                        "awaitPositionsSnapshot": false
+                    }
+                },
+                "url": "wss://wsapi-push.kucoin.com",
+                "messages": [
+                    {
+                        "sessionId": "5a4a6cb9-6056-4a0b-8fa5-9d040277d9ee",
+                        "connId": "0c6247ad-e4ce-3adc-bbc8-3cd2bbe15f82",
+                        "message": "welcome",
+                        "pingInterval": 18000,
+                        "pingTimeout": 10000
+                    },
+                    {
+                        "id": "2",
+                        "result": true,
+                        "connId": "0c6247ad-e4ce-3adc-bbc8-3cd2bbe15f82"
+                    },
+                    {
+                        "id": "1",
+                        "result": true,
+                        "connId": "0c6247ad-e4ce-3adc-bbc8-3cd2bbe15f82"
+                    },
+                    {
+                        "T": "positionAll.FUTURES",
+                        "P": "1774805155993190995",
+                        "d": {
+                            "pi": "30000000000084845",
+                            "s": "XBTUSDTM",
+                            "mM": "CROSS",
+                            "q": "3",
+                            "eP": "67000",
+                            "pV": "201",
+                            "mP": "67010",
+                            "l": "3"
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "id": "2",
+                        "op": "auth",
+                        "kc-api-key": "key",
+                        "kc-api-timestamp": "1798662921844",
+                        "kc-api-sign": "sign",
+                        "kc-api-passphrase": "83BSnDgvVG77/EMM4JKOwnmF2++4sF+VMRXPHSOlxDo="
+                    },
+                    {
+                        "id": "1",
+                        "action": "subscribe",
+                        "channel": "positionAll",
+                        "tradeType": "FUTURES"
+                    }
+                ],
+                "sentSkipKeys": [
+                    "kc-api-timestamp",
+                    "kc-api-sign"
+                ],
+                "parsedResponses": [
+                    [
+                        {
+                            "info": {
+                                "pi": "30000000000084845",
+                                "s": "XBTUSDTM",
+                                "mM": "CROSS",
+                                "q": "3",
+                                "eP": "67000",
+                                "pV": "201",
+                                "mP": "67010",
+                                "l": "3"
+                            },
+                            "id": "30000000000084845",
+                            "symbol": "BTC/USDT:USDT",
+                            "initialMargin": 67,
+                            "initialMarginPercentage": 0.3333333333333333,
+                            "entryPrice": 67000,
+                            "notional": 201,
+                            "leverage": 3,
+                            "unrealizedPnl": 0.03,
+                            "contracts": 3,
+                            "contractSize": 0.001,
+                            "markPrice": 67010,
+                            "marginMode": "cross",
+                            "side": "long",
+                            "percentage": 0.04
+                        }
+                    ]
+                ]
+            }
         ]
     }
 }
