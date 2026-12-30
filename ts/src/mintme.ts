@@ -3,6 +3,7 @@
 
 import Exchange from './abstract/mintme.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, ExchangeError, ExchangeNotAvailable, InsufficientFunds, InvalidAddress, InvalidOrder, MarketClosed, NotSupported, OrderNotFillable, OrderNotFound, PermissionDenied, RateLimitExceeded, RequestTimeout } from './base/errors.js';
+import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import type { BalanceAccount, Balances, Bool, Currencies, Currency, DepositAddress, Dict, Endpoint, Int, int, List, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction } from './base/types.js';
 
@@ -351,6 +352,15 @@ export default class mintme extends Exchange {
         if ((base === undefined) || (quote === undefined)) {
             return undefined;
         }
+        const isBondingCurve = (this.safeString (market, 'type') === 'bonding_curve');
+        const amountPrecision = this.parseNumber (this.parsePrecision (this.safeString (market, 'amount_precision')));
+        const pricePrecision = this.parseNumber (this.parsePrecision (this.safeString (market, 'price_precision')));
+        let feeSide = 'get';
+        let costPrecision: Num = undefined;
+        if (isBondingCurve) {
+            feeSide = 'quote';
+            costPrecision = amountPrecision; // the amount to spend in a market buy order
+        }
         return this.safeMarketStructure ({
             'id': marketId,
             'symbol': base + '/' + quote,
@@ -374,15 +384,16 @@ export default class mintme extends Exchange {
             'maker': this.safeNumber (market, 'maker_fee', this.safeNumber (market, 'taker_fee')),
             'percentage': true,
             'tierBased': false,
-            'feeSide': 'get',
+            'feeSide': feeSide,
             'contractSize': undefined,
             'expiry': undefined,
             'expiryDatetime': undefined,
             'strike': undefined,
             'optionType': undefined,
             'precision': {
-                'amount': this.parseNumber (this.parsePrecision (this.safeString (market, 'amount_precision'))),
-                'price': this.parseNumber (this.parsePrecision (this.safeString (market, 'price_precision'))),
+                'amount': amountPrecision,
+                'price': pricePrecision,
+                'cost': costPrecision,
             },
             'limits': {
                 'leverage': {
@@ -394,7 +405,7 @@ export default class mintme extends Exchange {
                     'max': this.parseNumber ('99999999.9999'),
                 },
                 'price': {
-                    'min': undefined,
+                    'min': pricePrecision,
                     'max': this.parseNumber ('99999999.9999'),
                 },
                 'cost': {
@@ -980,8 +991,8 @@ export default class mintme extends Exchange {
         const response = await this.privatePostAuthUserOrdersBatch (this.extend (request, params));
         //
         //     [
-        //         { "result": 1, "orderId": 5, "message": "Order Created" },
-        //         { "result": 3, "orderId": null, "message": "Insufficient Balance" }
+        //         { "success": true, "result": 1, "orderId": 5, "message": "Order Created", "errorCode": null },
+        //         { "success": false, "result": 3, "orderId": null, "message": "Insufficient Balance", "errorCode": "INSUFFICIENT_BALANCE" }
         //     ]
         //
         const rows: Dict[] = this.toArray (response);
@@ -1130,11 +1141,23 @@ export default class mintme extends Exchange {
         const response = await this.privateDeleteAuthUserOrdersBatch (this.extend (request, params));
         //
         //     [
-        //         { "message": "Order successfully removed", "orderId": 5 },
-        //         { "message": "Order successfully removed", "orderId": 6 }
+        //         { "success": true, "message": "Order successfully removed", "orderId": 123, "errorCode": null },
+        //         { "success": false, "orderId": 124, "message": "Order ID 124, Invalid request", "errorCode": "ORDER_NOT_FOUND" }
         //     ]
         //
-        return this.parseOrders (response, market, undefined, undefined, { 'status': 'canceled' });
+        const rows: Dict[] = this.toArray (response);
+        const result: Order[] = [];
+        for (let i = 0; i < rows.length; i++) {
+            const row = rows[i];
+            const order = this.parseOrder (row, market);
+            // the status of an order that could not be canceled is not known, the reason is in info
+            const isCanceled = this.safeBool (row, 'success', false);
+            if (isCanceled) {
+                order['status'] = 'canceled';
+            }
+            result.push (order);
+        }
+        return result;
     }
 
     /**
@@ -1295,14 +1318,22 @@ export default class mintme extends Exchange {
         const marketResolved = this.safeMarket (this.parseMarketId (order), market, '_');
         const timestamp = this.safeTimestamp (order, 'createdTimestamp');
         const result = this.safeString (order, 'result');
+        const errorCode = this.safeString (order, 'errorCode');
         let status = this.parseOrderStatus (this.safeString (order, 'status'));
         let orderType = this.safeString (order, 'type');
         if ((status === undefined) && (timestamp !== undefined)) {
             // fetchOpenOrders
             status = 'open';
             orderType = 'limit';
-        } else if ((result !== undefined) && (result !== '1')) {
+        } else if ((result !== undefined) && (result !== '1') && (errorCode !== 'EXECUTION_UNKNOWN')) {
+            // an order with an unknown execution may have been placed
             status = 'rejected';
+        }
+        const lastUpdateTimestamp = this.safeTimestamp (order, 'timestamp');
+        const filled = this.safeString (order, 'filledAmount');
+        let lastTradeTimestamp: Int = undefined;
+        if ((filled !== undefined) && Precise.stringGt (filled, '0')) {
+            lastTradeTimestamp = lastUpdateTimestamp;
         }
         const feeCurrencyId = this.safeString (order, 'feeCurrency');
         let fee: NullableDict = undefined;
@@ -1318,8 +1349,8 @@ export default class mintme extends Exchange {
             'clientOrderId': undefined,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
-            'lastTradeTimestamp': undefined,
-            'lastUpdateTimestamp': this.safeTimestamp (order, 'timestamp'),
+            'lastTradeTimestamp': lastTradeTimestamp,
+            'lastUpdateTimestamp': lastUpdateTimestamp,
             'symbol': this.safeString (marketResolved, 'symbol'),
             'type': orderType,
             'timeInForce': undefined,
@@ -1330,7 +1361,7 @@ export default class mintme extends Exchange {
             'amount': undefined,
             'cost': undefined,
             'average': this.safeString (order, 'averagePrice'),
-            'filled': this.safeString (order, 'filledAmount'),
+            'filled': filled,
             'remaining': this.safeString2 (order, 'remainingAmount', 'amount'),
             'status': status,
             'fee': fee,
@@ -1380,6 +1411,10 @@ export default class mintme extends Exchange {
         if (since !== undefined) {
             request['start'] = this.parseToInt (Math.ceil (since / 1000));
         }
+        const offset = this.safeInteger (params, 'offset');
+        if ((limit !== undefined) && (offset !== undefined)) {
+            request['limit'] = Math.min (limit, 101); // the pages have to follow each other
+        }
         const until = this.safeInteger2 (params, 'until', 'till');
         const query = this.omit (params, [ 'until', 'till' ]);
         if (until !== undefined) {
@@ -1406,7 +1441,15 @@ export default class mintme extends Exchange {
         //         }
         //     ]
         //
-        return this.parseTrades (response, market, since, limit);
+        const entries: Dict[] = this.toArray (response);
+        const trades: Dict[] = [];
+        for (let i = 0; i < entries.length; i++) {
+            const isDonation = this.safeBool (entries[i], 'isDonation', false);
+            if (!isDonation) {
+                trades.push (entries[i]);
+            }
+        }
+        return this.parseTrades (trades, market, since, limit);
     }
 
     /**

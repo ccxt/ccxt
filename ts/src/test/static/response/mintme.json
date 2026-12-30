@@ -166,7 +166,8 @@
                         "optionType": null,
                         "precision": {
                             "amount": 0.0001,
-                            "price": null
+                            "price": null,
+                            "cost": 0.0001
                         },
                         "limits": {
                             "leverage": {
@@ -212,7 +213,7 @@
                         },
                         "percentage": true,
                         "tierBased": false,
-                        "feeSide": "get"
+                        "feeSide": "quote"
                     },
                     {
                         "id": "Dance and music_MINTME",
@@ -245,7 +246,8 @@
                         "optionType": null,
                         "precision": {
                             "amount": 0.0001,
-                            "price": 0.0001
+                            "price": 0.0001,
+                            "cost": null
                         },
                         "limits": {
                             "leverage": {
@@ -257,7 +259,7 @@
                                 "max": 99999999.9999
                             },
                             "price": {
-                                "min": null,
+                                "min": 0.0001,
                                 "max": 99999999.9999
                             },
                             "cost": {
@@ -325,7 +327,8 @@
                         "optionType": null,
                         "precision": {
                             "amount": 0.0001,
-                            "price": 0.000001
+                            "price": 0.000001,
+                            "cost": null
                         },
                         "limits": {
                             "leverage": {
@@ -337,7 +340,7 @@
                                 "max": 99999999.9999
                             },
                             "price": {
-                                "min": null,
+                                "min": 0.000001,
                                 "max": 99999999.9999
                             },
                             "cost": {
@@ -405,7 +408,8 @@
                         "optionType": null,
                         "precision": {
                             "amount": 0.0001,
-                            "price": 1e-9
+                            "price": 1e-9,
+                            "cost": null
                         },
                         "limits": {
                             "leverage": {
@@ -417,7 +421,7 @@
                                 "max": 99999999.9999
                             },
                             "price": {
-                                "min": null,
+                                "min": 1e-9,
                                 "max": 99999999.9999
                             },
                             "cost": {
@@ -1254,7 +1258,7 @@
                             "14.000000000000000000"
                         ]
                     ],
-                    "timestamp": 1798640847069
+                    "timestamp": 1798641796176
                 },
                 "parsedResponse": {
                     "symbol": "MINTME/USDT",
@@ -1286,8 +1290,8 @@
                             14
                         ]
                     ],
-                    "timestamp": 1798640847069,
-                    "datetime": "2026-12-30T14:27:27.069Z",
+                    "timestamp": 1798641796176,
+                    "datetime": "2026-12-30T14:43:16.176Z",
                     "nonce": null
                 }
             }
@@ -1848,7 +1852,7 @@
                     "clientOrderId": null,
                     "timestamp": 1798640773000,
                     "datetime": "2026-12-30T14:26:13.000Z",
-                    "lastTradeTimestamp": null,
+                    "lastTradeTimestamp": 1798640775000,
                     "lastUpdateTimestamp": 1798640775000,
                     "symbol": "MINTME/BTC",
                     "type": "limit",
@@ -1954,7 +1958,7 @@
                     "clientOrderId": null,
                     "timestamp": 1798640775000,
                     "datetime": "2026-12-30T14:26:15.000Z",
-                    "lastTradeTimestamp": null,
+                    "lastTradeTimestamp": 1798640775000,
                     "lastUpdateTimestamp": 1798640775000,
                     "symbol": "MINTME/BTC",
                     "type": "limit",
@@ -2060,7 +2064,7 @@
                     "clientOrderId": null,
                     "timestamp": 1798640773000,
                     "datetime": "2026-12-30T14:26:13.000Z",
-                    "lastTradeTimestamp": null,
+                    "lastTradeTimestamp": 1798640775000,
                     "lastUpdateTimestamp": 1798640775000,
                     "symbol": "MINTME/BTC",
                     "type": "limit",
@@ -2252,6 +2256,116 @@
                         "stopLossPrice": null
                     }
                 ]
+            },
+            {
+                "description": "an order with an unknown execution is not reported as rejected",
+                "method": "createOrders",
+                "input": [
+                    [
+                        {
+                            "symbol": "MINTME/BTC",
+                            "type": "limit",
+                            "side": "buy",
+                            "amount": 3,
+                            "price": 0.0001
+                        },
+                        {
+                            "symbol": "MINTME/BTC",
+                            "type": "limit",
+                            "side": "buy",
+                            "amount": 99999999,
+                            "price": 0.0001
+                        }
+                    ]
+                ],
+                "httpResponse": [
+                    {
+                        "success": true,
+                        "result": 1,
+                        "orderId": 111,
+                        "message": "Order Created",
+                        "errorCode": null
+                    },
+                    {
+                        "success": false,
+                        "result": 2,
+                        "orderId": null,
+                        "message": "The order may have been placed",
+                        "errorCode": "EXECUTION_UNKNOWN"
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "success": true,
+                            "result": 1,
+                            "orderId": 111,
+                            "message": "Order Created",
+                            "errorCode": null
+                        },
+                        "id": "111",
+                        "clientOrderId": null,
+                        "timestamp": null,
+                        "datetime": null,
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": null,
+                        "symbol": "MINTME/BTC",
+                        "type": null,
+                        "timeInForce": null,
+                        "postOnly": null,
+                        "side": null,
+                        "price": null,
+                        "triggerPrice": null,
+                        "amount": null,
+                        "cost": null,
+                        "average": null,
+                        "filled": null,
+                        "remaining": null,
+                        "status": null,
+                        "fee": null,
+                        "trades": [],
+                        "fees": [],
+                        "reduceOnly": null,
+                        "stopPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null
+                    },
+                    {
+                        "info": {
+                            "success": false,
+                            "result": 2,
+                            "orderId": null,
+                            "message": "The order may have been placed",
+                            "errorCode": "EXECUTION_UNKNOWN"
+                        },
+                        "id": null,
+                        "clientOrderId": null,
+                        "timestamp": null,
+                        "datetime": null,
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": null,
+                        "symbol": "MINTME/BTC",
+                        "type": null,
+                        "timeInForce": null,
+                        "postOnly": null,
+                        "side": null,
+                        "price": null,
+                        "triggerPrice": null,
+                        "amount": null,
+                        "cost": null,
+                        "average": null,
+                        "filled": null,
+                        "remaining": null,
+                        "status": null,
+                        "fee": null,
+                        "trades": [],
+                        "fees": [],
+                        "reduceOnly": null,
+                        "stopPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null
+                    }
+                ]
             }
         ],
         "cancelOrder": [
@@ -2386,6 +2500,101 @@
                         "filled": null,
                         "remaining": null,
                         "status": "canceled",
+                        "fee": null,
+                        "trades": [],
+                        "fees": [],
+                        "reduceOnly": null,
+                        "stopPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null
+                    }
+                ]
+            },
+            {
+                "description": "one of the orders could not be canceled",
+                "method": "cancelOrders",
+                "input": [
+                    [
+                        "123",
+                        "124"
+                    ],
+                    "MINTME/BTC"
+                ],
+                "httpResponse": [
+                    {
+                        "success": true,
+                        "message": "Order successfully removed",
+                        "orderId": 123,
+                        "errorCode": null
+                    },
+                    {
+                        "success": false,
+                        "orderId": 124,
+                        "message": "Order ID 124, Invalid request",
+                        "errorCode": "ORDER_NOT_FOUND"
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "success": true,
+                            "message": "Order successfully removed",
+                            "orderId": 123,
+                            "errorCode": null
+                        },
+                        "id": "123",
+                        "clientOrderId": null,
+                        "timestamp": null,
+                        "datetime": null,
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": null,
+                        "symbol": "MINTME/BTC",
+                        "type": null,
+                        "timeInForce": null,
+                        "postOnly": null,
+                        "side": null,
+                        "price": null,
+                        "triggerPrice": null,
+                        "amount": null,
+                        "cost": null,
+                        "average": null,
+                        "filled": null,
+                        "remaining": null,
+                        "status": "canceled",
+                        "fee": null,
+                        "trades": [],
+                        "fees": [],
+                        "reduceOnly": null,
+                        "stopPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null
+                    },
+                    {
+                        "info": {
+                            "success": false,
+                            "orderId": 124,
+                            "message": "Order ID 124, Invalid request",
+                            "errorCode": "ORDER_NOT_FOUND"
+                        },
+                        "id": "124",
+                        "clientOrderId": null,
+                        "timestamp": null,
+                        "datetime": null,
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": null,
+                        "symbol": "MINTME/BTC",
+                        "type": null,
+                        "timeInForce": null,
+                        "postOnly": null,
+                        "side": null,
+                        "price": null,
+                        "triggerPrice": null,
+                        "amount": null,
+                        "cost": null,
+                        "average": null,
+                        "filled": null,
+                        "remaining": null,
+                        "status": null,
                         "fee": null,
                         "trades": [],
                         "fees": [],
@@ -3285,6 +3494,203 @@
                             {
                                 "currency": "BTC",
                                 "cost": 4e-7
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "description": "donations are left out",
+                "method": "fetchMyTrades",
+                "input": [
+                    "MINTME/BTC"
+                ],
+                "httpResponse": [
+                    {
+                        "dealOrderId": 110,
+                        "orderId": 109,
+                        "isDonation": false,
+                        "id": 4,
+                        "timestamp": 1798640775,
+                        "createdTimestamp": null,
+                        "side": 2,
+                        "fee": "0.004000000000000000",
+                        "market": {
+                            "base": {
+                                "id": 1,
+                                "name": "MintMe Coin",
+                                "symbol": "MINTME",
+                                "assetMoneySymbol": "MINTME",
+                                "blockchainMoneySymbol": "MINTME"
+                            },
+                            "quote": {
+                                "id": 2,
+                                "name": "Bitcoin",
+                                "symbol": "BTC",
+                                "assetMoneySymbol": "BTC",
+                                "blockchainMoneySymbol": "BTC"
+                            }
+                        },
+                        "amount": "2.000000000000000000",
+                        "price": "0.0001"
+                    },
+                    {
+                        "dealOrderId": 0,
+                        "orderId": 0,
+                        "isDonation": true,
+                        "id": 3,
+                        "timestamp": 1798640765,
+                        "createdTimestamp": null,
+                        "side": 3,
+                        "fee": "0.012000000000000000",
+                        "market": {
+                            "base": {
+                                "id": 1,
+                                "name": "MintMe Coin",
+                                "symbol": "MINTME",
+                                "assetMoneySymbol": "MINTME",
+                                "blockchainMoneySymbol": "MINTME"
+                            },
+                            "quote": {
+                                "id": 2,
+                                "name": "Bitcoin",
+                                "symbol": "BTC",
+                                "assetMoneySymbol": "BTC",
+                                "blockchainMoneySymbol": "BTC"
+                            }
+                        },
+                        "amount": "6.000000000000000000",
+                        "price": "0.0002"
+                    },
+                    {
+                        "dealOrderId": 104,
+                        "orderId": 103,
+                        "isDonation": false,
+                        "id": 2,
+                        "timestamp": 1798640540,
+                        "createdTimestamp": null,
+                        "side": 2,
+                        "fee": "0.004000000000000000",
+                        "market": {
+                            "base": {
+                                "id": 1,
+                                "name": "MintMe Coin",
+                                "symbol": "MINTME",
+                                "assetMoneySymbol": "MINTME",
+                                "blockchainMoneySymbol": "MINTME"
+                            },
+                            "quote": {
+                                "id": 2,
+                                "name": "Bitcoin",
+                                "symbol": "BTC",
+                                "assetMoneySymbol": "BTC",
+                                "blockchainMoneySymbol": "BTC"
+                            }
+                        },
+                        "amount": "2.000000000000000000",
+                        "price": "0.0001"
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "dealOrderId": 104,
+                            "orderId": 103,
+                            "isDonation": false,
+                            "id": 2,
+                            "timestamp": 1798640540,
+                            "createdTimestamp": null,
+                            "side": 2,
+                            "fee": "0.004000000000000000",
+                            "market": {
+                                "base": {
+                                    "id": 1,
+                                    "name": "MintMe Coin",
+                                    "symbol": "MINTME",
+                                    "assetMoneySymbol": "MINTME",
+                                    "blockchainMoneySymbol": "MINTME"
+                                },
+                                "quote": {
+                                    "id": 2,
+                                    "name": "Bitcoin",
+                                    "symbol": "BTC",
+                                    "assetMoneySymbol": "BTC",
+                                    "blockchainMoneySymbol": "BTC"
+                                }
+                            },
+                            "amount": "2.000000000000000000",
+                            "price": "0.0001"
+                        },
+                        "id": "2",
+                        "order": "103",
+                        "timestamp": 1798640540000,
+                        "datetime": "2026-12-30T14:22:20.000Z",
+                        "symbol": "MINTME/BTC",
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 0.0001,
+                        "amount": 2,
+                        "cost": 0.0002,
+                        "fee": {
+                            "currency": "MINTME",
+                            "cost": 0.004
+                        },
+                        "fees": [
+                            {
+                                "currency": "MINTME",
+                                "cost": 0.004
+                            }
+                        ]
+                    },
+                    {
+                        "info": {
+                            "dealOrderId": 110,
+                            "orderId": 109,
+                            "isDonation": false,
+                            "id": 4,
+                            "timestamp": 1798640775,
+                            "createdTimestamp": null,
+                            "side": 2,
+                            "fee": "0.004000000000000000",
+                            "market": {
+                                "base": {
+                                    "id": 1,
+                                    "name": "MintMe Coin",
+                                    "symbol": "MINTME",
+                                    "assetMoneySymbol": "MINTME",
+                                    "blockchainMoneySymbol": "MINTME"
+                                },
+                                "quote": {
+                                    "id": 2,
+                                    "name": "Bitcoin",
+                                    "symbol": "BTC",
+                                    "assetMoneySymbol": "BTC",
+                                    "blockchainMoneySymbol": "BTC"
+                                }
+                            },
+                            "amount": "2.000000000000000000",
+                            "price": "0.0001"
+                        },
+                        "id": "4",
+                        "order": "109",
+                        "timestamp": 1798640775000,
+                        "datetime": "2026-12-30T14:26:15.000Z",
+                        "symbol": "MINTME/BTC",
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 0.0001,
+                        "amount": 2,
+                        "cost": 0.0002,
+                        "fee": {
+                            "currency": "MINTME",
+                            "cost": 0.004
+                        },
+                        "fees": [
+                            {
+                                "currency": "MINTME",
+                                "cost": 0.004
                             }
                         ]
                     }

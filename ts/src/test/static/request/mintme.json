@@ -537,6 +537,19 @@
                         "until": 1798149600000
                     }
                 ]
+            },
+            {
+                "description": "the second page of a period",
+                "method": "fetchMyTrades",
+                "url": "https://www.mintme.com/dev/api/v2/auth/user/orders/finished?offset=5&limit=5&base=MINTME&quote=BTC&start=1798063200",
+                "input": [
+                    "MINTME/BTC",
+                    1798063200000,
+                    5,
+                    {
+                        "offset": 5
+                    }
+                ]
             }
         ],
         "fetchDepositAddress": [

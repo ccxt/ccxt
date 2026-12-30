@@ -30,7 +30,8 @@
         "optionType": null,
         "precision": {
             "amount": 0.0001,
-            "price": 1e-9
+            "price": 1e-9,
+            "cost": null
         },
         "limits": {
             "leverage": {
@@ -42,7 +43,7 @@
                 "max": 99999999.9999
             },
             "price": {
-                "min": null,
+                "min": 1e-9,
                 "max": 99999999.9999
             },
             "cost": {
@@ -110,7 +111,8 @@
         "optionType": null,
         "precision": {
             "amount": 0.0001,
-            "price": 0.000001
+            "price": 0.000001,
+            "cost": null
         },
         "limits": {
             "leverage": {
@@ -122,7 +124,7 @@
                 "max": 99999999.9999
             },
             "price": {
-                "min": null,
+                "min": 0.000001,
                 "max": 99999999.9999
             },
             "cost": {
@@ -190,7 +192,8 @@
         "optionType": null,
         "precision": {
             "amount": 0.0001,
-            "price": 1e-8
+            "price": 1e-8,
+            "cost": null
         },
         "limits": {
             "leverage": {
@@ -202,7 +205,7 @@
                 "max": 99999999.9999
             },
             "price": {
-                "min": null,
+                "min": 1e-8,
                 "max": 99999999.9999
             },
             "cost": {
@@ -270,7 +273,8 @@
         "optionType": null,
         "precision": {
             "amount": 0.0001,
-            "price": 0.0001
+            "price": 0.0001,
+            "cost": null
         },
         "limits": {
             "leverage": {
@@ -282,7 +286,7 @@
                 "max": 99999999.9999
             },
             "price": {
-                "min": null,
+                "min": 0.0001,
                 "max": 99999999.9999
             },
             "cost": {
@@ -350,7 +354,8 @@
         "optionType": null,
         "precision": {
             "amount": 0.0001,
-            "price": null
+            "price": null,
+            "cost": 0.0001
         },
         "limits": {
             "leverage": {
@@ -396,7 +401,7 @@
         },
         "tierBased": false,
         "percentage": true,
-        "feeSide": "get"
+        "feeSide": "quote"
     },
     "DANCE AND MUSIC/MINTME": {
         "id": "Dance and music_MINTME",
@@ -429,7 +434,8 @@
         "optionType": null,
         "precision": {
             "amount": 0.0001,
-            "price": 0.0001
+            "price": 0.0001,
+            "cost": null
         },
         "limits": {
             "leverage": {
@@ -441,7 +447,7 @@
                 "max": 99999999.9999
             },
             "price": {
-                "min": null,
+                "min": 0.0001,
                 "max": 99999999.9999
             },
             "cost": {
@@ -509,7 +515,8 @@
         "optionType": null,
         "precision": {
             "amount": 0.0001,
-            "price": 0.000001
+            "price": 0.000001,
+            "cost": null
         },
         "limits": {
             "leverage": {
@@ -521,7 +528,7 @@
                 "max": 99999999.9999
             },
             "price": {
-                "min": null,
+                "min": 0.000001,
                 "max": 99999999.9999
             },
             "cost": {
