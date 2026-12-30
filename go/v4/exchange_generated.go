@@ -1717,7 +1717,7 @@ func (this *BaseExchange) AfterConstruct(optionalArgs ...any) {
 	this.HasAutocorrect()
 	// init predefined markets if any
 	if !SafeMapIsNil(this.Markets) {
-		this.SetMarkets(SafeMapView(this.Markets))
+		this.DerivedExchange.SetMarkets(SafeMapView(this.Markets))
 	}
 	// init the request rate limiter
 	this.InitRestRateLimiter()
