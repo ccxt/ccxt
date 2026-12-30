@@ -924,6 +924,55 @@
                 }
             }
         ],
+        "fetchFundingRateHistory": [
+            {
+                "description": "NYC historical hourly funding rates",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "NYC/USDC:USDC"
+                ],
+                "httpResponse": [
+                    {
+                        "marketId": 65537,
+                        "timestamp": 1798647325083,
+                        "fundingRate": "-38244",
+                        "fundingRateDecimal": "-0.000038244"
+                    },
+                    {
+                        "marketId": 65537,
+                        "timestamp": 1798650925083,
+                        "fundingRate": "-38289",
+                        "fundingRateDecimal": "-0.000038289"
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "marketId": 65537,
+                            "timestamp": 1798647325083,
+                            "fundingRate": "-38244",
+                            "fundingRateDecimal": "-0.000038244"
+                        },
+                        "symbol": "NYC/USDC:USDC",
+                        "fundingRate": -0.000038244,
+                        "timestamp": 1798647325083,
+                        "datetime": "2026-12-30T16:15:25.083Z"
+                    },
+                    {
+                        "info": {
+                            "marketId": 65537,
+                            "timestamp": 1798650925083,
+                            "fundingRate": "-38289",
+                            "fundingRateDecimal": "-0.000038289"
+                        },
+                        "symbol": "NYC/USDC:USDC",
+                        "fundingRate": -0.000038289,
+                        "timestamp": 1798650925083,
+                        "datetime": "2026-12-30T17:15:25.083Z"
+                    }
+                ]
+            }
+        ],
         "fetchOpenInterest": [
             {
                 "description": "NYC open interest",

@@ -64,6 +64,10 @@ abstract class Exchange extends _Exchange {
     privatePostV1Tx (params = {}): Promise<Dict> {
         return this.request ('v1/tx', [ 'private' ], 'POST', params, { 'cost': 1 });
     }
+
+    restGetV1MarketsIdFundingHistory (params = {}): Promise<List> {
+        return this.request ('v1/markets/{id}/funding-history', [ 'rest' ], 'GET', params, { 'cost': 1 });
+    }
 }
 
 export default Exchange;

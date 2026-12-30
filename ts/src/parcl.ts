@@ -7,7 +7,7 @@ import { ExchangeError, ArgumentsRequired, InvalidOrder, OrderNotFound, BadReque
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { eddsa } from './base/functions/crypto.js';
-import type { Market, Balances, BalanceAccount, Int, OrderBook, OHLCV, Str, Order, OrderType, OrderSide, Trade, Strings, Position, Dict, NullableDict, Num, Bool, int, TradingFees, FundingRates, FundingRate, OpenInterests, OpenInterest, Ticker, Tickers, Endpoint, List, MarginModification, Status } from './base/types.js';
+import type { Market, Balances, BalanceAccount, Int, OrderBook, OHLCV, Str, Order, OrderType, OrderSide, Trade, Strings, Position, Dict, NullableDict, Num, Bool, int, TradingFees, FundingRates, FundingRate, FundingRateHistory, OpenInterests, OpenInterest, Ticker, Tickers, Endpoint, List, MarginModification, Status } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -72,7 +72,7 @@ export default class parcl extends Exchange {
                 'fetchDepositWithdrawFees': false,
                 'fetchFundingHistory': false,
                 'fetchFundingRate': true,
-                'fetchFundingRateHistory': false,
+                'fetchFundingRateHistory': true,
                 'fetchFundingRates': true,
                 'fetchIndexOHLCV': true,
                 'fetchIsolatedBorrowRate': false,
@@ -165,6 +165,11 @@ export default class parcl extends Exchange {
                 'private': {
                     'post': {
                         'v1/tx': { 'cost': 1 } as Endpoint<Dict>,
+                    },
+                },
+                'rest': {
+                    'get': {
+                        'v1/markets/{id}/funding-history': { 'cost': 1 } as Endpoint<List>,
                     },
                 },
             },
@@ -952,6 +957,71 @@ export default class parcl extends Exchange {
             'previousFundingDatetime': this.iso8601 (previousFundingTimestamp),
             'interval': interval,
         } as FundingRate;
+    }
+
+    /**
+     * @method
+     * @name parcl#fetchFundingRateHistory
+     * @description fetches historical hourly funding rates for a market
+     * @see https://docs.v4.parcl.co/api/rest#get-v1marketsidfunding-history
+     * @param {string} symbol unified symbol of the market to fetch the funding rate history for
+     * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
+     * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch (default 500, max 2500)
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] timestamp in ms of the latest funding rate
+     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
+     */
+    override async fetchFundingRateHistory (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<FundingRateHistory[]> {
+        if (symbol === undefined) {
+            throw new ArgumentsRequired (this.id + ' fetchFundingRateHistory() requires a symbol argument');
+        }
+        await this.loadMarkets ();
+        const market = this.market (symbol);
+        const request: Dict = {
+            'id': market['id'],
+        };
+        if (since !== undefined) {
+            request['startTime'] = since;
+        }
+        if (limit !== undefined) {
+            request['limit'] = limit;
+        }
+        const [ requestWithUntil, paramsOmitted ] = this.handleUntilOption ('endTime', request, params);
+        const response = await this.restGetV1MarketsIdFundingHistory (this.extend (requestWithUntil, paramsOmitted));
+        //
+        //     [
+        //         {
+        //             "marketId": 65537,
+        //             "timestamp": 1798647325083,
+        //             "fundingRate": "-38244",
+        //             "fundingRateDecimal": "-0.000038244"
+        //         },
+        //         {
+        //             "marketId": 65537,
+        //             "timestamp": 1798650925083,
+        //             "fundingRate": "-38289",
+        //             "fundingRateDecimal": "-0.000038289"
+        //         }
+        //     ]
+        //
+        return this.parseFundingRateHistories (response, market, since, limit);
+    }
+
+    override parseFundingRateHistory (info: Dict, market: Market = undefined): FundingRateHistory {
+        const marketId = this.safeString (info, 'marketId');
+        const marketResolved = this.safeMarket (marketId, market);
+        const timestamp = this.safeInteger (info, 'timestamp');
+        let fundingRate = this.safeNumber (info, 'fundingRateDecimal');
+        if (fundingRate === undefined) {
+            fundingRate = this.parseNumber (this.scaleFundingRate (this.safeString (info, 'fundingRate')));
+        }
+        return {
+            'info': info,
+            'symbol': this.safeString (marketResolved, 'symbol'),
+            'fundingRate': fundingRate,
+            'timestamp': timestamp,
+            'datetime': this.iso8601 (timestamp),
+        };
     }
 
     /**

@@ -96,6 +96,31 @@
                 "output": null
             }
         ],
+        "fetchFundingRateHistory": [
+            {
+                "description": "fetch latest historical funding rates for NYC",
+                "method": "fetchFundingRateHistory",
+                "url": "https://api.v4.parcl.co/v1/markets/65537/funding-history",
+                "input": [
+                    "NYC/USDC:USDC"
+                ],
+                "output": null
+            },
+            {
+                "description": "fetch historical funding rates for NYC with since, limit, and until",
+                "method": "fetchFundingRateHistory",
+                "url": "https://api.v4.parcl.co/v1/markets/65537/funding-history?startTime=1798640000000&limit=50&endTime=1798655000000",
+                "input": [
+                    "NYC/USDC:USDC",
+                    1798640000000,
+                    50,
+                    {
+                        "until": 1798655000000
+                    }
+                ],
+                "output": null
+            }
+        ],
         "fetchOpenInterest": [
             {
                 "description": "fetch open interest for NYC",
