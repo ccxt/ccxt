@@ -15,6 +15,8 @@ export interface Limits {
   /** Stop opening new risk once the account is down this much since midnight UTC. */
   maxDailyLossUsd: number;
   maxOrdersPerMinute: number;
+  /** For derivatives and borrowing. Order values above always count in full, whatever the leverage. */
+  maxLeverage: number;
   /** Empty means every market. Accepts "BTC/USDT", "ETH/*" or "*\/USDT". */
   allowedSymbols: string[];
 }
@@ -28,6 +30,14 @@ export interface AccountConfig {
   paperStart?: Record<string, number>;
 }
 
+/** An exit attached to an entry. It becomes active once the entry fills, and closes what was bought or sold. */
+export interface Exit {
+  triggerPrice: number;
+  /** With a price the exit is a limit order, without one it goes at market. */
+  price?: number;
+}
+
+/** `type` is how the order executes. The optional fields say when, and under which conditions. */
 export interface OrderIntent {
   account: string;
   symbol: string;
@@ -37,7 +47,60 @@ export interface OrderIntent {
   price?: number;
   reduceOnly?: boolean;
   postOnly?: boolean;
+  /** Waits until the market reaches this price, then sends the order. */
+  triggerPrice?: number;
+  triggerDirection?: 'above' | 'below';
+  /** Closes something already held, once the market moves against it or reaches a target. */
+  stopLossPrice?: number;
+  takeProfitPrice?: number;
+  /** Follows the best price at this distance and fires when the market turns by that much. */
+  trailingPercent?: number;
+  trailingAmount?: number;
+  /** The trailing only starts once the market has reached this price. */
+  trailingTriggerPrice?: number;
+  stopLoss?: Exit;
+  takeProfit?: Exit;
+  timeInForce?: 'GTC' | 'IOC' | 'FOK' | 'GTD';
+  /** For GTD, in ms. */
+  expiresAt?: number;
+  /** Shows only this much of a limit order in the book. */
+  icebergAmount?: number;
+  leverage?: number;
+  marginMode?: 'cross' | 'isolated';
+  /** For accounts that hold a long and a short in one market at the same time. */
+  hedged?: boolean;
+  /** Anything else this exchange accepts, passed on as it is. */
+  exchangeParams?: Record<string, string | number | boolean>;
   reason?: string;
+}
+
+/** Conditional orders often live in a list of their own at the exchange, so reading or canceling them has to say so. */
+export type OrderKind = 'trigger' | 'trailing';
+
+/** What one exchange accepts on one market, as far as CCXT knows. */
+export interface OrderSupport {
+  market: 'spot' | 'swap' | 'future' | 'option' | 'prediction';
+  /** False when CCXT has no details for this market. Everything is then allowed, and the exchange decides. */
+  known: boolean;
+  trigger: boolean;
+  stopLoss: boolean;
+  takeProfit: boolean;
+  /** A stop loss and a take profit in one order, where one cancels the other. */
+  both: boolean;
+  attached: boolean;
+  trailing: boolean;
+  iceberg: boolean;
+  timeInForce: string[];
+  leverage: boolean;
+  maxLeverage?: number;
+  marginMode: boolean;
+  contractSize?: number;
+  settle?: string;
+  inverse?: boolean;
+  expiry?: number;
+  strike?: number;
+  optionType?: string;
+  minAmount?: number;
 }
 
 export interface OrderRecord extends OrderIntent {
@@ -51,6 +114,9 @@ export interface OrderRecord extends OrderIntent {
   source: string;
   error?: string;
   time: number;
+  kind?: OrderKind;
+  /** Where a trailing order would fire right now, if known. */
+  level?: number;
   /** When the last fill was seen. A resting order can fill long after it was placed. */
   filledAt?: number;
 }
@@ -61,6 +127,9 @@ export interface Position {
   entry: number;
   mark: number;
   unrealizedUsd: number;
+  leverage?: number;
+  liquidation?: number;
+  expiry?: number;
 }
 
 export interface AccountView {
@@ -231,6 +300,8 @@ export interface ChatItem {
   time: number;
   role: 'user' | 'assistant' | 'tool' | 'event' | 'error';
   text: string;
+  /** Names of the files the user sent with it. */
+  files?: string[];
   tool?: { name: string; label: string; status: 'running' | 'ok' | 'error'; detail?: string };
 }
 
@@ -302,6 +373,22 @@ export interface McpView extends McpServerConfig {
   events: string[];
 }
 
+export interface TelegramSettings {
+  /** The bot's user name. Its token is a secret and lives in the vault. */
+  bot: string;
+  /** The one Telegram account that may answer. Missing until the user has pressed Start with the right code. */
+  user?: number;
+  name?: string;
+  alerts: boolean;
+  approvals: boolean;
+}
+
+export interface TelegramView {
+  status: 'off' | 'pairing' | 'ready' | 'problem';
+  code?: string;
+  error?: string;
+}
+
 export interface Settings {
   accounts: AccountConfig[];
   providers: ProviderConfig[];
@@ -312,6 +399,9 @@ export interface Settings {
   /** Disk space recordings may use. */
   recordingLimitGb?: number;
   halted?: { time: number; reason: string; by: string };
+  telegram?: TelegramSettings;
+  /** Tools that are not marked read-only, but that the user lets a feed window call again and again. */
+  feeds?: string[];
 }
 
 export interface Snapshot {
@@ -325,6 +415,7 @@ export interface Snapshot {
   orders: OrderRecord[];
   news: NewsItem[];
   mcp: McpView[];
+  telegram: TelegramView;
   panels: PanelSpec[];
   recordings: { markets: RecordingView[]; usedBytes: number };
   playbooks: { name: string; summary: string; own: boolean }[];

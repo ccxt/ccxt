@@ -1,9 +1,12 @@
 import { patch, type Level, type RecordingHeader } from '../shared/recording';
-import type { InputSpec, OrderIntent, ReplayResult, Side } from '../shared/types';
+import { conditionsOf, isExit, isWaiting, readIntent } from '../shared/order';
+import type { InputSpec, OrderIntent, OrderSupport, ReplayResult, Side } from '../shared/types';
 import { walkBook } from './brokers';
 import type { Candle } from './markets';
+import { checkShape, checkTriggers } from './orders';
 import type { Reader } from './recorder';
 import { Sandbox, type TickOutput } from './sandbox';
+import { exitWaits, fired, levelOf, waitsOf, type Wait } from './triggers';
 
 const STABLE = new Set(['USD', 'USDT', 'USDC', 'DAI', 'FDUSD', 'TUSD', 'PYUSD', 'USDE', 'USDG', 'PUSD', 'BUSD']);
 /** The live app refuses a book older than this, so the replay does too. */
@@ -29,9 +32,10 @@ export interface ReplayInput {
 
 interface Resting {
   id: string;
+  intent: OrderIntent;
   symbol: string;
   side: Side;
-  type: string;
+  type: OrderIntent['type'];
   amount: number;
   price?: number;
   filled: number;
@@ -43,7 +47,10 @@ interface Resting {
   group: number;
   /** Size that was in the queue before us at our price. Unknown until it can be seen. */
   ahead?: number;
+  /** Resting in the book. */
   live: boolean;
+  /** Held by the exchange until the market reaches a price. */
+  waits?: Wait[];
 }
 
 interface Account {
@@ -113,16 +120,19 @@ class Market {
 }
 
 /** Refuse what cannot be simulated instead of quietly treating it as something else. */
-const KNOWN = new Set(['account', 'symbol', 'side', 'type', 'amount', 'price', 'reduceOnly', 'postOnly', 'reason']);
+const KNOWN = new Set(['account', 'symbol', 'side', 'type', 'amount', 'price', 'reduceOnly', 'postOnly', 'reason', 'triggerPrice', 'triggerDirection', 'stopLossPrice', 'takeProfitPrice', 'trailingPercent', 'trailingAmount', 'trailingTriggerPrice', 'stopLoss', 'takeProfit', 'timeInForce', 'leverage', 'marginMode']);
+const SUPPORT: OrderSupport = { market: 'swap', known: false, trigger: true, stopLoss: true, takeProfit: true, both: true, attached: true, trailing: true, iceberg: false, timeInForce: ['IOC', 'FOK'], leverage: false, marginMode: true };
 function intentsOf(out: TickOutput): OrderIntent[] {
   return out.orders.slice(0, 10).map((o) => {
     if (o.side !== 'buy' && o.side !== 'sell') throw new Error(`An order has side "${o.side}". Use "buy" or "sell".`);
-    if (o.type !== undefined && o.type !== 'market' && o.type !== 'limit') throw new Error(`Recordings can replay market and limit orders, not "${o.type}"`);
     const extra = Object.keys(o).find((k) => !KNOWN.has(k) && o[k] !== undefined && o[k] !== null && o[k] !== false);
     if (extra) throw new Error(`Recordings cannot replay an order with "${extra}"`);
-    const type = o.type === 'limit' ? ('limit' as const) : ('market' as const);
-    if (type === 'limit' && !(Number(o.price) > 0)) throw new Error('A limit order needs a price');
-    return { account: String(o.account ?? ''), symbol: String(o.symbol ?? ''), side: o.side as Side, type, amount: Number(o.amount), price: type === 'limit' ? Number(o.price) : undefined, reduceOnly: Boolean(o.reduceOnly), postOnly: Boolean(o.postOnly), reason: '' };
+    const intent = readIntent(o);
+    if (intent.leverage !== undefined && intent.leverage !== 1) throw new Error('Replays hold perpetuals at 1x, so they cannot test leverage');
+    if (intent.timeInForce === 'GTD') throw new Error('Recordings cannot replay an order that expires (GTD). Cancel it from the strategy instead.');
+    if (intent.type === 'limit' && !(intent.price! > 0)) throw new Error('A limit order needs a price');
+    checkShape(intent, SUPPORT, 1);
+    return intent;
   });
 }
 
@@ -134,6 +144,7 @@ type Outcome = Omit<ReplayResult, 'version' | 'final' | 'tries' | 'heldBackFrom'
  * - Orders and cancels reach the exchange `delayMs` after the strategy decides, and meet the book of that moment.
  * - Taker orders walk the recorded sizes and pay the taker fee. The same size cannot be taken twice.
  * - Resting orders wait behind the size already at their price. They fill from recorded trades, at the maker fee.
+ * - Stops, targets and trailing stops wait at the exchange. They fire without delay when the middle price reaches them.
  * - While a recording has a gap, the strategy does not run, as it would not live.
  */
 export async function runReplay(input: ReplayInput): Promise<Outcome> {
@@ -144,6 +155,7 @@ export async function runReplay(input: ReplayInput): Promise<Outcome> {
     await reader.load();
     if (!reader.header) throw new Error(`Nothing is recorded for ${key.replace('|', ' ')} in this period`);
     if (reader.header.market.inverse) throw new Error(`${reader.header.symbol} is settled in the coin itself. Replays cover spot and contracts settled in a stablecoin.`);
+    if (reader.header.market.type === 'option') throw new Error(`${reader.header.symbol} is an option. Replays cover spot, perpetuals and futures.`);
     markets.set(key, new Market(key, reader.header));
   }
   const readers = [...input.readers].map(([key, reader]) => ({ market: markets.get(key)!, reader }));
@@ -171,6 +183,7 @@ export async function runReplay(input: ReplayInput): Promise<Outcome> {
   let feesUsd = 0;
   let fundingUsd = 0;
   let slipCost = 0;
+  let beyond = 0;
   let nextId = 0;
   let group = 0;
   const groups = new Map<number, { size: number; rejected: number; time: number }>();
@@ -184,6 +197,26 @@ export async function runReplay(input: ReplayInput): Promise<Outcome> {
     count.rejected++;
     groups.get(o.group)!.rejected++;
     rejections[why] = (rejections[why] ?? 0) + 1;
+  };
+  /** An order that was accepted earlier and now cannot trade. */
+  const drop = (a: Account, o: Resting, why?: string) => {
+    a.orders = a.orders.filter((x) => x !== o);
+    count.canceled++;
+    if (why) rejections[why] = (rejections[why] ?? 0) + 1;
+    if (o.filled) attach(a, o);
+  };
+  /** The stop and target that came with an entry start once it is done, for the amount that filled. */
+  const attach = (a: Account, o: Resting) => {
+    const exits = exitWaits(o.intent);
+    if (!exits) return;
+    const { account, symbol, stopLoss, takeProfit } = o.intent;
+    const intent: OrderIntent = { account, symbol, side: exits.side, type: 'market', amount: o.filled, stopLossPrice: stopLoss?.triggerPrice, takeProfitPrice: takeProfit?.triggerPrice, reduceOnly: marketOf(a, symbol)!.header.market.contract || undefined };
+    a.orders.push({ id: `replay_${++nextId}`, intent, symbol, side: exits.side, type: 'market', amount: o.filled, filled: 0, reduceOnly: intent.reduceOnly, sent: now, mid: o.mid, group: o.group, live: false, waits: exits.waits });
+    count.sent++;
+  };
+  const closable = (a: Account, o: Resting) => {
+    const p = a.positions[o.symbol];
+    return p && (o.side === 'sell') === p.amount > 0 ? Math.abs(p.amount) : 0;
   };
   const free = (a: Account, asset: string, except?: Resting) => {
     let locked = 0;
@@ -229,6 +262,7 @@ export async function runReplay(input: ReplayInput): Promise<Outcome> {
       count.partlyFilled--;
       count.filled++;
       a.orders = a.orders.filter((x) => x !== o);
+      attach(a, o);
     }
   };
 
@@ -236,12 +270,9 @@ export async function runReplay(input: ReplayInput): Promise<Outcome> {
   const fillResting = (a: Account, m: Market, o: Resting, amount: number) => {
     let n = Math.min(amount, o.amount - o.filled);
     if (o.reduceOnly) {
-      const p = a.positions[o.symbol];
-      const closable = p && (o.side === 'sell') === p.amount > 0 ? Math.abs(p.amount) : 0;
-      n = Math.min(n, closable);
+      n = Math.min(n, closable(a, o));
       if (n <= EPS) {
-        a.orders = a.orders.filter((x) => x !== o);
-        count.canceled++;
+        drop(a, o);
         return 0;
       }
     }
@@ -253,36 +284,73 @@ export async function runReplay(input: ReplayInput): Promise<Outcome> {
     if (!a.orders.includes(o)) return; // canceled while on its way
     const m = marketOf(a, o.symbol)!;
     if (!m.known) return reject(a, o, 'the recording has a gap at that moment');
+    if (!isWaiting(o.intent)) return execute(a, m, o, true);
+    const info = m.header.market;
+    try {
+      checkTriggers(o.intent, m.mid);
+    } catch {
+      return reject(a, o, 'its trigger price was already passed');
+    }
+    if (isExit(o.intent)) {
+      const held = info.contract ? closable(a, o) : o.side === 'sell' ? (a.cash[info.base] ?? 0) : 0;
+      if (held < o.amount * 0.999) return reject(a, o, 'a stop or target, but nothing that large is held');
+      o.reduceOnly = info.contract || undefined;
+    } else if (a.maxOrderUsd !== undefined && !o.reduceOnly) {
+      const at = o.price ?? o.intent.triggerPrice ?? o.intent.trailingTriggerPrice ?? m.mid;
+      if (o.amount * at * (info.contract ? info.contractSize : 1) * (usd(info.settle ?? info.quote) ?? 1) > a.maxOrderUsd) return reject(a, o, `above the account's limit of $${a.maxOrderUsd} an order`);
+    }
+    o.waits = waitsOf(o.intent, m.mid);
+  };
+
+  /** `strict` is a new order, which is refused whole when it cannot be done. A triggered one does what it can. */
+  const execute = (a: Account, m: Market, o: Resting, strict: boolean) => {
+    const refuse = strict ? reject : drop;
     const info = m.header.market;
     const size = info.contract ? info.contractSize : 1;
     const against = o.side === 'buy' ? 'asks' : 'bids';
     const position = a.positions[o.symbol];
     if (o.reduceOnly && info.contract) {
-      const closable = position && (o.side === 'sell') === position.amount > 0 ? Math.abs(position.amount) : 0;
-      if (!closable) return reject(a, o, 'reduceOnly, but there is no position to reduce');
-      o.amount = Math.min(o.amount, closable);
+      const most = closable(a, o);
+      if (!most) return refuse(a, o, 'reduceOnly, but there is no position to reduce');
+      o.amount = Math.min(o.amount, most);
+    } else if (!strict && !info.contract && o.side === 'sell') {
+      o.amount = Math.min(o.amount, Math.max(free(a, info.base, o), 0));
+      if (o.amount <= EPS) return refuse(a, o, `triggered, but no ${info.base} was left to sell`);
     }
     const found = walkBook(m.available(against), o.amount, o.price, o.side);
-    if (o.postOnly && found.filled > 0) return reject(a, o, 'postOnly, but it would have taken liquidity');
-    if (o.type === 'market' && found.filled < o.amount * 0.999) return reject(a, o, 'larger than the recorded depth');
+    if (o.postOnly && found.filled > 0) return refuse(a, o, 'postOnly, but it would have taken liquidity');
+    const visible = found.filled;
+    if (o.intent.timeInForce === 'FOK' && visible < o.amount * 0.999) return drop(a, o, 'FOK, but the book could not fill it whole');
+    if (o.type === 'market' && visible < o.amount * 0.999) {
+      if (strict) return refuse(a, o, 'larger than the recorded depth');
+      // A stop has to get out, so what the recording does not show is taken a little worse than its last level.
+      const last = (m[against].at(-1)?.[0] ?? m.mid) * (o.side === 'buy' ? 1.01 : 0.99);
+      found.average = (found.average * visible + last * (o.amount - visible)) / o.amount;
+      found.filled = o.amount;
+      beyond++;
+    }
     const worst = o.price ? Math.max(o.price, found.average) : found.average;
     const money = info.settle ?? info.quote;
     const value = o.amount * worst * size;
-    if (a.maxOrderUsd !== undefined && !o.reduceOnly && value * (usd(money) ?? 1) > a.maxOrderUsd) return reject(a, o, `above the account's limit of $${a.maxOrderUsd} an order`);
+    if (strict && a.maxOrderUsd !== undefined && !o.reduceOnly && value * (usd(money) ?? 1) > a.maxOrderUsd) return refuse(a, o, `above the account's limit of $${a.maxOrderUsd} an order`);
     if (!info.contract) {
       const [asset, need] = o.side === 'buy' ? [info.quote, value * (1 + feeOf(m, 'taker'))] : [info.base, o.amount];
-      if (free(a, asset, o) + 1e-9 < need) return reject(a, o, `not enough ${asset}`);
+      if (free(a, asset, o) + 1e-9 < need) return refuse(a, o, `not enough ${asset}`);
     } else if (!o.reduceOnly) {
       const reducing = position && Math.sign(position.amount) !== (o.side === 'buy' ? 1 : -1) && Math.abs(position.amount) >= o.amount;
       const held = Object.entries(a.positions).reduce((sum, [s, p]) => sum + Math.abs(p.amount * p.entry * (marketOf(a, s)?.header.market.contractSize ?? 1)), 0);
-      if (!reducing && (a.cash[money] ?? 0) - held < value) return reject(a, o, `not enough ${money} margin`);
+      if (!reducing && (a.cash[money] ?? 0) - held < value) return refuse(a, o, `not enough ${money} margin`);
     }
     if (found.filled > 0) {
-      m.take(against, found.filled);
+      m.take(against, visible);
       fill(a, m, o, found.filled, found.average, 'taker');
     }
-    if (o.type === 'market' && a.orders.includes(o)) a.orders = a.orders.filter((x) => x !== o); // within 0.1% of its size
-    if (a.orders.includes(o)) {
+    if (!a.orders.includes(o)) return;
+    if (o.type === 'market') { // within 0.1% of its size
+      a.orders = a.orders.filter((x) => x !== o);
+      attach(a, o);
+    } else if (o.intent.timeInForce === 'IOC') drop(a, o);
+    else {
       o.live = true;
       o.ahead = m.sizeAt(o.side === 'buy' ? 'bids' : 'asks', o.price!);
     }
@@ -292,7 +360,22 @@ export async function runReplay(input: ReplayInput): Promise<Outcome> {
     for (const a of accounts) {
       if (a.exchange !== m.header.exchange) continue;
       for (const o of [...a.orders]) {
-        if (!o.live || o.symbol !== m.header.symbol) continue;
+        if (o.symbol !== m.header.symbol || !a.orders.includes(o)) continue;
+        if (o.waits) {
+          if (o.reduceOnly && !closable(a, o)) {
+            drop(a, o);
+            continue;
+          }
+          const hit = m.bids[0] && m.asks[0] ? fired(o.waits, m.mid, m.mid) : undefined;
+          if (!hit) continue;
+          o.mid = levelOf(hit)!;
+          o.waits = undefined;
+          o.price = hit.limit;
+          o.type = hit.limit === undefined ? 'market' : 'limit';
+          execute(a, m, o, false);
+          continue;
+        }
+        if (!o.live) continue;
         const [own, against] = o.side === 'buy' ? (['bids', 'asks'] as const) : (['asks', 'bids'] as const);
         const crossed = m.available(against).filter(([p]) => (o.side === 'buy' ? p < o.price! : p > o.price!)).reduce((n, [, s]) => n + s, 0);
         if (crossed > EPS) {
@@ -403,7 +486,7 @@ export async function runReplay(input: ReplayInput): Promise<Outcome> {
       equityUsd: worth(a.cash, a),
       balances: Object.fromEntries(Object.entries(a.cash).map(([asset, n]) => [asset, { free: free(a, asset), total: n }])),
       positions: Object.fromEntries(Object.entries(a.positions).map(([s, p]) => [s, { ...p, mark: marketOf(a, s)!.mid }])),
-      openOrders: a.orders.map((o) => ({ id: o.id, symbol: o.symbol, side: o.side, amount: o.amount, price: o.price, filled: o.filled })),
+      openOrders: a.orders.map((o) => ({ id: o.id, symbol: o.symbol, side: o.side, type: o.type, amount: o.amount, price: o.price, filled: o.filled, ...conditionsOf(o.intent) })),
     }]));
     const out = box.replay({ now, params: input.params, data, accounts: view, upto });
     for (const line of out.log) if (log.push(`${new Date(now).toISOString().slice(11, 19)} ${line}`) > 30) log.shift();
@@ -420,9 +503,7 @@ export async function runReplay(input: ReplayInput): Promise<Outcome> {
       wire.push({ at: now + delayMs, run: () => {
         for (const a of accounts) {
           const o = a.orders.find((x) => x.id === id);
-          if (!o) continue;
-          a.orders = a.orders.filter((x) => x !== o);
-          count.canceled++;
+          if (o) drop(a, o);
         }
       } });
     }
@@ -436,7 +517,7 @@ export async function runReplay(input: ReplayInput): Promise<Outcome> {
       const m = marketOf(a, o.symbol);
       if (!m) throw new Error(`Order for ${o.symbol} on ${a.exchange}, which is not one of this strategy's recorded markets`);
       if (!(o.amount > 0) || !Number.isFinite(o.amount)) throw new Error(`Order for ${o.symbol} with amount ${o.amount}`);
-      const order: Resting = { id: `replay_${++nextId}`, symbol: o.symbol, side: o.side, type: o.type, amount: o.amount, price: o.price, filled: 0, reduceOnly: o.reduceOnly, postOnly: o.postOnly, sent: now, mid: m.mid, group, live: false };
+      const order: Resting = { id: `replay_${++nextId}`, intent: o, symbol: o.symbol, side: o.side, type: o.type, amount: o.amount, price: o.price, filled: 0, reduceOnly: o.reduceOnly, postOnly: o.postOnly, sent: now, mid: m.mid, group, live: false };
       a.orders.push(order);
       count.sent++;
       wire.push({ at: now + delayMs, run: () => arrive(a, order) });
@@ -509,6 +590,7 @@ export async function runReplay(input: ReplayInput): Promise<Outcome> {
   if (skipped / ticks > 0.05) warnings.push(`The strategy could not run ${((skipped / ticks) * 100).toFixed(0)}% of the time, because a recording had a gap or an order book had not changed for a minute.`);
   const broken = [...groups.values()].filter((g) => g.size > 1 && g.rejected > 0 && g.rejected < g.size);
   if (broken.length) warnings.push(`${broken.length} paired trades had only some legs accepted. Live, the app stops the strategy at the first one, which here was at ${new Date(broken[0].time).toISOString().slice(0, 19)}Z.`);
+  if (beyond) warnings.push(`${beyond} triggered orders were larger than the recorded depth. The rest was filled 1% worse than the last recorded level, which is a guess.`);
   if (to - from < 6 * 3_600_000) warnings.push(`This covers only ${to - from < 3_600_000 ? `${Math.round((to - from) / 60_000)} minutes` : `${((to - from) / 3_600_000).toFixed(1)} hours`} of market, which is too little to judge a strategy.`);
   if (accounts.length && count.filled + count.partlyFilled < 20) warnings.push(`Only ${count.filled + count.partlyFilled} orders filled. That is too few to tell skill from luck.`);
   const endUsd = startUsd === undefined ? 0 : total();

@@ -15,7 +15,7 @@ A strategy is plain JavaScript that defines `function onTick(ctx)`. The app call
 
 - `ctx.now` in ms, `ctx.params` from strategy_save, `ctx.log(...)` for the strategy's log.
 - `ctx.state`: an object that is kept between ticks and restarts. Change it in place.
-- `ctx.accounts[name]`: `{ exchange, equityUsd, balances: { BTC: { free, total } }, positions: { "BTC/USDT:USDT": { amount, entry, mark } }, openOrders: [{ id, symbol, side, amount, price, filled }] }`. `amount` in positions is negative for shorts. An asset you do not hold is missing, so write `(a.balances.BTC?.free ?? 0)`.
+- `ctx.accounts[name]`: `{ exchange, equityUsd, balances: { BTC: { free, total } }, positions: { "BTC/USDT:USDT": { amount, entry, mark } }, openOrders: [{ id, symbol, side, type, amount, price, filled, triggerPrice?, stopLossPrice?, takeProfitPrice?, trailingPercent?, reduceOnly? }] }`. `amount` in positions is negative for shorts. An asset you do not hold is missing, so write `(a.balances.BTC?.free ?? 0)`.
 
 Balances refresh a moment after an order. To avoid ordering twice, note the time in `ctx.state` and wait at least 15 s before the next order in that market.
 
@@ -30,6 +30,9 @@ return {
 };
 ```
 
+- `amount` is in coins on spot and in contracts on perpetuals, futures and options (`order_types` gives `contractSize`).
+- An order can also carry `stopLoss: { triggerPrice, price? }` and `takeProfit: { triggerPrice, price? }`, which start once it fills and cancel each other; `triggerPrice` to wait for a price; `trailingPercent` or `trailingAmount`; `timeInForce: 'IOC' | 'FOK' | 'GTD'` with `expiresAt`; `postOnly`; `leverage` and `marginMode`. To protect something already held, send `stopLossPrice` or `takeProfitPrice` in the closing direction. Exchanges differ, so check `order_types` first. A stop at the exchange keeps working when the app is closed. A stop written in this code does not.
+- Backtests replay stops, targets, triggers and trailing stops against each candle's high and low. When one candle touches both a stop and a target, it counts the stop.
 - Orders returned together are checked together and sent at the same moment. Return both legs of a paired trade in one tick. If only one goes through, the app stops the strategy and wakes you.
 - Always return metrics, even when doing nothing: they are how the user sees what the strategy is thinking. Numbers can be charted with the `metric` widget.
 - `wake: true` starts an AI turn. Use it for decisions code cannot make.

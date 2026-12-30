@@ -1,4 +1,6 @@
 import type { BacktestResult, BacktestStats, InputSpec, OrderIntent, ReplayResult, StrategySpec, StrategyView } from '../shared/types';
+import { conditionsOf, isWaiting, readIntent } from '../shared/order';
+import { exitWaits, fired, levelOf, waitsOf, type Wait } from './triggers';
 import type { Candle, Markets } from './markets';
 import type { Origin, Orders } from './orders';
 import type { Recorder } from './recorder';
@@ -36,17 +38,7 @@ export interface ReplayOptions {
 }
 
 const intentsOf = (out: TickOutput, name: string): OrderIntent[] =>
-  out.orders.slice(0, 10).map((o) => ({
-    account: String(o.account ?? ''),
-    symbol: String(o.symbol ?? ''),
-    side: o.side === 'sell' ? 'sell' : 'buy',
-    type: o.type === 'limit' ? 'limit' : 'market',
-    amount: Number(o.amount),
-    price: o.price === undefined || o.price === null ? undefined : Number(o.price),
-    reduceOnly: Boolean(o.reduceOnly),
-    postOnly: Boolean(o.postOnly),
-    reason: String(o.reason ?? name).slice(0, 200),
-  }));
+  out.orders.slice(0, 10).map((o) => readIntent(o, name));
 
 /** Runs strategies between AI turns. The model writes and adjusts them, but it is not in the tick loop. */
 export class Strategies {
@@ -113,8 +105,8 @@ export class Strategies {
             exchange: config.exchange,
             equityUsd: view.equityUsd,
             balances: Object.fromEntries(view.balances.map((b) => [b.asset, { free: b.free, total: b.total }])),
-            positions: Object.fromEntries(view.positions.map((p) => [p.symbol, { amount: p.amount, entry: p.entry, mark: p.mark }])),
-            openOrders: view.openOrders.map((o) => ({ id: o.id, symbol: o.symbol, side: o.side, amount: o.amount, price: o.price, filled: o.filled })),
+            positions: Object.fromEntries(view.positions.map((p) => [p.symbol, { amount: p.amount, entry: p.entry, mark: p.mark, leverage: p.leverage }])),
+            openOrders: view.openOrders.map((o) => ({ id: o.id, symbol: o.symbol, side: o.side, type: o.type, amount: o.amount, price: o.price, filled: o.filled, ...conditionsOf(o) })),
           }
         : { exchange: config.exchange, equityUsd: 0, balances: {}, positions: {}, openOrders: [] };
     }
@@ -245,10 +237,16 @@ export class Strategies {
     const ex = await this.markets.exchange(driver.exchange);
     const accounts = view.accounts.map((a) => this.orders.find(a).config);
     const fees = new Map<string, number>();
-    for (const i of view.inputs) fees.set(`${i.exchange}|${i.symbol}`, (await this.markets.market(i.exchange, i.symbol)).taker ?? 0.001);
+    const sizes = new Map<string, number>();
+    for (const i of view.inputs) {
+      const m = await this.markets.market(i.exchange, i.symbol);
+      if (accounts.length && (m.option || m.inverse)) throw new Error(`${i.symbol} cannot be backtested, because ${m.option ? 'options expire between candles' : 'its profit is paid in the coin itself'}. Paper trading simulates it on live prices.`);
+      fees.set(`${i.exchange}|${i.symbol}`, m.taker ?? 0.001);
+      sizes.set(`${i.exchange}|${i.symbol}`, m.contractSize ?? 1);
+    }
     const result = await runBacktest({
       code: view.code, inputs: view.inputs, driver: driver.id, series, params: view.params, timeframe,
-      stepMs: (tf: string) => ex.parseTimeframe(tf) * 1000, fees, slippageBps: options.slippageBps ?? 2,
+      stepMs: (tf: string) => ex.parseTimeframe(tf) * 1000, fees, sizes, slippageBps: options.slippageBps ?? 2,
       accounts: accounts.map((a) => ({ name: a.name, exchange: a.exchange })),
     });
     view.backtest = { ...result, version: view.version };
@@ -326,6 +324,8 @@ export class Strategies {
 const onlyScalars = (m: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(m ?? {}).slice(0, 24).filter(([, v]) => (typeof v === 'number' && Number.isFinite(v)) || typeof v === 'string').map(([k, v]) => [k.slice(0, 40), typeof v === 'string' ? v.slice(0, 80) : v])) as Record<string, number | string>;
 
+type Resting = OrderIntent & { id: string; filled: number; waits?: Wait[] };
+
 interface BacktestInput {
   code: string;
   inputs: InputSpec[];
@@ -335,6 +335,8 @@ interface BacktestInput {
   timeframe: string;
   stepMs(timeframe: string): number;
   fees: Map<string, number>;
+  /** Coins in one contract, where that is not 1. */
+  sizes?: Map<string, number>;
   slippageBps: number;
   accounts: { name: string; exchange: string }[];
   cash?: number;
@@ -358,7 +360,8 @@ export async function runBacktest(input: BacktestInput): Promise<Omit<BacktestRe
   const bySymbol = new Map<string, { rows: Candle[]; step: number }>();
   for (const i of inputs) if (series.has(i.id)) bySymbol.set(`${i.exchange}|${i.symbol}`, { rows: series.get(i.id)!, step: input.stepMs(i.kind === 'candles' ? i.timeframe ?? '1m' : input.timeframe) });
   const start = input.cash ?? 10_000;
-  const books = input.accounts.map((a) => ({ ...a, cash: start, held: {} as Record<string, { amount: number; entry: number }>, open: [] as any[] }));
+  const books = input.accounts.map((a) => ({ ...a, cash: start, held: {} as Record<string, { amount: number; entry: number }>, open: [] as Resting[] }));
+  const sizeOf = (exchange: string, symbol: string) => input.sizes?.get(`${exchange}|${symbol}`) ?? 1;
   const box = await Sandbox.create(input.code);
   const equity: [number, number][] = [];
   const closedPnl: { time: number; pnl: number }[] = [];
@@ -384,9 +387,10 @@ export async function runBacktest(input: BacktestInput): Promise<Omit<BacktestRe
       if (o.reduceOnly || (!perp && o.side === 'sell')) amount = Math.min(amount, sign < 0 ? Math.max(h.amount, 0) : Math.max(-h.amount, 0));
       if (!perp && o.side === 'buy') amount = Math.min(amount, book.cash / (price * 1.002));
       if (!(amount > 0)) return;
-      const fee = amount * price * (input.fees.get(`${book.exchange}|${o.symbol}`) ?? 0.001);
+      const size = perp ? sizeOf(book.exchange, o.symbol) : 1;
+      const fee = amount * price * size * (input.fees.get(`${book.exchange}|${o.symbol}`) ?? 0.001);
       const closing = h.amount !== 0 && Math.sign(h.amount) !== sign ? Math.min(Math.abs(h.amount), amount) : 0;
-      const pnl = closing * (price - h.entry) * Math.sign(h.amount);
+      const pnl = closing * (price - h.entry) * Math.sign(h.amount) * size;
       if (closing) closedPnl.push({ time, pnl: pnl - fee });
       const before = Math.abs(h.amount) - closing;
       const opening = amount - closing;
@@ -395,6 +399,23 @@ export async function runBacktest(input: BacktestInput): Promise<Omit<BacktestRe
       book.cash += (perp ? pnl : -sign * amount * price) - fee;
       feeAt.push({ time, fee });
       if (Math.abs(h.amount) < 1e-12) delete book.held[o.symbol];
+      const exits = exitWaits(o);
+      if (exits) book.open.push({ account: o.account, symbol: o.symbol, side: exits.side, type: 'market', amount, stopLossPrice: o.stopLoss?.triggerPrice, takeProfitPrice: o.takeProfit?.triggerPrice, reduceOnly: true, id: `bt_${++orderId}`, filled: 0, waits: exits.waits });
+    };
+    /** A conditional order trades at its price, or at the open when the market jumped past it, plus slippage at market. */
+    const trigger = (book: (typeof books)[number], o: Resting, row: Candle, time: number) => {
+      const hit = fired(o.waits!, row[3], row[2]);
+      if (!hit) return false;
+      const level = levelOf(hit)!;
+      const at = hit.above ? Math.max(level, row[1]) : Math.min(level, row[1]);
+      if (hit.limit !== undefined && (o.side === 'buy' ? hit.limit < at : hit.limit > at)) {
+        o.waits = undefined;
+        o.type = 'limit';
+        o.price = hit.limit;
+        return false;
+      }
+      fill(book, o, at * (hit.limit !== undefined ? 1 : 1 + ((o.side === 'buy' ? 1 : -1) * input.slippageBps) / 10_000), time);
+      return true;
     };
     for (let i = 0; i < driver.length; i++) {
       const bar = driver[i];
@@ -407,8 +428,9 @@ export async function runBacktest(input: BacktestInput): Promise<Omit<BacktestRe
         const own = s.rows === driver ? bar : s.rows.find((r) => r[0] >= bar[0]);
         if (!own) continue;
         const slip = 1 + ((o.side === 'buy' ? 1 : -1) * input.slippageBps) / 10_000;
-        if (o.type === 'market' || (o.side === 'buy' ? o.price! >= own[1] : o.price! <= own[1])) fill(book, o, own[1] * (o.type === 'market' ? slip : 1), own[0]);
-        else book.open.push({ ...o, id: `bt_${++orderId}`, filled: 0 });
+        if (isWaiting(o)) book.open.push({ ...o, id: `bt_${++orderId}`, filled: 0, waits: waitsOf(o, own[1]) });
+        else if (o.type === 'market' || (o.side === 'buy' ? o.price! >= own[1] : o.price! <= own[1])) fill(book, o, own[1] * (o.type === 'market' ? slip : 1), own[0]);
+        else if (!['IOC', 'FOK'].includes(o.timeInForce ?? '')) book.open.push({ ...o, id: `bt_${++orderId}`, filled: 0 });
       }
       queue = [];
       for (const [key, s] of bySymbol) {
@@ -416,17 +438,25 @@ export async function runBacktest(input: BacktestInput): Promise<Omit<BacktestRe
         if (n) priceNow.set(key, s.rows[n - 1][4]);
       }
       for (const book of books) {
-        book.open = book.open.filter((o) => {
+        const pending = book.open;
+        book.open = []; // exits that a fill below attaches are first tested on the next candle
+        const left = pending.filter((o) => {
           const s = bySymbol.get(`${book.exchange}|${o.symbol}`)!;
           const row = s.rows === driver ? bar : s.rows[(cursor.get(`p|${book.exchange}|${o.symbol}`) ?? 1) - 1];
-          if (!row || !(o.side === 'buy' ? row[3] < o.price : row[2] > o.price)) return true;
-          fill(book, o, o.price, now);
+          if (o.expiresAt && now >= o.expiresAt) return false;
+          const amount = book.held[o.symbol]?.amount ?? 0;
+          if (o.reduceOnly && (o.side === 'sell' ? amount <= 0 : amount >= 0)) return false;
+          if (!row) return true;
+          if (o.waits) return !trigger(book, o, row, now);
+          if (!(o.side === 'buy' ? row[3] < o.price! : row[2] > o.price!)) return true;
+          fill(book, o, o.price!, now);
           return false;
         });
+        book.open = [...left, ...book.open];
       }
       const worth = books.reduce((sum, b) => sum + b.cash + Object.entries(b.held).reduce((s, [symbol, h]) => {
         const p = priceNow.get(`${b.exchange}|${symbol}`) ?? h.entry;
-        return s + h.amount * (symbol.includes(':') ? p - h.entry : p);
+        return s + h.amount * (symbol.includes(':') ? (p - h.entry) * sizeOf(b.exchange, symbol) : p);
       }, 0), 0);
       equity.push([now, worth]);
       const upto = Object.fromEntries(candleInputs.map((c) => [c.id, closedBy(c.id, series.get(c.id)!, input.stepMs(c.timeframe ?? '1m'), now)]));
@@ -439,10 +469,10 @@ export async function runBacktest(input: BacktestInput): Promise<Omit<BacktestRe
       }
       const accounts = Object.fromEntries(books.map((b) => [b.name, {
         exchange: b.exchange,
-        equityUsd: b.cash + Object.entries(b.held).reduce((s, [sym, h]) => s + h.amount * ((priceNow.get(`${b.exchange}|${sym}`) ?? h.entry) - (sym.includes(':') ? h.entry : 0)), 0),
+        equityUsd: b.cash + Object.entries(b.held).reduce((s, [sym, h]) => s + h.amount * ((priceNow.get(`${b.exchange}|${sym}`) ?? h.entry) - (sym.includes(':') ? h.entry : 0)) * (sym.includes(':') ? sizeOf(b.exchange, sym) : 1), 0),
         balances: { USDT: { free: b.cash, total: b.cash }, USDC: { free: b.cash, total: b.cash }, USD: { free: b.cash, total: b.cash }, ...Object.fromEntries(Object.entries(b.held).filter(([s]) => !s.includes(':')).map(([s, h]) => [s.split('/')[0], { free: h.amount, total: h.amount }])) },
         positions: Object.fromEntries(Object.entries(b.held).filter(([s]) => s.includes(':')).map(([s, h]) => [s, { amount: h.amount, entry: h.entry, mark: priceNow.get(`${b.exchange}|${s}`) }])),
-        openOrders: b.open,
+        openOrders: b.open.map(({ waits, ...o }) => o),
       }]));
       const out = box.replay({ now, params: input.params, data, accounts, upto });
       for (const c of out.cancel) for (const b of books) b.open = b.open.filter((o) => o.id !== String(c));

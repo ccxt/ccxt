@@ -25,17 +25,21 @@ protocol.registerSchemesAsPrivileged([
 
 let win: BrowserWindow | undefined;
 let tray: Tray | undefined;
-let engine: UtilityProcess;
+let engine: UtilityProcess | undefined;
 let vault: Vault;
 let quitting = false;
 let nextId = 1;
 let panels: PanelSpec[] = [];
+let started!: () => void;
+/** The window opens before the keys are unlocked, so its first calls wait here. */
+const ready = new Promise<void>((resolve) => (started = resolve));
 const waiting = new Map<number, { resolve(v: unknown): void; reject(e: Error): void }>();
 
 function startEngine() {
   const dir = path.join(app.getPath('userData'), 'desk');
-  engine = utilityProcess.fork(path.join(here, 'engine.mjs'), [], { serviceName: 'Trading engine', stdio: 'inherit' });
-  engine.on('message', (message: any) => {
+  const child = utilityProcess.fork(path.join(here, 'engine.mjs'), [], { serviceName: 'Trading engine', stdio: 'inherit' });
+  engine = child;
+  child.on('message', (message: any) => {
     if (message.event) {
       if (message.event === 'panels') panels = message.payload;
       if (message.event === 'notice') notify(message.payload.title, message.payload.text, message.payload.level === 'critical');
@@ -48,21 +52,23 @@ function startEngine() {
     if (message.error !== undefined) call?.reject(new Error(message.error));
     else call?.resolve(message.result);
   });
-  engine.on('exit', (code) => {
+  child.on('exit', (code) => {
     for (const w of waiting.values()) w.reject(new Error('The trading engine stopped'));
     waiting.clear();
     if (quitting) return;
     notify('The trading engine stopped', `It exited with code ${code} and is restarting. Strategies stay stopped until you start them again.`, true);
     setTimeout(startEngine, 1500);
   });
-  engine.postMessage({ start: { dir, secrets: vault.all(), playbooks: path.join(root, 'playbooks').replace('app.asar', 'app.asar.unpacked') } });
+  child.postMessage({ start: { dir, secrets: vault.all(), playbooks: path.join(root, 'playbooks').replace('app.asar', 'app.asar.unpacked') } });
+  started();
 }
 
-function call(message: Record<string, unknown>) {
+async function call(message: Record<string, unknown>) {
+  await ready;
   const id = nextId++;
   return new Promise((resolve, reject) => {
     waiting.set(id, { resolve, reject });
-    engine.postMessage({ id, ...message });
+    engine!.postMessage({ id, ...message });
   });
 }
 
@@ -117,6 +123,7 @@ app.on('before-quit', (event) => {
   event.preventDefault();
   quitting = true;
   const done = () => app.exit(0);
+  if (!engine) return done();
   engine.once('exit', done);
   engine.postMessage({ close: true });
   setTimeout(done, 5000);
@@ -139,8 +146,7 @@ void app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((_, __, done) => done(false));
 
   vault = new Vault(path.join(app.getPath('userData'), 'keys.bin'));
-  await vault.open();
-  startEngine();
+  let unlocking = vault.saved && process.platform === 'darwin';
 
   const fromUi = (event: Electron.IpcMainInvokeEvent) => {
     if (event.senderFrame !== win?.webContents.mainFrame) throw new Error('Refused');
@@ -151,10 +157,11 @@ void app.whenReady().then(async () => {
     if (method === 'snapshot') panels = (result as any).panels;
     // Saved only after the engine accepted the change.
     if (args?.secrets) {
-      const name = { saveAccount: `account:${args.account?.id}`, saveProvider: `provider:${args.provider?.id}`, saveMcp: `mcp:${args.id}` }[method];
+      const name = { saveAccount: `account:${args.account?.id}`, saveProvider: `provider:${args.provider?.id}`, saveMcp: `mcp:${args.id}`, saveTelegram: 'telegram' }[method];
       if (name) await vault.set(name, args.secrets);
     }
     if (method === 'removeAccount') await vault.set(`account:${args.id}`, undefined);
+    if (method === 'removeTelegram') await vault.set('telegram', undefined);
     return result;
   });
   ipcMain.handle('panel', (event, desk: string, method: string, args: unknown) => {
@@ -163,7 +170,7 @@ void app.whenReady().then(async () => {
   });
   ipcMain.handle('vault', (event) => {
     fromUi(event);
-    return { persistent: vault.persistent, problem: vault.problem };
+    return { persistent: vault.persistent, problem: vault.problem, unlocking };
   });
   ipcMain.handle('openData', (event) => {
     fromUi(event);
@@ -186,4 +193,7 @@ void app.whenReady().then(async () => {
     // Some Linux desktops have no tray. The window can still be reopened by starting the app again.
   }
   createWindow();
+  await vault.open();
+  unlocking = false;
+  startEngine();
 });

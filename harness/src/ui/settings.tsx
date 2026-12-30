@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AccountConfig, AccountEnv, Limits, McpServerConfig, ProviderConfig } from '../shared/types';
+import type { ModelInfo } from '../engine/agent/providers';
 import { usd } from './format';
 import { Recordings } from './recordings';
 import { call, useAction, useApp } from './store';
@@ -13,69 +14,123 @@ const Group = ({ label, children }: { label: string; children: ReactNode }) => <
 
 const CREDENTIALS: Record<string, string> = { apiKey: 'API key', secret: 'Secret', password: 'API passphrase', uid: 'User ID', walletAddress: 'Wallet address', privateKey: 'Private key of an API or agent wallet', token: 'Token', twofa: 'Two-factor secret' };
 
-export function ProviderForm({ onSaved }: { onSaved: () => void }) {
+/** Starting points on OpenRouter. The "latest" names always lead to the newest model of a family, so this list does not age. */
+const PICKS: [string, string, string][] = [
+  ['~deepseek/deepseek-flash-latest', 'DeepSeek Flash', 'Cheapest. Good for trying things out'],
+  ['~anthropic/claude-haiku-latest', 'Claude Haiku', 'Low cost, quick'],
+  ['~openai/gpt-luna-latest', 'GPT Luna', 'Low cost, quick'],
+  ['~anthropic/claude-sonnet-latest', 'Claude Sonnet', 'Stronger at building strategies'],
+  ['~anthropic/claude-opus-latest', 'Claude Opus', 'Strongest here, and the most expensive'],
+];
+const dollars = (v: number) => (v === 0 ? 'free' : `$${v > 0.0999 ? (Number.isInteger(v) ? v : v.toFixed(2)) : Number(v.toPrecision(2))}`);
+const cost = (m: ModelInfo) => (m.input === undefined ? '' : m.input === 0 && !m.output ? 'Free' : `${dollars(m.input)} in, ${dollars(m.output!)} out`);
+
+function ModelPicker({ models, value, onPick }: { models: ModelInfo[]; value: string; onPick: (id: string) => void }) {
+  const [find, setFind] = useState('');
+  const [sort, setSort] = useState<'new' | 'cheap'>('new');
+  const priced = models.some((m) => m.input !== undefined);
+  const words = find.toLowerCase().split(/\s+/).filter(Boolean);
+  const total = (m: ModelInfo) => (m.input ?? 0) * 3 + (m.output ?? 0); // a desk reads far more than it writes
+  const list = models.filter((m) => words.every((w) => `${m.id} ${m.name ?? ''}`.toLowerCase().includes(w)));
+  if (sort === 'cheap') list.sort((a, b) => total(a) - total(b));
+  const picks = PICKS.flatMap(([id, name, why]) => { const m = models.find((x) => x.id === id); return m ? [{ m, name, why }] : []; });
+  return (
+    <div className="picker">
+      {picks.length > 0 && !find && <div className="picks">{picks.map(({ m, name, why }) => <button type="button" key={m.id} aria-pressed={value === m.id} onClick={() => onPick(m.id)}><b>{name}</b><small>{why}</small><small className="num">{cost(m)}</small></button>)}</div>}
+      <div className="bar">
+        <input aria-label="Search models" value={find} onChange={(e) => setFind(e.target.value)} placeholder={`Search ${models.length} models`} />
+        {priced && <div className="segments" role="group" aria-label="Order"><button type="button" aria-pressed={sort === 'new'} onClick={() => setSort('new')}>Newest</button><button type="button" aria-pressed={sort === 'cheap'} onClick={() => setSort('cheap')}>Cheapest</button></div>}
+      </div>
+      <ul role="listbox" aria-label="Models">
+        {list.slice(0, 200).map((m) => <li key={m.id} role="option" aria-selected={value === m.id}><button type="button" onClick={() => onPick(m.id)}><span>{m.name ?? m.id}{m.name && <small>{m.id}</small>}</span><small className="num">{cost(m)}</small></button></li>)}
+        {!list.length && <li className="empty">No model matches. Models that cannot use tools are left out.</li>}
+      </ul>
+      {priced && <small className="muted">Prices are per million tokens, set by OpenRouter. The AI is only used when you write to it or a watch wakes it. Strategies run without it.</small>}
+    </div>
+  );
+}
+
+export function ProviderForm({ onSaved, old }: { onSaved: () => void; old?: ProviderConfig }) {
   const [presets, setPresets] = useState<any[]>([]);
-  const [preset, setPreset] = useState<any>();
+  const [preset, setPreset] = useState<any>(old && { ...old, local: false });
   const [key, setKey] = useState('');
-  const [baseUrl, setBaseUrl] = useState('');
-  const [model, setModel] = useState('');
-  const [models, setModels] = useState<string[]>();
+  const [baseUrl, setBaseUrl] = useState(old?.baseUrl ?? '');
+  const [model, setModel] = useState(old?.model ?? '');
+  const [models, setModels] = useState<ModelInfo[]>();
   const { run, error, busy } = useAction();
-  useEffect(() => void call('presets').then(setPresets), []);
+  const { settings } = useApp();
+  useEffect(() => void call('presets').then((all) => {
+    setPresets(all);
+    if (old) setPreset({ ...all.find((p: any) => p.id === old.id), ...old });
+  }), []);
+  // OpenRouter publishes its list, so it can be shown before there is a key.
+  const open = preset?.id === 'openrouter';
+  const stored = settings.providers.some((p) => p.id === preset?.id);
+  useEffect(() => {
+    if (preset && !models && (open || old)) void check();
+  }, [preset?.id]);
   const choose = (p: any) => {
     setPreset(p);
     setBaseUrl(p.baseUrl ?? '');
-    setModel(p.model);
+    setModel(settings.providers.find((x) => x.id === p.id)?.model ?? p.model);
     setModels(undefined);
   };
-  const config = (): ProviderConfig => ({ id: preset.id === 'custom' ? uid('ai') : preset.id, name: preset.name, kind: preset.kind, baseUrl: baseUrl || undefined, model: model.trim() });
-  const check = () => run(async () => {
-    const r = await call('listModels', { provider: config(), key });
+  const config = (): ProviderConfig => ({ ...old, id: old?.id ?? (preset.id === 'custom' ? uid('ai') : preset.id), name: preset.name, kind: preset.kind, baseUrl: baseUrl || undefined, model: model.trim() });
+  const read = async () => {
+    const r = await call('listModels', { provider: config(), key: key || undefined });
     if (r.error) throw new Error(r.error);
     setModels(r.models);
-    if (!model && r.models[0]) setModel(r.models[0]);
+    return r.models as ModelInfo[];
+  };
+  const check = () => run(async () => {
+    const found = await read();
+    if (!model && !open && found[0]) setModel(found[0].id);
   });
-  if (!preset) return <div className="choices">{presets.map((p) => <button key={p.id} onClick={() => choose(p)}><b>{p.name}</b><small>{p.local ? 'Free, private, runs here' : p.id === 'openrouter' ? 'One key for hundreds of models' : p.id === 'custom' ? 'Any server with a chat API' : 'Your own API key'}</small></button>)}</div>;
+  if (!preset) return <div className="choices">{presets.map((p) => <button key={p.id} onClick={() => choose(p)}><b>{p.name}</b><small>{p.local ? 'Free, private, runs here' : p.id === 'openrouter' ? 'One key for hundreds of models, from very cheap to the strongest' : p.id === 'custom' ? 'Any server with a chat API' : 'Your own API key'}</small></button>)}</div>;
   return (
     <form onSubmit={(e) => {
       e.preventDefault();
       void run(async () => {
         if (!models) {
-          const r = await call('listModels', { provider: config(), key });
-          if (r.error) throw new Error(r.error);
-          setModels(r.models);
-          if (!model) return setModel(r.models[0] ?? '');
+          const found = await read();
+          if (!model) return setModel(found[0]?.id ?? '');
         }
-        await call('saveProvider', { provider: config(), secrets: { apiKey: key } });
+        if (open && key) {
+          const r = await call('checkKey', { provider: config(), key });
+          if (r.error) throw new Error(r.error);
+        }
+        await call('saveProvider', { provider: config(), secrets: key || !stored ? { apiKey: key } : undefined });
         onSaved();
       });
     }}>
-      <div className="bar"><h4>{preset.name}</h4><button type="button" className="link" onClick={() => setPreset(undefined)}>Choose another</button></div>
+      <div className="bar"><h4>{preset.name}</h4>{!old && <button type="button" className="link" onClick={() => setPreset(undefined)}>Choose another</button>}</div>
       {(preset.id === 'custom' || preset.local) && <Field label="Address"><input required value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://host/v1" /></Field>}
-      {!preset.local && <Field label="API key" hint={<>{preset.keyUrl && <a href={preset.keyUrl} target="_blank" rel="noreferrer">Get a key</a>} Encrypted by your computer and sent only to {preset.name}.</>}><input type="password" autoComplete="off" required={preset.id !== 'custom'} value={key} onChange={(e) => setKey(e.target.value)} /></Field>}
-      <Field label="Model" hint={models ? `${models.length} models available` : <button type="button" className="link" onClick={() => void check()}>List the models I can use</button>}><input list="models" value={model} onChange={(e) => setModel(e.target.value)} placeholder="Leave empty to see the list" /><datalist id="models">{models?.map((m) => <option key={m} value={m} />)}</datalist></Field>
+      {!preset.local && <Field label="API key" hint={<>{preset.keyUrl && <a href={preset.keyUrl} target="_blank" rel="noreferrer">Get a key</a>} Encrypted by your computer and sent only to {preset.name}.</>}><input type="password" autoComplete="off" required={preset.id !== 'custom' && !stored && !old} placeholder={stored ? 'Unchanged' : ''} value={key} onChange={(e) => setKey(e.target.value)} /></Field>}
+      {models && models.length > 1
+        ? <Group label={model ? `Model: ${model}` : 'Choose a model'}><ModelPicker models={models} value={model} onPick={setModel} /></Group>
+        : <Field label="Model" hint={open ? 'Loading the list of models' : <button type="button" className="link" onClick={() => void check()}>List the models I can use</button>}><input value={model} onChange={(e) => setModel(e.target.value)} placeholder="Leave empty to see the list" /></Field>}
       {error && <p className="error">{error}</p>}
-      <button className="primary" disabled={busy}>{busy ? 'Checking the key' : model ? 'Use this AI' : 'List models'}</button>
+      <button className="primary" disabled={busy || (open && !model)}>{busy ? 'Checking' : model || open ? 'Use this AI' : 'List models'}</button>
     </form>
   );
 }
 
 function Providers() {
   const { settings } = useApp();
-  const [adding, setAdding] = useState(!settings.providers.length);
+  const [adding, setAdding] = useState<ProviderConfig | boolean>(!settings.providers.length);
   return (
     <>
       <p>The AI runs on the account you choose. It sees market data, your balances and this chat. It never sees your exchange keys.</p>
       {settings.providers.map((p) => (
-        <div className="item" key={p.id}><div><b>{p.name}</b><small>{p.model}</small></div><span className="grow" />{p.id === settings.activeProvider ? <span className="tag">In use</span> : <button onClick={() => void call('useProvider', { id: p.id })}>Use</button>}</div>
+        <div className="item" key={p.id}><div><b>{p.name}</b><small>{p.model}</small></div><span className="grow" />{p.id === settings.activeProvider ? <span className="tag">In use</span> : <button onClick={() => void call('useProvider', { id: p.id })}>Use</button>}<button onClick={() => setAdding(p)}>Change model</button></div>
       ))}
-      {adding ? <ProviderForm onSaved={() => setAdding(false)} /> : <button onClick={() => setAdding(true)}>Add or change an AI</button>}
+      {adding ? <ProviderForm key={adding === true ? 'new' : (adding as ProviderConfig).id} old={adding === true ? undefined : (adding as ProviderConfig)} onSaved={() => setAdding(false)} /> : <button onClick={() => setAdding(true)}>Add another AI</button>}
     </>
   );
 }
 
-const PAPER: Limits = { mode: 'auto', maxOrderUsd: 5000, maxDailyUsd: 1_000_000, maxDailyLossUsd: 2000, maxOrdersPerMinute: 60, allowedSymbols: [] };
-const REAL: Limits = { mode: 'ask', maxOrderUsd: 25, maxDailyUsd: 250, maxDailyLossUsd: 25, maxOrdersPerMinute: 10, allowedSymbols: [] };
+const PAPER: Limits = { mode: 'auto', maxOrderUsd: 5000, maxDailyUsd: 1_000_000, maxDailyLossUsd: 2000, maxOrdersPerMinute: 60, maxLeverage: 10, allowedSymbols: [] };
+const REAL: Limits = { mode: 'ask', maxOrderUsd: 25, maxDailyUsd: 250, maxDailyLossUsd: 25, maxOrdersPerMinute: 10, maxLeverage: 3, allowedSymbols: [] };
 
 function AccountForm({ old, onDone }: { old?: AccountConfig; onDone: () => void }) {
   const [ids, setIds] = useState<{ crypto: string[]; prediction: string[] }>();
@@ -127,6 +182,7 @@ function AccountForm({ old, onDone }: { old?: AccountConfig; onDone: () => void 
           <Group label="Orders from the AI and its strategies"><div className="segments wide"><button type="button" aria-pressed={limits.mode === 'ask'} onClick={() => setLimits({ ...limits, mode: 'ask' })}>Ask me every time</button><button type="button" aria-pressed={limits.mode === 'auto'} onClick={() => setLimits({ ...limits, mode: 'auto' })}>Automatic within limits</button></div></Group>
           <div className="pair">{number('maxOrderUsd', 'Largest order, $', 'Per order')}{number('maxDailyUsd', 'Traded per day, $', 'All orders together')}</div>
           <div className="pair">{number('maxDailyLossUsd', 'Stop after losing, $', 'Since midnight UTC')}{number('maxOrdersPerMinute', 'Orders a minute', 'Stops a runaway strategy')}</div>
+          {number('maxLeverage', 'Largest leverage', 'For futures and borrowing. 1 turns it off')}
           <Field label="Only these markets" hint="Empty allows all. For example BTC/USDT, ETH/*"><input value={symbols} onChange={(e) => setSymbols(e.target.value)} /></Field>
         </>
       )}
@@ -163,6 +219,8 @@ function Accounts() {
   );
 }
 
+const NEWS = { name: 'Crypto news', url: 'https://cryptocurrency.cv/api/mcp' };
+
 function McpServers() {
   const { mcp, settings } = useApp();
   const [adding, setAdding] = useState(false);
@@ -174,6 +232,7 @@ function McpServers() {
     <>
       <p>MCP servers give the AI more to read and do, such as news feeds, on-chain data or your own tools. What they return is treated as outside text: after reading it, the AI needs your approval for every real-money order it places itself.</p>
       {mcp.map((m) => <div className="item" key={m.id}><div><b>{m.name}</b><small>{m.url ?? [m.command, ...(m.args ?? [])].join(' ')}</small>{m.error && <small className="down">{m.error}</small>}</div><span className="grow" /><small className="muted">{m.status === 'ready' ? `${m.tools} tools${m.events.length ? `, ${m.events.length} events` : ''}` : m.status}</small><button onClick={() => void call('saveMcp', { servers: settings.mcp.filter((s) => s.id !== m.id) })}>Remove</button></div>)}
+      {!adding && !mcp.some((m) => m.url === NEWS.url) && <div className="item"><div><b>{NEWS.name}</b> <span className="tag">Suggested</span><small>Headlines from many crypto outlets, whale transfers and events. Free, no account. Run by cryptocurrency.cv, not by us.</small></div><span className="grow" /><button disabled={busy} onClick={() => void run(() => call('saveMcp', { servers: [...settings.mcp, { ...NEWS, id: uid('mcp') }] }))}>{busy ? 'Connecting' : 'Connect'}</button></div>}
       {!adding ? <button onClick={() => setAdding(true)}>Add a server</button> : (
         <form onSubmit={(e) => {
           e.preventDefault();
@@ -197,6 +256,40 @@ function McpServers() {
   );
 }
 
+function Phone() {
+  const { settings, telegram } = useApp();
+  const t = settings.telegram;
+  const [token, setToken] = useState('');
+  const [note, setNote] = useState('');
+  const { run, error, busy } = useAction();
+  const link = `https://t.me/${t?.bot}?start=${telegram.code}`;
+  const about = <p>Get alerts on your phone and approve or decline orders there, through a Telegram bot that belongs to you. This app talks to Telegram, and nothing can reach into your computer. Your exchange keys stay here. The messages, with order sizes and account names, pass through Telegram.</p>;
+  if (!t) return (
+    <form onSubmit={(e) => { e.preventDefault(); void run(() => call('saveTelegram', { secrets: { token: token.trim() } })).then((ok) => ok && setToken('')); }}>
+      {about}
+      <ol className="steps"><li>In Telegram, open <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a> and send <code>/newbot</code>.</li><li>Choose any name. It answers with a token.</li><li>Paste the token here.</li></ol>
+      <Field label="Bot token" hint="Encrypted by your computer. Anyone who has it can send messages as your bot, so keep it private."><input type="password" autoComplete="off" required value={token} onChange={(e) => setToken(e.target.value)} /></Field>
+      {error && <p className="error">{error}</p>}
+      <button className="primary" disabled={busy}>{busy ? 'Checking' : 'Connect the bot'}</button>
+    </form>
+  );
+  const set = (change: object) => void run(() => call('saveTelegram', change));
+  return (
+    <>
+      {about}
+      <div className="item"><div><b>@{t.bot}</b><small>{t.user ? `Answers only to ${t.name}` : 'Waiting for you to press Start'}</small>{telegram.error && <small className="down">{telegram.error}</small>}</div><span className="grow" /><button onClick={() => void run(() => call('removeTelegram'))}>Disconnect</button></div>
+      {!t.user && telegram.code && <><p>Open <a href={link} target="_blank" rel="noreferrer">your bot in Telegram</a> and press Start. On your phone, find <b>@{t.bot}</b> and send it this code:</p><p className="code num">{telegram.code}</p><p className="muted">The first account to send this code is the only one the bot will ever listen to.</p></>}
+      {t.user && <>
+        <label className="check"><input type="checkbox" checked={t.alerts} onChange={(e) => set({ alerts: e.target.checked })} /><span>Send alerts<small>Everything that appears under Alerts</small></span></label>
+        <label className="check"><input type="checkbox" checked={t.approvals} onChange={(e) => set({ approvals: e.target.checked })} /><span>Ask for approvals<small>With Approve and Decline buttons. Unanswered requests decline themselves after 10 minutes.</small></span></label>
+        <p className="muted">This works while the app is running and your computer is awake.</p>
+        <div className="bar"><button disabled={busy} onClick={() => void run(async () => { await call('testTelegram'); setNote('Sent. It should arrive in a few seconds.'); })}>Send a test message</button>{note && <small className="muted">{note}</small>}</div>
+      </>}
+      {error && <p className="error">{error}</p>}
+    </>
+  );
+}
+
 function General() {
   const { settings, playbooks } = useApp();
   const [theme, choose] = useState(themeChoice());
@@ -214,7 +307,7 @@ function General() {
   );
 }
 
-const TABS = { ai: ['AI', Providers], accounts: ['Accounts and limits', Accounts], mcp: ['MCP servers', McpServers], recordings: ['Recordings', () => <Recordings manage />], general: ['General', General] } as const;
+const TABS = { ai: ['AI', Providers], accounts: ['Accounts and limits', Accounts], mcp: ['MCP connectors', McpServers], phone: ['Phone', Phone], recordings: ['Recordings', () => <Recordings manage />], general: ['General', General] } as const;
 export type SettingsTab = keyof typeof TABS;
 
 export function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {

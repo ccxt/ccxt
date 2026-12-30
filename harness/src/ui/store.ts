@@ -7,12 +7,15 @@ declare global {
       platform: string;
       call(method: string, args?: unknown): Promise<any>;
       panel(desk: string, method: string, args?: unknown): Promise<any>;
-      vault(): Promise<{ persistent: boolean; problem?: string }>;
+      vault(): Promise<{ persistent: boolean; problem?: string; unlocking?: boolean }>;
       openData(): Promise<void>;
       on(listener: (event: string, payload: any) => void): void;
     };
   }
 }
+
+/** Any part of the window can open Settings at a page. */
+export const openSettings = (tab: string) => void window.dispatchEvent(new CustomEvent('settings', { detail: tab }));
 
 export interface State extends Snapshot {
   /** Text the AI is writing right now, by desk. */

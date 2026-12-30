@@ -1,7 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { MAX_FILES, type Attachment } from '../shared/files';
 import type { Approval, ChatItem, Desk } from '../shared/types';
 import { Markdown } from './format';
-import { call, useAction, useApp } from './store';
+import { readFile } from './files';
+import { call, openSettings, useAction, useApp } from './store';
 
 /** A card that appears or moves under the cursor must not take a click meant for the one before it. */
 const SETTLE_MS = 700;
@@ -51,10 +53,42 @@ function Tools({ items }: { items: ChatItem[] }) {
   );
 }
 
-export function Composer({ desk, big, onNeedProvider }: { desk: Desk; big?: boolean; onNeedProvider: (text: string) => void }) {
+/** What a message can bring along: files, and what the connected servers offer. */
+function Plus({ onFiles }: { onFiles: (files: File[]) => void }) {
+  const { mcp } = useApp();
+  const id = useId();
+  const menu = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const pick = (work: () => void) => () => { menu.current?.hidePopover(); work(); };
+  return (
+    <>
+      <button type="button" className="plus" aria-label="Attach files or open connectors" popoverTarget={id}>+</button>
+      <input ref={input} type="file" multiple hidden onChange={(e) => { onFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
+      <div ref={menu} id={id} popover="auto" className="plus-menu">
+        <button type="button" onClick={pick(() => input.current?.click())}><b>Attach files</b><small>Pictures, PDFs, CSV and text</small></button>
+        <button type="button" onClick={pick(() => openSettings('mcp'))}><b>MCP connectors</b><small>{mcp.length ? 'Add or remove connectors' : 'Connect news, on-chain data or your own tools'}</small></button>
+        {mcp.length > 0 && <ul>{mcp.map((m) => <li key={m.id}><span>{m.name}</span><small className={m.error ? 'down' : 'muted'}>{m.status === 'ready' ? `${m.tools} tools` : m.error ? 'Not working' : m.status}</small></li>)}</ul>}
+      </div>
+    </>
+  );
+}
+
+export interface Held { text: string; files: Attachment[] }
+
+export function Composer({ desk, big, onNeedProvider }: { desk: Desk; big?: boolean; onNeedProvider: (held: Held) => void }) {
   const { settings } = useApp();
   const [text, setText] = useState('');
+  const [files, setFiles] = useState<Attachment[]>([]);
   const { run, error } = useAction();
+  const add = (picked: File[]) => {
+    if (!picked.length) return;
+    void run(async () => {
+      if (files.length + picked.length > MAX_FILES) throw new Error(`Attach at most ${MAX_FILES} files at a time.`);
+      const read = await Promise.all(picked.map(readFile));
+      setFiles((all) => [...all, ...read].slice(0, MAX_FILES));
+      box.current?.focus();
+    });
+  };
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => box.current?.focus(), [desk.id]);
   useLayoutEffect(() => {
@@ -65,20 +99,24 @@ export function Composer({ desk, big, onNeedProvider }: { desk: Desk; big?: bool
   }, [text]);
   const send = () => {
     const clean = text.trim();
-    if (!clean) return;
-    if (!settings.activeProvider) return onNeedProvider(clean);
-    void run(() => call('chat', { deskId: desk.id, text: clean })).then((ok) => ok && setText(''));
+    if (!clean && !files.length) return;
+    if (!settings.activeProvider) return onNeedProvider({ text: clean, files });
+    void run(() => call('chat', { deskId: desk.id, text: clean, files })).then((ok) => { if (ok) { setText(''); setFiles([]); } });
   };
   const working = desk.state === 'working' || desk.state === 'blocked';
   return (
-    <form className={big ? "composer big" : "composer"} onSubmit={(e) => (e.preventDefault(), send())}>
+    <form className={big ? "composer big" : "composer"} onSubmit={(e) => (e.preventDefault(), send())}
+      onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); add([...e.dataTransfer.files]); }}>
+      {files.length > 0 && <ul className="files">{files.map((f, i) => <li key={i}>{f.type.startsWith('image/') && <img src={`data:${f.type};base64,${f.data}`} alt="" />}<span>{f.name}</span><button type="button" className="icon" aria-label={`Remove ${f.name}`} onClick={() => setFiles(files.filter((_, n) => n !== i))}>×</button></li>)}</ul>}
       <textarea ref={box} rows={big ? 3 : 1} value={text} aria-label="Message" placeholder={big ? 'Describe a strategy, ask a question, or name something to watch' : working ? 'Add something while it works' : 'Ask, or tell it to change something'}
         onChange={(e) => setText(e.target.value)}
+        onPaste={(e) => { const pasted = [...e.clipboardData.files]; if (pasted.length) { e.preventDefault(); add(pasted); } }}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
       <div className="bar">
+        <Plus onFiles={add} />
         <ProviderName />
         <span className="grow" />
-        {working && !text.trim() ? <button type="button" onClick={() => void call('stopAgent', { deskId: desk.id })}>Stop</button> : <button className="primary" disabled={!text.trim()}>Send</button>}
+        {working && !text.trim() && !files.length ? <button type="button" onClick={() => void call('stopAgent', { deskId: desk.id })}>Stop</button> : <button className="primary" disabled={!text.trim() && !files.length}>Send</button>}
       </div>
       {error && <p className="error">{error}</p>}
     </form>
@@ -89,11 +127,11 @@ function ProviderName() {
   const { settings } = useApp();
   const p = settings.providers.find((x) => x.id === settings.activeProvider);
   if (!p) return <small className="muted">No AI chosen yet</small>;
-  if (settings.providers.length === 1) return <small className="muted">{p.model}</small>;
-  return <select className="quiet" aria-label="AI model" value={p.id} onChange={(e) => void call('useProvider', { id: e.target.value })}>{settings.providers.map((x) => <option key={x.id} value={x.id}>{x.model}</option>)}</select>;
+  if (settings.providers.length === 1) return <button type="button" className="quiet" title="Change the AI model" onClick={() => openSettings('ai')}>{p.model}</button>;
+  return <select className="quiet" aria-label="AI model" value={p.id} onChange={(e) => (e.target.value ? void call('useProvider', { id: e.target.value }) : openSettings('ai'))}>{settings.providers.map((x) => <option key={x.id} value={x.id}>{x.model}</option>)}<option value="">Change models…</option></select>;
 }
 
-export function Chat({ desk, onNeedProvider }: { desk: Desk; onNeedProvider: (text: string) => void }) {
+export function Chat({ desk, onNeedProvider }: { desk: Desk; onNeedProvider: (held: Held) => void }) {
   const { drafts, approvals } = useApp();
   const draft = drafts[desk.id];
   const mine = approvals.filter((a) => !a.deskId || a.deskId === desk.id);
@@ -116,7 +154,7 @@ export function Chat({ desk, onNeedProvider }: { desk: Desk; onNeedProvider: (te
     <div className="chat">
       <div className="messages" ref={scroller} onScroll={(e) => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
         <div className="flow">
-          {groups.map((g) => Array.isArray(g) ? <Tools key={g[0].id} items={g} /> : <div key={g.id} className={`msg ${g.role}`}>{g.role === 'assistant' ? <Markdown text={g.text} /> : g.text}</div>)}
+          {groups.map((g) => Array.isArray(g) ? <Tools key={g[0].id} items={g} /> : <div key={g.id} className={`msg ${g.role}`}>{g.role === 'assistant' ? <Markdown text={g.text} /> : g.text}{g.files && <small className="sent">{g.files.join(', ')}</small>}</div>)}
           {draft && <div className="msg assistant"><Markdown text={draft.text} /></div>}
           {desk.state === 'working' && !draft && !desk.chat.some((c) => c.tool?.status === 'running') && <p className="thinking">Thinking</p>}
           {mine.map((a, i) => <ApprovalCard key={a.id} a={a} place={i} />)}

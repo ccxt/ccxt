@@ -2,6 +2,7 @@ import { z } from 'zod';
 import ccxt from 'ccxt';
 import type { Approval, Drawing, StrategyView } from '../../shared/types';
 import type { Mcp } from '../mcp';
+import { kindName, readIntent } from '../../shared/order';
 import { Markets, type Book } from '../markets';
 import type { News } from '../news';
 import { COLORS, lookProblems, type Look } from '../../shared/look';
@@ -29,6 +30,7 @@ export interface ToolHost {
   news: News;
   mcp: Mcp;
   approve(request: Omit<Approval, 'id' | 'expires'>): Promise<boolean>;
+  feeds: { has(name: string): boolean; allow(name: string): void };
   notice(level: 'info' | 'warn' | 'critical', title: string, text: string, deskId?: string): void;
   halt(reason: string, by: string): Promise<string>;
   layout(deskId: string, widgets: any[], mode: 'replace' | 'add'): any[];
@@ -64,7 +66,7 @@ const Input = z.object({
 });
 
 const Widget = z.object({
-  kind: z.enum(['chart', 'book', 'watchlist', 'arbitrage', 'funding', 'portfolio', 'orders', 'equity', 'strategy', 'metric', 'news', 'ticket', 'prediction', 'watches', 'note', 'compare', 'recordings', 'panel']),
+  kind: z.enum(['chart', 'book', 'watchlist', 'arbitrage', 'funding', 'portfolio', 'orders', 'equity', 'strategy', 'metric', 'news', 'ticket', 'prediction', 'watches', 'note', 'compare', 'feed', 'recordings', 'panel']),
   title: z.string().optional(),
   props: z.record(z.string(), z.any()).optional(),
   x: z.number().int().min(0).max(11),
@@ -145,6 +147,8 @@ export async function searchPrediction(exchange: string, query: string, limit = 
 }
 let marketsRef: Markets | undefined;
 
+const ExitSchema = z.object({ triggerPrice: z.number().positive(), price: z.number().positive().optional().describe('leave out to close at market') });
+
 export function buildTools(host: ToolHost) {
   marketsRef = host.markets;
   const { markets, orders, strategies } = host;
@@ -157,7 +161,7 @@ export function buildTools(host: ToolHost) {
   const tools = [
     tool({
       name: 'market_search',
-      description: 'Find exact symbols on an exchange. Spot looks like "BTC/USDT", a perpetual like "BTC/USDT:USDT". With no query, lists the most traded.',
+      description: 'Find exact symbols on an exchange. Spot looks like "BTC/USDT", a perpetual "BTC/USDT:USDT", a dated future "BTC/USDT:USDT-270326", an option "BTC/USD:BTC-270326-100000-C". With no query, lists the most traded.',
       input: z.object({ exchange: z.string(), query: z.string().optional(), type: z.enum(['spot', 'swap', 'future', 'option']).optional(), limit: z.number().int().max(100).optional() }),
       label: (a) => `Looking up ${a.query ?? 'markets'} on ${a.exchange}`,
       run: async (a) => {
@@ -168,7 +172,7 @@ export function buildTools(host: ToolHost) {
           const t = await markets.tickers(a.exchange).catch(() => ({}) as Record<string, any>);
           found.sort((x, y) => (t[y.symbol]?.quoteVolume ?? 0) - (t[x.symbol]?.quoteVolume ?? 0));
         } else found = found.sort((x, y) => x.symbol.length - y.symbol.length);
-        return { total: found.length, markets: found.slice(0, a.limit ?? 20).map((m) => ({ symbol: m.symbol, type: m.type, takerFee: m.taker, minAmount: m.limits?.amount?.min, contractSize: m.contractSize })) };
+        return { total: found.length, markets: found.slice(0, a.limit ?? 20).map((m) => ({ symbol: m.symbol, type: m.type, takerFee: m.taker, minAmount: m.limits?.amount?.min, contractSize: m.contractSize, ...(m.expiry && { expires: new Date(m.expiry).toISOString().slice(0, 16) }), ...(m.inverse && { inverse: true }), ...(m.option && { strike: m.strike, optionType: m.optionType }) })) };
       },
     }),
     tool({
@@ -258,16 +262,41 @@ export function buildTools(host: ToolHost) {
       },
     }),
     tool({
+      name: 'order_types',
+      description: 'Which order types, time limits, leverage and margin modes one market takes, plus contract size, expiry and strike. Read it before using anything beyond plain market and limit orders, and before the first order in any contract.',
+      input: z.object({ exchange: z.string(), symbol: z.string() }),
+      label: (a) => `Checking the order types for ${a.symbol}`,
+      run: async (a) => {
+        const s = await markets.support(a.exchange, a.symbol);
+        return s.known ? s : { ...s, note: 'CCXT has no details for this market, so all types are allowed here and the exchange has the last word.' };
+      },
+    }),
+    tool({
       name: 'order_place',
-      description: 'Place 1 to 10 orders. All are checked against the limits first, then sent at the same moment. Amounts are in the base asset (contracts for derivatives, shares for prediction markets). Real accounts may show the user an approval card and wait.',
+      description: `Place 1 to 10 orders, on spot, margin, perpetuals, dated futures and options. All are checked against the limits first, then sent at the same moment. Real accounts may show the user an approval card and wait.
+amount is in the base asset on spot, in contracts on derivatives (see contractSize in order_types: 1 contract is often not 1 coin), in shares on prediction markets.
+type says how it executes: market, or limit with price. The rest is optional:
+- Stop loss and take profit for a new entry: stopLoss {triggerPrice, price?} and takeProfit {triggerPrice, price?} on the entry order. They start when it fills, and one cancels the other. Preferred, since the position is never unprotected.
+- For something already held: stopLossPrice or takeProfitPrice on an order in the closing direction (sell to protect a long).
+- triggerPrice: waits for this price, then sends the order (a breakout or stop entry).
+- trailingPercent or trailingAmount: follows the best price at this distance. trailingTriggerPrice starts it later.
+- timeInForce IOC, FOK, or GTD with expiresAt; postOnly; icebergAmount; reduceOnly.
+- leverage and marginMode for perpetuals and futures. The limits count the full position value, not the margin. marginMode on spot borrows.
+- hedged for accounts in hedge mode. exchangeParams for types only this exchange has, as in its CCXT documentation; on real money it always asks the user.`,
       input: z.object({
         orders: z.array(z.object({
           account: z.string(), symbol: z.string(), side: z.enum(['buy', 'sell']), type: z.enum(['market', 'limit']), amount: z.number().positive(), price: z.number().positive().optional(),
-          reduceOnly: z.boolean().optional(), postOnly: z.boolean().optional(), reason: z.string().describe('one sentence the user will see'),
+          stopLoss: ExitSchema.optional(), takeProfit: ExitSchema.optional(), stopLossPrice: z.number().positive().optional(), takeProfitPrice: z.number().positive().optional(),
+          triggerPrice: z.number().positive().optional(), triggerDirection: z.enum(['above', 'below']).optional(),
+          trailingPercent: z.number().positive().max(50).optional(), trailingAmount: z.number().positive().optional(), trailingTriggerPrice: z.number().positive().optional(),
+          timeInForce: z.enum(['GTC', 'IOC', 'FOK', 'GTD']).optional(), expiresAt: z.number().optional().describe('ms'), icebergAmount: z.number().positive().optional(),
+          leverage: z.number().min(1).optional(), marginMode: z.enum(['cross', 'isolated']).optional(), hedged: z.boolean().optional(),
+          reduceOnly: z.boolean().optional(), postOnly: z.boolean().optional(), exchangeParams: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+          reason: z.string().describe('one sentence the user will see'),
         })).min(1).max(10),
       }),
-      label: (a) => a.orders.map((o) => `${o.side} ${o.amount} ${o.symbol}`).join(', '),
-      run: async (a, ctx) => orders.submit(a.orders, { kind: 'agent', label: 'AI', deskId: ctx.deskId, tainted: ctx.tainted() }),
+      label: (a) => a.orders.map((o) => `${kindName(o as any)}: ${o.side} ${o.amount} ${o.symbol}`).join(', '),
+      run: async (a, ctx) => orders.submit(a.orders.map((o) => readIntent(o)), { kind: 'agent', label: 'AI', deskId: ctx.deskId, tainted: ctx.tainted() }),
     }),
     tool({
       name: 'order_cancel',
@@ -325,7 +354,7 @@ export function buildTools(host: ToolHost) {
     }),
     tool({
       name: 'strategy_replay',
-      description: `Backtest a saved strategy on recorded order books, trades and funding. The app does the fills: orders arrive after a delay, walk the sizes that were really there, wait in the queue when resting, and pay fees. The newest 30% of the recording is held back and an ordinary run says nothing about it. "final": true tests on that part. It can be done once, then the data counts as seen, so do it when you have finished changing the strategy. "variants" runs several settings of params on the development data and returns one line each. A strategy with no accounts works too: its metrics come back as min, avg and max, which is how to study spreads or signals before trading them. Read the "recording-and-backtests" playbook first.`,
+      description: `Backtest a saved strategy on recorded order books, trades and funding. The app does the fills: orders arrive after a delay, walk the sizes that were really there, wait in the queue when resting, and pay fees. Stops, targets, triggers and trailing stops work, also attached to an entry; leverage above 1, hedged, iceberg, GTD and exchangeParams do not. The newest 30% of the recording is held back and an ordinary run says nothing about it. "final": true tests on that part. It can be done once, then the data counts as seen, so do it when you have finished changing the strategy. "variants" runs several settings of params on the development data and returns one line each. A strategy with no accounts works too: its metrics come back as min, avg and max, which is how to study spreads or signals before trading them. Read the "recording-and-backtests" playbook first.`,
       input: z.object({
         id: z.string(), final: z.boolean().optional(), hours: z.number().positive().optional().describe('only the most recent hours of development data'), delayMs: z.number().min(50).max(10_000).optional().describe('decision to exchange, default 250'),
         start: z.record(z.string(), z.record(z.string(), z.number().nonnegative())).optional().describe('starting balances by account name, e.g. {"Paper OKX": {"USDT": 5000, "BTC": 0.05}}; default 10000 of the quote currency'),
@@ -385,7 +414,7 @@ export function buildTools(host: ToolHost) {
     tool({
       name: 'layout_set',
       description: `Arrange the workspace on a grid 12 columns wide; one row is 40 px and about 18 rows fit on screen. "replace" swaps the whole layout, "add" keeps it. Widgets and their props:
-chart {exchange, symbol, timeframe} candles, with your open orders and fills if an account trades that exchange and symbol, and your chart_draw drawings | book {exchange, symbol} | watchlist {markets: [{exchange, symbol}]} | arbitrage {symbols, exchanges, sizeUsd} | funding {exchanges, symbols} | portfolio {} | orders {} | equity {} | strategy {id} status, log and start/stop | metric {strategy, keys: [names]} live chart of a strategy's metrics | news {query} | ticket {exchange, symbol, account} manual order form | prediction {exchange, outcomes: [{outcome, label}], title} | watches {} | recordings {} what is being recorded | note {markdown} | compare {markets: [{exchange, symbol, label}], timeframe} 2 to 4 prices on one scale, with their correlation | panel {id} your own HTML from panel_save.
+chart {exchange, symbol, timeframe} candles, with your open orders and fills if an account trades that exchange and symbol, and your chart_draw drawings | book {exchange, symbol} | watchlist {markets: [{exchange, symbol}]} | arbitrage {symbols, exchanges, sizeUsd} | funding {exchanges, symbols} | portfolio {} | orders {} | equity {} | strategy {id} status, log and start/stop | metric {strategy, keys: [names]} live chart of a strategy's metrics | news {query} the built-in headlines | feed {server, tool, arguments, minutes} live list of what an MCP tool returns, such as news, whale transfers or events, refreshed every few minutes (default 2). Call the tool once with mcp_call first, to choose arguments that give useful rows | ticket {exchange, symbol, account} manual order form | prediction {exchange, outcomes: [{outcome, label}], title} | watches {} | recordings {} what is being recorded | note {markdown} | compare {markets: [{exchange, symbol, label}], timeframe} 2 to 4 prices on one scale, with their correlation | panel {id} your own HTML from panel_save.
 Prefer these; use a panel only for something they cannot show. Give the main chart at least w 6, h 9.`,
       input: z.object({ mode: z.enum(['replace', 'add']), widgets: z.array(Widget).max(16) }),
       label: (a) => (a.mode === 'replace' ? 'Arranging the workspace' : 'Adding to the workspace'),
@@ -396,6 +425,15 @@ Prefer these; use a panel only for something they cannot show. Give the main cha
           if (w.kind === 'compare') await compareMarkets(markets, p.markets, p.timeframe);
           if (w.kind === 'watchlist') for (const m of p.markets ?? []) await markets.market(m.exchange, m.symbol);
           if (w.kind === 'strategy') p.id = strategies.get(p.id).id;
+          if (w.kind === 'feed') {
+            const t = host.mcp.tool(p.server, p.tool);
+            const name = `${p.server}/${p.tool}`;
+            if (t.annotations?.readOnlyHint !== true && !host.feeds.has(name)) {
+              const ok = await host.approve({ kind: 'tool', deskId: ctx.deskId, title: `Let a window keep calling ${p.tool} on ${p.server}`, why: String(t.description ?? '').slice(0, 300), lines: [{ label: 'Arguments', value: JSON.stringify(p.arguments ?? {}).slice(0, 1500) }] });
+              if (!ok) throw new Error('The user did not approve this feed.');
+              host.feeds.allow(name);
+            }
+          }
           if (w.kind === 'metric') p.strategy = strategies.get(p.strategy).id;
         }
         return host.layout(ctx.deskId, a.widgets, a.mode);

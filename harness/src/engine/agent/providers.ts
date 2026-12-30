@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
+import { isPicture, type Attachment } from '../../shared/files';
 import type { ProviderConfig } from '../../shared/types';
 
 export interface ToolDef {
@@ -22,9 +23,9 @@ export interface ToolCall {
  * History is append-only for the same reason, and because it keeps prompt caches valid.
  */
 export type Message =
-  | { role: 'user'; text: string }
-  | { role: 'assistant'; text: string; calls: ToolCall[]; raw?: { kind: 'anthropic' | 'openai'; baseUrl?: string; value: any } }
-  | { role: 'tool'; results: { id: string; text: string; error?: boolean }[]; note?: string };
+  | { role: 'user'; text: string; files?: Attachment[] }
+  | { role: 'assistant'; text: string; calls: ToolCall[]; raw?: { kind: 'anthropic' | 'openai'; baseUrl?: string; model?: string; value: any } }
+  | { role: 'tool'; results: { id: string; text: string; error?: boolean }[]; note?: string; files?: Attachment[] };
 
 export interface Reply {
   message: Extract<Message, { role: 'assistant' }>;
@@ -40,16 +41,44 @@ export interface Request {
   onText(delta: string): void;
 }
 
+export interface ModelInfo {
+  id: string;
+  name?: string;
+  /** Dollars per million tokens. */
+  input?: number;
+  output?: number;
+  context?: number;
+  /** ms */
+  created?: number;
+}
+
+const inText = (f: Attachment) => f.type === 'text/plain';
+/** What the user wrote, with text files written into it. Pictures and PDFs go next to it in each provider's own form. */
+const withText = (text: string, files?: Attachment[], blind = false) =>
+  [
+    ...(files ?? []).map((f) => inText(f) ? `<attached_file name="${f.name}">\n${f.data}\n</attached_file>` : blind ? `[The user attached "${f.name}", but this model cannot open ${isPicture(f.type) ? 'pictures' : 'PDFs'}. Tell them, and suggest another model or a text version.]` : ''),
+    text,
+  ].filter(Boolean).join('\n\n');
+const binary = (files?: Attachment[]) => (files ?? []).filter((f) => !inText(f));
+
+/** Only for models a person picks for this app: it needs tools, and an answer while they wait. */
+export function readOpenRouter(raw: any[]): ModelInfo[] {
+  return raw
+    .filter((m) => m.supported_parameters?.includes('tools') && !/:(batch|tee)$/.test(m.id) && Number(m.pricing?.prompt) >= 0 && (m.context_length ?? 0) >= 60_000)
+    .map((m) => ({ id: m.id, name: String(m.name ?? m.id), input: Number(m.pricing.prompt) * 1e6, output: Number(m.pricing.completion) * 1e6, context: m.context_length, created: (m.created ?? 0) * 1000 }))
+    .sort((a, b) => b.created - a.created);
+}
+
 export interface Provider {
   run(request: Request): Promise<Reply>;
-  models(): Promise<string[]>;
+  models(): Promise<ModelInfo[]>;
 }
 
 /** Presets for the settings page. Anything else that speaks the OpenAI chat format works as "custom". */
 export const PRESETS: { id: string; name: string; kind: 'anthropic' | 'openai'; baseUrl?: string; model: string; keyUrl?: string; local?: boolean }[] = [
   { id: 'anthropic', name: 'Anthropic', kind: 'anthropic', model: 'claude-opus-5-6', keyUrl: 'https://platform.claude.com/settings/keys' },
   { id: 'openai', name: 'OpenAI', kind: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-6.3-astra', keyUrl: 'https://platform.openai.com/api-keys' },
-  { id: 'openrouter', name: 'OpenRouter', kind: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'anthropic/claude-opus-5.6', keyUrl: 'https://openrouter.ai/keys' },
+  { id: 'openrouter', name: 'OpenRouter', kind: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: '', keyUrl: 'https://openrouter.ai/keys' },
   { id: 'deepseek', name: 'DeepSeek', kind: 'openai', baseUrl: 'https://api.deepseek.com', model: '', keyUrl: 'https://platform.deepseek.com/api_keys' },
   { id: 'google', name: 'Google Gemini', kind: 'openai', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: '', keyUrl: 'https://aistudio.google.com/apikey' },
   { id: 'xai', name: 'xAI', kind: 'openai', baseUrl: 'https://api.x.ai/v1', model: '', keyUrl: 'https://console.x.ai' },
@@ -70,20 +99,27 @@ class AnthropicProvider implements Provider {
   }
 
   async models() {
-    const out: string[] = [];
-    for await (const m of this.client.models.list()) out.push(m.id);
+    const out: ModelInfo[] = [];
+    for await (const m of this.client.models.list()) out.push({ id: m.id });
     return out;
+  }
+
+  private attached(files?: Attachment[]): Anthropic.Beta.BetaContentBlockParam[] {
+    return binary(files).map((f) => isPicture(f.type)
+      ? { type: 'image', source: { type: 'base64', media_type: f.type as 'image/png', data: f.data } }
+      : { type: 'document', title: f.name, source: { type: 'base64', media_type: 'application/pdf', data: f.data } });
   }
 
   private convert(messages: Message[]): Anthropic.Beta.BetaMessageParam[] {
     return messages.map((m) => {
-      if (m.role === 'user') return { role: 'user', content: m.text };
+      if (m.role === 'user') return { role: 'user', content: m.files?.length ? [...this.attached(m.files), { type: 'text' as const, text: withText(m.text, m.files) }] : m.text };
       if (m.role === 'tool') {
         return {
           role: 'user',
           content: [
             ...m.results.map((r) => ({ type: 'tool_result' as const, tool_use_id: r.id, content: r.text || '(empty)', is_error: r.error })),
-            ...(m.note ? [{ type: 'text' as const, text: m.note }] : []),
+            ...this.attached(m.files),
+            ...(m.note ? [{ type: 'text' as const, text: withText(m.note, m.files) }] : []),
           ],
         };
       }
@@ -142,30 +178,46 @@ class AnthropicProvider implements Provider {
 
 class OpenAIProvider implements Provider {
   private client: OpenAI;
+  /** Set once the model has refused a picture or PDF, so the rest of the turn goes on without them. */
+  private blind = false;
 
   constructor(private config: ProviderConfig, key: string) {
     this.client = new OpenAI({ apiKey: key || 'none', baseURL: config.baseUrl, timeout: 15 * 60_000 });
   }
 
   async models() {
-    const out: string[] = [];
-    for await (const m of this.client.models.list()) out.push(m.id.replace(/^models\//, ''));
-    return out.sort();
+    const raw: any[] = [];
+    for await (const m of this.client.models.list()) raw.push(m);
+    if (this.config.baseUrl?.includes('openrouter.ai')) return readOpenRouter(raw);
+    return raw.map((m) => ({ id: String(m.id).replace(/^models\//, '') })).sort((a, b) => a.id.localeCompare(b.id));
+  }
+
+  private content(text: string, files?: Attachment[]) {
+    const full = withText(text, files, this.blind);
+    const extra = this.blind ? [] : binary(files);
+    if (!extra.length) return full;
+    return [
+      { type: 'text', text: full },
+      ...extra.map((f) => {
+        const url = `data:${f.type};base64,${f.data}`;
+        return isPicture(f.type) ? { type: 'image_url', image_url: { url } } : { type: 'file', file: { filename: f.name, file_data: url } };
+      }),
+    ];
   }
 
   private convert(system: string, messages: Message[]): any[] {
     const out: any[] = [{ role: 'system', content: system }];
     for (const m of messages) {
-      if (m.role === 'user') out.push({ role: 'user', content: m.text });
+      if (m.role === 'user') out.push({ role: 'user', content: this.content(m.text, m.files) });
       else if (m.role === 'tool') {
         for (const r of m.results) out.push({ role: 'tool', tool_call_id: r.id, content: r.error ? `Error: ${r.text}` : r.text || '(empty)' });
-        if (m.note) out.push({ role: 'user', content: m.note });
+        if (m.note) out.push({ role: 'user', content: this.content(m.note, m.files) });
       } else {
         out.push({
           role: 'assistant',
           content: m.text || (m.calls.length ? null : '(no reply)'),
           ...(m.calls.length ? { tool_calls: m.calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.invalid ?? JSON.stringify(c.args ?? {}) } })) } : {}),
-          ...(m.raw?.kind === 'openai' && m.raw.baseUrl === this.config.baseUrl ? m.raw.value : {}),
+          ...(m.raw?.kind === 'openai' && m.raw.baseUrl === this.config.baseUrl && (m.raw.model ?? this.config.model) === this.config.model ? m.raw.value : {}),
         });
       }
     }
@@ -173,6 +225,17 @@ class OpenAIProvider implements Provider {
   }
 
   async run(req: Request): Promise<Reply> {
+    try {
+      return await this.once(req);
+    } catch (e: any) {
+      const sent = !this.blind && req.messages.some((m) => m.role !== 'assistant' && binary(m.files).length);
+      if (!sent || ![400, 404, 415, 422].includes(e?.status)) throw e;
+      this.blind = true;
+      return this.once(req);
+    }
+  }
+
+  private async once(req: Request): Promise<Reply> {
     const stream = await this.client.chat.completions.create(
       {
         model: this.config.model,
@@ -182,7 +245,7 @@ class OpenAIProvider implements Provider {
         stream_options: { include_usage: true },
         ...(this.config.effort ? { reasoning_effort: this.config.effort } : {}),
         // Claude only reuses the unchanged start of a conversation when asked to. Other models do it by themselves.
-        ...(this.config.baseUrl?.includes('openrouter.ai') && this.config.model.startsWith('anthropic/') ? ({ cache_control: { type: 'ephemeral' } } as object) : {}),
+        ...(this.config.baseUrl?.includes('openrouter.ai') && /^~?anthropic\//.test(this.config.model) ? ({ cache_control: { type: 'ephemeral' } } as object) : {}),
       },
       { signal: req.signal },
     );
@@ -236,7 +299,7 @@ class OpenAIProvider implements Provider {
     const visible = text.replace(/<think>[\s\S]*?<\/think>\s*/g, '');
     const raw = { ...(details.length ? { reasoning_details: details } : {}), ...(reasoning ? { reasoning_content: reasoning } : {}) };
     return {
-      message: { role: 'assistant', text: visible, calls: cut ? [] : parsed, raw: { kind: 'openai', baseUrl: this.config.baseUrl, value: raw } },
+      message: { role: 'assistant', text: visible, calls: cut ? [] : parsed, raw: { kind: 'openai', baseUrl: this.config.baseUrl, model: this.config.model, value: raw } },
       usage,
       stop: cut ? 'length' : parsed.length ? 'tools' : finish === 'content_filter' ? 'refusal' : 'end',
     };

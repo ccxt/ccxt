@@ -1,4 +1,5 @@
-import type { AccountConfig, AccountView, Approval, Limits, OrderIntent, OrderRecord, Settings } from '../shared/types';
+import { describeOrder, isExit, isTrailing, isWaiting } from '../shared/order';
+import type { AccountConfig, AccountView, Approval, Limits, OrderIntent, OrderRecord, OrderSupport, Settings } from '../shared/types';
 import { ExchangeBroker, PaperBroker, walkBook, type Broker, type BrokerState } from './brokers';
 import { Markets, type Book } from './markets';
 import { uid, type Store } from './store';
@@ -45,6 +46,64 @@ export function checkLimits(limits: Limits, order: Priced & { symbol: string }, 
   if (usage.lossUsd >= limits.maxDailyLossUsd) throw new RiskError(`The account is down ${money(usage.lossUsd)} today, at or past its ${money(limits.maxDailyLossUsd)} stop. Only orders that reduce a position are allowed.`);
 }
 
+/** Settings that would change what the limits were checked against. Anything else in exchangeParams is shown to the user. */
+const OWN_FIELDS = new Set(['symbol', 'instid', 'instrument', 'instrumentname', 'contract', 'contractcode', 'currencypair', 'market', 'pair', 'coin', 'productid', 'side', 'direction', 'posside', 'quantity', 'qty', 'orderqty', 'sz', 'size', 'basesize', 'quotesize', 'amount', 'volume', 'vol', 'cost', 'funds', 'notional', 'quoteorderqty', 'quoteqty', 'px', 'price', 'leverage', 'lever', 'account', 'accountid', 'subaccount', 'subaccountid', 'user', 'vaultaddress', 'address', 'method', 'tgtccy', 'marketunit', 'reduceonly', 'closefraction', 'closeposition', 'closeorder', 'apikey', 'recvwindow']);
+
+/** A price that is already behind the market would fire at once, which is never what was meant. */
+export function checkTriggers(o: OrderIntent, mid: number) {
+  const buying = o.side === 'buy';
+  if (o.triggerPrice !== undefined) {
+    o.triggerDirection ??= o.triggerPrice > mid ? 'above' : 'below';
+    if (o.triggerDirection === 'above' ? o.triggerPrice <= mid : o.triggerPrice >= mid) throw new RiskError(`The price is ${mid}, so a trigger ${o.triggerDirection} ${o.triggerPrice} would fire at once.`);
+  }
+  for (const [name, price, above] of [['stop loss', o.stopLossPrice, buying], ['take profit', o.takeProfitPrice, !buying]] as const) {
+    if (price !== undefined && (above ? price <= mid : price >= mid)) throw new RiskError(`The price is ${mid}, so this ${name} at ${price} would fire at once. To ${o.side}, it has to be ${above ? 'above' : 'below'} the price.`);
+  }
+  if (o.trailingAmount !== undefined && o.trailingAmount >= mid * 0.5) throw new RiskError(`trailingAmount ${o.trailingAmount} is a distance in price, and it is more than half the price (${mid}).`);
+}
+
+/** Refuses combinations that make no sense or that this market does not take. Pure, so it can be tested without an exchange. */
+export function checkShape(o: OrderIntent, support: OrderSupport, maxLeverage: number, now = Date.now()) {
+  const no = (text: string): never => { throw new RiskError(text); };
+  for (const key of ['price', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'trailingPercent', 'trailingAmount', 'trailingTriggerPrice', 'icebergAmount', 'leverage', 'expiresAt'] as const) {
+    if (o[key] !== undefined && !(Number.isFinite(o[key]) && o[key]! > 0)) no(`${key} must be a positive number.`);
+  }
+  for (const e of [o.stopLoss, o.takeProfit]) if (e && !(e.triggerPrice > 0 && (e.price === undefined || e.price > 0))) no('stopLoss and takeProfit need a positive triggerPrice.');
+  const conditions = [o.triggerPrice !== undefined, isExit(o), isTrailing(o)].filter(Boolean).length;
+  if (conditions > 1) no('An order can wait for one thing: a trigger price, a stop loss or take profit, or a trailing stop. Send them as separate orders.');
+  if (o.trailingPercent !== undefined && o.trailingAmount !== undefined) no('Give a trailing stop a percent or an amount, not both.');
+  if (o.trailingPercent !== undefined && o.trailingPercent >= 50) no('trailingPercent is in percent, so 1 means 1%. Values of 50 or more are refused.');
+  if (o.trailingTriggerPrice !== undefined && !isTrailing(o)) no('trailingTriggerPrice needs trailingPercent or trailingAmount.');
+  if ((o.stopLoss || o.takeProfit) && (isExit(o) || isTrailing(o))) no('This order already closes something, so it cannot carry a stopLoss or takeProfit of its own.');
+  if (o.postOnly && (o.type !== 'limit' || ['IOC', 'FOK'].includes(o.timeInForce ?? ''))) no('postOnly only works on limit orders that rest in the book.');
+  if (o.icebergAmount !== undefined && (o.type !== 'limit' || o.icebergAmount >= o.amount)) no('icebergAmount needs a limit order larger than the part it shows.');
+  if (o.timeInForce === 'GTD' ? !(o.expiresAt! > now) : o.expiresAt !== undefined) no('timeInForce GTD and a future expiresAt in ms belong together.');
+  if (o.hedged && !['swap', 'future'].includes(support.market)) no('hedged is for perpetuals and futures.');
+  if (o.leverage !== undefined && !['swap', 'future'].includes(support.market)) no('leverage is for perpetuals and futures.');
+  if (o.leverage !== undefined && o.leverage > maxLeverage) no(`This account allows up to ${maxLeverage}x leverage. Only the user can change that, in Settings.`);
+  if (o.leverage !== undefined && support.maxLeverage && o.leverage > support.maxLeverage) no(`${o.symbol} allows up to ${support.maxLeverage}x leverage.`);
+  if (o.marginMode && maxLeverage <= 1 && support.market === 'spot') no('Borrowing is off for this account, because its leverage limit is 1.');
+  for (const [key, value] of Object.entries(o.exchangeParams ?? {})) {
+    if (OWN_FIELDS.has(key.toLowerCase().replace(/[^a-z]/g, ''))) no(`exchangeParams cannot set "${key}". Use the order's own fields, which are checked against the limits.`);
+    if (!['string', 'number', 'boolean'].includes(typeof value)) no(`exchangeParams.${key} must be text, a number or true/false.`);
+  }
+  if (support.market === 'prediction') {
+    if (isWaiting(o) || o.stopLoss || o.takeProfit || o.exchangeParams || o.timeInForce || o.icebergAmount) no('Prediction markets take plain market and limit orders here.');
+    return;
+  }
+  if (!support.known) return;
+  const offers = Object.entries({ 'trigger orders': support.trigger, 'stop loss': support.stopLoss, 'take profit': support.takeProfit, 'stop loss or take profit attached to an entry': support.attached, 'trailing stops': support.trailing, 'iceberg orders': support.iceberg }).filter(([, v]) => v).map(([k]) => k);
+  const need = (ok: boolean, what: string) => { if (!ok) no(`This exchange does not take ${what} on ${o.symbol}. It takes: ${['market and limit orders', ...offers].join(', ')}.`); };
+  need(o.triggerPrice === undefined || support.trigger, 'trigger orders');
+  need(o.stopLossPrice === undefined || support.stopLoss, 'stop loss orders');
+  need(o.takeProfitPrice === undefined || support.takeProfit, 'take profit orders');
+  need(o.stopLossPrice === undefined || o.takeProfitPrice === undefined || support.both, 'a stop loss and a take profit in one order (send two orders)');
+  need(!isTrailing(o) || support.trailing, 'trailing stops');
+  need(!(o.stopLoss || o.takeProfit) || support.attached, 'a stop or target attached to an entry (place the entry, then send stopLossPrice or takeProfitPrice orders once it has filled)');
+  need(o.icebergAmount === undefined || support.iceberg, 'iceberg orders');
+  if (o.timeInForce && o.timeInForce !== 'GTC' && !support.timeInForce.includes(o.timeInForce)) no(`This exchange does not take ${o.timeInForce} on ${o.symbol}. It takes: ${['GTC', ...support.timeInForce].join(', ')}.`);
+}
+
 interface Account {
   config: AccountConfig;
   broker: Broker;
@@ -57,6 +116,8 @@ interface Account {
 export interface OrderHooks {
   settings(): Settings;
   approve(request: Omit<Approval, 'id' | 'expires'>): Promise<boolean>;
+  /** What the exchange did with orders the user approved. */
+  carriedOut?(text: string): void;
   notice(level: 'info' | 'warn' | 'critical', title: string, text: string, deskId?: string): void;
   changed(what: 'accounts' | 'orders'): void;
 }
@@ -81,7 +142,7 @@ export class Orders {
 
   setAccount(config: AccountConfig, secrets: Record<string, string> = {}) {
     void this.accounts.get(config.id)?.broker.close();
-    const broker = config.env === 'paper' ? new PaperBroker(config, this.markets, this.store) : new ExchangeBroker(config, secrets, this.markets);
+    const broker = config.env === 'paper' ? new PaperBroker(config, this.markets, this.store, (title, text) => this.hooks.notice('warn', title, `${text} (${config.name})`)) : new ExchangeBroker(config, secrets, this.markets);
     this.accounts.set(config.id, { config, broker, refreshed: 0 });
     void this.refresh(config.id);
   }
@@ -125,14 +186,26 @@ export class Orders {
     if (!(intent.amount > 0) || !Number.isFinite(intent.amount)) throw new RiskError('Amount must be a positive number.');
     if (intent.type === 'limit' && !(intent.price! > 0)) throw new RiskError('A limit order needs a price.');
     const market = await this.markets.market(exchange, intent.symbol);
+    if (market.expiry && market.expiry <= Date.now()) throw new RiskError(`${intent.symbol} has expired.`);
+    const special = isWaiting(intent) || intent.stopLoss || intent.takeProfit || intent.timeInForce || intent.expiresAt || intent.icebergAmount || intent.leverage !== undefined || intent.marginMode || intent.hedged || intent.exchangeParams || intent.trailingTriggerPrice;
+    if (special) checkShape(intent, await this.markets.support(exchange, intent.symbol), account.config.limits.maxLeverage ?? 3);
     const spec = { id: '', kind: 'book' as const, exchange, symbol: intent.symbol };
     const book: Book = await this.markets.read(spec);
     if (this.markets.age(spec) > 60_000) throw new RiskError(`Prices for ${intent.symbol} are ${Math.round(this.markets.age(spec) / 1000)} s old, so the order was not sent.`);
-    const levels = intent.side === 'buy' ? book.asks : book.bids;
+    const buying = intent.side === 'buy';
+    const levels = buying ? book.asks : book.bids;
     const best = levels[0]?.[0];
     if (!best) throw new RiskError(`Nobody is quoting ${intent.symbol} right now.`);
+    const mid = book.bids[0] && book.asks[0] ? (book.bids[0][0] + book.asks[0][0]) / 2 : best;
     let estimate = best;
-    if (intent.type === 'market') {
+    if (isWaiting(intent)) {
+      checkTriggers(intent, mid);
+      // It trades later, so it is valued at the price it waits for. With two prices, at the higher one.
+      const at = Math.max(intent.triggerPrice ?? 0, intent.stopLossPrice ?? 0, intent.takeProfitPrice ?? 0, intent.trailingTriggerPrice ?? 0) || best;
+      estimate = intent.type === 'limit' ? intent.price! : at;
+      const nearest = [intent.triggerPrice, intent.stopLossPrice, intent.takeProfitPrice].filter((p): p is number => p !== undefined);
+      if (intent.type === 'limit' && nearest.length && nearest.every((p) => (buying ? intent.price! > p * 1.05 : intent.price! < p * 0.95))) throw new RiskError(`Limit price ${intent.price} is more than 5% through the price it waits for (${nearest.join(' or ')}). That looks like a typing mistake.`);
+    } else if (intent.type === 'market') {
       const walk = walkBook(levels, intent.amount);
       if (walk.filled < intent.amount * 0.999) throw new RiskError(`The visible book is too thin for a market order of ${intent.amount}. Use a limit order or a smaller size.`);
       estimate = walk.average;
@@ -140,19 +213,41 @@ export class Orders {
       if (slip > 0.02 && !market.prediction) throw new RiskError(`A market order this size would slip ${(slip * 100).toFixed(1)}% through the book. Use a limit order or a smaller size.`);
     } else {
       estimate = intent.price!;
-      const bad = intent.side === 'buy' ? estimate > best * 1.05 : estimate < best * 0.95;
+      const bad = buying ? estimate > best * 1.05 : estimate < best * 0.95;
       if (bad && !market.prediction) throw new RiskError(`Limit price ${estimate} is more than 5% through the market (${best}). That looks like a typing mistake.`);
+    }
+    // Exits are judged from where the entry is expected to fill, not from today's price.
+    const from = intent.triggerPrice === undefined && intent.type === 'market' ? mid : estimate;
+    for (const [name, exit, above] of [['stopLoss', intent.stopLoss, !buying], ['takeProfit', intent.takeProfit, buying]] as const) {
+      if (exit && (above ? exit.triggerPrice <= from : exit.triggerPrice >= from)) throw new RiskError(`${name} at ${exit.triggerPrice} is on the wrong side of the entry (${from}). For a ${intent.side} it has to be ${above ? 'above' : 'below'}.`);
     }
     const min = market.limits?.amount?.min;
     if (min && intent.amount < min) throw new RiskError(`${intent.symbol} on ${exchange} needs at least ${min}.`);
-    const unit = await this.markets.usd(exchange, market.contract ? (market.inverse ? 'USD' : market.settle) : market.quote);
-    const valueUsd = intent.amount * (market.contractSize ?? 1) * (market.inverse ? 1 : estimate) * unit;
+    const size = intent.amount * (market.contractSize ?? 1);
+    let valueUsd: number;
+    if (market.option) {
+      // A bought option can lose its premium. A sold one can lose like the asset behind it, so it counts at the strike.
+      const premium = size * estimate * (await this.markets.usd(exchange, market.settle));
+      const held = account.state?.positions.find((p) => p.symbol === intent.symbol)?.amount ?? 0;
+      valueUsd = buying || held >= intent.amount * 0.999 ? premium : Math.max(premium, size * market.strike * (await this.markets.usd(exchange, market.quote)));
+    } else {
+      const unit = await this.markets.usd(exchange, market.contract ? (market.inverse ? 'USD' : market.settle) : market.quote);
+      valueUsd = size * (market.inverse ? 1 : estimate) * unit;
+    }
     const minCost = market.limits?.cost?.min;
     if (minCost && !market.contract && intent.amount * estimate < minCost) throw new RiskError(`${intent.symbol} on ${exchange} needs an order worth at least ${minCost} ${market.quote}.`);
-    const position = account.state?.positions.find((p) => p.symbol === intent.symbol);
-    const reducing = market.contract
-      ? Boolean(position && Math.sign(position.amount) === (intent.side === 'sell' ? 1 : -1) && Math.abs(position.amount) >= intent.amount * 0.999)
-      : intent.side === 'sell' && (account.state?.balances.find((b) => b.asset === market.base)?.total ?? 0) >= intent.amount * 0.999;
+    const covered = () => {
+      const position = account.state?.positions.find((p) => p.symbol === intent.symbol && Math.sign(p.amount) === (buying ? -1 : 1));
+      return market.contract
+        ? Boolean(position && Math.abs(position.amount) >= intent.amount * 0.999)
+        : !buying && !intent.marginMode && (account.state?.balances.find((b) => b.asset === market.base)?.total ?? 0) >= intent.amount * 0.999;
+    };
+    let reducing = covered();
+    if (isExit(intent) && !reducing && !intent.marginMode) {
+      await this.refresh(account.config.id); // the entry may have filled a second ago
+      reducing = covered();
+      if (!reducing) throw new RiskError(`There is no ${intent.symbol} ${market.contract ? 'position' : 'balance'} of ${intent.amount} to ${intent.side} with a stop loss or take profit. For an entry, attach stopLoss and takeProfit to the entry order instead.`);
+    }
     return { valueUsd, estimate, reducing };
   }
 
@@ -161,6 +256,8 @@ export class Orders {
     if (halted && origin.kind !== 'user') throw new RiskError(`Trading is halted (${halted.reason}). Only the user can resume it.`);
     if (account.config.env !== 'paper' && !account.view) throw new RiskError(`${account.config.name} has not reported a balance yet${account.error ? ` (${account.error})` : ''}, so its limits cannot be checked.`);
     checkLimits(account.config.limits, { ...priced, symbol: intent.symbol }, this.usage(account));
+    // It passes as a way out, so it has to stay one: by the time it fills, the position may be gone.
+    if (priced.reducing && intent.symbol.includes(':') && !intent.hedged) intent.reduceOnly = true;
   }
 
   /**
@@ -188,7 +285,7 @@ export class Orders {
     try {
       await checkAll();
       const live = legs.filter((l) => l.account.config.env !== 'paper');
-      const needsClick = origin.kind !== 'user' && live.some((l) => l.account.config.limits.mode === 'ask' || (origin.tainted && l.account.config.env === 'live'));
+      const needsClick = origin.kind !== 'user' && live.some((l) => l.account.config.limits.mode === 'ask' || (l.account.config.env === 'live' && (Boolean(origin.tainted) || l.intent.exchangeParams !== undefined)));
       if (needsClick) {
         // Do not hold the account while a person decides: their own orders must still get through.
         this.pending = this.pending.filter((p) => !reserved.includes(p));
@@ -199,15 +296,20 @@ export class Orders {
           title: legs.length === 1 ? `${legs[0].intent.side === 'buy' ? 'Buy' : 'Sell'} ${legs[0].intent.symbol}` : `${legs.length} orders together`,
           why: intents.map((i) => i.reason).filter(Boolean).join(' '),
           lines: legs.flatMap((l) => [
-            { label: `${l.account.config.name} (${l.account.config.env})`, value: `${l.intent.side} ${l.intent.amount} ${l.intent.symbol} ${l.intent.type === 'limit' ? `at ${l.intent.price}` : 'at market'}` },
+            { label: `${l.account.config.name} (${l.account.config.env})`, value: describeOrder(l.intent) },
             { label: 'Value', value: `$${l.priced!.valueUsd.toFixed(2)}, estimated price ${l.priced!.estimate.toPrecision(7)}` },
           ]),
         });
         if (!ok) throw new RiskError('The user did not approve this order.');
         release = await this.lock(ids);
-        await checkAll(); // the market, the limits or the halt switch may have moved while waiting
+        // The market, the limits or the halt switch may have moved while waiting.
+        await checkAll().catch((e) => {
+          this.hooks.carriedOut?.(`Approved, but not sent: ${e.message}`);
+          throw e;
+        });
       }
       const results = await Promise.all(legs.map((leg) => this.send(leg.account, leg.intent, leg.priced!, origin)));
+      if (needsClick) this.hooks.carriedOut?.(results.map((r) => `${r.side === 'buy' ? 'Buy' : 'Sell'} ${r.symbol}: ${r.status === 'rejected' ? `refused. ${r.error ?? ''}` : r.status === 'filled' ? `filled ${r.filled}${r.average ? ` at ${r.average}` : ''}` : `${r.status}, ${r.filled} of ${r.amount} filled`}`).join('\n'));
       const failed = results.filter((r) => r.status === 'rejected');
       if (failed.length && failed.length < results.length) {
         this.hooks.notice('critical', 'Only part of a paired trade went through', `${results.filter((r) => r.status !== 'rejected').map((r) => `${r.side} ${r.filled}/${r.amount} ${r.symbol} went through`).join('; ')}. ${failed.map((r) => `${r.side} ${r.symbol} failed: ${r.error}`).join('; ')}. You are holding an unhedged position.`, origin.deskId);
@@ -262,8 +364,8 @@ export class Orders {
     const record = this.records.find((r) => r.id === id || r.exchangeId === id);
     if (record) {
       const account = this.find(record.account);
-      await account.broker.cancel(record.exchangeId!, record.symbol);
-      Object.assign(record, await account.broker.status(record.exchangeId!, record.symbol).catch(() => ({ status: 'canceled' as const })));
+      await account.broker.cancel(record.exchangeId!, record.symbol, record.kind);
+      Object.assign(record, await account.broker.status(record.exchangeId!, record.symbol, record.kind).catch(() => ({ status: 'canceled' as const })));
       this.persist(record);
       void this.refresh(record.account);
       return record;
@@ -271,30 +373,40 @@ export class Orders {
     for (const account of this.accounts.values()) {
       const open = account.state?.open.find((o) => o.exchangeId === id);
       if (!open) continue;
-      await account.broker.cancel(id, open.symbol);
+      await account.broker.cancel(id, open.symbol, open.kind);
       void this.refresh(account.config.id);
       return { ...open, status: 'canceled' };
     }
     throw new Error(`No open order ${id}`);
   }
 
-  async cancelAll(): Promise<{ canceled: number; failed: string[] }> {
+  /** Cancels what could open new risk. Stops and targets stay, because without them open positions are unprotected. */
+  async cancelAll(): Promise<{ canceled: number; kept: number; failed: string[] }> {
     const failed: string[] = [];
     let canceled = 0;
+    let kept = 0;
     await Promise.all([...this.accounts.values()].map(async (account) => {
-      await this.refresh(account.config.id);
+      const { id } = account.config;
+      await this.refresh(id);
       if (account.error) failed.push(`${account.config.name}: ${account.error}`);
-      for (const o of account.state?.open ?? []) {
+      const open = account.state?.open ?? [];
+      // Some exchanges do not list every order. The ones sent from here are known anyway.
+      const unlisted = this.records.filter((r) => r.account === id && r.status === 'open' && r.exchangeId && !open.some((o) => o.exchangeId === r.exchangeId))
+        .map((r) => ({ exchangeId: r.exchangeId!, symbol: r.symbol, kind: r.kind, protective: isWaiting(r) && (isExit(r) || Boolean(r.reduceOnly) || (r.side === 'sell' && !r.symbol.includes(':') && isTrailing(r) && !r.marginMode)) }));
+      const wanted = [...open, ...unlisted].filter((o) => !o.protective);
+      kept += open.length + unlisted.length - wanted.length;
+      // All at once: every second a risky order stays open counts. CCXT spaces the requests as the exchange asks.
+      await Promise.all(wanted.map(async (o) => {
         try {
-          await account.broker.cancel(o.exchangeId, o.symbol);
+          await account.broker.cancel(o.exchangeId, o.symbol, o.kind);
           canceled++;
         } catch (e: any) {
           failed.push(`${account.config.name} ${o.symbol} ${o.exchangeId}: ${e.message}`);
         }
-      }
-      await this.refresh(account.config.id);
+      }));
+      await this.refresh(id);
     }));
-    return { canceled, failed };
+    return { canceled, kept, failed };
   }
 
   private async poll() {
@@ -310,8 +422,8 @@ export class Orders {
     if (!account) return;
     try {
       for (const record of this.records.filter((r) => r.account === id && r.status === 'open')) {
-        const now = await account.broker.status(record.exchangeId!, record.symbol).catch(() => undefined);
-        if (now && (now.status !== record.status || now.filled !== record.filled)) {
+        const now = await account.broker.status(record.exchangeId!, record.symbol, record.kind).catch(() => undefined);
+        if (now && (now.status !== record.status || now.filled !== record.filled || now.exchangeId !== record.exchangeId || now.kind !== record.kind)) {
           if (now.filled > record.filled) record.filledAt = Date.now();
           Object.assign(record, now);
           this.persist(record);
@@ -346,7 +458,9 @@ export class Orders {
         positions: state.positions,
         openOrders: state.open.map((o) => {
           const known = this.records.find((r) => r.exchangeId === o.exchangeId);
-          return known ?? { id: o.exchangeId, exchangeId: o.exchangeId, account: id, symbol: o.symbol, side: o.side, type: 'limit' as const, amount: o.amount, price: o.price, filled: o.filled, status: 'open' as const, feeUsd: 0, valueUsd: 0, source: 'outside this app', time: o.time };
+          if (known) return { ...known, level: o.level };
+          const { protective, ...rest } = o;
+          return { ...rest, id: o.exchangeId, account: id, status: 'open' as const, feeUsd: 0, valueUsd: 0, source: protective ? 'exit of another order' : 'outside this app' };
         }),
       };
     } catch (e: any) {

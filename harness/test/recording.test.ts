@@ -106,6 +106,37 @@ test('orders are refused for the reasons an exchange or the app would give', asy
   await assert.rejects(run(`side: 'sell', type: 'stop', amount: 1`), /not "stop"/);
   await assert.rejects(run(`side: 'sell', type: 'market', amount: 1, stopPrice: 90`), /"stopPrice"/);
 });
+test('a stop and target attached to an entry: the first to fire closes it, at what the book holds', async () => {
+  const entry = `{ account: 'P', symbol: 'BTC/USDT', side: 'buy', type: 'market', amount: 1, stopLoss: { triggerPrice: 95 }, takeProfit: { triggerPrice: 110 } }`;
+  const path = (rows: any[]) => replay(once(entry), { 'x|BTC/USDT': tape(byTime([book(0, 99, 100), ...rows, ...beats(60)])) });
+  // The market jumps over the stop to 90, so it fills at 90 and not at 95. The later rise must not sell again.
+  const fell = await path([book(10_000, 90, 91), book(20_000, 120, 121)]);
+  near(fell.balances.P.USDT, 10_000 - 100.1 + 90 * 0.999);
+  assert.deepEqual([fell.orders.filled, fell.orders.open, fell.balances.P.BTC], [2, 0, undefined]);
+  near((await path([book(10_000, 111, 112)])).balances.P.USDT, 10_000 - 100.1 + 111 * 0.999);
+  assert.equal((await path([book(10_000, 97, 98)])).orders.open, 1, 'still waiting');
+  // Only 1 of the 6 on the bid side is at the best price, so a stop walks the levels, and past them pays 1% more.
+  const thin = await path([['s', 10_000, null, null, [[90, 0.5]], [[91, 1]]]]);
+  near(thin.balances.P.USDT, 10_000 - 100.1 + (45 + 0.5 * 90 * 0.99) * 0.999);
+  assert.ok(thin.warnings.some((w) => /recorded depth/.test(w)));
+});
+test('trailing stops, triggers, IOC and FOK', async () => {
+  const run = (orders: string, rows: any[], over: Partial<ReplayInput> = {}) => replay(once(orders), { 'x|BTC/USDT': tape(byTime([book(0, 99, 100), ...rows, ...beats(60)])) }, { accounts: [{ name: 'P', exchange: 'x', start: { USDT: 10_000, BTC: 1 } }], ...over });
+  const o = (rest: string) => `{ account: 'P', symbol: 'BTC/USDT', ${rest} }`;
+  const trail = await run(o(`side: 'sell', type: 'market', amount: 1, trailingPercent: 10`), [book(10_000, 199.5, 200.5), book(20_000, 185, 186), book(30_000, 179, 180)]);
+  near(trail.balances.P.USDT, 10_000 + 179 * 0.999);
+  const breakout = await run(o(`side: 'buy', type: 'market', amount: 1, triggerPrice: 105, triggerDirection: 'above'`), [book(10_000, 105, 106)]);
+  near(breakout.balances.P.USDT, 10_000 - 106 * 1.001);
+  const limit = await run(o(`side: 'sell', type: 'limit', price: 94, amount: 1, stopLossPrice: 95`), [book(10_000, 90, 91), book(20_000, 95, 96)]);
+  near(limit.balances.P.USDT, 10_000 + 94 * 0.9995);
+  const ioc = await run(o(`side: 'buy', type: 'limit', price: 100, amount: 3, timeInForce: 'IOC'`), []);
+  assert.deepEqual([ioc.balances.P.BTC, ioc.orders.open], [2, 0]);
+  const fok = await run(o(`side: 'buy', type: 'limit', price: 100, amount: 3, timeInForce: 'FOK'`), []);
+  assert.deepEqual([fok.balances.P.BTC, fok.orders.canceled], [1, 1]);
+  assert.deepEqual((await run(o(`side: 'sell', type: 'market', amount: 1, stopLossPrice: 120`), [])).rejections, { 'its trigger price was already passed': 1 });
+  await assert.rejects(run(o(`side: 'buy', type: 'market', amount: 1, leverage: 3`), []), /leverage/);
+  await assert.rejects(run(o(`side: 'buy', type: 'market', amount: 1, hedged: true`), []), /"hedged"/);
+});
 test('perpetuals: contract size, profit and funding', async () => {
   const code = `function onTick(ctx) { ctx.state.n = (ctx.state.n || 0) + 1; const o = (side, reduceOnly) => ({ orders: [{ account: 'P', symbol: 'BTC/USDT:USDT', side, type: 'market', amount: 100, reduceOnly }] }); if (ctx.state.n === 1) return o('buy'); if (ctx.state.n === 40) return o('sell', true); }`;
   const deep = (t: number, bid: number) => ['s', t, null, null, [[bid, 1000]], [[bid + 1, 1000]]];

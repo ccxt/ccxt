@@ -21,7 +21,8 @@ How much to record: an hour checks that the code works. A few days shows quiet a
 - Resting limit orders join the back of the queue at their price and fill from recorded trades. The queue model is careful, so real fills may be somewhat better, never count on it.
 - Fees are the exchange's standard rates in the recording. Funding is paid when due. Perpetuals use 1x margin.
 - A gap in a recording pauses the strategy.
-- Only market and limit orders. Others stop the replay with an error.
+- Stop losses, take profits, triggers and trailing stops work as live, alone or attached to an entry (`stopLoss`, `takeProfit`). They sit at the exchange, so they fire without the delay, when the middle of the book reaches their price. The fill is then whatever the book held, so a fast market fills them worse than their price.
+- IOC, FOK and postOnly work. Leverage above 1, `hedged`, `icebergAmount`, GTD and `exchangeParams` stop the replay with an error.
 
 ## Starting balances
 

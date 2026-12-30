@@ -94,7 +94,7 @@ export class Mcp {
     const result: any = await this.get(server).client!.callTool({ name, arguments: args }, { timeout: 120_000 });
     const text = (result.content ?? []).map((c: any) => (c.type === 'text' ? c.text : `[${c.type}]`)).join('\n');
     if (result.isError) throw new Error(text.slice(0, 2000));
-    return text;
+    return text || (result.structuredContent ? JSON.stringify(result.structuredContent) : '');
   }
 
   async subscribe(server: string, event: string, args: Record<string, unknown> | undefined, onEvent: (text: string) => void) {

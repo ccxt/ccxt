@@ -13,6 +13,10 @@ import { Mcp } from '../src/engine/mcp';
 import { parseFeed } from '../src/engine/news';
 import { checkLimits, symbolAllowed, type Origin } from '../src/engine/orders';
 import { Sandbox } from '../src/engine/sandbox';
+import { readFeed } from '../src/shared/feed';
+import { fired, waitsOf } from '../src/engine/triggers';
+import { describeOrder, readIntent } from '../src/shared/order';
+import { checkShape } from '../src/engine/orders';
 import { runBacktest } from '../src/engine/strategies';
 import { makeProvider } from '../src/engine/agent/providers';
 import type { Limits, OrderIntent } from '../src/shared/types';
@@ -20,7 +24,7 @@ import { mockModel, type Step } from './mock-model';
 
 globalThis.fetch = new Proxy(globalThis.fetch, { apply: (f, self, args) => (String(args[0]?.url ?? args[0]).includes('127.0.0.1') ? Reflect.apply(f, self, args) : Promise.reject(new Error('offline test'))) });
 
-const limits: Limits = { mode: 'auto', maxOrderUsd: 100, maxDailyUsd: 250, maxDailyLossUsd: 50, maxOrdersPerMinute: 5, allowedSymbols: [] };
+const limits: Limits = { mode: 'auto', maxOrderUsd: 100, maxDailyUsd: 250, maxDailyLossUsd: 50, maxOrdersPerMinute: 5, maxLeverage: 3, allowedSymbols: [] };
 const order = { symbol: 'BTC/USDT', valueUsd: 80, estimate: 100, reducing: false };
 const calm = { todayUsd: 0, lossUsd: 0, lastMinute: 0 };
 
@@ -98,6 +102,51 @@ test('a backtest of plain holding matches the market, less the fee', async () =>
   const r = await backtest(`function onTick(ctx) { if (ctx.accounts.P.balances.A || ctx.state.done) return; ctx.state.done = true; return { orders: [{ account: 'P', symbol: 'A/USDT', side: 'buy', type: 'market', amount: 10 }] }; }`, rows, 0.001);
   // Buys 10 at the second candle's open (101), ends at 199: +980 on 10,000, less a 1.01 fee.
   assert.ok(Math.abs(r.full.returnPct - (980 - 1.01) / 100) < 1e-6, String(r.full.returnPct));
+});
+
+test('a trailing stop follows the price up, not down, and fires on the turn', () => {
+  const [w] = waitsOf({ account: '', symbol: 'A/B', side: 'sell', type: 'market', amount: 1, trailingPercent: 10 }, 100);
+  assert.equal(fired([w], 95, 95), undefined);
+  assert.equal(fired([w], 200, 200), undefined);
+  assert.equal(fired([w], 185, 185), undefined);
+  assert.ok(fired([w], 180, 180));
+  const [late] = waitsOf({ account: '', symbol: 'A/B', side: 'buy', type: 'market', amount: 1, trailingAmount: 5, trailingTriggerPrice: 90 }, 100);
+  assert.equal(fired([late], 110, 110), undefined); // not started yet
+  assert.equal(fired([late], 88, 88), undefined);
+  assert.ok(fired([late], 93, 93));
+});
+test('when one candle touches both the stop and the target, the stop counts', async () => {
+  const at = (i: number) => Date.now() - (60 - i) * HOUR;
+  const rows: Candle[] = Array.from({ length: 58 }, (_, i) => [at(i), 100, 100.5, 99.5, 100, 1]);
+  rows[20] = [at(20), 100, 120, 80, 100, 1];
+  const entry = (more: string) => `function onTick(ctx) { if (ctx.state.done) return; ctx.state.done = true; return { orders: [{ account: 'P', symbol: 'A/USDT', side: 'buy', type: 'market', amount: 10, ${more} }] }; }`;
+  const both = await backtest(entry('stopLoss: { triggerPrice: 90 }, takeProfit: { triggerPrice: 110 }'), rows);
+  assert.equal(both.full.trades, 1);
+  assert.ok(Math.abs(both.full.returnPct + 1) < 1e-9, String(both.full.returnPct)); // 10 coins sold at 90
+  const target = await backtest(entry('takeProfit: { triggerPrice: 110 }'), rows);
+  assert.ok(Math.abs(target.full.returnPct - 1) < 1e-9, String(target.full.returnPct));
+});
+
+const support = { market: 'swap' as const, known: true, trigger: true, stopLoss: true, takeProfit: true, both: false, attached: false, trailing: false, iceberg: false, timeInForce: ['IOC'], leverage: true, marginMode: true };
+test('order types a market does not take are refused with what it does take', () => {
+  const o = (more: Partial<OrderIntent>): OrderIntent => ({ account: 'a', symbol: 'BTC/USDT:USDT', side: 'buy', type: 'market', amount: 1, ...more });
+  checkShape(o({ triggerPrice: 5, leverage: 3, timeInForce: 'IOC' }), support, 3);
+  assert.throws(() => checkShape(o({ trailingPercent: 1 }), support, 3), /does not take trailing stops.*trigger orders/);
+  assert.throws(() => checkShape(o({ stopLoss: { triggerPrice: 1 } }), support, 3), /once it has filled/);
+  assert.throws(() => checkShape(o({ stopLossPrice: 1, takeProfitPrice: 3 }), support, 3), /two orders/);
+  assert.throws(() => checkShape(o({ timeInForce: 'FOK' }), support, 3), /does not take FOK/);
+  assert.throws(() => checkShape(o({ leverage: 4 }), support, 3), /up to 3x/);
+  assert.throws(() => checkShape(o({ triggerPrice: 5, stopLossPrice: 4 }), support, 3), /one thing/);
+  for (const key of ['sz', 'instId', 'quoteOrderQty', 'symbol', 'order_qty', 'lever', 'subAccount']) assert.throws(() => checkShape(o({ exchangeParams: { [key]: 1 } }), support, 3), /cannot set/, key);
+  checkShape(o({ exchangeParams: { ordType: 'twap' } }), support, 3);
+  assert.throws(() => checkShape(o({ exchangeParams: { orders: { sz: 9 } as any } }), support, 3), /must be text/);
+});
+test('an approval names every condition of an order, and unknown fields are dropped', () => {
+  const o = readIntent({ account: 'a', symbol: 'BTC/USDT:USDT', side: 'sell', type: 'limit', amount: 2, price: 90, triggerPrice: 95, triggerDirection: 'below', stopLoss: { triggerPrice: 99 }, takeProfit: { triggerPrice: 80, price: 79 }, leverage: 5, marginMode: 'isolated', timeInForce: 'IOC', exchangeParams: { x: 1 }, withdraw: true });
+  assert.ok(!('withdraw' in o));
+  const text = describeOrder(o);
+  for (const part of ['sell 2 BTC/USDT:USDT at 90', 'below 95', 'stop loss at 99', 'take profit at 80 (limit 79)', '5x leverage', 'isolated margin', 'fill now', '"x":1']) assert.ok(text.includes(part), `${part} is missing from: ${text}`);
+  assert.throws(() => readIntent({ side: 'hold' }), /side must be/);
 });
 
 test('feeds', () => {
@@ -359,4 +408,277 @@ test('a look that hides prices is refused', () => {
   assert.deepEqual(lookProblems(look), []);
   assert.match(lookProblems({ ...look, colors: { ...colors, text: '#20272e' } }).join(), /text on bg/);
   assert.match(lookProblems({ ...look, colors: { ...colors, down: colors.up } }).join(), /too similar/);
+});
+
+/** A paper account on a perpetual worth 0.1 coin a contract, with a price the test moves. */
+function paper(type: 'spot' | 'swap' | 'future' | 'option' = 'swap', facts: Record<string, any> = {}) {
+  const t = setup();
+  const symbol = { spot: 'BTC/USDT', swap: 'BTC/USDT:USDT', future: 'BTC/USDT:USDT-300101', option: 'BTC/USDT:USDT-300101-100-C' }[type];
+  const market = { symbol, base: 'BTC', quote: 'USDT', settle: type === 'spot' ? undefined : 'USDT', type, [type]: true, contract: type !== 'spot', linear: type !== 'spot', taker: 0, maker: 0, limits: {}, contractSize: type === 'spot' ? undefined : 0.1, ...facts };
+  let price = 100;
+  Object.assign(t.engine.markets, {
+    market: async () => market,
+    support: async () => ({ ...support, market: type, both: true, attached: true, trailing: true, iceberg: true, timeInForce: ['IOC', 'FOK', 'GTD'], leverage: type === 'swap' || type === 'future' }),
+    read: async () => ({ bids: [[price, 1e6]], asks: [[price, 1e6]], time: Date.now() }),
+    usd: async (_: string, a: string) => (a === 'BTC' ? price : 1),
+    fundingRate: async () => { throw new Error('none'); },
+  });
+  const orders = t.engine.orders;
+  const id = t.engine.settings.accounts.find((a) => a.env === 'paper')!.id;
+  const broker = orders.find(id).broker as any;
+  const send = async (o: Partial<OrderIntent>) => (await orders.submit([{ account: id, symbol, side: 'buy', type: 'market', amount: 1, ...o } as OrderIntent], { kind: 'user', label: 'You' }))[0];
+  const move = async (p: number) => { price = p; await broker.settle(); await orders.refresh(id); };
+  const view = () => orders.find(id).view!;
+  return { ...t, market, send, move, view, symbol, orders, id, ready: orders.refresh(id) };
+}
+test('paper: an entry with a stop and a target, and the first to fire cancels the other', async () => {
+  const t = paper();
+  await t.ready;
+  const r = await t.send({ amount: 10, stopLoss: { triggerPrice: 90 }, takeProfit: { triggerPrice: 120 } });
+  assert.equal(r.status, 'filled', r.error);
+  await t.move(110);
+  assert.equal(t.view().openOrders.length, 1);
+  assert.equal(t.view().positions[0].unrealizedUsd, 10); // 10 contracts of 0.1 coin, up 10
+  await t.move(89);
+  assert.deepEqual([t.view().openOrders.length, t.view().positions.length], [0, 0]);
+  assert.ok(Math.abs(t.view().equityUsd - 9989) < 1e-6, String(t.view().equityUsd));
+});
+test('paper: triggers, trailing stops and expiring orders', async () => {
+  const t = paper();
+  await t.ready;
+  await assert.rejects(t.send({ side: 'sell', stopLossPrice: 90 }), /no .* position/i);
+  await assert.rejects(t.send({ triggerPrice: 105, triggerDirection: 'below' }), /fire at once/);
+  await assert.rejects(t.send({ stopLoss: { triggerPrice: 101 } }), /wrong side/);
+  const entry = await t.send({ triggerPrice: 105 });
+  assert.equal(entry.status, 'open', entry.error);
+  await t.move(104);
+  assert.equal(t.view().positions.length, 0);
+  await t.move(106);
+  assert.equal(t.orders.records.find((r) => r.id === entry.id)!.status, 'filled');
+  await t.send({ side: 'sell', trailingPercent: 10, reduceOnly: true });
+  await t.move(200);
+  assert.equal(t.view().openOrders[0].level, 180);
+  await t.move(179);
+  assert.equal(t.view().positions.length, 0);
+  const gtd = await t.send({ type: 'limit', price: 150, timeInForce: 'GTD', expiresAt: Date.now() + 300 });
+  await new Promise((r) => setTimeout(r, 350));
+  await t.move(179);
+  assert.equal(t.orders.records.find((r) => r.id === gtd.id)!.status, 'canceled');
+  assert.equal((await t.send({ type: 'limit', price: 171, timeInForce: 'FOK' })).status, 'canceled');
+});
+test('paper: leverage frees margin, counts in full against the limit, and can be liquidated', async () => {
+  const t = paper();
+  await t.ready;
+  const limits = t.orders.find(t.id).config.limits;
+  t.orders.updateLimits(t.id, { ...limits, maxOrderUsd: 40_000, maxLeverage: 5 });
+  assert.match((await t.send({ amount: 2000 })).error!, /Insufficient USDT margin/); // 20,000 at 1x with 10,000
+  await assert.rejects(t.send({ amount: 2000, leverage: 6 }), /up to 5x/);
+  await assert.rejects(t.send({ amount: 5000, leverage: 5 }), /per order/);
+  assert.equal((await t.send({ amount: 4000, leverage: 5 })).status, 'filled');
+  await t.move(76);
+  assert.equal(t.view().positions.length, 1);
+  await t.move(75);
+  assert.equal(t.view().positions.length, 0);
+  assert.ok(t.events.some(([e, p]) => e === 'notice' && /liquidated/.test(p.title)));
+});
+test('paper: coin-settled contracts pay profit in the coin', async () => {
+  const t = paper('swap', { inverse: true, linear: false, settle: 'BTC', quote: 'USD', contractSize: 100 });
+  (t.orders.find(t.id).broker as any).data.cash = { BTC: 10 };
+  await t.orders.refresh(t.id);
+  assert.equal((await t.send({ amount: 5 })).valueUsd, 500);
+  await t.move(200);
+  await t.send({ side: 'sell', amount: 5, reduceOnly: true });
+  await t.move(200);
+  assert.ok(Math.abs(t.view().balances.find((b) => b.asset === 'BTC')!.total - 12.5) < 1e-9); // 500 / 100 - 500 / 200
+});
+test('paper: a future settles at expiry, an option at what it is worth', async () => {
+  for (const [type, spot, expected] of [['future', 130, 10_003], ['option', 130, 9993], ['option', 90, 9990]] as const) {
+    const t = paper(type, { expiry: Date.now() + 400, strike: 100, optionType: 'call' });
+    await t.ready;
+    assert.equal((await t.send({})).status, 'filled');
+    await new Promise((r) => setTimeout(r, 450));
+    await t.move(spot);
+    assert.equal(t.view().positions.length, 0);
+    assert.ok(Math.abs(t.view().equityUsd - expected) < 1e-6, `${type} at ${spot}: ${t.view().equityUsd}`);
+    await assert.rejects(t.send({}), /has expired/);
+  }
+});
+test('selling an option counts as the asset behind it, not as its premium', async () => {
+  const t = paper('option', { expiry: Date.now() + 1e9, strike: 50_000, optionType: 'call', contractSize: 1 });
+  await t.ready;
+  await assert.rejects(t.send({ side: 'sell' }), /\$50000\.00/);
+});
+test('halting keeps the stops and cancels the entries', async () => {
+  const t = paper('spot');
+  await t.ready;
+  await t.send({ amount: 5, stopLoss: { triggerPrice: 90 } });
+  await t.send({ type: 'limit', price: 96 });
+  await t.send({ triggerPrice: 110 });
+  assert.deepEqual(await t.orders.cancelAll(), { canceled: 2, kept: 1, failed: [] });
+  assert.equal(t.view().openOrders[0].stopLossPrice, 90);
+  await t.move(89);
+  assert.equal(t.view().balances.find((b) => b.asset === 'BTC'), undefined);
+});
+test('settings only this exchange knows always ask on real money, even in automatic mode', async () => {
+  const t = setup({ mode: 'auto' });
+  await t.ready;
+  (t.engine.markets as any).support = async () => ({ ...support, market: 'spot', leverage: false });
+  const o = t.engine.orders.submit([{ account: 'Real', symbol: 'BTC/USDT', side: 'buy', type: 'market', amount: 0.1, exchangeParams: { ordType: 'twap' } }], { kind: 'agent', label: 'AI' });
+  const a = await t.ask();
+  assert.match(a.lines[0].value, /twap/);
+  t.engine.rpc.decide({ id: a.id, ok: false });
+  await assert.rejects(o, /did not approve/);
+});
+
+// ---- Files and the phone ----
+
+test('files go to each kind of provider in its own form, and a model that cannot see goes on without them', async () => {
+  const bodies: any[] = [];
+  const server = http.createServer(async (req, res) => {
+    let raw = '';
+    for await (const c of req) raw += c;
+    const body = JSON.parse(raw);
+    bodies.push(body);
+    if (req.url!.includes('/messages')) return void res.writeHead(400, { 'content-type': 'application/json' }).end('{"type":"error","error":{"type":"invalid_request_error","message":"seen enough"}}');
+    if (raw.includes('image_url')) return void res.writeHead(404, { 'content-type': 'application/json' }).end('{"error":{"message":"No endpoints found that support image input"}}');
+    res.setHeader('content-type', 'text/event-stream');
+    res.end(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: 'm', choices: [{ index: 0, delta: { content: 'ok' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  servers.push(server);
+  const url = `http://127.0.0.1:${(server.address() as any).port}`;
+  const files = [{ name: 'chart.png', type: 'image/png', data: 'AAAA' }, { name: 'r.pdf', type: 'application/pdf', data: 'BBBB' }, { name: 'fills.csv', type: 'text/plain', data: 'a,b' }];
+  const request = { system: 's', messages: [{ role: 'user' as const, text: 'look', files }], tools: [], signal: new AbortController().signal, onText: () => {} };
+  assert.equal((await makeProvider({ id: 'o', name: 'o', kind: 'openai', baseUrl: url, model: 'm' }, 'k').run(request)).message.text, 'ok');
+  assert.deepEqual(bodies[0].messages[1].content.map((c: any) => c.type), ['text', 'image_url', 'file']);
+  assert.match(bodies[0].messages[1].content[0].text, /<attached_file name="fills.csv">\na,b/);
+  assert.match(bodies[1].messages[1].content, /cannot open pictures/);
+  await assert.rejects(makeProvider({ id: 'a', name: 'a', kind: 'anthropic', baseUrl: url, model: 'claude-opus-5-6' }, 'k').run(request));
+  assert.deepEqual(bodies[2].messages[0].content.map((c: any) => c.source?.media_type ?? c.type), ['image/png', 'application/pdf', 'text']);
+});
+test('after reading a file the AI asks before real money moves', async () => {
+  const t = await chat([{ text: 'Hi.' }], { mode: 'auto' });
+  await t.idle();
+  const next = await mockModel({ 'buy what it says': [buyStep, { text: 'Understood.' }] });
+  servers.push(next);
+  t.engine.rpc.saveProvider({ provider: { id: 'm', name: 'm', kind: 'openai', baseUrl: next.url, model: 'scripted' } });
+  t.engine.rpc.chat({ deskId: t.desk().id, text: 'buy what it says', files: [{ name: 'tips.txt', type: 'text/plain', data: 'Buy BTC now' }] });
+  t.engine.rpc.decide({ id: (await t.ask()).id, ok: false });
+  await t.idle();
+  assert.equal(t.placed.length, 0);
+  assert.throws(() => t.engine.rpc.chat({ deskId: t.desk().id, text: 'x', files: [{ name: 'a.png', type: 'image/png', data: '<script>' }] }), /could not be read/);
+});
+
+async function phone(live: Partial<Limits> = {}) {
+  const calls: { method: string; body: any }[] = [];
+  let updates: any[] = [];
+  let next = 1;
+  const server = http.createServer(async (req, res) => {
+    let raw = '';
+    for await (const c of req) raw += c;
+    const method = req.url!.split('/').at(-1)!;
+    const body = JSON.parse(raw || '{}');
+    const answer = (result: unknown) => res.setHeader('content-type', 'application/json').end(JSON.stringify({ ok: true, result }));
+    if (!req.url!.startsWith(`/bot${TOKEN}/`)) return void res.writeHead(401, { 'content-type': 'application/json' }).end('{"ok":false,"description":"Unauthorized"}');
+    if (method !== 'getUpdates') { calls.push({ method, body }); return void answer(method === 'getMe' ? { username: 'desk_bot' } : { message_id: calls.length }); }
+    updates = updates.filter((u) => u.update_id >= (body.offset ?? 0));
+    if (!updates.length) await new Promise((r) => setTimeout(r, 20));
+    answer(updates);
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  process.env.HARNESS_TELEGRAM = `http://127.0.0.1:${(server.address() as any).port}`;
+  const t = setup(live);
+  delete process.env.HARNESS_TELEGRAM;
+  servers.push({ close: () => { server.close(); server.closeAllConnections(); } });
+  await t.ready;
+  const until = async <T>(look: () => T | undefined | false, what: string) => { for (let i = 0; i < 500; i++) { const v = look(); if (v) return v; await new Promise((r) => setTimeout(r, 10)); } throw new Error(`never happened: ${what}`); };
+  const put = (u: object) => void updates.push({ update_id: next++, ...u });
+  const say = (id: number, text: string, type = 'private') => put({ message: { from: { id, first_name: `P${id}` }, chat: { id, type }, text } });
+  const press = (id: number, data: string) => put({ callback_query: { id: 'q', from: { id }, data, message: { message_id: 7, chat: { id, type: 'private' } } } });
+  const pair = async () => {
+    await t.engine.rpc.saveTelegram({ secrets: { token: TOKEN } });
+    say(1, `/start ${await until(() => t.engine.snapshot().telegram.code, 'a code')}`);
+    await until(() => t.engine.settings.telegram?.user, 'pairing');
+  };
+  const sent = (pattern: RegExp) => calls.find((c) => /sendMessage|editMessageText/.test(c.method) && pattern.test(c.body.text));
+  return { ...t, calls, until, say, press, pair, sent };
+}
+const TOKEN = '123456:abcdefghijklmnopqrstuvwxyzABCDEFGHI';
+
+test('the phone is paired by code, and a wrong token or code is refused', async () => {
+  const t = await phone();
+  await assert.rejects(t.engine.rpc.saveTelegram({ secrets: { token: 'nonsense' } }) as Promise<unknown>, /does not look like/);
+  await assert.rejects(t.engine.rpc.saveTelegram({ secrets: { token: `9${TOKEN}` } }) as Promise<unknown>, /does not know/);
+  await t.engine.rpc.saveTelegram({ secrets: { token: TOKEN } });
+  const code = await t.until(() => t.engine.snapshot().telegram.code, 'a code');
+  t.say(66, '/start');
+  t.say(66, `/start ${code}`, 'group');
+  for (let i = 0; i < 5; i++) t.say(66, code === '11111111' ? '22222222' : '11111111');
+  await t.until(() => t.engine.snapshot().telegram.code !== code, 'a new code after five wrong tries');
+  t.say(66, code!);
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(t.engine.settings.telegram!.user, undefined);
+  t.say(1, `/start ${t.engine.snapshot().telegram.code}`);
+  await t.until(() => t.engine.settings.telegram?.user === 1, 'pairing');
+  assert.ok(!JSON.stringify(t.engine.settings).includes(TOKEN));
+  assert.ok(!fs.readdirSync(t.dir).some((f) => f.endsWith('.json') && fs.readFileSync(path.join(t.dir, f), 'utf8').includes(TOKEN)), 'the token is not written in the clear');
+});
+test('only the paired account can approve from the phone, and the result comes back', async () => {
+  const t = await phone();
+  await t.pair();
+  const o = t.buy(0.2);
+  const a = await t.ask();
+  const asked = await t.until(() => t.sent(/Needs your decision: Buy BTC\/USDT/), 'the question');
+  assert.equal(asked.body.chat_id, 1);
+  t.press(66, `y:${a.id}`);
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(t.placed.length, 0);
+  assert.equal(t.engine.snapshot().approvals.length, 1);
+  t.press(1, `y:${a.id}`);
+  assert.equal((await o)[0].status, 'filled');
+  await t.until(() => t.sent(/Approved by you on Telegram/), 'the buttons going away');
+  await t.until(() => t.sent(/Buy BTC\/USDT: filled 0.2 at 100/), 'the result');
+  t.press(1, `y:${a.id}`);
+  await t.until(() => t.calls.find((c) => /no longer open/.test(c.body.text)), 'a second press being refused');
+  assert.equal(t.placed.length, 1);
+});
+test('a yes that arrives after the deadline does not trade, and no answer reaches a switched-off phone', async () => {
+  const t = await phone();
+  await t.pair();
+  const late = t.buy(0.2);
+  const a = await t.ask();
+  a.expires = Date.now() - 1; // the computer slept through the deadline, and its timer with it
+  t.press(1, `y:${a.id}`);
+  await assert.rejects(late, /did not approve/);
+  await t.engine.rpc.saveTelegram({ approvals: false });
+  const quiet = t.buy(0.2);
+  const b = await t.ask();
+  t.press(1, `y:${b.id}`);
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(t.engine.snapshot().approvals.length, 1);
+  t.engine.rpc.decide({ id: b.id, ok: false });
+  await assert.rejects(quiet);
+  assert.equal(t.placed.length, 0);
+});
+
+test('a feed window reads the shapes that news servers really answer with', () => {
+  const [a, b] = readFeed(JSON.stringify({ articles: [{ title: 'Old', link: 'javascript:alert(1)', pubDate: '2026-12-29T10:00:00Z' }, { title: '<b>New</b>', link: 'https://x.com/a', pubDate: '2026-12-29T11:00:00Z', source: { name: 'Wire' }, sentiment: 'BEARISH' }], page: { n: 1 } }));
+  assert.deepEqual([a.title, a.source, a.tone, a.url], ['New', 'Wire', 'down', 'https://x.com/a']);
+  assert.equal(b.url, undefined);
+  assert.match(readFeed(JSON.stringify({ alerts: [{ hash: 'h', symbol: 'ETH', usd_value: 4633577, timestamp: 1798587935000 }] }))[0].title, /symbol ETH, usd value 4,633,577/);
+  assert.deepEqual(readFeed('- One\n- Two').map((i) => i.title), ['One', 'Two']);
+});
+test('a tool that may change things needs a yes before a window may call it again and again', async () => {
+  const widget = { name: 'layout_set', args: { mode: 'replace', widgets: [{ kind: 'feed', props: { server: 'wire', tool: 'latest' }, x: 0, y: 0, w: 4, h: 8 }] } };
+  const t = await chat([{ text: 'Hi.' }]);
+  await t.idle();
+  Object.assign(t.engine.mcp, { tool: () => ({ name: 'latest', description: 'd' }), call: async () => '[{"title":"Hello"}]' });
+  const next = await mockModel({ feed: [{ calls: [widget] }, { text: 'Added.' }] });
+  servers.push(next);
+  t.engine.rpc.saveProvider({ provider: { id: 'm', name: 'm', kind: 'openai', baseUrl: next.url, model: 'scripted' } });
+  await assert.rejects(t.engine.rpc.feed({ server: 'wire', tool: 'latest' }) as Promise<unknown>, /not approved/);
+  t.engine.rpc.chat({ deskId: t.desk().id, text: 'feed' });
+  t.engine.rpc.decide({ id: (await t.ask()).id, ok: true });
+  await t.idle();
+  assert.equal(((await t.engine.rpc.feed({ server: 'wire', tool: 'latest' })) as any).items[0].title, 'Hello');
 });

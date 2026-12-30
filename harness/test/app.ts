@@ -85,7 +85,8 @@ const mock = await mockModel({
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-app-'));
 const root = path.join(import.meta.dirname, '..');
 const launch = async () => {
-  const app = await _electron.launch({ executablePath: process.env.APP, args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), ...(process.platform === 'linux' && !process.env.DBUS_SESSION_BUS_ADDRESS ? ['--password-store=basic'] : []), '--force-device-scale-factor=2', ...(process.env.APP ? [] : [root])], cwd: root, env: { ...process.env, HARNESS_DATA: data } as any });
+  const app = await _electron.launch({ executablePath: process.env.APP, args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), ...(process.platform === 'linux' && !process.env.DBUS_SESSION_BUS_ADDRESS ? ['--password-store=basic'] : []), // On a person's Mac every new build would ask for their password. CI has nobody to ask, so it tests the real Keychain.
+    ...(process.platform === 'darwin' && !process.env.CI ? ['--use-mock-keychain'] : []), '--force-device-scale-factor=2', ...(process.env.APP ? [] : [root])], cwd: root, env: { ...process.env, HARNESS_DATA: data } as any });
   const page = await app.firstWindow();
   const problems: string[] = [];
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));

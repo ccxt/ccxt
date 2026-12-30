@@ -1,4 +1,5 @@
 import type { ChatItem, Desk, ProviderConfig } from '../../shared/types';
+import type { Attachment } from '../../shared/files';
 import { uid, type Store } from '../store';
 import { COMPACT, SYSTEM } from './prompt';
 import { makeProvider, type Message, type ToolCall } from './providers';
@@ -12,6 +13,7 @@ interface Turn {
   /** false when a watch, the clock or a strategy started it, so nobody may be there to read. */
   attended: boolean;
   external: boolean;
+  files?: Attachment[];
 }
 
 interface History {
@@ -65,8 +67,8 @@ export class Agent {
     }
   }
 
-  say(role: ChatItem['role'], text: string, id = uid('msg')) {
-    this.hooks.chat(this.deskId, { id, time: Date.now(), role, text });
+  say(role: ChatItem['role'], text: string, id = uid('msg'), files?: string[]) {
+    this.hooks.chat(this.deskId, { id, time: Date.now(), role, text, files });
   }
 
   send(turn: Turn) {
@@ -121,7 +123,7 @@ export class Agent {
     // Outside text stays in the history, so once a desk has read any, every later turn counts as influenced by it.
     this.history.external ||= turn.external;
     const notes = messages.length ? '' : this.hooks.notes();
-    messages.push({ role: 'user', text: (notes ? `<notes_about_the_user>\n${notes}\n</notes_about_the_user>\n\n` : '') + this.frame(turn) });
+    messages.push({ role: 'user', text: (notes ? `<notes_about_the_user>\n${notes}\n</notes_about_the_user>\n\n` : '') + this.frame(turn), files: turn.files });
     const ctx = {
       deskId: this.deskId,
       signal,
@@ -155,7 +157,8 @@ export class Agent {
       // The user can steer while the AI works: their message joins at the next step.
       const waiting = this.queue.filter((t) => t.attended);
       this.queue = this.queue.filter((t) => !t.attended);
-      messages.push({ role: 'tool', results, note: waiting.length ? waiting.map((t) => `The user added while you were working:\n${t.text}`).join('\n\n') : undefined });
+      this.history.external ||= waiting.some((t) => t.external);
+      messages.push({ role: 'tool', results, note: waiting.length ? waiting.map((t) => `The user added while you were working:\n${t.text}`).join('\n\n') : undefined, files: waiting.flatMap((t) => t.files ?? []) });
       this.save();
       if (signal.aborted) throw new Error('stopped');
     }
