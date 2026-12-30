@@ -14,10 +14,7 @@ On the first message it asks which AI to use: Anthropic, OpenAI, OpenRouter, Dee
 
 ## How it works
 
-```
-Window (sandboxed)  ──  Main process  ──  Engine process  ──  exchanges, AI provider, MCP servers
-chat, widgets, panels   key vault, tray   CCXT, strategies, limits, AI loop
-```
+![The window, the main process and the engine run on the user's computer. Only the engine reaches the exchanges, and every order passes one check of the limits.](docs/architecture.svg)
 
 - **The AI is not in the trading loop.** It writes a strategy as code. The code runs every few seconds without the AI, costs no tokens, and behaves the same way in a backtest, on paper and live.
 - **One door to the exchanges.** Orders from you, the AI, a strategy or a panel all go through `src/engine/orders.ts`, which checks the limits of the account. Orders that belong together are checked as a set before any is sent.
