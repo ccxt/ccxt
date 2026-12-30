@@ -1,6 +1,6 @@
 // Makes a release that installed copies pick up by themselves.
 //   npm run release -- key                     once: makes the release key on this computer and puts its public half in release.json
-// The GitHub workflow "Harness release" does the rest for Mac and Windows (next, pack, sign, publish). From a Mac, for Macs only:
+// The GitHub workflow "Harness release" does the rest for Mac, Windows and Android (next, pack, sign, publish). From a Mac, for Macs only:
 //   npm run release -- build "What changed"    tests, builds and signs the version in package.json. Publishes nothing.
 //   npm run release -- publish                 puts that build on GitHub. Every copy installs it within about 6 hours plus the next quit.
 import { execFileSync } from 'node:child_process';
@@ -24,9 +24,9 @@ const config = JSON.parse(fs.readFileSync('release.json', 'utf8'));
 const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const [what, notes] = process.argv.slice(2);
 /** What an installed copy asks for, and the file that updates it. */
-const UPDATES = { 'darwin-arm64': 'mac-arm64.zip', 'win32-x64': 'win-x64.exe' };
+const UPDATES = { 'darwin-arm64': 'mac-arm64.zip', 'win32-x64': 'win-x64.exe', android: 'android.apk' };
 /** Names that stay the same from version to version, for links that people share. */
-const INSTALLERS = { 'mac-arm64.dmg': 'CCXT-Harness-Apple-silicon.dmg', 'win-x64.exe': 'CCXT-Harness-Windows.exe' };
+const INSTALLERS = { 'mac-arm64.dmg': 'CCXT-Harness-Apple-silicon.dmg', 'win-x64.exe': 'CCXT-Harness-Windows.exe', 'android.apk': 'CCXT-Harness-Android.apk' };
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 const node = (...args) => run(process.execPath, ...args);
 const npm = (...args) => execFileSync('npm', args, { stdio: 'inherit', shell: process.platform === 'win32' });
@@ -47,6 +47,48 @@ function signingKey() {
   return key;
 }
 
+/** The newest copy of a tool in the Android SDK. */
+function androidTool(name) {
+  const root = path.join(process.env.ANDROID_HOME ?? stop('ANDROID_HOME does not say where the Android SDK is.'), 'build-tools');
+  const newest = fs.readdirSync(root).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).pop();
+  return path.join(root, newest, name);
+}
+
+/** Android only updates to a higher number: 1.2.3 is 1002003. */
+const androidNumber = (v) => v.split('.').reduce((n, part) => n * 1000 + Number(part), 0);
+
+/** Builds the Android app. What Gradle signs it with does not matter, because `sign` replaces it. */
+function packAndroid() {
+  const v = process.env.RELEASE_VERSION ?? version;
+  fs.rmSync(OUT, { recursive: true, force: true });
+  execFileSync('npm', ['run', 'android'], { stdio: 'inherit', env: { ...process.env, RELEASE_VERSION: v } });
+  const apk = 'android/app/build/outputs/apk/release/app-release.apk';
+  const about = read(androidTool('aapt2'), 'dump', 'badging', apk).split('\n')[0];
+  if (!about.includes(`versionCode='${androidNumber(v)}'`) || !about.includes(`versionName='${v}'`)) stop(`The Android app should be ${v} (${androidNumber(v)}), but says: ${about}`);
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.copyFileSync(apk, `${OUT}/CCXT-Harness-${v}-android.apk`);
+}
+
+/** Android installs an update only if the same key signed it, so an app signed with any other key must never go out. */
+function signAndroid(apk) {
+  const { ANDROID_KEYSTORE, ANDROID_KEYSTORE_PASSWORD } = process.env;
+  if (!ANDROID_KEYSTORE || !config.androidCertificate) {
+    fs.rmSync(apk);
+    console.log('There is no Android signing key yet, so this release leaves Android out.');
+    return;
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'android-key-'));
+  try {
+    fs.writeFileSync(`${dir}/key`, Buffer.from(ANDROID_KEYSTORE, 'base64'), { mode: 0o600 });
+    run(androidTool('apksigner'), 'sign', '--ks', `${dir}/key`, '--ks-pass', 'env:ANDROID_KEYSTORE_PASSWORD', apk);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  fs.rmSync(`${apk}.idsig`, { force: true });
+  const signers = [...read(androidTool('apksigner'), 'verify', '--print-certs', apk).matchAll(/certificate SHA-256 digest: (\w+)/g)].map((m) => m[1]);
+  if (!signers.length || signers.some((s) => s !== config.androidCertificate)) stop('This Android key does not match release.json, so phones in use would refuse the update.');
+}
+
 /** Builds the installers for the system this runs on. */
 function pack() {
   const v = process.env.RELEASE_VERSION ?? version;
@@ -65,6 +107,8 @@ function sign(key) {
   const v = process.env.RELEASE_VERSION ?? version;
   const base = `https://github.com/${REPO}/releases`;
   const files = {};
+  const apk = `${OUT}/CCXT-Harness-${v}-android.apk`;
+  if (fs.existsSync(apk)) signAndroid(apk);
   for (const [system, end] of Object.entries(UPDATES)) {
     const name = `CCXT-Harness-${v}-${end}`;
     if (!fs.existsSync(`${OUT}/${name}`)) {
@@ -102,6 +146,8 @@ if (what === 'key') {
   console.log(wanted || (newer(version, out) ? version : `${a}.${b}.${c + 1}`));
 } else if (what === 'pack') {
   pack();
+} else if (what === 'pack-android') {
+  packAndroid();
 } else if (what === 'sign') {
   if (!notes) stop('Say what changed: npm run release -- sign "What changed"');
   sign(signingKey());

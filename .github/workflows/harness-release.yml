@@ -1,6 +1,6 @@
 name: Harness release
 
-# Builds the desktop app in harness/ for Mac and Windows, puts the installers on a GitHub release of its own, and tells
+# Builds the desktop app in harness/ for Mac and Windows, and the phone app for Android, puts the installers on a GitHub release of its own, and tells
 # every installed copy about it. It has nothing to do with the releases of the CCXT library.
 # Run it from the Actions tab. On a pull request that changes the release code it only builds and tests.
 on:
@@ -23,6 +23,7 @@ on:
       - 'harness/scripts/release.mjs'
       - 'harness/src/main/updates.ts'
       - 'harness/test/update.ts'
+      - 'harness/android/**'
 
 permissions:
   contents: read
@@ -41,6 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.pick.outputs.version }}
+      android: ${{ steps.pick.outputs.android }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v6
@@ -51,6 +53,7 @@ jobs:
         run: |
           version=$(node scripts/release.mjs next "$WANTED")
           echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+          if [ -f android/settings.gradle.kts ]; then echo 'android=true' >> "$GITHUB_OUTPUT"; fi
         env:
           WANTED: ${{ inputs.version }}
 
@@ -102,9 +105,63 @@ jobs:
           name: screenshots-${{ matrix.name }}
           path: ${{ runner.temp }}/shots
 
+  # The phone app. Skipped while harness/android is not in the repository.
+  android:
+    needs: version
+    if: needs.version.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      RELEASE_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+          cache-disabled: true
+      - run: npm ci
+      - name: Build the app
+        run: node scripts/release.mjs pack-android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-android
+          path: harness/release/publish/*
+          if-no-files-found: error
+      - name: Let the emulator use the processor directly
+        run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Drive the built app
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SHOTS: ${{ runner.temp }}/shots
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          working-directory: harness
+          script: npx tsx test/android.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-android
+          path: ${{ runner.temp }}/shots
+
   publish:
-    needs: [version, build]
-    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: [version, build, android]
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' && inputs.publish && needs.build.result == 'success'
+      && (needs.android.result == 'success' || needs.android.result == 'skipped')
     runs-on: ubuntu-latest
     environment: harness-release # holds the release key, and can ask a person to approve
     permissions:
@@ -128,6 +185,9 @@ jobs:
         env:
           NOTES: ${{ inputs.notes }}
           RELEASE_KEY_PEM: ${{ secrets.HARNESS_RELEASE_KEY }}
+          # Until these two exist, a release leaves Android out.
+          ANDROID_KEYSTORE: ${{ secrets.HARNESS_ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.HARNESS_ANDROID_KEYSTORE_PASSWORD }}
       - name: Publish
         run: node scripts/release.mjs publish
         env:

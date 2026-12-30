@@ -87,6 +87,8 @@ An API key from Anthropic, OpenAI, OpenRouter and others, a model on your own co
 
 To release, open Actions, **Harness release**, Run workflow, and write what changed. It builds and tests the Mac and Windows installers, signs them with the release key, puts them on a release `harness-v<version>` and then points every installed copy at it. The release [harness-updates](https://github.com/pcriadoperez/ccxt/releases/tag/harness-updates) always holds the newest installers. The key is the secret `HARNESS_RELEASE_KEY` of the environment `harness-release`; let that environment run on `master` only, and ask for approval there if a release should wait for a person.
 
+The same workflow builds the Android app once `harness/android` is in the repository. It has its own permanent key, because Android refuses an update signed with another one: the secrets `HARNESS_ANDROID_KEYSTORE` (base64) and `HARNESS_ANDROID_KEYSTORE_PASSWORD` of the same environment, and the SHA-256 of its certificate as `androidCertificate` in `release.json`. Until those exist, a release leaves Android out.
+
 Without GitHub, an Apple silicon Mac that holds the key can release for Macs only. Raise `version` in `package.json`, commit, then:
 
 ```bash
