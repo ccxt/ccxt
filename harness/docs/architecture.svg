@@ -59,8 +59,8 @@
 <text x="773" y="601" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Free until one fires</text>
 <path d="M300 570 L395 570" fill="none" stroke="#1b2430" stroke-width="1.4" marker-end="url(#k)"/>
 <text x="330" y="562" font-size="12" font-weight="400" fill="#1b2430" text-anchor="start">uses</text>
-<path d="M890 524 L890 494 L200 494 L200 524" fill="none" stroke="#1b2430" stroke-width="1.4" marker-end="url(#k)"/>
-<text x="480" y="488" font-size="12" font-weight="400" fill="#1b2430" text-anchor="start">wakes the AI, at most 12 times an hour by default</text>
+<path d="M800 524 L800 494 L200 494 L200 524" fill="none" stroke="#1b2430" stroke-width="1.4" marker-end="url(#k)"/>
+<text x="420" y="488" font-size="12" font-weight="400" fill="#1b2430" text-anchor="start">wakes the AI, at most 12 times an hour by default</text>
 <rect x="50" y="676" width="250" height="92" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
 <text x="63" y="699" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Strategies</text>
 <text x="63" y="719" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Code the AI wrote, in a QuickJS</text>
