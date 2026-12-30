@@ -46,7 +46,7 @@ function numberToString (x: any): string | undefined { // avoids scientific nota
         const digits = match[2] + (match[3] || '');
         const point = match[2].length + parseInt (match[4]);
         if (/^0+$/.test (digits)) {
-            return sign + '0';
+            return '0'; // no negative zero, matching numberToString (-0)
         }
         if (point <= 0) {
             return sign + '0.' + '0'.repeat (-point) + digits;
