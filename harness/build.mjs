@@ -46,7 +46,7 @@ function icon(size, square, ink, margin = 0, rounded = false) {
 
 await Promise.all([
   build({ ...common, entryPoints: { engine: 'src/engine/index.ts' }, outdir: 'dist', outExtension: { '.js': '.mjs' }, platform: 'node', format: 'esm', packages: 'external', define: fixed }),
-  build({ ...common, entryPoints: { main: 'src/main/main.ts' }, outdir: 'dist', outExtension: { '.js': '.mjs' }, platform: 'node', format: 'esm', external: ['electron'], define: fixed }),
+  build({ ...common, entryPoints: { main: 'src/main/main.ts' }, outdir: 'dist', outExtension: { '.js': '.mjs' }, platform: 'node', format: 'esm', external: ['electron', 'undici'], define: fixed }),
   build({ ...common, entryPoints: { preload: 'src/main/preload.ts' }, outdir: 'dist', outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', external: ['electron'], sourcemap: false }),
   build({ ...common, entryPoints: { app: 'src/ui/main.tsx' }, outdir: 'dist/ui', platform: 'browser', format: 'esm', jsx: 'automatic', minify: true, loader: { '.woff2': 'file', '.woff': 'empty', '.png': 'dataurl', '.svg': 'dataurl' }, define: { 'process.env.NODE_ENV': '"production"', ...fixed } }),
 ]);

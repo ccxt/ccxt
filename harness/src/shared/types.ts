@@ -29,6 +29,8 @@ export interface AccountConfig {
   env: AccountEnv;
   limits: Limits;
   paperStart?: Record<string, number>;
+  /** A proxy of its own, or 'none' for a direct connection. Missing means the one chosen for all exchanges. */
+  proxy?: string;
 }
 
 /** An exit attached to an entry. It becomes active once the entry fills, and closes what was bought or sold. */
@@ -368,6 +370,9 @@ export interface McpView extends McpServerConfig {
   events: string[];
 }
 
+/** The password is with the other secrets. */
+export interface ProxyConfig { id: string; name: string; url: string; user?: string }
+
 export interface TelegramSettings {
   /** The bot's user name. Its token is a secret and lives in the vault. */
   bot: string;
@@ -401,6 +406,11 @@ export interface Settings {
   /** Tools that are not marked read-only, but that the user lets a feed window call again and again. */
   feeds?: string[];
   usage?: UsageSettings;
+  proxies?: ProxyConfig[];
+  /** For market data, and for accounts without a choice of their own. */
+  exchangeProxy?: string;
+  /** For the AI, news, connectors, Telegram, updates and counts. */
+  otherProxy?: string;
   chatgpt?: { host: string; account?: ChatGPTAccount; signedIn: boolean };
 }
 
@@ -424,5 +434,5 @@ export interface Snapshot {
   countsUsage: boolean;
 }
 
-/** Secrets never enter Settings. The vault maps "account:<id>" and "provider:<id>" to these. */
+/** Secrets never enter Settings. The vault maps "account:<id>", "provider:<id>", "proxy:<id>" and so on to these. */
 export type Secrets = Record<string, Record<string, string>>;

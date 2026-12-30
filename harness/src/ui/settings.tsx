@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { AccountConfig, AccountEnv, Limits, McpServerConfig, ProviderConfig } from '../shared/types';
+import { parseProxy, proxyLabel, proxyUses } from '../shared/proxy';
+import type { AccountConfig, AccountEnv, Limits, McpServerConfig, ProviderConfig, ProxyConfig } from '../shared/types';
 import type { ModelInfo } from '../engine/agent/providers';
 import { Logo } from './logo';
 import { Recordings } from './recordings';
-import { ago, usd } from './format';
+import { ago, usd, venue } from './format';
 import { call, useAction, useApp, useUpdate } from './store';
 import { setTheme, themeChoice, type ThemeChoice } from './theme';
 
@@ -186,6 +187,20 @@ function Providers() {
 const PAPER: Limits = { mode: 'auto', maxOrderUsd: 5000, maxDailyUsd: 1_000_000, maxDailyLossUsd: 2000, maxOrdersPerMinute: 60, maxLeverage: 10, allowedSymbols: [] };
 const REAL: Limits = { mode: 'ask', maxOrderUsd: 25, maxDailyUsd: 250, maxDailyLossUsd: 25, maxOrdersPerMinute: 10, maxLeverage: 3, allowedSymbols: [] };
 
+/** Everywhere a proxy can be chosen, a direct connection can be too. */
+function ProxyPick({ label, hint, value, inherit, onPick }: { label: string; hint?: string; value?: string; inherit?: string; onPick: (id?: string) => void }) {
+  const { proxies = [] } = useApp().settings;
+  return (
+    <Field label={label} hint={hint}>
+      <select value={value ?? ''} onChange={(e) => onPick(e.target.value || undefined)}>
+        <option value="">{inherit ?? 'No proxy'}</option>
+        {inherit && <option value="none">No proxy</option>}
+        {proxies.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+    </Field>
+  );
+}
+
 function AccountForm({ old, onDone }: { old?: AccountConfig; onDone: () => void }) {
   const [ids, setIds] = useState<{ crypto: string[]; prediction: string[] }>();
   const [exchange, setExchange] = useState(old?.exchange ?? '');
@@ -195,6 +210,8 @@ function AccountForm({ old, onDone }: { old?: AccountConfig; onDone: () => void 
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const [start, setStart] = useState('10000');
   const [limits, setLimits] = useState<Limits>(old?.limits ?? PAPER);
+  const { proxies, exchangeProxy } = useApp().settings;
+  const [proxy, setProxy] = useState(old?.proxy);
   const [symbols, setSymbols] = useState(old?.limits.allowedSymbols.join(', ') ?? '');
   const { run, error, busy } = useAction();
   useEffect(() => void call('exchanges').then(setIds), []);
@@ -212,7 +229,7 @@ function AccountForm({ old, onDone }: { old?: AccountConfig; onDone: () => void 
     <form onSubmit={(e) => {
       e.preventDefault();
       void run(async () => {
-        const account: AccountConfig = { ...old, id: old?.id ?? uid('acct'), name: name.trim() || `${exchange} ${env}`, exchange, env, limits: { ...limits, allowedSymbols: symbols.split(',').map((s) => s.trim()).filter(Boolean) }, ...(env === 'paper' && !old && { paperStart: { USDT: Number(start) || 10_000 } }) };
+        const account: AccountConfig = { ...old, proxy: env === 'paper' ? undefined : proxy, id: old?.id ?? uid('acct'), name: name.trim() || `${exchange} ${env}`, exchange, env, limits: { ...limits, allowedSymbols: symbols.split(',').map((s) => s.trim()).filter(Boolean) }, ...(env === 'paper' && !old && { paperStart: { USDT: Number(start) || 10_000 } }) };
         const filled = Object.values(secrets).some(Boolean);
         const view = await call('saveAccount', { account, secrets: env !== 'paper' && filled ? secrets : undefined });
         if (view?.error) throw new Error(`Saved, but the exchange answered: ${view.error}`);
@@ -231,6 +248,7 @@ function AccountForm({ old, onDone }: { old?: AccountConfig; onDone: () => void 
       {env === 'paper' && !old && needs && <Field label="Starting USDT"><input className="num" inputMode="decimal" value={start} onChange={(e) => setStart(e.target.value)} /></Field>}
       {(needs || old) && (
         <>
+          {env !== 'paper' && Boolean(proxies?.length) && <ProxyPick label="Proxy" value={proxy} onPick={setProxy} inherit={`Same as all exchanges (${proxies!.find((p) => p.id === exchangeProxy)?.name ?? 'no proxy'})`} hint="For this account's orders and balances. If its key only works from certain IP addresses, allow the address of the proxy." />}
           <Field label="Name"><input value={name} onChange={(e) => setName(e.target.value)} placeholder={`${exchange} ${env}`} /></Field>
           <h4>Limits only you can change</h4>
           <Group label="Orders from the AI and its strategies"><div className="segments wide"><button type="button" aria-pressed={limits.mode === 'ask'} onClick={() => setLimits({ ...limits, mode: 'ask' })}>Ask me every time</button><button type="button" aria-pressed={limits.mode === 'auto'} onClick={() => setLimits({ ...limits, mode: 'auto' })}>Automatic within limits</button></div></Group>
@@ -269,6 +287,87 @@ function Accounts() {
         );
       })}
       <button className="primary" onClick={() => setEdit('new')}>Add an account</button>
+    </>
+  );
+}
+
+type Tried = { exchange: string; ms?: number; live?: boolean; error?: string }[];
+
+function ProxyForm({ old, onDone }: { old?: ProxyConfig; onDone: () => void }) {
+  const [name, setName] = useState(old?.name ?? '');
+  const [url, setUrl] = useState(old?.url ?? '');
+  const [user, setUser] = useState(old?.user ?? '');
+  const [password, setPassword] = useState('');
+  const { run, error, busy } = useAction();
+  const first = !useApp().settings.proxies?.length;
+  /** An address pasted with its user name and password fills all three boxes. */
+  const split = () => {
+    try {
+      const p = parseProxy(url);
+      setUrl(p.url);
+      if (p.user) setUser(p.user);
+      if (p.password) setPassword(p.password);
+    } catch {
+      // Said when saving.
+    }
+  };
+  return (
+    <form onSubmit={(e) => {
+      e.preventDefault();
+      void run(async () => {
+        const p = parseProxy(url);
+        const id = old?.id ?? uid('proxy');
+        const secret = p.password ?? password;
+        const login = p.user ?? user.trim();
+        // Without a user name there is no password to keep. Otherwise an empty box means the saved one stays.
+        await call('saveProxy', { proxy: { id, name, url: p.url, user: login }, secrets: !login ? { password: '' } : secret ? { password: secret } : undefined });
+        if (first) await call('useProxy', { exchanges: id });
+        onDone();
+      });
+    }}>
+      <h4>{old ? old.name : 'New proxy'}</h4>
+      <Field label="Address" hint="HTTP or HTTPS, with the port. You can paste one that includes the user name and password."><input autoFocus required value={url} onChange={(e) => setUrl(e.target.value)} onBlur={split} placeholder="http://host:8080" /></Field>
+      <div className="pair"><Field label="User name" hint="If the proxy asks for one"><input autoComplete="off" value={user} onChange={(e) => setUser(e.target.value)} /></Field><Field label="Password" hint="Encrypted by your computer"><input type="password" autoComplete="off" placeholder={old?.user ? 'Unchanged' : ''} value={password} onChange={(e) => setPassword(e.target.value)} /></Field></div>
+      <Field label="Name"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Frankfurt" /></Field>
+      {error && <p className="error">{error}</p>}
+      <div className="bar"><button className="primary" disabled={busy}>{busy ? 'Saving' : 'Save proxy'}</button><button type="button" onClick={onDone}>Cancel</button></div>
+    </form>
+  );
+}
+
+function Proxies() {
+  const { settings } = useApp();
+  const { proxies = [] } = settings;
+  const [edit, setEdit] = useState<ProxyConfig | 'new'>();
+  const [tried, setTried] = useState<Record<string, Tried | 'busy'>>({});
+  const { run, error, busy } = useAction();
+  if (edit) return <ProxyForm old={edit === 'new' ? undefined : edit} onDone={() => { setEdit(undefined); setTried({}); }} />;
+  const test = (id: string) => void run(async () => {
+    setTried((t) => ({ ...t, [id]: 'busy' }));
+    const result = await call('testProxy', { id }).catch((e) => { setTried({}); throw e; });
+    setTried((t) => ({ ...t, [id]: result }));
+  });
+  const say = (r: Tried[number]) => `${venue(r.exchange)}: ${r.error ?? `connected in ${(r.ms! / 1000).toFixed(1)} s${r.live === undefined ? '' : r.live ? ', live prices work' : ', but the proxy lets no live stream through. Prices will be asked for every few seconds instead'}`}`;
+  return (
+    <>
+      <p>Send connections through an HTTP proxy, for example to trade from a fixed IP address. If a proxy stops working, whatever uses it stops too. It never goes around the proxy.</p>
+      {proxies.map((p) => {
+        const uses = proxyUses(settings, p.id);
+        const t = tried[p.id];
+        return (
+          <div className="item" key={p.id}>
+            <div><b>{p.name}</b><small>{p.user && `${p.user} at `}{proxyLabel(p)}. {uses.length ? `Used for ${uses.join(', ')}` : 'Not used yet'}</small>{Array.isArray(t) && t.map((r) => <small key={r.exchange} className={r.error ? 'down' : r.live === false ? 'warn' : 'up'}>{say(r)}</small>)}</div>
+            <span className="grow" /><button disabled={busy} onClick={() => test(p.id)}>{t === 'busy' ? 'Testing' : 'Test'}</button><button onClick={() => setEdit(p)}>Edit</button><button onClick={() => void run(() => call('removeProxy', { id: p.id }))}>Remove</button>
+          </div>
+        );
+      })}
+      {error && <p className="error">{error}</p>}
+      {proxies.length > 0 && <>
+        <ProxyPick label="Exchanges" value={settings.exchangeProxy} onPick={(id) => void run(() => call('useProxy', { exchanges: id ?? null }))} hint="Market data and accounts. An account can use another one: edit it under Accounts and limits." />
+        <ProxyPick label="Everything else" value={settings.otherProxy} onPick={(id) => void run(() => call('useProxy', { other: id ?? null }))} hint="AI, news, connectors, Telegram, updates and usage counts. This computer and your home network are always reached directly. Connectors that run as a program are given the proxy, password included, but may ignore it." />
+      </>}
+      <button className={proxies.length ? undefined : 'primary'} onClick={() => setEdit('new')}>Add a proxy</button>
+      <p className="muted">The rules of an exchange about where you may trade from still apply.</p>
     </>
   );
 }
@@ -430,7 +529,7 @@ function About() {
   );
 }
 
-const TABS = { ai: ['AI', Providers], accounts: ['Accounts and limits', Accounts], mcp: ['MCP connectors', McpServers], phone: ['Phone', Phone], recordings: ['Recordings', () => <Recordings manage />], general: ['General', General], about: ['About', About] } as const;
+const TABS = { ai: ['AI', Providers], accounts: ['Accounts and limits', Accounts], mcp: ['MCP connectors', McpServers], phone: ['Phone', Phone], proxies: ['Proxies', Proxies], recordings: ['Recordings', () => <Recordings manage />], general: ['General', General], about: ['About', About] } as const;
 export type SettingsTab = keyof typeof TABS;
 
 export function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {

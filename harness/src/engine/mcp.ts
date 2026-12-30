@@ -21,10 +21,12 @@ const childEnv = () =>
     ),
   );
 
+const proxyEnv = (url: string | undefined): Record<string, string> => (url ? { HTTPS_PROXY: url, HTTP_PROXY: url, NO_PROXY: 'localhost,127.0.0.1,::1' } : {});
+
 export class Mcp {
   private connections = new Map<string, Connection>();
 
-  constructor(private changed: () => void, private secrets: (id: string) => Record<string, string>) {}
+  constructor(private changed: () => void, private secrets: (id: string) => Record<string, string>, private proxy: () => string | undefined = () => undefined) {}
 
   async sync(configs: McpServerConfig[]) {
     for (const [id, c] of this.connections) {
@@ -34,6 +36,12 @@ export class Mcp {
       void c.client?.close().catch(() => {});
     }
     await Promise.all(configs.filter((c) => !this.connections.has(c.id)).map((c) => this.connect(c)));
+  }
+
+  /** Programs read the proxy when they start, so they start again. Addresses pick it up by themselves. */
+  async restartPrograms(configs: McpServerConfig[]) {
+    await this.sync(configs.filter((c) => !c.command));
+    await this.sync(configs);
   }
 
   private async connect(config: McpServerConfig) {
@@ -46,7 +54,7 @@ export class Mcp {
       const secrets = this.secrets(config.id);
       const transport = config.url
         ? new StreamableHTTPClientTransport(new URL(config.url), { requestInit: { headers: secrets } })
-        : new StdioClientTransport({ command: config.command!, args: config.args ?? [], env: { ...childEnv(), ...secrets }, stderr: 'ignore' });
+        : new StdioClientTransport({ command: config.command!, args: config.args ?? [], env: { ...childEnv(), ...proxyEnv(this.proxy()), ...secrets }, stderr: 'ignore' });
       await client.connect(transport, { timeout: 60_000 });
       c.client = client;
       let cursor: string | undefined;

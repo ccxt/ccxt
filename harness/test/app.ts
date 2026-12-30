@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { _electron } from 'playwright-core';
 import { mockModel } from './mock-model';
+import { proxyServer } from './proxy-server';
 
 const shots = process.env.SHOTS;
 const id = (last: string[], i = -1) => JSON.parse(last.at(i)!).id;
@@ -331,6 +332,34 @@ await step('recording a market from Settings', async () => {
   await page.getByText(/OKX, stopped/).waitFor();
   await page.keyboard.press('Escape');
 });
+await step('a proxy: wrong password refused, live prices through it, in use cannot be removed', async () => {
+  const proxy = await proxyServer('trader:proxy-password-9');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Proxies' }).click();
+  await page.getByRole('button', { name: 'Add a proxy' }).click();
+  await page.getByLabel('Address').fill(`http://trader:wrong@127.0.0.1:${proxy.port}`);
+  await page.getByRole('button', { name: 'Save proxy' }).click();
+  await page.getByText('does not accept this user name or password').waitFor();
+  await page.getByLabel('Address').fill(`http://trader:proxy-password-9@127.0.0.1:${proxy.port}`);
+  await page.getByLabel('Name', { exact: true }).fill('Test proxy');
+  await page.getByLabel('Name', { exact: true }).press('Enter');
+  await page.getByText('Used for exchanges').waitFor();
+  await page.getByRole('button', { name: 'Test', exact: true }).click();
+  await page.getByText(/OKX: connected in [\d.]+ s, live prices work/).waitFor({ timeout: 40_000 });
+  await shot('18-proxies');
+  assert.ok(proxy.seen.some((h) => h.startsWith('ws')) && proxy.seen.some((h) => h.startsWith('www.okx.com')), proxy.seen.join());
+  await page.getByRole('button', { name: 'Remove' }).click();
+  await page.getByText(/Still used for exchanges/).waitFor();
+  await proxy.close();
+  await page.getByRole('button', { name: 'Test', exact: true }).click();
+  await page.getByText('The proxy could not be reached').waitFor();
+  await page.getByLabel('Exchanges').selectOption({ label: 'No proxy' });
+  await page.getByText('Not used yet').waitFor();
+  await page.getByRole('button', { name: 'Remove' }).click();
+  await page.locator('.item', { hasText: 'Test proxy' }).waitFor({ state: 'detached' });
+  await page.keyboard.press('Escape');
+  return [...new Set(proxy.seen)].join(', ');
+});
 await step('light theme', async () => {
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'General' }).click();
@@ -342,7 +371,7 @@ await step('light theme', async () => {
 });
 await step('no secret reaches the disk in the clear', async () => {
   const hits: string[] = [];
-  const walk = (d: string) => fs.readdirSync(d, { withFileTypes: true }).forEach((f) => { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (f.isFile() && fs.readFileSync(p).includes('test-key-123')) hits.push(path.relative(data, p)); });
+  const walk = (d: string) => fs.readdirSync(d, { withFileTypes: true }).forEach((f) => { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (f.isFile() && ['test-key-123', 'proxy-password-9'].some((s) => fs.readFileSync(p).includes(s))) hits.push(path.relative(data, p)); });
   walk(data);
   assert.deepEqual(hits, []);
   assert.ok(mock.requests.every((r) => r.auth === 'Bearer test-key-123'));

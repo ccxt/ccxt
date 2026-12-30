@@ -2,6 +2,7 @@ import { describeOrder, isExit, isTrailing, isWaiting } from '../shared/order';
 import type { AccountConfig, AccountView, Approval, Limits, OrderIntent, OrderRecord, OrderSupport, Settings } from '../shared/types';
 import { ExchangeBroker, PaperBroker, walkBook, type Broker, type BrokerState } from './brokers';
 import { Markets, type Book } from './markets';
+import type { Route } from './proxy';
 import { uid, type Store } from './store';
 
 const UNKNOWN = 'Outcome unknown.';
@@ -140,11 +141,15 @@ export class Orders {
     this.dayStart = store.read('day-start.json', {});
   }
 
-  setAccount(config: AccountConfig, secrets: Record<string, string> = {}) {
+  setAccount(config: AccountConfig, secrets: Record<string, string> = {}, route: Route = {}) {
     void this.accounts.get(config.id)?.broker.close();
-    const broker = config.env === 'paper' ? new PaperBroker(config, this.markets, this.store, (title, text) => this.hooks.notice('warn', title, `${text} (${config.name})`)) : new ExchangeBroker(config, secrets, this.markets);
+    const broker = config.env === 'paper' ? new PaperBroker(config, this.markets, this.store, (title, text) => this.hooks.notice('warn', title, `${text} (${config.name})`)) : new ExchangeBroker(config, secrets, this.markets, route);
     this.accounts.set(config.id, { config, broker, refreshed: 0 });
     void this.refresh(config.id);
+  }
+
+  async reroute(id: string, route: Route) {
+    await this.accounts.get(id)?.broker.reroute?.(route);
   }
 
   updateLimits(id: string, limits: Limits) {

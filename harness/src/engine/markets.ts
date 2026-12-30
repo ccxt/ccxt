@@ -1,5 +1,6 @@
 import ccxt from 'ccxt';
 import type { InputSpec, OrderSupport } from '../shared/types';
+import type { Route } from './proxy';
 
 const lib = ccxt as any;
 const STABLE = new Set(['USD', 'USDT', 'USDC', 'DAI', 'FDUSD', 'TUSD', 'PYUSD', 'USDE', 'USDG', 'PUSD', 'BUSD']);
@@ -41,10 +42,13 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
  */
 export class Markets {
   private exchanges = new Map<string, Promise<any>>();
+  private clients = new Set<any>();
   private streams = new Map<string, Stream>();
   private funding = new Map<string, { time: number; value: any }>();
   private rates = new Map<string, { time: number; value: number }>();
   private sweeper = setInterval(() => this.sweep(), 15_000);
+
+  constructor(private route: () => Route = () => ({})) {}
 
   /**
    * CCXT keeps prediction markets in their own namespace, and some names exist in both. For binance and hyperliquid
@@ -66,7 +70,10 @@ export class Markets {
   static create(id: string, config: Record<string, unknown> = {}) {
     const Class = Markets.find(id);
     if (!Class) throw new Error(`Unknown exchange "${id}"`);
-    return new Class({ enableRateLimit: true, timeout: 20_000, ...config });
+    const ex = new Class({ enableRateLimit: true, timeout: 20_000, ...config });
+    // Interactive Brokers is reached through its own gateway program on this computer.
+    if (id === 'interactivebrokers') ex.httpsProxy = ex.wssProxy = undefined;
+    return ex;
   }
 
   static ids() {
@@ -84,14 +91,26 @@ export class Markets {
     let entry = this.exchanges.get(id);
     if (!entry) {
       entry = (async () => {
-        const ex = Markets.create(id);
-        if (!Markets.isPrediction(id)) await ex.loadMarkets();
+        const ex = Markets.create(id, this.route());
+        this.clients.add(ex);
+        try {
+          if (!Markets.isPrediction(id)) await ex.loadMarkets();
+        } catch (e) {
+          this.clients.delete(ex);
+          throw e;
+        }
         return ex;
       })();
       this.exchanges.set(id, entry);
       entry.catch(() => this.exchanges.delete(id));
     }
     return entry;
+  }
+
+  /** Move everything to the proxy that is chosen now. Open streams drop and come back through it. */
+  async reroute() {
+    const route = this.route();
+    await Promise.allSettled([...this.clients].map((ex) => rerouted(ex, route)));
   }
 
   async market(exchange: string, symbol: string) {
@@ -316,6 +335,11 @@ export class Markets {
   }
 }
 
+export async function rerouted(ex: any, route: Route) {
+  if (ex.id !== 'interactivebrokers') Object.assign(ex, { httpsProxy: route.httpsProxy, wssProxy: route.wssProxy });
+  await ex.close?.();
+}
+
 const toBook = (b: any): Book => ({
   bids: b.bids.slice(0, 50).map((l: any) => [l[0], l[1]]),
   asks: b.asks.slice(0, 50).map((l: any) => [l[0], l[1]]),
@@ -339,4 +363,22 @@ function mergeCandles(old: Candle[], rows: any[]): Candle[] {
   const merged = new Map(old.map((c) => [c[0], c]));
   for (const r of rows) merged.set(r[0], r.slice(0, 6) as Candle);
   return [...merged.values()].sort((a, b) => a[0] - b[0]).slice(-1000);
+}
+
+/** One request and one live price through a proxy, for the test button. */
+export async function tryExchange(exchange: string, route: Route): Promise<{ exchange: string; ms?: number; live?: boolean; error?: string }> {
+  const ex = Markets.create(exchange, route);
+  const started = Date.now();
+  try {
+    await ex.loadMarkets();
+    const ms = Date.now() - started;
+    const symbol = ['BTC/USDT', 'BTC/USDC', 'BTC/USD', 'BTC/EUR', 'BTC/USDC:USDC'].find((s) => ex.markets[s]) ?? ex.symbols[0];
+    if (!ex.has.watchTicker) return { exchange, ms };
+    const live = await Promise.race([ex.watchTicker(symbol).then(() => true, () => false), wait(12_000).then(() => false)]);
+    return { exchange, ms, live };
+  } catch (e: any) {
+    return { exchange, error: `${e.constructor?.name ?? 'Error'}: ${String(e.message).slice(0, 300)}` };
+  } finally {
+    await ex.close?.().catch(() => {});
+  }
 }

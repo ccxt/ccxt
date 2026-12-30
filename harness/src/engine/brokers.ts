@@ -1,5 +1,6 @@
 import ccxt from 'ccxt';
-import { Markets, type Book } from './markets';
+import { Markets, rerouted, type Book } from './markets';
+import type { Route } from './proxy';
 import type { AccountConfig, OrderIntent, OrderKind, OrderRecord, Position, Side } from '../shared/types';
 import { isExit, isTrailing, isWaiting } from '../shared/order';
 import type { Store } from './store';
@@ -38,6 +39,8 @@ export interface Broker {
   cancel(exchangeId: string, symbol: string, kind?: OrderKind): Promise<void>;
   status(exchangeId: string, symbol: string, kind?: OrderKind): Promise<Placed>;
   state(): Promise<BrokerState>;
+  /** Use another proxy, or none, from the next request on. */
+  reroute?(route: Route): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -414,8 +417,8 @@ export class ExchangeBroker implements Broker {
   private ex: any;
   private ready: Promise<any>;
 
-  constructor(private config: AccountConfig, credentials: Record<string, string>, private markets: Markets) {
-    this.ex = Markets.create(config.exchange, credentials);
+  constructor(private config: AccountConfig, credentials: Record<string, string>, private markets: Markets, route: Route = {}) {
+    this.ex = Markets.create(config.exchange, { ...credentials, ...route });
     if (config.env === 'sandbox') this.ex.setSandboxMode(true);
     if (config.env === 'demo') this.ex.enableDemoTrading(true);
     this.ready = this.load();
@@ -628,6 +631,10 @@ export class ExchangeBroker implements Broker {
       level: listed === 'trailing' ? set(o.triggerPrice) : undefined,
       protective: !plain && Boolean(reduceOnly || spotSell) && (isExit(own) || isTrailing(own)),
     };
+  }
+
+  reroute(route: Route) {
+    return rerouted(this.ex, route);
   }
 
   async close() {

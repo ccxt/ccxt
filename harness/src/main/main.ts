@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { PanelSpec } from '../shared/types';
 import { panelDocument, PANEL_CSP } from './panel';
+import { routeOther } from '../engine/proxy';
 import { release, version } from '../shared/release';
 import { Updates } from './updates';
 import { Vault } from './vault';
@@ -66,6 +67,15 @@ function startEngine() {
   });
   child.postMessage({ start: { dir, secrets: vault.all(), playbooks: path.join(root, 'playbooks').replace('app.asar', 'app.asar.unpacked') } });
   started();
+}
+
+/** Updates are fetched by this process, so it follows the same choice as the engine. */
+function routeUpdates() {
+  try {
+    routeOther(JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'desk', 'settings.json'), 'utf8')), vault.all());
+  } catch {
+    // No settings yet, so no proxy either.
+  }
 }
 
 async function call(message: Record<string, unknown>) {
@@ -170,11 +180,13 @@ void app.whenReady().then(async () => {
     if (method === 'snapshot') panels = (result as any).panels;
     // Saved only after the engine accepted the change.
     if (args?.secrets) {
-      const name = { saveAccount: `account:${args.account?.id}`, saveProvider: `provider:${args.provider?.id}`, saveMcp: `mcp:${args.id}`, saveTelegram: 'telegram' }[method];
+      const name = { saveAccount: `account:${args.account?.id}`, saveProvider: `provider:${args.provider?.id}`, saveMcp: `mcp:${args.id}`, saveTelegram: 'telegram', saveProxy: `proxy:${args.proxy?.id}` }[method];
       if (name) await vault.set(name, args.secrets);
     }
     if (method === 'removeAccount') await vault.set(`account:${args.id}`, undefined);
     if (method === 'removeTelegram') await vault.set('telegram', undefined);
+    if (method === 'removeProxy') await vault.set(`proxy:${args.id}`, undefined);
+    if (method === 'saveProxy' || method === 'useProxy') routeUpdates();
     return result;
   });
   ipcMain.handle('panel', (event, desk: string, method: string, args: unknown) => {
@@ -222,5 +234,6 @@ void app.whenReady().then(async () => {
   await vault.open();
   unlocking = false;
   startEngine();
+  routeUpdates();
   updates.start();
 });

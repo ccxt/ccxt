@@ -66,6 +66,16 @@ Settings, Phone connects a Telegram bot that you create yourself. The app sends 
 - **Panels** run in a frame with no origin and no network. Every order from a panel asks you.
 - **MCP servers** started by a command run with your permissions. Add only ones you trust.
 
+## Proxies
+
+Settings, Proxies takes HTTP and HTTPS proxies, with or without a user name and password. Choose one for all exchanges, another for a single account, and one for everything else: the AI, news, connectors, Telegram, updates and usage counts. Test tries a request and a live price on the exchanges you use.
+
+- Requests and live streams of an exchange both go through its proxy. If the proxy stops working, they stop too. The app never goes around it.
+- Exchange traffic stays encrypted between this app and the exchange, so the proxy sees which exchange you use but not your keys or orders.
+- Passwords are encrypted with your keys. This computer and your home network are always reached directly, so a local AI model keeps working.
+- Connectors that run as a program get the proxy as `HTTPS_PROXY`, password included. Whether they use it is up to them.
+- SOCKS proxies are not supported. Interactive Brokers always connects directly, to its own gateway program on your computer.
+
 ## Which AI
 
 An API key from Anthropic, OpenAI, OpenRouter and others, a model on your own computer, or your **ChatGPT plan**. The plan uses [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source), the flow OpenAI offers to open-source apps that run on the user's computer. The sign-in is encrypted like the other keys, and OpenAI lets the app use the plan but not read chats. OpenAI asks paid or hosted apps to apply first, so check that before charging for this app.

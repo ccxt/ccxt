@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import type { Approval, Desk, Limits, Notice, OrderRecord, PanelSpec, ProviderConfig, Secrets, Settings, Snapshot, WidgetSpec } from '../shared/types';
+import type { AccountConfig, Approval, Desk, Limits, Notice, OrderRecord, PanelSpec, ProviderConfig, ProxyConfig, Secrets, Settings, Snapshot, WidgetSpec } from '../shared/types';
 import { Agent, explain } from './agent/agent';
 import { ChatGPT, type Tokens } from './agent/chatgpt';
 import { makeProvider, PRESETS } from './agent/providers';
 import { buildTools, external, compareMarkets, scanArbitrage, searchPrediction } from './agent/tools';
-import { Markets, parseTopic } from './markets';
+import { tryExchange, Markets, parseTopic } from './markets';
 import { Mcp } from './mcp';
 import { News } from './news';
 import { release, version } from '../shared/release';
@@ -14,7 +14,9 @@ import { readFiles } from '../shared/files';
 import { readFeed, type FeedItem } from '../shared/feed';
 import { cleanChartProps, cleanDrawing, describeDrawing, drawingLines, drawingName, indicatorName, type ChartProps, type ChartView, type Drawing, type Indicator } from '../shared/chart';
 import { describeOrder, readIntent } from '../shared/order';
+import { parseProxy, proxyUses } from '../shared/proxy';
 import { Orders } from './orders';
+import { accountProxy, ccxtRoute, checkProxy, proxyUrl, routeOther } from './proxy';
 import { Recorder } from './recorder';
 import { Store, uid } from './store';
 import { Strategies } from './strategies';
@@ -33,7 +35,7 @@ export type Emit = (event: string, payload: unknown) => void;
 /** Everything except windows and key storage. Runs in its own process, so a frozen interface cannot stop a strategy. */
 export class Engine {
   readonly store: Store;
-  readonly markets = new Markets();
+  readonly markets = new Markets(() => ccxtRoute(proxyUrl(this.settings, this.secrets, this.settings.exchangeProxy)));
   readonly orders: Orders;
   readonly strategies: Strategies;
   readonly recorder: Recorder;
@@ -136,7 +138,8 @@ export class Engine {
       halted: () => Boolean(this.settings.halted),
       drawings: (deskId, exchange, symbol) => (this.desks.find((d) => d.id === deskId)?.drawings?.[`${exchange}|${symbol}`] ?? []).map((d) => ({ id: d.id, by: d.by, kind: d.kind, label: d.label, exchange, symbol, lines: Object.fromEntries(drawingLines(d, Date.now()).map((l) => [l.name, l.price])) })),
     }, this.recorder);
-    this.mcp = new Mcp(() => this.dirty.add('mcp'), (id) => this.secrets[`mcp:${id}`] ?? {});
+    routeOther(this.settings, this.secrets);
+    this.mcp = new Mcp(() => this.dirty.add('mcp'), (id) => this.secrets[`mcp:${id}`] ?? {}, () => proxyUrl(this.settings, this.secrets, this.settings.otherProxy));
     const mcpReady = this.mcp.sync(this.settings.mcp);
     this.watches = new Watches(this.store, this.markets, {
       changed: () => this.dirty.add('watches'),
@@ -327,10 +330,29 @@ export class Engine {
   private connectAccount(id: string) {
     const config = this.settings.accounts.find((a) => a.id === id)!;
     try {
-      this.orders.setAccount(config, this.secrets[`account:${id}`]);
+      this.orders.setAccount(config, this.secrets[`account:${id}`], this.routeOf(config));
     } catch (e: any) {
       this.notice('warn', `Could not open ${config.name}`, e.message);
     }
+  }
+
+  private routeOf(config: AccountConfig) {
+    return ccxtRoute(proxyUrl(this.settings, this.secrets, accountProxy(this.settings, config)));
+  }
+
+  /** After any change to the proxies. Orders and streams that are under way end on the old connection. */
+  private async applyProxies() {
+    if (routeOther(this.settings, this.secrets)) await this.mcp.restartPrograms(this.settings.mcp);
+    await this.markets.reroute();
+    await Promise.allSettled(this.settings.accounts.map(async (a) => {
+      await this.orders.reroute(a.id, this.routeOf(a));
+      await this.orders.refresh(a.id);
+    }));
+  }
+
+  private knownProxy(id: unknown) {
+    if (id && !this.settings.proxies?.some((p) => p.id === id)) throw new Error('This proxy does not exist');
+    return (id as string) || undefined;
   }
 
   private keyOf(config: ProviderConfig) {
@@ -635,10 +657,13 @@ export class Engine {
     saveAccount: async ({ account, secrets }) => {
       const limits = checkedLimits(account.limits);
       const old = this.settings.accounts.find((a) => a.id === account.id);
+      if (account.proxy !== 'none') account.proxy = this.knownProxy(account.proxy);
       if (!Markets.exists(account.exchange)) throw new Error(`Unknown exchange "${account.exchange}"`);
       if (this.settings.accounts.some((a) => a.id !== account.id && a.name.toLowerCase() === account.name.toLowerCase())) throw new Error('Another account already has this name');
       if (old && !secrets) {
-        Object.assign(old, { name: account.name, limits });
+        const moved = old.proxy !== account.proxy;
+        Object.assign(old, { name: account.name, limits, proxy: account.proxy });
+        if (moved) await this.orders.reroute(old.id, this.routeOf(old));
         this.orders.updateLimits(old.id, limits);
         this.orders.find(old.id).config.name = account.name;
       } else {
@@ -680,6 +705,40 @@ export class Engine {
     useProvider: ({ id }) => {
       this.settings.activeProvider = id;
       this.saveSettings();
+    },
+    saveProxy: async ({ proxy, secrets }) => {
+      const parsed = parseProxy(String(proxy.url));
+      const name = String(proxy.name ?? '').trim() || parsed.url.replace(/^https?:\/\//, '');
+      const all = this.settings.proxies ?? [];
+      if (all.some((p) => p.id !== proxy.id && p.name.toLowerCase() === name.toLowerCase())) throw new Error('Another proxy already has this name');
+      const next: ProxyConfig = { id: String(proxy.id), name, url: parsed.url, user: proxy.user || undefined };
+      const kept = secrets ?? this.secrets[`proxy:${next.id}`];
+      await checkProxy(proxyUrl({ ...this.settings, proxies: [next] }, { [`proxy:${next.id}`]: kept ?? {} }, next.id)!);
+      this.settings.proxies = all.some((p) => p.id === next.id) ? all.map((p) => (p.id === next.id ? next : p)) : [...all, next];
+      if (secrets) this.secrets[`proxy:${next.id}`] = secrets;
+      this.saveSettings();
+      await this.applyProxies();
+    },
+    removeProxy: ({ id }) => {
+      const uses = proxyUses(this.settings, id);
+      if (uses.length) throw new Error(`Still used for ${uses.join(', ')}. Choose something else there first.`);
+      this.settings.proxies = this.settings.proxies?.filter((p) => p.id !== id);
+      delete this.secrets[`proxy:${id}`];
+      this.saveSettings();
+    },
+    useProxy: async (a) => {
+      if ('exchanges' in a) this.settings.exchangeProxy = this.knownProxy(a.exchanges);
+      if ('other' in a) this.settings.otherProxy = this.knownProxy(a.other);
+      this.saveSettings();
+      await this.applyProxies();
+    },
+    /** Tries the exchanges the user has accounts on: a request, and a live stream, which some proxies block. */
+    testProxy: async ({ id }) => {
+      const url = proxyUrl(this.settings, this.secrets, this.knownProxy(id))!;
+      await checkProxy(url);
+      const route = ccxtRoute(url);
+      const names = [...new Set(this.settings.accounts.map((a) => a.exchange))].filter((e) => !Markets.isPrediction(e)).slice(0, 5);
+      return Promise.all((names.length ? names : ['okx']).map((exchange) => tryExchange(exchange, route)));
     },
     /** OpenRouter lists its models to anyone, so a wrong key has to be found another way. */
     checkKey: async ({ provider, key }) => {
