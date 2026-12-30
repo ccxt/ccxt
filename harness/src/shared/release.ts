@@ -1,7 +1,7 @@
 /** From release.json, fixed into the app when it is built, so nothing on the user's computer can point it at another source. */
 export interface ReleaseConfig {
   feed: string;
-  /** Ed25519 public key, base64 SPKI. The private half never leaves the computer that makes releases. */
+  /** Ed25519 public key, base64 SPKI. The private half is only where releases are signed. */
   publicKey: string;
   /** Where the daily count goes, for users who said yes. */
   usage: { url: string; key: string } | null;

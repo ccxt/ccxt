@@ -1,0 +1,134 @@
+name: Harness release
+
+# Builds the desktop app in harness/ for Mac and Windows, puts the installers on a GitHub release of its own, and tells
+# every installed copy about it. It has nothing to do with the releases of the CCXT library.
+# Run it from the Actions tab. On a pull request that changes the release code it only builds and tests.
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: 'What changed. People see this in the app'
+        required: true
+        type: string
+      version:
+        description: 'Version, such as 0.3.0. Empty takes the next one'
+        type: string
+      publish:
+        description: 'Send it to everyone. Without this it only builds'
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - '.github/workflows/harness-release.yml'
+      - 'harness/scripts/release.mjs'
+      - 'harness/src/main/updates.ts'
+      - 'harness/test/update.ts'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harness-release-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: harness
+    shell: bash
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.pick.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - id: pick
+        run: |
+          version=$(node scripts/release.mjs next "$WANTED")
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+        env:
+          WANTED: ${{ inputs.version }}
+
+  build:
+    needs: version
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: mac
+            os: macos-latest
+            app: release/mac-arm64/CCXT Harness.app/Contents/MacOS/CCXT Harness
+          - name: windows
+            os: windows-latest
+            app: release/win-unpacked/CCXT Harness.exe
+    env:
+      RELEASE_VERSION: ${{ needs.version.outputs.version }}
+      CSC_FOR_PULL_REQUEST: true # the ad-hoc signature uses no secret, and Apple silicon refuses an unsigned app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false # what is released is built from the lockfile, never from a cache
+      - run: npm ci
+      - run: npm run typecheck && npm test
+      - name: Build the installers
+        run: node scripts/release.mjs pack
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.name }}
+          path: harness/release/publish/*
+          if-no-files-found: error
+      - name: Drive the built app
+        run: npx tsx test/app.ts
+        env:
+          APP: ${{ github.workspace }}/harness/${{ matrix.app }}
+          SHOTS: ${{ runner.temp }}/shots
+      - name: Turn an old version into a new one
+        run: npm run test:update
+        env:
+          RELEASE_VERSION: ''
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.name }}
+          path: ${{ runner.temp }}/shots
+
+  publish:
+    needs: [version, build]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    runs-on: ubuntu-latest
+    environment: harness-release # holds the release key, and can ask a person to approve
+    permissions:
+      contents: write
+    env:
+      RELEASE_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # No npm install here: nothing from outside this repository runs next to the key.
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installers-*
+          path: harness/release/publish
+          merge-multiple: true
+      - name: Sign
+        run: node scripts/release.mjs sign "$NOTES"
+        env:
+          NOTES: ${{ inputs.notes }}
+          RELEASE_KEY_PEM: ${{ secrets.HARNESS_RELEASE_KEY }}
+      - name: Publish
+        run: node scripts/release.mjs publish
+        env:
+          GH_TOKEN: ${{ github.token }}

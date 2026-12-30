@@ -53,7 +53,7 @@ export interface UpdateOptions {
 export class Updates {
   state: UpdateState;
   private prefs: string;
-  /** The app on disk: the .app folder on a Mac, the AppImage file on Linux. */
+  /** The app on disk: the .app folder on a Mac, the program on Windows, the AppImage file on Linux. */
   private target?: string;
   private staged?: string;
   private busy = false;
@@ -69,6 +69,8 @@ export class Updates {
     }
     if (process.platform === 'darwin') this.target = path.resolve(process.execPath, '../../..');
     else if (process.platform === 'linux') this.target = process.env.APPIMAGE;
+    // Only a copy that the installer put there can be replaced by the installer.
+    else if (process.platform === 'win32' && fs.readdirSync(path.dirname(process.execPath)).some((f) => /^Uninstall .*\.exe$/.test(f))) this.target = process.execPath;
     const off = !o.packaged ? 'This copy runs from source.' : !o.config.publicKey ? 'This build has no update channel.' : undefined;
     this.state = { phase: off ? 'off' : 'current', auto, text: off };
   }
@@ -143,7 +145,7 @@ export class Updates {
       await this.download(file, saved);
     }
     if (process.platform !== 'darwin') {
-      const ready = path.join(dir, 'app');
+      const ready = path.join(dir, process.platform === 'win32' ? 'setup.exe' : 'app');
       fs.copyFileSync(saved, ready);
       fs.chmodSync(ready, 0o755);
       return ready;
@@ -186,10 +188,15 @@ export class Updates {
   }
 
   /** Called last, when the engine has stopped. Puts the old app back if the swap fails. */
-  apply() {
+  apply(reopen = false) {
     clearInterval(this.timer);
     const { staged, target } = this;
     if (!staged || !target) return false;
+    if (process.platform === 'win32') {
+      // Windows does not let a running program be replaced. The installer waits until this one is gone, and keeps the folder.
+      spawn(staged, ['--updated', '/S', ...(reopen ? ['--force-run'] : [])], { detached: true, stdio: 'ignore' }).unref();
+      return true;
+    }
     const old = path.join(this.o.dir, `previous${path.extname(target)}`);
     try {
       fs.rmSync(old, { recursive: true, force: true });
@@ -211,7 +218,7 @@ export class Updates {
 
   /** Opens the app again once this process is gone. */
   reopen() {
-    if (!this.target) return;
+    if (!this.target || process.platform === 'win32') return; // on Windows the installer does it
     const open = process.platform === 'darwin' ? '/usr/bin/open "$1"' : '"$1"';
     spawn('/bin/sh', ['-c', `while kill -0 ${process.pid} 2>/dev/null; do sleep 0.2; done; exec ${open}`, 'sh', this.target], { detached: true, stdio: 'ignore' }).unref();
   }

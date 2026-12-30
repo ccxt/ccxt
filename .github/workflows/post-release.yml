@@ -57,7 +57,7 @@ jobs:
           # disappeared to a draft - that is how the 2023 4.0.3 release (tag pruned, release
           # kept) ended up as the first section of CHANGELOG.md and got announced as the
           # latest version. Drafts are not published releases and do not belong in the file.
-          args: -d=false -i ^(ccxt-mcp-|go/)
+          args: -d=false -i ^(ccxt-mcp-|harness-|go/)
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:

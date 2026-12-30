@@ -8,11 +8,12 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { extractFile } from '@electron/asar';
+import { extractFile, uncache } from '@electron/asar';
 import { _electron } from 'playwright-core';
 
 const NAME = 'CCXT Harness Update Test';
 const mac = process.platform === 'darwin';
+const win = process.platform === 'win32';
 const root = path.join(import.meta.dirname, '..');
 const work = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-update-'))); // on a Mac the temporary folder is a link, and a running app shows its real place
 const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
@@ -40,10 +41,10 @@ fs.writeFileSync(config, JSON.stringify({ feed: `${base}/latest.json`, publicKey
 const build = (version: string, target: string) => {
   const out = path.join(work, version);
   const env = { ...process.env, RELEASE_CONFIG: config, RELEASE_VERSION: version };
-  execFileSync('node', ['build.mjs'], { cwd: root, env, stdio: 'pipe' });
-  execFileSync('npx', ['electron-builder', mac ? '--mac' : '--linux', target, ...(mac ? ['--arm64'] : []), `-c.productName=${NAME}`, '-c.appId=com.ccxt.harness.updatetest', `-c.extraMetadata.version=${version}`, `-c.extraMetadata.productName=${NAME}`, `-c.directories.output=${out}`], { cwd: root, env, stdio: 'pipe' });
+  execFileSync(process.execPath, ['build.mjs'], { cwd: root, env, stdio: 'pipe' });
+  execFileSync(process.execPath, ['node_modules/electron-builder/cli.js', mac ? '--mac' : win ? '--win' : '--linux', target, ...(mac ? ['--arm64'] : win ? ['--x64'] : []), `-c.productName=${NAME}`, '-c.appId=com.ccxt.harness.updatetest', `-c.extraMetadata.version=${version}`, `-c.extraMetadata.productName=${NAME}`, `-c.directories.output=${out}`], { cwd: root, env, stdio: 'pipe' });
   // Electron names the data folder after this. With the real name, a test copy opened by macOS would use the person's own data.
-  const asar = path.join(out, mac ? `mac-arm64/${NAME}.app/Contents/Resources/app.asar` : 'linux-unpacked/resources/app.asar');
+  const asar = path.join(out, mac ? `mac-arm64/${NAME}.app/Contents/Resources/app.asar` : `${win ? 'win' : 'linux'}-unpacked/resources/app.asar`);
   assert.equal(JSON.parse(extractFile(asar, 'package.json').toString()).productName, NAME);
   return out;
 };
@@ -53,7 +54,8 @@ const publish = (version: string, bytes: Uint8Array, change: object = {}) => {
   feed = JSON.stringify({ manifest, signature: crypto.sign(null, Buffer.from(manifest), privateKey).toString('base64') });
 };
 
-const old = build('0.1.0', 'dir');
+const old = build('0.1.0', win ? 'nsis' : 'dir');
+const setup = (dir: string) => path.join(dir, fs.readdirSync(dir).find((f) => f.endsWith('.exe'))!);
 const marker = path.join(work, 'new-version-started');
 let exe: string;
 let installed: string;
@@ -65,6 +67,12 @@ if (mac) {
   exe = path.join(installed, 'Contents/MacOS', NAME);
   const out = build('0.1.1', 'zip');
   next = fs.readFileSync(path.join(out, fs.readdirSync(out).find((f) => f.endsWith('.zip'))!));
+} else if (win) {
+  installed = path.join(work, 'installed');
+  execFileSync(setup(old), ['/S', `/D=${installed}`]);
+  exe = path.join(installed, `${NAME}.exe`);
+  assert.ok(fs.existsSync(exe), 'the installer did not install');
+  next = fs.readFileSync(setup(build('0.1.1', 'nsis')));
 } else {
   // An AppImage is one file that replaces itself, so any program can stand in for the new version.
   installed = path.join(work, 'App.AppImage');
@@ -72,7 +80,18 @@ if (mac) {
   exe = path.join(old, 'linux-unpacked', 'ccxt-harness');
   next = Buffer.from(`#!/bin/sh\necho started > "${marker}"\n`);
 }
-const now = () => (mac ? execFileSync('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', path.join(installed, 'Contents/Info.plist')], { encoding: 'utf8' }).trim() : fs.readFileSync(installed, 'utf8') === next.toString() ? '0.1.1' : '0.1.0');
+/** The installer is still at work for a while after the app has quit. */
+const inAsar = () => {
+  const asar = path.join(installed, 'resources/app.asar');
+  try {
+    uncache(asar);
+    return JSON.parse(extractFile(asar, 'package.json').toString()).version as string;
+  } catch {
+    return 'nothing';
+  }
+};
+const running = () => execFileSync('tasklist', ['/FI', `IMAGENAME eq ${NAME}.exe`, '/NH'], { encoding: 'utf8' }).includes('.exe');
+const now = () => (win ? inAsar() : mac ? execFileSync('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', path.join(installed, 'Contents/Info.plist')], { encoding: 'utf8' }).trim() : fs.readFileSync(installed, 'utf8') === next.toString() ? '0.1.1' : '0.1.0');
 const data = path.join(work, 'data');
 const launch = async () => {
   const app = await _electron.launch({ executablePath: exe, args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), ...(mac ? ['--use-mock-keychain'] : ['--password-store=basic'])], cwd: work, env: { ...process.env, HARNESS_DATA: data, ...(!mac && { APPIMAGE: installed }) } as any });
@@ -130,6 +149,7 @@ try {
   }
   assert.equal(now(), '0.1.0', 'nothing is replaced while the app runs');
   await gone(app, () => page.getByRole('button', { name: 'Restart to update' }).first().click());
+  for (let i = 0; win && i < 300 && now() !== '0.1.1'; i++) await new Promise((r) => setTimeout(r, 200));
   assert.equal(now(), '0.1.1');
   ok('restart installs the new version');
   if (mac) {
@@ -170,6 +190,18 @@ try {
     } finally {
       fs.rmSync(own, { recursive: true, force: true });
     }
+  } else if (win) {
+    for (let i = 0; i < 300 && !running(); i++) await new Promise((r) => setTimeout(r, 200));
+    assert.ok(running(), 'the new version did not open');
+    ok('the new version opened by itself');
+    await new Promise((r) => setTimeout(r, 3000));
+    execFileSync('taskkill', ['/F', '/T', '/IM', `${NAME}.exe`], { stdio: 'ignore' });
+    await new Promise((r) => setTimeout(r, 2000));
+    ({ app, page } = await launch());
+    await phase(page, 'current');
+    assert.deepEqual(await page.evaluate(() => window.harness.call('snapshot').then((s) => s.settings.usage.allowed)), true);
+    ok('the new version kept the data and is up to date');
+    await gone(app, () => app.close());
   } else {
     for (let i = 0; i < 100 && !fs.existsSync(marker); i++) await new Promise((r) => setTimeout(r, 100));
     assert.ok(fs.existsSync(marker), 'the new version did not open');
@@ -180,6 +212,11 @@ try {
 } finally {
   server.close();
   if (mac) fs.rmSync(installed, { recursive: true, force: true });
-  fs.rmSync(work, { recursive: true, force: true });
+  if (win) {
+    execFileSync(path.join(installed, `Uninstall ${NAME}.exe`), ['/S'], { stdio: 'ignore' });
+    await new Promise((r) => setTimeout(r, 5000));
+    fs.rmSync(path.join(process.env.APPDATA!, NAME), { recursive: true, force: true });
+  }
+  fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
 }
 process.exit(0);

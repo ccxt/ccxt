@@ -244,7 +244,7 @@ await step('a custom panel gets live data and nothing else', async () => {
   await page.getByText('Added the panel.').waitFor({ timeout: 30_000 });
   const frame = page.frameLocator('iframe');
   await frame.getByText(/-?\d+\.\d\d bps/).waitFor({ timeout: 20_000 });
-  await page.waitForTimeout(1500);
+  await frame.locator('body[data-tries]').waitFor({ timeout: 15_000 }); // the panel writes this once its attempts are over
   const tries = await frame.locator('body').getAttribute('data-tries');
   assert.equal(tries, 'parent blocked, storage blocked, undefinedundefinedundefined, fetch blocked, ice 0');
   await page.locator('iframe').scrollIntoViewIfNeeded();

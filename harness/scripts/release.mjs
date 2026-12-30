@@ -1,5 +1,6 @@
 // Makes a release that installed copies pick up by themselves.
 //   npm run release -- key                     once: makes the release key on this computer and puts its public half in release.json
+// The GitHub workflow "Harness release" does the rest for Mac and Windows (next, pack, sign, publish). From a Mac, for Macs only:
 //   npm run release -- build "What changed"    tests, builds and signs the version in package.json. Publishes nothing.
 //   npm run release -- publish                 puts that build on GitHub. Every copy installs it within about 6 hours plus the next quit.
 import { execFileSync } from 'node:child_process';
@@ -12,7 +13,6 @@ const REPO = 'pcriadoperez/ccxt';
 const CHANNEL = 'harness-updates';
 const KEY = process.env.RELEASE_KEY ?? path.join(os.homedir(), '.config/ccxt-harness/release-key.pem');
 const OUT = 'release/publish';
-const INSTALLER = 'CCXT-Harness-Apple-silicon.dmg';
 const run = (cmd, ...args) => execFileSync(cmd, args, { stdio: 'inherit' });
 const read = (cmd, ...args) => execFileSync(cmd, args, { encoding: 'utf8' }).trim();
 const stop = (text) => {
@@ -23,6 +23,63 @@ const publicHalf = (key) => crypto.createPublicKey(key).export({ format: 'der', 
 const config = JSON.parse(fs.readFileSync('release.json', 'utf8'));
 const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const [what, notes] = process.argv.slice(2);
+/** What an installed copy asks for, and the file that updates it. */
+const UPDATES = { 'darwin-arm64': 'mac-arm64.zip', 'win32-x64': 'win-x64.exe' };
+/** Names that stay the same from version to version, for links that people share. */
+const INSTALLERS = { 'mac-arm64.dmg': 'CCXT-Harness-Apple-silicon.dmg', 'win-x64.exe': 'CCXT-Harness-Windows.exe' };
+const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
+const node = (...args) => run(process.execPath, ...args);
+const npm = (...args) => execFileSync('npm', args, { stdio: 'inherit', shell: process.platform === 'win32' });
+const exists = (tag) => {
+  try {
+    execFileSync('gh', ['release', 'view', tag, '-R', REPO], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** From the file on this computer, or from RELEASE_KEY_PEM, which the GitHub workflow sets. */
+function signingKey() {
+  if (!process.env.RELEASE_KEY_PEM && !fs.existsSync(KEY)) stop(`The release key is not at ${KEY}`);
+  const key = crypto.createPrivateKey(process.env.RELEASE_KEY_PEM ?? fs.readFileSync(KEY));
+  if (publicHalf(key) !== config.publicKey) stop('This key does not match release.json, so copies in use would refuse the release.');
+  return key;
+}
+
+/** Builds the installers for the system this runs on. */
+function pack() {
+  const v = process.env.RELEASE_VERSION ?? version;
+  const mac = process.platform === 'darwin';
+  if (!mac && process.platform !== 'win32') stop('Installers are built on a Mac or on Windows.');
+  fs.rmSync('release', { recursive: true, force: true });
+  node('build.mjs');
+  node('node_modules/electron-builder/cli.js', ...(mac ? ['--mac', '--arm64'] : ['--win', '--x64']), `-c.extraMetadata.version=${v}`);
+  if (mac) run('codesign', '--verify', '--deep', '--strict', 'release/mac-arm64/CCXT Harness.app');
+  fs.mkdirSync(OUT, { recursive: true });
+  for (const end of mac ? ['mac-arm64.zip', 'mac-arm64.dmg'] : ['win-x64.exe']) fs.copyFileSync(`release/CCXT-Harness-${v}-${end}`, `${OUT}/CCXT-Harness-${v}-${end}`);
+}
+
+/** Lists what is in the folder and signs the list. A copy installs nothing that is not on it. */
+function sign(key) {
+  const v = process.env.RELEASE_VERSION ?? version;
+  const base = `https://github.com/${REPO}/releases`;
+  const files = {};
+  for (const [system, end] of Object.entries(UPDATES)) {
+    const name = `CCXT-Harness-${v}-${end}`;
+    if (!fs.existsSync(`${OUT}/${name}`)) {
+      console.log(`There is no ${name}, so copies on ${system} will not update to this version.`);
+      continue;
+    }
+    const bytes = fs.readFileSync(`${OUT}/${name}`);
+    files[system] = { url: `${base}/download/harness-v${v}/${name}`, sha256: sha256(bytes), size: bytes.length };
+  }
+  if (!Object.keys(files).length) stop(`There is nothing to release in ${OUT}`);
+  for (const [end, name] of Object.entries(INSTALLERS)) if (fs.existsSync(`${OUT}/CCXT-Harness-${v}-${end}`)) fs.copyFileSync(`${OUT}/CCXT-Harness-${v}-${end}`, `${OUT}/${name}`);
+  const manifest = JSON.stringify({ version: v, date: new Date().toISOString(), notes, page: `${base}/tag/harness-v${v}`, commit: read('git', 'rev-parse', 'HEAD'), files });
+  fs.writeFileSync(`${OUT}/latest.json`, `${JSON.stringify({ manifest, signature: crypto.sign(null, Buffer.from(manifest), key).toString('base64') }, null, 2)}\n`);
+  console.log(`\nVersion ${v} is ready in ${OUT}. Nothing is published. To send it to everyone: npm run release -- publish`);
+}
 
 if (what === 'key') {
   if (fs.existsSync(KEY)) stop(`There is a key already: ${KEY}. Copies in use only trust that one.`);
@@ -32,48 +89,47 @@ if (what === 'key') {
   fs.writeFileSync(KEY, privateKey.export({ format: 'pem', type: 'pkcs8' }), { mode: 0o600, flag: 'wx' });
   fs.writeFileSync('release.json', `${JSON.stringify({ ...config, publicKey: publicHalf(privateKey) }, null, 2)}\n`);
   console.log(`The key is in ${KEY}. Keep a copy somewhere safe: without it nobody can update the copies in use, and whoever has it can.`);
+} else if (what === 'next') {
+  // The version in package.json, or one more than the newest release if that is already out.
+  const res = await fetch(config.feed);
+  if (!res.ok && res.status !== 404) stop(`The update channel answered ${res.status}`);
+  const out = res.ok ? JSON.parse((await res.json()).manifest).version : '0.0.0';
+  const newer = (a, b) => a.split('.').map(Number).reduce((r, n, i) => r || n - Number(b.split('.')[i]), 0) > 0;
+  const wanted = notes?.trim();
+  if (wanted && !/^\d+\.\d+\.\d+$/.test(wanted)) stop('Write the version like 0.3.0');
+  if (wanted && !newer(wanted, out)) stop(`Version ${out} is out already, so ${wanted} would reach nobody.`);
+  const [a, b, c] = out.split('.').map(Number);
+  console.log(wanted || (newer(version, out) ? version : `${a}.${b}.${c + 1}`));
+} else if (what === 'pack') {
+  pack();
+} else if (what === 'sign') {
+  if (!notes) stop('Say what changed: npm run release -- sign "What changed"');
+  sign(signingKey());
 } else if (what === 'build') {
-  if (process.platform !== 'darwin' || process.arch !== 'arm64') stop('Build releases on an Apple silicon Mac.');
+  if (process.platform !== 'darwin' || process.arch !== 'arm64') stop('Build releases on an Apple silicon Mac, or with the GitHub workflow "Harness release".');
   if (!notes) stop('Say what changed: npm run release -- build "What changed"');
-  if (!fs.existsSync(KEY)) stop(`The release key is not at ${KEY}`);
-  const key = crypto.createPrivateKey(fs.readFileSync(KEY));
-  if (publicHalf(key) !== config.publicKey) stop('This key does not match release.json, so copies in use would refuse the release.');
+  const key = signingKey();
   if (read('git', 'status', '--porcelain', '--untracked-files=no', '.')) stop('Commit your changes first, so that the release can be traced to its code.');
-  run('npm', 'run', 'typecheck');
-  run('npm', 'test');
-  fs.rmSync('release', { recursive: true, force: true });
-  run('npm', 'run', 'dist', '--', '--mac', '--arm64');
-  run('codesign', '--verify', '--deep', '--strict', 'release/mac-arm64/CCXT Harness.app');
-  fs.mkdirSync(OUT, { recursive: true });
-  const [zip, dmg] = ['zip', 'dmg'].map((ext) => `CCXT-Harness-${version}-mac-arm64.${ext}`);
-  for (const f of [zip, dmg]) fs.copyFileSync(`release/${f}`, `${OUT}/${f}`);
-  fs.copyFileSync(`release/${dmg}`, `${OUT}/${INSTALLER}`);
-  const bytes = fs.readFileSync(`${OUT}/${zip}`);
-  const base = `https://github.com/${REPO}/releases`;
-  const manifest = JSON.stringify({
-    version, date: new Date().toISOString(), notes, page: `${base}/tag/harness-v${version}`, commit: read('git', 'rev-parse', 'HEAD'),
-    files: { 'darwin-arm64': { url: `${base}/download/harness-v${version}/${zip}`, sha256: crypto.createHash('sha256').update(bytes).digest('hex'), size: bytes.length } },
-  });
-  fs.writeFileSync(`${OUT}/latest.json`, `${JSON.stringify({ manifest, signature: crypto.sign(null, Buffer.from(manifest), key).toString('base64') }, null, 2)}\n`);
-  console.log(`\nVersion ${version} is ready in ${OUT}. Nothing is published. To send it to everyone: npm run release -- publish`);
+  npm('run', 'typecheck');
+  npm('test');
+  pack();
+  sign(key);
 } else if (what === 'publish') {
   const m = JSON.parse(JSON.parse(fs.readFileSync(`${OUT}/latest.json`, 'utf8')).manifest);
-  if (m.version !== version) stop(`The build in ${OUT} is ${m.version}, and package.json says ${version}. Build again.`);
-  const [zip, dmg] = ['zip', 'dmg'].map((ext) => `${OUT}/CCXT-Harness-${m.version}-mac-arm64.${ext}`);
+  const tag = `harness-v${m.version}`;
+  const files = fs.readdirSync(OUT).filter((f) => f.startsWith(`CCXT-Harness-${m.version}-`)).map((f) => `${OUT}/${f}`);
   // Marked as pre-releases, so that they never show as the latest release of CCXT itself.
-  run('gh', 'release', 'create', `harness-v${m.version}`, zip, dmg, '-R', REPO, '--prerelease', '--target', m.commit, '--title', `CCXT Harness ${m.version}`, '--notes', m.notes);
-  const file = m.files['darwin-arm64'];
-  const got = Buffer.from(await (await fetch(file.url)).arrayBuffer());
-  if (crypto.createHash('sha256').update(got).digest('hex') !== file.sha256) stop('The uploaded file is not the one that was signed. The update channel was not changed.');
-  let channel = true;
-  try {
-    execFileSync('gh', ['release', 'view', CHANNEL, '-R', REPO], { stdio: 'ignore' });
-  } catch {
-    channel = false;
+  if (exists(tag)) run('gh', 'release', 'upload', tag, ...files, '-R', REPO, '--clobber'); // an earlier try stopped halfway
+  else run('gh', 'release', 'create', tag, ...files, '-R', REPO, '--prerelease', '--target', m.commit, '--title', `CCXT Harness ${m.version}`, '--notes', m.notes);
+  for (const file of Object.values(m.files)) {
+    const got = Buffer.from(await (await fetch(file.url)).arrayBuffer());
+    if (sha256(got) !== file.sha256) stop(`${file.url} is not the file that was signed. The update channel was not changed.`);
   }
-  if (!channel) run('gh', 'release', 'create', CHANNEL, '-R', REPO, '--prerelease', '--target', m.commit, '--title', 'CCXT Harness: newest version', '--notes', 'The app reads its updates from here. Do not delete this release.');
-  run('gh', 'release', 'upload', CHANNEL, `${OUT}/${INSTALLER}`, `${OUT}/latest.json`, '-R', REPO, '--clobber'); // the feed goes last, once everything it points to is there
-  console.log(`\nVersion ${m.version} is out. Installer to share: https://github.com/${REPO}/releases/download/${CHANNEL}/${INSTALLER}`);
+  if (!exists(CHANNEL)) run('gh', 'release', 'create', CHANNEL, '-R', REPO, '--prerelease', '--target', m.commit, '--title', 'CCXT Harness: newest version', '--notes', 'Installers for the newest version. The app also reads its updates from here. Do not delete this release.');
+  const installers = Object.values(INSTALLERS).map((f) => `${OUT}/${f}`).filter((f) => fs.existsSync(f));
+  run('gh', 'release', 'upload', CHANNEL, ...installers, '-R', REPO, '--clobber');
+  run('gh', 'release', 'upload', CHANNEL, `${OUT}/latest.json`, '-R', REPO, '--clobber'); // the feed goes last, once everything it points to is there
+  console.log(`\nVersion ${m.version} is out. Installers to share: https://github.com/${REPO}/releases/tag/${CHANNEL}`);
 } else {
   stop('Use: npm run release -- key | build "What changed" | publish');
 }
