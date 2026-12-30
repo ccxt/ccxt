@@ -369,6 +369,9 @@ await step('light theme', async () => {
   await page.waitForTimeout(1500);
   await shot('9-desk-light');
 });
+await step('no errors in the console', async () => assert.deepEqual(problems.filter((p) => !/example\.com|Fetch API cannot load/.test(p)), []));
+await app.close();
+// Windows locks some files while the app runs, so this comes after.
 await step('no secret reaches the disk in the clear', async () => {
   const hits: string[] = [];
   const walk = (d: string) => fs.readdirSync(d, { withFileTypes: true }).forEach((f) => { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (f.isFile() && ['test-key-123', 'proxy-password-9'].some((s) => fs.readFileSync(p).includes(s))) hits.push(path.relative(data, p)); });
@@ -376,8 +379,6 @@ await step('no secret reaches the disk in the clear', async () => {
   assert.deepEqual(hits, []);
   assert.ok(mock.requests.every((r) => r.auth === 'Bearer test-key-123'));
 });
-await step('no errors in the console', async () => assert.deepEqual(problems.filter((p) => !/example\.com|Fetch API cannot load/.test(p)), []));
-await app.close();
 await step('everything is there after a restart, with strategies stopped', async () => {
   ({ app, page, problems } = await launch());
   await page.locator('.widget').first().waitFor({ timeout: 20_000 });
