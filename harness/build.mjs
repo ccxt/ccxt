@@ -8,16 +8,16 @@ fs.rmSync('dist', { recursive: true, force: true });
 const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const letters = JSON.parse(fs.readFileSync('src/shared/logo.json', 'utf8'));
 /** The CCXT mark, drawn here from its 9 by 9 grid so the repository holds no binary files. `margin` leaves room around it, as macOS app icons do. */
-function icon(size, square, ink, margin = 0) {
+function icon(size, square, ink, margin = 0, rounded = false) {
   const side = size - 2 * margin;
-  const round = margin ? side * 0.2 : 0;
+  const round = rounded ? side * 0.2 : 0;
   const rows = [];
   for (let y = 0; y < size; y++) {
     const row = [0];
     for (let x = 0; x < size; x++) {
       const [px, py] = [x + 0.5 - margin, y + 0.5 - margin];
       const over = (v) => Math.max(0, Math.abs(v - side / 2) - (side / 2 - round));
-      const inside = px > 0 && py > 0 && px < side && py < side && over(px) ** 2 + over(py) ** 2 <= round ** 2 + (round ? 0 : 1);
+      const inside = px >= 0 && py >= 0 && px < side && py < side && over(px) ** 2 + over(py) ** 2 <= round ** 2 + (round ? 0 : 1);
       // With round corners the letters move in a little, so that the corners stay clear of them.
       const k = round ? 0.8 : 1;
       const [u, v] = [px, py].map((p) => ((p / side - 0.5) / k + 0.5) * 9);
@@ -50,6 +50,6 @@ await Promise.all([
 fs.copyFileSync('src/ui/index.html', 'dist/ui/index.html');
 const [black, white, clear] = [[0, 0, 0, 255], [255, 255, 255, 255], [0, 0, 0, 0]];
 fs.writeFileSync('dist/tray.png', icon(36, white, black));
-fs.writeFileSync('dist/tray-mac.png', icon(36, black, clear)); // macOS colors it to suit the menu bar
+fs.writeFileSync('dist/tray-mac.png', icon(36, black, clear, 4.5)); // macOS colors it to suit the menu bar
 fs.mkdirSync('dist/icons', { recursive: true });
-fs.writeFileSync('dist/icons/icon.png', icon(1024, black, white, 100));
+fs.writeFileSync('dist/icons/icon.png', icon(1024, black, white, 100, true));
