@@ -89,6 +89,7 @@ function showWindow() {
 function createWindow() {
   win = new BrowserWindow({
     width: 1560, height: 960, minWidth: 980, minHeight: 640, show: false, backgroundColor: '#10151b', title: 'CCXT Harness',
+    ...(process.platform !== 'darwin' && { icon: path.join(here, 'icons', 'icon.png') }),
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default', autoHideMenuBar: true,
     webPreferences: { preload: path.join(here, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
   });
@@ -179,8 +180,10 @@ void app.whenReady().then(async () => {
 
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }]) : null);
   try {
-    const icon = nativeImage.createFromPath(path.join(here, 'tray.png'));
-    tray = new Tray(process.platform === 'darwin' ? icon.resize({ width: 18, height: 18, quality: 'best' }) : icon);
+    const mac = process.platform === 'darwin';
+    const icon = nativeImage.createFromBuffer(fs.readFileSync(path.join(here, mac ? 'tray-mac.png' : 'tray.png')), { scaleFactor: mac ? 2 : 1 });
+    if (mac) icon.setTemplateImage(true);
+    tray = new Tray(icon);
     tray.setToolTip('CCXT Harness is running');
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: 'Open CCXT Harness', click: showWindow },

@@ -1,3 +1,4 @@
+import { Logo } from './logo';
 import '@fontsource/ibm-plex-sans/latin-400.css';
 import '@fontsource/ibm-plex-sans/latin-600.css';
 import '@fontsource/ibm-plex-sans-condensed/latin-400.css';
@@ -26,7 +27,7 @@ const EXAMPLES = [
   'Tell me when BTC moves more than 2% in 30 minutes, with the headlines that might explain it',
 ];
 
-function Rail({ active, onPick }: { active: string; onPick: (id: string) => void }) {
+function Rail({ active, onPick, onAbout }: { active: string; onPick: (id: string) => void; onAbout: () => void }) {
   const { desks } = useApp();
   const [editing, setEditing] = useState<string>();
   const [removing, setRemoving] = useState<Desk>();
@@ -46,6 +47,8 @@ function Rail({ active, onPick }: { active: string; onPick: (id: string) => void
         </div>
       ))}
       <button className="add" onClick={() => void call('addDesk').then(onPick)}>Add a desk</button>
+      <span className="grow" />
+      <button className="brand" title="About CCXT Harness" aria-label="About CCXT Harness" onClick={onAbout}><Logo size={27} /></button>
       {removing && (
         <Modal label="Close desk" onClose={() => setRemoving(undefined)}>
           <div className="confirm"><h2>Close “{removing.name}”?</h2><p>This deletes its chat, stops and deletes its strategies, and removes its watches. Balances and order history stay.</p>
@@ -122,6 +125,7 @@ function Start({ desk, onNeedProvider }: { desk: Desk; onNeedProvider: (held: He
   return (
     <main className="start">
       <div>
+        <Logo size={45} />
         <h1>What should this desk do?</h1>
         <Composer desk={desk} big onNeedProvider={onNeedProvider} />
         <ul>{EXAMPLES.map((e) => <li key={e}><button onClick={() => (settings.activeProvider ? void call('chat', { deskId: desk.id, text: e }) : onNeedProvider({ text: e, files: [] }))}>{e}</button></li>)}</ul>
@@ -160,7 +164,7 @@ function App() {
   const started = desk.chat.length > 0 || desk.widgets.length > 0;
   return (
     <div className="app">
-      <Rail active={desk.id} onPick={pick} />
+      <Rail active={desk.id} onPick={pick} onAbout={() => setSettings('about')} />
       <Top onSettings={setSettings} onPick={pick} />
       <div className={`stage ${desk.widgets.length ? 'split-view' : ''}`}>
         {!started ? <Start key={desk.id} desk={desk} onNeedProvider={setHeld} /> : (

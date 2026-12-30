@@ -6,9 +6,10 @@ export const css = (name: string) => getComputedStyle(document.documentElement).
 export const local = (ms: number) => Math.floor(ms / 1000 - new Date(ms).getTimezoneOffset() * 60) as Time;
 
 export function open(el: HTMLElement) {
+  // The chart library asks for its logo on the chart or a notice with a link. The notice is in Settings, About.
   return createChart(el, {
     autoSize: true,
-    layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: css('--muted'), fontFamily: css('--chart-font'), fontSize: Number(css('--chart-size')) },
+    layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: css('--muted'), fontFamily: css('--chart-font'), fontSize: Number(css('--chart-size')), attributionLogo: false },
     grid: { vertLines: { visible: false }, horzLines: { color: css('--line') } },
     rightPriceScale: { borderVisible: false },
     timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 3 },

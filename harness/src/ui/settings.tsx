@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AccountConfig, AccountEnv, Limits, McpServerConfig, ProviderConfig } from '../shared/types';
 import type { ModelInfo } from '../engine/agent/providers';
 import { usd } from './format';
+import { Logo } from './logo';
 import { Recordings } from './recordings';
 import { call, useAction, useApp } from './store';
 import { setTheme, themeChoice, type ThemeChoice } from './theme';
 
+declare const APP_VERSION: string;
 const uid = (kind: string) => `${kind}_${crypto.randomUUID().slice(0, 8)}`;
 const Field = ({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) => <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
 
@@ -307,7 +309,21 @@ function General() {
   );
 }
 
-const TABS = { ai: ['AI', Providers], accounts: ['Accounts and limits', Accounts], mcp: ['MCP connectors', McpServers], phone: ['Phone', Phone], recordings: ['Recordings', () => <Recordings manage />], general: ['General', General] } as const;
+function About() {
+  return (
+    <>
+      <div className="about"><Logo size={56} /><div><b>CCXT Harness</b><small>Version {APP_VERSION}</small></div></div>
+      <h4>Support</h4>
+      <p>Found a problem, or want something added? Open an issue on GitHub. Say what you did, what you expected and which version you have. Issues are public, so leave out keys and balances.</p>
+      <div className="bar"><a className="button" href="https://github.com/ccxt/ccxt/issues/new/choose" target="_blank" rel="noreferrer">Open an issue</a><a href="https://github.com/ccxt/ccxt" target="_blank" rel="noreferrer">github.com/ccxt/ccxt</a></div>
+      <h4>Charts</h4>
+      <p>The charts are drawn with <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView</a> Lightweight Charts™, under the <a href="https://github.com/tradingview/lightweight-charts/blob/master/LICENSE" target="_blank" rel="noreferrer">Apache 2.0 license</a>.</p>
+      <p className="muted">TradingView Lightweight Charts™<br />Copyright (c) 2025 TradingView, Inc. <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">https://www.tradingview.com/</a></p>
+    </>
+  );
+}
+
+const TABS = { ai: ['AI', Providers], accounts: ['Accounts and limits', Accounts], mcp: ['MCP connectors', McpServers], phone: ['Phone', Phone], recordings: ['Recordings', () => <Recordings manage />], general: ['General', General], about: ['About', About] } as const;
 export type SettingsTab = keyof typeof TABS;
 
 export function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {

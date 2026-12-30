@@ -5,19 +5,24 @@ import zlib from 'node:zlib';
 const common = { bundle: true, sourcemap: true, logLevel: 'info', target: 'es2023' };
 fs.rmSync('dist', { recursive: true, force: true });
 
-/** The tray icon is drawn here so the repository holds no binary files: two crossing lines, buy and sell. */
-function icon(size, solid) {
+const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+const letters = JSON.parse(fs.readFileSync('src/shared/logo.json', 'utf8'));
+/** The CCXT mark, drawn here from its 9 by 9 grid so the repository holds no binary files. `margin` leaves room around it, as macOS app icons do. */
+function icon(size, square, ink, margin = 0) {
+  const side = size - 2 * margin;
+  const round = margin ? side * 0.2 : 0;
   const rows = [];
   for (let y = 0; y < size; y++) {
     const row = [0];
     for (let x = 0; x < size; x++) {
-      const u = (x + 0.5) / size;
-      const v = (y + 0.5) / size;
-      const inX = u > 0.14 && u < 0.86;
-      const a = inX && Math.abs(v - (0.78 - 0.56 * u)) < 0.075;
-      const b = inX && Math.abs(v - (0.22 + 0.56 * u)) < 0.075;
-      const corner = Math.max(0, Math.abs(u - 0.5) - 0.3) ** 2 + Math.max(0, Math.abs(v - 0.5) - 0.3) ** 2 < 0.04;
-      row.push(...(a ? [232, 176, 75, 255] : b ? [69, 184, 160, 255] : solid && corner ? [16, 21, 27, 255] : [0, 0, 0, 0]));
+      const [px, py] = [x + 0.5 - margin, y + 0.5 - margin];
+      const over = (v) => Math.max(0, Math.abs(v - side / 2) - (side / 2 - round));
+      const inside = px > 0 && py > 0 && px < side && py < side && over(px) ** 2 + over(py) ** 2 <= round ** 2 + (round ? 0 : 1);
+      // With round corners the letters move in a little, so that the corners stay clear of them.
+      const k = round ? 0.8 : 1;
+      const [u, v] = [px, py].map((p) => ((p / side - 0.5) / k + 0.5) * 9);
+      const letter = letters.some(([a, b, w, h]) => u >= a && u < a + w && v >= b && v < b + h);
+      row.push(...(!inside ? [0, 0, 0, 0] : letter ? ink : square));
     }
     rows.push(Buffer.from(row));
   }
@@ -40,9 +45,11 @@ await Promise.all([
   build({ ...common, entryPoints: { engine: 'src/engine/index.ts' }, outdir: 'dist', outExtension: { '.js': '.mjs' }, platform: 'node', format: 'esm', packages: 'external' }),
   build({ ...common, entryPoints: { main: 'src/main/main.ts' }, outdir: 'dist', outExtension: { '.js': '.mjs' }, platform: 'node', format: 'esm', external: ['electron'] }),
   build({ ...common, entryPoints: { preload: 'src/main/preload.ts' }, outdir: 'dist', outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', external: ['electron'], sourcemap: false }),
-  build({ ...common, entryPoints: { app: 'src/ui/main.tsx' }, outdir: 'dist/ui', platform: 'browser', format: 'esm', jsx: 'automatic', minify: true, loader: { '.woff2': 'file', '.woff': 'empty', '.png': 'dataurl', '.svg': 'dataurl' }, define: { 'process.env.NODE_ENV': '"production"' } }),
+  build({ ...common, entryPoints: { app: 'src/ui/main.tsx' }, outdir: 'dist/ui', platform: 'browser', format: 'esm', jsx: 'automatic', minify: true, loader: { '.woff2': 'file', '.woff': 'empty', '.png': 'dataurl', '.svg': 'dataurl' }, define: { 'process.env.NODE_ENV': '"production"', APP_VERSION: JSON.stringify(version) } }),
 ]);
 fs.copyFileSync('src/ui/index.html', 'dist/ui/index.html');
-fs.writeFileSync('dist/tray.png', icon(32, false));
+const [black, white, clear] = [[0, 0, 0, 255], [255, 255, 255, 255], [0, 0, 0, 0]];
+fs.writeFileSync('dist/tray.png', icon(36, white, black));
+fs.writeFileSync('dist/tray-mac.png', icon(36, black, clear)); // macOS colors it to suit the menu bar
 fs.mkdirSync('dist/icons', { recursive: true });
-fs.writeFileSync('dist/icons/icon.png', icon(512, true));
+fs.writeFileSync('dist/icons/icon.png', icon(1024, black, white, 100));

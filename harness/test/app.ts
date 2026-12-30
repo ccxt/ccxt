@@ -285,6 +285,15 @@ await step('settings and a testnet account', async () => {
   await page.getByRole('button', { name: 'Close' }).last().click();
   await page.keyboard.press('Escape');
 });
+await step('About: logo, version, support and the chart license', async () => {
+  await page.getByRole('button', { name: 'About CCXT Harness' }).click();
+  await page.getByText(/^Version \d+\.\d+\.\d+$/).waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Open an issue' }).getAttribute('href'), 'https://github.com/ccxt/ccxt/issues/new/choose');
+  assert.equal(await page.getByRole('link', { name: 'https://www.tradingview.com/' }).count(), 1);
+  await shot('16-about');
+  await page.getByRole('button', { name: 'Close', exact: true }).last().click();
+  assert.equal(await page.locator('#tv-attr-logo').count(), 0, 'no TradingView logo on the charts');
+});
 await step('recording a market from Settings', async () => {
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Recordings' }).click();
