@@ -1045,9 +1045,11 @@ export default class weex extends Exchange {
         let isSpot = true;
         let isLinear: Bool = undefined;
         let isInverse: Bool = undefined;
+        let contractSize: Num = undefined;
         if (settle !== undefined) {
             symbol += ':' + settle;
             isSpot = false;
+            contractSize = this.parseNumber ('1'); // sizes are in the base asset, contractVal is only the quantity step
             if (settle === quote) {
                 isLinear = true;
                 isInverse = false;
@@ -1099,7 +1101,7 @@ export default class weex extends Exchange {
             'taker': this.safeNumber (market, 'takerFeeRate'),
             'maker': this.safeNumber (market, 'makerFeeRate'),
             'feeSide': fees['feeSide'],
-            'contractSize': this.safeNumber (market, 'contractVal'),
+            'contractSize': contractSize,
             'expiry': undefined,
             'expiryDatetime': undefined,
             'strike': undefined,
