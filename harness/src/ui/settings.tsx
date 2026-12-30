@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { parseProxy, proxyLabel, proxyUses } from '../shared/proxy';
+import { GUARD } from '../engine/guard';
 import { HEARTBEAT } from '../engine/heartbeat';
 import type { AccountConfig, AccountEnv, Heartbeat, Limits, MemoryKind, McpServerConfig, ProviderConfig, ProxyConfig } from '../shared/types';
 import type { ModelInfo } from '../engine/agent/providers';
@@ -529,8 +530,22 @@ function CheckIns() {
     <>
       <h4>Check-ins</h4>
       <p>The AI wakes by itself, looks at your positions, strategies and orders, and sends you a short message if something is worth knowing. It does this even when no alert is set. You hear from it at least once a day.</p>
-      <Field label="How often" hint="Each check-in uses your AI credit. Writing to the AI starts the wait again."><select value={h.minutes} onChange={(e) => save({ minutes: Number(e.target.value) })}>{!EVERY.some(([m]) => m === h.minutes) && <option value={h.minutes}>Every {h.minutes} minutes</option>}{EVERY.map(([m, text]) => <option key={m} value={m}>{text}</option>)}</select></Field>
+      <Field label="How often" hint="Each check-in uses your AI credit. While something is open they go on at night too, and then only write if it is important. Writing to the AI starts the wait again."><select value={h.minutes} onChange={(e) => save({ minutes: Number(e.target.value) })}>{!EVERY.some(([m]) => m === h.minutes) && <option value={h.minutes}>Every {h.minutes} minutes</option>}{EVERY.map(([m, text]) => <option key={m} value={m}>{text}</option>)}</select></Field>
       {h.minutes > 0 && <div className="pair"><Field label="From"><input type="time" value={h.from} onChange={(e) => e.target.value && save({ from: e.target.value })} /></Field><Field label="Until"><input type="time" value={h.to} onChange={(e) => e.target.value && save({ to: e.target.value })} /></Field></div>}
+      {error && <p className="error">{error}</p>}
+    </>
+  );
+}
+
+function OpenTrades() {
+  const g = useApp().settings.guard ?? GUARD;
+  const [pct, setPct] = useState(String(g.pct));
+  const { run, error } = useAction();
+  return (
+    <>
+      <h4>Open orders and positions</h4>
+      <label className="check"><input type="checkbox" checked={g.on} onChange={(e) => void run(() => call('saveGuard', { ...g, on: e.target.checked }))} /><span>Watch everything that is open, day and night<small>The app wakes the AI when an order fills or is canceled, a position changes, the price moves a lot, or half the margin of a position is gone. Watching is free. Only waking uses your AI credit.</small></span></label>
+      {g.on && <Field label="A big price move, in percent" hint="Counted from the price when it was opened, and then from the last alert. Options count at ten times this."><input className="num" inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} onBlur={() => void run(() => call('saveGuard', { ...g, pct: pct.replace(',', '.') }))} /></Field>}
       {error && <p className="error">{error}</p>}
     </>
   );
@@ -562,6 +577,7 @@ function MemoryPage() {
       </>}
       <MemoryText kind="you" label="About you" hint="Your preferences and rules. One on each line." />
       <MemoryText kind="lessons" label="Lessons" hint="What worked and what failed, from its own trades and tests." />
+      <OpenTrades />
       <CheckIns />
     </>
   );

@@ -25,6 +25,10 @@ interface Turn {
   files?: Attachment[];
   /** A check-in. Its last words go to the user as a notification, unless there is nothing to say. */
   checkIn?: (text: string) => void;
+  /** Stays in the conversation even when there was nothing to say. */
+  keep?: boolean;
+  /** Nobody may be there to see the error in the chat. */
+  failed?: (why: string) => void;
 }
 
 interface History {
@@ -111,13 +115,17 @@ export class Agent {
 
   private async loop() {
     while (this.queue.length) {
+      const turn = this.queue.shift()!;
       this.abort = new AbortController();
       this.hooks.changed(this.deskId);
       try {
-        await this.turn(this.queue.shift()!, this.abort.signal);
+        await this.turn(turn, this.abort.signal);
       } catch (e: any) {
         if (this.abort.signal.aborted) this.say('event', 'Stopped.');
-        else this.say('error', explain(e));
+        else {
+          this.say('error', explain(e));
+          turn.failed?.(explain(e));
+        }
       }
       this.save();
       this.abort = undefined;
@@ -216,8 +224,8 @@ export class Agent {
       this.history.counted = reply.usage.input ? { tokens: reply.usage.input + reply.usage.output, messages: messages.length } : undefined;
       if (last) {
         if (quiet) {
-          this.say('event', 'Checked in: nothing new.');
-          if (!changed && before.history === this.history) {
+          this.say('event', turn.keep ? 'Looked at it. Nothing needs you.' : 'Checked in: nothing new.');
+          if (!changed && !turn.keep && before.history === this.history) {
             messages.length = before.messages;
             this.history.counted = before.counted;
             this.history.memory = before.memory;

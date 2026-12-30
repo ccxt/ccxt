@@ -31,6 +31,8 @@ export type OpenOrder = Omit<OrderIntent, 'account'> & {
 export interface BrokerState {
   balances: { asset: string; total: number; free: number }[];
   positions: Position[];
+  /** The exchange did not answer for positions, so an empty list says nothing. */
+  positionsFailed?: boolean;
   open: OpenOrder[];
 }
 
@@ -567,9 +569,10 @@ export class ExchangeBroker implements Broker {
 
   async state(): Promise<BrokerState> {
     const ex = await this.client();
+    let positionsFailed = false;
     const [balance, positions, open] = await Promise.all([
       ex.fetchBalance(),
-      ex.has.fetchPositions ? ex.fetchPositions().catch(() => []) : [],
+      ex.has.fetchPositions ? ex.fetchPositions().catch(() => ((positionsFailed = true), [])) : [],
       this.openOrders(ex),
     ]);
     return {
@@ -585,6 +588,7 @@ export class ExchangeBroker implements Broker {
         liquidation: p.liquidationPrice ?? undefined,
         expiry: ex.markets?.[p.symbol]?.expiry ?? undefined,
       }))),
+      positionsFailed,
       open,
     };
   }

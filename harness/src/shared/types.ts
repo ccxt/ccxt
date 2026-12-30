@@ -115,6 +115,9 @@ export interface OrderRecord extends OrderIntent {
   feeUsd: number;
   valueUsd: number;
   source: string;
+  /** Who sent it, and from which desk, so news about it goes back there. Missing on orders of earlier versions. */
+  origin?: 'user' | 'agent' | 'strategy';
+  deskId?: string;
   error?: string;
   time: number;
   kind?: OrderKind;
@@ -404,6 +407,9 @@ export interface MemoryView {
 /** How often the AI looks in by itself, and between which local times. 0 minutes is never. */
 export interface Heartbeat { minutes: number; from: string; to: string }
 
+/** The app watches open orders and positions by itself, and wakes the AI on fills and on moves of this many percent. */
+export interface Guard { on: boolean; pct: number }
+
 export interface Settings {
   accounts: AccountConfig[];
   providers: ProviderConfig[];
@@ -411,6 +417,7 @@ export interface Settings {
   mcp: McpServerConfig[];
   maxWakesPerHour: number;
   heartbeat?: Heartbeat;
+  guard?: Guard;
   look?: Look;
   /** Disk space recordings may use. */
   recordingLimitGb?: number;

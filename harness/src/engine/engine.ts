@@ -7,7 +7,8 @@ import { ChatGPT, type Tokens } from './agent/chatgpt';
 import { makeProvider, PRESETS } from './agent/providers';
 import { buildTools, external, compareMarkets, scanArbitrage, searchPrediction } from './agent/tools';
 import { tryExchange, Markets, parseTopic } from './markets';
-import { checkInText, HEARTBEAT, isDue } from './heartbeat';
+import { GUARD, Guard, type GuardEvent } from './guard';
+import { checkInText, eventText, HEARTBEAT, inHours, isDue } from './heartbeat';
 import { Mcp } from './mcp';
 import { Memory } from './memory';
 import { News } from './news';
@@ -46,6 +47,7 @@ export class Engine {
   readonly mcp: Mcp;
   readonly telegram: Telegram;
   readonly memory: Memory;
+  readonly guard: Guard;
   settings: Settings;
   private desks: Desk[];
   private agents = new Map<string, Agent>();
@@ -68,6 +70,11 @@ export class Engine {
   private equityTimer = setInterval(() => this.recordEquity(), 60_000);
   /** The clock is read each time, because a timer of hours stands still while the computer sleeps. */
   private heartbeatTimer = setInterval(() => process.uptime() > 120 && this.heartbeat(), 30_000);
+  /** What happened to open orders and positions, waiting a moment so that things that belong together arrive together. */
+  private events: (GuardEvent & { time: number; told?: boolean })[] = [];
+  private eventTimer = setInterval(() => this.tellEvents(), 1000);
+  /** Accounts with something open that do not answer, since when. */
+  private silent = new Map<string, { since: number; told?: boolean }>();
   private beat: { last: number; ping: number; equity?: number };
 
   constructor(dir: string, private secrets: Secrets, private playbookDir: string, private emit: Emit) {
@@ -104,12 +111,29 @@ export class Engine {
       decide: (id, ok) => this.decide(id, ok, ok ? 'Approved by you on Telegram.' : 'Declined by you on Telegram.'),
       changed: () => this.dirty.add('telegram'),
     });
+    this.guard = new Guard(this.store, {
+      settings: () => this.settings.guard ?? GUARD,
+      records: () => this.orders.records,
+      listen: (exchange, symbol, cb) => this.markets.listen({ id: '', kind: 'ticker', exchange, symbol }, cb),
+      status: (account, o) => this.orders.find(account).broker.status(o.exchangeId, o.symbol, o.kind),
+      happened: (e) => this.happened(e),
+    });
     this.orders = new Orders(this.store, this.markets, {
       settings: () => this.settings,
       approve: (r) => this.approve(r),
       carriedOut: (text) => this.telegram.outcome(text),
       notice: (...a) => this.notice(...a),
       changed: (what) => this.dirty.add(what),
+      guard: {
+        flowed: (...a) => this.guard.flowed(...a),
+        order: (...a) => this.guard.order(...a),
+        canceling: (id) => this.guard.canceling(id),
+        seen: (view, state) => {
+          this.silent.delete(view.id);
+          this.guard.seen(view, state);
+        },
+        failed: (account, error) => this.unreachable(account, error),
+      },
     });
     this.chatgpt = new ChatGPT({
       account: () => this.settings.chatgpt?.account,
@@ -282,6 +306,7 @@ export class Engine {
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       halted: this.settings.halted?.reason,
       accounts: this.orders.views().map((a) => ({ name: a.name, exchange: a.exchange, env: a.env, equityUsd: Math.round(a.equityUsd * 100) / 100, mode: a.limits.mode, maxOrderUsd: a.limits.maxOrderUsd, error: a.error })),
+      open: this.openNow(),
       strategies: [...this.strategies.views.values()].filter((s) => s.deskId === deskId).map((s) => ({ id: s.id, name: s.name, status: s.status, metrics: s.metrics, error: s.error })),
       watches: this.watches.all.filter((w) => w.deskId === deskId).map((w) => ({ id: w.id, name: w.name, condition: w.condition, action: w.action, error: w.error })),
       recording: this.recorder.views().filter((r) => r.on).map((r) => `${r.symbol} on ${r.exchange}`),
@@ -291,6 +316,16 @@ export class Engine {
       mcpServers: this.mcp.views().map((m) => ({ name: m.name, status: m.status, tools: m.tools, events: m.events })),
       playbooks: this.playbooks().map((p) => `${p.name}: ${p.summary}`),
     };
+  }
+
+  /** In front of the AI at every turn, so that nothing open is forgotten. */
+  private openNow() {
+    const n = (v?: number) => (v === undefined ? undefined : Number(v.toPrecision(7)));
+    const lines = this.orders.views().flatMap((a) => [
+      ...a.positions.map((p) => ({ account: a.name, position: p.symbol, amount: n(p.amount), entry: n(p.entry), mark: n(p.mark), profitUsd: n(p.unrealizedUsd), liquidation: n(p.liquidation) })),
+      ...a.openOrders.map((o) => ({ account: a.name, order: o.id, symbol: o.symbol, side: o.side, amount: n(o.amount), price: o.price, waitsFor: o.stopLossPrice ?? o.takeProfitPrice ?? o.triggerPrice ?? o.level, filled: o.filled || undefined, by: o.source })),
+    ]);
+    return lines.length > 25 ? [...lines.slice(0, 25), `and ${lines.length - 25} more, see portfolio`] : lines;
   }
 
   private seen(widgetId: string) {
@@ -433,10 +468,9 @@ export class Engine {
 
   /** Once every few hours the AI looks in by itself, on the desk the user last wrote on, for all desks together. */
   private heartbeat(now = Date.now()) {
-    const lastWrote = (d: Desk) => d.chat.findLast((c) => c.role === 'user')?.time ?? 0;
-    const desk = this.desks.reduce((a, b) => (lastWrote(b) > lastWrote(a) ? b : a), this.desks[0]);
+    const desk = this.lastDesk();
     const h = this.settings.heartbeat ?? HEARTBEAT;
-    if (!desk || !lastWrote(desk) || !this.settings.activeProvider || !isDue(h, Math.max(this.beat.last, lastWrote(desk)), now)) return;
+    if (!desk || !lastWrote(desk) || !this.settings.activeProvider || !isDue(h, Math.max(this.beat.last, lastWrote(desk)), now, this.guard.anythingOpen)) return;
     this.trimWakes();
     const agent = this.agent(desk.id);
     if (agent.busy || this.wakes.length >= this.settings.maxWakesPerHour) return;
@@ -454,7 +488,7 @@ export class Engine {
       `Watches on all desks: ${this.watches.all.length || 'none'}`,
       `Waiting for the user's yes: ${this.approvals.size || 'nothing'}`,
     ];
-    const text = checkInText(facts, this.beat.ping, now);
+    const text = checkInText(facts, this.beat.ping, now, !inHours(h, new Date(now)));
     this.beat = { ...this.beat, last: now, equity: equity ?? this.beat.equity };
     this.store.write('heartbeat.json', this.beat);
     agent.say('event', `Check-in, every ${h.minutes < 120 ? `${h.minutes} minutes` : `${Number((h.minutes / 60).toFixed(1))} hours`}. You can change this in Settings, Memory and check-ins.`);
@@ -466,6 +500,69 @@ export class Engine {
         this.notice('info', `Check-in: ${desk.name}`, said.length > 600 ? `${said.slice(0, 599)}…` : said, desk.id);
       },
     });
+  }
+
+  private happened(e: GuardEvent) {
+    this.events.push({ ...e, time: Date.now() });
+    if (e.urgent) this.notice('critical', `${e.symbol} on ${this.accountName(e.account)}`, e.text, this.deskFor(e));
+  }
+
+  private accountName(id: string) {
+    return this.settings.accounts.find((a) => a.id === id)?.name ?? id;
+  }
+
+  /** The desk that last traded it. Otherwise the one the user wrote on last. */
+  private deskFor(e: { account: string; symbol: string }) {
+    const from = this.orders.records.findLast((r) => r.account === e.account && r.symbol === e.symbol && r.deskId && this.desks.some((d) => d.id === r.deskId))?.deskId;
+    return from ?? this.lastDesk().id;
+  }
+
+  /** Never dropped: what the AI cannot be told now stays until it can, and the user hears it from the app after a minute. */
+  private tellEvents(now = Date.now()) {
+    if (!this.events.length) return;
+    this.trimWakes();
+    for (const deskId of new Set(this.events.map((e) => this.deskFor(e)))) {
+      const mine = this.events.filter((e) => this.deskFor(e) === deskId);
+      if (now - Math.max(...mine.map((e) => e.time)) < 3000 && now - mine[0].time < 10_000) continue;
+      const never = !this.settings.activeProvider || !this.settings.maxWakesPerHour;
+      const agent = this.agent(deskId);
+      if (never || agent.busy || this.wakes.length >= this.settings.maxWakesPerHour) {
+        for (const e of mine) if (!e.told && (never || now - e.time > 60_000)) {
+          e.told = true;
+          if (!e.urgent) this.notice('warn', `${e.symbol} on ${this.accountName(e.account)}`, e.text, deskId);
+        }
+        // The AI reads the account as it is when it gets there, so old news is of no use to it.
+        this.events = this.events.filter((e) => !mine.includes(e) || (!never && now - e.time < 3_600_000));
+        continue;
+      }
+      this.events = this.events.filter((e) => !mine.includes(e));
+      this.wakes.push(now);
+      const running = [...this.strategies.views.values()].filter((s) => s.status === 'running');
+      const facts = mine.slice(-20).map((e) => {
+        const by = running.find((s) => s.accounts.includes(e.account) && s.inputs.some((i) => i.symbol === e.symbol));
+        return `${this.accountName(e.account)}, ${new Date(e.time).toISOString().slice(11, 19)}: ${e.text}${by ? ` The strategy "${by.name}" trades this market and is running.` : ''}`;
+      });
+      agent.say('event', mine.slice(-20).map((e) => e.text).join('\n'));
+      const title = [...new Set(mine.map((e) => e.symbol))].slice(0, 3).join(', ');
+      agent.send({
+        text: eventText(facts), attended: false, external: false, keep: true,
+        checkIn: (said) => this.notice('warn', title, said.length > 600 ? `${said.slice(0, 599)}…` : said, deskId),
+        failed: (why) => this.notice('warn', title, `${mine.map((e) => e.text).join(' ').slice(0, 500)} The AI could not look at it: ${why.slice(0, 200)}`, deskId),
+      });
+    }
+  }
+
+  private unreachable(account: AccountConfig, error: string, now = Date.now()) {
+    if (!(this.settings.guard ?? GUARD).on || !this.guard.watches(account.id)) return;
+    const s = this.silent.get(account.id) ?? { since: now };
+    this.silent.set(account.id, s);
+    if (s.told || now - s.since < 10 * 60_000) return;
+    s.told = true;
+    this.notice('critical', `${account.name} cannot be read`, `You have something open there, and the exchange has not answered this app for 10 minutes, so nobody is watching it. Look at the exchange itself. (${error})`);
+  }
+
+  private lastDesk() {
+    return this.desks.reduce((a, b) => (lastWrote(b) > lastWrote(a) ? b : a), this.desks[0]);
   }
 
   private searchChats(query: string, limit: number) {
@@ -747,6 +844,7 @@ export class Engine {
         s.accounts = s.accounts.filter((a) => a !== id);
       }
       await this.orders.removeAccount(id);
+      this.guard.removed(id);
       this.settings.accounts = this.settings.accounts.filter((a) => a.id !== id);
       this.store.remove(`paper-${id}.json`);
       delete this.secrets[`account:${id}`];
@@ -901,6 +999,12 @@ export class Engine {
       this.settings.heartbeat = { minutes: m <= 0 ? 0 : Math.max(15, Math.min(1440, m)), from, to };
       this.saveSettings();
     },
+    saveGuard: ({ on, pct }) => {
+      const p = Number(pct);
+      if (!(p >= 0.1 && p <= 50)) throw new Error('Choose between 0.1 and 50 percent');
+      this.settings.guard = { on: Boolean(on), pct: p };
+      this.saveSettings();
+    },
     saveWakes: ({ value }) => {
       this.settings.maxWakesPerHour = Math.max(0, Math.min(120, Math.round(Number(value) || 0)));
       this.saveSettings();
@@ -926,6 +1030,8 @@ export class Engine {
     clearInterval(this.flusher);
     clearInterval(this.equityTimer);
     clearInterval(this.heartbeatTimer);
+    clearInterval(this.eventTimer);
+    this.guard.close();
     this.usage.close();
     this.chatgpt.cancel();
     for (const t of this.followers.values()) clearTimeout(t);
@@ -941,6 +1047,7 @@ export class Engine {
   }
 }
 
+const lastWrote = (d: Desk) => d.chat.findLast((c) => c.role === 'user')?.time ?? 0;
 const memoryKind = (v: unknown): MemoryKind => (v === 'lessons' ? 'lessons' : 'you');
 
 export function checkedLimits(raw: any): Limits {

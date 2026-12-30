@@ -121,6 +121,14 @@ export interface OrderHooks {
   carriedOut?(text: string): void;
   notice(level: 'info' | 'warn' | 'critical', title: string, text: string, deskId?: string): void;
   changed(what: 'accounts' | 'orders'): void;
+  /** For whoever looks after open orders and positions. */
+  guard?: {
+    flowed(account: string, symbol: string, signed: number): void;
+    order(before: { status: string; filled: number }, record: OrderRecord): void;
+    canceling(exchangeId: string): void;
+    seen(view: AccountView, state: BrokerState): void;
+    failed(account: AccountConfig, error: string): void;
+  };
 }
 
 const midnight = () => new Date().setUTCHours(0, 0, 0, 0);
@@ -133,11 +141,14 @@ export class Orders {
   private queue = new Map<string, Promise<unknown>>();
   private pending: { account: string; time: number; usd: number }[] = [];
   private timer = setInterval(() => void this.poll(), 4_000);
+  /** How much of each order has been counted as filled. */
+  private counted = new Map<string, number>();
 
   constructor(private store: Store, private markets: Markets, private hooks: OrderHooks) {
     const latest = new Map<string, OrderRecord>();
     for (const r of store.readLines<OrderRecord>('orders.jsonl', 4000)) latest.set(r.id, r);
     this.records = [...latest.values()];
+    for (const r of this.records) this.counted.set(r.id, r.filled);
     this.dayStart = store.read('day-start.json', {});
   }
 
@@ -338,7 +349,7 @@ export class Orders {
   }
 
   private async send(account: Account, intent: OrderIntent, priced: Priced, origin: Origin): Promise<OrderRecord> {
-    const record: OrderRecord = { ...intent, id: uid('ord'), status: 'open', filled: 0, feeUsd: 0, valueUsd: priced.valueUsd, source: origin.label, time: Date.now() };
+    const record: OrderRecord = { ...intent, id: uid('ord'), status: 'open', filled: 0, feeUsd: 0, valueUsd: priced.valueUsd, source: origin.label, origin: origin.kind, deskId: origin.deskId, time: Date.now() };
     // Journal before sending, so a crash in between still leaves a trace of what was attempted.
     this.store.append('journal.jsonl', { event: 'send', origin, order: record });
     try {
@@ -360,6 +371,9 @@ export class Orders {
   }
 
   private persist(record: OrderRecord) {
+    const more = record.filled - (this.counted.get(record.id) ?? 0);
+    this.counted.set(record.id, record.filled);
+    if (more) this.hooks.guard?.flowed(record.account, record.symbol, record.side === 'buy' ? more : -more);
     this.store.append('orders.jsonl', record);
     this.store.append('journal.jsonl', { event: 'result', time: Date.now(), order: record });
     this.hooks.changed('orders');
@@ -369,6 +383,7 @@ export class Orders {
     const record = this.records.find((r) => r.id === id || r.exchangeId === id);
     if (record) {
       const account = this.find(record.account);
+      this.hooks.guard?.canceling(record.exchangeId!);
       await account.broker.cancel(record.exchangeId!, record.symbol, record.kind);
       Object.assign(record, await account.broker.status(record.exchangeId!, record.symbol, record.kind).catch(() => ({ status: 'canceled' as const })));
       this.persist(record);
@@ -378,6 +393,7 @@ export class Orders {
     for (const account of this.accounts.values()) {
       const open = account.state?.open.find((o) => o.exchangeId === id);
       if (!open) continue;
+      this.hooks.guard?.canceling(id);
       await account.broker.cancel(id, open.symbol, open.kind);
       void this.refresh(account.config.id);
       return { ...open, status: 'canceled' };
@@ -403,6 +419,7 @@ export class Orders {
       // All at once: every second a risky order stays open counts. CCXT spaces the requests as the exchange asks.
       await Promise.all(wanted.map(async (o) => {
         try {
+          this.hooks.guard?.canceling(o.exchangeId);
           await account.broker.cancel(o.exchangeId, o.symbol, o.kind);
           canceled++;
         } catch (e: any) {
@@ -430,8 +447,10 @@ export class Orders {
         const now = await account.broker.status(record.exchangeId!, record.symbol, record.kind).catch(() => undefined);
         if (now && (now.status !== record.status || now.filled !== record.filled || now.exchangeId !== record.exchangeId || now.kind !== record.kind)) {
           if (now.filled > record.filled) record.filledAt = Date.now();
+          const before = { status: record.status, filled: record.filled };
           Object.assign(record, now);
           this.persist(record);
+          this.hooks.guard?.order(before, record);
           if (now.status === 'filled') this.hooks.notice('info', 'Order filled', `${record.side} ${record.filled} ${record.symbol} at ${record.average?.toPrecision(7)} on ${account.config.name}`);
         }
       }
@@ -468,11 +487,13 @@ export class Orders {
           return { ...rest, id: o.exchangeId, account: id, status: 'open' as const, feeUsd: 0, valueUsd: 0, source: protective ? 'exit of another order' : 'outside this app' };
         }),
       };
+      if (this.accounts.get(id) === account) this.hooks.guard?.seen(account.view, state);
     } catch (e: any) {
       account.error = `${e.constructor?.name ?? 'Error'}: ${String(e.message).slice(0, 300)}`;
       // OKX keeps its regions apart, so a good key looks missing when it is used on the wrong one.
       if (account.config.exchange === 'okx' && account.error.includes('50119')) account.error = 'OKX does not know this key. If the account is from Europe, add it as "myokx" instead. If it is from the US, add it as "okxus".';
     }
+    if (account.error) this.hooks.guard?.failed(account.config, account.error);
     account.refreshed = Date.now();
     this.hooks.changed('accounts');
   }
