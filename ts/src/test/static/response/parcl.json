@@ -1560,6 +1560,16 @@
                     "hash": "0xdef456",
                     "events": [
                         {
+                            "OrderPlaced": {
+                                "order_id": 12346,
+                                "account_id": 27,
+                                "market_id": 65537,
+                                "side": "Long",
+                                "price": 0,
+                                "size": 100000
+                            }
+                        },
+                        {
                             "Fill": {
                                 "market_id": 65537,
                                 "price": 44648000000,
@@ -1583,6 +1593,16 @@
                         "status": "success",
                         "hash": "0xdef456",
                         "events": [
+                            {
+                                "OrderPlaced": {
+                                    "order_id": 12346,
+                                    "account_id": 27,
+                                    "market_id": 65537,
+                                    "side": "Long",
+                                    "price": 0,
+                                    "size": 100000
+                                }
+                            },
                             {
                                 "Fill": {
                                     "market_id": 65537,
@@ -1628,6 +1648,125 @@
                     "fees": [
                         {
                             "cost": 0.004465,
+                            "currency": "USDC",
+                            "rate": null
+                        }
+                    ],
+                    "lastUpdateTimestamp": null,
+                    "stopPrice": null,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            },
+            {
+                "description": "create partially filled GTC limit buy order",
+                "method": "createOrder",
+                "input": [
+                    "NYC/USDC:USDC",
+                    "limit",
+                    "buy",
+                    0.1,
+                    447,
+                    {
+                        "nonce": 1798652400126,
+                        "timestamp": 1798652400
+                    }
+                ],
+                "httpResponse": {
+                    "finalized_height": "48216103",
+                    "status": "success",
+                    "hash": "0xpart123",
+                    "events": [
+                        {
+                            "OrderPlaced": {
+                                "order_id": 12347,
+                                "account_id": 27,
+                                "market_id": 65537,
+                                "side": "Long",
+                                "price": 44700000000,
+                                "size": 100000
+                            }
+                        },
+                        {
+                            "Fill": {
+                                "market_id": 65537,
+                                "price": 44680000000,
+                                "size": 40000,
+                                "taker_order_id": 12347,
+                                "maker_order_id": 12301,
+                                "taker_account_id": 27,
+                                "maker_account_id": 5,
+                                "taker_side": "Long",
+                                "taker_fee": 1787,
+                                "maker_fee": 179,
+                                "taker_realized_pnl": 0,
+                                "maker_realized_pnl": 0
+                            }
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "info": {
+                        "finalized_height": "48216103",
+                        "status": "success",
+                        "hash": "0xpart123",
+                        "events": [
+                            {
+                                "OrderPlaced": {
+                                    "order_id": 12347,
+                                    "account_id": 27,
+                                    "market_id": 65537,
+                                    "side": "Long",
+                                    "price": 44700000000,
+                                    "size": 100000
+                                }
+                            },
+                            {
+                                "Fill": {
+                                    "market_id": 65537,
+                                    "price": 44680000000,
+                                    "size": 40000,
+                                    "taker_order_id": 12347,
+                                    "maker_order_id": 12301,
+                                    "taker_account_id": 27,
+                                    "maker_account_id": 5,
+                                    "taker_side": "Long",
+                                    "taker_fee": 1787,
+                                    "maker_fee": 179,
+                                    "taker_realized_pnl": 0,
+                                    "maker_realized_pnl": 0
+                                }
+                            }
+                        ]
+                    },
+                    "id": "12347",
+                    "clientOrderId": null,
+                    "timestamp": null,
+                    "datetime": null,
+                    "lastTradeTimestamp": null,
+                    "symbol": "NYC/USDC:USDC",
+                    "type": "limit",
+                    "timeInForce": "GTC",
+                    "postOnly": false,
+                    "reduceOnly": false,
+                    "side": "buy",
+                    "price": 447,
+                    "amount": 0.1,
+                    "cost": 17.872,
+                    "average": 446.8,
+                    "filled": 0.04,
+                    "remaining": 0.06,
+                    "status": "open",
+                    "fee": {
+                        "cost": 0.001787,
+                        "currency": "USDC",
+                        "rate": null
+                    },
+                    "trades": [],
+                    "fees": [
+                        {
+                            "cost": 0.001787,
                             "currency": "USDC",
                             "rate": null
                         }

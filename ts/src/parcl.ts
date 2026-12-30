@@ -126,7 +126,7 @@ export default class parcl extends Exchange {
                 '1d': '1d',
             },
             'urls': {
-                'logo': 'https://docs.v4.parcl.co/logo.png',
+                'logo': 'https://docs.v4.parcl.co/apple-touch-icon.png',
                 'api': {
                     'public': 'https://validator.v4.parcl.co',
                     'private': 'https://validator.v4.parcl.co',
@@ -1519,14 +1519,16 @@ export default class parcl extends Exchange {
         let filledNotional: Str = '0';
         let totalFee: Str = '0';
         let hasFill = false;
-        let isPlaced = false;
+        let isOrderCanceled = false;
         for (let i = 0; i < events.length; i++) {
             const event = this.safeDict (events, i, {});
             const orderPlaced = this.safeDict (event, 'OrderPlaced');
             if (orderPlaced !== undefined) {
-                isPlaced = true;
                 orderId = this.safeString (orderPlaced, 'order_id');
-                placedPrice = this.scalePrice (this.safeString (orderPlaced, 'price'));
+                const rawPlacedPrice = this.scalePrice (this.safeString (orderPlaced, 'price'));
+                if ((rawPlacedPrice !== undefined) && Precise.stringGt (rawPlacedPrice, '0')) {
+                    placedPrice = rawPlacedPrice;
+                }
                 placedSize = this.scaleSize (this.safeString (orderPlaced, 'size'));
             }
             const fill = this.safeDict (event, 'Fill');
@@ -1547,28 +1549,20 @@ export default class parcl extends Exchange {
                 }
             }
         }
-        let status = 'open';
-        if (hasFill && !isPlaced) {
-            status = 'closed';
-        }
-        const txStatus = this.safeString (response, 'status');
-        if (txStatus === 'failed') {
-            status = 'rejected';
-        }
-        let average: Str = undefined;
-        if (hasFill && Precise.stringGt (filledSize, '0')) {
-            average = Precise.stringDiv (filledNotional, filledSize);
-        }
-        let fee: NullableDict = undefined;
-        if (hasFill) {
-            fee = {
-                'cost': this.parseNumber (totalFee),
-                'currency': 'USDC',
-                'rate': undefined,
-            };
+        if (orderId !== undefined) {
+            for (let i = 0; i < events.length; i++) {
+                const event = this.safeDict (events, i, {});
+                const canceled = this.safeDict (event, 'OrderCanceled');
+                if (canceled !== undefined) {
+                    const canceledId = this.safeString (canceled, 'order_id');
+                    if (canceledId === orderId) {
+                        isOrderCanceled = true;
+                    }
+                }
+            }
         }
         let amountStr: Str = placedSize;
-        if (amount !== undefined) {
+        if ((amountStr === undefined) && (amount !== undefined)) {
             amountStr = this.numberToString (amount);
         }
         let priceStr: Str = placedPrice;
@@ -1582,8 +1576,33 @@ export default class parcl extends Exchange {
             filledStr = filledSize;
         }
         let remainingStr: Str = undefined;
-        if (isPlaced) {
-            remainingStr = placedSize;
+        if (amountStr !== undefined) {
+            const diff = Precise.stringSub (amountStr, filledStr);
+            remainingStr = Precise.stringLt (diff, '0') ? '0' : diff;
+        }
+        const txStatus = this.safeString (response, 'status');
+        const isImmediate = (type === 'market') || (timeInForce === 'IOC') || (timeInForce === 'FOK');
+        let status = 'open';
+        if (txStatus === 'failed') {
+            status = 'rejected';
+        } else if (isOrderCanceled) {
+            status = 'canceled';
+        } else if (hasFill && (remainingStr !== undefined) && Precise.stringLe (remainingStr, '0')) {
+            status = 'closed';
+        } else if (isImmediate) {
+            status = 'canceled';
+        }
+        let average: Str = undefined;
+        if (hasFill && Precise.stringGt (filledSize, '0')) {
+            average = Precise.stringDiv (filledNotional, filledSize);
+        }
+        let fee: NullableDict = undefined;
+        if (hasFill) {
+            fee = {
+                'cost': this.parseNumber (totalFee),
+                'currency': 'USDC',
+                'rate': undefined,
+            };
         }
         return this.safeOrder ({
             'info': response,
