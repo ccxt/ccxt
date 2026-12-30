@@ -393,18 +393,17 @@ export class Orders {
       // Some exchanges do not list every order. The ones sent from here are known anyway.
       const unlisted = this.records.filter((r) => r.account === id && r.status === 'open' && r.exchangeId && !open.some((o) => o.exchangeId === r.exchangeId))
         .map((r) => ({ exchangeId: r.exchangeId!, symbol: r.symbol, kind: r.kind, protective: isWaiting(r) && (isExit(r) || Boolean(r.reduceOnly) || (r.side === 'sell' && !r.symbol.includes(':') && isTrailing(r) && !r.marginMode)) }));
-      for (const o of [...open, ...unlisted]) {
-        if (o.protective) {
-          kept++;
-          continue;
-        }
+      const wanted = [...open, ...unlisted].filter((o) => !o.protective);
+      kept += open.length + unlisted.length - wanted.length;
+      // All at once: every second a risky order stays open counts. CCXT spaces the requests as the exchange asks.
+      await Promise.all(wanted.map(async (o) => {
         try {
           await account.broker.cancel(o.exchangeId, o.symbol, o.kind);
           canceled++;
         } catch (e: any) {
           failed.push(`${account.config.name} ${o.symbol} ${o.exchangeId}: ${e.message}`);
         }
-      }
+      }));
       await this.refresh(id);
     }));
     return { canceled, kept, failed };
