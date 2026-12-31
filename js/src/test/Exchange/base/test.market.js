@@ -69,13 +69,20 @@ function testMarket(exchange, skippedProperties, method, market) {
     if ('quanto' in market) {
         format['quanto'] = false; // whether the market is QUANTO or not
     }
+    // Only validate these optional fields when the exchange supplies them.
+    if ('cfd' in market) {
+        format['cfd'] = false;
+    }
+    if ('product' in market) {
+        format['product'] = 'crypto';
+    }
     // define locals
     const spot = market['spot'];
     const contract = market['contract'];
     const swap = market['swap'];
     const future = market['future'];
     const option = market['option'];
-    const cfd = exchange.safeBool(market, 'cfd'); // todo mandatory
+    const cfd = exchange.safeBool(market, 'cfd'); // todo: mandatory
     const isCfd = (cfd !== undefined) && cfd;
     const index = exchange.safeBool(market, 'index'); // todo: unify
     const isIndex = (index !== undefined) && index;
@@ -137,16 +144,16 @@ function testMarket(exchange, skippedProperties, method, market) {
     const validSubTypes = ['linear', 'inverse', 'quanto', undefined];
     testSharedMethods.assertInArray(exchange, skippedProperties, method, market, 'subType', validSubTypes);
     // check if 'type' is consistent
-    const checkedTypes = ['spot', 'swap', 'future', 'option']; // todo: cfd
+    const checkedTypes = ['spot', 'swap', 'cfd', 'future', 'option'];
     for (let i = 0; i < checkedTypes.length; i++) {
         const type = checkedTypes[i];
-        if (market[type] === true) {
+        if (exchange.safeBool(market, type, false)) {
             assert(type === market['type'], 'market.type (' + market['type'] + ') not equal to "' + type + '"' + logText);
         }
     }
     // check if 'subType' is consistent
     if ((swap === true) || (future === true)) {
-        const checkedSubTypes = ['linear', 'inverse'];
+        const checkedSubTypes = ['linear', 'inverse']; // todo: quanto
         for (let i = 0; i < checkedSubTypes.length; i++) {
             const subType = checkedSubTypes[i];
             if (market[subType] === true) {
@@ -204,15 +211,15 @@ function testMarket(exchange, skippedProperties, method, market) {
         // settle should be undefined
         assert((market['settle'] === undefined) && (market['settleId'] === undefined), '"settle" must be undefined when "contract" is false' + logText);
     }
-    // future, swap and option should be mutually exclusive
-    if (market['future'] === true) {
-        assert((market['swap'] !== true) && (market['option'] !== true) && (!isIndex), 'market swap and option must be false when "future" is true' + logText);
+    // future, swap, option and cfd should be mutually exclusive
+    if (future) {
+        assert(!swap && !option && !isIndex && !isCfd, 'market swap, option, index and cfd must be false when "future" is true' + logText);
     }
-    else if (market['swap'] === true) {
-        assert((future !== true) && (option !== true), 'market future and option must be false when "swap" is true' + logText);
+    else if (swap) {
+        assert(!future && !option && !isCfd, 'market future, option and cfd must be false when "swap" is true' + logText);
     }
-    else if (market['option'] === true) {
-        assert((future !== true) && (swap !== true), 'market future and swap must be false when "option" is true' + logText);
+    else if (option) {
+        assert(!future && !swap && !isCfd, 'market future, swap and cfd must be false when "option" is true' + logText);
     }
     // check specific fields for options & futures
     if ((option === true) || (future === true)) {
@@ -241,6 +248,7 @@ function testMarket(exchange, skippedProperties, method, market) {
         // otherwise, expiry needs to be undefined
         assert((market['expiry'] === undefined) && (market['expiryDatetime'] === undefined), '"expiry" and "expiryDatetime" must be undefined when it is not future|option market' + logText);
     }
+    // todo: check for cfd & swap, there should be no expiry unless skipped
     // check precisions
     const precisionKeys = Object.keys(market['precision']);
     const precisionKeysLen = precisionKeys.length;

@@ -1,0 +1,52 @@
+---
+title: "Compare BTC perpetual prices in percent — Bybit and Hyperliquid with CCXT in PHP"
+description: "Use CCXT fetch_ticker in PHP on Bybit and Hyperliquid. Supply the observed USDC to USDT conversion rate."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, php, bybit, hyperliquid, derivatives]
+---
+
+Supply the observed USDC to USDT conversion rate. Using parity without checking it folds a stablecoin basis into the measured perpetual spread. On Hyperliquid, CCXT fills `last` with the mid price, so the result compares a Bybit last trade with a Hyperliquid mid.
+
+In CCXT, `fetch_ticker` retrieves the latest ticker snapshot for one instrument.
+
+## Run the example
+
+Save the code as `example.php`. Public market data requires no API key. Configure `USDC_USDT` for this run.
+
+```bash
+composer require ccxt/ccxt
+```
+
+```php
+<?php
+require __DIR__ . '/vendor/autoload.php';
+$e = new \ccxt\bybit([]);
+$a = new \ccxt\hyperliquid([]);
+$fx = (float) getenv('USDC_USDT');
+if ($fx <= 0) {
+    throw new Exception('Set USDC_USDT');
+}
+$left = $e->fetch_ticker('BTC/USDT:USDT')['last'];
+$mid = $a->fetch_ticker('BTC/USDC:USDC')['last'];
+if (!$left || !$mid) {
+    throw new Exception('Missing price');
+}
+$right = $mid * $fx;
+echo 100 * ($right / $left - 1);
+```
+
+```bash
+php example.php
+```
+
+## Check the result
+
+Read the settlement asset after the colon in a CCXT contract symbol. For example, `BTC/USDT:USDT` settles in USDT. Check `contractSize` before interpreting a contract count as BTC.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

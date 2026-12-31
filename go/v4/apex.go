@@ -10,7 +10,7 @@ import (
 )
 
 type Apex struct {
-	Exchange
+	ZklinkExchange
 }
 
 func newApex() *Apex {

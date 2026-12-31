@@ -23,6 +23,7 @@ use crate::types::*;
 use crate::value::*;
 use crate::pro::*;
 use crate::types::OrderBook;
+use crate::base::exchanges::{StarknetExchange, StarknetExchangeBase};
 
 pub struct Paradex {
     pub parent: crate::exchanges::paradex::Paradex,
@@ -155,6 +156,11 @@ impl ExchangeBase for Paradex {
             }
         })
     }
+}
+
+impl StarknetExchangeBase for Paradex {
+    fn starknet_exchange(&self) -> &StarknetExchange { self.parent.starknet_exchange() }
+    fn starknet_exchange_mut(&mut self) -> &mut StarknetExchange { self.parent.starknet_exchange_mut() }
 }
 
 impl Deref for Paradex {
@@ -507,7 +513,7 @@ impl Paradex {
         let mut unsubscription: Dict = self.safe_dict_or(&((client).subscriptions), unsubHash, Value::Null);
         let mut pendingId: Option<String> = self.safe_string_k_opt(&(unsubscription), "id", &[]);
         if ((requestId) == ((pendingId).as_deref())) {
-            let mut error: Dict = <Dict as EndpointBody>::from_body(Value::from(request_timeout(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", unsubHash, " was not acknowledged")))).unwrap_or_default();
+            let mut error: ExchangeError = request_timeout(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", unsubHash, " was not acknowledged"));
             { (client).reject(error, Some(unsubHash)); };
             // the subscriptions are forgotten, so that the next watch subscribes them again
             self.clean_unsubscribed((client).clone(), unsubHash, &(unsubscription));

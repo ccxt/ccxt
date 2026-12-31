@@ -1112,7 +1112,7 @@ impl Cex {
             }
         }
         client.remove_subscription(Some((messageHash).as_str()));
-        let mut error: Dict = <Dict as EndpointBody>::from_body(Value::from(invalid_nonce(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrderBook() skipped a message")))).unwrap_or_default();
+        let mut error: ExchangeError = invalid_nonce(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrderBook() skipped a message"));
         { (client).reject(error, Some((messageHash).as_str())); };
     }
 

@@ -1,0 +1,86 @@
+---
+title: "Detect a 20/50 moving average crossover — Binance with CCXT in Rust"
+description: "Compute 20- and 50-period simple moving averages on 4-hour BTC/USDT candles from Binance in Rust and report whether they just crossed."
+author: CCXT Team
+date: 2026-12-30T09:08:00Z
+tags: [tutorials, rust, binance, indicators, strategies]
+---
+
+A moving average crossover compares a fast average with a slow one. When the fast average moves above the slow one, recent prices are rising faster than the longer trend. This program checks for that event on 4-hour BTC/USDT candles from Binance.
+
+A cross is an event, not a state. The program compares the two averages on the latest closed candle and on the one before it, and reports a cross only when their order changed between the two.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, ExchangeRuntime, Params};
+
+fn sma(values: &[f64], period: usize, end: usize) -> f64 {
+    values[end + 1 - period..=end].iter().sum::<f64>() / period as f64
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let (fast, slow) = (20, 50);
+
+    let mut exchange = Binance::new(None);
+    exchange.load_markets(false, ()).await?;
+    let mut candles = exchange
+        .fetch_ohlcv(symbol, Some("4h"), None, Some(120), Params::none())
+        .await?;
+    candles.pop(); // decide on closed candles only
+
+    let closes: Vec<f64> = candles.iter().map(|c| c[4]).collect();
+    if closes.len() < slow + 1 {
+        return Err("not enough candles".into());
+    }
+    let last = closes.len() - 1;
+    let (fast_now, slow_now) = (sma(&closes, fast, last), sma(&closes, slow, last));
+    let (fast_prev, slow_prev) = (sma(&closes, fast, last - 1), sma(&closes, slow, last - 1));
+
+    let signal = if fast_prev <= slow_prev && fast_now > slow_now {
+        "bullish cross: the fast average moved above the slow one"
+    } else if fast_prev >= slow_prev && fast_now < slow_now {
+        "bearish cross: the fast average moved below the slow one"
+    } else if fast_now > slow_now {
+        "no cross: fast average is above the slow one"
+    } else {
+        "no cross: fast average is below the slow one"
+    };
+    println!("{symbol} 4h SMA{fast} {fast_now:.2} SMA{slow} {slow_now:.2}");
+    println!("{signal}");
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+Most runs report no cross, because crosses are rare:
+
+```text
+BTC/USDT 4h SMA20 48765.89 SMA50 48416.84
+no cross: fast average is above the slow one
+```
+
+The forming candle is dropped before the calculation. Using it would let the signal appear and disappear within the same four hours as the price moves.
+
+To act on the signal, run the program once after each 4-hour candle closes and trade only on a "bullish cross" or "bearish cross" line. Checking "fast is above slow" on every run would trigger an order on every run.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

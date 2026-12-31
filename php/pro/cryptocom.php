@@ -11,6 +11,7 @@ use ccxt\ChecksumError;
 use ccxt\ArgumentsRequired;
 use ccxt\ExchangeError;
 use ccxt\AuthenticationError;
+use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
@@ -724,7 +725,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         $bidVolume = $this->safe_number($ticker, 'bs');
         $ask = $this->safe_number($ticker, 'k');
         $askVolume = $this->safe_number($ticker, 'ks');
-        $percentage = $this->safe_string($ticker, 'c');
+        $percentage = Precise::string_mul($this->safe_string($ticker, 'c'), '100');
         $baseVolume = $this->safe_string($ticker, 'v');
         $quoteVolume = ($quote === 'USD') ? $this->safe_string($ticker, 'vv') : null;
         return $this->safe_ticker(array(

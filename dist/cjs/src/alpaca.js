@@ -781,7 +781,8 @@ class alpaca extends alpaca$1["default"] {
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {int} [params.until] inclusive timestamp in ms of the latest candle to fetch
+     * @param {string} [params.page_token] Alpaca cursor for the first historical bars request
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @param {int} [params.paginationCalls] the maximum number of requests while following next_page_token, default 10 — when the cap is reached the result is silently truncated to the pages already fetched, so raise it for long ranges, 10 requests cover roughly 30 days of 1h candles
      * @param {string} [params.loc] crypto location, default: us
@@ -817,7 +818,8 @@ class alpaca extends alpaca$1["default"] {
                 request['end'] = this.iso8601(until);
             }
             request['timeframe'] = this.safeString(this.timeframes, timeframe, timeframe);
-            let response = await this.marketPublicGetV1beta3CryptoLocBars(this.extend(request, query));
+            const barsRequest = this.extend(request, query);
+            let response = await this.marketPublicGetV1beta3CryptoLocBars(barsRequest);
             //
             //    {
             //        "bars": {
@@ -857,8 +859,8 @@ class alpaca extends alpaca$1["default"] {
                     if ((pageToken === undefined) || ((limit !== undefined) && (ohlcvsLength >= limit))) {
                         break;
                     }
-                    request['page_token'] = pageToken;
-                    response = await this.marketPublicGetV1beta3CryptoLocBars(this.extend(request, query));
+                    barsRequest['page_token'] = pageToken;
+                    response = await this.marketPublicGetV1beta3CryptoLocBars(barsRequest);
                     bars = this.safeDict(response, 'bars', {});
                     const page = this.safeList(bars, marketId, []);
                     const pageLength = page.length;

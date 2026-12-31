@@ -691,6 +691,8 @@ class blofin(ccxt.async_support.blofin):
             cache.append(position)
             if channelName is not None:
                 client.resolve([position], channelName + ':' + self.safe_string(position, 'symbol', ''))
+        if channelName is not None:
+            client.resolve(newPositions, channelName)
 
     async def watch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
         """

@@ -1,0 +1,46 @@
+---
+title: "Compare normalized BTC perpetual tickers — Bybit and Hyperliquid with CCXT in Python"
+description: "Use CCXT fetch_ticker in Python on Bybit and Hyperliquid. Keep the settlement asset visible in each row."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, hyperliquid, market-data, derivatives]
+---
+
+Keep the settlement asset visible in each row. Last prices quoted in USDT and USDC are not directly interchangeable when those units drift apart.
+
+In CCXT, `fetch_ticker` retrieves the latest ticker snapshot for one instrument.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import ccxt
+
+bybit = ccxt.bybit({})
+hyperliquid = ccxt.hyperliquid({})
+for x, pair in [(bybit, "BTC/USDT:USDT"), (hyperliquid, "BTC/USDC:USDC")]:
+    t = x.fetch_ticker(pair)
+    print(x.id, pair, t["last"], t.get("markPrice"), t["timestamp"])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+The columns are last price, mark price and exchange timestamp. CCXT’s Hyperliquid ticker has no exchange timestamp, so that row prints `None`, and its `last` is filled from the mid price. Use the mark price to compare the same kind of value on both venues.
+
+Compare the exchange timestamp with your local receipt time where available. A successful response may still carry an old last trade on a thinly traded market.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

@@ -1,0 +1,77 @@
+---
+title: "Compute VWAP from recent SOL perpetual trades — Bybit with CCXT in Rust"
+description: "Fetch the last 1000 trades of the SOL/USDT perpetual on Bybit with fetch_trades in Rust and compute the volume-weighted average price."
+author: CCXT Team
+date: 2026-12-30T09:13:00Z
+tags: [tutorials, rust, bybit, trades, derivatives]
+---
+
+The volume-weighted average price is the average price paid per unit over a set of trades: total value traded divided by total quantity. It is a common benchmark for judging whether a fill was good. This program computes it over the last 1000 trades of the SOL/USDT perpetual on Bybit.
+
+For each trade it adds `price * amount` to the traded value and `amount` to the volume, skipping any trade that lacks either field.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bybit, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "SOL/USDT:USDT";
+
+    let mut exchange = Bybit::new(None);
+    exchange.load_markets(false, ()).await?;
+    let trades = exchange
+        .fetch_trades(symbol, None, Some(1000), Params::none())
+        .await?;
+
+    let (mut notional, mut volume) = (0.0, 0.0);
+    let mut last_price = None;
+    for t in &trades {
+        if let (Some(price), Some(amount)) = (t.price, t.amount) {
+            notional += price * amount;
+            volume += amount;
+            last_price = Some(price);
+        }
+    }
+    if volume == 0.0 {
+        return Err("no trades with a price and an amount".into());
+    }
+    let vwap = notional / volume;
+    let last = last_price.ok_or("no last trade")?;
+    println!("{symbol} VWAP over {} trades: {vwap:.4}", trades.len());
+    println!("last trade {last}, {:+.3}% from VWAP", (last / vwap - 1.0) * 100.0);
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output compares the latest trade with the average:
+
+```text
+SOL/USDT:USDT VWAP over 1000 trades: 59.9583
+last trade 60.01, +0.086% from VWAP
+```
+
+A last price above VWAP means the market is trading higher than the average of the window; below means lower.
+
+This is the VWAP of the last 1000 trades, which on a busy contract can be a few minutes. It is not the session VWAP a charting platform shows, which starts at the beginning of the day. The example uses the perpetual because Bybit returns up to 1000 recent trades for contracts but only 60 for spot markets.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

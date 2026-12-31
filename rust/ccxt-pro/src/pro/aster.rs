@@ -1574,13 +1574,31 @@ impl Aster {
             let mut cache: Option<Cache> = (self.positions).clone();
             if ((((((fetchPositionsSnapshot) == Some(true))) && (((awaitPositionsSnapshot) == Some(true))))) && ((cache).is_none())) {
                 let mut snapshot: Flight = (client).future("fetchPositionsSnapshot");
+                if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
+                    // the snapshot rows are returned here, so the next call counts later pushes only
+                    let _ = { let mut __c = Option::<Cache>::from(Value::from(&(snapshot))); __c.get_limit(None::<&str>, { let __v = &(Value::Null); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } }) };
+                }
                 return Value::Arr(self.filter_by_symbols_since_limit(Value::from(snapshot), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null }), since, limit, &[Value::from(true)]));
             }
             let mut newPositions: Value = self.watch_multiple(Some((url).as_str()), (messageHashes).as_slice(), Value::Null, &(Arc::new(vec![Value::from(type_var)])), Value::Null).await;
-            if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
-                return newPositions;
+            // one socket read can carry several position pushes, and only the first one
+            // resolves the pending future, so read every row cached since the last call
+            // (as watchOrders does) rather than the rows of the resolving push alone;
+            // the cache is read after the wake because a snapshot load replaces it
+            let mut positionsCache: Option<Cache> = (self.positions).clone();
+            if (({ let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) }) && ((positionsCache).is_some())) {
+                if { let __v = &(self.is_empty(&(newPositions))); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
+                    // a push without position rows (e.g. a balance-only ACCOUNT_UPDATE) appended
+                    // nothing, while the cache's update count still holds the last call's rows
+                    return newPositions;
+                }
+                // the update count spans every symbol, so take the new rows before the symbol filter
+                let newRowsCount: Option<i64> = (positionsCache).get_limit(None::<&str>, { let __v = &(Value::Null); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } });
+                let mut newRows: List = self.filter_by_since_limit(&(positionsCache), { let __v = &(Value::Null); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } }, newRowsCount, &[Value::from("timestamp"), Value::from(true)]);
+                let mut symbolRows: List = self.filter_by_array_list(newRows, Value::from("symbol"), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null }));
+                return Value::Arr(self.filter_by_since_limit(symbolRows, since, limit, &[Value::from("timestamp"), Value::from(true)]));
             }
-            return Value::Arr(self.filter_by_symbols_since_limit(&(cache), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null }), since, limit, &[Value::from(true)]));
+            return Value::Arr(self.filter_by_symbols_since_limit(&(positionsCache), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null }), since, limit, &[Value::from(true)]));
         }).await?))
     }
 

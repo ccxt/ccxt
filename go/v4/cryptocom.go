@@ -3113,7 +3113,7 @@ func (this *Cryptocom) ParseTicker(ticker map[string]any, optionalArgs ...any) T
 	var low *float64 = this.SafeNumber(ticker, "l")
 	var bid *float64 = this.SafeNumber(ticker, "b")
 	var ask *float64 = this.SafeNumber(ticker, "k")
-	var percentage *string = this.SafeString(ticker, "c")
+	var percentage *string = Precise.StringMul(this.SafeString(ticker, "c"), "100")
 	var baseVolume *string = this.SafeString(ticker, "v")
 	var tern1 *string
 	if marketResolved["quote"] == "USD" {
@@ -4025,7 +4025,7 @@ func (this *Cryptocom) fetchFundingRateBody(ch chan AsyncResult[FundingRate], sy
 	}
 	var request map[string]any = map[string]any{
 		"instrument_name": market["id"],
-		"valuation_type":  "estimated_funding_rate",
+		"valuation_type":  "funding_rate",
 		"count":           1,
 	}
 	r1 := <-this.V1PublicGetPublicGetValuations(this.Extend(request, params))

@@ -1,0 +1,99 @@
+---
+title: "Calculate a 14-period RSI from hourly candles — OKX with CCXT in Rust"
+description: "Fetch hourly BTC/USDT candles from OKX with fetch_ohlcv in Rust and compute a 14-period RSI with Wilder smoothing."
+author: CCXT Team
+date: 2026-12-30T09:02:00Z
+tags: [tutorials, rust, okx, indicators, ohlcv]
+---
+
+The relative strength index compares recent gains with recent losses and scales the result from 0 to 100. This program computes a 14-period RSI on hourly BTC/USDT candles from OKX, with no indicator library.
+
+It uses Wilder's smoothing, the method charting platforms use: the first average is a plain mean of the first 14 changes, and every later change is blended in with a weight of 1/14.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{ExchangeRuntime, Okx, Params};
+
+// Wilder's RSI over `period` closes; None until there is enough history.
+fn rsi(closes: &[f64], period: usize) -> Option<f64> {
+    if closes.len() <= period {
+        return None;
+    }
+    let (mut gain, mut loss) = (0.0, 0.0);
+    for i in 1..=period {
+        let change = closes[i] - closes[i - 1];
+        if change >= 0.0 { gain += change } else { loss -= change }
+    }
+    let n = period as f64;
+    gain /= n;
+    loss /= n;
+    for i in period + 1..closes.len() {
+        let change = closes[i] - closes[i - 1];
+        gain = (gain * (n - 1.0) + change.max(0.0)) / n;
+        loss = (loss * (n - 1.0) + (-change).max(0.0)) / n;
+    }
+    if loss == 0.0 {
+        return Some(100.0);
+    }
+    Some(100.0 - 100.0 / (1.0 + gain / loss))
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Okx::new(None);
+    exchange.load_markets(false, ()).await?;
+    let mut candles = exchange
+        .fetch_ohlcv(symbol, Some("1h"), None, Some(200), Params::none())
+        .await?;
+    candles.pop(); // drop the candle that is still forming
+
+    let closes: Vec<f64> = candles.iter().map(|c| c[4]).collect();
+    match rsi(&closes, 14) {
+        Some(value) => {
+            let zone = if value >= 70.0 {
+                "overbought"
+            } else if value <= 30.0 {
+                "oversold"
+            } else {
+                "neutral"
+            };
+            println!("{symbol} 1h RSI(14) = {value:.2} ({zone}), last close {}", closes[closes.len() - 1]);
+        }
+        None => println!("Not enough candles for RSI(14)"),
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output is one line:
+
+```text
+BTC/USDT 1h RSI(14) = 64.58 (neutral), last close 49118.5
+```
+
+The value should be close to the RSI(14) on an OKX hourly chart. Two details make that work. The program drops the last candle, which is still forming. And it fetches 200 candles instead of 15, because Wilder's average needs a long run of history to settle; with only 15 candles the number can be several points off.
+
+Readings above 70 are commonly called overbought and below 30 oversold. Those are conventions, not signals on their own.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

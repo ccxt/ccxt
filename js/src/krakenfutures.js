@@ -504,6 +504,10 @@ export default class krakenfutures extends Exchange {
                     symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd(expiry);
                 }
             }
+            // tradeable stays true on contracts that already stopped trading
+            const suspended = this.safeBool(market, 'suspended', false);
+            const expired = this.safeBool(market, 'isExpired', false);
+            const active = (this.safeBool(market, 'tradeable') === true) && (!suspended) && (!expired);
             result.push({
                 'id': id,
                 'symbol': symbol,
@@ -520,7 +524,7 @@ export default class krakenfutures extends Exchange {
                 'future': future,
                 'option': false,
                 'index': index,
-                'active': this.safeBool(market, 'tradeable'),
+                'active': active,
                 'contract': contract,
                 'linear': linear,
                 'inverse': inverse,

@@ -361,8 +361,13 @@ impl Hollaex {
                 let mut networkId: String = { let __v: &Value = { let __i = j; if __i >= 0 { (networkIds).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }; if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
                 let mut networkEntry: Option<Dict> = self.safe_dict_or_o(&(rawNetworks), &(networkId), Value::Null);
                 let mut networkCode: Option<String> = self.network_id_to_code(Some((networkId).as_str()), (code).as_deref());
+                // tokens can pay the withdrawal fee in the network coin (link on eth pays eth)
+                let mut networkFee: Option<f64> = None;
+                if ((self.safe_string_k_opt(&(networkEntry), "symbol", &[])) == (id)) {
+                    networkFee = self.safe_number_k_f64(&(networkEntry), "value");
+                }
                 if (networkCode).is_some() {
-                    { let __key = (networkCode).as_deref().unwrap_or("").to_string(); let __item = Value::Dict({ let mut __m = IndexMap::with_capacity(9); __m.insert("id".to_string(), Value::from(networkId)); __m.insert("network".to_string(), Value::from((networkCode).as_deref())); __m.insert("active".to_string(), (if let Some(__b) = self.safe_bool_k_opt(&(networkEntry), "active", &[]) { Value::Bool(__b) } else { Value::Null })); __m.insert("deposit".to_string(), Value::Null); __m.insert("withdraw".to_string(), Value::Null); __m.insert("fee".to_string(), Value::from(self.safe_number_k_f64(&(networkEntry), "value"))); __m.insert("precision".to_string(), Value::Null); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("withdraw".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("info".to_string(), (if let Some(__d) = networkEntry { Value::Dict(__d) } else { Value::Null })); Arc::new(__m) }); networks.insert(__key, __item); }
+                    { let __key = (networkCode).as_deref().unwrap_or("").to_string(); let __item = Value::Dict({ let mut __m = IndexMap::with_capacity(9); __m.insert("id".to_string(), Value::from(networkId)); __m.insert("network".to_string(), Value::from((networkCode).as_deref())); __m.insert("active".to_string(), (if let Some(__b) = self.safe_bool_k_opt(&(networkEntry), "active", &[]) { Value::Bool(__b) } else { Value::Null })); __m.insert("deposit".to_string(), Value::Null); __m.insert("withdraw".to_string(), Value::Null); __m.insert("fee".to_string(), Value::from(networkFee)); __m.insert("precision".to_string(), Value::Null); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("withdraw".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("info".to_string(), (if let Some(__d) = networkEntry { Value::Dict(__d) } else { Value::Null })); Arc::new(__m) }); networks.insert(__key, __item); }
                 }
             }
         }
@@ -1639,7 +1644,10 @@ impl Hollaex {
                         panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " requires a networkCode argument")));
                     }
                     let mut networkCodeUpper: String = ((networkCode).as_deref().unwrap_or("")).to_uppercase();
-                    let withdrawalFee: Option<f64> = self.safe_number_k_f64(&(value), "value");
+                    let mut withdrawalFee: Option<f64> = None;
+                    if ((currencyId) == (self.safe_string_k_opt(fee, "symbol", &[]))) {
+                        withdrawalFee = self.safe_number_k_f64(&(value), "value");
+                    }
                     { let __key = networkCodeUpper; let __item = Value::Dict({ let mut __m = IndexMap::new(); __m.insert("deposit".to_string(), Value::Null); __m.insert("withdraw".to_string(), Value::from(withdrawalFee)); Arc::new(__m) }); networks.insert(__key, __item); }
                 }
             }

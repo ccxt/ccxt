@@ -1,0 +1,66 @@
+---
+title: "Log hourly wallet value changes in USDT — Bybit with CCXT in Python"
+description: "Use CCXT fetch_balance in Python on Bybit. Value the reported coins consistently at each observation."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, portfolio]
+---
+
+Value the reported coins consistently at each observation. New deposits and withdrawals affect the change, so the resulting series is not trading PnL.
+
+In CCXT, `fetch_balance` returns the wallet amounts grouped by currency.
+
+## Run the example
+
+Save the code as `example.py`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Use a read-only key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+
+import ccxt
+
+exchange = ccxt.bybit(
+    {"apiKey": os.environ["BYBIT_API_KEY"], "secret": os.environ["BYBIT_SECRET"]}
+)
+balance = exchange.fetch_balance()["total"]
+# Bybit defaults to perpetual tickers, so request spot pairs explicitly
+quotes = exchange.fetch_tickers(params={"type": "spot"})
+values = {}
+for coin, qty in balance.items():
+    if not qty:
+        continue
+    price = 1 if coin == "USDT" else quotes.get(coin + "/USDT", {}).get("last")
+    if price:
+        values[coin] = qty * price
+    else:
+        print("Unpriced", coin)
+total = sum(values.values())
+stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H")
+path = Path(f"portfolio-{stamp}.json")
+prior = sorted(p for p in Path(".").glob("portfolio-*.json") if p < path)
+if prior:
+    print("Change USDT", total - json.loads(prior[-1].read_text())["total"])
+path.write_text(json.dumps({"total": total, "values": values}, indent=2))
+print(path, total)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Run the script hourly from the same directory. Repeating an hour replaces its snapshot. The difference uses the most recent earlier file, so an outage can extend the comparison period.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

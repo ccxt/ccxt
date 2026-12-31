@@ -312,11 +312,11 @@ class latoken extends Exchange {
             'precisionMode' => TICK_SIZE,
             'fees' => array(
                 'trading' => array(
-                    'feeSide' => 'get',
-                    'tierBased' => false,
+                    'feeSide' => 'quote',
+                    'tierBased' => true,
                     'percentage' => true,
-                    'maker' => $this->parse_number('0.0049'),
-                    'taker' => $this->parse_number('0.0049'),
+                    'maker' => $this->parse_number('0.0059'),
+                    'taker' => $this->parse_number('0.0059'),
                 ),
             ),
             'commonCurrencies' => array(

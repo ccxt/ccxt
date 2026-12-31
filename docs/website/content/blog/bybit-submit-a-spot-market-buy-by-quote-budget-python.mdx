@@ -1,0 +1,50 @@
+---
+title: "Submit a spot market buy by quote budget — Bybit with CCXT in Python"
+description: "Use CCXT create_market_buy_order_with_cost in Python on Bybit. Specify a budget in USDT."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, orders]
+---
+
+Specify a budget in USDT. The market determines the final BTC quantity and fees can reduce the amount received.
+
+In CCXT, `create_market_buy_order_with_cost` expresses the purchase budget in the quote currency.
+
+## Run the example
+
+Save the code as `example.py`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. `BUDGET_USDT` is required and has no default. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.bybit(
+    {"apiKey": os.environ["BYBIT_API_KEY"], "secret": os.environ["BYBIT_SECRET"]}
+)
+symbol = "BTC/USDT"
+cost = float(os.environ["BUDGET_USDT"])
+if cost <= 0:
+    raise ValueError("Positive budget required")
+print(exchange.create_market_buy_order_with_cost(symbol, cost)["id"])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

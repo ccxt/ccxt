@@ -1,6 +1,6 @@
 import mexcRest from '../mexc.js';
 import { ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, List, OHLCV, Str, OrderBook, Order, Trade, Ticker, Balances, Dict, NullableDict, Tickers, Strings, FundingRate, Market, MarketInterface } from '../base/types.js';
+import type { int, Int, List, OHLCV, Str, OrderBook, Order, Trade, Ticker, Balances, Dict, NullableDict, Tickers, Strings, FundingRate, Market, MarketInterface } from '../base/types.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 import Client from '../base/ws/Client.js';
@@ -45,6 +45,9 @@ export default class mexc extends mexcRest {
     watchSpotPublic(channel: string, messageHash: string, params?: Dict): Promise<unknown>;
     watchSpotPrivate(channel: string, messageHash: string, params?: Dict): Promise<unknown>;
     watchSwapPublic(channel: string, messageHash: string, requestParams: Dict, params?: Dict): Promise<unknown>;
+    requestId(): int;
+    sendSpotUnsubscription(channels: string[], messageHashes: string[], params: Dict): Promise<void>;
+    sendSwapUnsubscription(messageHash: string, request: Dict, params: Dict): Promise<void>;
     watchSwapPrivate(messageHash: string, params?: Dict): Promise<unknown>;
     /**
      * @method

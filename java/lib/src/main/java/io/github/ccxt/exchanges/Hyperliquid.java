@@ -53,7 +53,7 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     public Map<String, Object> describe() {
-        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "hyperliquid"); put("name", "Hyperliquid"); put("countries", new ArrayList<Object>()); put("version", "v1"); put("rateLimit", 50L); put("certified", true); put("pro", true); put("dex", true); put("has", new HashMap<String, Object>() {{ put("CORS", null); put("spot", true); put("margin", false); put("swap", true); put("future", false); put("option", false); put("addMargin", true); put("borrowCrossMargin", false); put("borrowIsolatedMargin", false); put("cancelAllOrders", false); put("cancelAllOrdersAfter", true); put("cancelOrder", true); put("cancelOrders", true); put("cancelOrdersForSymbols", true); put("closeAllPositions", false); put("closePosition", false); put("createMarketBuyOrderWithCost", false); put("createMarketOrderWithCost", false); put("createMarketSellOrderWithCost", false); put("createOrder", true); put("createOrders", true); put("createOrderWithTakeProfitAndStopLoss", true); put("createReduceOnlyOrder", true); put("createStopOrder", true); put("createTriggerOrder", true); put("editOrder", true); put("editOrders", true); put("fetchAccounts", true); put("fetchBalance", true); put("fetchBorrowInterest", true); put("fetchBorrowRateHistories", false); put("fetchBorrowRateHistory", false); put("fetchCanceledAndClosedOrders", true); put("fetchCanceledOrders", true); put("fetchClosedOrders", true); put("fetchCrossBorrowRate", true); put("fetchCrossBorrowRates", true); put("fetchCurrencies", true); put("fetchDepositAddress", false); put("fetchDepositAddresses", false); put("fetchDeposits", true); put("fetchDepositWithdrawFee", "emulated"); put("fetchDepositWithdrawFees", false); put("fetchFundingHistory", true); put("fetchFundingRate", true); put("fetchFundingRateHistory", true); put("fetchFundingRates", true); put("fetchIndexOHLCV", false); put("fetchIsolatedBorrowRate", false); put("fetchIsolatedBorrowRates", false); put("fetchLedger", true); put("fetchLeverage", true); put("fetchLeverageTiers", true); put("fetchLiquidations", false); put("fetchMarginMode", null); put("fetchMarketLeverageTiers", "emulated"); put("fetchMarkets", true); put("fetchMarkOHLCV", false); put("fetchMyLiquidations", true); put("fetchMyTrades", true); put("fetchOHLCV", true); put("fetchOpenInterest", true); put("fetchOpenInterestHistory", false); put("fetchOpenInterests", true); put("fetchOpenOrders", true); put("fetchOrder", true); put("fetchOrderBook", true); put("fetchOrders", true); put("fetchOrderTrades", false); put("fetchPosition", true); put("fetchPositionMode", false); put("fetchPositions", true); put("fetchPositionsRisk", false); put("fetchPremiumIndexOHLCV", false); put("fetchStatus", true); put("fetchTicker", "emulated"); put("fetchTickers", true); put("fetchTime", true); put("fetchTrades", true); put("fetchTradingFee", true); put("fetchTradingFees", false); put("fetchTransfer", false); put("fetchTransfers", false); put("fetchWithdrawal", false); put("fetchWithdrawals", true); put("reduceMargin", true); put("repayCrossMargin", false); put("repayIsolatedMargin", false); put("sandbox", true); put("setLeverage", true); put("setMarginMode", true); put("setPositionMode", false); put("transfer", true); put("withdraw", true); }}); put("timeframes", new HashMap<String, Object>() {{ put("1m", "1m"); put("3m", "3m"); put("5m", "5m"); put("15m", "15m"); put("30m", "30m"); put("1h", "1h"); put("2h", "2h"); put("4h", "4h"); put("8h", "8h"); put("12h", "12h"); put("1d", "1d"); put("3d", "3d"); put("1w", "1w"); put("1M", "1M"); }}); put("hostname", "hyperliquid.xyz"); put("urls", new HashMap<String, Object>() {{ put("logo", "https://github.com/user-attachments/assets/550769b3-d270-461e-9e02-8e8b8c0210b8"); put("api", new HashMap<String, Object>() {{ put("public", "https://api.{hostname}"); put("private", "https://api.{hostname}"); }}); put("test", new HashMap<String, Object>() {{ put("public", "https://api.hyperliquid-testnet.xyz"); put("private", "https://api.hyperliquid-testnet.xyz"); }}); put("www", "https://hyperliquid.xyz"); put("doc", "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api"); put("fees", "https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees"); put("referral", "https://app.hyperliquid.xyz/"); }}); put("api", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("post", new HashMap<String, Object>() {{ put("info", new HashMap<String, Object>() {{ put("cost", 10L); put("byType", new HashMap<String, Object>() {{ put("l2Book", 2L); put("allMids", 2L); put("clearinghouseState", 2L); put("orderStatus", 2L); put("spotClearinghouseState", 2L); put("exchangeStatus", 2L); put("candleSnapshot", 4L); }}); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("post", new HashMap<String, Object>() {{ put("exchange", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); }}); put("fees", new HashMap<String, Object>() {{ put("swap", new HashMap<String, Object>() {{ put("taker", Hyperliquid.this.parseNumber("0.00045")); put("maker", Hyperliquid.this.parseNumber("0.00015")); }}); put("spot", new HashMap<String, Object>() {{ put("taker", Hyperliquid.this.parseNumber("0.0007")); put("maker", Hyperliquid.this.parseNumber("0.0004")); }}); }}); put("requiredCredentials", new HashMap<String, Object>() {{ put("apiKey", false); put("secret", false); put("walletAddress", true); put("privateKey", true); }}); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>()); put("broad", new HashMap<String, Object>() {{ put("Price must be divisible by tick size.", InvalidOrder.class); put("Order must have minimum value of $10", InvalidOrder.class); put("Insufficient margin to place order.", InsufficientFunds.class); put("Reduce only order would increase position.", InvalidOrder.class); put("Post only order would have immediately matched,", InvalidOrder.class); put("Order could not immediately match against any resting orders.", InvalidOrder.class); put("Invalid TP/SL price.", InvalidOrder.class); put("No liquidity available for market order.", InvalidOrder.class); put("Order was never placed, already canceled, or filled.", OrderNotFound.class); put("User or API Wallet ", InvalidOrder.class); put("Order has invalid size", InvalidOrder.class); put("Order price cannot be more than 80% away from the reference price", InvalidOrder.class); put("Order has zero size.", InvalidOrder.class); put("Insufficient spot balance asset", InsufficientFunds.class); put("Insufficient balance for withdrawal", InsufficientFunds.class); put("Insufficient balance for token transfer", InsufficientFunds.class); put("Insufficient delegatable balance for priority order", InsufficientFunds.class); put("TWAP order value too small. Min is $1200, which is $10 per minute.", InvalidOrder.class); put("TWAP was never placed, already canceled, or filled.", OrderNotFound.class); put("Too many cumulative requests sent", RateLimitExceeded.class); }}); }}); put("precisionMode", TICK_SIZE); put("commonCurrencies", new HashMap<String, Object>()); put("options", new HashMap<String, Object>() {{ put("defaultType", "swap"); put("sandboxMode", false); put("builderFee", true); put("defaultSlippage", 0.05); put("marketHelperProps", new ArrayList<String>(Arrays.asList("hip3TokensByName", "cachedCurrenciesById"))); put("zeroAddress", "0x0000000000000000000000000000000000000000"); put("spotCurrencyMapping", new HashMap<String, Object>() {{ put("UDZ", "2Z"); put("UBONK", "BONK"); put("UBTC", "BTC"); put("UETH", "ETH"); put("UFART", "FARTCOIN"); put("HPENGU", "PENGU"); put("UPUMP", "PUMP"); put("USOL", "SOL"); put("UUUSPX", "SPX"); put("USDT0", "USDT"); put("XAUT0", "XAUT"); put("UXPL", "XPL"); }}); put("fetchMarkets", new HashMap<String, Object>() {{ put("types", new ArrayList<String>(Arrays.asList("spot", "swap", "hip3"))); put("hip3", new HashMap<String, Object>() {{ put("limit", 10L); put("dexes", new ArrayList<Object>()); }}); }}); }}); put("features", new HashMap<String, Object>() {{ put("default", new HashMap<String, Object>() {{ put("sandbox", true); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("triggerPrice", false); put("triggerPriceType", null); put("triggerDirection", false); put("stopLossPrice", false); put("takeProfitPrice", false); put("attachedStopLossTakeProfit", new HashMap<String, Object>() {{ put("triggerPriceType", new HashMap<String, Object>() {{ put("last", false); put("mark", false); put("index", false); }}); put("triggerPrice", true); put("type", true); put("price", true); }}); put("timeInForce", new HashMap<String, Object>() {{ put("IOC", true); put("FOK", false); put("PO", true); put("GTD", false); }}); put("hedged", false); put("trailing", false); put("leverage", false); put("marketBuyByCost", false); put("marketBuyRequiresPrice", false); put("selfTradePrevention", false); put("iceberg", false); }}); put("createOrders", new HashMap<String, Object>() {{ put("max", 1000L); }}); put("fetchMyTrades", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 2000L); put("daysBack", null); put("untilDays", null); put("symbolRequired", true); }}); put("fetchOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 2000L); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 2000L); put("daysBack", null); put("untilDays", null); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchClosedOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 2000L); put("daysBack", null); put("daysBackCanceled", null); put("untilDays", null); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchOHLCV", new HashMap<String, Object>() {{ put("limit", 5000L); }}); }}); put("spot", new HashMap<String, Object>() {{ put("extends", "default"); }}); put("forPerps", new HashMap<String, Object>() {{ put("extends", "default"); put("createOrder", new HashMap<String, Object>() {{ put("stopLossPrice", true); put("takeProfitPrice", true); put("attachedStopLossTakeProfit", null); put("trailing", true); }}); }}); put("swap", new HashMap<String, Object>() {{ put("linear", new HashMap<String, Object>() {{ put("extends", "forPerps"); }}); put("inverse", new HashMap<String, Object>() {{ put("extends", "forPerps"); }}); }}); put("future", new HashMap<String, Object>() {{ put("linear", new HashMap<String, Object>() {{ put("extends", "forPerps"); }}); put("inverse", new HashMap<String, Object>() {{ put("extends", "forPerps"); }}); }}); }}); put("rollingWindowSize", 0L); }});
+        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "hyperliquid"); put("name", "Hyperliquid"); put("countries", new ArrayList<Object>()); put("version", "v1"); put("rateLimit", 50L); put("certified", true); put("pro", true); put("dex", true); put("has", new HashMap<String, Object>() {{ put("CORS", null); put("spot", true); put("margin", false); put("swap", true); put("future", false); put("option", false); put("addMargin", true); put("borrowCrossMargin", false); put("borrowIsolatedMargin", false); put("cancelAllOrders", false); put("cancelAllOrdersAfter", true); put("cancelOrder", true); put("cancelOrders", true); put("cancelOrdersForSymbols", true); put("closeAllPositions", false); put("closePosition", false); put("createMarketBuyOrderWithCost", false); put("createMarketOrderWithCost", false); put("createMarketSellOrderWithCost", false); put("createOrder", true); put("createOrders", true); put("createOrderWithTakeProfitAndStopLoss", true); put("createReduceOnlyOrder", true); put("createStopOrder", true); put("createTriggerOrder", true); put("editOrder", true); put("editOrders", true); put("fetchAccounts", true); put("fetchBalance", true); put("fetchBorrowInterest", true); put("fetchBorrowRateHistories", false); put("fetchBorrowRateHistory", false); put("fetchCanceledAndClosedOrders", true); put("fetchCanceledOrders", true); put("fetchClosedOrders", true); put("fetchCrossBorrowRate", true); put("fetchCrossBorrowRates", true); put("fetchCurrencies", true); put("fetchDepositAddress", false); put("fetchDepositAddresses", false); put("fetchDeposits", true); put("fetchDepositWithdrawFee", "emulated"); put("fetchDepositWithdrawFees", false); put("fetchFundingHistory", true); put("fetchFundingRate", true); put("fetchFundingRateHistory", true); put("fetchFundingRates", true); put("fetchIndexOHLCV", false); put("fetchIsolatedBorrowRate", false); put("fetchIsolatedBorrowRates", false); put("fetchLedger", true); put("fetchLeverage", true); put("fetchLeverageTiers", true); put("fetchLiquidations", false); put("fetchMarginMode", null); put("fetchMarketLeverageTiers", "emulated"); put("fetchMarkets", true); put("fetchMarkOHLCV", false); put("fetchMyLiquidations", true); put("fetchMyTrades", true); put("fetchOHLCV", true); put("fetchOpenInterest", true); put("fetchOpenInterestHistory", false); put("fetchOpenInterests", true); put("fetchOpenOrders", true); put("fetchOrder", true); put("fetchOrderBook", true); put("fetchOrders", true); put("fetchOrderTrades", false); put("fetchPosition", true); put("fetchPositionMode", false); put("fetchPositions", true); put("fetchPositionsRisk", false); put("fetchPremiumIndexOHLCV", false); put("fetchStatus", true); put("fetchTicker", "emulated"); put("fetchTickers", true); put("fetchTime", true); put("fetchTrades", true); put("fetchTradingFee", true); put("fetchTradingFees", false); put("fetchTransfer", false); put("fetchTransfers", false); put("fetchWithdrawal", false); put("fetchWithdrawals", true); put("reduceMargin", true); put("repayCrossMargin", false); put("repayIsolatedMargin", false); put("sandbox", true); put("setLeverage", true); put("setMarginMode", true); put("setPositionMode", false); put("transfer", true); put("withdraw", true); }}); put("timeframes", new HashMap<String, Object>() {{ put("1m", "1m"); put("3m", "3m"); put("5m", "5m"); put("15m", "15m"); put("30m", "30m"); put("1h", "1h"); put("2h", "2h"); put("4h", "4h"); put("8h", "8h"); put("12h", "12h"); put("1d", "1d"); put("3d", "3d"); put("1w", "1w"); put("1M", "1M"); }}); put("hostname", "hyperliquid.xyz"); put("urls", new HashMap<String, Object>() {{ put("logo", "https://github.com/user-attachments/assets/550769b3-d270-461e-9e02-8e8b8c0210b8"); put("api", new HashMap<String, Object>() {{ put("public", "https://api.{hostname}"); put("private", "https://api.{hostname}"); }}); put("test", new HashMap<String, Object>() {{ put("public", "https://api.hyperliquid-testnet.xyz"); put("private", "https://api.hyperliquid-testnet.xyz"); }}); put("www", "https://hyperliquid.xyz"); put("doc", "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api"); put("fees", "https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees"); put("referral", "https://app.hyperliquid.xyz/"); }}); put("api", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("post", new HashMap<String, Object>() {{ put("info", new HashMap<String, Object>() {{ put("cost", 10L); put("byType", new HashMap<String, Object>() {{ put("l2Book", 2L); put("allMids", 2L); put("clearinghouseState", 2L); put("orderStatus", 2L); put("spotClearinghouseState", 2L); put("exchangeStatus", 2L); put("candleSnapshot", 4L); }}); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("post", new HashMap<String, Object>() {{ put("exchange", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); }}); put("fees", new HashMap<String, Object>() {{ put("swap", new HashMap<String, Object>() {{ put("taker", Hyperliquid.this.parseNumber("0.00045")); put("maker", Hyperliquid.this.parseNumber("0.00015")); }}); put("spot", new HashMap<String, Object>() {{ put("taker", Hyperliquid.this.parseNumber("0.0007")); put("maker", Hyperliquid.this.parseNumber("0.0004")); }}); }}); put("requiredCredentials", new HashMap<String, Object>() {{ put("apiKey", false); put("secret", false); put("walletAddress", true); put("privateKey", true); }}); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>()); put("broad", new HashMap<String, Object>() {{ put("Price must be divisible by tick size.", InvalidOrder.class); put("Order must have minimum value of $10", InvalidOrder.class); put("Insufficient margin to place order.", InsufficientFunds.class); put("Reduce only order would increase position.", InvalidOrder.class); put("Post only order would have immediately matched,", InvalidOrder.class); put("Order could not immediately match against any resting orders.", InvalidOrder.class); put("Invalid TP/SL price.", InvalidOrder.class); put("No liquidity available for market order.", InvalidOrder.class); put("Order was never placed, already canceled, or filled.", OrderNotFound.class); put("User or API Wallet ", InvalidOrder.class); put("Order has invalid size", InvalidOrder.class); put("Order price cannot be more than 80% away from the reference price", InvalidOrder.class); put("Order has zero size.", InvalidOrder.class); put("Insufficient spot balance asset", InsufficientFunds.class); put("Insufficient balance for withdrawal", InsufficientFunds.class); put("Insufficient balance for token transfer", InsufficientFunds.class); put("Insufficient delegatable balance for priority order", InsufficientFunds.class); put("TWAP order value too small. Min is $1200, which is $10 per minute.", InvalidOrder.class); put("TWAP was never placed, already canceled, or filled.", OrderNotFound.class); put("Too many cumulative requests sent", RateLimitExceeded.class); }}); }}); put("precisionMode", TICK_SIZE); put("commonCurrencies", new HashMap<String, Object>()); put("options", new HashMap<String, Object>() {{ put("defaultType", "swap"); put("sandboxMode", false); put("builderFee", true); put("defaultSlippage", 0.05); put("marketHelperProps", new ArrayList<String>(Arrays.asList("hip3TokensByName", "cachedCurrenciesById"))); put("zeroAddress", "0x0000000000000000000000000000000000000000"); put("spotCurrencyMapping", new HashMap<String, Object>() {{ put("UDZ", "2Z"); put("UBONK", "BONK"); put("UBTC", "BTC"); put("UETH", "ETH"); put("UFART", "FARTCOIN"); put("HPENGU", "PENGU"); put("UPUMP", "PUMP"); put("USOL", "SOL"); put("UUUSPX", "SPX"); put("USDT0", "USDT"); put("XAUT0", "XAUT"); put("UXPL", "XPL"); }}); put("fetchMarkets", new HashMap<String, Object>() {{ put("types", new ArrayList<String>(Arrays.asList("spot", "swap", "hip3"))); put("hip3", new HashMap<String, Object>() {{ put("limit", 10L); put("dexes", new ArrayList<Object>()); }}); }}); }}); put("features", new HashMap<String, Object>() {{ put("default", new HashMap<String, Object>() {{ put("sandbox", true); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("triggerPrice", false); put("triggerPriceType", null); put("triggerDirection", false); put("stopLossPrice", false); put("takeProfitPrice", false); put("attachedStopLossTakeProfit", new HashMap<String, Object>() {{ put("triggerPriceType", new HashMap<String, Object>() {{ put("last", false); put("mark", false); put("index", false); }}); put("triggerPrice", true); put("type", true); put("price", true); }}); put("timeInForce", new HashMap<String, Object>() {{ put("IOC", true); put("FOK", false); put("PO", true); put("GTD", false); }}); put("hedged", false); put("trailing", false); put("leverage", false); put("marketBuyByCost", false); put("marketBuyRequiresPrice", true); put("selfTradePrevention", false); put("iceberg", false); }}); put("createOrders", new HashMap<String, Object>() {{ put("max", 1000L); }}); put("fetchMyTrades", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 2000L); put("daysBack", null); put("untilDays", null); put("symbolRequired", true); }}); put("fetchOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 2000L); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 2000L); put("daysBack", null); put("untilDays", null); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchClosedOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 2000L); put("daysBack", null); put("daysBackCanceled", null); put("untilDays", null); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchOHLCV", new HashMap<String, Object>() {{ put("limit", 5000L); }}); }}); put("spot", new HashMap<String, Object>() {{ put("extends", "default"); }}); put("forPerps", new HashMap<String, Object>() {{ put("extends", "default"); put("createOrder", new HashMap<String, Object>() {{ put("stopLossPrice", true); put("takeProfitPrice", true); put("attachedStopLossTakeProfit", null); put("trailing", true); }}); }}); put("swap", new HashMap<String, Object>() {{ put("linear", new HashMap<String, Object>() {{ put("extends", "forPerps"); }}); put("inverse", new HashMap<String, Object>() {{ put("extends", "forPerps"); }}); }}); put("future", new HashMap<String, Object>() {{ put("linear", new HashMap<String, Object>() {{ put("extends", "forPerps"); }}); put("inverse", new HashMap<String, Object>() {{ put("extends", "forPerps"); }}); }}); }}); put("rollingWindowSize", 0L); }});
     }
 
     public void setSandboxMode(Boolean enabled) {
@@ -1262,6 +1262,7 @@ public class Hyperliquid extends HyperliquidApi {
         //     {
         //         "prevDayPx": "3400.5",
         //         "dayNtlVlm": "511297257.47936022",
+        //         "dayBaseVlm": "147553.4718",
         //         "markPx": "3464.7",
         //         "midPx": "3465.05",
         //         "oraclePx": "3460.1", // only in swap
@@ -1286,7 +1287,10 @@ public class Hyperliquid extends HyperliquidApi {
         _m0.put("last", this.safeNumber(ticker, "price", null));
         _m0.put("bid", this.safeNumber(bidAsk, 0L, null));
         _m0.put("ask", this.safeNumber(bidAsk, 1L, null));
+        _m0.put("baseVolume", this.safeNumber(ticker, "dayBaseVlm", null));
         _m0.put("quoteVolume", this.safeNumber(ticker, "dayNtlVlm", null));
+        _m0.put("markPrice", this.safeNumber(ticker, "markPx", null));
+        _m0.put("indexPrice", this.safeNumber(ticker, "oraclePx", null));
         _m0.put("info", ticker);
         return this.safeTicker(_m0, marketResolved);
     }
@@ -1376,13 +1380,14 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @description get the list of most recent trades for a particular symbol
+     * @description get the list of most recent trades for a particular symbol, the trades of a user address if one is given or set as the wallet address, otherwise the market's public trades
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
-     * @param {int} [params.until] timestamp in ms of the latest trade
+     * @param {int} [params.until] timestamp in ms of the latest trade, user trades only
      * @param {string} [params.address] wallet address that made trades
      * @param {string} [params.user] wallet address that made trades
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {string} [params.method] 'userFills' (the default with a user address) or 'recentTrades' (the default without one), recentTrades returns the market's last trades of all users, since and limit are applied to them on the client side
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
@@ -1390,15 +1395,55 @@ public class Hyperliquid extends HyperliquidApi {
 
     private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
         if (params == null) { params = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchTrades", params);
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionalPublicAddress("fetchTrades", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsPublicAddress = _arr0.second();
+        String defaultMethod = (((((userAddress) == null))) ? ("recentTrades") : ("userFills"));
+        String method = this.safeString(this.handleOptionAndParams(paramsPublicAddress, "fetchTrades", "method", defaultMethod), 0L);
+        Map<String, Object> paramsMethod = this.safeDict(this.handleOptionAndParams(paramsPublicAddress, "fetchTrades", "method", defaultMethod), 1L, new HashMap<String, Object>());
+        if ((((!java.util.Objects.equals(method, "recentTrades"))) && ((((userAddress) == null))))) {
+            throw new ArgumentsRequired((this.id + " fetchTrades() requires a user parameter inside 'params' or the wallet address set"));
+        }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
+        }
+        if (java.util.Objects.equals(method, "recentTrades")) {
+            if (((market) == null)) {
+                throw new ArgumentsRequired((this.id + " fetchTrades() requires a symbol argument for the market's public trades"));
+            }
+            String coin = (String) ((((Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) ? (this.safeString(market, "baseName")) : (((market) == null ? null : (market).get("id")))));
+            Map<String, Object> recentRequest = new HashMap<String, Object>();
+            recentRequest.put("type", "recentTrades");
+            recentRequest.put("coin", coin);
+            Object recentResponse = (this.publicPostInfo(this.extend(recentRequest, paramsMethod))).join();
+            List<Object> recentTrades = this.infoList(recentResponse);
+            //
+            //     [
+            //         {
+            //             "coin": "ETH",
+            //             "side": "B",
+            //             "px": "1589.3",
+            //             "sz": "0.0157",
+            //             "time": 1798358636076,
+            //             "hash": "0xf571ec38731fbadff6eb044bdeb8fa01cf00041e0e12d9b2993a978b321394ca",
+            //             "tid": 14781995055106,
+            //             "users": [ "0x1111111111111111111111111111111111111111", "0x2222222222222222222222222222222222222222" ]
+            //         }
+            //     ]
+            //
+            // newest first, trades of one timestamp in reverse execution order and trade ids are not sequential,
+            // so the order is kept by parsing in reverse instead of sorting by timestamp and id
+            Long recentLength = Long.valueOf((long) (recentTrades).size());
+            List<Object> result = new ArrayList<Object>();
+            for (int i = 0; i < java.util.Objects.requireNonNullElse(recentLength, 0L).intValue(); i++) {
+                Map<String, Object> recentTrade = this.safeDict(recentTrades, ((java.util.Objects.requireNonNullElse(recentLength, 0L).longValue() - 1L) - (long) (i)), new HashMap<String, Object>());
+                (result).add(this.parseTrade(recentTrade, market));
+            }
+            return BaseExchange.toArray(this.filterBySymbolSinceLimit(result, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false), Trade.class, Trade::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("user", userAddress);
@@ -1408,8 +1453,8 @@ public class Hyperliquid extends HyperliquidApi {
         } else {
             (request).put("type", "userFills");
         }
-        Long until = this.safeInteger(paramsPublicAddress, "until");
-        Map<String, Object> paramsOmitted = this.omit(paramsPublicAddress, "until");
+        Long until = this.safeInteger(paramsMethod, "until");
+        Map<String, Object> paramsOmitted = this.omit(paramsMethod, "until");
         if (((until) != null)) {
             (request).put("endTime", until);
         }
@@ -2007,7 +2052,7 @@ public class Hyperliquid extends HyperliquidApi {
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, also required for market orders, which are sent with a limit price derived from it
      * @param {string} [params.timeInForce] 'Gtc', 'Ioc', 'Alo'
      * @param {bool} [params.postOnly] true or false whether the order is post-only
      * @param {bool} [params.reduceOnly] true or false whether the order is reduce-only
@@ -5376,7 +5421,12 @@ public class Hyperliquid extends HyperliquidApi {
         if (((coin) != null)) {
             marketId = this.coinToMarketId(coin);
         }
-        Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
+        Map<String, Object> marketResolved = this.safeMarket(marketId, null, null, null);
+        if (((marketId) == null)) {
+            marketResolved = this.safeMarket(null, market, null, null);
+        } else if ((((((this.markets) != null))) && ((((this.markets) != null && (this.markets).containsKey(marketId)))))) {
+            marketResolved = this.market(marketId);
+        }
         String amount = this.safeString(delta, "usdc");
         String code = this.safeString(marketResolved, "settle", "USDC");
         Double rate = this.safeNumber(delta, "fundingRate", null);
@@ -6378,6 +6428,24 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     public Pair<String, Map<String, Object>> handlePublicAddress(String methodName, Map<String, Object> params) {
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionalPublicAddress(methodName, params);
+        String user = _arr0.first();
+        Map<String, Object> paramsAddress = _arr0.second();
+        if (((user) == null)) {
+            throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a user parameter inside 'params' or the wallet address set"));
+        }
+        return new Pair<>(user, paramsAddress);
+    }
+
+    /**
+     * @description resolves the user address from params, the method's options or the wallet address, like handlePublicAddress, but returns undefined instead of throwing when none is set
+     * @param {string} methodName the unified method whose options are read
+     * @param {string} [params.user] user address
+     * @param {string} [params.subAccountAddress] sub account user address
+     * @param {string} [params.address] user address
+     * @returns {Array} the user address or undefined, and the params without the address keys that were read
+     */
+    public Pair<String, Map<String, Object>> handleOptionalPublicAddress(String methodName, Map<String, Object> params) {
         Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams2(params, methodName, "user", "subAccountAddress", null);
         String userAux = _arr0.first();
         Map<String, Object> paramsUser = _arr0.second();
@@ -6390,7 +6458,7 @@ public class Hyperliquid extends HyperliquidApi {
         if ((((((this.walletAddress) != null))) && ((!java.util.Objects.equals(this.walletAddress, ""))))) {
             return new Pair<>(this.walletAddress, paramsAddress);
         }
-        throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a user parameter inside 'params' or the wallet address set"));
+        return new Pair<>(null, paramsAddress);
     }
 
     public String coinToMarketId(String coin) {

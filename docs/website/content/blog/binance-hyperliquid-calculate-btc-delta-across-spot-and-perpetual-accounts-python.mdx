@@ -1,0 +1,49 @@
+---
+title: "Calculate BTC delta across spot and perpetual accounts — Binance and Hyperliquid with CCXT in Python"
+description: "Use CCXT fetch_positions in Python on Binance and Hyperliquid. Subtract short BTC exposure from the spot position."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, hyperliquid, portfolio, derivatives]
+---
+
+Subtract short BTC exposure from the spot position. Do not add unrealized PnL to BTC quantity because it is a separate currency amount.
+
+In CCXT, `fetch_positions` reads position sizes, margin information and PnL for the selected account.
+
+## Run the example
+
+Save the code as `example.py`. Set `BINANCE_API_KEY`, `BINANCE_SECRET` and `HL_ADDRESS` in the process environment. Use a read-only key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+binance = ccxt.binance(
+    {"apiKey": os.environ["BINANCE_API_KEY"], "secret": os.environ["BINANCE_SECRET"]}
+)
+hyperliquid = ccxt.hyperliquid({})
+spot = binance.fetch_balance({"type": "spot"})["total"].get("BTC", 0)
+ps = hyperliquid.fetch_positions(["BTC/USDC:USDC"], {"user": os.environ["HL_ADDRESS"]})
+delta = sum(p["contracts"] * (1 if p["side"] == "long" else -1) for p in ps)
+print("Net BTC", spot + delta)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Keep the account, currency and observation time alongside each value. When reconciling changes, separate transfers from trading activity.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

@@ -7,7 +7,7 @@
 
 namespace ccxt;
 
-public partial class extended : Exchange
+public partial class extended : StarknetExchange
 {
     public extended (object args = null): base(args) {}
 

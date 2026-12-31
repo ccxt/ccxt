@@ -9,7 +9,7 @@ import (
 )
 
 type Dydx struct {
-	Exchange
+	DydxExchange
 }
 
 func newDydx() *Dydx {

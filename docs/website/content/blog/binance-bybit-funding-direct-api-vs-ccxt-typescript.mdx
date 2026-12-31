@@ -1,0 +1,83 @@
+---
+title: "Direct API calls vs CCXT — compare Binance and Bybit funding history in TypeScript"
+description: "Fetch the last three BTC perpetual funding settlements per exchange and normalize timestamps and percentage rates with CCXT."
+author: CCXT Team
+date: 2026-12-28T16:19:00Z
+tags: [tutorials, typescript, binance, bybit, derivatives]
+---
+
+Binance reports a settlement time as `fundingTime`. Bybit calls it `fundingRateTimestamp` and sends it as a string. A chart needs one numeric timestamp and one rate per observation.
+
+Both scripts fetch three historical BTC/USDT perpetual settlements per venue and print the rates as percentages, oldest first. These are past events, so the current predicted rate doesn't enter the calculation.
+
+Use Node.js 20 or newer. Run `npm install ccxt` and `npm install -D tsx`. Save the scripts as `direct.mts` and `unified.mts` and run `npx tsx direct.mts` and `npx tsx unified.mts`.
+
+**30% fewer lines in this example.** The same loop reads timestamps and numeric rates from both venues.
+
+| Integration | Request | Nonblank lines |
+| --- | --- | ---: |
+| Direct REST | `GET /fapi/v1/fundingRate · GET /v5/market/funding/history` | 20 |
+| CCXT | `fetchFundingRateHistory('BTC/USDT:USDT', undefined, 3)` | 14 |
+
+The counts include imports and cleanup.
+
+## Direct API calls
+
+```typescript
+type Point = [number, number]
+async function get(url: string) {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(response.statusText)
+    return response.json()
+}
+const [binance, bybit] = await Promise.all([
+    get('https://fapi.binance.com/fapi/v1/fundingRate?symbol=BTCUSDT&limit=3'),
+    get('https://api.bybit.com/v5/market/funding/history?category=linear&symbol=BTCUSDT&limit=3'),
+])
+if (bybit.retCode !== 0) throw new Error(bybit.retMsg)
+function show(venue: string, points: Point[]) {
+    for (const [time, rate] of points.sort((a, b) => a[0] - b[0])) {
+        console.log(venue, new Date(time).toISOString(), rate * 100)
+    }
+}
+show('binanceusdm', binance.map((r: { fundingTime: number, fundingRate: string }) =>
+    [r.fundingTime, Number(r.fundingRate)]))
+show('bybit', bybit.result.list.map((r: { fundingRateTimestamp: string, fundingRate: string }) =>
+    [Number(r.fundingRateTimestamp), Number(r.fundingRate)]))
+```
+
+## With CCXT
+
+```typescript
+import ccxt from 'ccxt'
+
+const venues = [new ccxt.binanceusdm(), new ccxt.bybit()]
+try {
+    const histories = await Promise.all(venues.map(exchange =>
+        exchange.fetchFundingRateHistory('BTC/USDT:USDT', undefined, 3)))
+    for (const [i, history] of histories.entries()) {
+        for (const { timestamp, fundingRate } of history) {
+            if (timestamp == null || fundingRate == null) throw new Error('Incomplete rate')
+            console.log(venues[i].id, new Date(timestamp).toISOString(), fundingRate * 100)
+        }
+    }
+} finally {
+    await Promise.all(venues.map(exchange => exchange.close()))
+}
+```
+
+### What CCXT handles for you
+
+- **Unified requests and responses** — Both exchanges accept the same CCXT symbol and history arguments. Each settlement has a millisecond `timestamp` and a decimal `fundingRate`.
+- **Rate limiting is enabled by default** — Binance and Bybit each have their own limiter. Reuse both clients to pace subsequent history requests while still fetching the two venues concurrently.
+- **API upgrades** — If either exchange renames its settlement timestamp, update CCXT when the adapter supports the new field. The chart can keep reading `timestamp`.
+- **Custom parameters** — Use `exchange.fetchFundingRateHistory('BTC/USDT:USDT', undefined, 3, { until: cutoffMs })` to apply the same cutoff in milliseconds to both venues.
+- **Raw exchange data** — Inspect `history[0]?.info` for the first native settlement. For a full Bybit response, call `await bybit.publicGetV5MarketFundingHistory({ category: "linear", symbol: "BTCUSDT", limit: 3 })` on a `ccxt.bybit` instance named `bybit`.
+
+## Match settlements by time
+
+Both adapters return `timestamp` in milliseconds and `fundingRate` as a decimal. For example, 0.0001 becomes 0.01 percent after multiplying by 100. Sorting by time and converting the native fields happens inside CCXT.
+
+A common schema doesn't guarantee a common schedule. If the last Binance entry is at 08:00 and the last Bybit entry is at 12:00, comparing the final array elements pairs different moments. Join on timestamps for simultaneous events or define a common UTC window and sum the payments within it.
+
+See [Bybit funding history](/blog/funding-bybit-history-typescript) for converting rates into hypothetical USDT cash flows.

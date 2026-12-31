@@ -1,0 +1,47 @@
+---
+title: "Mark hourly perpetual candles with funding settlements — OKX with CCXT in Python"
+description: "Use CCXT fetch_funding_rate_history in Python on OKX. A settlement at 08:00 belongs on the 08:00 opening row in this event table."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, okx, funding, ohlcv, derivatives]
+---
+
+A settlement at 08:00 belongs on the 08:00 opening row in this event table. Leave other rows empty so the same payment never gets charged eight times.
+
+In CCXT, `fetch_funding_rate_history` returns historical settlement rates for a perpetual market.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import ccxt
+
+exchange = ccxt.okx({})
+symbol = "BTC/USDT:USDT"
+hour = 3600000
+end = exchange.milliseconds() // hour * hour
+start = end - 72 * hour
+events = exchange.fetch_funding_rate_history(symbol, start, 100, {"until": end})
+rates = {t["timestamp"]: t["fundingRate"] for t in events}
+for t, op, hi, lo, close, vol in exchange.fetch_ohlcv(symbol, "1h", start, 72):
+    print(exchange.iso8601(t), close, rates.get(t))
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+A funding rate of 0.0001 equals 0.01% per interval. Multiply by position notional and check the position side to estimate the transfer. Actual cash flows come from account history.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

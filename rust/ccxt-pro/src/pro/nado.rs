@@ -1597,7 +1597,7 @@ impl Nado {
                 client.remove_subscription(Some((messageHash).as_str()));
             }
             CacheStore::forget(&mut self.orderbooks, &(symbol));
-            let mut error: Dict = <Dict as EndpointBody>::from_body(Value::from(invalid_nonce(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrderBook received invalid nonce")))).unwrap_or_default();
+            let mut error: ExchangeError = invalid_nonce(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrderBook received invalid nonce"));
             { (client).reject(error, Some((messageHash).as_str())); };
             return;
         }

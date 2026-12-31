@@ -121,7 +121,7 @@ class kraken extends kraken$1["default"] {
             },
         });
     }
-    orderRequestWs(method, symbol, type, request, orderParams, amount, price = undefined, params = {}) {
+    buildOrderParamsWs(method, symbol, type, orderParams, price, params) {
         const isLimitOrder = type.endsWith('limit'); // supporting limit, stop-loss-limit, take-profit-limit, etc
         if (isLimitOrder) {
             if (price === undefined) {
@@ -296,18 +296,15 @@ class kraken extends kraken$1["default"] {
                 }
             }
         }
-        const isCreateOrder = (method === 'createOrderWs');
-        let paramsCreate = paramsPostOnly;
-        if (isCreateOrder) {
-            paramsCreate = this.omit(paramsPostOnly, ['reduceOnly', 'timeInForce']);
+        let exchangeParams = this.omit(paramsPostOnly, [
+            'clientOrderId', 'cost', 'postOnly', 'reduceOnly', 'timeInForce',
+            'stopLossPrice', 'takeProfitPrice',
+            'offset', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent',
+        ]);
+        if (isPresetStopLoss || isPresetTakeProfit) {
+            exchangeParams = this.omit(exchangeParams, ['stopLoss', 'takeProfit']);
         }
-        let paramsPreset = paramsCreate;
-        if (isCreateOrder && (isPresetStopLoss || isPresetTakeProfit)) {
-            paramsPreset = this.omit(paramsCreate, ['stopLoss', 'takeProfit']);
-        }
-        const paramsOmitted = this.omit(paramsPreset, ['clientOrderId', 'cost', 'offset', 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent']);
-        request['params'] = orderParams;
-        return [request, paramsOmitted];
+        return this.deepExtend(orderParams, exchangeParams);
     }
     /**
      * @method
@@ -338,11 +335,10 @@ class kraken extends kraken$1["default"] {
         };
         const request = {
             'method': 'add_order',
-            'params': orderParams,
+            'params': this.buildOrderParamsWs('createOrderWs', symbol, type, orderParams, price, params),
             'req_id': requestId,
         };
-        const [requestValue, paramsValue] = this.orderRequestWs('createOrderWs', symbol, type, request, orderParams, amount, price, params);
-        return await this.watch(url, messageHash, this.extend(requestValue, paramsValue), messageHash);
+        return await this.watch(url, messageHash, request, messageHash);
     }
     handleCreateEditOrder(client, message) {
         //
@@ -403,11 +399,10 @@ class kraken extends kraken$1["default"] {
         };
         const request = {
             'method': 'amend_order',
-            'params': orderParams,
+            'params': this.buildOrderParamsWs('editOrderWs', symbol, type, orderParams, price, params),
             'req_id': requestId,
         };
-        const [requestValue, paramsValue] = this.orderRequestWs('editOrderWs', symbol, type, request, orderParams, amount, price, params);
-        return await this.watch(url, messageHash, this.extend(requestValue, paramsValue), messageHash);
+        return await this.watch(url, messageHash, request, messageHash);
     }
     /**
      * @method

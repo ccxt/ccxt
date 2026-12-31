@@ -1753,6 +1753,11 @@ impl Kucoin {
         self.call_method(Value::Str("uta_private_get_dcp_query".into()), optional_args).await
     }
 
+    /// Auto-generated wrapper for the `utaPrivateGetAccountGetDcp` implicit endpoint.
+    pub async fn uta_private_get_account_get_dcp(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("uta_private_get_account_get_dcp".into()), optional_args).await
+    }
+
     /// Auto-generated wrapper for the `utaPrivateGetUnifiedAccountLeverage` implicit endpoint.
     pub async fn uta_private_get_unified_account_leverage(&mut self, optional_args: &[&Value]) -> Value {
         self.call_method(Value::Str("uta_private_get_unified_account_leverage".into()), optional_args).await
@@ -1816,6 +1821,11 @@ impl Kucoin {
     /// Auto-generated wrapper for the `utaPrivatePostDcpSet` implicit endpoint.
     pub async fn uta_private_post_dcp_set(&mut self, optional_args: &[&Value]) -> Value {
         self.call_method(Value::Str("uta_private_post_dcp_set".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `utaPrivatePostAccountSetDcp` implicit endpoint.
+    pub async fn uta_private_post_account_set_dcp(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("uta_private_post_account_set_dcp".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `utaPrivatePostAccountModeAccountModifyLeverageMarginCross` implicit endpoint.

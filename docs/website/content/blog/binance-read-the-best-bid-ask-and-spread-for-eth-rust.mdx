@@ -1,0 +1,70 @@
+---
+title: "Read the best bid, ask and spread for ETH — Binance with CCXT in Rust"
+description: "Fetch the ETH/USDT order book from Binance with fetch_order_book in Rust and print the best bid, best ask and the spread in basis points."
+author: CCXT Team
+date: 2026-12-30T09:04:00Z
+tags: [tutorials, rust, binance, order-books, market-data]
+---
+
+The spread between the best bid and the best ask is the first cost of any market order. This program reads the top of the ETH/USDT book on Binance and prints the spread in price terms and in basis points.
+
+`fetch_order_book` returns bids and asks as `Vec<[f64; 2]>`. Each level is `[price, amount]`, with the best price first on both sides.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "ETH/USDT";
+
+    let mut exchange = Binance::new(None);
+    exchange.load_markets(false, ()).await?;
+    let book = exchange
+        .fetch_order_book(symbol, Some(5), Params::none())
+        .await?;
+
+    let (Some(bid), Some(ask)) = (book.bids.first(), book.asks.first()) else {
+        return Err("one side of the book is empty".into());
+    };
+    let mid = (bid[0] + ask[0]) / 2.0;
+    let spread = ask[0] - bid[0];
+    println!("{symbol} best bid {} x {}", bid[0], bid[1]);
+    println!("{symbol} best ask {} x {}", ask[0], ask[1]);
+    println!("spread {spread:.4} ({:.3} bps of mid {mid:.2})", spread / mid * 10_000.0);
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output looks like this:
+
+```text
+ETH/USDT best bid 1578.05 x 60.8659
+ETH/USDT best ask 1578.06 x 0.0673
+spread 0.0100 (0.063 bps of mid 1578.05)
+```
+
+On a liquid pair the spread is often a single price tick, as here. Look at the amounts too: the best ask above holds only 0.0673 ETH, so a larger buy would walk into worse levels. Raise the depth limit and add up the levels if you need the cost of a specific order size.
+
+The program returns an error when either side is empty, instead of indexing into an empty list.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

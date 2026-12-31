@@ -5,7 +5,7 @@
 // EDIT THE CORRESPONDENT .ts FILE INSTEAD
 
 // -------------------------------------------------------------------------------
-import { Exchange as _Exchange } from '../base/Exchange.js';
+import { MexcExchange as _Exchange } from '../base/exchanges/MexcExchange.js';
 class Exchange extends _Exchange {
     spotPublicGetAnnouncements(params = {}) {
         return this.request('announcements', ['spot', 'public'], 'GET', params, { 'cost': 8 });

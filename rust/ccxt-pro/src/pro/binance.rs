@@ -3046,11 +3046,13 @@ impl Binance {
                 { let __key = (type_var).clone(); let __item = Value::Dict(self.extend_t(&(options), &[&({ let mut __m = IndexMap::new(); __m.insert("listenKey".to_string(), Value::from((listenKey).as_deref())); __m.insert("lastAuthenticatedTime".to_string(), Value::from(time)); Arc::new(__m) })])); Arc::make_mut(&mut self.options).insert(__key, __item); }
                 // hoisted out of the delay call: the transpilers garble an inline
                 // dict literal nested inside a delay argument
-                let mut delayParams: Dict = Arc::clone(&(paramsOmitted));
+                // carry the resolved type: keepAliveListenKey falls back to defaultType
+                // ('spot') otherwise, looks up the wrong options bucket and never renews
+                let mut delayParams: Dict = self.extend_t(&(paramsOmitted), &[&({ let mut __m = IndexMap::new(); __m.insert("type".to_string(), Value::from((type_var).as_str())); Arc::new(__m) })]);
                 if isStock {
                     delayParams = self.extend_t(&(paramsOmitted), &[&({ let mut __m = IndexMap::new(); __m.insert("type".to_string(), Value::from("stock")); __m.insert("defaultType".to_string(), Value::from("stock")); Arc::new(__m) })]);
                 } else if ((isPortfolioMargin) == Some(true)) {
-                    delayParams = self.extend_t(&(paramsOmitted), &[&({ let mut __m = IndexMap::new(); __m.insert("portfolioMargin".to_string(), Value::from(true)); Arc::new(__m) })]);
+                    delayParams = self.extend_t(&(paramsOmitted), &[&({ let mut __m = IndexMap::new(); __m.insert("type".to_string(), Value::from((type_var).as_str())); __m.insert("portfolioMargin".to_string(), Value::from(true)); Arc::new(__m) })]);
                 }
                 let _ = { let __scheduled = [Value::from("keep_alive_listen_key"), Value::Dict(delayParams)]; self.delay(Value::from(listenKeyRefreshRate), &__scheduled).await };
                 // settle the flight: client.resolve () removes the future from
@@ -3179,12 +3181,12 @@ impl Binance {
             refreshRateKey = Some(("stockListenKeyRefreshRate").to_string());
         }
         let listenKeyRefreshRate: i64 = self.safe_integer_i64(&(self.options), &(refreshRateKey)).unwrap_or(1200000i64);
-        let mut delayParams: Dict = Arc::clone(&(paramsOmitted));
+        // params had type omitted above - restore it so the next cycle routes back here
+        let mut delayParams: Dict = self.extend_t(&(paramsOmitted), &[&({ let mut __m = IndexMap::new(); __m.insert("type".to_string(), Value::from((type_var).as_str())); Arc::new(__m) })]);
         if isStock {
-            // params had type omitted above - restore it so the next cycle routes back here
             delayParams = self.extend_t(paramsOmitted, &[&({ let mut __m = IndexMap::new(); __m.insert("type".to_string(), Value::from("stock")); Arc::new(__m) })]);
         } else if ((isPortfolioMargin) == Some(true)) {
-            delayParams = self.extend_t(paramsOmitted, &[&({ let mut __m = IndexMap::new(); __m.insert("portfolioMargin".to_string(), Value::from(true)); Arc::new(__m) })]);
+            delayParams = self.extend_t(paramsOmitted, &[&({ let mut __m = IndexMap::new(); __m.insert("type".to_string(), Value::from((type_var).as_str())); __m.insert("portfolioMargin".to_string(), Value::from(true)); Arc::new(__m) })]);
         }
         {
             let mut i: i64 = 0i64;

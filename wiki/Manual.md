@@ -346,7 +346,7 @@ console.log(exchange.features);
 // outputs like:
 {
   spot: {
-    sandbox: true, // whether testnet is supported
+    sandbox: true,                 // if sandbox (testnet) engine is supported by exchange
     createOrder: {
       triggerPrice: true,          // if trigger order is supported
       triggerPriceType: undefined, // if trigger price type is supported (last, mark, index)
@@ -558,10 +558,9 @@ var_dump($ex->call_method('fetch_ticker', ['BTC/USDT']));
 
 ### Testnets And Sandbox Environments
 
-Some exchanges also offer separate APIs for testing purposes that allows developers to trade virtual money for free and test out their ideas. Those APIs are called _"testnets", "sandboxes" or "staging environments"_ (with virtual testing assets) as opposed to _"mainnets" and "production environments"_ (with real assets). Most often a sandboxed API is a clone of a production API, so, it's literally the same API, except for the URL to the exchange server.
+Some exchanges offer a _testnet_, _sandbox_ or _staging environment_ where you can test trades with virtual assets instead of using real assets in production (on the _mainnet_). The sandbox often provides the same API at a different URL. Some exchanges, including Binance, offer a separate _demo trading_ environment that is distinct from the testnet.
 
-CCXT unifies that aspect and allows the user to switch to the exchange's sandbox (if supported by the underlying exchange).
-To switch to the sandbox one has to call the `exchange.setSandboxMode (true)` or `exchange.set_sandbox_mode(true)` **immediately after creating the exchange before any other call**!
+If the exchange supports a sandbox, call `exchange.setSandboxMode (true)` or `exchange.set_sandbox_mode(True)` **immediately after creating the exchange, before any other call**. This is the recommended approach. The `sandbox` and `testnet` constructor options are supported for backward compatibility. Do not rely on the corresponding properties to tell you whether sandbox mode is currently enabled.
 
 <!-- tabs:start -->
 
@@ -4964,7 +4963,7 @@ When you get errors like `"Invalid API-key, IP, or permissions for action."` or 
 1) You don't have typos, empty spaces, or quotes in your keys
 2) Your current IP address (check [IPv4](https://api.ipify.org/) or [IPv6](https://api64.ipify.org/)) is added into API-KEY's whitelist (if you use proxy, consider that too). On a host with both IPv4 and IPv6, ccxt may connect over IPv6 even if you only whitelisted your IPv4 address, see [Forcing IPv4](#forcing-ipv4)
 3) You have selected the correct options in permissions list for that api-key
-4) You are not accidentally mixing "testnet" api-keys or "testnet" mode in your script
+4) You are not accidentally mixing "sandbox" (testnet) api-keys or "sandbox" mode in your script
 5) You have checked already [reported issues](https://github.com/ccxt/ccxt/issues?q=is%3Aissue+%22Invalid+Api-Key+ID%22) about this error
 
 
@@ -5230,6 +5229,7 @@ Most of the time you can query orders by an id or by a symbol, though not all ex
 
 The list of methods for querying orders consists of the following:
 
+- `fetchCanceledAndClosedOrders (symbol = undefined, since = undefined, limit = undefined, params = {})`
 - `fetchCanceledOrders (symbol = undefined, since = undefined, limit = undefined, params = {})`
 - `fetchClosedOrder (id, symbol = undefined, params = {})`
 - `fetchClosedOrders (symbol = undefined, since = undefined, limit = undefined, params = {})`
@@ -9476,6 +9476,12 @@ These issues can arise for several reasons:
 #### 1. System Clock Desynchronization
 Your device’s system clock may not be properly synchronized with global time standards, leading to timestamp discrepancies.
 To resolve this, ensure your system clock is accurate to the millisecond. This should not be a one-time adjustment — configure your operating system to synchronize time periodically (e.g., every hour) to maintain accuracy.
+
+Below are OS-specific one-liner commands to fix this problem by enabling automatic time synchronization through Cloudflare NTP server (*you can check the referenced file & run those commands yourself*):
+
+- **Fix for Linux** (requires `chrony` or `systemd-timesyncd`): `curl -fsSL https://raw.githubusercontent.com/ccxt/ccxt/master/build/utils/time-sync/auto-time-sync-linux.sh | bash`
+- **Fix for Mac**: `sudo systemsetup -setusingnetworktime on && sudo systemsetup -setnetworktimeserver time.cloudflare.com && sudo sntp -sS time.cloudflare.com`
+- **Fix for Windows** (Run in *Powershell* as admin): `irm https://raw.githubusercontent.com/ccxt/ccxt/master/build/utils/time-sync/auto-time-sync-windows.ps1 | iex`
 
 #### 2. Network Latency or Delayed Requests
 If your device’s clock is correctly synchronized but network delays cause requests to take longer than the exchange’s accepted window (commonly around `5` seconds, though this varies by exchange), your request may be rejected.

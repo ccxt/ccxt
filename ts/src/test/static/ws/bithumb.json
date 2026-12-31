@@ -312,6 +312,148 @@
                     }
                 ]
             }
+        ],
+        "watchOrderBook": [
+            {
+                "description": "generation 1, each entry of the list is applied to the book",
+                "url": "wss://pubwss.bithumb.com/pub/ws",
+                "input": [
+                    "BTC/KRW",
+                    null,
+                    {
+                        "generation": 1
+                    }
+                ],
+                "messages": [
+                    {
+                        "type": "orderbookdepth",
+                        "content": {
+                            "list": [
+                                {
+                                    "symbol": "BTC_KRW",
+                                    "orderType": "ask",
+                                    "price": "101",
+                                    "quantity": "3",
+                                    "total": "1"
+                                },
+                                {
+                                    "symbol": "BTC_KRW",
+                                    "orderType": "ask",
+                                    "price": "102",
+                                    "quantity": "4",
+                                    "total": "1"
+                                },
+                                {
+                                    "symbol": "BTC_KRW",
+                                    "orderType": "bid",
+                                    "price": "100",
+                                    "quantity": "1",
+                                    "total": "1"
+                                },
+                                {
+                                    "symbol": "BTC_KRW",
+                                    "orderType": "bid",
+                                    "price": "99",
+                                    "quantity": "2",
+                                    "total": "1"
+                                }
+                            ],
+                            "datetime": "1580268255864325"
+                        }
+                    },
+                    {
+                        "type": "orderbookdepth",
+                        "content": {
+                            "list": [
+                                {
+                                    "symbol": "BTC_KRW",
+                                    "orderType": "bid",
+                                    "price": "100",
+                                    "quantity": "0",
+                                    "total": "1"
+                                },
+                                {
+                                    "symbol": "BTC_KRW",
+                                    "orderType": "bid",
+                                    "price": "98",
+                                    "quantity": "5",
+                                    "total": "1"
+                                },
+                                {
+                                    "symbol": "BTC_KRW",
+                                    "orderType": "ask",
+                                    "price": "101",
+                                    "quantity": "6",
+                                    "total": "1"
+                                }
+                            ],
+                            "datetime": "1580268256864325"
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "type": "orderbookdepth",
+                        "symbols": [
+                            "BTC_KRW"
+                        ]
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "symbol": "BTC/KRW",
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ],
+                            [
+                                99,
+                                2
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                3
+                            ],
+                            [
+                                102,
+                                4
+                            ]
+                        ],
+                        "timestamp": 1580268255864,
+                        "datetime": "2020-01-29T03:24:15.864Z",
+                        "nonce": null
+                    },
+                    {
+                        "symbol": "BTC/KRW",
+                        "bids": [
+                            [
+                                99,
+                                2
+                            ],
+                            [
+                                98,
+                                5
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                6
+                            ],
+                            [
+                                102,
+                                4
+                            ]
+                        ],
+                        "timestamp": 1580268256864,
+                        "datetime": "2020-01-29T03:24:16.864Z",
+                        "nonce": null
+                    }
+                ]
+            }
         ]
     }
 }

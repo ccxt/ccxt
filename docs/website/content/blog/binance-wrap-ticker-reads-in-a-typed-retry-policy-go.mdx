@@ -1,0 +1,67 @@
+---
+title: "Wrap ticker reads in a typed retry policy — Binance with CCXT in Go"
+description: "Use CCXT FetchTicker in Go on Binance. Retry only network errors and expose the final error to the caller."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, binance, market-data]
+---
+
+Expose the final error to the caller. A request timeout bounds each attempt and a typed network check prevents pointless retries.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"time"
+)
+
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	e := ccxt.NewBinance(map[string]any{"timeout": 10000})
+	s := "BTC/USDT"
+	read := func(fetch func(string, ...ccxt.FetchTickerOptions) (ccxt.Ticker, error)) (ccxt.Ticker, error) {
+		for n := 0; ; n++ {
+			t, err := fetch(s)
+			ce, ok := err.(*ccxt.Error)
+			if !ok || !ccxt.NetworkErrorFamily[ce.Type] || n == 3 {
+				return t, err
+			}
+			delay := time.Second << n
+			if ce.Type == ccxt.RateLimitExceededErrType {
+				delay *= 5
+			}
+			time.Sleep(delay)
+		}
+	}
+	t, err := read(e.FetchTicker)
+	fmt.Println(val(t.Last), err)
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Compare the exchange timestamp with your local receipt time where available. A successful response may still carry an old last trade on a thinly traded market.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

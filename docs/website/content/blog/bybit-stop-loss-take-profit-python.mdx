@@ -1,0 +1,117 @@
+---
+title: "How to attach a stop loss and take profit to a Bybit order in Python"
+description: "Build an ETH/USDT perpetual limit order with attached stop-loss and take-profit triggers using CCXT. Preview the prices and optionally submit to Bybit testnet."
+author: CCXT Team
+date: 2026-12-28T12:00:00Z
+tags: [tutorials, python, bybit, orders]
+---
+
+A common way to write a trading bot is to place an entry, wait for a fill
+and then send two more requests for the exits. What happens if your process
+stops between the fill and those requests?
+
+On Bybit linear perpetuals, you can send the entry and both trigger prices
+together. CCXT accepts `stopLoss` and `takeProfit` inside the entry order's
+`params`. Bybit manages the attached instructions when the position opens.
+
+## Work out the prices first
+
+We'll preview a buy limit on `ETH/USDT:USDT`, the USDT-settled perpetual.
+The example puts the limit 1% below the current best bid, the stop 2% below
+that limit and the take profit 4% above it. Those distances are sample inputs,
+not a recommendation. For a hypothetical limit of 3,000 USDT, the two
+triggers would be 2,940 and 3,120 USDT before rounding.
+
+The example assumes **one-way mode and an empty testnet position**. Bybit's
+`Full` mode applies to the whole position. Using it on an account with an
+existing position could change protection for a larger amount than intended.
+
+## Preview the order in Python
+
+Install with `python -m pip install ccxt`. Save this as `bybit_exits.py` and
+run `python bybit_exits.py`. The default path needs no credentials and only
+reads public testnet data.
+
+```python
+import os
+import ccxt
+
+symbol = "ETH/USDT:USDT"
+submit = os.getenv("SUBMIT_BYBIT_TESTNET") == "yes"
+config = {}
+if submit:
+    config = {
+        "apiKey": os.environ["BYBIT_TESTNET_KEY"],
+        "secret": os.environ["BYBIT_TESTNET_SECRET"],
+    }
+
+exchange = ccxt.bybit(config)
+exchange.set_sandbox_mode(True)
+exchange.load_markets()
+market = exchange.market(symbol)
+if not market["swap"] or not market["linear"]:
+    raise ValueError("Expected a linear perpetual")
+
+bid = exchange.fetch_order_book(symbol)["bids"][0][0]
+
+def price(value):
+    return float(exchange.price_to_precision(symbol, value))
+
+entry = price(bid * 0.99)
+stop = price(entry * 0.98)
+target = price(entry * 1.04)
+amount = float(exchange.amount_to_precision(symbol, 0.01 / market["contractSize"]))
+if not 0 < stop < entry < target:
+    raise ValueError("Check rounded trigger prices")
+if amount < (market["limits"]["amount"]["min"] or 0):
+    raise ValueError("Below the minimum contract quantity")
+if amount * market["contractSize"] * entry < (market["limits"]["cost"]["min"] or 0):
+    raise ValueError("Below the minimum order value")
+
+params = {
+    "positionIdx": 0,
+    "tpslMode": "Full",
+    "slTriggerBy": "MarkPrice",
+    "tpTriggerBy": "MarkPrice",
+    "stopLoss": {"triggerPrice": stop},
+    "takeProfit": {"triggerPrice": target},
+}
+print(symbol, "contracts", amount, "limit", entry, "stop", stop, "target", target)
+
+if submit:
+    positions = exchange.fetch_positions([symbol])
+    if any(p["contracts"] for p in positions) or exchange.fetch_open_orders(symbol):
+        raise RuntimeError("Use a clean testnet account for this example")
+    order = exchange.create_order(symbol, "limit", "buy", amount, entry, params)
+    print("Bybit testnet order ID", order["id"])
+else:
+    print("Preview only. No order sent.")
+```
+
+The quantity starts from 0.01 ETH. Dividing by `contractSize` converts it to
+contracts before applying the amount step. Check the printed value because a
+venue's minimum order size and price increments can change.
+
+## Verify the testnet result
+
+To submit, use a dedicated Bybit testnet account in one-way mode. Set
+`BYBIT_TESTNET_KEY` and `BYBIT_TESTNET_SECRET` in your environment, then run
+`SUBMIT_BYBIT_TESTNET=yes python bybit_exits.py`. The sandbox setting stays on
+in both paths.
+
+1. Look up the printed order ID in testnet. An acknowledgement does not
+   establish that the order filled. A buy limit below the bid may remain open.
+2. After a fill, inspect the position and confirm both trigger prices, the
+   trigger reference and the protected size. This example uses mark price
+   for both triggers. The chart may display last trade instead.
+3. Cancel any unfilled remainder and close any resulting test position when
+   you're done. Verify the remaining orders before repeating the example.
+
+A trigger price starts an exit. The market fill can occur at a different
+price. Also, the script computes percentages from the requested limit, so
+a better entry fill changes the percentages measured from the actual fill.
+If the submission times out, reconcile the order and position before retrying.
+
+See the [Bybit adapter](/docs/exchanges/bybit),
+[Bybit V5 order parameters](https://bybit-exchange.github.io/docs/v5/order/create-order)
+and [CCXT order types guide](/blog/order-types-guide).

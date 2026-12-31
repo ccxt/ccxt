@@ -282,7 +282,7 @@ export default class hyperliquid extends Exchange {
                         'trailing': false,
                         'leverage': false,
                         'marketBuyByCost': false,
-                        'marketBuyRequiresPrice': false,
+                        'marketBuyRequiresPrice': true,
                         'selfTradePrevention': false,
                         'iceberg': false,
                     },
@@ -1580,6 +1580,7 @@ export default class hyperliquid extends Exchange {
         //     {
         //         "prevDayPx": "3400.5",
         //         "dayNtlVlm": "511297257.47936022",
+        //         "dayBaseVlm": "147553.4718",
         //         "markPx": "3464.7",
         //         "midPx": "3465.05",
         //         "oraclePx": "3460.1", // only in swap
@@ -1604,7 +1605,10 @@ export default class hyperliquid extends Exchange {
             'last': this.safeNumber (ticker, 'price'),
             'bid': this.safeNumber (bidAsk, 0),
             'ask': this.safeNumber (bidAsk, 1),
+            'baseVolume': this.safeNumber (ticker, 'dayBaseVlm'),
             'quoteVolume': this.safeNumber (ticker, 'dayNtlVlm'),
+            'markPrice': this.safeNumber (ticker, 'markPx'),
+            'indexPrice': this.safeNumber (ticker, 'oraclePx'),
             'info': ticker,
         }, marketResolved);
     }
@@ -1705,27 +1709,69 @@ export default class hyperliquid extends Exchange {
     /**
      * @method
      * @name hyperliquid#fetchTrades
-     * @description get the list of most recent trades for a particular symbol
+     * @description get the list of most recent trades for a particular symbol, the trades of a user address if one is given or set as the wallet address, otherwise the market's public trades
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
      * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch trades for
      * @param {int} [limit] the maximum number of trades structures to retrieve
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest trade
+     * @param {int} [params.until] timestamp in ms of the latest trade, user trades only
      * @param {string} [params.address] wallet address that made trades
      * @param {string} [params.user] wallet address that made trades
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {string} [params.method] 'userFills' (the default with a user address) or 'recentTrades' (the default without one), recentTrades returns the market's last trades of all users, since and limit are applied to them on the client side
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     override async fetchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
-        const [ userAddress, paramsPublicAddress ] = this.handlePublicAddress ('fetchTrades', params);
+        const [ userAddress, paramsPublicAddress ] = this.handleOptionalPublicAddress ('fetchTrades', params);
+        const defaultMethod = (userAddress === undefined) ? 'recentTrades' : 'userFills';
+        const method = this.safeString (this.handleOptionAndParams (paramsPublicAddress, 'fetchTrades', 'method', defaultMethod), 0);
+        const paramsMethod: Dict = this.safeDict (this.handleOptionAndParams (paramsPublicAddress, 'fetchTrades', 'method', defaultMethod), 1, {});
+        if ((method !== 'recentTrades') && (userAddress === undefined)) {
+            throw new ArgumentsRequired (this.id + ' fetchTrades() requires a user parameter inside \'params\' or the wallet address set');
+        }
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
+        }
+        if (method === 'recentTrades') {
+            if (market === undefined) {
+                throw new ArgumentsRequired (this.id + ' fetchTrades() requires a symbol argument for the market\'s public trades');
+            }
+            const coin = (market['swap']) ? this.safeString (market, 'baseName') : market['id'];
+            const recentRequest: Dict = {
+                'type': 'recentTrades',
+                'coin': coin,
+            };
+            const recentResponse = await this.publicPostInfo (this.extend (recentRequest, paramsMethod));
+            const recentTrades: Dict[] = this.infoList (recentResponse);
+            //
+            //     [
+            //         {
+            //             "coin": "ETH",
+            //             "side": "B",
+            //             "px": "1589.3",
+            //             "sz": "0.0157",
+            //             "time": 1798358636076,
+            //             "hash": "0xf571ec38731fbadff6eb044bdeb8fa01cf00041e0e12d9b2993a978b321394ca",
+            //             "tid": 14781995055106,
+            //             "users": [ "0x1111111111111111111111111111111111111111", "0x2222222222222222222222222222222222222222" ]
+            //         }
+            //     ]
+            //
+            // newest first, trades of one timestamp in reverse execution order and trade ids are not sequential,
+            // so the order is kept by parsing in reverse instead of sorting by timestamp and id
+            const recentLength = recentTrades.length;
+            const result: Trade[] = [];
+            for (let i = 0; i < recentLength; i++) {
+                const recentTrade: Dict = this.safeDict (recentTrades, recentLength - 1 - i, {});
+                result.push (this.parseTrade (recentTrade, market));
+            }
+            return this.filterBySymbolSinceLimit (result, market['symbol'], since, limit) as Trade[];
         }
         const request: Dict = {
             'user': userAddress,
@@ -1736,8 +1782,8 @@ export default class hyperliquid extends Exchange {
         } else {
             request['type'] = 'userFills';
         }
-        const until = this.safeInteger (paramsPublicAddress, 'until');
-        const paramsOmitted: Dict = this.omit (paramsPublicAddress, 'until');
+        const until = this.safeInteger (paramsMethod, 'until');
+        const paramsOmitted: Dict = this.omit (paramsMethod, 'until');
         if (until !== undefined) {
             request['endTime'] = until;
         }
@@ -2260,7 +2306,7 @@ export default class hyperliquid extends Exchange {
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, also required for market orders, which are sent with a limit price derived from it
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] 'Gtc', 'Ioc', 'Alo'
      * @param {bool} [params.postOnly] true or false whether the order is post-only
@@ -5612,7 +5658,12 @@ export default class hyperliquid extends Exchange {
         if (coin !== undefined) {
             marketId = this.coinToMarketId (coin);
         }
-        const marketResolved: Market = this.safeMarket (marketId, market);
+        let marketResolved = this.safeMarket (marketId);
+        if (marketId === undefined) {
+            marketResolved = this.safeMarket (undefined, market);
+        } else if ((this.markets !== undefined) && (marketId in this.markets)) {
+            marketResolved = this.market (marketId);
+        }
         const amount = this.safeString (delta, 'usdc');
         const code = this.safeString (marketResolved, 'settle', 'USDC');
         const rate = this.safeNumber (delta, 'fundingRate');
@@ -6560,6 +6611,26 @@ export default class hyperliquid extends Exchange {
     }
 
     handlePublicAddress (methodName: string, params: Dict): [Str, Dict] {
+        const [ user, paramsAddress ] = this.handleOptionalPublicAddress (methodName, params);
+        if (user === undefined) {
+            throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires a user parameter inside \'params\' or the wallet address set');
+        }
+        return [ user, paramsAddress ];
+    }
+
+    /**
+     * @method
+     * @ignore
+     * @name hyperliquid#handleOptionalPublicAddress
+     * @description resolves the user address from params, the method's options or the wallet address, like handlePublicAddress, but returns undefined instead of throwing when none is set
+     * @param {string} methodName the unified method whose options are read
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} [params.user] user address
+     * @param {string} [params.subAccountAddress] sub account user address
+     * @param {string} [params.address] user address
+     * @returns {Array} the user address or undefined, and the params without the address keys that were read
+     */
+    handleOptionalPublicAddress (methodName: string, params: Dict): [Str, Dict] {
         const [ userAux, paramsUser ] = this.handleOptionStringAndParams2 (params, methodName, 'user', 'subAccountAddress');
         const [ user, paramsAddress ] = this.handleOptionStringAndParams (paramsUser, methodName, 'address', userAux);
         if ((user !== undefined) && (user !== '')) {
@@ -6568,7 +6639,7 @@ export default class hyperliquid extends Exchange {
         if ((this.walletAddress !== undefined) && (this.walletAddress !== '')) {
             return [ this.walletAddress, paramsAddress ];
         }
-        throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires a user parameter inside \'params\' or the wallet address set');
+        return [ undefined, paramsAddress ];
     }
 
     coinToMarketId (coin: Str): Str {

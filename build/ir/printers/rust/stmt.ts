@@ -206,6 +206,27 @@ export function readsIndexedRow(body: IRStmt[], name: string): boolean {
     });
 }
 
+// Only literal defaults can be shared across exchanges and requests.
+function isStaticDefault(expr: IRExpr): boolean {
+    if (expr.kind === 'dictLit') {
+        return expr.entries.every(e => !e.spread && e.key.kind === 'strLit' && isStaticDefault(e.value));
+    }
+    return isNullLit(expr) || expr.kind === 'boolLit' || expr.kind === 'strLit' || expr.kind === 'intLit' || expr.kind === 'floatLit';
+}
+
+// Unknown uses (including a future mutation or escape) must keep ordinary per-call construction.
+function onlyExtended(body: IRStmt[], decl: VarDecl): boolean {
+    let used = false;
+    const valid = everyNode(body, (node, parent) => {
+        if (node !== decl && bindsName(node, decl.name)) return false;
+        if (node.kind !== 'varRef' || node.name !== decl.name) return true;
+        used = true;
+        return parent?.kind === 'methodCall' && parent.receiver.kind === 'thisRef'
+            && parent.method === 'extend' && parent.args[0] === node;
+    });
+    return valid && used;
+}
+
 function bindsName(node: LocalNode, name: string): boolean {
     switch (node.kind) {
     case 'varDecl': return node.name === name;
@@ -1049,6 +1070,41 @@ function tryBorrowImmutableLocal(
     return null;
 }
 
+type LoopExit = IRStmt & { kind: 'breakStmt' | 'continueStmt' };
+
+function collectLoopExits(stmts: IRStmt[], exits: LoopExit[], inSwitch = false): void {
+    for (const stmt of stmts) {
+        switch (stmt.kind) {
+        case 'breakStmt':
+            if (!inSwitch) exits.push(stmt);
+            break;
+        case 'continueStmt':
+            exits.push(stmt);
+            break;
+        case 'blockStmt':
+            collectLoopExits(stmt.body, exits, inSwitch);
+            break;
+        case 'ifStmt':
+            collectLoopExits(stmt.thenBody, exits, inSwitch);
+            if (stmt.elseBody) collectLoopExits(stmt.elseBody, exits, inSwitch);
+            break;
+        case 'switchStmt':
+            for (const arm of stmt.cases) collectLoopExits(arm.body, exits, true);
+            break;
+        case 'tryStmt':
+            collectLoopExits(stmt.tryBody, exits, inSwitch);
+            if (stmt.catchBody) collectLoopExits(stmt.catchBody, exits, inSwitch);
+            if (stmt.finallyBody) collectLoopExits(stmt.finallyBody, exits, inSwitch);
+            break;
+        }
+    }
+}
+
+function loopExitCode(kind: LoopExit['kind'], flag?: string): string {
+    if (flag) return `${flag} = true; return None;`;
+    return kind === 'breakStmt' ? 'break;' : 'continue;';
+}
+
 export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt, level: number): void {
     printComments(ctx, lines, stmt.comments, level);
     const pad = ind(ctx, level);
@@ -1071,6 +1127,18 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
             }
         } else if (stmt.init?.kind === 'dictLit') {
             ty = reconcileWrites(ctx, stmt, resolveVarDeclTy(ctx, stmt, { code: '', ty: 'Dict' }));
+            // Share literal market defaults before lowering single-use maps to IndexMap.
+            if (ctx.base && ctx.method.name === 'safeMarketStructure' && stmt.isConst && ty === 'Dict'
+                && isStaticDefault(stmt.init) && onlyExtended(ctx.method.body, stmt)) {
+                const literals = ctx.method.body.filter(s => s.kind === 'varDecl' && s.init?.kind === 'dictLit');
+                if (literals.length === 1 && literals[0] === stmt) {
+                    const template = printExpr(ctx, stmt.init);
+                    ctx.vars.set(stmt.name, ty);
+                    lines.push(`${pad}static MARKET_DEFAULTS: LazyLock<Dict> = LazyLock::new(|| ${template.code});`,
+                        `${pad}let ${rn} = MARKET_DEFAULTS.clone();`);
+                    return;
+                }
+            }
             if (ty === 'Dict' && canUseIndexMapLocal(ctx, stmt)) {
                 ty = 'IndexMap';
                 initExpr = printRawIndexMapLit(ctx, stmt.init);
@@ -1678,20 +1746,24 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
         const prevAsync = ctx.inTryAsync;
         const prevLabel = ctx.tryLabel;
         const prevCatch = ctx.catchVar;
+        const exitDispatch: string[] = [];
         if (ctx.isAsync) {
-            // A break cannot jump across an async block. Carry it back to the
-            // surrounding loop; breaks in loops *inside* the try stay local.
-            const exits: IRStmt[] = [];
-            const collect = (s: IRStmt): void => {
-                if (s.kind === 'breakStmt') exits.push(s);
-                if (s.kind === 'blockStmt') s.body.forEach(collect);
-                if (s.kind === 'ifStmt') { s.thenBody.forEach(collect); s.elseBody?.forEach(collect); }
-            };
-            if (ctx.breakFlags) stmt.tryBody.forEach(collect);
-            const flag = `${resTmp}_break`;
+            // Relay jumps across the async block. Loops declared inside it
+            // still handle their own jumps.
+            const exits: LoopExit[] = [];
+            collectLoopExits(stmt.tryBody, exits);
+            const outerFlags = ctx.loopExitFlags;
             if (exits.length) {
-                lines.push(`${pad}let mut ${flag} = false;`);
-                for (const exit of exits) ctx.breakFlags!.set(exit, flag);
+                const flags = new Map(outerFlags);
+                for (const kind of ['breakStmt', 'continueStmt'] as const) {
+                    const matching = exits.filter(exit => exit.kind === kind);
+                    if (!matching.length) continue;
+                    const flag = `${resTmp}_${kind === 'breakStmt' ? 'break' : 'continue'}`;
+                    lines.push(`${pad}let mut ${flag} = false;`);
+                    for (const exit of matching) flags.set(exit, flag);
+                    exitDispatch.push(`${pad}if ${flag} { ${loopExitCode(kind, outerFlags?.get(matching[0]))} }`);
+                }
+                ctx.loopExitFlags = flags;
             }
             const typedTry = ctx.base && !everyNode(stmt.tryBody, node => node.kind !== 'breakStmt');
             ctx.inTryAsync = true;
@@ -1702,7 +1774,8 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
             lines.push(`${pad}    None::<${retSyntax}>`);
             lines.push(typedTry ? `${pad}}).await;` : `${pad}})).await;`);
             ctx.inTryAsync = prevAsync;
-            if (exits.length) lines.push(`${pad}if ${flag} { break; }`);
+            ctx.loopExitFlags = outerFlags;
+            if (!stmt.finallyBody?.length) lines.push(...exitDispatch);
             lines.push(`${pad}if let Ok(Some(__ret)) = ${resTmp} {`);
             lines.push(`${pad}    return ${prevAsync ? 'Some(__ret)' : '__ret'};`);
             if (stmt.catchBody && stmt.catchBody.length > 0) {
@@ -1743,16 +1816,13 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
         }
         if (stmt.finallyBody && stmt.finallyBody.length > 0) {
             printStmts(ctx, lines, stmt.finallyBody, level);
+            lines.push(...exitDispatch);
         }
         return;
     }
-    case 'breakStmt': {
-        const flag = ctx.breakFlags?.get(stmt);
-        lines.push(flag ? `${pad}${flag} = true; return None;` : `${pad}break;`);
-        return;
-    }
+    case 'breakStmt':
     case 'continueStmt':
-        lines.push(`${pad}continue;`);
+        lines.push(`${pad}${loopExitCode(stmt.kind, ctx.loopExitFlags?.get(stmt))}`);
         return;
     case 'blockStmt':
         lines.push(`${pad}{`);
@@ -2120,7 +2190,12 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
         if (root.kind === 'varRef') {
             const rn = rustIdent(root.name);
             const rty = lookupVarTy(ctx, root.name);
-            const val = printExpr(ctx, value);
+            let val = printExpr(ctx, value);
+            // Lazy nested market defaults are constant too. Keep each literal in its own scope.
+            if (ctx.base && ctx.method.name === 'safeMarketStructure' && value.kind === 'dictLit'
+                && val.ty === 'Dict' && isStaticDefault(value)) {
+                val = typed(`{ static DEFAULT: LazyLock<Dict> = LazyLock::new(|| ${val.code}); DEFAULT.clone() }`, 'Dict');
+            }
             // Typed records keep their wire representation in `raw`. Rebuild
             // projected fields as well, so future native reads see the write.
             if (ctx.base && (rty === 'OptMarket' || rty === 'OptCurrency') && keys.length === 1) {

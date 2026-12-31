@@ -1109,7 +1109,7 @@ public partial class BaseExchange
         }
 
 
-        private bool LooksLikeRawDeflate(ReadOnlySpan<byte> b)
+        private bool LooksLikeRawDeflate(byte[] b)
         {
             if (b.Length < 1) return false;
             byte first = b[0];

@@ -2871,6 +2871,7 @@ public class Whitebit extends WhitebitApi {
         statuses.put("15", "pending");
         statuses.put("16", "pending");
         statuses.put("17", "pending");
+        statuses.put("26", "pending");
         return this.safeString(statuses, (status), status);
     }
 

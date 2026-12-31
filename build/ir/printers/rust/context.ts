@@ -55,7 +55,7 @@ export interface RustMethodContext {
     /** Label name for the active sync `try` block. */
     tryLabel?: string;
     /** Loop exits crossing an async try boundary, with their result flag. */
-    readonly breakFlags?: Map<IRStmt, string>;
+    loopExitFlags?: ReadonlyMap<IRStmt, string>;
     /** True while emitting inside an async `catch_unwind(async { ... })` block. */
     inTryAsync: boolean;
     /** Catch variable name when inside a catch block. */

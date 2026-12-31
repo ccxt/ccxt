@@ -1,0 +1,70 @@
+---
+title: "Test a BTC Donchian breakout in paper mode — Bybit with CCXT in Python"
+description: "Use CCXT fetch_ohlcv in Python on Bybit. Measure the highest high and lowest low before adding the candidate candle."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, strategies, backtesting]
+---
+
+Measure the highest high and lowest low before adding the candidate candle. Including its high would make a close above the channel impossible.
+
+In CCXT, `fetch_ohlcv` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key. Set `WINDOW` and `SIZE` in the environment or keep the defaults shown in the code. All trading decisions stay in the simulation. The script sends no orders.
+
+```bash
+python -m pip install ccxt pandas
+```
+
+```python
+import os
+
+import ccxt
+import pandas as pd
+
+exchange = ccxt.bybit({})
+symbol = "BTC/USDT"
+frame = "1h"
+bars = exchange.fetch_ohlcv(symbol, frame, limit=250)
+df = pd.DataFrame(bars, columns=["ms", "open", "high", "low", "close", "volume"])
+c = df.close
+step = exchange.parse_timeframe(frame) * 1000
+if not df.ms.diff().dropna().eq(step).all():
+    raise ValueError("Missing candles")
+n = int(os.getenv("WINDOW", "20"))
+enter = c > df.high.shift().rolling(n).max()
+exit_ = c < df.low.shift().rolling(n).min()
+held = False
+size = float(os.getenv("SIZE", "0.01"))
+for j in range(1, len(c)):
+    if df.ms[j] + step > exchange.milliseconds():
+        break
+    if not held and enter[j] and not enter[j - 1]:
+        held = True
+    elif held and exit_[j]:
+        held = False
+    else:
+        continue
+    print(
+        exchange.iso8601(int(df.ms[j])),
+        "paper buy" if held else "paper sell",
+        size,
+        c[j],
+    )
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Use the signal time to check the decision against the input prices. A simulated fill at a candle close assumes that price was still available after the signal. Include fees and slippage before interpreting returns.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

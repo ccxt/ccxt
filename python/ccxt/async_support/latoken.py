@@ -329,11 +329,11 @@ class latoken(Exchange, ImplicitAPI):
             'precisionMode': TICK_SIZE,
             'fees': {
                 'trading': {
-                    'feeSide': 'get',
-                    'tierBased': False,
+                    'feeSide': 'quote',
+                    'tierBased': True,
                     'percentage': True,
-                    'maker': self.parse_number('0.0049'),
-                    'taker': self.parse_number('0.0049'),
+                    'maker': self.parse_number('0.0059'),
+                    'taker': self.parse_number('0.0059'),
                 },
             },
             'commonCurrencies': {

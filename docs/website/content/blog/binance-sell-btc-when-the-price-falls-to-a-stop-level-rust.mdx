@@ -1,0 +1,90 @@
+---
+title: "Sell BTC when the price falls to a stop level — Binance with CCXT in Rust"
+description: "Poll the BTC/USDT ticker on Binance in Rust and place one market sell when the best bid falls to a stop level."
+author: CCXT Team
+date: 2026-12-30T09:16:00Z
+tags: [tutorials, rust, binance, orders, automation]
+---
+
+This program is a simple client-side stop: it watches BTC/USDT on Binance and sells a fixed amount once the price falls to a level you choose.
+
+It compares the best bid with the stop, not the last price. A market sell fills against the bids, so the bid is the price that matters for an exit.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `STOP` to the trigger price and `SIZE` to the BTC amount to sell; both are required. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `BINANCE_API_KEY` and `BINANCE_SECRET`.
+
+```rust
+use std::env;
+use std::time::Duration;
+
+use ccxt::{Binance, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let stop: f64 = env::var("STOP").expect("set STOP").parse()?;
+    let amount: f64 = env::var("SIZE").expect("set SIZE").parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("BINANCE_API_KEY").expect("set BINANCE_API_KEY"))
+            .secret(&env::var("BINANCE_SECRET").expect("set BINANCE_SECRET"));
+    }
+    let mut exchange = Binance::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    loop {
+        let ticker = exchange.fetch_ticker(symbol, Params::none()).await?;
+        // Sell into the bid: that is the price a market sell actually gets.
+        let Some(bid) = ticker.bid else {
+            return Err("ticker has no bid".into());
+        };
+        println!("{symbol} bid {bid}, stop at {stop}");
+        if bid <= stop {
+            if live {
+                let order = exchange
+                    .create_market_sell_order(symbol, amount, Params::none())
+                    .await?;
+                println!("Sold: order {:?} average {:?} filled {:?}", order.id, order.average, order.filled);
+            } else {
+                println!("Dry run: would sell {amount} {symbol} at about {bid}");
+            }
+            break;
+        }
+        tokio::time::sleep(Duration::from_secs(5)).await;
+    }
+    Ok(())
+}
+```
+
+```bash
+STOP=47000 SIZE=0.001 cargo run
+```
+
+## Check the result
+
+In a dry run the last lines have this shape once the bid is at or below the stop (the prices are illustrative):
+
+```text
+BTC/USDT bid 46995.2, stop at 47000
+Dry run: would sell 0.001 BTC/USDT at about 46995.2
+```
+
+A stop run from your own machine only works while the program is running and connected. If the process stops or the network drops, nothing sells. For protection that must not depend on your machine, place a stop-loss order on the exchange instead, by passing `stopLossPrice` in the `params` of `create_order`.
+
+In a fast fall a market order can also fill below the stop level, because it takes whatever bids remain.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

@@ -292,7 +292,7 @@ class hyperliquid extends Exchange {
                         'trailing' => false,
                         'leverage' => false,
                         'marketBuyByCost' => false,
-                        'marketBuyRequiresPrice' => false,
+                        'marketBuyRequiresPrice' => true,
                         'selfTradePrevention' => false,
                         'iceberg' => false,
                     ),
@@ -1623,6 +1623,7 @@ class hyperliquid extends Exchange {
         //     {
         //         "prevDayPx": "3400.5",
         //         "dayNtlVlm": "511297257.47936022",
+        //         "dayBaseVlm": "147553.4718",
         //         "markPx": "3464.7",
         //         "midPx": "3465.05",
         //         "oraclePx": "3460.1", // only in swap
@@ -1647,7 +1648,10 @@ class hyperliquid extends Exchange {
             'last' => $this->safe_number($ticker, 'price'),
             'bid' => $this->safe_number($bidAsk, 0),
             'ask' => $this->safe_number($bidAsk, 1),
+            'baseVolume' => $this->safe_number($ticker, 'dayBaseVlm'),
             'quoteVolume' => $this->safe_number($ticker, 'dayNtlVlm'),
+            'markPrice' => $this->safe_number($ticker, 'markPx'),
+            'indexPrice' => $this->safe_number($ticker, 'oraclePx'),
             'info' => $ticker,
         ), $marketResolved);
     }
@@ -1755,7 +1759,7 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular symbol
+         * get the list of most recent trades for a particular symbol, the trades of a user address if one is given or set as the wallet address, otherwise the market's public trades
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
@@ -1764,19 +1768,61 @@ class hyperliquid extends Exchange {
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params.until] timestamp in ms of the latest trade
+         * @param {int} [$params.until] timestamp in ms of the latest trade, user trades only
          * @param {string} [$params.address] wallet address that made trades
          * @param {string} [$params.user] wallet address that made trades
          * @param {string} [$params.subAccountAddress] sub account user address
+         * @param {string} [$params.method] 'userFills' (the default with a user address) or 'recentTrades' (the default without one), recentTrades returns the market's last trades of all users, since and limit are applied to them on the client side
          * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
-        list($userAddress, $paramsPublicAddress) = $this->handle_public_address('fetchTrades', $params);
+        list($userAddress, $paramsPublicAddress) = $this->handle_optional_public_address('fetchTrades', $params);
+        $defaultMethod = ($userAddress === null) ? 'recentTrades' : 'userFills';
+        $method = $this->safe_string($this->handle_option_and_params($paramsPublicAddress, 'fetchTrades', 'method', $defaultMethod), 0);
+        $paramsMethod = $this->safe_dict($this->handle_option_and_params($paramsPublicAddress, 'fetchTrades', 'method', $defaultMethod), 1, array());
+        if (($method !== 'recentTrades') && ($userAddress === null)) {
+            throw new ArgumentsRequired($this->id . ' fetchTrades() requires a user parameter inside \'params\' or the wallet address set');
+        }
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
+        }
+        if ($method === 'recentTrades') {
+            if ($market === null) {
+                throw new ArgumentsRequired($this->id . ' fetchTrades() requires a symbol argument for the market\'s public trades');
+            }
+            $coin = ($market['swap']) ? $this->safe_string($market, 'baseName') : $market['id'];
+            $recentRequest = array(
+                'type' => 'recentTrades',
+                'coin' => $coin,
+            );
+            $recentResponse = Async\await($this->publicPostInfo($this->extend($recentRequest, $paramsMethod)));
+            $recentTrades = $this->info_list($recentResponse);
+            //
+            //     [
+            //         {
+            //             "coin": "ETH",
+            //             "side": "B",
+            //             "px": "1589.3",
+            //             "sz": "0.0157",
+            //             "time": 1798358636076,
+            //             "hash": "0xf571ec38731fbadff6eb044bdeb8fa01cf00041e0e12d9b2993a978b321394ca",
+            //             "tid": 14781995055106,
+            //             "users": [ "0x1111111111111111111111111111111111111111", "0x2222222222222222222222222222222222222222" ]
+            //         }
+            //     ]
+            //
+            // newest first, trades of one timestamp in reverse execution order and trade ids are not sequential,
+            // so the order is kept by parsing in reverse instead of sorting by timestamp and id
+            $recentLength = count($recentTrades);
+            $result = array();
+            for ($i = 0; $i < $recentLength; $i++) {
+                $recentTrade = $this->safe_dict($recentTrades, $recentLength - 1 - $i, array());
+                $result[] = $this->parse_trade($recentTrade, $market);
+            }
+            return $this->filter_by_symbol_since_limit($result, $market['symbol'], $since, $limit);
         }
         $request = array(
             'user' => $userAddress,
@@ -1787,8 +1833,8 @@ class hyperliquid extends Exchange {
         } else {
             $request['type'] = 'userFills';
         }
-        $until = $this->safe_integer($paramsPublicAddress, 'until');
-        $paramsOmitted = $this->omit($paramsPublicAddress, 'until');
+        $until = $this->safe_integer($paramsMethod, 'until');
+        $paramsOmitted = $this->omit($paramsMethod, 'until');
         if ($until !== null) {
             $request['endTime'] = $until;
         }
@@ -2445,7 +2491,7 @@ class hyperliquid extends Exchange {
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, also required for market orders, which are sent with a limit price derived from it
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params.timeInForce] 'Gtc', 'Ioc', 'Alo'
          * @param {bool} [$params.postOnly] true or false whether the order is post-only
@@ -5960,7 +6006,12 @@ class hyperliquid extends Exchange {
         if ($coin !== null) {
             $marketId = $this->coin_to_market_id($coin);
         }
-        $marketResolved = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId);
+        if ($marketId === null) {
+            $marketResolved = $this->safe_market(null, $market);
+        } elseif (($this->markets !== null) && (is_array($this->markets) && array_key_exists($marketId ?? '', $this->markets))) {
+            $marketResolved = $this->market($marketId);
+        }
         $amount = $this->safe_string($delta, 'usdc');
         $code = $this->safe_string($marketResolved, 'settle', 'USDC');
         $rate = $this->safe_number($delta, 'fundingRate');
@@ -7064,6 +7115,24 @@ class hyperliquid extends Exchange {
     }
 
     public function handle_public_address(string $methodName, array $params): array {
+        list($user, $paramsAddress) = $this->handle_optional_public_address($methodName, $params);
+        if ($user === null) {
+            throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires a user parameter inside \'params\' or the wallet address set');
+        }
+        return array($user, $paramsAddress);
+    }
+
+    public function handle_optional_public_address(string $methodName, array $params): array {
+        /**
+         * @ignore
+         * resolves the user address from params, the method's options or the wallet address, like handlePublicAddress, but returns undefined instead of throwing when none is set
+         * @param {string} $methodName the unified method whose options are read
+         * @param {array} $params extra parameters specific to the exchange API endpoint
+         * @param {string} [$params.user] user address
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @param {string} [$params.address] user address
+         * @return {Array} the user address or undefined, and the params without the address keys that were read
+         */
         list($userAux, $paramsUser) = $this->handle_option_string_and_params_2($params, $methodName, 'user', 'subAccountAddress');
         list($user, $paramsAddress) = $this->handle_option_string_and_params($paramsUser, $methodName, 'address', $userAux);
         if (($user !== null) && ($user !== '')) {
@@ -7072,7 +7141,7 @@ class hyperliquid extends Exchange {
         if (($this->walletAddress !== null) && ($this->walletAddress !== '')) {
             return array($this->walletAddress, $paramsAddress);
         }
-        throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires a user parameter inside \'params\' or the wallet address set');
+        return array(null, $paramsAddress);
     }
 
     public function coin_to_market_id(?string $coin): ?string {

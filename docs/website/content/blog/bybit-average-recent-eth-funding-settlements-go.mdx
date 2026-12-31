@@ -1,0 +1,65 @@
+---
+title: "Average recent ETH funding settlements — Bybit with CCXT in Go"
+description: "Use CCXT FetchFundingRateHistory in Go on Bybit. Average only observations with a reported rate."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, bybit, funding, derivatives]
+---
+
+Average only observations with a reported rate. The denominator is the number of settlements, which may differ from elapsed hours.
+
+In CCXT, `FetchFundingRateHistory` returns historical settlement rates for a perpetual market.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func main() {
+	e := ccxt.NewBybit(map[string]any{"timeout": 10000})
+	rows := must(e.FetchFundingRateHistory(ccxt.WithFetchFundingRateHistorySymbol("ETH/USDT:USDT"), ccxt.WithFetchFundingRateHistoryLimit(30)))
+	total := 0.
+	n := 0
+	for _, r := range rows {
+		if r.FundingRate != nil {
+			total += *r.FundingRate
+			n++
+		}
+	}
+	if n > 0 {
+		fmt.Println(n, total/float64(n))
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+A funding rate of 0.0001 equals 0.01% per interval. Multiply by position notional and check the position side to estimate the transfer. Actual cash flows come from account history.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

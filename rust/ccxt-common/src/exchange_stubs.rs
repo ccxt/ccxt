@@ -326,7 +326,11 @@ fn decimal_to_precision_impl(
             let x_scaled = (x_num * scale).round();
             let tick_scaled = (num_precision_digits * scale).round();
             let ticks = (x_scaled / tick_scaled).trunc();
-            let x_new = (ticks * tick_scaled) / scale;
+            let mut x_new = (ticks * tick_scaled) / scale;
+            if x_new == 0.0 {
+                // a negative value that truncates to zero gives -0.0, which prints as "-0"
+                x_new = 0.0;
+            }
             if padding_mode == NO_PADDING {
                 let fixed = format!("{:.*}", new_npd.max(0) as usize, x_new);
                 let renum: f64 = fixed.parse().unwrap_or(0.0);
@@ -1469,17 +1473,6 @@ impl Exchange {
         crc = !crc;
         if signed { crc as i32 as i64 } else { crc as i64 }
     }
-    /// `decode_proto_msg(message)` — exchange-specific protobuf decoder for mexc binary frames.
-    pub fn decode_proto_msg(&self, args: &[Value]) -> Value {
-        match args.get(0) {
-            Some(v) if is_byte_array(v) => {
-                let bytes = crate::exchange::value_to_bytes(v);
-                decode_mexc_proto(&bytes)
-            }
-            Some(v) => v.clone(),
-            None => Value::Null,
-        }
-    }
     // ── hand-written base helpers ──────────────────────────────────────────
     // These live above the `METHODS BELOW THIS LINE ARE TRANSPILED` marker in
     // ts/src/base/Exchange.ts, so they are language-specific hand-written code
@@ -1687,16 +1680,16 @@ impl Exchange {
     }
 
     // ── exchange-specific signing helpers (above-the-marker base methods) ──
-    // These wrap heavy crypto (curve25519, StarkNet, dydx protobuf, lighter
-    // zk-proofs) that has not yet been ported to Rust. The terminal
-    // signature-producing methods fail loudly with NotSupported rather than
-    // returning a null/empty signature — an unsigned request silently sent to an
-    // exchange is worse than an explicit error (review #4). The static request
-    // fixtures mark the affected private cases `disabledRS`, as Go/Java do.
+    // These wrap heavy crypto (lighter zk-proofs; StarkNet, dYdX, and zkLink
+    // live in `crate::base::exchanges::*`) that has not yet been ported to Rust.
+    // The terminal signature-producing methods fail loudly with NotSupported
+    // rather than returning a null/empty signature — an unsigned request silently
+    // sent to an exchange is worse than an explicit error (review #4). The static
+    // request fixtures mark the affected private cases `disabledRS`, as Go/Java do.
 
     /// Fail loudly for an unported crypto/signing primitive. Diverges (`-> !`),
     /// so it satisfies any `-> Value` stub body.
-    fn crypto_not_supported(&self, what: &str) -> ! {
+    pub(crate) fn crypto_not_supported(&self, what: &str) -> ! {
         let id = match &self.id {
             Value::Str(s) => s.clone(),
             _ => String::new().into(),
@@ -1707,93 +1700,6 @@ impl Exchange {
                 "{id} {what}() signing is not implemented in the Rust port yet"
             ).into(),))
         );
-    }
-
-    /// `retrieveStarkAccount(signature, accountClassHash, accountProxyClassHash)`.
-    pub fn retrieve_stark_account(
-        &self,
-        _signature: Value,
-        _class_hash: Value,
-        _proxy_hash: Value,
-    ) -> Value {
-        Value::Null
-    }
-
-    /// `starknetEncodeStructuredData(domain, messageTypes, messageData, address)`.
-    pub fn starknet_encode_structured_data(
-        &self,
-        _domain: Value,
-        _types: Value,
-        _data: Value,
-        _address: Value,
-    ) -> Value {
-        Value::Null
-    }
-
-    /// `starknetSign(msgHash, pri)`.
-    pub fn starknet_sign(&self, _msg_hash: Value, _pri: Value) -> Value {
-        self.crypto_not_supported("starknetSign")
-    }
-
-    /// `extendedStarknetSign(msgHash, pri)` — starknet-curve signing for the
-    /// `extended` exchange. Stub: starknet crypto (poseidon/stark-curve) is
-    /// not ported to Rust yet, matching `starknet_sign` above.
-    pub fn extended_starknet_sign(&self, _msg_hash: Value, _pri: Value) -> String {
-        self.crypto_not_supported("extendedStarknetSign")
-    }
-
-    /// `extendedStarknetGetSelectorFromName(name)`.
-    pub fn extended_starknet_get_selector_from_name(&self, _name: Value) -> Value {
-        Value::Null
-    }
-
-    /// `extendedStarknetComputePoseidonHashOnElements(data)`.
-    pub fn extended_starknet_compute_poseidon_hash_on_elements(&self, _data: Value) -> Value {
-        Value::Null
-    }
-
-    /// `toDydxLong(numStr)`.
-    pub fn to_dydx_long(&self, _num_str: Value) -> Value {
-        Value::Null
-    }
-
-    /// `retrieveDydxCredentials(entropy)`.
-    pub fn retrieve_dydx_credentials(&self, _entropy: Value) -> Value {
-        Value::Null
-    }
-
-    /// `loadDydxProtos()`.
-    pub async fn load_dydx_protos(&self) -> Value {
-        Value::Null
-    }
-
-    /// `encodeDydxTxRaw(signDoc, signature)`.
-    pub fn encode_dydx_tx_raw(&self, _sign_doc: Value, _signature: Value) -> Value {
-        self.crypto_not_supported("encodeDydxTxRaw")
-    }
-
-    /// `encodeDydxTxForSimulation(message, memo, sequence, publicKey)`.
-    pub fn encode_dydx_tx_for_simulation(
-        &self,
-        _message: Value,
-        _memo: Value,
-        _sequence: Value,
-        _public_key: Value,
-    ) -> Value {
-        Value::Null
-    }
-
-    /// `encodeDydxTxForSigning(message, memo, chainId, account, authenticators, fee?)`.
-    pub fn encode_dydx_tx_for_signing(
-        &self,
-        _message: Value,
-        _memo: Value,
-        _chain_id: Value,
-        _account: Value,
-        _authenticators: Value,
-        _optional_args: &[Value],
-    ) -> Value {
-        Value::Null
     }
 
     /// `loadLighterLibrary(libraryPath, chainId, privateKey, apiKeyIndex, accountIndex, createClient?)`.
@@ -1824,24 +1730,6 @@ impl Exchange {
     /// `lighterGenerateApiKey(signer)`.
     pub fn lighter_generate_api_key(&self, _signer: Value) -> Value {
         self.crypto_not_supported("lighterGenerateApiKey")
-    }
-
-    /// `getZKTransferSignatureObj(seeds, order)` — apex StarkEx signing.
-    pub async fn get_zk_transfer_signature_obj(
-        &self,
-        _seeds: Value,
-        _optional_args: &[Value],
-    ) -> Value {
-        self.crypto_not_supported("getZKTransferSignatureObj")
-    }
-
-    /// `getZKContractSignatureObj(seeds, order)` — apex StarkEx signing.
-    pub async fn get_zk_contract_signature_obj(
-        &self,
-        _seeds: Value,
-        _optional_args: &[Value],
-    ) -> Value {
-        self.crypto_not_supported("getZKContractSignatureObj")
     }
 
     /// `futuresTransfer(code, amount, type, params?)` — binance futures
@@ -4425,182 +4313,6 @@ mod packb_tests {
         let m16: Value = Value::from(serde_json::from_str::<serde_json::Value>(&format!("{{{}}}", (0..65536).map(|i| format!("\"{}\":0", i)).collect::<Vec<_>>().join(","))).unwrap());
         assert_eq!(&one(m16)[..10], "df00010000");
     }
-}
-
-/// Minimal protobuf wire-format reader for mexc's `PushDataV3ApiWrapper` frames.
-struct PbReader<'a> {
-    buf: &'a [u8],
-    pos: usize,
-}
-
-impl<'a> PbReader<'a> {
-    fn new(buf: &'a [u8]) -> Self {
-        Self { buf, pos: 0 }
-    }
-    fn eof(&self) -> bool {
-        self.pos >= self.buf.len()
-    }
-    fn read_varint(&mut self) -> u64 {
-        let mut result: u64 = 0;
-        let mut shift = 0u32;
-        while self.pos < self.buf.len() && shift < 64 {
-            let b = self.buf[self.pos];
-            self.pos += 1;
-            result |= ((b & 0x7f) as u64) << shift;
-            if b & 0x80 == 0 {
-                break;
-            }
-            shift += 7;
-        }
-        result
-    }
-    fn read_tag(&mut self) -> (u64, u8) {
-        let t = self.read_varint();
-        (t >> 3, (t & 7) as u8)
-    }
-    fn read_bytes(&mut self) -> &'a [u8] {
-        let len = self.read_varint() as usize;
-        let end = self.pos.saturating_add(len).min(self.buf.len());
-        let s = &self.buf[self.pos..end];
-        self.pos = end;
-        s
-    }
-    fn skip(&mut self, wire: u8) {
-        match wire {
-            0 => { self.read_varint(); }
-            1 => self.pos = self.pos.saturating_add(8).min(self.buf.len()),
-            2 => {
-                let len = self.read_varint() as usize;
-                self.pos = self.pos.saturating_add(len).min(self.buf.len());
-            }
-            5 => self.pos = self.pos.saturating_add(4).min(self.buf.len()),
-            _ => self.pos = self.buf.len(),
-        }
-    }
-}
-
-fn pb_string(b: &[u8]) -> Value {
-    Value::Str(String::from_utf8_lossy(b).into_owned().into())
-}
-
-fn pb_decode_depth_item(b: &[u8]) -> Value {
-    let mut r = PbReader::new(b);
-    let mut m: HashMap<String, Value> = HashMap::new();
-    while !r.eof() {
-        match r.read_tag() {
-            (1, 2) => { m.insert("price".to_string(), pb_string(r.read_bytes())); }
-            (2, 2) => { m.insert("quantity".to_string(), pb_string(r.read_bytes())); }
-            (_, wire) => r.skip(wire),
-        }
-    }
-    Value::Map(m)
-}
-
-fn pb_decode_depths(b: &[u8]) -> Value {
-    let mut r = PbReader::new(b);
-    let mut asks: Vec<Value> = Vec::new();
-    let mut bids: Vec<Value> = Vec::new();
-    let mut m: HashMap<String, Value> = HashMap::new();
-    while !r.eof() {
-        match r.read_tag() {
-            (1, 2) => asks.push(pb_decode_depth_item(r.read_bytes())),
-            (2, 2) => bids.push(pb_decode_depth_item(r.read_bytes())),
-            (3, 2) => { m.insert("eventType".to_string(), pb_string(r.read_bytes())); }
-            (4, 2) => { m.insert("fromVersion".to_string(), pb_string(r.read_bytes())); }
-            (5, 2) => { m.insert("toVersion".to_string(), pb_string(r.read_bytes())); }
-            (_, wire) => r.skip(wire),
-        }
-    }
-    m.insert("asks".to_string(), Value::from(asks));
-    m.insert("bids".to_string(), Value::from(bids));
-    Value::Map(m)
-}
-
-fn pb_decode_book_ticker(b: &[u8]) -> Value {
-    let mut r = PbReader::new(b);
-    let mut m: HashMap<String, Value> = HashMap::new();
-    let fields = ["bidPrice", "bidQuantity", "askPrice", "askQuantity"];
-    while !r.eof() {
-        match r.read_tag() {
-            (n @ 1..=4, 2) => { m.insert(fields[(n - 1) as usize].to_string(), pb_string(r.read_bytes())); }
-            (_, wire) => r.skip(wire),
-        }
-    }
-    Value::Map(m)
-}
-
-fn pb_decode_deal_item(b: &[u8]) -> Value {
-    let mut r = PbReader::new(b);
-    let mut m: HashMap<String, Value> = HashMap::new();
-    while !r.eof() {
-        match r.read_tag() {
-            (1, 2) => { m.insert("price".to_string(), pb_string(r.read_bytes())); }
-            (2, 2) => { m.insert("quantity".to_string(), pb_string(r.read_bytes())); }
-            (3, 0) => { m.insert("tradeType".to_string(), Value::Int(r.read_varint() as i64)); }
-            (4, 0) => { m.insert("time".to_string(), Value::Int(r.read_varint() as i64)); }
-            (_, wire) => r.skip(wire),
-        }
-    }
-    Value::Map(m)
-}
-
-fn pb_decode_deals(b: &[u8]) -> Value {
-    let mut r = PbReader::new(b);
-    let mut deals: Vec<Value> = Vec::new();
-    let mut m: HashMap<String, Value> = HashMap::new();
-    while !r.eof() {
-        match r.read_tag() {
-            (1, 2) => deals.push(pb_decode_deal_item(r.read_bytes())),
-            (2, 2) => { m.insert("eventType".to_string(), pb_string(r.read_bytes())); }
-            (_, wire) => r.skip(wire),
-        }
-    }
-    m.insert("deals".to_string(), Value::from(deals));
-    Value::Map(m)
-}
-
-fn pb_decode_spot_kline(b: &[u8]) -> Value {
-    let mut r = PbReader::new(b);
-    let mut m: HashMap<String, Value> = HashMap::new();
-    while !r.eof() {
-        match r.read_tag() {
-            (1, 2) => { m.insert("interval".to_string(), pb_string(r.read_bytes())); }
-            (2, 0) => { m.insert("windowStart".to_string(), Value::Int(r.read_varint() as i64)); }
-            (3, 2) => { m.insert("openingPrice".to_string(), pb_string(r.read_bytes())); }
-            (4, 2) => { m.insert("closingPrice".to_string(), pb_string(r.read_bytes())); }
-            (5, 2) => { m.insert("highestPrice".to_string(), pb_string(r.read_bytes())); }
-            (6, 2) => { m.insert("lowestPrice".to_string(), pb_string(r.read_bytes())); }
-            (7, 2) => { m.insert("volume".to_string(), pb_string(r.read_bytes())); }
-            (8, 2) => { m.insert("amount".to_string(), pb_string(r.read_bytes())); }
-            (9, 0) => { m.insert("windowEnd".to_string(), Value::Int(r.read_varint() as i64)); }
-            (_, wire) => r.skip(wire),
-        }
-    }
-    Value::Map(m)
-}
-
-fn decode_mexc_proto(bytes: &[u8]) -> Value {
-    let mut r = PbReader::new(bytes);
-    let mut m: HashMap<String, Value> = HashMap::new();
-    while !r.eof() {
-        match r.read_tag() {
-            (1, 2) => { m.insert("channel".to_string(), pb_string(r.read_bytes())); }
-            (3, 2) => { m.insert("symbol".to_string(), pb_string(r.read_bytes())); }
-            (4, 2) => { m.insert("symbolId".to_string(), pb_string(r.read_bytes())); }
-            (5, 0) => { m.insert("createTime".to_string(), Value::Int(r.read_varint() as i64)); }
-            (6, 0) => { m.insert("sendTime".to_string(), Value::Int(r.read_varint() as i64)); }
-            (302, 2) => { m.insert("publicIncreaseDepths".to_string(), pb_decode_depths(r.read_bytes())); }
-            (303, 2) => { m.insert("publicLimitDepths".to_string(), pb_decode_depths(r.read_bytes())); }
-            (313, 2) => { m.insert("publicAggreDepths".to_string(), pb_decode_depths(r.read_bytes())); }
-            (301, 2) => { m.insert("publicDeals".to_string(), pb_decode_deals(r.read_bytes())); }
-            (314, 2) => { m.insert("publicAggreDeals".to_string(), pb_decode_deals(r.read_bytes())); }
-            (305, 2) => { m.insert("publicBookTicker".to_string(), pb_decode_book_ticker(r.read_bytes())); }
-            (315, 2) => { m.insert("publicAggreBookTicker".to_string(), pb_decode_book_ticker(r.read_bytes())); }
-            (308, 2) => { m.insert("publicSpotKline".to_string(), pb_decode_spot_kline(r.read_bytes())); }
-            (_, wire) => r.skip(wire),
-        }
-    }
-    Value::Map(m)
 }
 
 /// Wrap JSON object number values in quotes before parsing so big integer ids

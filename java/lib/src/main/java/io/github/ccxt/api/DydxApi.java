@@ -6,12 +6,12 @@
 // -------------------------------------------------------------------------------
 
 package io.github.ccxt.api;
-import io.github.ccxt.Exchange;
+import io.github.ccxt.base.exchanges.DydxExchange;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-public class DydxApi extends Exchange
+public class DydxApi extends DydxExchange
 {
 
     public DydxApi () {

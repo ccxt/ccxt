@@ -1,0 +1,51 @@
+---
+title: "Estimate average execution price from order book depth — OKX with CCXT in TypeScript"
+description: "Use CCXT fetchOrderBook in TypeScript on OKX. Consume only the fraction needed from the final ask."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, okx, order-books]
+---
+
+Consume only the fraction needed from the final ask. If the selected depth runs out, report the shortfall instead of dividing by the original quantity.
+
+In CCXT, `fetchOrderBook` returns bid and ask levels in one snapshot.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key. Set `SIZE` in the environment or keep the defaults shown in the code.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.okx({})
+const s = 'BTC/USDT'
+let left = Number(process.env.SIZE ?? 1),
+  spent = 0
+const quantity = left
+if (!(left > 0)) throw Error('Bad size')
+for (const [p, n] of (await e.fetchOrderBook(s, 50)).asks) {
+  const take = Math.min(left, n!)
+  spent += take * p!
+  left -= take
+  if (left < 1e-12) break
+}
+console.log(left > 1e-12 ? { shortfall: left } : { average: spent / quantity })
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+If either side is empty, skip that observation. A missing ask cannot be substituted with zero when calculating a spread.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

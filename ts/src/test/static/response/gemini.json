@@ -48,6 +48,52 @@
                         "fees": []
                     }
                 ]
+            },
+            {
+                "description": "public swap trades, the amount is in the base currency",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/GUSD:GUSD",
+                    null,
+                    1
+                ],
+                "httpResponse": [
+                    {
+                        "timestamp": 1797893695,
+                        "timestampms": 1797893695847,
+                        "tid": 1893456015310883,
+                        "price": "45138",
+                        "amount": "0.0001",
+                        "exchange": "gemini",
+                        "type": "buy"
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "id": "1893456015310883",
+                        "order": null,
+                        "info": {
+                            "timestamp": 1797893695,
+                            "timestampms": 1797893695847,
+                            "tid": 1893456015310883,
+                            "price": "45138",
+                            "amount": "0.0001",
+                            "exchange": "gemini",
+                            "type": "buy"
+                        },
+                        "timestamp": 1797893695847,
+                        "datetime": "2026-12-21T22:54:55.847Z",
+                        "symbol": "BTC/GUSD:GUSD",
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 45138,
+                        "cost": 4.5138,
+                        "amount": 0.0001,
+                        "fee": {"cost": null, "currency": null },
+                        "fees": []
+                    }
+                ]
             }
         ],
         "fetchTicker": [

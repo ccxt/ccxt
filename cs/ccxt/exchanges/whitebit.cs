@@ -2778,7 +2778,7 @@ public partial class whitebit : Exchange
 
     public virtual string parseTransactionStatus(string status)
     {
-        Dictionary<string, object> statuses = new Dictionary<string, object>() { { "1", "pending" }, { "2", "pending" }, { "3", "ok" }, { "4", "canceled" }, { "5", "pending" }, { "6", "pending" }, { "7", "ok" }, { "9", "canceled" }, { "10", "pending" }, { "11", "pending" }, { "12", "pending" }, { "13", "pending" }, { "14", "pending" }, { "15", "pending" }, { "16", "pending" }, { "17", "pending" } };
+        Dictionary<string, object> statuses = new Dictionary<string, object>() { { "1", "pending" }, { "2", "pending" }, { "3", "ok" }, { "4", "canceled" }, { "5", "pending" }, { "6", "pending" }, { "7", "ok" }, { "9", "canceled" }, { "10", "pending" }, { "11", "pending" }, { "12", "pending" }, { "13", "pending" }, { "14", "pending" }, { "15", "pending" }, { "16", "pending" }, { "17", "pending" }, { "26", "pending" } };
         return this.safeString(statuses, (status), status);
     }
 

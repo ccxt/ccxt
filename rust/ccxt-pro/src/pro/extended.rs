@@ -23,6 +23,7 @@ use crate::types::*;
 use crate::value::*;
 use crate::pro::*;
 use crate::types::OrderBook;
+use crate::base::exchanges::{StarknetExchange, StarknetExchangeBase};
 
 pub struct Extended {
     pub parent: crate::exchanges::extended::Extended,
@@ -99,6 +100,11 @@ impl ExchangeBase for Extended {
     fn handle_delta(&self, bookside: &mut Side, delta: &Value) {
         Extended::handle_delta(self, bookside, delta);
     }
+}
+
+impl StarknetExchangeBase for Extended {
+    fn starknet_exchange(&self) -> &StarknetExchange { self.parent.starknet_exchange() }
+    fn starknet_exchange_mut(&mut self) -> &mut StarknetExchange { self.parent.starknet_exchange_mut() }
 }
 
 impl Deref for Extended {
@@ -211,7 +217,7 @@ impl Extended {
         if (((previousNonce).is_some()) && (((nonce) != Some(((previousNonce).unwrap_or(0) + (1i64)))))) {
             client.remove_subscription(Some((messageHash).as_str()));
             CacheStore::forget(&mut self.orderbooks, &(symbol));
-            let mut error: Dict = <Dict as EndpointBody>::from_body(Value::from(invalid_nonce(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrderBook received invalid nonce")))).unwrap_or_default();
+            let mut error: ExchangeError = invalid_nonce(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrderBook received invalid nonce"));
             { (client).reject(error, Some((messageHash).as_str())); };
             return;
         }

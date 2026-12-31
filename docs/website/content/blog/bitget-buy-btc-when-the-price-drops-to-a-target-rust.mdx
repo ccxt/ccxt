@@ -1,0 +1,88 @@
+---
+title: "Buy BTC when the price drops to a target — Bitget with CCXT in Rust"
+description: "Poll the BTC/USDT ticker on Bitget in Rust and place one market buy with a fixed USDT budget when the last price reaches a target."
+author: CCXT Team
+date: 2026-12-30T09:03:00Z
+tags: [tutorials, rust, bitget, orders, automation]
+---
+
+This program waits for BTC/USDT to trade at or below a price you choose, then buys once with a fixed USDT budget and exits.
+
+It polls `fetch_ticker` every five seconds. When the last price reaches the target it calls `create_market_buy_order_with_cost`, which takes the amount to spend in the quote currency, so you do not have to convert the budget into a BTC quantity yourself.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `TARGET` to the trigger price and `BUDGET_USDT` to the amount to spend; both are required. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `BITGET_API_KEY`, `BITGET_SECRET` and `BITGET_PASSPHRASE`.
+
+```rust
+use std::env;
+use std::time::Duration;
+
+use ccxt::{Bitget, Config, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let target: f64 = env::var("TARGET").expect("set TARGET").parse()?;
+    let budget: f64 = env::var("BUDGET_USDT").expect("set BUDGET_USDT").parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("BITGET_API_KEY").expect("set BITGET_API_KEY"))
+            .secret(&env::var("BITGET_SECRET").expect("set BITGET_SECRET"))
+            .password(&env::var("BITGET_PASSPHRASE").expect("set BITGET_PASSPHRASE"));
+    }
+    let mut exchange = Bitget::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    loop {
+        let ticker = exchange.fetch_ticker(symbol, Params::none()).await?;
+        let Some(last) = ticker.last else {
+            return Err("ticker has no last price".into());
+        };
+        println!("{symbol} last {last}, waiting for {target} or lower");
+        if last <= target {
+            if live {
+                let order = exchange
+                    .create_market_buy_order_with_cost(symbol, budget, Params::none())
+                    .await?;
+                println!("Bought: order {:?} status {:?}", order.id, order.status);
+            } else {
+                println!("Dry run: would spend {budget} USDT on {symbol} at about {last}");
+            }
+            break;
+        }
+        tokio::time::sleep(Duration::from_secs(5)).await;
+    }
+    Ok(())
+}
+```
+
+```bash
+TARGET=45000 BUDGET_USDT=20 cargo run
+```
+
+## Check the result
+
+In a dry run the last lines have this shape once the price is at or below the target (the prices are illustrative):
+
+```text
+BTC/USDT last 44998.1, waiting for 45000 or lower
+Dry run: would spend 20 USDT on BTC/USDT at about 44998.1
+```
+
+A market order fills at whatever the book offers, so the fill price can differ from the last price that triggered it. The program stops after one order; if it kept looping it would buy again on every poll below the target. A five-second poll can also miss a brief dip between two polls. If that matters, rest a limit order at the target price instead.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

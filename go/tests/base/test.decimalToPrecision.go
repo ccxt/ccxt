@@ -112,6 +112,8 @@ func TestDecimalToPrecision() {
 	Assert(exchange.DecimalToPrecision("0.000123456700", int64(ccxt.ROUND), 0.00012, ccxt.TICK_SIZE) == "0.00012")
 	Assert(exchange.DecimalToPrecision("0.0001234567", int64(ccxt.ROUND), 0.00013, ccxt.TICK_SIZE) == "0.00013")
 	Assert(exchange.DecimalToPrecision("0.0001234567", int64(ccxt.TRUNCATE), 0.00013, ccxt.TICK_SIZE) == "0")
+	Assert(exchange.DecimalToPrecision("-0.0001234567", int64(ccxt.TRUNCATE), 0.00013, ccxt.TICK_SIZE) == "0")
+	Assert(exchange.DecimalToPrecision("-35.5", int64(ccxt.TRUNCATE), 100, ccxt.TICK_SIZE) == "0")
 	Assert(exchange.DecimalToPrecision("101.000123456700", int64(ccxt.ROUND), 100, ccxt.TICK_SIZE) == "100")
 	Assert(exchange.DecimalToPrecision("0.000123456700", int64(ccxt.ROUND), 100, ccxt.TICK_SIZE) == "0")
 	Assert(exchange.DecimalToPrecision("165", int64(ccxt.TRUNCATE), 110, ccxt.TICK_SIZE) == "110")

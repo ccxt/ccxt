@@ -1,0 +1,50 @@
+---
+title: "Buy spot BTC with a USDT budget — Bybit with CCXT in TypeScript"
+description: "Use CCXT createMarketBuyOrderWithCost in TypeScript on Bybit. Select the cost-based method so the budget is interpreted in the quote asset."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, orders]
+---
+
+Select the cost-based method so the budget is interpreted in the quote asset. Actual BTC received depends on the available offers.
+
+In CCXT, `createMarketBuyOrderWithCost` expresses the purchase budget in the quote currency.
+
+## Run the example
+
+Save the code as `example.mts`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. `USDT` is required. It is the budget in USDT, for example `USDT=25`, and has no default. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+if (process.env.SUBMIT !== 'yes') throw Error('Set SUBMIT=yes to proceed')
+const e = new ccxt.bybit({
+  apiKey: process.env.BYBIT_API_KEY,
+  secret: process.env.BYBIT_SECRET,
+})
+const s = 'BTC/USDT'
+async function buy(cost: number) {
+  if (!Number.isFinite(cost) || cost <= 0) throw Error('Invalid USDT')
+  return e.createMarketBuyOrderWithCost(s, cost)
+}
+const order = await buy(Number(process.env.USDT))
+console.log(order.id, order.status)
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

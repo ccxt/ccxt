@@ -1,0 +1,71 @@
+---
+title: "Simulate BTC spot entries on a MACD histogram reversal — OKX with CCXT in Python"
+description: "Use CCXT fetch_ohlcv in Python on OKX. A positive MACD line can still sit below its signal line."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, okx, strategies, ohlcv, backtesting]
+---
+
+A positive MACD line can still sit below its signal line. Subtract the nine-period signal from MACD before testing the sign.
+
+In CCXT, `fetch_ohlcv` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key. Set `SIZE` in the environment or keep the defaults shown in the code. All trading decisions stay in the simulation. The script sends no orders.
+
+```bash
+python -m pip install ccxt pandas
+```
+
+```python
+import os
+
+import ccxt
+import pandas as pd
+
+exchange = ccxt.okx({})
+symbol = "BTC/USDT"
+frame = "1h"
+bars = exchange.fetch_ohlcv(symbol, frame, limit=250)
+df = pd.DataFrame(bars, columns=["ms", "open", "high", "low", "close", "volume"])
+c = df.close
+step = exchange.parse_timeframe(frame) * 1000
+if not df.ms.diff().dropna().eq(step).all():
+    raise ValueError("Missing candles")
+macd = c.ewm(span=12, adjust=False).mean() - c.ewm(span=26, adjust=False).mean()
+hist = macd - macd.ewm(span=9, adjust=False).mean()
+enter = hist > 0
+exit_ = hist < 0
+held = False
+size = float(os.getenv("SIZE", "0.01"))
+for j in range(1, len(c)):
+    if df.ms[j] + step > exchange.milliseconds():
+        break
+    if not held and enter[j] and not enter[j - 1]:
+        held = True
+    elif held and exit_[j]:
+        held = False
+    else:
+        continue
+    print(
+        exchange.iso8601(int(df.ms[j])),
+        "paper buy" if held else "paper sell",
+        size,
+        c[j],
+    )
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Use the signal time to check the decision against the input prices. A simulated fill at a candle close assumes that price was still available after the signal. Include fees and slippage before interpreting returns.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

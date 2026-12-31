@@ -1,0 +1,77 @@
+---
+title: "How to build a crypto arbitrage scanner in Python"
+description: "Compare spot order books on Binance and Kraken with CCXT. Calculate the cost of buying and selling a fixed amount of BTC across multiple price levels after fees."
+author: CCXT Team
+date: 2026-12-28T13:30:00Z
+tags: [tutorials, python, arbitrage, order-books]
+---
+
+A scanner sees BTC offered at 60,000 USDT and a buyer bidding 60,100 on
+another exchange. How much BTC can actually trade at those prices? If the
+best ask only has 0.001 BTC, using it to price a 0.01 BTC purchase
+overstates the spread.
+
+CCXT's `fetch_order_book` gives you bids and asks as lists of price levels.
+Walk those levels until you cover the same quantity on both exchanges.
+Then subtract the trading fees on both legs.
+
+## Price both directions for 0.01 BTC
+
+Install `python -m pip install ccxt` and run `python scan.py` with the code
+below. It reads public BTC/USDT spot books once. It places no orders.
+The fee rates are examples. Substitute the taker rates for your accounts.
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+from itertools import permutations
+import ccxt
+
+symbol = "BTC/USDT"
+size = 0.01
+fees = {"binance": 0.001, "kraken": 0.001}
+venues = [ccxt.binance(), ccxt.kraken()]
+
+def quote(levels, quantity):
+    total = 0.0
+    for price, available, *_ in levels:
+        take = min(available, quantity)
+        total += take * price
+        quantity -= take
+        if quantity < 1e-12:
+            return total
+    return None
+
+def snapshot(exchange):
+    return exchange.id, exchange.fetch_order_book(symbol, limit=20)
+
+with ThreadPoolExecutor(max_workers=len(venues)) as pool:
+    list(pool.map(lambda ex: ex.load_markets(), venues))
+    books = dict(pool.map(snapshot, venues))
+
+for buy, sell in permutations(books, 2):
+    cost = quote(books[buy]["asks"], size)
+    proceeds = quote(books[sell]["bids"], size)
+    if cost is None or proceeds is None:
+        print(buy, sell, "Insufficient visible depth")
+        continue
+    paid = cost * (1 + fees[buy])
+    received = proceeds * (1 - fees[sell])
+    print(f"{buy} -> {sell} | buy VWAP {cost/size:.2f} | "
+          f"sell VWAP {proceeds/size:.2f} | net {received-paid:+.4f} USDT")
+```
+
+## Reproduce a spread that disappears
+
+Suppose the first two asks are 0.001 BTC at 60,000 and 0.009 BTC at
+60,080. The purchase costs 600.72 USDT. The volume-weighted average price
+(VWAP) is 60,072. Selling all 0.01 BTC at 60,100 brings in 601 USDT.
+The apparent 1 USDT opportunity has shrunk to 0.28 USDT before fees.
+At 0.1% per side, the script prints **−0.9217 USDT** after rounding.
+
+The estimate assumes both fees are paid in quote currency and you already
+hold USDT on the buy venue and BTC on the sell venue. It excludes rebalancing
+costs. Concurrent requests reduce the time between snapshots, but the two
+books can still change independently before either order fills.
+
+For a wider first pass, see [how we scanned 100 exchanges](/blog/scanning-100-exchanges-for-arbitrage-spreads).
+Use the depth calculation above on the pairs that survive that scan.

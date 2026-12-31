@@ -3199,23 +3199,28 @@ public class Binance extends io.github.ccxt.exchanges.Binance {
                 (this.options).put(type, this.extend(options, _m4));
                 // hoisted out of the delay call: the transpilers garble an inline
                 // dict literal nested inside a delay argument
-                Map<String, Object> delayParams = paramsOmitted;
+                // carry the resolved type: keepAliveListenKey falls back to defaultType
+                // ('spot') otherwise, looks up the wrong options bucket and never renews
+                Map<String, Object> _m5 = new HashMap<String, Object>();
+                _m5.put("type", type);
+                Map<String, Object> delayParams = this.extend(paramsOmitted, _m5);
                 if (Boolean.TRUE.equals(isStock)) {
-                    Map<String, Object> _m5 = new HashMap<String, Object>();
-                    _m5.put("type", "stock");
-                    _m5.put("defaultType", "stock");
-                    delayParams = this.extend(paramsOmitted, _m5);
-                } else if (Boolean.TRUE.equals(isPortfolioMargin)) {
                     Map<String, Object> _m6 = new HashMap<String, Object>();
-                    _m6.put("portfolioMargin", true);
+                    _m6.put("type", "stock");
+                    _m6.put("defaultType", "stock");
                     delayParams = this.extend(paramsOmitted, _m6);
+                } else if (Boolean.TRUE.equals(isPortfolioMargin)) {
+                    Map<String, Object> _m7 = new HashMap<String, Object>();
+                    _m7.put("type", type);
+                    _m7.put("portfolioMargin", true);
+                    delayParams = this.extend(paramsOmitted, _m7);
                 }
                 this.scheduleCallback(listenKeyRefreshRate, this::keepAliveListenKey, delayParams);
                 // settle the flight: client.resolve () removes the future from
                 // client.futures and wakes every waiter
                 (client).resolve(listenKey, messageHash);
-            } catch (Throwable _ex7) {
-                Throwable e = (_ex7 instanceof java.util.concurrent.CompletionException && _ex7.getCause() != null) ? _ex7.getCause() : _ex7;
+            } catch (Throwable _ex8) {
+                Throwable e = (_ex8 instanceof java.util.concurrent.CompletionException && _ex8.getCause() != null) ? _ex8.getCause() : _ex8;
                 // reject the flight - waiters throw and the next caller re-leads.
                 // no rethrow here, the trailing suspension point rethrows to this
                 // caller AND attaches the handler an alone leader needs
@@ -3334,16 +3339,19 @@ public class Binance extends io.github.ccxt.exchanges.Binance {
             refreshRateKey = "stockListenKeyRefreshRate";
         }
         Long listenKeyRefreshRate = this.safeInteger(this.options, refreshRateKey, 1200000L);
-        Map<String, Object> delayParams = paramsOmitted;
+        // params had type omitted above - restore it so the next cycle routes back here
+        Map<String, Object> _m5 = new HashMap<String, Object>();
+        _m5.put("type", type);
+        Map<String, Object> delayParams = this.extend(paramsOmitted, _m5);
         if (Boolean.TRUE.equals(isStock)) {
-            // params had type omitted above - restore it so the next cycle routes back here
-            Map<String, Object> _m5 = new HashMap<String, Object>();
-            _m5.put("type", "stock");
-            delayParams = this.extend(paramsOmitted, _m5);
-        } else if (Boolean.TRUE.equals(isPortfolioMargin)) {
             Map<String, Object> _m6 = new HashMap<String, Object>();
-            _m6.put("portfolioMargin", true);
+            _m6.put("type", "stock");
             delayParams = this.extend(paramsOmitted, _m6);
+        } else if (Boolean.TRUE.equals(isPortfolioMargin)) {
+            Map<String, Object> _m7 = new HashMap<String, Object>();
+            _m7.put("type", type);
+            _m7.put("portfolioMargin", true);
+            delayParams = this.extend(paramsOmitted, _m7);
         }
         for (int i2 = 0; i2 < (int) ((long) (clients).size()); i2++) {
             Map<String, Object> clientEntry = this.safeDict(clients, i2, null);

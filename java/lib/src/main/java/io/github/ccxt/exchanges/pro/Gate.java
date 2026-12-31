@@ -38,7 +38,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
     }
 
     public Map<String, Object> describeData() {
-        return new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("cancelAllOrdersWs", true); put("cancelOrderWs", true); put("createMarketBuyOrderWithCostWs", true); put("createMarketOrderWs", true); put("createMarketOrderWithCostWs", false); put("createMarketSellOrderWithCostWs", false); put("createOrderWs", true); put("createOrdersWs", true); put("createPostOnlyOrderWs", true); put("createReduceOnlyOrderWs", true); put("createStopLimitOrderWs", true); put("createStopLossOrderWs", true); put("createStopMarketOrderWs", false); put("createStopOrderWs", true); put("createTakeProfitOrderWs", true); put("createTriggerOrderWs", true); put("editOrderWs", true); put("fetchOrderWs", true); put("fetchOrdersWs", false); put("fetchOpenOrdersWs", true); put("fetchClosedOrdersWs", true); put("watchOrderBook", true); put("watchBidsAsks", true); put("watchTicker", true); put("watchTickers", true); put("watchTrades", true); put("watchTradesForSymbols", true); put("watchMyTrades", true); put("watchOHLCV", true); put("watchBalance", true); put("watchOrders", true); put("watchLiquidations", false); put("watchLiquidationsForSymbols", false); put("watchMyLiquidations", true); put("watchMyLiquidationsForSymbols", true); put("watchPositions", true); put("unWatchTicker", true); put("unWatchTickers", true); put("unWatchBidsAsks", true); put("unWatchOHLCV", true); put("unWatchOHLCVForSymbols", false); put("unWatchOrderBook", true); put("unWatchOrderBookForSymbols", false); put("unWatchTrades", true); put("unWatchTradesForSymbols", true); put("unWatchMyTrades", false); put("unWatchOrders", false); put("unWatchPositions", false); put("unWatchMarkPrices", false); put("unWatchMarkPrice", false); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", "wss://ws.gate.io/v4"); put("spot", "wss://api.gateio.ws/ws/v4/"); put("swap", new HashMap<String, Object>() {{ put("usdt", "wss://fx-ws.gateio.ws/v4/ws/usdt"); put("btc", "wss://fx-ws.gateio.ws/v4/ws/btc"); }}); put("future", new HashMap<String, Object>() {{ put("usdt", "wss://fx-ws.gateio.ws/v4/ws/delivery/usdt"); put("btc", "wss://fx-ws.gateio.ws/v4/ws/delivery/btc"); }}); put("option", new HashMap<String, Object>() {{ put("usdt", "wss://op-ws.gateio.live/v4/ws/usdt"); put("btc", "wss://op-ws.gateio.live/v4/ws/btc"); }}); }}); put("test", new HashMap<String, Object>() {{ put("swap", new HashMap<String, Object>() {{ put("usdt", "wss://ws-testnet.gate.com/v4/ws/futures/usdt"); put("btc", "wss://fx-ws-testnet.gateio.ws/v4/ws/btc"); }}); put("future", new HashMap<String, Object>() {{ put("usdt", "wss://fx-ws-testnet.gateio.ws/v4/ws/delivery/usdt"); put("btc", "wss://fx-ws-testnet.gateio.ws/v4/ws/delivery/btc"); }}); put("option", new HashMap<String, Object>() {{ put("usdt", "wss://ws-testnet.gate.com/v4/ws/options/usdt"); put("btc", "wss://ws-testnet.gate.com/v4/ws/options/btc"); }}); }}); }}); put("options", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("options", new HashMap<String, Object>() {{ put("headers", new HashMap<String, Object>() {{ put("X-Gate-Size-Decimal", "1"); }}); }}); }}); put("tradesLimit", 1000L); put("OHLCVLimit", 1000L); put("watchTradesSubscriptions", new HashMap<String, Object>()); put("watchTickerSubscriptions", new HashMap<String, Object>()); put("watchOrderBookSubscriptions", new HashMap<String, Object>()); put("watchTicker", new HashMap<String, Object>() {{ put("name", "tickers"); }}); put("watchOrderBook", new HashMap<String, Object>() {{ put("snapshotDelay", 10L); put("snapshotMaxRetries", 3L); put("checksum", true); }}); put("watchBalance", new HashMap<String, Object>() {{ put("settle", "usdt"); put("spot", "spot.balances"); }}); put("watchPositions", new HashMap<String, Object>() {{ put("fetchPositionsSnapshot", true); put("awaitPositionsSnapshot", true); }}); }}); put("exceptions", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("1", BadRequest.class); put("2", BadRequest.class); put("4", AuthenticationError.class); put("6", AuthenticationError.class); put("11", AuthenticationError.class); }}); put("broad", new HashMap<String, Object>()); }}); }}); }};
+        return new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("cancelAllOrdersWs", true); put("cancelOrderWs", true); put("createMarketBuyOrderWithCostWs", true); put("createMarketOrderWs", true); put("createMarketOrderWithCostWs", false); put("createMarketSellOrderWithCostWs", false); put("createOrderWs", true); put("createOrdersWs", true); put("createPostOnlyOrderWs", true); put("createReduceOnlyOrderWs", true); put("createStopLimitOrderWs", true); put("createStopLossOrderWs", true); put("createStopMarketOrderWs", false); put("createStopOrderWs", true); put("createTakeProfitOrderWs", true); put("createTriggerOrderWs", true); put("editOrderWs", true); put("fetchOrderWs", true); put("fetchOrdersWs", false); put("fetchOpenOrdersWs", true); put("fetchClosedOrdersWs", true); put("watchOrderBook", true); put("watchBidsAsks", true); put("watchTicker", true); put("watchTickers", true); put("watchTrades", true); put("watchTradesForSymbols", true); put("watchMyTrades", true); put("watchOHLCV", true); put("watchBalance", true); put("watchOrders", true); put("watchLiquidations", false); put("watchLiquidationsForSymbols", false); put("watchMyLiquidations", true); put("watchMyLiquidationsForSymbols", true); put("watchPositions", true); put("unWatchTicker", true); put("unWatchTickers", true); put("unWatchBidsAsks", true); put("unWatchOHLCV", true); put("unWatchOHLCVForSymbols", false); put("unWatchOrderBook", true); put("unWatchOrderBookForSymbols", false); put("unWatchTrades", true); put("unWatchTradesForSymbols", true); put("unWatchMyTrades", false); put("unWatchOrders", false); put("unWatchPositions", false); put("unWatchMarkPrices", false); put("unWatchMarkPrice", false); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", "wss://ws.gate.io/v4"); put("stockWs", "wss://api.gateio.ws/ws/crossex/public"); put("spot", "wss://api.gateio.ws/ws/v4/"); put("swap", new HashMap<String, Object>() {{ put("usdt", "wss://fx-ws.gateio.ws/v4/ws/usdt"); put("btc", "wss://fx-ws.gateio.ws/v4/ws/btc"); }}); put("future", new HashMap<String, Object>() {{ put("usdt", "wss://fx-ws.gateio.ws/v4/ws/delivery/usdt"); put("btc", "wss://fx-ws.gateio.ws/v4/ws/delivery/btc"); }}); put("option", new HashMap<String, Object>() {{ put("usdt", "wss://op-ws.gateio.live/v4/ws/usdt"); put("btc", "wss://op-ws.gateio.live/v4/ws/btc"); }}); }}); put("test", new HashMap<String, Object>() {{ put("swap", new HashMap<String, Object>() {{ put("usdt", "wss://ws-testnet.gate.com/v4/ws/futures/usdt"); put("btc", "wss://fx-ws-testnet.gateio.ws/v4/ws/btc"); }}); put("future", new HashMap<String, Object>() {{ put("usdt", "wss://fx-ws-testnet.gateio.ws/v4/ws/delivery/usdt"); put("btc", "wss://fx-ws-testnet.gateio.ws/v4/ws/delivery/btc"); }}); put("option", new HashMap<String, Object>() {{ put("usdt", "wss://ws-testnet.gate.com/v4/ws/options/usdt"); put("btc", "wss://ws-testnet.gate.com/v4/ws/options/btc"); }}); }}); }}); put("options", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("options", new HashMap<String, Object>() {{ put("headers", new HashMap<String, Object>() {{ put("X-Gate-Size-Decimal", "1"); }}); }}); }}); put("tradesLimit", 1000L); put("OHLCVLimit", 1000L); put("watchTradesSubscriptions", new HashMap<String, Object>()); put("watchTickerSubscriptions", new HashMap<String, Object>()); put("watchOrderBookSubscriptions", new HashMap<String, Object>()); put("watchTicker", new HashMap<String, Object>() {{ put("name", "tickers"); }}); put("watchOrderBook", new HashMap<String, Object>() {{ put("snapshotDelay", 10L); put("snapshotMaxRetries", 3L); put("checksum", true); }}); put("watchBalance", new HashMap<String, Object>() {{ put("settle", "usdt"); put("spot", "spot.balances"); }}); put("watchPositions", new HashMap<String, Object>() {{ put("fetchPositionsSnapshot", true); put("awaitPositionsSnapshot", true); }}); }}); put("exceptions", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("1", BadRequest.class); put("2", BadRequest.class); put("4", AuthenticationError.class); put("6", AuthenticationError.class); put("11", AuthenticationError.class); }}); put("broad", new HashMap<String, Object>()); }}); }}); }};
     }
 
     /**
@@ -686,6 +686,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
     }
 
     /**
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -708,6 +709,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
     }
 
     /**
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -726,6 +728,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
     }
 
     /**
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -743,6 +746,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
     }
 
     /**
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -784,6 +788,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
     }
 
     /**
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#order-book-channel
      * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
@@ -802,6 +807,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
     }
 
     /**
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
      * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
      * @description unWatches best bid & ask for symbols
@@ -854,13 +860,14 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
         Map<String, Object> paramsCallerMethodName = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
         Map<String, Object> market = this.market(((symbolsNormalized) == null || (0) < 0 || (0) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(0)));
-        String messageType = this.getTypeByMarket(market);
-        List<String> marketIds = this.marketIds(symbolsNormalized);
+        Boolean stock = this.isGateStock(market);
+        List<String> marketIds = this.wsMarketIds(symbolsNormalized, stock);
         Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams(paramsCallerMethodName, callerMethodNameOption, "method", "");
         String channelName = _arr1.first();
         Map<String, Object> paramsMethod = _arr1.second();
         String url = this.getUrlByMarket(market);
-        String channel = ((messageType + ".") + channelName);
+        String stockChannel = (((java.util.Objects.equals(channelName, "book_ticker"))) ? ("order_book_1") : ("ticker"));
+        String channel = (((Boolean.TRUE.equals(stock))) ? (stockChannel) : ((((this.getTypeByMarket(market) + ".") + channelName))));
         if (((callerMethodNameOption) == null)) {
             throw new ArgumentsRequired((this.id + " requires a callerMethodName argument"));
         }
@@ -909,13 +916,14 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
         Map<String, Object> market = this.market(((symbolsNormalized) == null || (0) < 0 || (0) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(0)));
-        String messageType = this.getTypeByMarket(market);
-        List<String> marketIds = this.marketIds(symbolsNormalized);
+        Boolean stock = this.isGateStock(market);
+        List<String> marketIds = this.wsMarketIds(symbolsNormalized, stock);
         Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, callerMethodName, "method", "");
         String channelName = _arr0.first();
         Map<String, Object> paramsMethod = _arr0.second();
         String url = this.getUrlByMarket(market);
-        String channel = ((messageType + ".") + channelName);
+        String stockChannel = (((java.util.Objects.equals(channelName, "book_ticker"))) ? ("order_book_1") : ("ticker"));
+        String channel = (((Boolean.TRUE.equals(stock))) ? (stockChannel) : ((((this.getTypeByMarket(market) + ".") + channelName))));
         List<String> subMessageHashes = new ArrayList<String>();
         List<String> messageHashes = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
@@ -994,7 +1002,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        List<String> marketIds = this.marketIds(symbolsNormalized);
+        List<String> marketIds = this.wsMarketIds(symbolsNormalized, false);
         Map<String, Object> market = this.market(((symbolsNormalized) == null || (0) < 0 || (0) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(0)));
         String messageType = this.getTypeByMarket(market);
         String channel = (messageType + ".trades");
@@ -1028,7 +1036,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        List<String> marketIds = this.marketIds(symbolsNormalized);
+        List<String> marketIds = this.wsMarketIds(symbolsNormalized, false);
         Map<String, Object> market = this.market(((symbolsNormalized) == null || (0) < 0 || (0) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(0)));
         String messageType = this.getTypeByMarket(market);
         String channel = (messageType + ".trades");
@@ -1103,6 +1111,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
     }
 
     /**
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
@@ -1124,11 +1133,14 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         String marketId = this.safeString(market, "id", "");
         String interval = this.safeString(this.timeframes, timeframe, timeframe);
-        String messageType = this.getTypeByMarket(market);
-        String channel = (messageType + ".candlesticks");
+        Boolean stock = this.isGateStock(market);
+        if (((Boolean.TRUE.equals(stock)) && (!(this.inArray(interval, new ArrayList<String>(Arrays.asList("1m", "5m", "15m", "30m", "1h", "4h", "1d"))))))) {
+            throw new NotSupported(((this.id + " unsupported stock timeframe ") + timeframe));
+        }
+        String channel = (((Boolean.TRUE.equals(stock))) ? ((("kline_" + interval))) : (((this.getTypeByMarket(market) + ".candlesticks"))));
+        List<String> payload = (((Boolean.TRUE.equals(stock))) ? (new ArrayList<String>(Arrays.asList(this.stockWsId(market)))) : (new ArrayList<String>(Arrays.asList(interval, marketId))));
         String messageHash = ((("candles:" + interval) + ":") + ((market) == null ? null : (market).get("symbol")));
         String url = this.getUrlByMarket(market);
-        List<String> payload = new ArrayList<String>(Arrays.asList(interval, marketId));
         io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) ((this.subscribePublic(url, messageHash, (List<Object>) (Object) (payload), channel, params, null)).join());
         Long limitResolved = limit;
         if (this.newUpdates) {
@@ -1138,6 +1150,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
     }
 
     /**
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
@@ -1158,8 +1171,12 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         String marketId = this.safeString(market, "id", "");
         String interval = this.safeString(this.timeframes, timeframe, timeframe);
-        String messageType = this.getTypeByMarket(market);
-        String channel = (messageType + ".candlesticks");
+        Boolean stock = this.isGateStock(market);
+        if (((Boolean.TRUE.equals(stock)) && (!(this.inArray(interval, new ArrayList<String>(Arrays.asList("1m", "5m", "15m", "30m", "1h", "4h", "1d"))))))) {
+            throw new NotSupported(((this.id + " unsupported stock timeframe ") + timeframe));
+        }
+        String channel = (((Boolean.TRUE.equals(stock))) ? ((("kline_" + interval))) : (((this.getTypeByMarket(market) + ".candlesticks"))));
+        List<String> payload = (((Boolean.TRUE.equals(stock))) ? (new ArrayList<String>(Arrays.asList(this.stockWsId(market)))) : (new ArrayList<String>(Arrays.asList(interval, marketId))));
         String subMessageHash = ((("candles:" + interval) + ":") + symbolValue);
         String messageHash = ((("unsubscribe:candles:" + interval) + ":") + symbolValue);
         String url = this.getUrlByMarket(market);
@@ -1169,7 +1186,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
         request.put("time", this.seconds());
         request.put("channel", channel);
         request.put("event", "unsubscribe");
-        request.put("payload", new ArrayList<String>(Arrays.asList(interval, marketId)));
+        request.put("payload", payload);
         // mirrors the subscription shape base cleanCache() expects for ohlcv
         // (same pattern as binance unWatchOHLCVForSymbols), so the ohlcvs
         // cache entry is dropped when the unsubscribe is acknowledged;
@@ -1303,6 +1320,9 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
             market = this.market(symbol);
             marketId = this.safeString(market, "id", "");
         }
+        if (((Boolean.TRUE.equals(this.isGateStock(market))) || (Boolean.TRUE.equals(this.safeBool(params, "stock", false))))) {
+            throw new NotSupported((this.id + " watchMyTrades does not support native stocks"));
+        }
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchMyTrades", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
@@ -1400,6 +1420,9 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
         if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        if (Boolean.TRUE.equals(this.safeBool(params, "stock", false))) {
+            throw new NotSupported((this.id + " watchBalance does not support native stocks"));
         }
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchBalance", null, params, null);
         String type = _arr0.first();
@@ -1542,6 +1565,9 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
         List<String> payload = new ArrayList<String>(Arrays.asList(("!" + "all")));
         if (!(this.isEmpty(symbolsNormalized))) {
             market = this.getMarketFromSymbols(symbolsNormalized);
+        }
+        if (((Boolean.TRUE.equals(this.isGateStock(market))) || (Boolean.TRUE.equals(this.safeBool(params, "stock", false))))) {
+            throw new NotSupported((this.id + " watchPositions does not support native stocks"));
         }
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchPositions", market, params, null);
         String marketType = _arr0.first();
@@ -1744,6 +1770,9 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
         }
         String type = null;
         Map<String, Object> query = null;
+        if (((Boolean.TRUE.equals(this.isGateStock(market))) || (Boolean.TRUE.equals(this.safeBool(params, "stock", false))))) {
+            throw new NotSupported((this.id + " watchOrders does not support native stocks"));
+        }
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchOrders", market, params, null);
         type = _arr0.first();
         query = _arr0.second();
@@ -1929,6 +1958,9 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
         Map<String, Object> market = this.getMarketFromSymbols(symbolsNormalized);
         String type = null;
         Map<String, Object> query = null;
+        if (((Boolean.TRUE.equals(this.isGateStock(market))) || (Boolean.TRUE.equals(this.safeBool(params, "stock", false))))) {
+            throw new NotSupported((this.id + " watchMyLiquidationsForSymbols does not support native stocks"));
+        }
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchMyLiquidationsForSymbols", market, params, null);
         type = _arr0.first();
         query = _arr0.second();
@@ -2269,6 +2301,94 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
         }
     }
 
+    /**
+     * @description route public CrossEx updates and acknowledgments by the full stock identifier
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/
+     */
+    public void handleStockMessage(Client client, Map<String, Object> message) {
+        String event = this.safeString(message, "event");
+        String channel = this.safeString(message, "channel", "");
+        Boolean candle = ((channel) != null && (channel).startsWith("kline_"));
+        String interval = this.safeString(new ArrayList<String>(Arrays.asList((channel).split(java.util.regex.Pattern.quote("_"), -1))), 1L, "");
+        Map<String, Object> result = this.safeDict(message, "result", new HashMap<String, Object>());
+        Boolean failed = (((((this.safeDict(message, "error", null)) != null))) || ((java.util.Objects.equals(this.safeString(result, "status"), "fail"))));
+        String marketId = this.safeString(result, "s", "");
+        List<Object> ids = this.safeList(message, "payload", new ArrayList<Object>(Arrays.asList(marketId)));
+        // CrossEx echoes the payload instead of the request id on unsubscribe.
+        for (int i = 0; i < (int) ((long) (ids).size()); i++) {
+            String stockId = this.safeString(ids, i, "");
+            String ticker = this.safeString(new ArrayList<String>(Arrays.asList((stockId).split(java.util.regex.Pattern.quote("_"), -1))), 2L);
+            Map<String, Object> market = this.safeMarket(ticker, null, null, "spot");
+            if (((!(Boolean.TRUE.equals(this.isGateStock(market)))) || ((!java.util.Objects.equals(this.stockWsId(market), stockId))))) {
+                continue;
+            }
+            String symbol = (String) (((market) == null ? null : (market).get("symbol")));
+            Boolean bidAsk = java.util.Objects.equals(channel, "order_book_1");
+            String prefix = (((Boolean.TRUE.equals(bidAsk))) ? ("bidask") : ("ticker"));
+            if (Boolean.TRUE.equals(candle)) {
+                prefix = ("candles:" + interval);
+            }
+            String hash = ((prefix + ":") + symbol);
+            if (Boolean.TRUE.equals(failed)) {
+                // CrossEx refusals have no request id. Only reject the named subscription.
+                String failedHash = (((java.util.Objects.equals(event, "unsubscribe"))) ? ((("unsubscribe:" + hash))) : (hash));
+                Map<String, Object> _m0 = client.subscriptions;
+                if (((!((((_m0) != null && (_m0).containsKey(failedHash))))) && (!((((client.futures) != null && (client.futures).containsKey(failedHash))))))) {
+                    continue;
+                }
+                Map<String, Object> _m1 = client.subscriptions;
+                if (((_m1) != null && (_m1).containsKey(failedHash))) {
+                    (client.subscriptions).remove(failedHash);
+                }
+                (client).reject(new ExchangeError(this.json(message)), failedHash);
+                continue;
+            }
+            if (java.util.Objects.equals(event, "unsubscribe")) {
+                String unsubHash = ("unsubscribe:" + hash);
+                Map<String, Object> subscription = this.safeDict(client.subscriptions, unsubHash, null);
+                this.cleanUnsubscription(client, hash, unsubHash, false);
+                this.cleanCache(subscription);
+            } else if (java.util.Objects.equals(event, "update")) {
+                if (Boolean.TRUE.equals(candle)) {
+                    Map<String, Object> byTimeframe = this.safeDict(this.ohlcvs, symbol, new HashMap<String, Object>());
+                    if (!((((byTimeframe) != null && (byTimeframe).containsKey(interval))))) {
+                        Long limit = this.safeInteger(this.options, "OHLCVLimit", 1000L);
+                        (this.ohlcvs).put(symbol, byTimeframe);
+                        (((this.ohlcvs) == null ? null : (this.ohlcvs).get(symbol))).put(interval, new ArrayCache.ArrayCacheByTimestamp(java.util.Objects.requireNonNullElse(limit, 0L).intValue()));
+                    }
+                    Map<String, Object> _d2 = ((this.ohlcvs) == null ? null : (this.ohlcvs).get(symbol));
+                    io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp cache = (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) (((_d2) == null ? null : (_d2).get(interval)));
+                    (cache).append(new ArrayList<Object>(Arrays.asList(this.safeInteger(result, "t"), this.safeNumber(result, "o", null), this.safeNumber(result, "h", null), this.safeNumber(result, "l", null), this.safeNumber(result, "c", null), this.safeNumber(result, "v", null))));
+                    (client).resolve(cache, hash);
+                } else {
+                    Long timestamp = this.safeInteger(result, "ts");
+                    List<Object> bids = this.safeList(result, "b", new ArrayList<Object>());
+                    List<Object> asks = this.safeList(result, "a", new ArrayList<Object>());
+                    List<Object> bid = this.safeList(bids, 0L, new ArrayList<Object>());
+                    List<Object> ask = this.safeList(asks, 0L, new ArrayList<Object>());
+                    Map<String, Object> _m3 = new HashMap<String, Object>();
+                    _m3.put("symbol", symbol);
+                    _m3.put("timestamp", timestamp);
+                    _m3.put("datetime", this.iso8601(timestamp));
+                    _m3.put("open", this.safeString(result, "o"));
+                    _m3.put("high", this.safeString(result, "h"));
+                    _m3.put("low", this.safeString(result, "l"));
+                    _m3.put("last", this.safeString(result, "lp"));
+                    _m3.put("bid", this.safeString(bid, 0L, this.safeString(result, "bp")));
+                    _m3.put("ask", this.safeString(ask, 0L, this.safeString(result, "ap")));
+                    _m3.put("info", result);
+                    Map<String, Object> parsed = this.safeTicker(_m3, market);
+                    if (Boolean.TRUE.equals(bidAsk)) {
+                        (this.bidsasks).put(symbol, parsed);
+                    } else {
+                        (this.tickers).put(symbol, parsed);
+                    }
+                    (client).resolve(parsed, hash);
+                }
+            }
+        }
+    }
+
     public void handleMessage(Client client, Map<String, Object> message) {
         //
         // subscribe
@@ -2359,6 +2479,10 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
         //        ]
         //    }
         //
+        if (java.util.Objects.equals(client.url, this.safeString(((this.urls) == null ? null : (this.urls).get("api")), "stockWs"))) {
+            this.handleStockMessage(client, message);
+            return;
+        }
         if (java.util.Objects.equals(this.handleErrorMessage(client, message), true)) {
             return;
         }
@@ -2429,7 +2553,40 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
         }
     }
 
+    /** @description CrossEx uses the USDT suffix even when prices are in the native listing currency */
+    public String stockWsId(Map<String, Object> market) {
+        Map<String, Object> info = this.safeDict(market, "info", new HashMap<String, Object>());
+        String exchangeCode = this.safeStringUpper(info, "exchange", "");
+        if (!(this.inArray(exchangeCode, new ArrayList<String>(Arrays.asList("US", "HK", "KR", "JP"))))) {
+            throw new NotSupported(((this.id + " CrossEx does not support ") + exchangeCode));
+        }
+        String product = this.safeStringUpper(market, "product", "STOCK");
+        String marketId = this.safeString(market, "id", "");
+        return (((((exchangeCode + "_") + product) + "_") + marketId) + "_USDT");
+    }
+
+    /** @description a single subscription cannot span the spot and CrossEx sockets */
+    public List<String> wsMarketIds(List<String> symbols, Boolean stock) {
+        List<String> ids = new ArrayList<String>();
+        for (int i = 0; i < (int) ((long) (symbols).size()); i++) {
+            Map<String, Object> market = this.market(((symbols) == null || (i) < 0 || (i) >= (symbols).size() ? null : (symbols).get(i)));
+            if (!java.util.Objects.equals(this.isGateStock(market), stock)) {
+                throw new NotSupported((this.id + " use a separate stock ticker, bid/ask or OHLCV subscription"));
+            }
+            String marketId = (((Boolean.TRUE.equals(stock))) ? (this.stockWsId(market)) : (this.safeString(market, "id", "")));
+            (ids).add(marketId);
+        }
+        return ids;
+    }
+
     public String getUrlByMarket(Map<String, Object> market) {
+        if (Boolean.TRUE.equals(this.isGateStock(market))) {
+            String url = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), "stockWs");
+            if (((url) == null)) {
+                throw new NotSupported((this.id + " stock streams are unavailable in sandbox mode"));
+            }
+            return url;
+        }
         String marketType = this.safeString(market, "type");
         if (Boolean.TRUE.equals(this.safeBool(market, "contract", false))) {
             String settleKey = (((Boolean.TRUE.equals(this.safeBool(market, "linear", false)))) ? ("usdt") : ("btc"));
@@ -2441,6 +2598,9 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
     }
 
     public String getTypeByMarket(Map<String, Object> market) {
+        if (Boolean.TRUE.equals(this.isGateStock(market))) {
+            throw new NotSupported((this.id + " only ticker, bid/ask and OHLCV streams support native stocks"));
+        }
         if (Boolean.TRUE.equals(this.safeBool(market, "spot", false))) {
             return "spot";
         } else if (Boolean.TRUE.equals(this.safeBool(market, "option", false))) {

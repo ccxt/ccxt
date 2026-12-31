@@ -1,0 +1,65 @@
+---
+title: "Validate spot order rules before sending a request — Bybit with CCXT in Python"
+description: "Use CCXT load_markets in Python on Bybit. Use decimal strings to check that the requested size and price survive precision formatting."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, orders]
+---
+
+Use decimal strings to check that the requested size and price survive precision formatting. Show the failing field instead of silently resizing an order.
+
+In CCXT, `load_markets` caches the exchange’s instrument definitions on the client.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key. Configure `SIZE` and `PRICE` for this run.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+from decimal import Decimal
+
+import ccxt
+
+exchange = ccxt.bybit({})
+symbol = "BTC/USDT"
+
+
+def validate(pair, q, p):
+    exchange.load_markets()
+    rules = exchange.market(pair)["limits"]
+    if q != Decimal(exchange.amount_to_precision(pair, str(q))) or p != Decimal(
+        exchange.price_to_precision(pair, str(p))
+    ):
+        raise ValueError("Off grid")
+    for key, v in [("price", p), ("amount", q), ("cost", q * p)]:
+        bounds = rules[key]
+        if (
+            v <= 0
+            or v < Decimal(str(bounds["min"] or 0))
+            or v > Decimal(str(bounds["max"] or "Infinity"))
+        ):
+            raise ValueError(key)
+    return float(q), float(p)
+
+
+q, p = validate(symbol, Decimal(os.environ["SIZE"]), Decimal(os.environ["PRICE"]))
+print("Valid locally", symbol, q, p)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Precision controls which increments are valid. Limits define the permitted range. A quantity can satisfy the increment and still fall below the minimum order cost.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

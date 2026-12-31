@@ -38,7 +38,37 @@ func HelperTestSandboxState(exchange *ccxt.Exchange, expectEnabled bool) {
 	}
 }
 
-func HelperTestInitSandbox() {
+func HelperTestInitSandboxProps() {
+	opts := map[string]any{
+		"id":      "sampleexchange",
+		"sandbox": false,
+		"testnet": false,
+		"urls":    map[string]any{"api": map[string]any{"public": "https://example.com"}, "test": map[string]any{"public": "https://testnet.org"}},
+	}
+	exchange3 := ccxt.NewExchange().(*ccxt.Exchange)
+	exchange3.DerivedExchange = exchange3
+	exchange3.InitParent(opts, map[string]any{}, exchange3)
+	HelperTestSandboxState(exchange3, false)
+	exchange3.SetSandboxMode(true)
+	HelperTestSandboxState(exchange3, true)
+	opts["sandbox"] = true
+	exchange4 := ccxt.NewExchange().(*ccxt.Exchange)
+	exchange4.DerivedExchange = exchange4
+	exchange4.InitParent(opts, map[string]any{}, exchange4)
+	HelperTestSandboxState(exchange4, true)
+	exchange4.SetSandboxMode(false)
+	HelperTestSandboxState(exchange4, false)
+	opts["sandbox"] = false
+	opts["testnet"] = true
+	exchange5 := ccxt.NewExchange().(*ccxt.Exchange)
+	exchange5.DerivedExchange = exchange5
+	exchange5.InitParent(opts, map[string]any{}, exchange5)
+	HelperTestSandboxState(exchange5, true)
+	exchange5.SetSandboxMode(false)
+	HelperTestSandboxState(exchange5, false)
+}
+
+func HelperTestInitSandboxOpts() {
 	opts := map[string]any{"id": "sampleexchange", "options": map[string]any{"sandbox": false}, "urls": map[string]any{"api": map[string]any{"public": "https://example.com"}, "test": map[string]any{"public": "https://testnet.org"}}}
 	exchange3 := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange3.DerivedExchange = exchange3
@@ -63,6 +93,11 @@ func HelperTestInitSandbox() {
 	HelperTestSandboxState(exchange5, true)
 	exchange5.SetSandboxMode(false)
 	HelperTestSandboxState(exchange5, false)
+}
+
+func HelperTestInitSandbox() {
+	HelperTestInitSandboxOpts()
+	HelperTestInitSandboxProps()
 }
 
 func HelperTestInitMarket() {

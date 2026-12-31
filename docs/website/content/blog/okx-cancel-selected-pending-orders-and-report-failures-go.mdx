@@ -1,0 +1,66 @@
+---
+title: "Cancel selected pending orders and report failures — OKX with CCXT in Go"
+description: "Use CCXT CancelOrder in Go on OKX. Process IDs independently and print the error for each failure."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, okx, orders]
+---
+
+Process IDs independently. A completed order can fail cancellation while the rest of the batch is still eligible. Print each error so a filled order can be told apart from a bad key or a network fault.
+
+In CCXT, `CancelOrder` requests cancellation of a specific order.
+
+## Run the example
+
+Save the code as `main.go`. Set `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` in the process environment. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"os"
+)
+
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	if os.Getenv("SUBMIT") != "yes" {
+		panic("Set SUBMIT=yes to proceed")
+	}
+	e := ccxt.NewOkx(map[string]any{"timeout": 10000, "apiKey": os.Getenv("OKX_API_KEY"), "secret": os.Getenv("OKX_SECRET"), "password": os.Getenv("OKX_PASSPHRASE")})
+	s := "BTC/USDT"
+	for _, id := range os.Args[1:] {
+		o, err := e.CancelOrder(id, ccxt.WithCancelOrderSymbol(s))
+		if err != nil {
+			fmt.Println(id, "not cancelled:", err)
+			continue
+		}
+		fmt.Println(val(o.Id), "cancel requested")
+	}
+}
+```
+
+```bash
+go run main.go ORDER_ID
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

@@ -1,0 +1,50 @@
+---
+title: "Save hourly BTC spot candles as JSON — Bybit with CCXT in TypeScript"
+description: "Use CCXT fetchOHLCV in TypeScript on Bybit. Write the instrument and timeframe alongside the rows."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, ohlcv]
+---
+
+Write the instrument and timeframe alongside the rows. The metadata keeps the file interpretable after a later import.
+
+In CCXT, `fetchOHLCV` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+import { writeFile } from 'node:fs/promises'
+const e = new ccxt.bybit({})
+const s = 'BTC/USDT'
+const rows = await e.fetchOHLCV(s, '1h', undefined, 200)
+await writeFile(
+  'btc.json',
+  JSON.stringify({
+    symbol: s,
+    timeframe: '1h',
+    rows: rows.filter((r) => r[0]! + 3600000 <= Date.now()),
+  }),
+)
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+The six values in a CCXT candle are opening time in milliseconds, open, high, low, close and volume. A candle beginning at 10:00 on an hourly chart remains provisional until 11:00.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
