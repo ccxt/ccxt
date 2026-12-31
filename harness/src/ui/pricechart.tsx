@@ -32,6 +32,8 @@ const newId = () => `draw_${crypto.randomUUID().slice(0, 13)}`;
 interface Live {
   api: IChartApi;
   main: ISeriesApi<SeriesType>;
+  /** Heikin Ashi candles are averages, so the price on the scale needs a line of its own. */
+  real?: IPriceLine;
   volume: ISeriesApi<'Histogram'>;
   markers: ISeriesMarkersPluginApi<Time>;
   overlay: Overlay;
@@ -85,7 +87,7 @@ export function PriceChart(p: PriceChartProps) {
       style === 'bars' ? api.addSeries(BarSeries, { upColor: up, downColor: down, thinBars: false })
       : style === 'line' ? api.addSeries(LineSeries, { color: accent, lineWidth: 2 })
       : style === 'area' ? api.addSeries(AreaSeries, { lineColor: accent, topColor: `${accent}44`, bottomColor: `${accent}00`, lineWidth: 2 })
-      : api.addSeries(CandlestickSeries, { upColor: up, downColor: down, wickUpColor: up, wickDownColor: down, borderVisible: false });
+      : api.addSeries(CandlestickSeries, { upColor: up, downColor: down, wickUpColor: up, wickDownColor: down, borderVisible: false, ...(style === 'heikin' && { lastValueVisible: false, priceLineVisible: false }) });
     const volume = api.addSeries(HistogramSeries, { priceScaleId: '', priceFormat: { type: 'volume' }, color: css('--volume'), lastValueVisible: false, priceLineVisible: false });
     volume.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
     main.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.2 } });
@@ -165,6 +167,12 @@ export function PriceChart(p: PriceChartProps) {
     } else {
       shown.slice(-5).forEach((r) => { if (r[0] >= c.last) c.main.update(bar(r)); });
       rows.slice(-5).forEach((r) => { if (r[0] >= c.last) c.volume.update(vol(r)); });
+    }
+    if (style === 'heikin') {
+      const [, first, , , last] = rows[rows.length - 1];
+      const line = { price: last, color: css(last >= first ? '--up' : '--down'), lineWidth: 1 as const, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: '' };
+      if (c.real) c.real.applyOptions(line);
+      else c.real = c.main.createPriceLine(line);
     }
     c.last = rows[rows.length - 1][0];
     const all = c.count !== rows.length;

@@ -143,11 +143,20 @@ export function Chat({ desk, onNeedProvider }: { desk: Desk; onNeedProvider: (he
   const mine = approvals.filter((a) => !a.deskId || a.deskId === desk.id);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
+  const shape = useRef('');
   useLayoutEffect(() => {
     const el = scroller.current!;
     if (pinned.current) el.scrollTop = el.scrollHeight;
   }, [desk.chat, draft?.text, mine.length]);
   useEffect(() => { pinned.current = true; }, [desk.id]);
+  // Another layout or window size gives the chat another shape, and moves it too. The newest message stays in sight.
+  useEffect(() => {
+    const el = scroller.current!;
+    const watch = new ResizeObserver(() => { shape.current = `${el.clientWidth} ${el.clientHeight}`; if (pinned.current) el.scrollTop = el.scrollHeight; });
+    watch.observe(el);
+    watch.observe(el.firstElementChild!);
+    return () => watch.disconnect();
+  }, []);
 
   const groups: (ChatItem | ChatItem[])[] = [];
   for (const item of desk.chat) {
@@ -158,7 +167,7 @@ export function Chat({ desk, onNeedProvider }: { desk: Desk; onNeedProvider: (he
   }
   return (
     <div className="chat">
-      <div className="messages" ref={scroller} onScroll={(e) => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
+      <div className="messages" ref={scroller} onScroll={(e) => { const el = e.currentTarget, now = `${el.clientWidth} ${el.clientHeight}`; if (shape.current === now) pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
         <div className="flow">
           {groups.map((g) => Array.isArray(g) ? <Tools key={g[0].id} items={g} /> : <div key={g.id} className={`msg ${g.role}`}>{g.role === 'assistant' ? <Markdown text={g.text} /> : g.text}{g.files && <small className="sent">{g.files.join(', ')}</small>}</div>)}
           {draft && <div className="msg assistant"><Markdown text={draft.text} /></div>}

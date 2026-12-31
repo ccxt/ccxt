@@ -528,6 +528,8 @@ await step('the AI rearranges the app, a file from outside does too, and shortcu
     fs.writeFileSync(custom('settings.json'), JSON.stringify({ theme, layout }));
     await page.waitForFunction(([t, l]) => window.harness.call('snapshot').then((s) => s.custom.theme === t && s.custom.layout === l), [theme, layout]);
     await page.waitForTimeout(2500);
+    assert.ok(await page.locator('.messages').evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight < 60), `the newest message is in sight in ${layout}`);
+    for (const t of await page.locator('.rail .body').all()) assert.ok(await t.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `the sidebar of ${layout} is cut off on the right`);
     await shot(`21-${theme}-${layout}`);
   }
   fs.writeFileSync(custom('layouts/broken.json'), '{ "name": "Broken", "sidebar": { "side": "top" } }');

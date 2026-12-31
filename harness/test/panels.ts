@@ -136,7 +136,8 @@ await step('a panel that turns bad reaches nothing but its site', async () => {
   await page.getByText('Attack is up.').waitFor();
   const frame = page.frameLocator('iframe').first();
   for (let i = 0; i < 100 && !page.frames().some((f) => f.url().includes('robots.txt')); i++) await page.waitForTimeout(100);
-  // The site itself gets a frame inside, as many real sites have.
+  // The site itself gets a frame inside, as many real sites have. Its page may not be there yet when its address is.
+  await page.frames().find((f) => f.url().includes('robots.txt'))!.locator('body').waitFor({ state: 'attached' });
   await app.evaluate(async ({ BrowserWindow }) => {
     const site = BrowserWindow.getAllWindows()[0].webContents.mainFrame.framesInSubtree.find((f) => f.url.includes('robots.txt'))!;
     await site.executeJavaScript(`{ const f = document.createElement('iframe'); f.src = 'https://www.youtube.com/robots.txt?inner'; f.onload = () => { f.onload = null; parent.postMessage('inner loaded', '*'); }; document.body.append(f); } 1`);
