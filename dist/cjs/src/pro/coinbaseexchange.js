@@ -74,7 +74,7 @@ class coinbaseexchange extends coinbaseexchange$1["default"] {
             productIds.push(marketId);
         }
         const messageHash = messageHashStart + messageHashEnd;
-        let url = this.safeString(this.urls['api'], 'ws');
+        let url = this.urls['api']['ws'];
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' urls.api.ws is not set');
         }
@@ -106,11 +106,11 @@ class coinbaseexchange extends coinbaseexchange$1["default"] {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = symbolsNormalized[i];
             market = this.market(symbol);
-            const marketId = this.safeString(market, 'id', '');
+            const marketId = market['id'];
             productIds.push(marketId);
-            messageHashes.push(messageHashStart + ':' + this.safeString(market, 'symbol', ''));
+            messageHashes.push(messageHashStart + ':' + market['symbol']);
         }
-        let url = this.safeString(this.urls['api'], 'ws');
+        let url = this.urls['api']['ws'];
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' urls.api.ws is not set');
         }
@@ -402,7 +402,7 @@ class coinbaseexchange extends coinbaseexchange$1["default"] {
         const request = this.extend(subscribe, params);
         const subscription = {
             'messageHash': messageHash,
-            'symbol': this.safeString(market, 'symbol'),
+            'symbol': market['symbol'],
             'marketId': market['id'],
             'limit': limit,
         };
@@ -427,20 +427,23 @@ class coinbaseexchange extends coinbaseexchange$1["default"] {
         const marketId = this.safeString(message, 'product_id');
         if (marketId !== undefined) {
             const trade = this.parseWsTrade(message);
-            const symbol = this.safeString(trade, 'symbol');
+            const symbol = this.safeString(trade, 'symbol', '');
             // the exchange sends type = 'match'
             // but requires 'matches' upon subscribing
             // therefore we resolve 'matches' here instead of 'match'
             const type = 'matches';
             const messageHash = type + ':' + marketId;
-            let tradesArray = this.safeValue(this.trades, symbol);
-            if (tradesArray === undefined) {
+            if (!(symbol in this.trades)) {
                 const tradesLimit = this.safeInteger(this.options, 'tradesLimit', 1000);
-                tradesArray = new Cache.ArrayCache(tradesLimit);
-                if (symbol !== undefined) {
-                    this.trades[symbol] = tradesArray;
+                const cache = new Cache.ArrayCache(tradesLimit);
+                if (symbol === '') {
+                    cache.append(trade);
+                    client.resolve(cache, messageHash);
+                    return message;
                 }
+                this.trades[symbol] = cache;
             }
+            const tradesArray = this.trades[symbol];
             tradesArray.append(trade);
             client.resolve(tradesArray, messageHash);
         }
@@ -809,7 +812,7 @@ class coinbaseexchange extends coinbaseexchange$1["default"] {
         const marketId = this.safeString(message, 'product_id');
         if (marketId !== undefined) {
             const ticker = this.parseTicker(message);
-            const symbol = this.safeString(ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 this.tickers[symbol] = ticker;
             }
@@ -917,31 +920,37 @@ class coinbaseexchange extends coinbaseexchange$1["default"] {
         const messageHash = name + ':' + this.safeString(market, 'id', '');
         const subscription = this.safeDict(client.subscriptions, messageHash, {});
         const limit = this.safeInteger(subscription, 'limit');
-        if (type === 'snapshot') {
-            if (!(symbol in this.orderbooks)) {
-                this.orderbooks[symbol] = this.orderBook({}, limit);
+        if (!(symbol in this.orderbooks)) {
+            if (type !== 'snapshot') {
+                return;
             }
-            const orderbook = this.orderbooks[symbol];
+            this.orderbooks[symbol] = this.orderBook({}, limit);
+        }
+        const orderbook = this.orderbooks[symbol];
+        if (type === 'snapshot') {
             const snapshot = this.parseOrderBook(message, symbol);
             orderbook.reset(snapshot);
             client.resolve(orderbook, messageHash);
         }
         else if (type === 'l2update') {
-            const orderbook = this.orderbooks[symbol];
             const timestamp = this.parse8601(this.safeString(message, 'time'));
             const changes = this.safeList(message, 'changes', []);
-            const sides = {
-                'sell': 'asks',
-                'buy': 'bids',
-            };
             for (let i = 0; i < changes.length; i++) {
                 const change = this.safeList(changes, i);
-                const key = this.safeString(change, 0);
-                const side = this.safeString(sides, key);
+                const side = this.safeString(change, 0);
                 const price = this.safeNumber(change, 1);
                 const amount = this.safeNumber(change, 2);
-                const bookside = this.safeValue(orderbook, side);
-                bookside.store(price, amount);
+                if (side === 'sell') {
+                    const asks = orderbook['asks'];
+                    asks.store(price, amount);
+                }
+                else if (side === 'buy') {
+                    const bids = orderbook['bids'];
+                    bids.store(price, amount);
+                }
+                else {
+                    throw new errors.ExchangeError(this.id + ' invalid order book side');
+                }
             }
             orderbook['timestamp'] = timestamp;
             orderbook['datetime'] = this.iso8601(timestamp);
@@ -1007,20 +1016,18 @@ class coinbaseexchange extends coinbaseexchange$1["default"] {
             'error': this.handleErrorMessage,
         };
         const authenticated = client.url.endsWith('?');
-        const method = this.safeValue(methods, type);
-        if (method === undefined) {
-            if (type === 'match') {
-                if (authenticated) {
-                    this.handleMyTrade(client, message);
-                    this.handleOrder(client, message);
-                }
-                else {
-                    this.handleTrade(client, message);
-                }
-            }
-        }
-        else {
+        if ((type !== undefined) && (type in methods)) {
+            const method = methods[type];
             method.call(this, client, message);
+        }
+        else if (type === 'match') {
+            if (authenticated) {
+                this.handleMyTrade(client, message);
+                this.handleOrder(client, message);
+            }
+            else {
+                this.handleTrade(client, message);
+            }
         }
     }
 }

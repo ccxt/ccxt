@@ -1,0 +1,92 @@
+---
+title: "How to buy Bitcoin with a fixed USDT amount on Binance in Rust"
+description: "Place a BTC/USDT market buy on Binance for a fixed USDT budget with create_market_buy_order_with_cost in Rust, after checking the minimum order value."
+author: CCXT Team
+date: 2026-05-21T16:08:00Z
+tags: [tutorials, rust, binance, orders]
+---
+
+Most people think of a purchase as "buy 25 dollars of bitcoin", not "buy 0.00049 BTC". This program buys BTC/USDT on Binance for a fixed amount of USDT.
+
+`create_market_buy_order_with_cost` takes the amount to spend in the quote currency, so there is no conversion to a BTC quantity and no rounding to get wrong.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `BUDGET_USDT` to the amount to spend; it is required. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `BINANCE_API_KEY` and `BINANCE_SECRET`.
+
+```rust
+use std::env;
+
+use ccxt::{Binance, Config, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let budget: f64 = env::var("BUDGET_USDT").expect("set BUDGET_USDT").parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("BINANCE_API_KEY").expect("set BINANCE_API_KEY"))
+            .secret(&env::var("BINANCE_SECRET").expect("set BINANCE_SECRET"));
+    }
+    let mut exchange = Binance::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let market = exchange.market(symbol)?;
+    if let Some(min) = market.limits.cost.min {
+        if budget < min {
+            return Err(format!("{budget} USDT is below the minimum order value of {min}").into());
+        }
+    }
+    let ask = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .ask
+        .ok_or("ticker has no ask")?;
+    println!("Spending {budget} USDT buys about {:.6} BTC at the ask {ask}", budget / ask);
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to place the order");
+        return Ok(());
+    }
+    let order = exchange
+        .create_market_buy_order_with_cost(symbol, budget, Params::none())
+        .await?;
+    println!(
+        "order {:?}: filled {:?} BTC for {:?} USDT, average {:?}",
+        order.id, order.filled, order.cost, order.average
+    );
+    Ok(())
+}
+```
+
+```bash
+BUDGET_USDT=25 cargo run
+```
+
+## Check the result
+
+A dry run prints the estimate and stops:
+
+```text
+Spending 25 USDT buys about 0.000490 BTC at the ask 51026.9
+Dry run: set SUBMIT=yes to place the order
+```
+
+The program checks the budget against the market's minimum order value first. With `BUDGET_USDT=2` it stops with "2 USDT is below the minimum order value of 5" before any order is sent.
+
+With `SUBMIT=yes` the order's `filled`, `cost` and `average` fields report what was actually bought and at what price. The estimate uses the best ask, and a market order can fill slightly higher. The fee is usually taken from the BTC received, so the balance grows by a little less than `filled`.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

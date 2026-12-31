@@ -180,8 +180,7 @@ export default class mudrex extends Exchange {
     }
     sign(path, api = ['public'], method = 'GET', params = {}) {
         const apiName = api[0];
-        const apiUrls = this.safeDict(this.urls, 'api', {});
-        const base = this.safeString(apiUrls, apiName);
+        const base = this.safeString(this.urls['api'], apiName);
         if (base === undefined) {
             throw new ExchangeError(this.id + ' unknown API namespace: ' + apiName);
         }
@@ -309,13 +308,8 @@ export default class mudrex extends Exchange {
         }
         request['start_time'] = startTime;
         request['end_time'] = endTime;
-        let response;
-        if (priceType === 'mark') {
-            response = await this.marketGetPriceMarkKline(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.marketGetPriceKline(this.extend(request, paramsOmitted));
-        }
+        const requestParams = this.extend(request, paramsOmitted);
+        const response = (priceType === 'mark') ? await this.marketGetPriceMarkKline(requestParams) : await this.marketGetPriceKline(requestParams);
         //
         //     {
         //         "success": true,
@@ -522,8 +516,8 @@ export default class mudrex extends Exchange {
             'contract': true,
             'linear': true,
             'inverse': false,
-            'taker': this.safeNumber(this.fees['trading'], 'taker'),
-            'maker': this.safeNumber(this.fees['trading'], 'maker'),
+            'taker': this.fees['trading']['taker'],
+            'maker': this.fees['trading']['maker'],
             'contractSize': this.safeNumber(asset, 'contract_size', 1),
             'expiry': undefined,
             'expiryDatetime': undefined,
@@ -569,19 +563,18 @@ export default class mudrex extends Exchange {
         const requested = this.safeStringN(paramsMarketType, ['trade_currency', 'tradeCurrency', 'currency']);
         const paramsOmitted = this.omit(paramsMarketType, ['trade_currency', 'tradeCurrency', 'currency']);
         const request = {};
-        let response = undefined;
         if (type === 'spot') {
             if (requested !== undefined) {
                 request['currency'] = requested;
             }
-            response = await this.privateGetWalletFunds(this.extend(request, paramsOmitted));
         }
         else {
             if (requested !== undefined) {
                 request['trade_currency'] = requested;
             }
-            response = await this.privateGetFuturesFunds(this.extend(request, paramsOmitted));
         }
+        const requestParams = this.extend(request, paramsOmitted);
+        const response = (type === 'spot') ? await this.privateGetWalletFunds(requestParams) : await this.privateGetFuturesFunds(requestParams);
         let currency = requested;
         if (currency === undefined) {
             currency = 'USDT';
@@ -727,14 +720,16 @@ export default class mudrex extends Exchange {
         if ((type === 'market') && (price === undefined)) {
             throw new ArgumentsRequired(this.id + ' createOrder() requires a price argument for market orders');
         }
+        const orderType = (side === 'buy') ? 'LONG' : 'SHORT';
+        const triggerType = (type === 'market') ? 'MARKET' : 'LIMIT';
         const request = {
             'asset_id': market['id'],
             'is_symbol': 1,
             'leverage': this.numberToString(lev),
             'quantity': this.amountToPrecision(symbol, amount),
             'order_price': this.priceToPrecision(symbol, price),
-            'order_type': (side === 'buy') ? 'LONG' : 'SHORT',
-            'trigger_type': (type === 'market') ? 'MARKET' : 'LIMIT',
+            'order_type': orderType,
+            'trigger_type': triggerType,
             'reduce_only': this.safeBool(params, 'reduceOnly', false),
         };
         // mudrex only supports take-profit / stop-loss orders attached to the position-opening order
@@ -948,13 +943,7 @@ export default class mudrex extends Exchange {
             q['limit'] = limit;
         }
         const request = this.extend(q, params);
-        let response;
-        if (state === 'closed') {
-            response = await this.privateGetFuturesOrdersHistory(request);
-        }
-        else {
-            response = await this.privateGetFuturesOrders(request);
-        }
+        const response = (state === 'closed') ? await this.privateGetFuturesOrdersHistory(request) : await this.privateGetFuturesOrders(request);
         const rows = this.safeList(response, 'data', []);
         let market = undefined;
         if (symbol !== undefined) {
@@ -1282,7 +1271,7 @@ export default class mudrex extends Exchange {
                 allRows.push(entry);
                 if (this.safeString(entry, 'fee_type') === 'TRANSACTION') {
                     // count only rows the client-side symbol filter keeps, otherwise a symbol-filtered call under-returns
-                    if ((market === undefined) || (this.safeString(entry, 'symbol') === this.safeString(market, 'id'))) {
+                    if ((market === undefined) || (this.safeString(entry, 'symbol') === market['id'])) {
                         transactionsCount = transactionsCount + 1;
                     }
                 }
@@ -1439,13 +1428,8 @@ export default class mudrex extends Exchange {
                 useInr = true;
             }
         }
-        let response;
-        if (useInr) {
-            response = await this.privatePostFuturesTransfersInr(this.extend(body, params));
-        }
-        else {
-            response = await this.privatePostWalletFuturesTransfer(this.extend(body, params));
-        }
+        const requestParams = this.extend(body, params);
+        const response = (useInr) ? await this.privatePostFuturesTransfersInr(requestParams) : await this.privatePostWalletFuturesTransfer(requestParams);
         const data = this.safeDict(response, 'data', response);
         return {
             'info': response,

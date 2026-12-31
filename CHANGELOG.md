@@ -1,3 +1,120 @@
+<a id="v4.6.0"></a>
+# [v4.6.0](https://github.com/ccxt/ccxt/releases/tag/v4.6.0) - 2026-12-29
+
+## What's Changed
+* feat(binance): add triggerPriceType support for orders by [@ttodua](https://github.com/ttodua) in [#31707](https://github.com/ccxt/ccxt/pull/31707)
+* feat(binance): warnWithoutSymbol param support in fetchOpenOrders by [@ttodua](https://github.com/ttodua) in [#31720](https://github.com/ccxt/ccxt/pull/31720)
+* fix(cli): support quoted params in windows by [@ttodua](https://github.com/ttodua) in [#31721](https://github.com/ccxt/ccxt/pull/31721)
+* feat(hyperliquid): fetchTrades returns the market's public trades without a user address by [@CarstenNZ](https://github.com/CarstenNZ) in [#31746](https://github.com/ccxt/ccxt/pull/31746)
+* fix(gemini): contractSize of perpetuals is the price step instead of 1 by [@stooq1](https://github.com/stooq1) in [#31749](https://github.com/ccxt/ccxt/pull/31749)
+* feat(docs): add new articles, add tags and filtering by [@carlosmiei](https://github.com/carlosmiei) in [#31756](https://github.com/ccxt/ccxt/pull/31756)
+* chore: add md references to llms.txt by [@carlosmiei](https://github.com/carlosmiei) in [#31757](https://github.com/ccxt/ccxt/pull/31757)
+* doc(clock): show OS-related instructions by [@ttodua](https://github.com/ttodua) in [#31752](https://github.com/ccxt/ccxt/pull/31752)
+* chore: improve docs and add more articles by [@carlosmiei](https://github.com/carlosmiei) in [#31779](https://github.com/ccxt/ccxt/pull/31779)
+* chore: improve context7 file by [@carlosmiei](https://github.com/carlosmiei) in [#31780](https://github.com/ccxt/ccxt/pull/31780)
+* fix(docs): use processed markdown for blog reading time and smoke-test /blog by [@cryptotestor](https://github.com/cryptotestor) in [#31781](https://github.com/ccxt/ccxt/pull/31781)
+* fix(mcp): report OperationFailed after a write as UNKNOWN_OUTCOME by [@cryptotestor](https://github.com/cryptotestor) in [#31778](https://github.com/ccxt/ccxt/pull/31778)
+* fix(htx): use api.hbdm.com, api.hbdm.vn is being discontinued by [@pcriadoperez](https://github.com/pcriadoperez) in [#31772](https://github.com/ccxt/ccxt/pull/31772)
+* fix(whitebit): parse transaction status 26 as pending by [@pcriadoperez](https://github.com/pcriadoperez) in [#31771](https://github.com/ccxt/ccxt/pull/31771)
+* docs(upbit): correct the hostname of Upbit Indonesia by [@pcriadoperez](https://github.com/pcriadoperez) in [#31770](https://github.com/ccxt/ccxt/pull/31770)
+* fix(cryptocom): fetchFundingRate returns the estimate for the next interval by [@stooq1](https://github.com/stooq1) in [#31775](https://github.com/ccxt/ccxt/pull/31775)
+* fix(build): dispatch handleBookDelta to the exchange in Go by [@pcriadoperez](https://github.com/pcriadoperez) in [#31765](https://github.com/ccxt/ccxt/pull/31765)
+* feat(kucoin): move the unified account API to V2 and fix its candles by [@pcriadoperez](https://github.com/pcriadoperez) in [#31762](https://github.com/ccxt/ccxt/pull/31762)
+
+## New Contributors
+* [@CarstenNZ](https://github.com/CarstenNZ) made their first contribution in [#31746](https://github.com/ccxt/ccxt/pull/31746)
+
+**Full Changelog**: https://github.com/ccxt/ccxt/compare/v4.5.99...v4.6.0
+
+[Changes][v4.6.0]
+
+
+<a id="v4.5.99"></a>
+# [v4.5.99](https://github.com/ccxt/ccxt/releases/tag/v4.5.99) - 2026-12-24
+
+## What's Changed
+* feat(mexc): parse markPrice and indexPrice in funding rates by [@olgln](https://github.com/olgln) in [#31615](https://github.com/ccxt/ccxt/pull/31615)
+* fix(delta): correct the createOrder trigger and timeInForce features by [@rayBastard](https://github.com/rayBastard) in [#31603](https://github.com/ccxt/ccxt/pull/31603)
+* fix(hyperliquid): distinguish unknown order outcomes on uncorrelated … by [@zealbala](https://github.com/zealbala) in [#31594](https://github.com/ccxt/ccxt/pull/31594)
+* feat(foxbit): add WS implementation by [@carlosmiei](https://github.com/carlosmiei) in [#31622](https://github.com/ccxt/ccxt/pull/31622)
+* feat(kalshi): add USD-settled perpetuals across asset classes via REST by [@vliu-netizen](https://github.com/vliu-netizen) in [#31617](https://github.com/ccxt/ccxt/pull/31617)
+* fix(ir): resolve PR [#31592](https://github.com/ccxt/ccxt/issues/31592) regressions and cut Rust clones -98.2% by [@cryptotestor](https://github.com/cryptotestor) in [#31624](https://github.com/ccxt/ccxt/pull/31624)
+* fix(bitstamp): fetchMyTrades without a symbol and fetchLedger throw getMarketFromTrade() too many keys by [@BenjaminCosman](https://github.com/BenjaminCosman) in [#31601](https://github.com/ccxt/ccxt/pull/31601)
+* chore: update terminal banner by [@carlosmiei](https://github.com/carlosmiei) in [#31627](https://github.com/ccxt/ccxt/pull/31627)
+* kraken add missing endpoints and fetchL3OrderBook by [@caoilainnl](https://github.com/caoilainnl) in [#31545](https://github.com/ccxt/ccxt/pull/31545)
+* fix(base): route Node dynamic imports through dynamicImport and expose subpath exports by [@cryptotestor](https://github.com/cryptotestor) in [#31628](https://github.com/ccxt/ccxt/pull/31628)
+* refactor(rust): import common types and helpers via use statements in printer by [@cryptotestor](https://github.com/cryptotestor) in [#31629](https://github.com/ccxt/ccxt/pull/31629)
+* refactor(ir,typing): tighten seven-port IR typing and compact Java boilerplate Javadoc by [@cryptotestor](https://github.com/cryptotestor) in [#31625](https://github.com/ccxt/ccxt/pull/31625)
+* fix(bitget): flag spot markets as stock only when isReality is yes by [@cryptotestor](https://github.com/cryptotestor) in [#31634](https://github.com/ccxt/ccxt/pull/31634)
+* feat: add cfd in base by [@ttodua](https://github.com/ttodua) in [#31637](https://github.com/ccxt/ccxt/pull/31637)
+* Batch 28 PRs: [#31626](https://github.com/ccxt/ccxt/issues/31626), [#31623](https://github.com/ccxt/ccxt/issues/31623), [#31621](https://github.com/ccxt/ccxt/issues/31621), [#31598](https://github.com/ccxt/ccxt/issues/31598) by [@cryptotestor](https://github.com/cryptotestor) in [#31635](https://github.com/ccxt/ccxt/pull/31635)
+* refactor: replace MEXC protobuf deps with zero-dep wire readers and isolate exchange-specific imports out of base Exchange.ts by [@cryptotestor](https://github.com/cryptotestor) in [#31645](https://github.com/ccxt/ccxt/pull/31645)
+* fix(binance): pass resolved type to keepAliveListenKey by [@koyo922](https://github.com/koyo922) in [#31658](https://github.com/ccxt/ccxt/pull/31658)
+* feat(Gate): several fixes, add crossex and stocks by [@carlosmiei](https://github.com/carlosmiei) in [#31632](https://github.com/ccxt/ccxt/pull/31632)
+* feat(rust): performance improvs by [@carlosmiei](https://github.com/carlosmiei) in [#31620](https://github.com/ccxt/ccxt/pull/31620)
+* refactor: remove protobufjs, isolate exchange base classes across all ports, and update @noble/[@scure](https://github.com/scure) deps by [@cryptotestor](https://github.com/cryptotestor) in [#31646](https://github.com/ccxt/ccxt/pull/31646)
+* Batch 27 PRs: [#31609](https://github.com/ccxt/ccxt/issues/31609), [#31596](https://github.com/ccxt/ccxt/issues/31596), [#31583](https://github.com/ccxt/ccxt/issues/31583), [#31582](https://github.com/ccxt/ccxt/issues/31582) by [@cryptotestor](https://github.com/cryptotestor) in [#31636](https://github.com/ccxt/ccxt/pull/31636)
+* test(coincheck): add static fixtures for public methods by [@AresArtemius](https://github.com/AresArtemius) in [#31656](https://github.com/ccxt/ccxt/pull/31656)
+* fix(krakenfutures): mark suspended and expired contracts inactive by [@rayBastard](https://github.com/rayBastard) in [#31654](https://github.com/ccxt/ccxt/pull/31654)
+* fix(hyperliquid): correct the createOrder marketBuyRequiresPrice feature by [@rayBastard](https://github.com/rayBastard) in [#31650](https://github.com/ccxt/ccxt/pull/31650)
+* gate: unify Nano under XNO (Gate still names the currency NANO) by [@dhyabi2](https://github.com/dhyabi2) in [#31679](https://github.com/ccxt/ccxt/pull/31679)
+* feat(mcp): hosted public MCP server at mcp.ccxt.com by [@pcriadoperez](https://github.com/pcriadoperez) in [#31384](https://github.com/ccxt/ccxt/pull/31384)
+* fix(hyperliquid): fetchFundingHistory(symbol) labels every row with the requested symbol by [@cryptotestor](https://github.com/cryptotestor) in [#31684](https://github.com/ccxt/ccxt/pull/31684)
+
+## New Contributors
+* [@zealbala](https://github.com/zealbala) made their first contribution in [#31594](https://github.com/ccxt/ccxt/pull/31594)
+* [@vliu-netizen](https://github.com/vliu-netizen) made their first contribution in [#31617](https://github.com/ccxt/ccxt/pull/31617)
+* [@BenjaminCosman](https://github.com/BenjaminCosman) made their first contribution in [#31601](https://github.com/ccxt/ccxt/pull/31601)
+* [@koyo922](https://github.com/koyo922) made their first contribution in [#31658](https://github.com/ccxt/ccxt/pull/31658)
+* [@dhyabi2](https://github.com/dhyabi2) made their first contribution in [#31679](https://github.com/ccxt/ccxt/pull/31679)
+
+**Full Changelog**: https://github.com/ccxt/ccxt/compare/v4.5.98...v4.5.99
+
+[Changes][v4.5.99]
+
+
+<a id="v4.5.98"></a>
+# [v4.5.98](https://github.com/ccxt/ccxt/releases/tag/v4.5.98) - 2026-12-17
+
+## What's Changed
+* fix(hyperliquid): map take profit limit and take profit market in parseOrderType by [@FeraTerra](https://github.com/FeraTerra) in [#31556](https://github.com/ccxt/ccxt/pull/31556)
+* fix(bitfinex): default fetchOrderBook to L2 &adding fetchL3OrderBook by [@ttodua](https://github.com/ttodua) in [#30843](https://github.com/ccxt/ccxt/pull/30843)
+* fix(binance): handle listenKeyExpired on the user data stream by [@carlotestor](https://github.com/carlotestor) in [#31555](https://github.com/ccxt/ccxt/pull/31555)
+* fix(modetrade): send the TP/SL algo order shape the venue accepts by [@rayBastard](https://github.com/rayBastard) in [#31552](https://github.com/ccxt/ccxt/pull/31552)
+* fix(playground): remove the unpromoted image when the deploy smoke test fails by [@pcriadoperez](https://github.com/pcriadoperez) in [#31542](https://github.com/ccxt/ccxt/pull/31542)
+* fix(csharp): ignore liveness check on runtime ping-pongs by [@carlosmiei](https://github.com/carlosmiei) in [#31565](https://github.com/ccxt/ccxt/pull/31565)
+* fix(binance): rust build for client.subs by [@carlosmiei](https://github.com/carlosmiei) in [#31569](https://github.com/ccxt/ccxt/pull/31569)
+* fix(python): make orjson optional dependency by [@carlosmiei](https://github.com/carlosmiei) in [#31570](https://github.com/ccxt/ccxt/pull/31570)
+* feat(market): add tokenized type by [@ttodua](https://github.com/ttodua) in [#31480](https://github.com/ccxt/ccxt/pull/31480)
+* docs(python): warn about orjson security vulnerabilities in llms-full… by [@carlosmiei](https://github.com/carlosmiei) in [#31576](https://github.com/ccxt/ccxt/pull/31576)
+* fix(kraken): handleErrors JSON check used safeString on the body string by [@carlotestor](https://github.com/carlotestor) in [#31559](https://github.com/ccxt/ccxt/pull/31559)
+* feat(binance): support 250ms/default stream by [@carlosmiei](https://github.com/carlosmiei) in [#31580](https://github.com/ccxt/ccxt/pull/31580)
+* fix(java): serialize order book snapshot replay with WebSocket frames by [@carlosmiei](https://github.com/carlosmiei) in [#31581](https://github.com/ccxt/ccxt/pull/31581)
+* fix(build): prune the go thread safety test from granular builds by [@rayBastard](https://github.com/rayBastard) in [#31586](https://github.com/ccxt/ccxt/pull/31586)
+* feat(bitstamp): add the missing documented REST endpoints by [@rayBastard](https://github.com/rayBastard) in [#31585](https://github.com/ccxt/ccxt/pull/31585)
+* test: add constants test by [@ttodua](https://github.com/ttodua) in [#31561](https://github.com/ccxt/ccxt/pull/31561)
+* chore: update ast-transpiler 0.0.97 by [@ttodua](https://github.com/ttodua) in [#31590](https://github.com/ccxt/ccxt/pull/31590)
+* fix(htx): handleBalance fix by [@carlosmiei](https://github.com/carlosmiei) in [#31597](https://github.com/ccxt/ccxt/pull/31597)
+* feat(rust): improve json parsing by guess types at runtime by [@carlosmiei](https://github.com/carlosmiei) in [#31591](https://github.com/ccxt/ccxt/pull/31591)
+* refactor(build): shared TS6 Typed IR transpiler for all 6 ports by [@carlotestor](https://github.com/carlotestor) in [#31592](https://github.com/ccxt/ccxt/pull/31592)
+* chore(python): update pinned dependencies for Python 3.15 wheel support  by [@xmatthias](https://github.com/xmatthias) in [#31551](https://github.com/ccxt/ccxt/pull/31551)
+* chore(python): allow cryptography 51.x by [@xmatthias](https://github.com/xmatthias) in [#31608](https://github.com/ccxt/ccxt/pull/31608)
+* fix(rust): granular build by [@carlosmiei](https://github.com/carlosmiei) in [#31610](https://github.com/ccxt/ccxt/pull/31610)
+* feat(hyperliquid): add setFundingPremiumFormulas by [@carlosmiei](https://github.com/carlosmiei) in [#31611](https://github.com/ccxt/ccxt/pull/31611)
+* feat(docs): add backlings to socials by [@carlosmiei](https://github.com/carlosmiei) in [#31612](https://github.com/ccxt/ccxt/pull/31612)
+* docs(alpaca): replace dead doc links in eleven methods by [@rayBastard](https://github.com/rayBastard) in [#31604](https://github.com/ccxt/ccxt/pull/31604)
+* fix(kraken): keep parseOrder average as a string for safeOrder by [@carlotestor](https://github.com/carlotestor) in [#31606](https://github.com/ccxt/ccxt/pull/31606)
+* chore(build): auto-transpile base types in language CI workflows by [@carlotestor](https://github.com/carlotestor) in [#31613](https://github.com/ccxt/ccxt/pull/31613)
+* Performance rust improve by [@carlosmiei](https://github.com/carlosmiei) in [#31614](https://github.com/ccxt/ccxt/pull/31614)
+
+## New Contributors
+* [@FeraTerra](https://github.com/FeraTerra) made their first contribution in [#31556](https://github.com/ccxt/ccxt/pull/31556)
+
+**Full Changelog**: https://github.com/ccxt/ccxt/compare/v4.5.97...v4.5.98
+
+[Changes][v4.5.98]
+
+
 <a id="v4.5.97"></a>
 # [v4.5.97](https://github.com/ccxt/ccxt/releases/tag/v4.5.97) - 2026-12-09
 
@@ -15010,6 +15127,9 @@
 [Changes][4.3.22]
 
 
+[v4.6.0]: https://github.com/ccxt/ccxt/compare/v4.5.99...v4.6.0
+[v4.5.99]: https://github.com/ccxt/ccxt/compare/v4.5.98...v4.5.99
+[v4.5.98]: https://github.com/ccxt/ccxt/compare/v4.5.97...v4.5.98
 [v4.5.97]: https://github.com/ccxt/ccxt/compare/v4.5.96...v4.5.97
 [v4.5.96]: https://github.com/ccxt/ccxt/compare/v4.5.95...v4.5.96
 [v4.5.95]: https://github.com/ccxt/ccxt/compare/v4.5.94...v4.5.95

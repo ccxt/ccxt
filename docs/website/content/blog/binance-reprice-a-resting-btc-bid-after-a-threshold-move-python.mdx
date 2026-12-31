@@ -1,0 +1,56 @@
+---
+title: "How to edit an open Binance order when the price moves in Python"
+description: "Use CCXT fetch_order and edit_order in Python on Binance. Use the original order amount only when there are no fills."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, orders]
+---
+
+Use the original order amount only when there are no fills. Cancel and replace can fail halfway through so reconcile both IDs on an error.
+
+In CCXT, `fetch_order` looks up an order by its exchange identifier. `edit_order` then replaces it. On Binance spot that is a cancel and replace.
+
+## Run the example
+
+Save the code as `example.py`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. Set `ORDER_ID` in the environment. It is required. `MOVE` defaults to 0.002. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.binance(
+    {"apiKey": os.environ["BINANCE_API_KEY"], "secret": os.environ["BINANCE_SECRET"]}
+)
+symbol = "BTC/USDT"
+o = exchange.fetch_order(os.environ["ORDER_ID"], symbol)
+bid = exchange.fetch_order_book(symbol)["bids"][0][0]
+if (
+    o["side"] == "buy"
+    and o["type"] == "limit"
+    and o["status"] == "open"
+    and o["filled"] == 0
+    and abs(bid / o["price"] - 1) > float(os.getenv("MOVE", "0.002"))
+):
+    print(exchange.edit_order(o["id"], symbol, "limit", "buy", o["amount"], bid))
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

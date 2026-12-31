@@ -698,10 +698,8 @@
         "percentage": null
     },
     "BTC/USD:BTC": {
-        "id": "BTCUSD",
-        "lowercaseId": null,
+        "id": "BTCUSD_CM",
         "symbol": "BTC/USD:BTC",
-        "stock": false,
         "base": "BTC",
         "quote": "USD",
         "settle": "BTC",
@@ -714,7 +712,6 @@
         "swap": true,
         "future": false,
         "option": false,
-        "index": null,
         "active": true,
         "contract": true,
         "linear": false,
@@ -723,12 +720,8 @@
         "taker": 0.0006,
         "maker": 0.0002,
         "contractSize": 1,
-        "expiry": null,
-        "expiryDatetime": null,
-        "strike": null,
-        "optionType": null,
         "precision": {
-            "amount": 0.0001,
+            "amount": 1,
             "price": 0.1
         },
         "limits": {
@@ -737,70 +730,63 @@
                 "max": 125
             },
             "amount": {
-                "min": 0.0001,
-                "max": null
+                "min": 1,
+                "max": 12000000
             },
-            "price": {
-                "min": null,
-                "max": null
-            },
+            "price": {},
             "cost": {
-                "min": null,
-                "max": null
+                "min": 5
             }
         },
         "marginModes": {
             "cross": true,
             "isolated": true
         },
-        "created": null,
+        "created": 1768997398543,
         "info": {
-            "symbol": "BTCUSD",
+            "symbol": "BTCUSD_CM",
+            "category": "COIN-FUTURES",
             "baseCoin": "BTC",
             "quoteCoin": "USD",
-            "buyLimitPriceRatio": "0.01",
-            "sellLimitPriceRatio": "0.01",
+            "symbolType": "crypto",
+            "fullName": "Bitcoin",
+            "instrumentType": "crypto",
+            "marketRegion": null,
+            "isin": null,
+            "isRwa": "NO",
+            "buyLimitPriceRatio": "0.05",
+            "sellLimitPriceRatio": "0.05",
             "feeRateUpRatio": "0.005",
             "makerFeeRate": "0.0002",
             "takerFeeRate": "0.0006",
             "openCostUpRatio": "0.01",
-            "supportMarginCoins": [
-                "BTC",
-                "STETH",
-                "XRP",
-                "ETH",
-                "USDE",
-                "USDC",
-                "BGB"
-            ],
-            "minTradeNum": "0.0001",
-            "priceEndStep": "1",
-            "volumePlace": "4",
-            "pricePlace": "1",
-            "sizeMultiplier": "0.0001",
-            "symbolType": "perpetual",
-            "minTradeUSDT": "5",
-            "maxSymbolOrderNum": "200",
-            "maxProductOrderNum": "1000",
-            "maxPositionNum": "150",
-            "symbolStatus": "normal",
+            "minOrderQty": "1",
+            "maxOrderQty": "12000000",
+            "pricePrecision": "1",
+            "quantityPrecision": "0",
+            "quotePrecision": "",
+            "priceMultiplier": "0.1",
+            "quantityMultiplier": "1",
+            "type": "perpetual",
+            "minOrderAmount": "5",
+            "maxSymbolOrderNum": "",
+            "maxProductOrderNum": "400",
+            "maxPositionNum": "200",
+            "status": "online",
             "offTime": "-1",
             "limitOpenTime": "-1",
             "deliveryTime": "",
             "deliveryStartTime": "",
             "deliveryPeriod": "",
-            "launchTime": "",
+            "launchTime": "1768997398543",
             "fundInterval": "8",
-            "minLever": "1",
-            "maxLever": "125",
-            "posLimit": "0.1",
+            "minLeverage": "1",
+            "maxLeverage": "125",
             "maintainTime": "",
-            "openTime": "",
-            "maxMarketOrderQty": "",
-            "maxOrderQty": ""
+            "maxMarketOrderQty": "2200000",
+            "unrealizedProfitLimit": "NO"
         },
-        "tierBased": null,
-        "percentage": null
+        "stock": false
     },
     "ETH/USDT:USDT": {
         "id": "ETHUSDT",

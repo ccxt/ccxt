@@ -1,0 +1,76 @@
+---
+title: "How to measure Ethereum volatility from Bitget candles in Rust"
+description: "Fetch a week of hourly ETH/USDT candles from Bitget with fetch_ohlcv in Rust and compute hourly, daily and annualized volatility from log returns."
+author: CCXT Team
+date: 2026-07-09T12:01:00Z
+tags: [tutorials, rust, bitget, indicators, analytics]
+---
+
+Volatility is the standard deviation of returns. This program measures it for ETH/USDT on Bitget from one week of hourly closes, then scales the hourly figure to a day and a year.
+
+It uses log returns, `ln(close / previous close)`, which add up across periods and make the scaling straightforward.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bitget, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "ETH/USDT";
+
+    let mut exchange = Bitget::new(None);
+    exchange.load_markets(false, ()).await?;
+    let mut candles = exchange
+        .fetch_ohlcv(symbol, Some("1h"), None, Some(169), Params::none())
+        .await?;
+    candles.pop(); // drop the candle that is still forming
+
+    let closes: Vec<f64> = candles.iter().map(|c| c[4]).collect();
+    if closes.len() < 25 {
+        return Err("not enough candles".into());
+    }
+    // Log returns between consecutive hourly closes.
+    let returns: Vec<f64> = closes.windows(2).map(|w| (w[1] / w[0]).ln()).collect();
+    let mean = returns.iter().sum::<f64>() / returns.len() as f64;
+    let variance = returns.iter().map(|r| (r - mean).powi(2)).sum::<f64>() / (returns.len() - 1) as f64;
+    let hourly = variance.sqrt();
+
+    println!("{symbol} over {} hourly returns", returns.len());
+    println!("hourly volatility {:.3}%", hourly * 100.0);
+    println!("daily  volatility {:.2}%", hourly * 24f64.sqrt() * 100.0);
+    println!("annualized        {:.1}%", hourly * (24.0 * 365.0f64).sqrt() * 100.0);
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+ETH/USDT over 167 hourly returns
+hourly volatility 0.512%
+daily  volatility 2.51%
+annualized        47.9%
+```
+
+Volatility scales with the square root of time, so the daily figure is the hourly one times the square root of 24, and the annual one uses 24 x 365 hours. Crypto trades every hour of the year, which is why the factor is not the 252 trading days used for stocks.
+
+The variance divides by `n - 1`, the sample form, since a week of returns is a sample of the price's behaviour. One week is a short window: the result moves a lot from week to week.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

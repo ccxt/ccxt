@@ -1,0 +1,170 @@
+---
+title: "CCXT vs python-binance"
+description: "CCXT and python-binance compared for Binance trading in Python: the same tasks in both libraries, what python-binance does better, and why CCXT is the safer long-term choice."
+author: CCXT Team
+date: 2026-09-24T15:01:00Z
+tags: [comparisons, python, binance]
+---
+
+`python-binance` is the best-known community library for Binance in Python. CCXT is a library for more than a hundred exchanges, Binance among them. If you trade on Binance from Python, you will end up choosing between the two.
+
+We wrote CCXT, so we have an obvious bias. To keep this useful we installed `python-binance` 1.0.38 next to CCXT 4.6.0 and ran every public call below against the live API.
+
+## Verdict
+
+For most new Binance projects in Python we recommend CCXT. Use `python-binance` if you want a Binance-only library whose methods follow Binance's own endpoints, or if you rely on its conveniences such as human-readable dates and threaded WebSockets.
+
+| If you need | Use | Why |
+|---|---|---|
+| A new Binance bot, script or data pipeline | **CCXT** | Unified data, built-in rate limiting and precision, typed errors |
+| Spot and futures in one codebase | **CCXT** | One method per task; the symbol selects the market |
+| A second exchange, now or later | **CCXT** | Changing venue is changing one word |
+| The same logic in another language | **CCXT** | Identical API in eight languages |
+| A Binance endpoint with no unified method | **CCXT** | Every raw endpoint is callable as an implicit method |
+| Simple Binance-only scripts written in Binance's own terms | python-binance | Method names follow the Binance docs; handy history and depth helpers |
+| To keep an existing python-binance bot running unchanged | python-binance | No reason to rewrite working code until you add a venue |
+
+`python-binance` is a capable library with a few real conveniences, covered honestly below. For most of them CCXT has an answer.
+
+## The same tasks, both ways
+
+### Read a price
+
+```python
+# python-binance
+from binance.client import Client
+
+client = Client()
+ticker = client.get_symbol_ticker(symbol='BTCUSDT')
+print(float(ticker['price']))
+```
+
+```python
+# CCXT
+import ccxt
+
+exchange = ccxt.binance()
+ticker = exchange.fetch_ticker('BTC/USDT')
+print(ticker['last'])
+```
+
+`python-binance` returns Binance's own reply, `{'symbol': 'BTCUSDT', 'price': '51044.22000000'}`: Binance's symbol and a string price. CCXT returns a unified ticker with numbers, plus bid, ask, 24-hour change and volume in the same call.
+
+### Fetch candles
+
+```python
+# python-binance
+klines = client.get_klines(symbol='BTCUSDT', interval=Client.KLINE_INTERVAL_1HOUR, limit=100)
+closes = [float(k[4]) for k in klines]
+```
+
+```python
+# CCXT
+candles = exchange.fetch_ohlcv('BTC/USDT', '1h', limit=100)
+closes = [c[4] for c in candles]
+```
+
+A `python-binance` kline has twelve fields, most of them strings. A CCXT candle has six numbers, and they are the same six on every exchange.
+
+### Place a limit order
+
+```python
+# python-binance
+from binance.enums import SIDE_BUY, ORDER_TYPE_LIMIT, TIME_IN_FORCE_GTC
+
+order = client.create_order(
+    symbol='BTCUSDT', side=SIDE_BUY, type=ORDER_TYPE_LIMIT,
+    timeInForce=TIME_IN_FORCE_GTC, quantity=0.001, price='49000')
+```
+
+```python
+# CCXT
+order = exchange.create_order('BTC/USDT', 'limit', 'buy', 0.001, 49000)
+```
+
+### Move to futures
+
+```python
+# python-binance: a parallel set of methods
+client.futures_create_order(symbol='BTCUSDT', side='BUY', type='MARKET', quantity=0.001)
+```
+
+```python
+# CCXT: the same method, a different symbol
+exchange.create_order('BTC/USDT:USDT', 'market', 'buy', 0.001)
+```
+
+`python-binance` has a `futures_` twin for most calls. That is a large part of why its client exposes more than a thousand methods. In CCXT the symbol selects the market and the method stays the same.
+
+## Where python-binance has an edge, and how CCXT covers it
+
+These are real, and worth weighing.
+
+- **It reads like the Binance docs.** Method and parameter names follow Binance's endpoints. When you debug against Binance's reference, there is nothing to translate.
+- **Historical klines are easier.** `get_historical_klines('BTCUSDT', Client.KLINE_INTERVAL_1DAY, '3 days ago UTC')` takes a human date and pages through the history for you. With CCXT you pass a millisecond timestamp, and paginate yourself or opt in with `params={'paginate': True}`.
+- **A ready-made local order book.** `DepthCacheManager` keeps a depth cache in sync from the WebSocket stream. CCXT does the same job with `watch_order_book`, but if you only want Binance, the dedicated class is pleasant.
+- **Threaded WebSockets.** `ThreadedWebsocketManager` gives you callbacks without writing `asyncio` code. CCXT's WebSocket API is async only in Python.
+- **Binance-specific exceptions.** `BinanceOrderMinAmountException` and its siblings name Binance's own failure cases.
+- **A lighter install.** One exchange is less code than a hundred.
+
+**How CCXT covers each of these.** The Binance names are one step away: every raw endpoint is an implicit method, and every result carries Binance's original reply under `info`. History calls page for you with `params={'paginate': True}`, and `exchange.parse8601()` turns a date into the timestamp they need. `watch_order_book` is a synchronised local order book, on Binance and on every other exchange. Binance's error codes become named exceptions that are the same everywhere. The one thing with no equivalent is threaded WebSocket callbacks: CCXT streaming is `asyncio`.
+
+## Where CCXT pulls ahead
+
+**Unified data.** Numbers are numbers, symbols are the same everywhere, and a ticker, order or trade has the same fields on every exchange. You stop writing `float(...)` around every value.
+
+**Precision and limits built in.** `amount_to_precision`, `price_to_precision` and the market's `limits` come from Binance's own metadata, so you can validate an order before sending it.
+
+**A rate limiter that is on by default.** Binance meters requests by weight, and the weight varies per endpoint. CCXT knows the weights and paces your calls. With `python-binance` that pacing is your code.
+
+**One error hierarchy.** `ccxt.InsufficientFunds`, `ccxt.InvalidOrder` and `ccxt.RateLimitExceeded` are the same classes on every exchange, and all network problems sit under `ccxt.NetworkError`, which is the only family worth retrying.
+
+**Nothing is out of reach.** Every raw Binance endpoint is available as an implicit method, signed and rate-limited:
+
+```python
+raw = exchange.public_get_ticker_bookticker({'symbol': 'BTCUSDT'})
+```
+
+**More than Python.** The same API exists in TypeScript, Go, C#, Java, PHP and Rust. A strategy prototyped in a notebook ports to a Go service without redesigning its data model.
+
+## The team behind it
+
+A library that talks to exchanges is never finished, because exchanges change their APIs without notice. What matters is how fast the fix reaches you.
+
+- **Responsive updates.** CCXT ships releases continuously. When Binance changes an endpoint or adds a field, the fix usually lands in days, and you get it with a version bump instead of a change to your own code. Questions on Discord, Telegram and GitHub are typically answered the same day, often by the person who wrote that exchange's integration.
+- **Close to ten years in this space.** CCXT has been public since 2017. Over that time the team has integrated more than a hundred exchanges and lived through every kind of API redesign, deprecation and outage they produce.
+- **Syntax designed for trading.** That experience is where the unified API comes from. Symbols like `BTC/USDT:USDT`, one `create_order` call with unified `params`, the same order and position structures everywhere: these are the result of years of working out what traders actually need to say, and how to let them say it simply. A library that mirrors one exchange inherits that exchange's vocabulary, including the awkward parts.
+
+## Questions and answers
+
+**Which library should I use for the Binance API in Python?**
+CCXT. It handles signing, rate limits, precision and errors, returns numbers instead of strings, and works unchanged on spot and futures.
+
+**I only trade on Binance. Is python-binance the better fit?**
+It can be, for simple scripts where you want code that reads like Binance's docs. For anything larger, CCXT gives you the same Binance coverage, including every raw endpoint, plus unified data and a rate limiter, and it keeps the option of adding an exchange without rewriting anything.
+
+**Is CCXT missing Binance features?**
+No. The unified API covers the common operations and the implicit API exposes every Binance endpoint, signed and rate-limited.
+
+**Is python-binance a bad library?**
+No. It is maintained and it works. It is a Binance-shaped library, and that is the limitation.
+
+**When is python-binance the right choice?**
+When you want a Binance-only library for straightforward tasks, when you depend on its threaded WebSockets or date helpers, or when you already have a working bot on it.
+
+## Bottom line
+
+Both libraries are MIT licensed and both will place your order. The difference is what your code is tied to.
+
+Every line written against `python-binance` is a line about Binance: its symbols, its field names, its error codes. Every line written against CCXT is about trading, and runs on Binance today and on any other exchange tomorrow:
+
+```python
+for exchange_id in ['binance', 'bybit', 'okx']:
+    exchange = getattr(ccxt, exchange_id)()
+    print(exchange_id, exchange.fetch_ticker('BTC/USDT')['last'])
+```
+
+For a quick Binance-only script, `python-binance` is a fine tool. For a project you expect to keep and extend, CCXT covers the same ground, removes the string parsing and the rate-limit bookkeeping, and does not tie you to one exchange.
+
+Already on `python-binance`? See [how to migrate from python-binance to CCXT](/blog/migrate-from-python-binance-to-ccxt).
+

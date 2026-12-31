@@ -1,0 +1,104 @@
+---
+title: "How to adjust Bybit market making quotes for inventory in TypeScript"
+description: "Stream Binance and Bybit spot books with CCXT Pro, calculate a Binance fair price and simulate how a Bybit bot shifts its bid and ask after a fill."
+author: CCXT Team
+date: 2026-12-28T16:31:00Z
+tags: [tutorials, typescript, market-making, binance, bybit, websockets]
+---
+
+A bot buys BTC three times on Bybit while its sell orders sit untouched. Should it keep quoting the same bid just because Binance hasn't moved?
+
+One way to slow the buying is to move **both quotes down**. The bid becomes less attractive to sellers and the ask becomes more attractive to buyers. This adjustment is called inventory skew. We'll simulate it using two live spot books and a paper wallet.
+
+## Decide how much BTC to hold
+
+Start with 0.001 BTC and 100 USDT. The BTC target is 0.001, and each simulated order is 0.0002 BTC. We'll allow three lots of deviation in either direction. Each extra lot lowers the quote center by one basis point of the Binance midpoint.
+
+At a Binance midpoint of 100,000 USDT and a five basis point half-spread, the quotes look like this before checking Bybit's book.
+
+| Paper inventory | Bid in USDT | Ask in USDT |
+| --- | ---: | ---: |
+| 0.0008 BTC | 99,960 | 100,060 |
+| 0.0010 BTC | 99,950 | 100,050 |
+| 0.0012 BTC | 99,940 | 100,040 |
+| 0.0016 BTC | Paused | 100,020 |
+
+## Run the paper market maker
+
+Use Node.js 20 or newer. Run `npm install ccxt` and `npm install -D tsx`. Save as `inventory.mts` and run `npx tsx inventory.mts`. The script observes 60 snapshots and has no order submission calls or API keys.
+
+```typescript
+import ccxt from 'ccxt'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+const binance = new ccxt.pro.binance()
+const bybit = new ccxt.pro.bybit()
+const symbol = 'BTC/USDT'
+const lot = 0.0002, target = 0.001, cap = 3
+let lots = 0, cash = 100
+type Quotes = { bid?: number, ask?: number }
+let resting: Quotes = {}
+
+async function top(exchange: typeof binance | typeof bybit) {
+    const book = await exchange.watchOrderBook(symbol)
+    const [bid, bidSize] = book.bids[0] ?? []
+    const [ask, askSize] = book.asks[0] ?? []
+    if (bid == null || ask == null || bid <= 0 || bid >= ask) {
+        throw new Error('Invalid book')
+    }
+    return { bid, ask, bidSize: bidSize ?? 0, askSize: askSize ?? 0 }
+}
+
+function quote(fair: number, local: Awaited<ReturnType<typeof top>>) {
+    const basisPoint = fair / 10_000
+    const center = fair - lots * basisPoint
+    const bid = Number(bybit.priceToPrecision(symbol, center - 5 * basisPoint))
+    const ask = Number(bybit.priceToPrecision(symbol, center + 5 * basisPoint))
+    const next: Quotes = {}
+    if (bid >= ask || Math.abs((local.bid + local.ask) / 2 - fair) > 10 * basisPoint) {
+        return next
+    }
+    if (lots < cap && cash >= lot * bid && bid < local.ask) next.bid = bid
+    if (lots > -cap && target + lots * lot >= lot && ask > local.bid) next.ask = ask
+    return next
+}
+
+try {
+    await Promise.all([binance.loadMarkets(), bybit.loadMarkets()])
+    for (let i = 0; i < 60; i++) {
+        const started = Date.now()
+        const [ref, local] = await Promise.all([top(binance), top(bybit)])
+        if (Date.now() - started > 2000) {
+            resting = {}
+            continue
+        }
+        if (resting.bid != null && local.ask <= resting.bid && local.askSize >= lot) {
+            lots++
+            cash -= lot * resting.bid
+        } else if (resting.ask != null && local.bid >= resting.ask && local.bidSize >= lot) {
+            lots--
+            cash += lot * resting.ask
+        }
+        const fair = (ref.bid + ref.ask) / 2
+        resting = quote(fair, local)
+        console.log({ fair, btc: target + lots * lot, cash, ...resting })
+        await sleep(1000)
+    }
+} finally {
+    await Promise.all([binance.close(), bybit.close()])
+}
+```
+
+## Why check the old bid before calculating the new one?
+
+Imagine the last paper bid was 99,950 and the next Bybit ask is 99,945. If the displayed size covers the lot, the simulation records a purchase at the old bid. Only then does it calculate the next pair of quotes. Repricing first would erase the order whose fill you are trying to model.
+
+A missing `bid` or `ask` means that side is paused. The cap applies to deviations from the target. At three lots above target the wallet holds 0.0016 BTC. One sale brings it back to 0.0014 BTC and allows bids again if the cash balance covers them.
+
+## What this simulation leaves out
+
+A visible price crossing is only a proxy for a fill. A real order can trade while the book never crosses, or lose queue priority when replaced. Sampling once per second misses intervening changes. The model also ignores fees, partial fills and latency. It illustrates the inventory rule and cannot establish profitability.
+
+CCXT Pro manages subscriptions and maintains the books. Both venues use `watchOrderBook` with the same symbol and price levels. The sleep controls how often the simulation samples them. CCXT's default REST limiter separately paces requests such as market loading. Exchange-specific subscription options go in the final `params` argument. When an exchange revises its feed, an updated CCXT adapter can preserve the interface used by `top`.
+
+For the order lifecycle, see [the Bybit maker in Python](/blog/bybit-market-making-binance-fair-price-python). A live implementation must reconcile actual fills and outstanding quantities before reusing this inventory rule.

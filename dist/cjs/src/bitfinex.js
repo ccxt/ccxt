@@ -76,6 +76,7 @@ class bitfinex extends bitfinex$1["default"] {
                 'fetchIndexOHLCV': false,
                 'fetchIsolatedBorrowRate': false,
                 'fetchIsolatedBorrowRates': false,
+                'fetchL3OrderBook': true,
                 'fetchLedger': true,
                 'fetchLeverage': false,
                 'fetchLeverageTiers': false,
@@ -95,7 +96,6 @@ class bitfinex extends bitfinex$1["default"] {
                 'fetchOptionChain': false,
                 'fetchOrder': true,
                 'fetchOrderBook': true,
-                'fetchL3OrderBook': true,
                 'fetchOrderBooks': false,
                 'fetchOrderTrades': true,
                 'fetchPosition': false,
@@ -537,7 +537,7 @@ class bitfinex extends bitfinex$1["default"] {
         });
     }
     isFiat(code) {
-        const fiat = this.safeDict(this.options, 'fiat', {});
+        const fiat = this.options['fiat'];
         return this.safeString(fiat, code) !== undefined;
     }
     getCurrencyName(code) {
@@ -554,12 +554,12 @@ class bitfinex extends bitfinex$1["default"] {
         // Anything exceeding this will be rounded to the 8th decimal.
         const symbolValue = this.safeSymbol(symbol);
         const market = this.market(symbolValue);
-        return this.decimalToPrecision(amount, number.TRUNCATE, this.safeValue(market['precision'], 'amount'), number.DECIMAL_PLACES);
+        return this.decimalToPrecision(amount, number.TRUNCATE, this.safeInteger(market['precision'], 'amount'), number.DECIMAL_PLACES);
     }
     priceToPrecision(symbol, price) {
         const symbolValue = this.safeSymbol(symbol);
         const market = this.market(symbolValue);
-        const priceValue = this.decimalToPrecision(price, number.ROUND, this.safeValue(market['precision'], 'price'), this.precisionMode);
+        const priceValue = this.decimalToPrecision(price, number.ROUND, this.safeInteger(market['precision'], 'price'), this.precisionMode);
         // https://docs.bitfinex.com/docs/introduction#price-precision
         // The precision level of all trading prices is based on significant figures.
         // All pairs on Bitfinex use up to 5 significant digits and up to 8 decimals (e.g. 1.2345, 123.45, 1234.5, 0.00012345).
@@ -669,6 +669,12 @@ class bitfinex extends bitfinex$1["default"] {
         }
         const minOrderSizeString = this.safeString(market, 3);
         const maxOrderSizeString = this.safeString(market, 4);
+        const margin = spot && this.inArray(id, marginIds);
+        const linear = swap ? true : undefined;
+        const inverse = swap ? false : undefined;
+        const maker = this.fees['trading']['maker'];
+        const taker = this.fees['trading']['taker'];
+        const contractSize = swap ? this.parseNumber('1') : undefined;
         return {
             'id': 't' + id,
             'symbol': symbol,
@@ -680,17 +686,17 @@ class bitfinex extends bitfinex$1["default"] {
             'settleId': settleId,
             'type': type,
             'spot': spot,
-            'margin': (spot && this.inArray(id, marginIds)),
+            'margin': margin,
             'swap': swap,
             'future': false,
             'option': false,
             'active': true,
             'contract': !spot,
-            'linear': swap ? true : undefined,
-            'inverse': swap ? false : undefined,
-            'maker': this.safeNumber(this.fees['trading'], 'maker'),
-            'taker': this.safeNumber(this.fees['trading'], 'taker'),
-            'contractSize': swap ? this.parseNumber('1') : undefined,
+            'linear': linear,
+            'inverse': inverse,
+            'maker': maker,
+            'taker': taker,
+            'contractSize': contractSize,
             'expiry': undefined,
             'expiryDatetime': undefined,
             'strike': undefined,
@@ -960,7 +966,7 @@ class bitfinex extends bitfinex$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const accountsByType = this.safeDict(this.options, 'v2AccountsByType', {});
+        const accountsByType = this.options['v2AccountsByType'];
         const requestedType = this.safeString(params, 'type', 'exchange');
         const accountType = this.safeString(accountsByType, requestedType, requestedType);
         if (accountType === undefined) {
@@ -1013,7 +1019,7 @@ class bitfinex extends bitfinex$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const accountsByType = this.safeDict(this.options, 'v2AccountsByType', {});
+        const accountsByType = this.options['v2AccountsByType'];
         const fromId = this.safeString(accountsByType, fromAccount);
         if (fromId === undefined) {
             const keys = Object.keys(accountsByType);
@@ -1663,8 +1669,7 @@ class bitfinex extends bitfinex$1["default"] {
     parseOrder(order, market = undefined) {
         const orderList = this.safeList(order, 'result');
         const id = this.safeString(orderList, 0);
-        const marketId = this.safeString(orderList, 3);
-        const symbol = this.safeSymbol(marketId);
+        const symbol = this.safeSymbol(this.safeString(orderList, 3));
         // https://github.com/ccxt/ccxt/issues/6686
         // const timestamp = this.safeTimestamp (orderObject, 5);
         const timestamp = this.safeInteger(orderList, 5);
@@ -1676,10 +1681,9 @@ class bitfinex extends bitfinex$1["default"] {
             side = 'sell';
         }
         const orderType = this.safeString(orderList, 8);
-        const type = this.safeString(this.safeDict(this.options, 'exchangeTypes'), orderType);
+        const type = this.safeString(this.options['exchangeTypes'], orderType);
         const timeInForce = this.parseTimeInForce(orderType);
-        const rawFlags = this.safeString(orderList, 12);
-        const flags = this.parseOrderFlags(rawFlags);
+        const flags = this.parseOrderFlags(this.safeString(orderList, 12));
         let postOnly = false;
         for (let i = 0; i < flags.length; i++) {
             if (this.safeString(flags, i) === 'postOnly') {
@@ -1806,7 +1810,7 @@ class bitfinex extends bitfinex$1["default"] {
             orderType = 'FOK';
         }
         const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('createOrder', params);
-        if ((this.safeBool(market, 'spot', false)) && (marginMode === undefined)) {
+        if ((market['spot']) && (marginMode === undefined)) {
             // The EXCHANGE prefix is only required for non margin spot markets
             orderType = 'EXCHANGE ' + orderType;
         }
@@ -2196,15 +2200,12 @@ class bitfinex extends bitfinex$1["default"] {
         }
         const request = {};
         let market = undefined;
-        let response;
-        if (symbol === undefined) {
-            response = await this.privatePostAuthROrders(this.extend(request, params));
-        }
-        else {
+        if (symbol !== undefined) {
             market = this.market(symbol);
             request['symbol'] = market['id'];
-            response = await this.privatePostAuthROrdersSymbol(this.extend(request, params));
         }
+        const query = this.extend(request, params);
+        const response = (symbol === undefined) ? await this.privatePostAuthROrders(query) : await this.privatePostAuthROrdersSymbol(query);
         //
         //      [
         //          [
@@ -2281,15 +2282,12 @@ class bitfinex extends bitfinex$1["default"] {
         }
         const [requestUntil, paramsUntil] = this.handleUntilOption('end', request, paramsPaginate);
         let market = undefined;
-        let response;
-        if (symbol === undefined) {
-            response = await this.privatePostAuthROrdersHist(this.extend(requestUntil, paramsUntil));
-        }
-        else {
+        if (symbol !== undefined) {
             market = this.market(symbol);
             requestUntil['symbol'] = market['id'];
-            response = await this.privatePostAuthROrdersSymbolHist(this.extend(requestUntil, paramsUntil));
         }
+        const query = this.extend(requestUntil, paramsUntil);
+        const response = (symbol === undefined) ? await this.privatePostAuthROrdersHist(query) : await this.privatePostAuthROrdersSymbolHist(query);
         //
         //      [
         //          [
@@ -2394,15 +2392,12 @@ class bitfinex extends bitfinex$1["default"] {
         if (limit !== undefined) {
             request['limit'] = limit; // default 25, max 1000
         }
-        let response;
         if (symbol !== undefined) {
             market = this.market(symbol);
             request['symbol'] = market['id'];
-            response = await this.privatePostAuthRTradesSymbolHist(this.extend(request, params));
         }
-        else {
-            response = await this.privatePostAuthRTradesHist(this.extend(request, params));
-        }
+        const query = this.extend(request, params);
+        const response = (symbol !== undefined) ? await this.privatePostAuthRTradesSymbolHist(query) : await this.privatePostAuthRTradesHist(query);
         const tradesList = [];
         for (let i = 0; i < response.length; i++) {
             tradesList.push({ 'result': this.safeList(response, i) }); // convert to array of dicts to match parseOrder signature
@@ -2730,7 +2725,7 @@ class bitfinex extends bitfinex$1["default"] {
         //     ]
         //
         const result = {};
-        const fiat = this.safeDict(this.options, 'fiat', {});
+        const fiat = this.options['fiat'];
         const feeData = this.safeList(response, 4, []);
         const makerData = this.safeList(feeData, 0, []);
         const takerData = this.safeList(feeData, 1, []);
@@ -2749,13 +2744,12 @@ class bitfinex extends bitfinex$1["default"] {
                 'percentage': true,
                 'tierBased': true,
             };
-            const quote = this.safeString(market, 'quote');
-            const fiatQuote = this.safeString(fiat, quote);
+            const fiatQuote = this.safeString(fiat, market['quote']);
             if (fiatQuote !== undefined) {
                 fee['maker'] = makerFeeFiat;
                 fee['taker'] = takerFeeFiat;
             }
-            else if (this.safeBool(market, 'contract', false)) {
+            else if (market['contract']) {
                 fee['maker'] = makerFeeDeriv;
                 fee['taker'] = takerFeeDeriv;
             }
@@ -2878,7 +2872,7 @@ class bitfinex extends bitfinex$1["default"] {
         if (tag !== undefined) {
             request['payment_id'] = tag;
         }
-        const withdrawOptions = this.safeDict(this.options, 'withdraw', {});
+        const withdrawOptions = this.options['withdraw'];
         const includeFee = this.safeBool(withdrawOptions, 'includeFee', false);
         if (includeFee) {
             request['fee_deduct'] = 1;
@@ -3025,21 +3019,29 @@ class bitfinex extends bitfinex$1["default"] {
         const meta = this.safeString(positionList, 19);
         const tradePrice = this.safeString(meta, 'trade_price');
         const tradeAmount = this.safeString(meta, 'trade_amount');
+        const positionId = this.safeString(positionList, 11);
+        const symbol = this.safeSymbol(marketId, market);
+        const notional = this.parseNumber(amount);
+        const liquidationPrice = this.safeNumber(positionList, 8);
+        const entryPrice = this.safeNumber(positionList, 3);
+        const unrealizedPnl = this.safeNumber(positionList, 6);
+        const percentage = this.safeNumber(positionList, 7);
+        const side = Precise["default"].stringGt(amount, '0') ? 'long' : 'short';
         return this.safePosition({
             'info': positionList,
-            'id': this.safeString(positionList, 11),
-            'symbol': this.safeSymbol(marketId, market),
-            'notional': this.parseNumber(amount),
+            'id': positionId,
+            'symbol': symbol,
+            'notional': notional,
             'marginMode': 'isolated', // derivatives use isolated, margin uses cross, https://support.bitfinex.com/hc/en-us/articles/360035475374-Derivatives-Trading-on-Bitfinex
-            'liquidationPrice': this.safeNumber(positionList, 8),
-            'entryPrice': this.safeNumber(positionList, 3),
-            'unrealizedPnl': this.safeNumber(positionList, 6),
-            'percentage': this.safeNumber(positionList, 7),
+            'liquidationPrice': liquidationPrice,
+            'entryPrice': entryPrice,
+            'unrealizedPnl': unrealizedPnl,
+            'percentage': percentage,
             'contracts': undefined,
             'contractSize': undefined,
             'markPrice': undefined,
             'lastPrice': undefined,
-            'side': Precise["default"].stringGt(amount, '0') ? 'long' : 'short',
+            'side': side,
             'hedged': undefined,
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
@@ -3232,15 +3234,12 @@ class bitfinex extends bitfinex$1["default"] {
             request['limit'] = limit;
         }
         const [requestUntil, paramsUntil] = this.handleUntilOption('end', request, paramsPaginate);
-        let response;
         if (code !== undefined) {
             currency = this.currency(code);
             requestUntil['currency'] = currency['id'];
-            response = await this.privatePostAuthRLedgersCurrencyHist(this.extend(requestUntil, paramsUntil));
         }
-        else {
-            response = await this.privatePostAuthRLedgersHist(this.extend(requestUntil, paramsUntil));
-        }
+        const query = this.extend(requestUntil, paramsUntil);
+        const response = (code !== undefined) ? await this.privatePostAuthRLedgersCurrencyHist(query) : await this.privatePostAuthRLedgersHist(query);
         //
         //     [
         //         [
@@ -3397,7 +3396,7 @@ class bitfinex extends bitfinex$1["default"] {
         const ratesLength = rawRates.length;
         for (let i = 0; i < ratesLength; i++) {
             const index = ratesLength - i - 1;
-            const valueAtIndex = rawRates[index];
+            const valueAtIndex = this.safeDict(rawRates, index);
             reversedArray.push(valueAtIndex);
         }
         return reversedArray;
@@ -3676,7 +3675,7 @@ class bitfinex extends bitfinex$1["default"] {
             interests.push(this.parseOpenInterestRow(historyRow, market));
         }
         const sortedInterests = this.sortBy(interests, 'timestamp');
-        return this.filterBySymbolSinceLimit(sortedInterests, this.safeString(market, 'symbol'), since, limit);
+        return this.filterBySymbolSinceLimit(sortedInterests, market['symbol'], since, limit);
     }
     parseOpenInterestRow(interest, market = undefined) {
         //
@@ -3807,7 +3806,7 @@ class bitfinex extends bitfinex$1["default"] {
             liquidationsParsed.push(this.parseLiquidationRow(this.safeList(liquidationRows, i, []), market));
         }
         const sortedLiquidations = this.sortBy(liquidationsParsed, 'timestamp');
-        return this.filterBySymbolSinceLimit(sortedLiquidations, this.safeString(market, 'symbol'), since, limit);
+        return this.filterBySymbolSinceLimit(sortedLiquidations, market['symbol'], since, limit);
     }
     parseLiquidationRow(liquidation, market = undefined) {
         //
@@ -3868,7 +3867,7 @@ class bitfinex extends bitfinex$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'swap', false)) {
+        if (!market['swap']) {
             throw new errors.NotSupported(this.id + ' setMargin() only support swap markets');
         }
         const request = {
@@ -3883,7 +3882,7 @@ class bitfinex extends bitfinex$1["default"] {
         //         ]
         //     ]
         //
-        const data = this.safeValue(response, 0);
+        const data = this.safeList(response, 0);
         return this.parseMarginModificationRow(data, market);
     }
     parseMarginModificationRow(data, market = undefined) {
@@ -3933,15 +3932,12 @@ class bitfinex extends bitfinex$1["default"] {
             'id': [this.parseToNumeric(id)],
         };
         let market = undefined;
-        let response;
-        if (symbol === undefined) {
-            response = await this.privatePostAuthROrders(this.extend(request, params));
-        }
-        else {
+        if (symbol !== undefined) {
             market = this.market(symbol);
             request['symbol'] = market['id'];
-            response = await this.privatePostAuthROrdersSymbol(this.extend(request, params));
         }
+        const query = this.extend(request, params);
+        const response = (symbol === undefined) ? await this.privatePostAuthROrders(query) : await this.privatePostAuthROrdersSymbol(query);
         //
         //     [
         //         [

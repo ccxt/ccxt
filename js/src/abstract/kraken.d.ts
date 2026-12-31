@@ -64,5 +64,24 @@ declare abstract class Exchange extends _Exchange {
     privatePostEarnDeallocateStatus(params?: {}): Promise<Dict>;
     privatePostEarnStrategies(params?: {}): Promise<Dict>;
     privatePostEarnAllocations(params?: {}): Promise<Dict>;
+    privatePostGetClosedStrategies(params?: {}): Promise<Dict>;
+    privatePostGetOpenStrategies(params?: {}): Promise<Dict>;
+    privatePostListAccountTransfers(params?: {}): Promise<Dict>;
+    privatePostQueryStrategies(params?: {}): Promise<Dict>;
+    fundingGetV1FeesMethodId(params?: {}): Promise<Dict>;
+    fundingGetV1Addresses(params?: {}): Promise<Dict>;
+    fundingGetV1AssetsDirection(params?: {}): Promise<Dict>;
+    fundingGetV2DepositAddresses(params?: {}): Promise<Dict>;
+    fundingGetV1LimitsDepositAssetClassAsset(params?: {}): Promise<Dict>;
+    fundingGetV1Deposits(params?: {}): Promise<Dict>;
+    fundingGetV1MethodsDirection(params?: {}): Promise<Dict>;
+    fundingGetV1Networks(params?: {}): Promise<Dict>;
+    fundingGetV1LimitsWithdrawalAssetClassAsset(params?: {}): Promise<Dict>;
+    fundingGetV1Withdrawals(params?: {}): Promise<Dict>;
+    fundingPostV1Addresses(params?: {}): Promise<Dict>;
+    fundingPostV1Withdrawals(params?: {}): Promise<Dict>;
+    fundingPutV1DepositAddress(params?: {}): Promise<Dict>;
+    fundingPutV1AddressesId(params?: {}): Promise<Dict>;
+    fundingDeleteV1AddressesId(params?: {}): Promise<Dict>;
 }
 export default Exchange;

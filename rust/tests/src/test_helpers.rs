@@ -637,7 +637,7 @@ impl ExchangeOps for Value {
     fn parse_to_int(&self, n: impl ccxt::value::ScalarArg) -> Option<i64> { with_base(|e| e.parse_to_int(n)) }
     fn parse_to_numeric(&self, n: impl ccxt::value::ScalarArg) -> Value { with_base(|e| e.parse_to_numeric(n)) }
     fn is_round_number(&self, n: Value) -> Value { with_base(|e| e.is_round_number(n)) }
-    fn sum(&self, optional_args: &[Value]) -> Value { with_base(|e| e.sum(optional_args)) }
+    fn sum(&self, optional_args: &[Value]) -> Value { let refs: Vec<&Value> = optional_args.iter().collect(); with_base(|e| e.sum(&refs)) }
     fn convert_to_safe_dictionary(&self, v: Value) -> Value { v }
     /// `market(symbol)` — look the unified symbol up in this exchange
     /// value's `markets` map (offline exchanges carry markets inline).
@@ -698,7 +698,8 @@ impl ExchangeOps for Value {
     }
     fn exception_message(&self, e: Value) -> Value { with_base(|ex| ex.exception_message(e, &[])) }
     fn decimal_to_precision(&self, n: impl ccxt::value::ScalarArg, rounding: Value, precision: Value, o: &[Value]) -> Value {
-        with_base(|e| e.decimal_to_precision(n, rounding, precision, o))
+        let refs: Vec<&Value> = o.iter().collect();
+        with_base(|e| e.decimal_to_precision(n, rounding, precision, &refs))
     }
     async fn sleep(&self, _ms: Value) -> Value { Value::Null }
     fn id(&self) -> Value { read_exchange_field(self, "id") }

@@ -1,6 +1,7 @@
 import cexRest from '../cex.js';
-import type { Balances, Dict, Int, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
+import type { Balances, Dict, Int, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class cex extends cexRest {
     describe(): Dict;
     requestId(): int;
@@ -27,7 +28,7 @@ export default class cex extends cexRest {
      */
     watchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     handleTradesSnapshot(client: Client, message: Dict): void;
-    parseWsOldTrade(trade: any, market?: Market): Trade;
+    parseWsOldTrade(trade: string | List, market?: Market): Trade;
     handleTrade(client: Client, message: Dict): void;
     handleTradesInner(client: Client, message: Dict): void;
     /**
@@ -118,8 +119,8 @@ export default class cex extends cexRest {
     handleOrderBookSnapshot(client: Client, message: Dict): void;
     pairToSymbol(pair: Str): string;
     handleOrderBookUpdate(client: Client, message: Dict): void;
-    handleDelta(bookside: any, delta: any): void;
-    handleDeltas(bookside: any, deltas: any[]): void;
+    handleDelta(bookside: OrderBookSide, delta: List): void;
+    handleDeltas(bookside: OrderBookSide, deltas: List): void;
     /**
      * @method
      * @name cex#watchOHLCV
@@ -133,6 +134,7 @@ export default class cex extends cexRest {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     watchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
+    handleOHLCVUpdates(client: Client, symbol: string, candles: OHLCV[]): void;
     handleInitOHLCV(client: Client, message: Dict): void;
     handleOHLCV24(client: Client, message: Dict): Dict;
     handleOHLCV1m(client: Client, message: Dict): void;
@@ -217,5 +219,5 @@ export default class cex extends cexRest {
     handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;
     handleAuthenticationMessage(client: Client, message: Dict): void;
-    authenticate(params?: Dict): Promise<any>;
+    authenticate(params?: Dict): Promise<boolean>;
 }

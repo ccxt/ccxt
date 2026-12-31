@@ -16,11 +16,11 @@ function test_is_empty() {
     assert($exchange->is_empty(null), 'undefined should be empty');
     assert($exchange->is_empty(null), 'null should be empty');
     assert($exchange->is_empty(array()), 'empty object should be empty');
-    assert($exchange->is_empty([]), 'empty array should be empty');
+    assert($exchange->is_empty(array()), 'empty array should be empty');
     assert(!$exchange->is_empty(array(
-    'foo' => 1,
-)), 'non-empty object should not be empty');
-    assert(!$exchange->is_empty([1, 2]), 'non-empty array should not be empty');
+        'foo' => 1,
+    )), 'non-empty object should not be empty');
+    assert(!$exchange->is_empty(array(1, 2)), 'non-empty array should not be empty');
     // below are scalars, so they are not checked.
     // @ts-expect-error
     assert(!$exchange->is_empty(''), 'empty string should return false');

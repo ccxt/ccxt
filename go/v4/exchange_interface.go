@@ -437,6 +437,7 @@ type ICoreExchange interface {
 }
 
 type IDerivedExchange interface {
+	SetMarkets(markets any, optionalArgs ...any) map[string]any
 	Nonce() int64
 	SignInAsync(optionalArgs ...any) <-chan AsyncResult[any]
 	HandleDelta(bookside IOrderBookSide, delta any)

@@ -1,6 +1,7 @@
 import independentreserveRest from '../independentreserve.js';
-import type { Int, OrderBook, Trade, Dict, Market, Num } from '../base/types.js';
+import type { Int, OrderBook, Trade, Dict, Market, Num, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class independentreserve extends independentreserveRest {
     describe(): Dict;
     /**
@@ -28,8 +29,8 @@ export default class independentreserve extends independentreserveRest {
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: Dict): void;
     valueToChecksum(value: Num): string;
-    handleDelta(bookside: any, delta: any): void;
-    handleDeltas(bookside: any, deltas: any[]): void;
+    handleDelta(bookside: OrderBookSide, delta: Dict): void;
+    handleDeltas(bookside: OrderBookSide, deltas: List): void;
     handleHeartbeat(client: Client, message: Dict): Dict;
     handleSubscriptions(client: Client, message: Dict): Dict;
     handleMessage(client: Client, message: Dict): void;

@@ -1,5 +1,5 @@
 import Exchange from './abstract/dydx.js';
-import type { Account, Balances, Currency, Dict, FundingRateHistory, Int, LedgerEntry, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Trade, Transaction, TransferEntry, int, Bool } from './base/types.js';
+import type { Account, Balances, Currency, Dict, FundingRateHistory, Int, LedgerEntry, List, Market, NullableDict, NullableList, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Trade, Transaction, TransferEntry, int, Bool } from './base/types.js';
 /**
  * @class dydx
  * @augments Exchange
@@ -38,7 +38,7 @@ export default class dydx extends Exchange {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     fetchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name dydx#fetchOHLCV
@@ -148,11 +148,11 @@ export default class dydx extends Exchange {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
     fetchPositions(symbols?: Strings, params?: Dict): Promise<Position[]>;
-    hashMessage(message: any): string;
+    hashMessage(message: string | Uint8Array): string;
     signHash(hash: string, privateKey: string): Dict;
-    signMessage(message: any, privateKey: string): Dict;
+    signMessage(message: string | Uint8Array, privateKey: string): Dict;
     signOnboardingAction(): object;
-    signDydxTx(privateKey: string, message: Dict, memo: Str, chainId: Str, account: Dict, authenticators: any, fee?: NullableDict): string;
+    signDydxTx(privateKey: string, message: Dict, memo: Str, chainId: Str, account: Dict, authenticators: NullableList, fee?: NullableDict): string;
     retrieveCredentials(): Dict;
     fetchDydxAccount(): Promise<Dict>;
     pow(n: string, m: Str): Str;
@@ -346,6 +346,6 @@ export default class dydx extends Exchange {
     nonce(): int;
     getWalletAddress(): string;
     sign(path: string, section?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
     setSandboxMode(enable: boolean): void;
 }

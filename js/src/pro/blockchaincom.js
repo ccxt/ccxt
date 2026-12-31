@@ -62,7 +62,7 @@ export default class blockchaincom extends blockchaincomRest {
     async watchBalance(params = {}) {
         await this.authenticate(params);
         const messageHash = 'balance';
-        const url = this.safeString(this.urls['api'], 'ws', '');
+        const url = this.urls['api']['ws'];
         const subscribe = {
             'action': 'subscribe',
             'channel': 'balances',
@@ -144,7 +144,7 @@ export default class blockchaincom extends blockchaincomRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
         const messageHash = 'ohlcv:' + symbolValue;
         const subscribe = {
@@ -154,7 +154,7 @@ export default class blockchaincom extends blockchaincomRest {
             'granularity': this.parseNumber(interval),
         };
         const request = this.deepExtend(subscribe, params);
-        const url = this.safeString(this.urls['api'], 'ws', '');
+        const url = this.urls['api']['ws'];
         const ohlcv = await this.watch(url, messageHash, request, messageHash, request);
         let limitResolved = limit;
         if (this.newUpdates) {
@@ -194,13 +194,16 @@ export default class blockchaincom extends blockchaincomRest {
             const timeframeId = this.safeString(request, 'granularity');
             const timeframe = this.findTimeframe(timeframeId);
             const ohlcv = this.safeList(message, 'price', []);
-            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-            let stored = this.safeValue(this.ohlcvs[symbol], timeframe);
-            if (stored === undefined) {
-                const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-                stored = new ArrayCacheByTimestamp(limit);
-                this.ohlcvs[symbol][timeframe] = stored;
+            if (timeframe === undefined) {
+                return;
             }
+            const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+            if (!(timeframe in symbolOhlcvs)) {
+                const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+                this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp(limit);
+            }
+            const stored = this.ohlcvs[symbol][timeframe];
             stored.append(ohlcv);
             client.resolve(stored, messageHash);
         }
@@ -222,8 +225,8 @@ export default class blockchaincom extends blockchaincomRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
-        const url = this.safeString(this.urls['api'], 'ws', '');
+        const symbolValue = market['symbol'];
+        const url = this.urls['api']['ws'];
         const messageHash = 'ticker:' + symbolValue;
         const subscribe = {
             'action': 'subscribe',
@@ -333,8 +336,8 @@ export default class blockchaincom extends blockchaincomRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
-        const url = this.safeString(this.urls['api'], 'ws', '');
+        const symbolValue = market['symbol'];
+        const url = this.urls['api']['ws'];
         const messageHash = 'trades:' + symbolValue;
         const subscribe = {
             'action': 'subscribe',
@@ -375,15 +378,13 @@ export default class blockchaincom extends blockchaincomRest {
         const symbol = this.safeSymbol(marketId);
         const market = this.safeMarket(marketId);
         const messageHash = 'trades:' + symbol;
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         const parsed = this.parseWsTrade(message, market);
         stored.append(parsed);
-        this.trades[symbol] = stored;
         client.resolve(stored, messageHash);
     }
     parseWsTrade(trade, market = undefined) {
@@ -437,9 +438,9 @@ export default class blockchaincom extends blockchaincomRest {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
+            symbolResolved = market['symbol'];
         }
-        const url = this.safeString(this.urls['api'], 'ws', '');
+        const url = this.urls['api']['ws'];
         const message = {
             'action': 'subscribe',
             'channel': 'trading',
@@ -652,7 +653,7 @@ export default class blockchaincom extends blockchaincomRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const url = this.safeString(this.urls['api'], 'ws', '');
+        const url = this.urls['api']['ws'];
         const type = this.safeString(params, 'type', 'l2');
         const paramsOmitted = this.omit(params, 'type');
         const messageHash = 'orderbook:' + symbol + ':' + type;
@@ -780,17 +781,16 @@ export default class blockchaincom extends blockchaincomRest {
         if (event !== 'subscribed') {
             throw new AuthenticationError(this.id + ' received an authentication error: ' + this.json(message));
         }
-        const future = this.safeValue(client.futures, 'authenticated');
-        if (future !== undefined) {
-            future.resolve(true);
+        if ('authenticated' in client.futures) {
+            client.reusableFuture('authenticated').resolve(true);
         }
     }
     async authenticate(params = {}) {
-        const url = this.safeString(this.urls['api'], 'ws', '');
+        const url = this.urls['api']['ws'];
         const client = this.client(url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture(messageHash);
-        const isAuthenticated = this.safeValue(client.subscriptions, messageHash);
+        const isAuthenticated = this.safeBool(client.subscriptions, messageHash);
         if (isAuthenticated === undefined) {
             this.checkRequiredCredentials();
             const request = {

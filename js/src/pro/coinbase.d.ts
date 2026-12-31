@@ -2,6 +2,7 @@ import type { Market } from './../base/types.js';
 import coinbaseRest from '../coinbase.js';
 import { Strings, Tickers, Ticker, Int, Trade, OrderBook, Order, Str, Dict, OHLCV } from '../base/types.js';
 import type Client from '../base/ws/Client.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
 export default class coinbase extends coinbaseRest {
     describe(): Dict;
     /**
@@ -15,7 +16,7 @@ export default class coinbase extends coinbaseRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} subscription to a websocket channel
      */
-    subscribe(name: string, isPrivate?: boolean, symbol?: Str, params?: Dict): Promise<any>;
+    subscribe(name: string, isPrivate?: boolean, symbol?: Str, params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -27,7 +28,7 @@ export default class coinbase extends coinbaseRest {
      * @param {string} [symbol] unified market symbol
      * @returns {object} subscription to a websocket channel
      */
-    unSubscribe(topic: string, name: string, isPrivate?: boolean, symbol?: Str): Promise<any>;
+    unSubscribe(topic: string, name: string, isPrivate?: boolean, symbol?: Str): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -39,7 +40,7 @@ export default class coinbase extends coinbaseRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} subscription to a websocket channel
      */
-    subscribeMultiple(name: string, isPrivate?: boolean, symbols?: Strings, params?: Dict): Promise<any>;
+    subscribeMultiple(name: string, isPrivate?: boolean, symbols?: Strings, params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -52,7 +53,7 @@ export default class coinbase extends coinbaseRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} subscription to a websocket channel
      */
-    unSubscribeMultiple(topic: string, name: string, isPrivate?: boolean, symbols?: Strings, params?: Dict): Promise<any>;
+    unSubscribeMultiple(topic: string, name: string, isPrivate?: boolean, symbols?: Strings, params?: Dict): Promise<unknown>;
     createWSAuth(name: string, productIdsJoined: string): Dict;
     /**
      * @method
@@ -73,7 +74,7 @@ export default class coinbase extends coinbaseRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchTicker(symbol: string, params?: Dict): Promise<any>;
+    unWatchTicker(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name coinbase#watchTickers
@@ -93,7 +94,7 @@ export default class coinbase extends coinbaseRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchTickers(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchTickers(symbols?: Strings, params?: Dict): Promise<unknown>;
     handleTickers(client: Client, message: Dict): void;
     parseWsTicker(ticker: Dict, market?: Market): Ticker;
     /**
@@ -109,7 +110,7 @@ export default class coinbase extends coinbaseRest {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     watchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    handleOHLCV(client: Client, message: any): void;
+    handleOHLCV(client: Client, message: Dict): void;
     /**
      * @method
      * @name coinbase#watchTrades
@@ -131,7 +132,7 @@ export default class coinbase extends coinbaseRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name coinbase#watchTradesForSymbols
@@ -153,7 +154,7 @@ export default class coinbase extends coinbaseRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<any>;
+    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name coinbase#watchOrders
@@ -175,7 +176,7 @@ export default class coinbase extends coinbaseRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    unWatchOrders(symbol?: Str, params?: Dict): Promise<any>;
+    unWatchOrders(symbol?: Str, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name coinbase#watchOrderBook
@@ -196,7 +197,7 @@ export default class coinbase extends coinbaseRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name coinbase#watchOrderBookForSymbols
@@ -211,9 +212,9 @@ export default class coinbase extends coinbaseRest {
     handleTrade(client: Client, message: Dict): void;
     handleOrder(client: Client, message: Dict): void;
     parseWsOrder(order: Dict, market?: Market): Order;
-    handleOrderBookHelper(orderbook: any, updates: any[]): void;
+    handleOrderBookHelper(orderbook: WsOrderBook, updates: Dict[]): void;
     handleOrderBook(client: Client, message: Dict): void;
-    tryResolveUsdc(client: Client, messageHash: string, result: any): void;
+    tryResolveUsdc(client: Client, messageHash: string, result: unknown): void;
     handleSubscriptionStatus(client: Client, message: Dict): Dict;
     handleHeartbeats(client: Client, message: Dict): Dict;
     handleMessage(client: Client, message: Dict): void;

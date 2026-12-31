@@ -6,14 +6,14 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.bitteam import ImplicitAPI
 from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
 from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import BadRequest
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -26,7 +26,7 @@ class bitteam(Exchange, ImplicitAPI):
             'name': 'BIT.TEAM',
             'countries': ['UK'],
             'version': 'v2.0.6',
-            'rateLimit': 1,  # the exchange has no rate limit
+            'rateLimit': 1,
             'certified': False,
             'pro': False,
             'has': {
@@ -175,49 +175,99 @@ class bitteam(Exchange, ImplicitAPI):
                 },
                 'www': 'https://bit.team/',
                 'referral': 'https://bit.team/auth/sign-up?ref=bitboy2023',
-                'doc': [
-                    'https://bit.team/trade/api/documentation',
-                ],
+                'doc': ['https://bit.team/trade/api/documentation'],
             },
             'api': {
                 'history': {
                     'get': {
-                        'api/tw/history/{pairName}/{resolution}': {'cost': 1},
+                        'api/tw/history/{pairName}/{resolution}': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'public': {
                     'get': {
-                        'trade/api/asset': {'cost': 1},  # not unified
-                        'trade/api/currencies': {'cost': 1},
-                        'trade/api/orderbooks/{symbol}': {'cost': 1},  # not unified
-                        'trade/api/orders': {'cost': 1},  # not unified
-                        'trade/api/pair/{name}': {'cost': 1},
-                        'trade/api/pairs': {'cost': 1},  # not unified
-                        'trade/api/pairs/precisions': {'cost': 1},  # not unified
-                        'trade/api/rates': {'cost': 1},  # not unified
-                        'trade/api/stats': {'cost': 1},  # not unified
-                        'trade/api/trade/{id}': {'cost': 1},  # not unified
-                        'trade/api/trades': {'cost': 1},  # not unified
-                        'trade/api/ccxt/pairs': {'cost': 1},
-                        'trade/api/cmc/assets': {'cost': 1},
-                        'trade/api/cmc/orderbook/{pair}': {'cost': 1},
-                        'trade/api/cmc/summary': {'cost': 1},
-                        'trade/api/cmc/ticker': {'cost': 1},  # not unified
-                        'trade/api/cmc/trades/{pair}': {'cost': 1},
+                        'trade/api/asset': {
+                            'cost': 1,
+                        },
+                        'trade/api/currencies': {
+                            'cost': 1,
+                        },
+                        'trade/api/orderbooks/{symbol}': {
+                            'cost': 1,
+                        },
+                        'trade/api/orders': {
+                            'cost': 1,
+                        },
+                        'trade/api/pair/{name}': {
+                            'cost': 1,
+                        },
+                        'trade/api/pairs': {
+                            'cost': 1,
+                        },
+                        'trade/api/pairs/precisions': {
+                            'cost': 1,
+                        },
+                        'trade/api/rates': {
+                            'cost': 1,
+                        },
+                        'trade/api/stats': {
+                            'cost': 1,
+                        },
+                        'trade/api/trade/{id}': {
+                            'cost': 1,
+                        },
+                        'trade/api/trades': {
+                            'cost': 1,
+                        },
+                        'trade/api/ccxt/pairs': {
+                            'cost': 1,
+                        },
+                        'trade/api/cmc/assets': {
+                            'cost': 1,
+                        },
+                        'trade/api/cmc/orderbook/{pair}': {
+                            'cost': 1,
+                        },
+                        'trade/api/cmc/summary': {
+                            'cost': 1,
+                        },
+                        'trade/api/cmc/ticker': {
+                            'cost': 1,
+                        },
+                        'trade/api/cmc/trades/{pair}': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'trade/api/ccxt/balance': {'cost': 1},
-                        'trade/api/ccxt/order/{id}': {'cost': 1},
-                        'trade/api/ccxt/ordersOfUser': {'cost': 1},
-                        'trade/api/ccxt/tradesOfUser': {'cost': 1},
-                        'trade/api/transactionsOfUser': {'cost': 1},
+                        'trade/api/ccxt/balance': {
+                            'cost': 1,
+                        },
+                        'trade/api/ccxt/order/{id}': {
+                            'cost': 1,
+                        },
+                        'trade/api/ccxt/ordersOfUser': {
+                            'cost': 1,
+                        },
+                        'trade/api/ccxt/tradesOfUser': {
+                            'cost': 1,
+                        },
+                        'trade/api/transactionsOfUser': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'trade/api/ccxt/cancel-all-order': {'cost': 1},
-                        'trade/api/ccxt/cancelorder': {'cost': 1},
-                        'trade/api/ccxt/ordercreate': {'cost': 1},
+                        'trade/api/ccxt/cancel-all-order': {
+                            'cost': 1,
+                        },
+                        'trade/api/ccxt/cancelorder': {
+                            'cost': 1,
+                        },
+                        'trade/api/ccxt/ordercreate': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -340,24 +390,24 @@ class bitteam(Exchange, ImplicitAPI):
             },
             'exceptions': {
                 'exact': {
-                    '400002': BadSymbol,  # {"ok":false,"code":400002,"message":"An order cannot be created on a deactivated pair"}
-                    '401000': AuthenticationError,  # {"ok":false,"code":401000,"data": {},"message": "Missing authentication"}
-                    '403002': BadRequest,  # {"ok":false,"code":403002,"data":{},"message":"Order cannot be deleted, status does not match"}
-                    '404200': BadSymbol,  # {"ok":false,"code":404200,"data":{},"message":"Pair was not found"}
+                    '400002': BadSymbol,
+                    '401000': AuthenticationError,
+                    '403002': BadRequest,
+                    '404200': BadSymbol,
                 },
                 'broad': {
-                    'is not allowed': BadRequest,  # {"message":"\"createdAt\" is not allowed","path":["createdAt"],"type":"object.unknown","context":{"child":"createdAt","label":"createdAt","value":"DESC","key":"createdAt"}}
-                    'Insufficient funds': InsufficientFunds,  # {"ok":false,"code":450000,"data":null,"message":"Insufficient funds"}
-                    'Invalid request params input': BadRequest,  # {"ok":false,"code":400000,"data":{},"message":"Invalid request params input"}
-                    'must be a number': BadRequest,  # [ExchangeError] bitteam {"message":"\"currency\" must be a number","path":["currency"],"type":"number.base","context":{"label":"currency","value":"adsf","key":"currency"}}
-                    'must be a string': BadRequest,  # {"message":"\"pairId\" must be a string","path":["pairId"],"type":"string.base","context":{"label":"pairId","value":87,"key":"pairId"}}
-                    'must be of type': BadRequest,  # {"message":"\"order\" must be of type object","path":["order"],"type":"object.base","context":{"type":"object","label":"order","value":"107218781","key":"order"}}
-                    'must be one of': BadRequest,  # {"message":"\"resolution\" must be one of [1, 5, 15, 60, 1D]","path":["resolution"],"type":"any.only","context":{"valids":["1","5","15","60","1D"],"label":"resolution","value":"1d","key":"resolution"}}
-                    'Order not found': OrderNotFound,  # {"ok":false,"code":404300,"data":{},"message":"Order not found"}
-                    'Pair with pair name': BadSymbol,  # {"ok":false,"code":404000,"data":{"pairName":"ETH_USasdf"},"msg":"Pair with pair name ETH_USasdf was not found"}
-                    'pairName': BadSymbol,  # {"message":"\"pairName\" length must be at least 7 characters long","path":["pairName"],"type":"string.min","context":{"limit":7,"value":"ETH_US","label":"pairName","key":"pairName"}}
-                    'Service Unavailable': ExchangeNotAvailable,  # {"message":"Service Unavailable","code":403000,"ok":false}
-                    'Symbol ': BadSymbol,  # {"ok":false,"code":404000,"data":{},"message":"Symbol asdfasdfas was not found"}
+                    'is not allowed': BadRequest,
+                    'Insufficient funds': InsufficientFunds,
+                    'Invalid request params input': BadRequest,
+                    'must be a number': BadRequest,
+                    'must be a string': BadRequest,
+                    'must be of type': BadRequest,
+                    'must be one of': BadRequest,
+                    'Order not found': OrderNotFound,
+                    'Pair with pair name': BadSymbol,
+                    'pairName': BadSymbol,
+                    'Service Unavailable': ExchangeNotAvailable,
+                    'Symbol ': BadSymbol,
                 },
             },
         })
@@ -465,7 +515,7 @@ class bitteam(Exchange, ImplicitAPI):
     def parse_market(self, market: dict) -> Market:
         id = self.safe_string(market, 'name')
         numericId = self.safe_integer(market, 'id')
-        parts = id.split('_')
+        parts = (id).split('_')
         baseId = self.safe_string(parts, 0)
         quoteId = self.safe_string(parts, 1)
         base = self.safe_currency_code(baseId)
@@ -744,7 +794,7 @@ class bitteam(Exchange, ImplicitAPI):
                     'max': None,
                 },
             },
-            'type': typeRaw,  # 'crypto' or 'fiat'
+            'type': typeRaw,
             'networks': networks,
         })
 
@@ -798,7 +848,7 @@ class bitteam(Exchange, ImplicitAPI):
         data = self.safe_list(result, 'data', [])
         return self.parse_ohlcvs(data, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     {
         #         "t": 1669680000,
@@ -820,12 +870,12 @@ class bitteam(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://bit.team/trade/api/documentation#/CMC/getTradeApiCmcOrderbookPair
 
         :param str symbol: unified symbol of the market to fetch the order book for
-        :param int [limit]: the maximum amount of order book entries to return(default 100, max 200)
+        :param int [limit]: the maximum amount of order book entries to return (default 100, max 200)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
@@ -875,9 +925,9 @@ class bitteam(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
-        :param int [limit]: the maximum number of  orde structures to retrieve(default 10)
+        :param int [limit]: the maximum number of  orde structures to retrieve (default 10)
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: the status of the order - 'active', 'closed', 'cancelled', 'all', 'history'(default 'all')
+        :param str [params.type]: the status of the order - 'active', 'closed', 'cancelled', 'all', 'history' (default 'all')
         :returns Order[]: a list of `order structures <https://github.com/ccxt/ccxt/wiki/Manual#order-structure>`
         """
         if self.markets is None:
@@ -986,7 +1036,7 @@ class bitteam(Exchange, ImplicitAPI):
         https://bit.team/trade/api/documentation#/PRIVATE/getTradeApiCcxtOrderId
 
         :param int|str id: order id
-        :param str symbol: not used by fetchOrder()
+        :param str symbol: not used by fetchOrder ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://github.com/ccxt/ccxt/wiki/Manual#order-structure>`
         """
@@ -1047,7 +1097,7 @@ class bitteam(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch open orders for
-        :param int [limit]: the maximum number of open order structures to retrieve(default 10)
+        :param int [limit]: the maximum number of open order structures to retrieve (default 10)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Order[]: a list of `order structures <https://github.com/ccxt/ccxt/wiki/Manual#order-structure>`
         """
@@ -1066,7 +1116,7 @@ class bitteam(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
-        :param int [limit]: the maximum number of closed order structures to retrieve(default 10)
+        :param int [limit]: the maximum number of closed order structures to retrieve (default 10)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Order[]: a list of `order structures <https://github.com/ccxt/ccxt/wiki/Manual#order-structure>`
         """
@@ -1085,7 +1135,7 @@ class bitteam(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
-        :param int [limit]: the maximum number of canceled order structures to retrieve(default 10)
+        :param int [limit]: the maximum number of canceled order structures to retrieve (default 10)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a list of `order structures <https://github.com/ccxt/ccxt/wiki/Manual#order-structure>`
         """
@@ -1158,7 +1208,7 @@ class bitteam(Exchange, ImplicitAPI):
         https://bit.team/trade/api/documentation#/PRIVATE/postTradeApiCcxtCancelorder
 
         :param str id: order id
-        :param str symbol: not used by cancelOrder()
+        :param str symbol: not used by cancelOrder ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://github.com/ccxt/ccxt/wiki/Manual#order-structure>`
         """
@@ -1422,13 +1472,14 @@ class bitteam(Exchange, ImplicitAPI):
         #         ...
         #     ]
         #
+        return self.parse_summary_tickers(response, symbols)
+
+    def parse_summary_tickers(self, response: list | dict, symbols: Strings) -> Tickers:
         tickers = []
-        rawTickers = []
         if isinstance(response, list):
-            rawTickers = response
-        for i in range(0, len(rawTickers)):
-            ticker = self.parse_ticker(self.safe_dict(rawTickers, i, {}))
-            tickers.append(ticker)
+            for i in range(0, len(response)):
+                ticker = self.parse_ticker(self.safe_dict(response, i, {}))
+                tickers.append(ticker)
         return self.filter_by_array_tickers(tickers, 'symbol', symbols)
 
     def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
@@ -1811,7 +1862,7 @@ class bitteam(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch trades for
-        :param int [limit]: the maximum number of trades structures to retrieve(default 10)
+        :param int [limit]: the maximum number of trades structures to retrieve (default 10)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Trade[]: a list of `trade structures <https://github.com/ccxt/ccxt/wiki/Manual#trade-structure>`
         """
@@ -2153,7 +2204,7 @@ class bitteam(Exchange, ImplicitAPI):
 
         :param str [code]: unified currency code for the currency of the deposit/withdrawals
         :param int [since]: timestamp in ms of the earliest deposit/withdrawal
-        :param int [limit]: max number of deposit/withdrawals to return(default 10)
+        :param int [limit]: max number of deposit/withdrawals to return (default 10)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a list of `transaction structure <https://github.com/ccxt/ccxt/wiki/Manual#transaction-structure>`
         """
@@ -2353,7 +2404,7 @@ class bitteam(Exchange, ImplicitAPI):
             'deposit': 'deposit',
             'withdraw': 'withdrawal',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
@@ -2368,7 +2419,7 @@ class bitteam(Exchange, ImplicitAPI):
         endpoint = '/' + self.implode_params(path, params)
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + endpoint
         query = self.urlencode(request)
         requestBody = None
@@ -2390,9 +2441,14 @@ class bitteam(Exchange, ImplicitAPI):
             url += '?' + query
         bodyResolved = requestBody
         headersResolved = requestHeaders
-        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResolved,
+            'headers': headersResolved,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         if code != 200:

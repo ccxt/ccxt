@@ -113,11 +113,14 @@ impl Params {
         self.entries
     }
 
-    /// Like [`Params::into_value`] but an empty set stays an empty object
-    /// rather than collapsing to `Value::Null` — used when nesting, where the
-    /// key should still exist.
+    /// Move the entries into a typed dictionary. Unlike [`Params::into_value`], empty stays empty.
+    pub fn into_dict(self) -> crate::value::Dict {
+        std::sync::Arc::new(self.entries)
+    }
+
+    /// Nested objects must keep their key even when empty.
     pub(crate) fn into_value_object(self) -> Value {
-        Value::Dict(std::sync::Arc::new(self.entries))
+        Value::Dict(self.into_dict())
     }
 
     /// Lower to the dynamic representation the transpiled core consumes.
@@ -178,6 +181,15 @@ mod tests {
     fn empty_lowers_to_null() {
         assert!(matches!(Params::none().into_value(), Value::Null));
         assert!(Params::new().is_empty());
+    }
+
+    #[test]
+    fn typed_params_keep_empty_objects_order_and_values() {
+        assert!(Params::none().into_dict().is_empty());
+        let map = Params::new().with_int("z", 42).with_bool("a", true).into_dict();
+        assert!(map.keys().map(String::as_str).eq(["z", "a"]));
+        assert_eq!(map["z"], Value::Int(42));
+        assert_eq!(map["a"], Value::Bool(true));
     }
 
     #[test]

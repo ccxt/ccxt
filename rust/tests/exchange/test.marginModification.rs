@@ -2,34 +2,32 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testMarginModification(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value) {
-    let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("info".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("type".to_string(), Value::Str("add".into()));
-            m.insert("amount".to_string(), exchange.parse_number(Value::Str("0.1".into()), &[]));
-            m.insert("total".to_string(), exchange.parse_number(Value::Str("0.29934828".into()), &[]));
-            m.insert("code".to_string(), Value::Str("USDT".into()));
-            m.insert("symbol".to_string(), Value::Str("ADA/USDT:USDT".into()));
-            m.insert("status".to_string(), Value::Str("ok".into()));
-        m
-    });
-    let emptyAllowedFor: Value = Value::from(vec![Value::Str("status".into()), Value::Str("symbol".into()), Value::Str("code".into()), Value::Str("total".into()), Value::Str("amount".into())]);
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format, emptyAllowedFor]);
-    crate::tests_support::shared::assert_currency_code(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), entry.as_map().and_then(|__m| __m.get("code")).cloned().unwrap_or(Value::Null).clone()]);
-    //
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("amount".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("total".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("type".into()), Value::from(vec![Value::Str("add".into()), Value::Str("reduce".into()), Value::Str("set".into())])]);
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("status".into()), Value::from(vec![Value::Str("ok".into()), Value::Str("pending".into()), Value::Str("canceled".into()), Value::Str("failed".into())])]);
-    crate::tests_support::shared::assert_symbol(exchange.clone(), &[skippedProperties.clone(), method, entry, Value::Str("symbol".into())]);
+pub fn testMarginModification(exchange: &Value, skippedProperties: Option<&Dict>, method: &str, entry: Option<&Dict>) {
+    let format = Arc::new(IndexMap::from([("info".to_string(), Value::Map(IndexMap::new())), ("type".to_string(), Value::Str("add".into())), ("amount".to_string(), exchange.parse_number("0.1", &[])), ("total".to_string(), exchange.parse_number("0.29934828", &[])), ("code".to_string(), Value::Str("USDT".into())), ("symbol".to_string(), Value::Str("ADA/USDT:USDT".into())), ("status".to_string(), Value::Str("ok".into()))]));
+    let emptyAllowedFor = Arc::new(vec![Value::Str("status".into()), Value::Str("symbol".into()), Value::Str("code".into()), Value::Str("total".into()), Value::Str("amount".into())]);
+    shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
+    shared::assert_currency_code(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), entry.key_read("code")]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("amount".into()), Value::Str("0".into())]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("total".into()), Value::Str("0".into())]);
+    shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("type".into()), Value::Array(vec![Value::Str("add".into()), Value::Str("reduce".into()), Value::Str("set".into())])]);
+    shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("status".into()), Value::Array(vec![Value::Str("ok".into()), Value::Str("pending".into()), Value::Str("canceled".into()), Value::Str("failed".into())])]);
+    shared::assert_symbol(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("symbol".into())]);
 }

@@ -1,0 +1,92 @@
+---
+title: "How to calculate ROE on your OKX positions in Rust"
+description: "Fetch open swap positions on OKX with CCXT in Rust and compute each one's unrealized return on its notional value and on the margin posted."
+author: CCXT Team
+date: 2026-10-27T14:56:00Z
+tags: [tutorials, rust, okx, derivatives, positions]
+---
+
+The same profit looks very different depending on what you divide it by. Against the position's full value it may be 1%; against the margin you actually posted it may be 10%. This program shows both for the open swap positions on an OKX account.
+
+The return on margin is often called ROE, return on equity.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` in the environment. A read-only key is enough.
+
+```rust
+use std::env;
+
+use ccxt::{Config, ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut exchange = Okx::with_config(
+        Config::new()
+            .api_key(&env::var("OKX_API_KEY").expect("set OKX_API_KEY"))
+            .secret(&env::var("OKX_SECRET").expect("set OKX_SECRET"))
+            .password(&env::var("OKX_PASSPHRASE").expect("set OKX_PASSPHRASE")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let positions = exchange
+        .fetch_positions(None, Params::new().with_str("type", "swap"))
+        .await?;
+    let mut open = 0;
+    for p in &positions {
+        let contracts = p.contracts.unwrap_or(0.0);
+        if contracts == 0.0 {
+            continue;
+        }
+        open += 1;
+        let pnl = p.unrealized_pnl.unwrap_or(0.0);
+        // Return on the position's value, and on the margin actually posted.
+        let on_notional = p.notional.filter(|n| *n != 0.0).map(|n| pnl / n.abs() * 100.0);
+        let on_margin = p.collateral.filter(|c| *c > 0.0).map(|c| pnl / c * 100.0);
+        println!(
+            "{:<16} {:<5} {contracts} contracts, unrealized {pnl:+.2}",
+            p.symbol,
+            p.side.as_deref().unwrap_or("-")
+        );
+        println!(
+            "    notional {:?}, margin {:?}: {} on the position, {} on the margin",
+            p.notional,
+            p.collateral,
+            on_notional.map_or("n/a".to_string(), |v| format!("{v:+.2}%")),
+            on_margin.map_or("n/a".to_string(), |v| format!("{v:+.2}%"))
+        );
+    }
+    println!("{open} open swap positions");
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+BTC/USDT:USDT    long  12 contracts, unrealized +96.60
+    notional Some(6111.6), margin Some(611.2): +1.58% on the position, +15.80% on the margin
+1 open swap positions
+```
+
+The two percentages differ by the leverage: about ten times here.
+
+ROE is the number exchange apps show, and it flatters small moves. The return on notional is the actual price move in your favour. Both use the unrealized PnL, which is based on the mark price and excludes fees and funding already paid. A field the exchange does not report prints `n/a` instead of dividing by a missing number.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

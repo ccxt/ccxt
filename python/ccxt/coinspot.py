@@ -8,8 +8,8 @@ from ccxt.abstract.coinspot import ImplicitAPI
 import hashlib
 from ccxt.base.types import Balances, Bool, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
 from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -20,7 +20,7 @@ class coinspot(Exchange, ImplicitAPI):
         return self.deep_extend(super(coinspot, self).describe(), {
             'id': 'coinspot',
             'name': 'CoinSpot',
-            'countries': ['AU'],  # Australia
+            'countries': ['AU'],
             'rateLimit': 1000,
             'pro': False,
             'has': {
@@ -125,114 +125,413 @@ class coinspot(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'latest': {'cost': 1},
+                        'latest': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'post': {
-                        'orders': {'cost': 1},
-                        'orders/history': {'cost': 1},
-                        'my/coin/deposit': {'cost': 1},
-                        'my/coin/send': {'cost': 1},
-                        'quote/buy': {'cost': 1},
-                        'quote/sell': {'cost': 1},
-                        'my/balances': {'cost': 1},
-                        'my/orders': {'cost': 1},
-                        'my/buy': {'cost': 1},
-                        'my/sell': {'cost': 1},
-                        'my/buy/cancel': {'cost': 1},
-                        'my/sell/cancel': {'cost': 1},
-                        'ro/my/balances': {'cost': 1},
-                        'ro/my/balances/{cointype}': {'cost': 1},
-                        'ro/my/deposits': {'cost': 1},
-                        'ro/my/withdrawals': {'cost': 1},
-                        'ro/my/transactions': {'cost': 1},
-                        'ro/my/transactions/{cointype}': {'cost': 1},
-                        'ro/my/transactions/open': {'cost': 1},
-                        'ro/my/transactions/{cointype}/open': {'cost': 1},
-                        'ro/my/sendreceive': {'cost': 1},
-                        'ro/my/affiliatepayments': {'cost': 1},
-                        'ro/my/referralpayments': {'cost': 1},
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/history': {
+                            'cost': 1,
+                        },
+                        'my/coin/deposit': {
+                            'cost': 1,
+                        },
+                        'my/coin/send': {
+                            'cost': 1,
+                        },
+                        'quote/buy': {
+                            'cost': 1,
+                        },
+                        'quote/sell': {
+                            'cost': 1,
+                        },
+                        'my/balances': {
+                            'cost': 1,
+                        },
+                        'my/orders': {
+                            'cost': 1,
+                        },
+                        'my/buy': {
+                            'cost': 1,
+                        },
+                        'my/sell': {
+                            'cost': 1,
+                        },
+                        'my/buy/cancel': {
+                            'cost': 1,
+                        },
+                        'my/sell/cancel': {
+                            'cost': 1,
+                        },
+                        'ro/my/balances': {
+                            'cost': 1,
+                        },
+                        'ro/my/balances/{cointype}': {
+                            'cost': 1,
+                        },
+                        'ro/my/deposits': {
+                            'cost': 1,
+                        },
+                        'ro/my/withdrawals': {
+                            'cost': 1,
+                        },
+                        'ro/my/transactions': {
+                            'cost': 1,
+                        },
+                        'ro/my/transactions/{cointype}': {
+                            'cost': 1,
+                        },
+                        'ro/my/transactions/open': {
+                            'cost': 1,
+                        },
+                        'ro/my/transactions/{cointype}/open': {
+                            'cost': 1,
+                        },
+                        'ro/my/sendreceive': {
+                            'cost': 1,
+                        },
+                        'ro/my/affiliatepayments': {
+                            'cost': 1,
+                        },
+                        'ro/my/referralpayments': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'v2': {
                     'public': {
                         'get': {
-                            'latest': {'cost': 1},
-                            'latest/{cointype}': {'cost': 1},
-                            'latest/{cointype}/{markettype}': {'cost': 1},
-                            'buyprice/{cointype}': {'cost': 1},
-                            'buyprice/{cointype}/{markettype}': {'cost': 1},
-                            'sellprice/{cointype}': {'cost': 1},
-                            'sellprice/{cointype}/{markettype}': {'cost': 1},
-                            'orders/open/{cointype}': {'cost': 1},
-                            'orders/open/{cointype}/{markettype}': {'cost': 1},
-                            'orders/completed/{cointype}': {'cost': 1},
-                            'orders/completed/{cointype}/{markettype}': {'cost': 1},
-                            'orders/summary/completed/{cointype}': {'cost': 1},
-                            'orders/summary/completed/{cointype}/{markettype}': {'cost': 1},
+                            'latest': {
+                                'cost': 1,
+                            },
+                            'latest/{cointype}': {
+                                'cost': 1,
+                            },
+                            'latest/{cointype}/{markettype}': {
+                                'cost': 1,
+                            },
+                            'buyprice/{cointype}': {
+                                'cost': 1,
+                            },
+                            'buyprice/{cointype}/{markettype}': {
+                                'cost': 1,
+                            },
+                            'sellprice/{cointype}': {
+                                'cost': 1,
+                            },
+                            'sellprice/{cointype}/{markettype}': {
+                                'cost': 1,
+                            },
+                            'orders/open/{cointype}': {
+                                'cost': 1,
+                            },
+                            'orders/open/{cointype}/{markettype}': {
+                                'cost': 1,
+                            },
+                            'orders/completed/{cointype}': {
+                                'cost': 1,
+                            },
+                            'orders/completed/{cointype}/{markettype}': {
+                                'cost': 1,
+                            },
+                            'orders/summary/completed/{cointype}': {
+                                'cost': 1,
+                            },
+                            'orders/summary/completed/{cointype}/{markettype}': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'private': {
                         'post': {
-                            'status': {'cost': 1},
-                            'my/coin/deposit': {'cost': 1},
-                            'quote/buy/now': {'cost': 1},
-                            'quote/sell/now': {'cost': 1},
-                            'quote/swap/now': {'cost': 1},
-                            'my/buy': {'cost': 1},
-                            'my/buy/edit': {'cost': 1},
-                            'my/sell': {'cost': 1},
-                            'my/sell/edit': {'cost': 1},
-                            'my/buy/now': {'cost': 1},
-                            'my/buy/now/coinlist': {'cost': 1},
-                            'my/sell/now': {'cost': 1},
-                            'my/sell/now/coinlist': {'cost': 1},
-                            'my/swap/now': {'cost': 1},
-                            'my/buy/cancel': {'cost': 1},
-                            'my/buy/cancel/all': {'cost': 1},
-                            'my/sell/cancel': {'cost': 1},
-                            'my/sell/cancel/all': {'cost': 1},
-                            'my/coin/withdraw/senddetails': {'cost': 1},
-                            'my/coin/withdraw/send': {'cost': 1},
-                            'my/coin/withdraw/send/async': {'cost': 1},
-                            'my/coin/withdraw/send/status': {'cost': 1},
-                            'ro/status': {'cost': 1},
-                            'ro/orders/market/open': {'cost': 1},
-                            'ro/orders/market/completed': {'cost': 1},
-                            'ro/my/balances': {'cost': 1},
-                            'ro/my/balance/{cointype}': {'cost': 1},
-                            'ro/my/orders/market/open': {'cost': 1},
-                            'ro/my/orders/limit/open': {'cost': 1},
-                            'ro/my/orders/completed': {'cost': 1},
-                            'ro/my/orders/market/completed': {'cost': 1},
-                            'ro/my/sendreceive': {'cost': 1},
-                            'ro/my/deposits': {'cost': 1},
-                            'ro/my/withdrawals': {'cost': 1},
-                            'ro/my/affiliatepayments': {'cost': 1},
-                            'ro/my/referralpayments': {'cost': 1},
+                            'status': {
+                                'cost': 1,
+                            },
+                            'my/coin/deposit': {
+                                'cost': 1,
+                            },
+                            'quote/buy/now': {
+                                'cost': 1,
+                            },
+                            'quote/sell/now': {
+                                'cost': 1,
+                            },
+                            'quote/swap/now': {
+                                'cost': 1,
+                            },
+                            'my/buy': {
+                                'cost': 1,
+                            },
+                            'my/buy/edit': {
+                                'cost': 1,
+                            },
+                            'my/sell': {
+                                'cost': 1,
+                            },
+                            'my/sell/edit': {
+                                'cost': 1,
+                            },
+                            'my/buy/now': {
+                                'cost': 1,
+                            },
+                            'my/buy/now/coinlist': {
+                                'cost': 1,
+                            },
+                            'my/sell/now': {
+                                'cost': 1,
+                            },
+                            'my/sell/now/coinlist': {
+                                'cost': 1,
+                            },
+                            'my/swap/now': {
+                                'cost': 1,
+                            },
+                            'my/buy/cancel': {
+                                'cost': 1,
+                            },
+                            'my/buy/cancel/all': {
+                                'cost': 1,
+                            },
+                            'my/sell/cancel': {
+                                'cost': 1,
+                            },
+                            'my/sell/cancel/all': {
+                                'cost': 1,
+                            },
+                            'my/coin/withdraw/senddetails': {
+                                'cost': 1,
+                            },
+                            'my/coin/withdraw/send': {
+                                'cost': 1,
+                            },
+                            'my/coin/withdraw/send/async': {
+                                'cost': 1,
+                            },
+                            'my/coin/withdraw/send/status': {
+                                'cost': 1,
+                            },
+                            'ro/status': {
+                                'cost': 1,
+                            },
+                            'ro/orders/market/open': {
+                                'cost': 1,
+                            },
+                            'ro/orders/market/completed': {
+                                'cost': 1,
+                            },
+                            'ro/my/balances': {
+                                'cost': 1,
+                            },
+                            'ro/my/balance/{cointype}': {
+                                'cost': 1,
+                            },
+                            'ro/my/orders/market/open': {
+                                'cost': 1,
+                            },
+                            'ro/my/orders/limit/open': {
+                                'cost': 1,
+                            },
+                            'ro/my/orders/completed': {
+                                'cost': 1,
+                            },
+                            'ro/my/orders/market/completed': {
+                                'cost': 1,
+                            },
+                            'ro/my/sendreceive': {
+                                'cost': 1,
+                            },
+                            'ro/my/deposits': {
+                                'cost': 1,
+                            },
+                            'ro/my/withdrawals': {
+                                'cost': 1,
+                            },
+                            'ro/my/affiliatepayments': {
+                                'cost': 1,
+                            },
+                            'ro/my/referralpayments': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
             },
             'markets': {
-                'BTC/AUD': self.safe_market_structure({'id': 'btc', 'symbol': 'BTC/AUD', 'base': 'BTC', 'quote': 'AUD', 'baseId': 'btc', 'quoteId': 'aud', 'type': 'spot', 'spot': True}),
-                'BTC/USDT': self.safe_market_structure({'id': 'btc', 'symbol': 'BTC/USDT', 'base': 'BTC', 'quote': 'USDT', 'baseId': 'btc', 'quoteId': 'usdt', 'type': 'spot', 'spot': True}),
-                'USDT/AUD': self.safe_market_structure({'id': 'usdt', 'symbol': 'USDT/AUD', 'base': 'USDT', 'quote': 'AUD', 'baseId': 'usdt', 'quoteId': 'aud', 'type': 'spot', 'spot': True}),
-                'ETH/AUD': self.safe_market_structure({'id': 'eth', 'symbol': 'ETH/AUD', 'base': 'ETH', 'quote': 'AUD', 'baseId': 'eth', 'quoteId': 'aud', 'type': 'spot', 'spot': True}),
-                'ADA/AUD': self.safe_market_structure({'id': 'ada', 'symbol': 'ADA/AUD', 'base': 'ADA', 'quote': 'AUD', 'baseId': 'ada', 'quoteId': 'aud', 'type': 'spot', 'spot': True}),
-                'SOL/AUD': self.safe_market_structure({'id': 'sol', 'symbol': 'SOL/AUD', 'base': 'SOL', 'quote': 'AUD', 'baseId': 'sol', 'quoteId': 'aud', 'type': 'spot', 'spot': True}),
-                'XRP/AUD': self.safe_market_structure({'id': 'xrp', 'symbol': 'XRP/AUD', 'base': 'XRP', 'quote': 'AUD', 'baseId': 'xrp', 'quoteId': 'aud', 'type': 'spot', 'spot': True}),
-                'DOGE/AUD': self.safe_market_structure({'id': 'doge', 'symbol': 'DOGE/AUD', 'base': 'DOGE', 'quote': 'AUD', 'baseId': 'doge', 'quoteId': 'aud', 'type': 'spot', 'spot': True}),
-                'LTC/AUD': self.safe_market_structure({'id': 'ltc', 'symbol': 'LTC/AUD', 'base': 'LTC', 'quote': 'AUD', 'baseId': 'ltc', 'quoteId': 'aud', 'type': 'spot', 'spot': True}),
-                'XLM/AUD': self.safe_market_structure({'id': 'xlm', 'symbol': 'XLM/AUD', 'base': 'XLM', 'quote': 'AUD', 'baseId': 'xlm', 'quoteId': 'aud', 'type': 'spot', 'spot': True}),
-                'TRX/AUD': self.safe_market_structure({'id': 'trx', 'symbol': 'TRX/AUD', 'base': 'TRX', 'quote': 'AUD', 'baseId': 'trx', 'quoteId': 'aud', 'type': 'spot', 'spot': True}),
-                'EOS/AUD': self.safe_market_structure({'id': 'eos', 'symbol': 'EOS/AUD', 'base': 'EOS', 'quote': 'AUD', 'baseId': 'eos', 'quoteId': 'aud', 'type': 'spot', 'spot': True}),
-                'A/AUD': self.safe_market_structure({'id': 'eos', 'symbol': 'A/AUD', 'base': 'A', 'quote': 'AUD', 'baseId': 'eos', 'quoteId': 'aud', 'type': 'spot', 'spot': True}),
-                'NEO/AUD': self.safe_market_structure({'id': 'neo', 'symbol': 'NEO/AUD', 'base': 'NEO', 'quote': 'AUD', 'baseId': 'ans', 'quoteId': 'aud', 'type': 'spot', 'spot': True}),
-                'POWR/AUD': self.safe_market_structure({'id': 'powr', 'symbol': 'POWR/AUD', 'base': 'POWR', 'quote': 'AUD', 'baseId': 'powr', 'quoteId': 'aud', 'type': 'spot', 'spot': True}),
-                'GAS/AUD': self.safe_market_structure({'id': 'gas', 'symbol': 'GAS/AUD', 'base': 'GAS', 'quote': 'AUD', 'baseId': 'gas', 'quoteId': 'aud', 'type': 'spot', 'spot': True}),
-                'RHOC/AUD': self.safe_market_structure({'id': 'rhoc', 'symbol': 'RHOC/AUD', 'base': 'RHOC', 'quote': 'AUD', 'baseId': 'rhoc', 'quoteId': 'aud', 'type': 'spot', 'spot': True}),
+                'BTC/AUD': self.safe_market_structure({
+                    'id': 'btc',
+                    'symbol': 'BTC/AUD',
+                    'base': 'BTC',
+                    'quote': 'AUD',
+                    'baseId': 'btc',
+                    'quoteId': 'aud',
+                    'type': 'spot',
+                    'spot': True,
+                }),
+                'BTC/USDT': self.safe_market_structure({
+                    'id': 'btc',
+                    'symbol': 'BTC/USDT',
+                    'base': 'BTC',
+                    'quote': 'USDT',
+                    'baseId': 'btc',
+                    'quoteId': 'usdt',
+                    'type': 'spot',
+                    'spot': True,
+                }),
+                'USDT/AUD': self.safe_market_structure({
+                    'id': 'usdt',
+                    'symbol': 'USDT/AUD',
+                    'base': 'USDT',
+                    'quote': 'AUD',
+                    'baseId': 'usdt',
+                    'quoteId': 'aud',
+                    'type': 'spot',
+                    'spot': True,
+                }),
+                'ETH/AUD': self.safe_market_structure({
+                    'id': 'eth',
+                    'symbol': 'ETH/AUD',
+                    'base': 'ETH',
+                    'quote': 'AUD',
+                    'baseId': 'eth',
+                    'quoteId': 'aud',
+                    'type': 'spot',
+                    'spot': True,
+                }),
+                'ADA/AUD': self.safe_market_structure({
+                    'id': 'ada',
+                    'symbol': 'ADA/AUD',
+                    'base': 'ADA',
+                    'quote': 'AUD',
+                    'baseId': 'ada',
+                    'quoteId': 'aud',
+                    'type': 'spot',
+                    'spot': True,
+                }),
+                'SOL/AUD': self.safe_market_structure({
+                    'id': 'sol',
+                    'symbol': 'SOL/AUD',
+                    'base': 'SOL',
+                    'quote': 'AUD',
+                    'baseId': 'sol',
+                    'quoteId': 'aud',
+                    'type': 'spot',
+                    'spot': True,
+                }),
+                'XRP/AUD': self.safe_market_structure({
+                    'id': 'xrp',
+                    'symbol': 'XRP/AUD',
+                    'base': 'XRP',
+                    'quote': 'AUD',
+                    'baseId': 'xrp',
+                    'quoteId': 'aud',
+                    'type': 'spot',
+                    'spot': True,
+                }),
+                'DOGE/AUD': self.safe_market_structure({
+                    'id': 'doge',
+                    'symbol': 'DOGE/AUD',
+                    'base': 'DOGE',
+                    'quote': 'AUD',
+                    'baseId': 'doge',
+                    'quoteId': 'aud',
+                    'type': 'spot',
+                    'spot': True,
+                }),
+                'LTC/AUD': self.safe_market_structure({
+                    'id': 'ltc',
+                    'symbol': 'LTC/AUD',
+                    'base': 'LTC',
+                    'quote': 'AUD',
+                    'baseId': 'ltc',
+                    'quoteId': 'aud',
+                    'type': 'spot',
+                    'spot': True,
+                }),
+                'XLM/AUD': self.safe_market_structure({
+                    'id': 'xlm',
+                    'symbol': 'XLM/AUD',
+                    'base': 'XLM',
+                    'quote': 'AUD',
+                    'baseId': 'xlm',
+                    'quoteId': 'aud',
+                    'type': 'spot',
+                    'spot': True,
+                }),
+                'TRX/AUD': self.safe_market_structure({
+                    'id': 'trx',
+                    'symbol': 'TRX/AUD',
+                    'base': 'TRX',
+                    'quote': 'AUD',
+                    'baseId': 'trx',
+                    'quoteId': 'aud',
+                    'type': 'spot',
+                    'spot': True,
+                }),
+                'EOS/AUD': self.safe_market_structure({
+                    'id': 'eos',
+                    'symbol': 'EOS/AUD',
+                    'base': 'EOS',
+                    'quote': 'AUD',
+                    'baseId': 'eos',
+                    'quoteId': 'aud',
+                    'type': 'spot',
+                    'spot': True,
+                }),
+                'A/AUD': self.safe_market_structure({
+                    'id': 'eos',
+                    'symbol': 'A/AUD',
+                    'base': 'A',
+                    'quote': 'AUD',
+                    'baseId': 'eos',
+                    'quoteId': 'aud',
+                    'type': 'spot',
+                    'spot': True,
+                }),
+                'NEO/AUD': self.safe_market_structure({
+                    'id': 'neo',
+                    'symbol': 'NEO/AUD',
+                    'base': 'NEO',
+                    'quote': 'AUD',
+                    'baseId': 'ans',
+                    'quoteId': 'aud',
+                    'type': 'spot',
+                    'spot': True,
+                }),
+                'POWR/AUD': self.safe_market_structure({
+                    'id': 'powr',
+                    'symbol': 'POWR/AUD',
+                    'base': 'POWR',
+                    'quote': 'AUD',
+                    'baseId': 'powr',
+                    'quoteId': 'aud',
+                    'type': 'spot',
+                    'spot': True,
+                }),
+                'GAS/AUD': self.safe_market_structure({
+                    'id': 'gas',
+                    'symbol': 'GAS/AUD',
+                    'base': 'GAS',
+                    'quote': 'AUD',
+                    'baseId': 'gas',
+                    'quoteId': 'aud',
+                    'type': 'spot',
+                    'spot': True,
+                }),
+                'RHOC/AUD': self.safe_market_structure({
+                    'id': 'rhoc',
+                    'symbol': 'RHOC/AUD',
+                    'base': 'RHOC',
+                    'quote': 'AUD',
+                    'baseId': 'rhoc',
+                    'quoteId': 'aud',
+                    'type': 'spot',
+                    'spot': True,
+                }),
             },
             'commonCurrencies': {
                 'DRK': 'DASH',
@@ -270,13 +569,13 @@ class coinspot(Exchange, ImplicitAPI):
                         'marginMode': False,
                         'limit': None,
                         'daysBack': 100000,
-                        'untilDays': 100000,  # todo implement
+                        'untilDays': 100000,
                         'symbolRequired': False,
                     },
                     'fetchOrder': None,
-                    'fetchOpenOrders': None,  # todo implement
+                    'fetchOpenOrders': None,
                     'fetchOrders': None,
-                    'fetchClosedOrders': None,  # todo implement
+                    'fetchClosedOrders': None,
                     'fetchOHLCV': None,
                 },
                 'swap': {
@@ -292,11 +591,12 @@ class coinspot(Exchange, ImplicitAPI):
         })
 
     def parse_balance(self, response: dict) -> Balances:
-        result = {'info': response}
-        balances = self.safe_value_2(response, 'balance', 'balances')
-        if isinstance(balances, list):
-            rows = self.safe_list_2(response, 'balance', 'balances', [])
-            numRows = len(rows)
+        result = {
+            'info': response,
+        }
+        rows = self.safe_list_n(response, ['balance', 'balances'], [])
+        numRows = len(rows)
+        if numRows > 0:
             for i in range(0, numRows):
                 currencies = self.safe_dict(rows, i, {})
                 currencyIdsList = list(currencies.keys())
@@ -309,13 +609,13 @@ class coinspot(Exchange, ImplicitAPI):
                     if code is not None:
                         result[code] = account
         else:
-            balancesDict = self.safe_dict_2(response, 'balance', 'balances', {})
+            balancesDict = self.safe_dict_n(response, ['balance', 'balances'], {})
             currencyIdsMap = list(balancesDict.keys())
             for i in range(0, len(currencyIdsMap)):
                 currencyId = currencyIdsMap[i]
                 code = self.safe_currency_code(currencyId)
                 account = self.account()
-                account['total'] = self.safe_string(balances, currencyId)
+                account['total'] = self.safe_string(balancesDict, currencyId)
                 if code is not None:
                     result[code] = account
         return self.safe_balance(result)
@@ -332,11 +632,6 @@ class coinspot(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         method = self.safe_string(self.options, 'fetchBalance', 'privatePostMyBalances')
-        response = None
-        if (method == 'private_post_ro_my_balances') or (method == 'privatePostRoMyBalances'):
-            response = self.privatePostRoMyBalances(params)
-        else:
-            response = self.privatePostMyBalances(params)
         #
         # read-write api keys
         #
@@ -353,11 +648,15 @@ class coinspot(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
+        if (method == 'private_post_ro_my_balances') or (method == 'privatePostRoMyBalances'):
+            readOnly = self.privatePostRoMyBalances(params)
+            return self.parse_balance(readOnly)
+        response = self.privatePostMyBalances(params)
         return self.parse_balance(response)
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://www.coinspot.com.au/api#listopenorders
 
@@ -478,7 +777,7 @@ class coinspot(Exchange, ImplicitAPI):
         for i in range(0, len(ids)):
             id = ids[i]
             market = self.safe_market(id)
-            if self.safe_bool(market, 'spot', False):
+            if market['spot']:
                 symbol = self.safe_string(market, 'symbol', '')
                 result[symbol] = self.parse_ticker(self.safe_dict(prices, id, {}), market)
         return self.filter_by_array_tickers(result, 'symbol', symbols)
@@ -562,11 +861,15 @@ class coinspot(Exchange, ImplicitAPI):
         # }
         buyTrades = self.safe_list(response, 'buyorders', [])
         for i in range(0, len(buyTrades)):
-            buyTrades[i]['side'] = 'buy'
+            buyTrade = buyTrades[i]
+            buyTrade['side'] = 'buy'
+            buyTrades[i] = buyTrade
         sellTrades = self.safe_list(response, 'sellorders', [])
         for i in range(0, len(sellTrades)):
-            sellTrades[i]['side'] = 'sell'
-        trades = self.array_concat(buyTrades, sellTrades)
+            sellTrade = sellTrades[i]
+            sellTrade['side'] = 'sell'
+            sellTrades[i] = sellTrade
+        trades = (buyTrades + sellTrades)
         return self.parse_trades(trades, market, since, limit)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
@@ -663,19 +966,20 @@ class coinspot(Exchange, ImplicitAPI):
             'amount': amount,
             'rate': price,
         }
-        response: dict
-        if sideUpper == 'BUY':
-            response = self.privatePostMyBuy(self.extend(request, params))
-        elif sideUpper == 'SELL':
-            response = self.privatePostMySell(self.extend(request, params))
-        else:
-            raise NotSupported(self.id + ' createOrder only support buy/sell side')
         #
         # status - ok, error
         #
-        return self.safe_order({
-            'info': response,
-        })
+        if sideUpper == 'BUY':
+            buyResponse = self.privatePostMyBuy(self.extend(request, params))
+            return self.safe_order({
+                'info': buyResponse,
+            })
+        elif sideUpper == 'SELL':
+            sellResponse = self.privatePostMySell(self.extend(request, params))
+            return self.safe_order({
+                'info': sellResponse,
+            })
+        raise NotSupported(self.id + ' createOrder only support buy/sell side')
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -685,7 +989,7 @@ class coinspot(Exchange, ImplicitAPI):
         https://www.coinspot.com.au/api#cancelsellorder
 
         :param str id: order id
-        :param str symbol: not used by cancelOrder()
+        :param str symbol: not used by cancelOrder ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -696,19 +1000,20 @@ class coinspot(Exchange, ImplicitAPI):
         request = {
             'id': id,
         }
-        response: dict
-        if side == 'buy':
-            response = self.privatePostMyBuyCancel(self.extend(request, paramsOmitted))
-        else:
-            response = self.privatePostMySellCancel(self.extend(request, paramsOmitted))
         #
         # status - ok, error
         #
+        if side == 'buy':
+            buyResponse = self.privatePostMyBuyCancel(self.extend(request, paramsOmitted))
+            return self.safe_order({
+                'info': buyResponse,
+            })
+        sellResponse = self.privatePostMySellCancel(self.extend(request, paramsOmitted))
         return self.safe_order({
-            'info': response,
+            'info': sellResponse,
         })
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         status = self.safe_string(response, 'status')
@@ -735,16 +1040,23 @@ class coinspot(Exchange, ImplicitAPI):
             fullPath = '/' + api[0] + endpoint
         apiUrl = self.safe_string(self.urls['api'], accessType)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + fullPath
         if accessType == 'private':
             self.check_required_credentials()
             # coinspot requires an increasing nonce
             nonce = self.incrementing_nonce()
-            requestBody = self.json(self.extend({'nonce': nonce}, params))
+            requestBody = self.json(self.extend({
+                'nonce': nonce,
+            }, params))
             requestHeaders = {
                 'Content-Type': 'application/json',
                 'key': self.apiKey,
                 'sign': self.hmac(self.encode(requestBody), self.encode(self.secret), hashlib.sha512),
             }
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }

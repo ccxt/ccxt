@@ -45,7 +45,6 @@ function test_fetch_trades($exchange, $skipped_properties, $symbol) {
     return true;
 }
 
-
 function helper_test_fetch_trades_side_sequence($exchange, $skipped_properties, $symbol, $method, $trades) {
     //
     // Check whether returned trades are sorted correctly by side - multi-trade orders at the same

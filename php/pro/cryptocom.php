@@ -6,11 +6,12 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
-use ccxt\ArgumentsRequired;
 use ccxt\NetworkError;
 use ccxt\ChecksumError;
+use ccxt\ArgumentsRequired;
+use ccxt\ExchangeError;
+use ccxt\AuthenticationError;
+use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
@@ -54,19 +55,18 @@ class cryptocom extends \ccxt\async\cryptocom {
             ),
             'options' => array(
                 'watchPositions' => array(
-                    'fetchPositionsSnapshot' => true, // or false
-                    'awaitPositionsSnapshot' => true, // whether to wait for the positions snapshot before providing updates
+                    'fetchPositionsSnapshot' => true,
+                    'awaitPositionsSnapshot' => true,
                 ),
                 'watchOrderBook' => array(
                     'checksum' => true,
                 ),
             ),
-            'streaming' => array(
-            ),
+            'streaming' => array(),
         ));
     }
 
-    public function pong(Client $client, array $message) {
+    public function pong(Client $client, array $message): PromiseInterface {
         return Async\async(self::do_pong(...))($client, $message);
     }
 
@@ -77,7 +77,10 @@ class cryptocom extends \ccxt\async\cryptocom {
         //     "code": 0
         // }
         try {
-            Async\await($client->send(array( 'id' => $this->safe_integer($message, 'id'), 'method' => 'public/respond-heartbeat' )));
+            Async\await($client->send(array(
+                'id' => $this->safe_integer($message, 'id'),
+                'method' => 'public/respond-heartbeat',
+            )));
         } catch (Exception $e) {
             $error = new NetworkError($this->id . ' pong failed with error ' . $this->exception_message($e));
             $client->reset($error);
@@ -94,14 +97,14 @@ class cryptocom extends \ccxt\async\cryptocom {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#book-instrument_name
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->bookSubscriptionType] The subscription type. Allowed values => SNAPSHOT full snapshot. This is the default if not specified. SNAPSHOT_AND_UPDATE delta updates
-         * @param {int} [$params->bookUpdateFrequency] Book update interval in ms. Allowed values => 100 for snapshot subscription 10 for delta subscription
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {string} [$params.bookSubscriptionType] The subscription type. Allowed values: SNAPSHOT full snapshot. This is the default if not specified. SNAPSHOT_AND_UPDATE delta updates
+         * @param {int} [$params.bookUpdateFrequency] Book update interval in ms. Allowed values: 100 for snapshot subscription 10 for delta subscription
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
-        return Async\await($this->watch_order_book_for_symbols(array( $symbol ), $limit, $params));
+        return Async\await($this->watch_order_book_for_symbols(array($symbol), $limit, $params));
     }
 
     public function un_watch_order_book(string $symbol, $params = array()): PromiseInterface {
@@ -114,13 +117,13 @@ class cryptocom extends \ccxt\async\cryptocom {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#book-instrument_name
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->bookSubscriptionType] The subscription type. Allowed values => SNAPSHOT full snapshot. This is the default if not specified. SNAPSHOT_AND_UPDATE delta updates
-         * @param {int} [$params->bookUpdateFrequency] Book update interval in ms. Allowed values => 100 for snapshot subscription 10 for delta subscription
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {string} [$params.bookSubscriptionType] The subscription type. Allowed values: SNAPSHOT full snapshot. This is the default if not specified. SNAPSHOT_AND_UPDATE delta updates
+         * @param {int} [$params.bookUpdateFrequency] Book update interval in ms. Allowed values: 100 for snapshot subscription 10 for delta subscription
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
-        return Async\await($this->un_watch_order_book_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_order_book_for_symbols(array($symbol), $params));
     }
 
     public function watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()): PromiseInterface {
@@ -133,12 +136,12 @@ class cryptocom extends \ccxt\async\cryptocom {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#book-instrument_name
          *
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->bookSubscriptionType] The subscription type. Allowed values => SNAPSHOT full snapshot. This is the default if not specified. SNAPSHOT_AND_UPDATE delta updates
-         * @param {int} [$params->bookUpdateFrequency] Book update interval in ms. Allowed values => 100 for snapshot subscription 10 for delta subscription
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {string} [$params.bookSubscriptionType] The subscription type. Allowed values: SNAPSHOT full snapshot. This is the default if not specified. SNAPSHOT_AND_UPDATE delta updates
+         * @param {int} [$params.bookUpdateFrequency] Book update interval in ms. Allowed values: 100 for snapshot subscription 10 for delta subscription
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -158,14 +161,18 @@ class cryptocom extends \ccxt\async\cryptocom {
         list($bookSubscriptionType2, $paramsBookSubscriptionType2) = $this->handle_option_string_and_params($paramsBookSubscriptionType, 'watchOrderBookForSymbols', 'bookSubscriptionType', $bookSubscriptionType);
         $bookParams = $this->safe_dict($paramsBookSubscriptionType2, 'params', array());
         $bookParams['bookSubscriptionType'] = $bookSubscriptionType2;
-        $paramsWithBook = $this->extend($paramsBookSubscriptionType2, array( 'params' => $bookParams ));
+        $paramsWithBook = $this->extend($paramsBookSubscriptionType2, array(
+            'params' => $bookParams,
+        ));
         list($bookUpdateFrequency, $paramsBookUpdateFrequency) = $this->handle_option_string_and_params($paramsWithBook, 'watchOrderBook', 'bookUpdateFrequency');
         list($bookUpdateFrequency2, $paramsBookUpdateFrequency2) = $this->handle_option_string_and_params($paramsBookUpdateFrequency, 'watchOrderBookForSymbols', 'bookUpdateFrequency', $bookUpdateFrequency);
         $frequencyParams = $this->safe_dict($paramsBookUpdateFrequency2, 'params', array());
         if ($bookUpdateFrequency2 !== null) {
             $frequencyParams['bookSubscriptionType'] = $bookUpdateFrequency2;
         }
-        $paramsWithFrequency = $this->extend($paramsBookUpdateFrequency2, array( 'params' => $frequencyParams ));
+        $paramsWithFrequency = $this->extend($paramsBookUpdateFrequency2, array(
+            'params' => $frequencyParams,
+        ));
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $symbol = $symbolsNormalized[$i];
             $market = $this->market($symbol);
@@ -177,7 +184,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         return $orderbook->limit();
     }
 
-    public function un_watch_order_book_for_symbols(array $symbols, $params = array()) {
+    public function un_watch_order_book_for_symbols(array $symbols, $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_order_book_for_symbols(...))($symbols, $params);
     }
 
@@ -187,12 +194,12 @@ class cryptocom extends \ccxt\async\cryptocom {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#book-instrument_name
          *
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->limit] orderbook $limit, default is 50
-         * @param {string} [$params->bookSubscriptionType] The subscription type. Allowed values => SNAPSHOT full snapshot. This is the default if not specified. SNAPSHOT_AND_UPDATE delta updates
-         * @param {int} [$params->bookUpdateFrequency] Book update interval in ms. Allowed values => 100 for snapshot subscription 10 for delta subscription
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {int} [$params.limit] orderbook limit, default is 50
+         * @param {string} [$params.bookSubscriptionType] The subscription type. Allowed values: SNAPSHOT full snapshot. This is the default if not specified. SNAPSHOT_AND_UPDATE delta updates
+         * @param {int} [$params.bookUpdateFrequency] Book update interval in ms. Allowed values: 100 for snapshot subscription 10 for delta subscription
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -210,38 +217,42 @@ class cryptocom extends \ccxt\async\cryptocom {
         list($bookSubscriptionType2, $paramsBookSubscriptionType2) = $this->handle_option_string_and_params($paramsBookSubscriptionType, 'watchOrderBookForSymbols', 'bookSubscriptionType', $bookSubscriptionType);
         $bookParams = $this->safe_dict($paramsBookSubscriptionType2, 'params', array());
         $bookParams['bookSubscriptionType'] = $bookSubscriptionType2;
-        $paramsWithBook = $this->extend($paramsBookSubscriptionType2, array( 'params' => $bookParams ));
+        $paramsWithBook = $this->extend($paramsBookSubscriptionType2, array(
+            'params' => $bookParams,
+        ));
         list($bookUpdateFrequency, $paramsBookUpdateFrequency) = $this->handle_option_string_and_params($paramsWithBook, 'watchOrderBook', 'bookUpdateFrequency');
         list($bookUpdateFrequency2, $paramsBookUpdateFrequency2) = $this->handle_option_string_and_params($paramsBookUpdateFrequency, 'watchOrderBookForSymbols', 'bookUpdateFrequency', $bookUpdateFrequency);
         $frequencyParams = $this->safe_dict($paramsBookUpdateFrequency2, 'params', array());
         if ($bookUpdateFrequency2 !== null) {
             $frequencyParams['bookSubscriptionType'] = $bookUpdateFrequency2;
         }
-        $paramsWithFrequency = $this->extend($paramsBookUpdateFrequency2, array( 'params' => $frequencyParams ));
+        $paramsWithFrequency = $this->extend($paramsBookUpdateFrequency2, array(
+            'params' => $frequencyParams,
+        ));
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $symbol = $symbolsNormalized[$i];
             $market = $this->market($symbol);
             $subMessageHashes[] = 'orderbook:' . $market['symbol'];
             $messageHashes[] = 'unsubscribe:orderbook:' . $market['symbol'];
-            $topics[] = 'book.' . $this->safe_string($market, 'id', '') . '.' . (string) $limit;
+            $topics[] = 'book.' . $this->safe_string($market, 'id', '') . '.' . ((string) $limit);
         }
         return Async\await($this->un_watch_public_multiple('orderbook', $symbolsNormalized, $messageHashes, $subMessageHashes, $topics, $paramsWithFrequency));
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $price = $this->safe_float($delta, 0);
         $amount = $this->safe_float($delta, 1);
         $count = $this->safe_integer($delta, 2);
-        $bookside->storeArray(array( $price, $amount, $count ));
+        $bookside->storeArray(array($price, $amount, $count));
     }
 
-    public function handle_deltas(mixed $bookside, array $deltas) {
+    public function handle_deltas(mixed $bookside, array $deltas): void {
         for ($i = 0; $i < count($deltas); $i++) {
             $this->handle_delta($bookside, $this->safe_list($deltas, $i));
         }
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // snapshot
         //    {
@@ -310,7 +321,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         $channel = $this->safe_string($message, 'channel');
         $nonce = $this->safe_integer_2($data, 'u', 's');
         $books = $data;
-        if ($channel === 'book') {  // snapshot
+        if ($channel === 'book') {
             $orderbook->reset(array());
             $orderbook['symbol'] = $symbol;
             $orderbook['timestamp'] = $timestamp;
@@ -341,34 +352,34 @@ class cryptocom extends \ccxt\async\cryptocom {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#trade-instrument_name
          *
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
-        return Async\await($this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params));
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $params));
     }
 
-    public function un_watch_trades(string $symbol, $params = array()) {
+    public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_trades(...))($symbol, $params);
     }
 
     private function do_un_watch_trades(string $symbol, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#trade-instrument_name
          *
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
-        return Async\await($this->un_watch_trades_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_trades_for_symbols(array($symbol), $params));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -377,15 +388,15 @@ class cryptocom extends \ccxt\async\cryptocom {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#trade-instrument_name
          *
-         * @param {string[]} $symbols unified $symbol of the $market to fetch $trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -413,13 +424,13 @@ class cryptocom extends \ccxt\async\cryptocom {
 
     private function do_un_watch_trades_for_symbols(array $symbols, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#trade-instrument_name
          *
-         * @param {string[]} [$symbols] list of unified $market $symbols to unwatch trades for
+         * @param {string[]} [$symbols] list of unified market symbols to unwatch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -437,7 +448,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         return Async\await($this->un_watch_public_multiple('trades', $symbolsNormalized, $messageHashes, $topics, $topics, $params));
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         // {
         //     "code": 0,
@@ -468,12 +479,11 @@ class cryptocom extends \ccxt\async\cryptocom {
         $symbolSpecificMessageHash = $this->safe_string($message, 'subscription');
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $stored = $this->trades[$symbol];
         $data = $this->safe_list($message, 'data', array());
         $dataLength = count($data);
         if ($dataLength === 0) {
@@ -481,7 +491,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         }
         $parsedTrades = $this->parse_trades($data, $market);
         for ($j = 0; $j < count($parsedTrades); $j++) {
-            $stored->append($this->safe_dict($parsedTrades, $j));
+            $stored->append($parsedTrades[$j]);
         }
         $channelName = $this->safe_string($message, 'channel', '');
         $marketIdName = $this->safe_string($message, 'instrument_name', '');
@@ -496,15 +506,15 @@ class cryptocom extends \ccxt\async\cryptocom {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#user-trade-instrument_name
          *
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -513,7 +523,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
+            $symbolResolved = $market['symbol'];
         }
         $messageHash = 'user.trade';
         if ($market !== null) {
@@ -533,13 +543,13 @@ class cryptocom extends \ccxt\async\cryptocom {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#ticker-instrument_name
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -554,13 +564,13 @@ class cryptocom extends \ccxt\async\cryptocom {
 
     private function do_un_watch_ticker(string $symbol, $params = array()) {
         /**
-         * unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#ticker-instrument_name
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -568,7 +578,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         $market = $this->market($symbol);
         $subMessageHash = 'ticker.' . $this->safe_string($market, 'id', '');
         $messageHash = 'unsubscribe:ticker:' . $market['symbol'];
-        return Async\await($this->un_watch_public_multiple('ticker', array( $market['symbol'] ), array( $messageHash ), array( $subMessageHash ), array( $subMessageHash ), $params));
+        return Async\await($this->un_watch_public_multiple('ticker', array($market['symbol']), array($messageHash), array($subMessageHash), array($subMessageHash), $params));
     }
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -577,13 +587,13 @@ class cryptocom extends \ccxt\async\cryptocom {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * watches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
          *
-         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#$ticker-instrument_name
+         * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#ticker-instrument_name
          *
-         * @param {string[]} $symbols unified $symbol of the market to fetch the $ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -625,9 +635,9 @@ class cryptocom extends \ccxt\async\cryptocom {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#ticker-instrument_name
          *
-         * @param {string[]} $symbols unified $symbol of the market to fetch the ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -643,7 +653,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         return Async\await($this->un_watch_public_multiple('ticker', $symbolsNormalized, $messageHashes, $subMessageHashes, $subMessageHashes, $params));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //     {
         //       "instrument_name": "ETHUSD-PERP",
@@ -676,7 +686,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         for ($i = 0; $i < count($data); $i++) {
             $ticker = $this->safe_dict($data, $i, array());
             $parsed = $this->parse_ws_ticker($ticker, $market);
-            $symbol = $this->safe_string($parsed, 'symbol');
+            $symbol = $parsed['symbol'];
             if ($symbol !== null) {
                 $this->tickers[$symbol] = $parsed;
             }
@@ -707,26 +717,37 @@ class cryptocom extends \ccxt\async\cryptocom {
         $marketResolved = $this->safe_market($marketId, $market, '_');
         $quote = $this->safe_string($marketResolved, 'quote');
         $last = $this->safe_string($ticker, 'a');
+        $symbol = $marketResolved['symbol'];
+        $datetime = $this->iso8601($timestamp);
+        $high = $this->safe_number($ticker, 'h');
+        $low = $this->safe_number($ticker, 'l');
+        $bid = $this->safe_number($ticker, 'b');
+        $bidVolume = $this->safe_number($ticker, 'bs');
+        $ask = $this->safe_number($ticker, 'k');
+        $askVolume = $this->safe_number($ticker, 'ks');
+        $percentage = Precise::string_mul($this->safe_string($ticker, 'c'), '100');
+        $baseVolume = $this->safe_string($ticker, 'v');
+        $quoteVolume = ($quote === 'USD') ? $this->safe_string($ticker, 'vv') : null;
         return $this->safe_ticker(array(
-            'symbol' => $marketResolved['symbol'],
+            'symbol' => $symbol,
             'timestamp' => $timestamp,
-            'datetime' => $this->iso8601($timestamp),
-            'high' => $this->safe_number($ticker, 'h'),
-            'low' => $this->safe_number($ticker, 'l'),
-            'bid' => $this->safe_number($ticker, 'b'),
-            'bidVolume' => $this->safe_number($ticker, 'bs'),
-            'ask' => $this->safe_number($ticker, 'k'),
-            'askVolume' => $this->safe_number($ticker, 'ks'),
+            'datetime' => $datetime,
+            'high' => $high,
+            'low' => $low,
+            'bid' => $bid,
+            'bidVolume' => $bidVolume,
+            'ask' => $ask,
+            'askVolume' => $askVolume,
             'vwap' => null,
             'open' => null,
             'close' => $last,
             'last' => $last,
             'previousClose' => null,
             'change' => null,
-            'percentage' => $this->safe_string($ticker, 'c'),
+            'percentage' => $percentage,
             'average' => null,
-            'baseVolume' => $this->safe_string($ticker, 'v'),
-            'quoteVolume' => ($quote === 'USD') ? $this->safe_string($ticker, 'vv') : null,
+            'baseVolume' => $baseVolume,
+            'quoteVolume' => $quoteVolume,
             'info' => $ticker,
         ), $marketResolved);
     }
@@ -737,13 +758,12 @@ class cryptocom extends \ccxt\async\cryptocom {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#ticker-instrument_name
          *
-         * watches best bid & ask for $symbols
-         * @param {string[]} $symbols unified $symbol of the market to fetch the ticker for
+         * watches best bid & ask for symbols
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -777,7 +797,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         return $this->filter_by_array($this->bidsasks, 'symbol', $symbolsNormalized);
     }
 
-    public function handle_bid_ask(Client $client, array $message) {
+    public function handle_bid_ask(Client $client, array $message): void {
         $data = $this->safe_list($message, 'data', array());
         $ticker = $this->safe_dict($data, 0, array());
         $parsedTicker = $this->parse_ws_bid_ask($ticker);
@@ -812,11 +832,11 @@ class cryptocom extends \ccxt\async\cryptocom {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#candlestick-time_frame-instrument_name
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -842,11 +862,11 @@ class cryptocom extends \ccxt\async\cryptocom {
 
     private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
-         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#candlestick-time_frame-instrument_name
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
@@ -859,12 +879,14 @@ class cryptocom extends \ccxt\async\cryptocom {
         $subMessageHash = 'candlestick.' . $interval . '.' . $this->safe_string($market, 'id', '');
         $messageHash = 'unsubscribe:ohlcv:' . $market['symbol'] . ':' . $timeframe;
         $subExtend = array(
-            'symbolsAndTimeframes' => array( array( $market['symbol'], $timeframe ) ),
+            'symbolsAndTimeframes' => array(
+                array($market['symbol'], $timeframe),
+            ),
         );
-        return Async\await($this->un_watch_public_multiple('ohlcv', array( $market['symbol'] ), array( $messageHash ), array( $subMessageHash ), array( $subMessageHash ), $params, $subExtend));
+        return Async\await($this->un_watch_public_multiple('ohlcv', array($market['symbol']), array($messageHash), array($subMessageHash), array($subMessageHash), $params, $subExtend));
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //  {
         //       "instrument_name": "BTC_USDT",
@@ -881,18 +903,19 @@ class cryptocom extends \ccxt\async\cryptocom {
         $symbol = $market['symbol'];
         $interval = $this->safe_string($message, 'interval');
         $timeframe = $this->find_timeframe($interval);
-        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-        $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
-        if ($stored === null) {
-            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            if ($symbol !== null && $timeframe !== null) {
-                $this->ohlcvs[$symbol][$timeframe] = $stored;
-            }
+        if (($symbol === null) || ($timeframe === null)) {
+            return;
         }
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
+            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
+        }
+        $stored = $this->ohlcvs[$symbol][$timeframe];
         $data = $this->safe_list($message, 'data', array());
         for ($i = 0; $i < count($data); $i++) {
-            $tick = $this->safe_dict($data, $i);
+            $tick = $this->safe_dict($data, $i, array());
             $parsed = $this->parse_ohlcv($tick, $market);
             $stored->append($parsed);
         }
@@ -905,15 +928,15 @@ class cryptocom extends \ccxt\async\cryptocom {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#user-order-instrument_name
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -922,7 +945,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
+            $symbolResolved = $market['symbol'];
         }
         $messageHash = 'user.order';
         if ($market !== null) {
@@ -936,7 +959,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_orders(Client $client, array $message, ?array $subscription = null) {
+    public function handle_orders(Client $client, array $message, ?array $subscription = null): void {
         //
         //    {
         //        "method": "subscribe",
@@ -998,7 +1021,7 @@ class cryptocom extends \ccxt\async\cryptocom {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#user-position_balance
          *
-         * @param {string[]} [$symbols] list of unified market $symbols to watch positions for
+         * @param {string[]} [$symbols] list of unified market symbols to watch positions for
          * @param {int} [$since] the earliest time in ms to fetch positions for
          * @param {int} [$limit] the maximum number of positions to retrieve
          * @param {array} $params extra parameters specific to the exchange API endpoint
@@ -1013,7 +1036,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         $request = array(
             'method' => 'subscribe',
             'params' => array(
-                'channels' => array( 'user.position_balance' ),
+                'channels' => array('user.position_balance'),
             ),
             'nonce' => $id,
         );
@@ -1040,7 +1063,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         return $this->filter_by_symbols_since_limit($this->positions, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function set_positions_cache(Client $client, mixed $type, ?array $symbols = null) {
+    public function set_positions_cache(Client $client, ?array $type, ?array $symbols = null): void {
         $fetchPositionsSnapshot = $this->handle_option('watchPositions', 'fetchPositionsSnapshot', false);
         if ($fetchPositionsSnapshot === true) {
             $messageHash = 'fetchPositionsSnapshot';
@@ -1053,7 +1076,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         }
     }
 
-    public function load_positions_snapshot(Client $client, string $messageHash) {
+    public function load_positions_snapshot(Client $client, string $messageHash): PromiseInterface {
         return Async\async(self::do_load_positions_snapshot(...))($client, $messageHash);
     }
 
@@ -1076,7 +1099,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         }
     }
 
-    public function handle_positions(Client $client, array $message) {
+    public function handle_positions(Client $client, array $message): void {
         //
         //    {
         //        "subscription": "user.position_balance",
@@ -1142,13 +1165,13 @@ class cryptocom extends \ccxt\async\cryptocom {
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#user-balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         $messageHash = 'user.balance';
         return Async\await($this->watch_private_subscribe($messageHash, $params));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //     {
         //         "id": 1,
@@ -1223,17 +1246,16 @@ class cryptocom extends \ccxt\async\cryptocom {
 
     private function do_create_order_ws(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-create-order
          *
          * create a trade order
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1257,15 +1279,15 @@ class cryptocom extends \ccxt\async\cryptocom {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-amend-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified market $symbol of the order to edit
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol of the order to edit
          * @param {string} [$type] not used by cryptocom editOrder
          * @param {string} [$side] not used by cryptocom editOrder
          * @param {float} $amount (mandatory) how much of the currency you want to trade in units of the base currency
-         * @param {float} $price (mandatory) the $price for the order, in units of the quote currency, ignored in market orders
+         * @param {float} $price (mandatory) the price for the order, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] the original client order $id of the order to edit, required if $id is not provided
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] the original client order id of the order to edit, required if id is not provided
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1279,7 +1301,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         return Async\await($this->watch_private_request($messageHash, $request));
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         //    {
         //        "id": 1,
@@ -1307,10 +1329,10 @@ class cryptocom extends \ccxt\async\cryptocom {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-cancel-order
          *
-         * @param {string} $id the order $id of the order to cancel
-         * @param {string} [$symbol] unified $symbol of the market the order was made in
+         * @param {string} $id the order id of the order to cancel
+         * @param {string} [$symbol] unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1336,9 +1358,9 @@ class cryptocom extends \ccxt\async\cryptocom {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-cancel-all-orders
          *
-         * @param {string} $symbol unified $market $symbol of the orders to cancel
+         * @param {string} $symbol unified market symbol of the orders to cancel
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} Returns exchange raw message array(@link https://docs.ccxt.com/?id=order-structure)
+         * @return {array} Returns exchange raw message {@link https://docs.ccxt.com/?id=order-structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1357,7 +1379,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         return Async\await($this->watch_private_request($messageHash, $request));
     }
 
-    public function handle_cancel_all_orders(Client $client, array $message) {
+    public function handle_cancel_all_orders(Client $client, array $message): void {
         //
         //    {
         //        "id": 1688914586647,
@@ -1369,7 +1391,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         $client->resolve($message, $messageHash);
     }
 
-    public function watch_public(?string $messageHash, $params = array()) {
+    public function watch_public(?string $messageHash, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_public(...))($messageHash, $params);
     }
 
@@ -1379,7 +1401,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         $request = array(
             'method' => 'subscribe',
             'params' => array(
-                'channels' => array( $messageHash ),
+                'channels' => array($messageHash),
             ),
             'nonce' => $id,
         );
@@ -1387,7 +1409,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
     }
 
-    public function watch_public_multiple(array $messageHashes, array $topics, $params = array()) {
+    public function watch_public_multiple(array $messageHashes, array $topics, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_public_multiple(...))($messageHashes, $topics, $params);
     }
 
@@ -1404,7 +1426,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         return Async\await($this->watch_multiple($url, $messageHashes, $this->deep_extend($request, $params), $messageHashes));
     }
 
-    public function un_watch_public_multiple(string $topic, array $symbols, array $messageHashes, array $subMessageHashes, array $topics, $params = array(), array $subExtend = array()) {
+    public function un_watch_public_multiple(string $topic, array $symbols, array $messageHashes, array $subMessageHashes, array $topics, $params = array(), array $subExtend = array()): PromiseInterface {
         return Async\async(self::do_un_watch_public_multiple(...))($topic, $symbols, $messageHashes, $subMessageHashes, $topics, $params, $subExtend);
     }
 
@@ -1429,11 +1451,11 @@ class cryptocom extends \ccxt\async\cryptocom {
         return Async\await($this->watch_multiple($url, $messageHashes, $this->deep_extend($request, $params), $messageHashes, $this->extend($subscription, $subExtend)));
     }
 
-    public function watch_private_request(float $nonce, $params = array()) {
+    public function watch_private_request(int $nonce, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_private_request(...))($nonce, $params);
     }
 
-    private function do_watch_private_request(float $nonce, $params = array()) {
+    private function do_watch_private_request(int $nonce, $params = array()) {
         Async\await($this->authenticate());
         $url = $this->urls['api']['ws']['private'];
         $request = array(
@@ -1444,7 +1466,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         return Async\await($this->watch($url, $this->number_to_string($nonce), $message, true));
     }
 
-    public function watch_private_subscribe(?string $messageHash, $params = array()) {
+    public function watch_private_subscribe(?string $messageHash, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_private_subscribe(...))($messageHash, $params);
     }
 
@@ -1455,7 +1477,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         $request = array(
             'method' => 'subscribe',
             'params' => array(
-                'channels' => array( $messageHash ),
+                'channels' => array($messageHash),
             ),
             'nonce' => $id,
         );
@@ -1499,7 +1521,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         }
     }
 
-    public function handle_subscribe(Client $client, array $message) {
+    public function handle_subscribe(Client $client, array $message): void {
         $methods = array(
             'candlestick' => array($this, 'handle_ohlcv'),
             'ticker' => array($this, 'handle_ticker'),
@@ -1513,7 +1535,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         );
         $result = $this->safe_dict_2($message, 'result', 'info', array());
         $channel = $this->safe_string($result, 'channel');
-        if (($channel !== null) && mb_strpos($channel, 'user.trade') > -1) {
+        if (($channel !== null) && mb_strpos($channel, 'user.trade') !== false) {
             // channel might be user.trade.BTC_USDT
             $this->handle_trades($client, $result);
         }
@@ -1521,13 +1543,13 @@ class cryptocom extends \ccxt\async\cryptocom {
             // channel might be user.order.BTC_USDT
             $this->handle_orders($client, $result);
         }
-        $method = $this->safe_value($methods, $channel);
-        if ($method !== null) {
+        if (($channel !== null) && (is_array($methods) && array_key_exists($channel ?? '', $methods))) {
+            $method = $methods[$channel];
             $method($client, $result);
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         //
         // ping
         //    {
@@ -1577,13 +1599,13 @@ class cryptocom extends \ccxt\async\cryptocom {
             'subscribe' => array($this, 'handle_subscribe'),
             'unsubscribe' => array($this, 'handle_unsubscribe'),
         );
-        $callMethod = $this->safe_value($methods, $method);
-        if ($callMethod !== null) {
+        if (($method !== null) && (is_array($methods) && array_key_exists($method ?? '', $methods))) {
+            $callMethod = $methods[$method];
             $callMethod($client, $message);
         }
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
@@ -1593,7 +1615,7 @@ class cryptocom extends \ccxt\async\cryptocom {
         $client = $this->client($url);
         $messageHash = 'authenticated';
         $future = $client->reusableFuture($messageHash);
-        $authenticated = $this->safe_value($client->subscriptions, $messageHash);
+        $authenticated = $this->safe_bool($client->subscriptions, $messageHash);
         if ($authenticated === null) {
             $method = 'public/auth';
             $nonceValue = $this->incrementing_nonce();
@@ -1613,34 +1635,37 @@ class cryptocom extends \ccxt\async\cryptocom {
         return Async\await($future);
     }
 
-    public function handle_ping(Client $client, array $message) {
+    public function handle_ping(Client $client, array $message): void {
         $this->spawn(array($this, 'pong'), $client, $message);
     }
 
-    public function handle_authenticate(Client $client, array $message) {
+    public function handle_authenticate(Client $client, array $message): void {
         //
         //  { id: 1648132625434, method: "public/auth", code: 0 }
         //
-        $future = $this->safe_value($client->futures, 'authenticated');
-        $future->resolve(true);
+        $messageHash = 'authenticated';
+        if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
+            $future = $client->futures[$messageHash];
+            $future->resolve(true);
+        }
     }
 
-    public function handle_unsubscribe(Client $client, array $message) {
+    public function handle_unsubscribe(Client $client, array $message): void {
         $id = $this->safe_string($message, 'id');
-        $keys = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+        $subscriptionsByHash = $client->subscriptions;
+        $keys = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $messageHash = $keys[$i];
             if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
                 continue;
-                // the previous iteration can have deleted the messageHash from the subscriptions
             }
             if (str_starts_with($messageHash, 'unsubscribe')) {
-                $subscription = $this->safe_value($client->subscriptions, $messageHash);
+                $subscription = $this->safe_dict($client->subscriptions, $messageHash);
                 $subId = $this->safe_string($subscription, 'id');
                 if ($id !== $subId) {
                     continue;
                 }
-                $messageHashes = $this->safe_string_list($subscription, array( 'messageHashes' ));
+                $messageHashes = $this->safe_string_list($subscription, array('messageHashes'));
                 $subMessageHashes = $this->safe_list($subscription, 'subMessageHashes', array());
                 if ($messageHashes !== null) {
                     for ($j = 0; $j < count($messageHashes); $j++) {

@@ -161,12 +161,14 @@ public final class Time {
 
     // -------- ymd/hms utilities --------
 
+    private static Instant timestampInstant(Object ts) {
+        return Instant.ofEpochMilli(ts instanceof Number n ? n.longValue() : Long.parseLong(String.valueOf(ts)));
+    }
+
     public static String ymdhms(Object ts, Object infix) {
-//        String sep = (infix == null) ? " " : String.valueOf(infix);
         String sep = (infix == null) ? " " : "'" + infix + "'";
         if (ts == null) return null;
-        long ms = Long.parseLong(String.valueOf(ts));
-        Instant inst = Instant.ofEpochMilli(ms);
+        Instant inst = timestampInstant(ts);
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd" + sep + "HH:mm:ss")
                                                  .withZone(ZoneOffset.UTC);
         return fmt.format(inst);
@@ -179,8 +181,7 @@ public final class Time {
     public static String yyyymmdd(Object ts, Object infix) {
         String sep = (infix == null) ? "-" : String.valueOf(infix);
         if (ts == null) return null;
-        long ms = Long.parseLong(String.valueOf(ts));
-        Instant inst = Instant.ofEpochMilli(ms);
+        Instant inst = timestampInstant(ts);
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy" + sep + "MM" + sep + "dd")
                                                  .withZone(ZoneOffset.UTC);
         return fmt.format(inst);
@@ -194,8 +195,7 @@ public final class Time {
         String sep = (infix == null) ? "-" : String.valueOf(infix);
         if (ts == null) return null;
         try {
-            long ms = Long.parseLong(String.valueOf(ts));
-            Instant inst = Instant.ofEpochMilli(ms);
+            Instant inst = timestampInstant(ts);
             DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yy" + sep + "MM" + sep + "dd")
                                                      .withZone(ZoneOffset.UTC);
             return fmt.format(inst);
@@ -210,13 +210,7 @@ public final class Time {
     }
 
     public static String ymd(Object ts, Object infix) {
-        String sep = (infix == null) ? "-" : String.valueOf(infix);
-        if (ts == null) return null;
-        long ms = Long.parseLong(String.valueOf(ts));
-        Instant inst = Instant.ofEpochMilli(ms);
-        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy" + sep + "MM" + sep + "dd")
-                                                 .withZone(ZoneOffset.UTC);
-        return fmt.format(inst);
+        return yyyymmdd(ts, infix);
     }
 
     public static String ymd(Object ts) {

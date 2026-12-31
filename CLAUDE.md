@@ -440,11 +440,12 @@ User-facing skills under `.claude/skills/ccxt-<lang>/` are for callers asking AI
 
 ### 8.1 Keeping AI-facing docs in sync (`llms.txt`, `llms-full.txt`, `ccxt-*` skills)
 
-These files are **hand-written and nothing regenerates them**, so they drift silently. A Nov 2026 audit found invented methods, signatures missing `type`/`price`, deprecated methods recommended, a Go skill written against a package layout that doesn't exist, and C# examples using property names that don't compile. Agents copy these docs word for word, so a wrong doc means wrong code.
+These files are **hand-written and nothing regenerates them** (one exception: the reference block of the exchange-specific skills, see the bullet on them below), so they drift silently. A Nov 2026 audit found invented methods, signatures missing `type`/`price`, deprecated methods recommended, a Go skill written against a package layout that doesn't exist, and C# examples using property names that don't compile. Agents copy these docs word for word, so a wrong doc means wrong code.
 
 - **Same PR as the code.** If your change touches a unified method's name, arguments, return shape, deprecation or `has`/`features` semantics, update the AI docs in the same PR.
 - **Run `npm run check-ai-docs`.** It is offline and fast, but not in CI yet, so run it yourself. It checks pinned versions against `package.json`; that every `` - `method(args)` `` reference entry exists in `ts/src` (any casing) and follows the base signature's argument names and order; and that deprecated base methods (throwing stubs or JSDoc `@deprecated`) appear only on lines that say so.
 - **Compile what you write.** The checker cannot tell whether a code block compiles. For any snippet you add or change, compile or run it in its language before committing. Detailed recipes and the binding gotchas are in `.claude/rules/ai-docs.md`.
+- **Exchange-specific skills are half generated.** `.claude/skills/ccxt-{binance,bybit,okx,kucoin,bitget,hyperliquid,gate}/SKILL.md` have hand-written notes followed by a reference block generated from the exchange source. After changing one of those exchanges (`has`, `features`, `timeframes`, credentials, JSDoc `params.*`), run `npm run generate-exchange-skills` and commit the result; `npm run check-ai-docs` fails if the block is stale. Never edit between the `GENERATED REFERENCE` markers, and re-check the notes above them when behaviour changes.
 - **Never document from memory or from another language.** Copy shapes from the source of truth: `ts/src/base/Exchange.ts` for signatures; `go/v4/exchange_wrapper_structs.go` for Go options; `cs/ccxt/base/Exchange.TradingMethods.cs` and `Exchange.Types.cs` for C#; `python/ccxt/base/exchange.py` and `php/Exchange.php` for snake_case.
 
 ## 9. TS coding rules to keep the transpilers happy
@@ -598,7 +599,9 @@ go/v4/                  GENERATED Go (every file is transpiled)
 rust/                   GENERATED Rust cargo workspace (gitignored except the binance reference venue)
 wiki/                   docs (Manual.md = authoritative API spec)
 examples/               per-language end-user examples
-.claude/skills/         per-language usage skills (/ccxt-python, /ccxt-typescript, …)
+.claude/skills/         per-language usage skills (/ccxt-python, /ccxt-typescript, …) and
+                        per-exchange skills (/ccxt-binance, /ccxt-okx, …; reference block generated
+                        by build/generate-exchange-skills.ts)
                         — public API reference for callers, NOT for editing CCXT
 .claude/rules/          topic-scoped contributor rules (auto-load via `paths:` frontmatter);
                         prediction-outcomes.md = the outcome loading/caching pattern;

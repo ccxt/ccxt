@@ -6,6 +6,7 @@
 use super::*;
 
 pub async fn baseTestsInit() {
+    testConstants();
     testAfterConstructor();
     testAggregate();
     testExtend();

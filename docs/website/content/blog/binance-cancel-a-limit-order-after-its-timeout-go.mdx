@@ -1,0 +1,72 @@
+---
+title: "How to cancel an unfilled Binance order after a timeout in Go"
+description: "Use CCXT CancelOrder in Go on Binance. Read a specific order again when the timer expires."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, binance, orders]
+---
+
+Read a specific order again when the timer expires. Cancel only if the order is still open and record any quantity that already filled.
+
+In CCXT, `CancelOrder` requests cancellation of a specific order.
+
+## Run the example
+
+Save the code as `main.go`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. Configure `ORDER_ID` and `TIMEOUT` for this run. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"os"
+	"time"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	if os.Getenv("SUBMIT") != "yes" {
+		panic("Set SUBMIT=yes to proceed")
+	}
+	e := ccxt.NewBinance(map[string]any{"timeout": 10000, "apiKey": os.Getenv("BINANCE_API_KEY"), "secret": os.Getenv("BINANCE_SECRET")})
+	s := "BTC/USDT"
+	id := os.Getenv("ORDER_ID")
+	time.Sleep(must(time.ParseDuration(os.Getenv("TIMEOUT"))))
+	o := must(e.FetchOrder(id, ccxt.WithFetchOrderSymbol(s)))
+	if val(o.Status) == "open" && val(o.Type) == "limit" {
+		fmt.Println(val(o.Filled))
+		fmt.Println(must(e.CancelOrder(id, ccxt.WithCancelOrderSymbol(s))))
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

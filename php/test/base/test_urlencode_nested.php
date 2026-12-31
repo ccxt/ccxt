@@ -20,7 +20,7 @@ function test_urlencode_nested() {
             'c' => 2,
             'target' => '+&',
         ),
-        'd' => [1, 2],
+        'd' => array(1, 2),
     );
     $expected2a = 'b[c]=2&b[target]=%2B%26&d[0]=1&d[1]=2';
     $expected2c = 'b[target]=%2B%26&b[c]=2&d[0]=1&d[1]=2';

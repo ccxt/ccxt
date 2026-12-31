@@ -12,37 +12,24 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
-public class Gateeu extends io.github.ccxt.exchanges.Gateeu
-{
-   public Gateeu () {
-       super();
-   }
+public class Gateeu extends io.github.ccxt.exchanges.Gateeu {
+    public Gateeu() {
+        super();
+    }
 
-   public Gateeu (Object options) {
-       super(options);
-   }
+    public Gateeu(Object options) {
+        super(options);
+    }
 
-    public Map<String, Object> describe()
-    {
+    public Map<String, Object> describe() {
         // eslint-disable-next-line new-cap
-        var restInstance = new io.github.ccxt.exchanges.Gateeu();
-        Map<String, Object> restDescribe = restInstance.describe();
-        Map<String, Object> parentWsDescribe = new io.github.ccxt.exchanges.pro.Binance().describeData();
+        io.github.ccxt.exchanges.Gateeu restInstance = new io.github.ccxt.exchanges.Gateeu();
+        Map<String, Object> restDescribe = (restInstance).describe();
+        Map<String, Object> parentWsDescribe = new io.github.ccxt.exchanges.pro.Gate().describeData();
         // the ws describe-data must be applied on top of the rest describe,
         // otherwise the explicit-undefined watch* defaults of the rest 'has'
         // block wipe the parent's ws capability flags in the deep extend
-        Map<String,Object> extended = this.deepExtend(restDescribe, parentWsDescribe);
-        return this.deepExtend(extended, new HashMap<String, Object>() {{
-            put( "id", "gateeu" );
-            put( "name", "Gate EU" );
-            put( "countries", new ArrayList<Object>(Arrays.asList("EU")) );
-            put( "certified", false );
-            put( "urls", new HashMap<String, Object>() {{
-                put( "api", new HashMap<String, Object>() {{
-                    put( "ws", "wss://ws.gateeu.com/v4" );
-                    put( "spot", "wss://api.gateeu.com/ws/v4/" );
-                }} );
-            }} );
-        }});
+        Map<String, Object> extended = this.deepExtend(restDescribe, parentWsDescribe);
+        return this.deepExtend(extended, new HashMap<String, Object>() {{ put("id", "gateeu"); put("name", "Gate EU"); put("countries", new ArrayList<String>(Arrays.asList("EU"))); put("certified", false); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", "wss://ws.gateeu.com/v4"); put("spot", "wss://api.gateeu.com/ws/v4/"); }}); }}); }});
     }
 }

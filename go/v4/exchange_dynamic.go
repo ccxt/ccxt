@@ -216,6 +216,9 @@ func DynamicallyCreateInstance(exchangeId string, exchangeArgs map[string]any) (
 	case "interactivebrokers":
 		interactivebrokersItf := NewInteractivebrokers(exchangeArgs)
 		return interactivebrokersItf, true
+	case "kalshi":
+		kalshiItf := NewKalshi(exchangeArgs)
+		return kalshiItf, true
 	case "kraken":
 		krakenItf := NewKraken(exchangeArgs)
 		return krakenItf, true

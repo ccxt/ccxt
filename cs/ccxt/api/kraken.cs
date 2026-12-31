@@ -452,4 +452,137 @@ public partial class kraken : Exchange
         return await this.callAsync<Dictionary<string, object>> ("privatePostEarnAllocations",parameters);
     }
 
+    /// <summary>Calls the privatePostGetClosedStrategies endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privatePostGetClosedStrategies (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privatePostGetClosedStrategies",parameters);
+    }
+
+    /// <summary>Calls the privatePostGetOpenStrategies endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privatePostGetOpenStrategies (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privatePostGetOpenStrategies",parameters);
+    }
+
+    /// <summary>Calls the privatePostListAccountTransfers endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privatePostListAccountTransfers (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privatePostListAccountTransfers",parameters);
+    }
+
+    /// <summary>Calls the privatePostQueryStrategies endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privatePostQueryStrategies (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privatePostQueryStrategies",parameters);
+    }
+
+    /// <summary>Calls the fundingGetV1FeesMethodId endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> fundingGetV1FeesMethodId (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("fundingGetV1FeesMethodId",parameters);
+    }
+
+    /// <summary>Calls the fundingGetV1Addresses endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> fundingGetV1Addresses (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("fundingGetV1Addresses",parameters);
+    }
+
+    /// <summary>Calls the fundingGetV1AssetsDirection endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> fundingGetV1AssetsDirection (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("fundingGetV1AssetsDirection",parameters);
+    }
+
+    /// <summary>Calls the fundingGetV2DepositAddresses endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> fundingGetV2DepositAddresses (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("fundingGetV2DepositAddresses",parameters);
+    }
+
+    /// <summary>Calls the fundingGetV1LimitsDepositAssetClassAsset endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> fundingGetV1LimitsDepositAssetClassAsset (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("fundingGetV1LimitsDepositAssetClassAsset",parameters);
+    }
+
+    /// <summary>Calls the fundingGetV1Deposits endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> fundingGetV1Deposits (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("fundingGetV1Deposits",parameters);
+    }
+
+    /// <summary>Calls the fundingGetV1MethodsDirection endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> fundingGetV1MethodsDirection (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("fundingGetV1MethodsDirection",parameters);
+    }
+
+    /// <summary>Calls the fundingGetV1Networks endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> fundingGetV1Networks (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("fundingGetV1Networks",parameters);
+    }
+
+    /// <summary>Calls the fundingGetV1LimitsWithdrawalAssetClassAsset endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> fundingGetV1LimitsWithdrawalAssetClassAsset (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("fundingGetV1LimitsWithdrawalAssetClassAsset",parameters);
+    }
+
+    /// <summary>Calls the fundingGetV1Withdrawals endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> fundingGetV1Withdrawals (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("fundingGetV1Withdrawals",parameters);
+    }
+
+    /// <summary>Calls the fundingPostV1Addresses endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> fundingPostV1Addresses (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("fundingPostV1Addresses",parameters);
+    }
+
+    /// <summary>Calls the fundingPostV1Withdrawals endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> fundingPostV1Withdrawals (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("fundingPostV1Withdrawals",parameters);
+    }
+
+    /// <summary>Calls the fundingPutV1DepositAddress endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> fundingPutV1DepositAddress (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("fundingPutV1DepositAddress",parameters);
+    }
+
+    /// <summary>Calls the fundingPutV1AddressesId endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> fundingPutV1AddressesId (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("fundingPutV1AddressesId",parameters);
+    }
+
+    /// <summary>Calls the fundingDeleteV1AddressesId endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> fundingDeleteV1AddressesId (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("fundingDeleteV1AddressesId",parameters);
+    }
+
 }

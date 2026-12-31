@@ -8,11 +8,7 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestNumberToString() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "regirock",
-	}, map[string]any{}, exchange)
-	// ----------------------------------------------------------------------------
-	// numberToString
+	exchange.InitParent(map[string]any{"id": "regirock"}, map[string]any{}, exchange)
 	Assert(IsEqual(exchange.NumberToString(-7.8e-7), "-0.00000078"))
 	Assert(IsEqual(exchange.NumberToString(7.8e-7), "0.00000078"))
 	Assert(IsEqual(exchange.NumberToString(-0.0000017805), "-0.0000017805"))

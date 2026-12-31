@@ -46,7 +46,7 @@ class upbit extends upbit$1["default"] {
             symbolsNormalized = requestedSymbols;
         }
         const marketIds = this.marketIds(symbolsNormalized);
-        const url = this.implodeParams(this.safeString(this.urls['api'], 'ws'), {
+        const url = this.implodeParams(this.urls['api']['ws'], {
             'hostname': this.hostname,
         });
         const client = this.client(url);
@@ -90,8 +90,8 @@ class upbit extends upbit$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    watchTicker(symbol, params = {}) {
-        return this.watchPublicMultiple([symbol], 'ticker');
+    async watchTicker(symbol, params = {}) {
+        return await this.watchPublicMultiple([symbol], 'ticker');
     }
     /**
      * @method
@@ -222,7 +222,7 @@ class upbit extends upbit$1["default"] {
         //   "acc_trade_volume_24h": 118.38798416,
         //   "stream_type": "SNAPSHOT" }
         const ticker = this.parseTicker(message);
-        const symbol = this.safeString(ticker, 'symbol');
+        const symbol = ticker['symbol'];
         if (symbol !== undefined) {
             this.tickers[symbol] = ticker;
             const messageHash = 'ticker:' + symbol;
@@ -251,13 +251,8 @@ class upbit extends upbit$1["default"] {
         //   "stream_type": "SNAPSHOT" }
         const marketId = this.safeString(message, 'code');
         const symbol = this.safeSymbol(marketId, undefined, '-');
-        const type = this.safeString(message, 'stream_type');
         const options = this.safeDict(this.options, 'watchOrderBook', {});
         const limit = this.safeInteger(options, 'limit', 15);
-        if ((type === 'SNAPSHOT') && !(symbol in this.orderbooks)) {
-            this.orderbooks[symbol] = this.orderBook({}, limit);
-        }
-        const orderbook = this.orderbooks[symbol];
         // upbit always returns a snapshot of 15 topmost entries
         // the "REALTIME" deltas are not incremental
         // therefore we reset the orderbook on each update
@@ -280,7 +275,8 @@ class upbit extends upbit$1["default"] {
             }
         }
         const snapshot = this.parseOrderBook({ 'bids': bidsSnapshot, 'asks': asksSnapshot }, symbol, timestamp);
-        orderbook.reset(snapshot);
+        const orderbook = this.orderBook(snapshot, limit);
+        this.orderbooks[symbol] = orderbook;
         const messageHash = 'orderbook:' + symbol;
         client.resolve(orderbook, messageHash);
     }
@@ -300,16 +296,15 @@ class upbit extends upbit$1["default"] {
         //   "sequential_id": 1584508285000002,
         //   "stream_type": "REALTIME" }
         const trade = this.parseTrade(message);
-        const symbol = this.safeString(trade, 'symbol');
+        const symbol = trade['symbol'];
         if (symbol === undefined) {
             return;
         }
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new Cache.ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new Cache.ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         stored.append(trade);
         const messageHash = 'trade:' + symbol;
         client.resolve(stored, messageHash);
@@ -364,12 +359,12 @@ class upbit extends upbit$1["default"] {
         if (symbol !== undefined) {
             await this.loadMarkets();
             const market = this.market(symbol);
-            const symbolResolved = this.safeString(market, 'symbol', '');
+            const symbolResolved = market['symbol'];
             request['codes'] = this.marketIds([symbolResolved]);
             messageHashResolved = messageHash + ':' + symbolResolved;
             channelKey = channel + ':' + symbolResolved;
         }
-        const url = this.implodeParams(this.safeString(this.urls['api'], 'ws'), {
+        const url = this.implodeParams(this.urls['api']['ws'], {
             'hostname': this.hostname,
         }) + '/private';
         const client = this.client(url);
@@ -616,8 +611,8 @@ class upbit extends upbit$1["default"] {
     }
     handleOrder(client, message) {
         const parsed = this.parseWsOrder(message);
-        const symbol = this.safeString(parsed, 'symbol');
-        const orderId = this.safeString(parsed, 'id');
+        const symbol = parsed['symbol'];
+        const orderId = parsed['id'];
         if (this.orders === undefined) {
             const limit = this.safeInteger(this.options, 'ordersLimit', 1000);
             this.orders = new Cache.ArrayCacheBySymbolById(limit);
@@ -629,7 +624,7 @@ class upbit extends upbit$1["default"] {
             // paid_fee is cumulative, so the cached fee is only a fallback
             const parsedFee = this.safeDict(parsed, 'fee');
             if (parsedFee === undefined) {
-                const fee = this.safeValue(order, 'fee');
+                const fee = this.safeDict(order, 'fee');
                 if (fee !== undefined) {
                     parsed['fee'] = fee;
                 }
@@ -638,7 +633,7 @@ class upbit extends upbit$1["default"] {
                     parsed['fees'] = fees;
                 }
             }
-            parsed['trades'] = this.safeValue(order, 'trades');
+            parsed['trades'] = this.safeList(order, 'trades');
             const lastTradeTimestamp = this.safeInteger(parsed, 'lastTradeTimestamp');
             if (lastTradeTimestamp === undefined) {
                 parsed['lastTradeTimestamp'] = this.safeInteger(order, 'lastTradeTimestamp');
@@ -730,8 +725,8 @@ class upbit extends upbit$1["default"] {
             'candle.1s': this.handleOHLCV,
         };
         const methodName = this.safeString(message, 'type');
-        const method = this.safeValue(methods, methodName);
-        if (method !== undefined) {
+        if ((methodName !== undefined) && (methodName in methods)) {
+            const method = methods[methodName];
             method.call(this, client, message);
         }
     }

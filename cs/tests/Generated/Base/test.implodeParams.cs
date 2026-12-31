@@ -7,19 +7,19 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testImplodeParams()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            string path = "v2/watchlists/{timeframe_id}/{symbol_id}";
-            Dictionary<string, object> parameters = new Dictionary<string, object>() {
-                { "timeframe_id", "1m" },
-                { "symbol_id", "BTC/USDT" },
-                { "extra_param", "should_be_ignored" },
-            };
-            string expected = "v2/watchlists/1m/BTC/USDT";
-            string? result = exchange.implodeParams(path, parameters);
-            Assert((result == expected), ((("implodeParams did not produce the expected result: " + result) + " != ") + expected));
-        }
+    public void testImplodeParams()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        string path = "v2/watchlists/{timeframe_id}/{symbol_id}";
+        Dictionary<string, object> @params = new Dictionary<string, object> {
+            ["timeframe_id"] = "1m",
+            ["symbol_id"] = "BTC/USDT",
+            ["extra_param"] = "should_be_ignored",
+        };
+        string expected = "v2/watchlists/1m/BTC/USDT";
+        string result = exchange.implodeParams(path, @params);
+        Assert((result == expected), ((("implodeParams did not produce the expected result: " + result) + " != ") + expected));
+    }
 }

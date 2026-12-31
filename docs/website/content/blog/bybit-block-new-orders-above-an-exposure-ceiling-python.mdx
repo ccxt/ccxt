@@ -1,0 +1,50 @@
+---
+title: "How to set a position size limit for a Bybit trading bot in Python"
+description: "Use CCXT fetch_positions in Python on Bybit. Use gross exposure so opposing positions cannot hide leverage."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, derivatives, portfolio]
+---
+
+Use gross exposure so opposing positions cannot hide leverage. Reserve capacity for open orders too or block the check until they are reconciled. The sample counts USDT-settled positions only.
+
+In CCXT, `fetch_positions` reads position sizes, margin information and PnL for the selected account.
+
+## Run the example
+
+Save the code as `example.py`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Use a read-only key. Configure `MAX_USDT` and `ORDER_USDT` for this run.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+exchange = ccxt.bybit(
+    {"apiKey": os.environ["BYBIT_API_KEY"], "secret": os.environ["BYBIT_SECRET"]}
+)
+cap = float(os.environ["MAX_USDT"])
+new = float(os.environ["ORDER_USDT"])
+positions = exchange.fetch_positions(params={"settleCoin": "USDT"})
+gross = sum(abs(p["notional"]) for p in positions if p["contracts"])
+if new <= 0 or gross + new > cap:
+    raise ValueError("Block order")
+print("Position check passed", gross + new)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Read the settlement asset after the colon in a CCXT contract symbol. For example, `BTC/USDT:USDT` settles in USDT. Check `contractSize` before interpreting a contract count as BTC.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

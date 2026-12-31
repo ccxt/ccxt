@@ -17,7 +17,7 @@ class bybitid extends \ccxt\pro\bybit {
         return $this->deep_extend($extended, array(
             'id' => 'bybitid',
             'name' => 'Bybit Indonesia',
-            'countries' => array( 'ID' ),
+            'countries' => array('ID'),
             'hostname' => 'bybit.id',
             'certified' => false,
             'urls' => array(

@@ -10,6 +10,8 @@ sys.path.append(root + '/python')
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 # ----------------------------------------------------------------------------
+import asyncio
+import ccxt.async_support as ccxt  # noqa: E402
 
 
 async def example():
@@ -25,8 +27,6 @@ async def example():
         print('Fetched ', length, ' candles for ', myex.id, ':  last close ', last_price)
     else:
         print('No candles have been fetched')
-
     await myex.close()
-
 
 asyncio.run(example())

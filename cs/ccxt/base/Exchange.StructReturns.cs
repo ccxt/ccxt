@@ -11,6 +11,9 @@ public partial class BaseExchange
     public static double? StructDouble(double? value) => value;
     public static double? StructDouble(object value) => (value == null) ? null : SafeFloat(new Dictionary<string, object> { { "v", value } }, "v");
 
+    public static List<object> FromOHLCV(OHLCV value) =>
+        new List<object> { value.timestamp, value.open, value.high, value.low, value.close, value.volume };
+
     // symbol -> Ticker rows (parseTickers) at the untyped and Tickers boundaries
     public static Tickers ToTickers(Dictionary<string, Ticker> value)
     {

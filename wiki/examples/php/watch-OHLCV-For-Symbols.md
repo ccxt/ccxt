@@ -20,15 +20,18 @@ use React\Promise;
 function example() {
     return Async\async(function () {
         $binance = new \ccxt\pro\binance(array());
-        $subscriptions = [['BTC/USDT', '5m'], ['ETH/USDT', '5m'], ['BTC/USDT', '1h']];
+        $subscriptions = array(
+            array('BTC/USDT', '5m'),
+            array('ETH/USDT', '5m'),
+            array('BTC/USDT', '1h'),
+        );
         while (true) {
-            $ohlcv = \React\Async\await($binance->watch_ohlcv_for_symbols($subscriptions));
+            $ohlcv = Async\await($binance->watch_ohlcv_for_symbols($subscriptions));
             var_dump($ohlcv);
         }
     }) ();
 }
 
-
-\React\Async\await(example());
+Async\await(example());
 
 ```

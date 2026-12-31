@@ -1,0 +1,48 @@
+---
+title: "How to test a Binance API key without exposing your balances in Python"
+description: "Use CCXT fetch_balance in Python on Binance. An authenticated account request verifies access."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, security, balances]
+---
+
+An authenticated account request verifies access. Print a status line and keep the actual balances out of deployment logs.
+
+In CCXT, `fetch_balance` returns the wallet amounts grouped by currency.
+
+## Run the example
+
+Save the code as `example.py`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. Use a read-only key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+exchange = ccxt.binance(
+    {"apiKey": os.environ["BINANCE_API_KEY"], "secret": os.environ["BINANCE_SECRET"]}
+)
+exchange.check_required_credentials()
+exchange.fetch_balance({"type": "spot"})
+print("Spot account readable")
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+A successful read shows that the key can read the spot account. It does not show that the key is read-only. Check its permissions on the exchange’s API management page.
+
+Keep credentials and signed request data out of logs. If a private read fails, check the selected account, network, key permissions and local clock before rotating the key.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

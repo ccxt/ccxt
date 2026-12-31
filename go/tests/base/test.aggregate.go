@@ -8,10 +8,7 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestAggregate() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	assert((exchange.Milliseconds() > 0), "go transpiler workaround")
-	//
-	exchange.Uuid() // placeholder for astt
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	Assert(exchange.Milliseconds() > int64(0), "go transpiler workaround")
+	exchange.Uuid()
 }

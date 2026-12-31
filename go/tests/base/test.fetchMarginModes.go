@@ -7,37 +7,29 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchMarginModesAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchMarginModesBody(ch, exchange, skippedProperties, symbol)
-	return ch
-}
-func testFetchMarginModesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchMarginModes"
-
-	r := <-exchange.FetchMarginModesAsync([]any{symbol})
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var marginModes map[string]any = nil
-	if !ccxt.StructAbsent(r.Value) {
-		marginModes = ccxt.StructResultMap(r.Value, ccxt.MarginModeMapToMap)
-	}
-	AssertDictionaryResponse(exchange, method, marginModes, symbol)
-	var marginModeKeys []string = nil
-	if marginModes != nil {
-		marginModeKeys = make([]string, 0, len(marginModes))
-		for objectKey := range marginModes {
-			marginModeKeys = append(marginModeKeys, objectKey)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchMarginModes"
+		outcome1 := <-exchange.FetchMarginModesAsync([]any{symbol})
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
 		}
-	}
-	AssertNonEmtpyArray(exchange, skippedProperties, method, marginModes, symbol)
-	for i := 0; i < len(marginModeKeys); i++ {
-		var marginMode any = exchange.SafeValue(marginModes, marginModeKeys[i])
-		AssertNonEmtpyArray(exchange, skippedProperties, method, marginMode, symbol)
-		TestMarginMode(exchange, skippedProperties, method, marginMode)
-	}
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
+		marginModes := ccxt.StructResultMap(outcome1.Value, ccxt.MarginModeMapToMap)
+		AssertDictionaryResponse(exchange, method, marginModes, symbol)
+		keys2 := []string{}
+		for key := range marginModes {
+			keys2 = append(keys2, key)
+		}
+		marginModeKeys := keys2
+		AssertNonEmtpyArray(exchange, skippedProperties, method, marginModes, symbol)
+		for i := 0; i < len(marginModeKeys); i++ {
+			marginMode := exchange.SafeValue(marginModes, marginModeKeys[i])
+			AssertNonEmtpyArray(exchange, skippedProperties, method, marginMode, symbol)
+			TestMarginMode(exchange, skippedProperties, method, marginMode)
+		}
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
+	return ch
 }

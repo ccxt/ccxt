@@ -17,6 +17,8 @@ from ccxt.test.exchange.base import test_shared_methods  # noqa E402
 def test_open_interest(exchange, skipped_properties, method, entry):
     format = {
         'symbol': 'BTC/USDT',
+        # 'baseVolume': exchange.parseNumber ('81094.084'), // deprecated
+        # 'quoteVolume': exchange.parseNumber ('3544581864.598'), //deprecated
         'openInterestAmount': exchange.parse_number('3544581864.598'),
         'openInterestValue': exchange.parse_number('3544581864.598'),
         'timestamp': 1649373600000,

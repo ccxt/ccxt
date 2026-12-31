@@ -8,10 +8,8 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestInArray() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "regirock",
-	}, map[string]any{}, exchange)
-	var array []any = []any{1, 2, 3}
+	exchange.InitParent(map[string]any{"id": "regirock"}, map[string]any{}, exchange)
+	array := []any{1, 2, 3}
 	Assert(exchange.InArray(1, array))
 	Assert(exchange.InArray(2, array))
 	Assert(exchange.InArray(3, array))

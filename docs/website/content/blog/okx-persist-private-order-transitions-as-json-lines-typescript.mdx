@@ -1,0 +1,62 @@
+---
+title: "How to log order status changes from OKX over WebSocket in TypeScript"
+description: "Use CCXT watchOrders in TypeScript on OKX. An order can move from open to partially filled without changing its ID."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, okx, orders, websockets]
+---
+
+An order can move from open to partially filled without changing its ID. Log both status and cumulative filled quantity on each update.
+
+In CCXT, `watchOrders` delivers changes to account orders.
+
+## Run the example
+
+Save the code as `example.mts`. Set `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` in the process environment. Use a read-only key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+import { appendFile } from 'node:fs/promises'
+const e = new ccxt.pro.okx({
+  apiKey: process.env.OKX_API_KEY,
+  secret: process.env.OKX_SECRET,
+  password: process.env.OKX_PASSPHRASE,
+})
+const s = 'BTC/USDT'
+try {
+  while (true) {
+    for (const o of await e.watchOrders(s))
+      await appendFile(
+        'orders.jsonl',
+        JSON.stringify({
+          seen: Date.now(),
+          id: o.id,
+          status: o.status,
+          filled: o.filled,
+        }) + '\n',
+        { mode: 0o600 },
+      )
+  }
+} finally {
+  await e.close()
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

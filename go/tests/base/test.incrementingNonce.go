@@ -8,16 +8,12 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestIncrementingNonce() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	// seed lastNonce above the current clock so two successive calls land in the same
-	// tick and must return n and n + 1 deterministically (avoids a second-boundary flake)
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
 	var seed int64 = 9999999999999
-	exchange.Options.Store("lastNonce", seed)
-	var first int64 = exchange.IncrementingNonce()
-	var second int64 = exchange.IncrementingNonce()
-	assert((first > seed), "incrementingNonce should bump past the stored lastNonce")
-	assert((second == first+1), "two incrementingNonce calls in the same tick should return n and n + 1")
-	assert((second > first), "incrementingNonce should be strictly increasing")
+	exchange.SetOption("lastNonce", seed)
+	first := exchange.IncrementingNonce()
+	second := exchange.IncrementingNonce()
+	Assert(first > seed, "incrementingNonce should bump past the stored lastNonce")
+	Assert(second == (first+int64(1)), "two incrementingNonce calls in the same tick should return n and n + 1")
+	Assert(second > first, "incrementingNonce should be strictly increasing")
 }

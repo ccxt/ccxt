@@ -2,11 +2,11 @@
 import { ROUND_UP, ROUND_DOWN } from './number.js'
 import { asFloat } from './type.js'
 import { NotSupported } from '../errors.js'
-import { Dict, Dictionary, Num } from '../types.js'
+import { Dict, Dictionary, int, Num } from '../types.js'
 
 //-------------------------------------------------------------------------
 // converts timeframe to seconds
-const parseTimeframe = (timeframe: string | undefined): number => {
+const parseTimeframe = (timeframe: string | undefined): int => {
     if (timeframe === undefined) {
         throw new NotSupported ('timeframe is required');
     }

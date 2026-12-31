@@ -6,11 +6,11 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.blockchaincom import ImplicitAPI
 from ccxt.base.types import Balances, Bool, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderBookL3, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction
-from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import InsufficientFunds
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -23,13 +23,13 @@ class blockchaincom(Exchange, ImplicitAPI):
             'secret': None,
             'name': 'Blockchain.com',
             'countries': ['LX'],
-            'rateLimit': 500,  # prev 1000
+            'rateLimit': 500,
             'version': 'v3',
             'pro': True,
             'has': {
                 'CORS': False,
                 'spot': True,
-                'margin': None,  # on exchange but not implemented in CCXT
+                'margin': None,
                 'swap': False,
                 'future': False,
                 'option': False,
@@ -76,7 +76,7 @@ class blockchaincom(Exchange, ImplicitAPI):
                 'fetchTransfers': False,
                 'fetchWithdrawal': True,
                 'fetchWithdrawals': True,
-                'fetchWithdrawalWhitelist': True,  # fetches exchange specific beneficiary-ids needed for withdrawals
+                'fetchWithdrawalWhitelist': True,
                 'transfer': False,
                 'withdraw': True,
             },
@@ -92,47 +92,95 @@ class blockchaincom(Exchange, ImplicitAPI):
                     'private': 'https://api.blockchain.com/v3/exchange',
                 },
                 'www': 'https://blockchain.com',
-                'doc': [
-                    'https://api.blockchain.com/v3',
-                ],
+                'doc': ['https://api.blockchain.com/v3'],
                 'fees': 'https://exchange.blockchain.com/fees',
             },
             'api': {
                 'public': {
                     'get': {
-                        'tickers': {'cost': 1},  # fetchTickers
-                        'tickers/{symbol}': {'cost': 1},  # fetchTicker
-                        'symbols': {'cost': 1},  # fetchMarkets
-                        'symbols/{symbol}': {'cost': 1},  # fetchMarket
-                        'l2/{symbol}': {'cost': 1},  # fetchL2OrderBook
-                        'l3/{symbol}': {'cost': 1},  # fetchL3OrderBook
+                        'tickers': {
+                            'cost': 1,
+                        },
+                        'tickers/{symbol}': {
+                            'cost': 1,
+                        },
+                        'symbols': {
+                            'cost': 1,
+                        },
+                        'symbols/{symbol}': {
+                            'cost': 1,
+                        },
+                        'l2/{symbol}': {
+                            'cost': 1,
+                        },
+                        'l3/{symbol}': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'fees': {'cost': 1},  # fetchFees
-                        'internal/orders': {'cost': 1},  # getOrdersInternal
-                        'orders': {'cost': 1},  # fetchOpenOrders, fetchClosedOrders
-                        'orders/{orderId}': {'cost': 1},  # fetchOrder(id)
-                        'trades': {'cost': 1},
-                        'fills': {'cost': 1},  # fetchMyTrades
-                        'deposits': {'cost': 1},  # fetchDeposits
-                        'deposits/{depositId}': {'cost': 1},  # fetchDeposit
-                        'accounts': {'cost': 1},  # fetchBalance
-                        'accounts/{account}/{currency}': {'cost': 1},
-                        'whitelist': {'cost': 1},  # fetchWithdrawalWhitelist
-                        'whitelist/{currency}': {'cost': 1},  # fetchWithdrawalWhitelistByCurrency
-                        'withdrawals': {'cost': 1},  # fetchWithdrawalWhitelist
-                        'withdrawals/{withdrawalId}': {'cost': 1},  # fetchWithdrawalById
+                        'fees': {
+                            'cost': 1,
+                        },
+                        'internal/orders': {
+                            'cost': 1,
+                        },
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/{orderId}': {
+                            'cost': 1,
+                        },
+                        'trades': {
+                            'cost': 1,
+                        },
+                        'fills': {
+                            'cost': 1,
+                        },
+                        'deposits': {
+                            'cost': 1,
+                        },
+                        'deposits/{depositId}': {
+                            'cost': 1,
+                        },
+                        'accounts': {
+                            'cost': 1,
+                        },
+                        'accounts/{account}/{currency}': {
+                            'cost': 1,
+                        },
+                        'whitelist': {
+                            'cost': 1,
+                        },
+                        'whitelist/{currency}': {
+                            'cost': 1,
+                        },
+                        'withdrawals': {
+                            'cost': 1,
+                        },
+                        'withdrawals/{withdrawalId}': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'orders': {'cost': 1},  # createOrder
-                        'deposits/{currency}': {'cost': 1},  # fetchDepositAddress by currency (only crypto supported)
-                        'withdrawals': {'cost': 1},  # withdraw
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'deposits/{currency}': {
+                            'cost': 1,
+                        },
+                        'withdrawals': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'orders': {'cost': 1},  # cancelOrders
-                        'orders/{orderId}': {'cost': 1},  # cancelOrder
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/{orderId}': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -213,11 +261,6 @@ class blockchaincom(Exchange, ImplicitAPI):
                     'XTZ': 'XTZ',
                     'ZEC': 'ZEC',
                     'ZIL': 'ZIL',
-                    # 'THETA': 'THETA', // todo: possible TFUEL THETA FUEL is also same, but API might have a mistake
-                    # todo: uncomment below after consensus
-                    # 'MOBILECOIN': 'MOB',
-                    # 'KIN': 'KIN',
-                    # 'DIGITALGOLD': 'DGLD',
                 },
             },
             'features': {
@@ -228,14 +271,14 @@ class blockchaincom(Exchange, ImplicitAPI):
                         'triggerPrice': True,
                         'triggerPriceType': None,
                         'triggerDirection': False,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': True,
                             'FOK': True,
                             'PO': False,
-                            'GTD': True,  # todo implementation
+                            'GTD': True,
                         },
                         'hedged': False,
                         'leverage': False,
@@ -249,8 +292,8 @@ class blockchaincom(Exchange, ImplicitAPI):
                     'fetchMyTrades': {
                         'marginMode': False,
                         'limit': 1000,
-                        'daysBack': 100000,  # todo implementation
-                        'untilDays': 100000,  # todo implementation
+                        'daysBack': 100000,
+                        'untilDays': 100000,
                         'symbolRequired': False,
                     },
                     'fetchOrder': {
@@ -266,7 +309,7 @@ class blockchaincom(Exchange, ImplicitAPI):
                         'trailing': False,
                         'symbolRequired': False,
                     },
-                    'fetchOrders': None,  # todo implement
+                    'fetchOrders': None,
                     'fetchClosedOrders': {
                         'marginMode': False,
                         'limit': 1000,
@@ -277,7 +320,7 @@ class blockchaincom(Exchange, ImplicitAPI):
                         'trailing': False,
                         'symbolRequired': False,
                     },
-                    'fetchOHLCV': None,  # todo webapi
+                    'fetchOHLCV': None,
                 },
                 'swap': {
                     'linear': None,
@@ -426,7 +469,7 @@ class blockchaincom(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api.blockchain.com/v3/#getl3orderbook
 
@@ -439,7 +482,7 @@ class blockchaincom(Exchange, ImplicitAPI):
 
     def fetch_l3_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBookL3:
         """
-        fetches level 3 information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api.blockchain.com/v3/#getl3orderbook
 
@@ -700,9 +743,7 @@ class blockchaincom(Exchange, ImplicitAPI):
         # cancels all open orders of specified symbol, if symbol is specified
         if self.markets is None:
             self.load_markets()
-        request = {
-            # 'symbol': marketId,
-        }
+        request = {}
         if symbol is not None:
             marketId = self.market_id(symbol)
             request['symbol'] = marketId
@@ -838,7 +879,10 @@ class blockchaincom(Exchange, ImplicitAPI):
         feeCostString = self.safe_string(trade, 'fee')
         if feeCostString is not None:
             feeCurrency = self.safe_string(marketResolved, 'quote', '')
-            fee = {'cost': feeCostString, 'currency': feeCurrency}
+            fee = {
+                'cost': feeCostString,
+                'currency': feeCurrency,
+            }
         return self.safe_trade({
             'id': tradeId,
             'timestamp': timestamp,
@@ -881,7 +925,7 @@ class blockchaincom(Exchange, ImplicitAPI):
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://api.blockchain.com/v3/#getdepositaddress
 
@@ -914,7 +958,7 @@ class blockchaincom(Exchange, ImplicitAPI):
 
     def parse_transaction_state(self, state: Str) -> Str:
         states = {
-            'COMPLETED': 'ok',  #
+            'COMPLETED': 'ok',
             'REJECTED': 'failed',
             'PENDING': 'pending',
             'FAILED': 'failed',
@@ -966,7 +1010,10 @@ class blockchaincom(Exchange, ImplicitAPI):
         feeCost = self.safe_number(transaction, 'fee') if (type == 'withdrawal') else None
         fee = None
         if feeCost is not None:
-            fee = {'currency': code, 'cost': feeCost}
+            fee = {
+                'currency': code,
+                'cost': feeCost,
+            }
         address = self.safe_string(transaction, 'address')
         txid = self.safe_string(transaction, 'txhash')
         return {
@@ -985,7 +1032,7 @@ class blockchaincom(Exchange, ImplicitAPI):
             'type': type,
             'amount': amount,
             'currency': code,
-            'status': self.parse_transaction_state(state),  # 'status':   'pending',   // 'ok', 'failed', 'canceled', string
+            'status': self.parse_transaction_state(state),
             'updated': None,
             'comment': None,
             'internal': None,
@@ -1042,10 +1089,7 @@ class blockchaincom(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        request = {
-            # 'from' : integer timestamp in ms
-            # 'to' : integer timestamp in ms
-        }
+        request = {}
         if since is not None:
             request['from'] = since
         currency = None
@@ -1087,10 +1131,7 @@ class blockchaincom(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        request = {
-            # 'from' : integer timestamp in ms
-            # 'to' : integer timestap in ms
-        }
+        request = {}
         if since is not None:
             request['from'] = since
         currency = None
@@ -1106,7 +1147,7 @@ class blockchaincom(Exchange, ImplicitAPI):
         https://api.blockchain.com/v3/#getdepositbyid
 
         :param str id: deposit id
-        :param str code: not used by fetchDeposit()
+        :param str code: not used by fetchDeposit ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
@@ -1154,7 +1195,9 @@ class blockchaincom(Exchange, ImplicitAPI):
         balances = self.safe_list(response, accountName)
         if balances is None:
             raise ExchangeError(self.id + ' fetchBalance() could not find the "' + accountName + '" account')
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         for i in range(0, len(balances)):
             entry = self.safe_dict(balances, i)
             currencyId = self.safe_string(entry, 'currency')
@@ -1209,7 +1252,7 @@ class blockchaincom(Exchange, ImplicitAPI):
         apiName = api[0]
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + requestPath
         query = self.omit(params, self.extract_params(path))
         isPrivate = (apiName == 'private')
@@ -1233,14 +1276,19 @@ class blockchaincom(Exchange, ImplicitAPI):
             if (method == 'GET'):
                 if len(query) > 0:
                     url += '?' + self.urlencode(query)
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         # {"timestamp":"2021-10-21T15:13:58.837+00:00","status":404,"error":"Not Found","message":"","path":"/orders/505050"
         if response is None:
             return None
         text = self.safe_string(response, 'text')
-        if text is not None:  # if trade currency account is empty returns 200 with rejected order
+        if text is not None:
             if text == 'Insufficient Balance':
                 raise InsufficientFunds(self.id + ' ' + body)
         errorCode = self.safe_string(response, 'status')

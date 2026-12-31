@@ -11,42 +11,16 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
-public class Bequant extends BequantApi
-{
-   public Bequant () {
-       super();
-   }
+public class Bequant extends BequantApi {
+    public Bequant() {
+        super();
+    }
 
-   public Bequant (Object options) {
-       super(options);
-   }
+    public Bequant(Object options) {
+        super(options);
+    }
 
-    public Map<String, Object> describe()
-    {
-        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{
-            put( "id", "bequant" );
-            put( "name", "Bequant" );
-            put( "pro", true );
-            put( "countries", new ArrayList<Object>(Arrays.asList("MT")) );
-            put( "has", new HashMap<String, Object>() {{
-                put( "CORS", null );
-                put( "spot", true );
-                put( "margin", null );
-                put( "swap", false );
-                put( "future", null );
-                put( "option", null );
-            }} );
-            put( "urls", new HashMap<String, Object>() {{
-                put( "logo", "https://github.com/user-attachments/assets/01e199a6-5c65-4b03-83ab-7f9827c140f9" );
-                put( "api", new HashMap<String, Object>() {{
-                    put( "public", "https://api.bequant.io/api/3" );
-                    put( "private", "https://api.bequant.io/api/3" );
-                }} );
-                put( "www", "https://bequant.io" );
-                put( "doc", new ArrayList<Object>(Arrays.asList("https://api.bequant.io/")) );
-                put( "fees", new ArrayList<Object>(Arrays.asList("https://bequant.io/fees-and-limits")) );
-                put( "referral", "https://bequant.io/referral/dd104e3bee7634ec" );
-            }} );
-        }});
+    public Map<String, Object> describe() {
+        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "bequant"); put("name", "Bequant"); put("pro", true); put("countries", new ArrayList<String>(Arrays.asList("MT"))); put("has", new HashMap<String, Object>() {{ put("CORS", null); put("spot", true); put("margin", null); put("swap", false); put("future", null); put("option", null); }}); put("urls", new HashMap<String, Object>() {{ put("logo", "https://github.com/user-attachments/assets/01e199a6-5c65-4b03-83ab-7f9827c140f9"); put("api", new HashMap<String, Object>() {{ put("public", "https://api.bequant.io/api/3"); put("private", "https://api.bequant.io/api/3"); }}); put("www", "https://bequant.io"); put("doc", new ArrayList<String>(Arrays.asList("https://api.bequant.io/"))); put("fees", new ArrayList<String>(Arrays.asList("https://bequant.io/fees-and-limits"))); put("referral", "https://bequant.io/referral/dd104e3bee7634ec"); }}); }});
     }
 }

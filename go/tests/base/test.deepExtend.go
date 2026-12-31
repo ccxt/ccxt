@@ -8,71 +8,50 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestDeepExtend() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	var obj1 map[string]any = map[string]any{
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	obj1 := map[string]any{
 		"a": 1,
 		"b": []any{1, 2, 3},
-		"c": []any{map[string]any{
-			"test1": 1,
-			"test2": 1,
-		}},
+		"c": []any{map[string]any{"test1": 1, "test2": 1}},
 		"d": nil,
 		"e": "not_undefined",
 		"sub": map[string]any{
-			"a": 1,
-			"b": []any{1, 2},
-			"c": []any{map[string]any{
-				"test1": 1,
-				"test2": 2,
-			}},
+			"a":      1,
+			"b":      []any{1, 2},
+			"c":      []any{map[string]any{"test1": 1, "test2": 2}},
 			"d":      nil,
 			"e":      "not_undefined",
 			"other1": "x",
 		},
 		"other1": "x",
 	}
-	var obj2 map[string]any = map[string]any{
+	obj2 := map[string]any{
 		"a": 2,
 		"b": []any{3, 4},
-		"c": []any{map[string]any{
-			"test1": 2,
-			"test3": 3,
-		}},
+		"c": []any{map[string]any{"test1": 2, "test3": 3}},
 		"d": "not_undefined",
 		"e": nil,
 		"sub": map[string]any{
-			"a": 2,
-			"b": []any{3, 4},
-			"c": []any{map[string]any{
-				"test1": 2,
-				"test3": 3,
-			}},
+			"a":      2,
+			"b":      []any{3, 4},
+			"c":      []any{map[string]any{"test1": 2, "test3": 3}},
 			"d":      "not_undefined",
 			"e":      nil,
 			"other2": "y",
 		},
 		"other2": "y",
 	}
-	// deepExtend
-	var deepExtended map[string]any = exchange.DeepExtend(obj1, obj2)
-	var compareTo map[string]any = map[string]any{
+	deepExtended := exchange.DeepExtend(obj1, obj2)
+	compareTo := map[string]any{
 		"a": 2,
 		"b": []any{3, 4},
-		"c": []any{map[string]any{
-			"test1": 2,
-			"test3": 3,
-		}},
+		"c": []any{map[string]any{"test1": 2, "test3": 3}},
 		"d": "not_undefined",
 		"e": nil,
 		"sub": map[string]any{
-			"a": 2,
-			"b": []any{3, 4},
-			"c": []any{map[string]any{
-				"test1": 2,
-				"test3": 3,
-			}},
+			"a":      2,
+			"b":      []any{3, 4},
+			"c":      []any{map[string]any{"test1": 2, "test3": 3}},
 			"d":      "not_undefined",
 			"e":      nil,
 			"other1": "x",
@@ -81,7 +60,5 @@ func TestDeepExtend() {
 		"other1": "x",
 		"other2": "y",
 	}
-	// todo: results are different across langs.
-	// to avoid delay to this PR, I comment out this now, but will return to this after this PR merged
 	AssertDeepEqual(exchange, nil, "testDeepExtend", deepExtended, compareTo)
 }

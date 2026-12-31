@@ -1,0 +1,59 @@
+---
+title: "How to reconnect a KuCoin WebSocket trade stream in Python"
+description: "Use CCXT watch_trades in Python on KuCoin. Repeat the subscription after a transient error."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, kucoin, websockets]
+---
+
+Repeat the subscription after a transient error. A successful batch resets the retry interval.
+
+In CCXT, `watch_trades` streams batches of public trade events.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import asyncio
+
+import ccxt.pro as ccxt
+
+
+async def main():
+    exchange = ccxt.kucoin({})
+    try:
+        delay = 1
+        while True:
+            try:
+                for t in await exchange.watch_trades("ETH/USDT"):
+                    print(t["id"], t["price"])
+                delay = 1
+            except ccxt.NetworkError as err:
+                print(type(err).__name__)
+                await asyncio.sleep(delay)
+                delay = min(30, delay * 2)
+    finally:
+        await exchange.close()
+
+
+asyncio.run(main())
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+A reconnect can leave a gap between the last event and the new subscription. Record the last event time or identifier so you can reconcile the gap against a REST snapshot or recent trades.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

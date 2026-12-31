@@ -26,15 +26,15 @@ function example() {
         $exchange->set_sandbox_mode(true);
         $exchange->verbose = true; // uncomment for debugging purposes if necessary
         // load markets
-        \React\Async\await($exchange->load_markets());
+        Async\await($exchange->load_markets());
         $symbol = 'ETH/USDT';
         $type = 'limit';
         $side = 'buy';
         $amount = 0.01;
         $price = 1000;
-        $orders = [];
+        $orders = array();
         for ($i = 1; $i < 5; $i++) {
-            $response = \React\Async\await($exchange->create_order_ws($symbol, $type, $side, $amount, $price));
+            $response = Async\await($exchange->create_order_ws($symbol, $type, $side, $amount, $price));
             $price += $i;
             $orders[] = $response;
         }
@@ -42,7 +42,6 @@ function example() {
     }) ();
 }
 
-
-\React\Async\await(example());
+Async\await(example());
 
 ```

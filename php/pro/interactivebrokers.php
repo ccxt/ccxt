@@ -6,8 +6,8 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
 use ccxt\AuthenticationError;
+use ccxt\ExchangeError;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCacheBySymbolById;
@@ -50,33 +50,49 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
                 'tradesLimit' => 1000,
                 'ordersLimit' => 1000,
                 'OHLCVLimit' => 1000,
-                'awaitAuthenticated' => true, // wait for {"topic":"sts","args":{"authenticated":true}} before subscribing
-                'tickleInterval' => 240000, // POST /tickle and refresh the market data streams every 4 minutes (they expire after 15 minutes)
+                'awaitAuthenticated' => true,
+                'tickleInterval' => 240000,
                 'watchTickers' => array(
                     // 31 last, 55 symbol, 70 high, 71 low, 82 change, 83 change %, 84 bid, 85 ask size, 86 ask, 88 bid size,
                     // 7059 last size, 7295 open, 7635 mark, 7741 prior close, 7762 volume
-                    'fields' => array( '31', '55', '70', '71', '82', '83', '84', '85', '86', '88', '7059', '7295', '7635', '7741', '7762' ),
+                    'fields' => array(
+                        '31',
+                        '55',
+                        '70',
+                        '71',
+                        '82',
+                        '83',
+                        '84',
+                        '85',
+                        '86',
+                        '88',
+                        '7059',
+                        '7295',
+                        '7635',
+                        '7741',
+                        '7762',
+                    ),
                 ),
                 'watchOHLCV' => array(
                     'exchange' => 'SMART',
-                    'source' => 'trades', // 'midpoint', 'trades', 'bid_ask', 'bid', 'ask'
+                    'source' => 'trades',
                     'outsideRth' => false,
                 ),
                 'watchOrderBook' => array(
-                    'skipFirstItem' => true, // skip the first ladders that carry only the best bid and ask, the deeper sizes arrive a few seconds after subscribing
-                    'skipFirstItemTimeout' => 10000, // ms, the top-of-book-only ladder is emitted anyway after this time (e.g. illiquid markets)
+                    'skipFirstItem' => true,
+                    'skipFirstItemTimeout' => 10000,
                 ),
                 'watchOrders' => array(
-                    'warnIfWithoutSymbol' => true, // throw when watchOrders is called with a symbol, the updates of the orders not created on this connection can not be matched to a symbol, set to false to acknowledge and proceed
-                    'fetchOrdersSnapshot' => true, // seed the full orders from GET /iserver/account/orders, the sor updates of the orders not created on this connection carry only the orderId and the status
+                    'warnIfWithoutSymbol' => true,
+                    'fetchOrdersSnapshot' => true,
                 ),
                 'watchMyTrades' => array(
-                    'realtimeUpdatesOnly' => true, // return only the executions made after subscribing (filtered client-side, the server always gets false), false also returns the executions of the last options.watchMyTrades.days days
+                    'realtimeUpdatesOnly' => true,
                     'days' => 1,
-                    'skipDuplicates' => true, // an execution that is sent again unchanged (same id and same raw content as the cached one) is not emitted again
+                    'skipDuplicates' => true,
                 ),
                 'watchBalance' => array(
-                    'fetchBalanceSnapshot' => true, // the ledger stream has cash only, the snapshot adds the crypto holdings and the locked amounts
+                    'fetchBalanceSnapshot' => true,
                 ),
             ),
             'streaming' => array(
@@ -91,23 +107,23 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
 
     private function do_ibkr_connect() {
         /**
-         * opens (or reuses) the authenticated websocket connection, the brokerage $session $cookie is obtained via POST /tickle
+         * opens (or reuses) the authenticated websocket connection, the brokerage session cookie is obtained via POST /tickle
          * @ignore
          *
          * @see https://www.interactivebrokers.com/docs/web-api/ws/connection-guide
          * @see https://www.interactivebrokers.com/docs/web-api/ws/auth-status
          *
-         * @return {string} the $url of the websocket $client
+         * @return {string} the url of the websocket client
          */
         Async\await($this->authenticate());
         $useGateway = $this->safe_bool($this->options, 'useGateway', false);
         $url = '';
-        $wsUrl = $this->safe_string($this->urls['api'], 'ws', '');
+        $wsUrl = $this->urls['api']['ws'];
         if ($useGateway) {
             // wss://api.ibkr.com/v1/api/ws -> wss://localhost:5000/v1/api/ws
             $gatewayUrl = $this->safe_string($this->options, 'gatewayUrl');
             $replacedUrl = str_replace('wss://', 'https://', $wsUrl);
-            $restUrl = $this->ibkrGatewayBaseUrl($replacedUrl, $gatewayUrl);
+            $restUrl = $this->ibkr_gateway_base_url($replacedUrl, $gatewayUrl);
             $url = str_replace('https://', 'wss://', $restUrl);
             $url = str_replace('http://', 'ws://', $url);
         } else {
@@ -137,28 +153,36 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
             $userAgent = $this->safe_string($this->options, 'wsUserAgent', 'ClientPortalGW/1');
             $cookie = 'api=' . $session;
             if ($useGateway) {
-                $cookie = 'api=' . $this->json(array( 'session' => $session ));
+                $cookie = 'api=' . $this->json(array(
+                    'session' => $session,
+                ));
             }
             $headers = $this->extend($this->safe_dict($this->safe_dict($wsOptions, 'options'), 'headers'), array(
                 'Cookie' => $cookie,
                 'User-Agent' => $userAgent,
             ));
-            $this->options['ws'] = $this->extend($wsOptions, array( 'options' => $this->extend($this->safe_dict($wsOptions, 'options'), array( 'headers' => $headers )) ));
+            $this->options['ws'] = $this->extend($wsOptions, array(
+                'options' => $this->extend($this->safe_dict($wsOptions, 'options'), array(
+                    'headers' => $headers,
+                )),
+            ));
             // instantiate client
-            $newClient = $this->client($url);
+            $client = $this->client($url);
             $this->options['ws'] = $wsOptions;
+            // A replacement connection can reuse the same URL while an old timer is still pending.
+            $client->subscriptions['ibkrConnectionId'] = $this->uuid();
             $tickleInterval = $this->safe_integer($this->options, 'tickleInterval', 240000);
-            $this->delay($tickleInterval, array($this, 'ibkr_keep_alive_session'), $newClient);
+            $this->delay($tickleInterval, array($this, 'ibkr_keep_alive_session'), $client);
         }
-        $client = $this->client($url);
+        $activeClient = $this->client($url);
         $awaitAuthenticated = $this->safe_bool($this->options, 'awaitAuthenticated', true);
-        $isAuthenticated = $this->safe_bool($client->subscriptions, 'ibkrAuthenticated', false);
+        $isAuthenticated = $this->safe_bool($activeClient->subscriptions, 'ibkrAuthenticated', false);
         // watch () dials the connection, the raw sends (ibkrSubscribe, ibkrUnsubscribe) need it open
         if ($awaitAuthenticated && !$isAuthenticated) {
             // resolved by the sts message
             $messageHash = 'authenticated';
             Async\await($this->watch($url, $messageHash, null, $messageHash));
-        } elseif (!$this->safe_bool($client->subscriptions, 'ibkrConnected', false)) {
+        } elseif (!$this->safe_bool($activeClient->subscriptions, 'ibkrConnected', false)) {
             // resolved by the first system message, sent by IBKR right after the connection opens
             $messageHash = 'connected';
             Async\await($this->watch($url, $messageHash, null, $messageHash));
@@ -174,12 +198,18 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         /**
          * keeps the brokerage session alive with POST /tickle and refreshes the market data streams, which expire after 15 minutes
          * @ignore
-         * @param {array} $client the websocket $client
-         * @return {null}
+         * @param {array} $client the websocket client
+         * @return {undefined}
          */
-        $current = $this->safe_value($this->clients, $client->url);
-        if ($current !== $client) {
-            return null; // the connection was closed or replaced
+        $url = ((string) $client->url);
+        if (!(is_array($this->clients) && array_key_exists($url ?? '', $this->clients))) {
+            return null; // the connection was closed
+        }
+        $current = $this->client($url);
+        $connectionId = $this->safe_string($client->subscriptions, 'ibkrConnectionId');
+        $currentId = $this->safe_string($current->subscriptions, 'ibkrConnectionId');
+        if (($connectionId === null) || ($currentId !== $connectionId)) {
+            return null; // the connection was replaced
         }
         try {
             Async\await($this->webapiPostV1ApiTickle());
@@ -191,9 +221,10 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         }
         // resubscribe the market data streams before they expire
         $sent = array();
-        $keys = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+        $subscriptionsByHash = $client->subscriptions;
+        $keys = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
         for ($i = 0; $i < count($keys); $i++) {
-            $request = $this->safe_string($client->subscriptions[$keys[$i]], 'request');
+            $request = $this->safe_string($subscriptionsByHash[$keys[$i]], 'request');
             if (($request !== null) && str_starts_with($request, 'smd+') && !(is_array($sent) && array_key_exists($request ?? '', $sent))) {
                 $sent[$request] = true;
                 try {
@@ -217,18 +248,20 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
 
     private function do_ibkr_subscribe(Client $client, string $subscribeHash, string $request, array $subscription = array()) {
         /**
-         * sends a raw $subscription message once per subscribe hash, IBKR does not acknowledge subscriptions
+         * sends a raw subscription message once per subscribe hash, IBKR does not acknowledge subscriptions
          * @ignore
-         * @param {array} $client the websocket $client
-         * @param {string} $subscribeHash the key of the $subscription
-         * @param {string} $request the raw message, $e->g. 'smd+265598+array("fields":["31"])'
-         * @param {array} [$subscription] extra data stored with the $subscription
-         * @return {null}
+         * @param {array} $client the websocket client
+         * @param {string} $subscribeHash the key of the subscription
+         * @param {string} $request the raw message, e.g. 'smd+265598+{"fields":["31"]}'
+         * @param {array} [$subscription] extra data stored with the subscription
+         * @return {undefined}
          */
         if (is_array($client->subscriptions) && array_key_exists($subscribeHash ?? '', $client->subscriptions)) {
             return null;
         }
-        $client->subscriptions[$subscribeHash] = $this->extend($subscription, array( 'request' => $request ));
+        $client->subscriptions[$subscribeHash] = $this->extend($subscription, array(
+            'request' => $request,
+        ));
         try {
             Async\await($client->send($request));
         } catch (Exception $e) {
@@ -246,9 +279,9 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         /**
          * removes the subscriptions and rejects the pending futures of the given hashes, then sends the raw unsubscribe message, IBKR does not acknowledge unsubscriptions
          * @ignore
-         * @param {array} $client the websocket $client
+         * @param {array} $client the websocket client
          * @param {string[]} $subHashes the message hashes and subscribe hashes to clean
-         * @param {string} $request the raw unsubscribe message, e.g. 'umd+265598+array()', null to only clean
+         * @param {string} $request the raw unsubscribe message, e.g. 'umd+265598+{}', undefined to only clean
          * @param {array} [$subscription] the cache to clean, see cleanCache
          * @return {boolean} true
          */
@@ -271,20 +304,21 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
 
     private function do_ibkr_unsubscribe_market_data(Client $client, ?string $marketId) {
         /**
-         * sends umd for a $conid when no ticker, bidask or ohlcv subscription of the market is left
+         * sends umd for a conid when no ticker, bidask or ohlcv subscription of the market is left
          * @ignore
-         * @param {array} $client the websocket $client
-         * @param {string} $marketId the $conid
-         * @return {null}
+         * @param {array} $client the websocket client
+         * @param {string} $marketId the conid
+         * @return {undefined}
          */
         if ($marketId === null) {
             return null; // nothing to release without a conid
         }
-        $keys = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+        $subscriptionsByHash = $client->subscriptions;
+        $keys = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
         for ($i = 0; $i < count($keys); $i++) {
-            $request = $this->safe_string($client->subscriptions[$keys[$i]], 'request');
+            $request = $this->safe_string($subscriptionsByHash[$keys[$i]], 'request');
             if (($request !== null) && str_starts_with($request, 'smd+')) {
-                $conid = $this->safe_string($client->subscriptions[$keys[$i]], 'conid');
+                $conid = $this->safe_string($subscriptionsByHash[$keys[$i]], 'conid');
                 if ($conid === $marketId) {
                     return null; // still in use
                 }
@@ -302,15 +336,17 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
          * @ignore
          * @param {string} $marketId the conid
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string[]} [$params->fields] the market data $fields to stream
-         * @return {Array} the raw message and the $params without $fields
+         * @param {string[]} [$params.fields] the market data fields to stream
+         * @return {Array} the raw message and the params without fields
          */
-        $options = $this->safe_dict($this->options, 'watchTickers', array());
+        $options = $this->options['watchTickers'];
         $defaultFields = $this->safe_list($options, 'fields', array());
         $fields = $this->safe_list($params, 'fields', $defaultFields);
         $query = $this->extend(array(), $this->omit($params, 'fields'));
-        $request = 'smd+' . $marketId . '+' . $this->json(array( 'fields' => $fields ));
-        return array( $request, $query );
+        $request = 'smd+' . $marketId . '+' . $this->json(array(
+            'fields' => $fields,
+        ));
+        return array($request, $query);
     }
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -319,14 +355,14 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * watches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
          *
          * @see https://www.interactivebrokers.com/docs/web-api/ws/streaming-data
          *
-         * @param {string[]} $symbols unified $symbols of the markets to fetch the $ticker for
+         * @param {string[]} $symbols unified symbols of the markets to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string[]} [$params->fields] the market data fields to stream, default options.watchTicker.fields
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @param {string[]} [$params.fields] the market data fields to stream, default options.watchTicker.fields
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $ticker = Async\await($this->ibkr_watch_market_data('ticker', $symbols, $params));
         if ($this->newUpdates) {
@@ -344,13 +380,13 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * watches best bid & ask for $symbols
+         * watches best bid & ask for symbols
          *
          * @see https://www.interactivebrokers.com/docs/web-api/ws/streaming-data
          *
-         * @param {string[]} $symbols unified $symbols of the markets to fetch the bids and asks for
+         * @param {string[]} $symbols unified symbols of the markets to fetch the bids and asks for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $ticker = Async\await($this->ibkr_watch_market_data('bidask', $symbols, $params));
         if ($this->newUpdates) {
@@ -371,9 +407,9 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
          * subscribes to the smd streams of the markets
          * @ignore
          * @param {string} $topic 'ticker' or 'bidask'
-         * @param {string[]} $symbols unified $symbols of the markets
+         * @param {string[]} $symbols unified symbols of the markets
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} the updated $ticker
+         * @return {array} the updated ticker
          */
         Async\await($this->load_markets());
         $marketSymbols = $this->market_symbols($symbols, null, false);
@@ -392,8 +428,11 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         for ($i = 0; $i < count($marketSymbols); $i++) {
             $market = $this->market($marketSymbols[$i]);
             list($request, $query) = $this->ibkr_market_data_request($this->safe_string($market, 'id', ''), $params);
-            $subscription = $this->extend(array( 'conid' => $market['id'], 'symbol' => $market['symbol'] ), $query);
-            Async\await($this->ibkr_subscribe($client, $messageHashes[$i], $request, $subscription));
+            $subscription = $this->extend(array(
+                'conid' => $market['id'],
+                'symbol' => $market['symbol'],
+            ), $query);
+            Async\await($this->ibkr_subscribe($client, $this->safe_string($messageHashes, $i, ''), $request, $subscription));
         }
         $ticker = Async\await($this->watch_multiple($url, $messageHashes));
         return $ticker;
@@ -409,7 +448,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
          *
          * @see https://www.interactivebrokers.com/docs/web-api/ws/streaming-data
          *
-         * @param {string[]} $symbols unified $symbols of the markets
+         * @param {string[]} $symbols unified symbols of the markets
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {boolean} true
          */
@@ -426,7 +465,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
          *
          * @see https://www.interactivebrokers.com/docs/web-api/ws/streaming-data
          *
-         * @param {string[]} $symbols unified $symbols of the markets
+         * @param {string[]} $symbols unified symbols of the markets
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {boolean} true
          */
@@ -439,10 +478,10 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
 
     private function do_ibkr_un_watch_market_data(string $topic, ?array $symbols = null, $params = array()) {
         /**
-         * removes the ticker or bidask subscriptions, umd is sent when the $market has no other $subscription left
+         * removes the ticker or bidask subscriptions, umd is sent when the market has no other subscription left
          * @ignore
          * @param {string} $topic 'ticker' or 'bidask'
-         * @param {string[]} $symbols unified $symbols of the markets
+         * @param {string[]} $symbols unified symbols of the markets
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {boolean} true
          */
@@ -454,19 +493,20 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         for ($i = 0; $i < count($marketSymbols); $i++) {
             $subHashes[] = $topic . '::' . $marketSymbols[$i];
         }
+        $cacheTopic = ($topic === 'bidask') ? 'bidsasks' : 'ticker';
         $subscription = array(
-            'topic' => ($topic === 'bidask') ? 'bidsasks' : 'ticker', // the cache names of cleanCache
+            'topic' => $cacheTopic,
             'symbols' => $marketSymbols,
         );
         Async\await($this->ibkr_unsubscribe($client, $subHashes, null, $subscription));
         for ($i = 0; $i < count($marketSymbols); $i++) {
             $market = $this->market($marketSymbols[$i]);
-            Async\await($this->ibkr_unsubscribe_market_data($client, $this->safe_string($market, 'id')));
+            Async\await($this->ibkr_unsubscribe_market_data($client, $market['id']));
         }
         return true;
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //     {
         //         "server_id": "q0",
@@ -501,7 +541,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         $client->resolve($ticker, 'ticker::' . $symbol);
         // a delta without bid/ask fields (e.g. only the mark price 7635) does not change the best bid and ask,
         // and nothing is emitted to watchBidsAsks until a bid or an ask has been received
-        $hasBidAsk = (is_array($message) && array_key_exists('84' ?? '', $message)) || (is_array($message) && array_key_exists('85' ?? '', $message)) || (is_array($message) && array_key_exists('86' ?? '', $message)) || (is_array($message) && array_key_exists('88' ?? '', $message));
+        $hasBidAsk = (is_array($message) && array_key_exists('84', $message)) || (is_array($message) && array_key_exists('85', $message)) || (is_array($message) && array_key_exists('86', $message)) || (is_array($message) && array_key_exists('88', $message));
         $hasQuote = ($this->safe_string($ticker, 'bid') !== null) || ($this->safe_string($ticker, 'ask') !== null);
         if ($hasBidAsk && $hasQuote) {
             $bidAsk = $this->safe_ticker(array(
@@ -526,23 +566,23 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market, the history comes from smh, the last candles are built from the last price of the smd stream
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market, the history comes from smh, the last candles are built from the last price of the smd stream
          *
          * @see https://www.interactivebrokers.com/docs/web-api/ws/historical-data
          * @see https://www.interactivebrokers.com/docs/web-api/ws/streaming-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->source] 'trades' (default), 'midpoint', 'bid_ask', 'bid' or 'ask'
-         * @param {boolean} [$params->outsideRth] include data outside regular trading hours
+         * @param {string} [$params.source] 'trades' (default), 'midpoint', 'bid_ask', 'bid' or 'ask'
+         * @param {boolean} [$params.outsideRth] include data outside regular trading hours
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        $unifiedSymbol = $this->safe_string($market, 'symbol', '');
+        $unifiedSymbol = $market['symbol'];
         $historyMarketId = $this->safe_string($market, 'id', '');
         $url = Async\await($this->ibkr_connect());
         $client = $this->client($url);
@@ -551,7 +591,11 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         $future = $client->reusableFuture($messageHash);
         // the last price stream, it builds the current candles
         list($marketDataRequest, $query) = $this->ibkr_market_data_request($this->safe_string($market, 'id', ''), $params);
-        Async\await($this->ibkr_subscribe($client, $messageHash, $marketDataRequest, array( 'conid' => $market['id'], 'symbol' => $unifiedSymbol, 'timeframe' => $timeframe )));
+        Async\await($this->ibkr_subscribe($client, $messageHash, $marketDataRequest, array(
+            'conid' => $market['id'],
+            'symbol' => $unifiedSymbol,
+            'timeframe' => $timeframe,
+        )));
         // the history, it seeds the candles
         $historyHash = 'smh::' . $historyMarketId . '::' . $timeframe;
         if (!(is_array($client->subscriptions) && array_key_exists($historyHash ?? '', $client->subscriptions))) {
@@ -562,7 +606,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
             if (!(is_array($this->ohlcvs[$unifiedSymbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$unifiedSymbol]))) {
                 $this->ohlcvs[$unifiedSymbol][$timeframe] = new ArrayCacheByTimestamp($ohlcvLimit);
             }
-            $options = $this->safe_dict($this->options, 'watchOHLCV', array());
+            $options = $this->options['watchOHLCV'];
             $duration = $this->parse_timeframe($timeframe);
             $historyLimit = 100;
             if ($limit !== null) {
@@ -574,11 +618,15 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
                 'bar' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
                 'outsideRth' => $this->safe_bool($options, 'outsideRth', false),
                 'source' => $this->safe_string($options, 'source', 'trades'),
-                // no 'format', the bars carry the "t" timestamp only with the default format
             );
             // keysort: the dict key order is not preserved in every language (java HashMap), the raw frame must be identical
             $request = 'smh+' . $historyMarketId . '+' . $this->json($this->keysort($this->extend($historyRequest, $query)));
-            Async\await($this->ibkr_subscribe($client, $historyHash, $request, array( 'conid' => $market['id'], 'symbol' => $unifiedSymbol, 'timeframe' => $timeframe, 'duration' => $duration )));
+            Async\await($this->ibkr_subscribe($client, $historyHash, $request, array(
+                'conid' => $market['id'],
+                'symbol' => $unifiedSymbol,
+                'timeframe' => $timeframe,
+                'duration' => $duration,
+            )));
         }
         $ohlcv = Async\await($future);
         $resultLimit = $limit;
@@ -598,14 +646,14 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
          *
          * @see https://www.interactivebrokers.com/docs/web-api/ws/streaming-data
          *
-         * @param {string} $symbol unified $symbol of the $market
+         * @param {string} $symbol unified symbol of the market
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {boolean} true
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        $unifiedSymbol = $this->safe_string($market, 'symbol', '');
+        $unifiedSymbol = $market['symbol'];
         $historyMarketId = $this->safe_string($market, 'id', '');
         $url = Async\await($this->ibkr_connect());
         $client = $this->client($url);
@@ -613,14 +661,16 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         $seedHash = 'smh::' . $historyMarketId . '::' . $timeframe;
         $subscription = array(
             'topic' => 'ohlcv',
-            'symbolsAndTimeframes' => array( array( $unifiedSymbol, $timeframe ) ),
+            'symbolsAndTimeframes' => array(
+                array($unifiedSymbol, $timeframe),
+            ),
         );
-        Async\await($this->ibkr_unsubscribe($client, array( $candlesHash, $seedHash ), null, $subscription));
+        Async\await($this->ibkr_unsubscribe($client, array($candlesHash, $seedHash), null, $subscription));
         Async\await($this->ibkr_unsubscribe_market_data($client, $historyMarketId));
         return true;
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "serverId": "smh265598",
@@ -643,7 +693,8 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         }
         $barLength = $this->safe_integer($message, 'barLength');
         // several timeframes of a market share the topic, they are told apart by the bar length
-        $keys = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+        $subscriptionsByHash = $client->subscriptions;
+        $keys = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
         $subscription = null;
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
@@ -662,11 +713,16 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         }
         $symbol = $this->safe_string($subscription, 'symbol');
         $timeframe = $this->safe_string($subscription, 'timeframe');
-        $market = $this->safe_market($marketId);
-        $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
-        if ($stored === null) {
+        if (($symbol === null) || ($timeframe === null)) {
             return;
         }
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
+            return;
+        }
+        $liveCache = $this->ohlcvs[$symbol][$timeframe];
+        $market = $this->safe_market($marketId);
+        $stored = $this->to_array($liveCache);
         $data = $this->safe_list($message, 'data', array());
         $bars = array();
         $lastHistoryTimestamp = null;
@@ -678,7 +734,14 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
             $timestamp = $this->safe_integer($parsed, 0, 0);
             if ($timestamp < 100000000000) {
                 $timestamp = $timestamp * 1000; // seconds
-                $parsed = array( $timestamp, $this->safe_number($parsed, 1), $this->safe_number($parsed, 2), $this->safe_number($parsed, 3), $this->safe_number($parsed, 4), $this->safe_number($parsed, 5) );
+                $parsed = array(
+                    $timestamp,
+                    $this->safe_number($parsed, 1),
+                    $this->safe_number($parsed, 2),
+                    $this->safe_number($parsed, 3),
+                    $this->safe_number($parsed, 4),
+                    $this->safe_number($parsed, 5),
+                );
             }
             $bars[] = $parsed;
             if ($lastHistoryTimestamp === null) {
@@ -689,7 +752,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         }
         // the live candles built from smd before the history arrived are kept only when they are newer than the history
         for ($i = 0; $i < count($stored); $i++) {
-            $candle = $stored[$i];
+            $candle = $this->safe_list($stored, $i);
             $candleTimestamp = $this->safe_integer($candle, 0, 0);
             if (($lastHistoryTimestamp === null) || ($candleTimestamp > $lastHistoryTimestamp)) {
                 $bars[] = $candle;
@@ -697,8 +760,8 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         }
         $sorted = $this->sort_by($bars, 0);
         $ohlcvLimit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-        $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($ohlcvLimit);
-        $cache = $this->ohlcvs[$symbol][$timeframe];
+        $cache = new ArrayCacheByTimestamp($ohlcvLimit);
+        $this->ohlcvs[$symbol][$timeframe] = $cache;
         for ($i = 0; $i < count($sorted); $i++) {
             $cache->append($sorted[$i]);
         }
@@ -755,23 +818,23 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         /**
          * cancels a historical data request with umh
          * @ignore
-         * @param {array} $client the websocket $client
-         * @param {string} $serverId the $serverId of the smh response
-         * @return {null}
+         * @param {array} $client the websocket client
+         * @param {string} $serverId the serverId of the smh response
+         * @return {undefined}
          */
         Async\await($client->send('umh+' . $serverId));
         return null;
     }
 
-    public function ibkr_update_ohlcvs(Client $client, string $symbol, array $delta) {
+    public function ibkr_update_ohlcvs(Client $client, string $symbol, array $delta): void {
         /**
-         * updates the current candles of the watched $timeframes of a market with the last $price of a market data $delta
+         * updates the current candles of the watched timeframes of a market with the last price of a market data delta
          * @ignore
-         * @param {array} $client the websocket $client
-         * @param {string} $symbol unified market $symbol
+         * @param {array} $client the websocket client
+         * @param {string} $symbol unified market symbol
          * @param {array} $delta the raw smd message
          */
-        $lastString = $this->ibkrParseValue($this->safe_string($delta, '31'));
+        $lastString = $this->ibkr_parse_value($this->safe_string($delta, '31'));
         if ($lastString === null) {
             return;
         }
@@ -780,21 +843,22 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
             return;
         }
         $price = $this->parse_number($lastString);
-        $sizeString = $this->ibkrParseValue($this->safe_string($delta, '7059'));
+        $sizeString = $this->ibkr_parse_value($this->safe_string($delta, '7059'));
         $size = 0;
         if ($sizeString !== null) {
             $size = $this->parse_number($sizeString);
         }
         $timestamp = $this->safe_integer($delta, '_updated', $this->milliseconds());
-        $timeframes = is_array($ohlcvsBySymbol) ? array_keys($ohlcvsBySymbol) : array();
+        $timeframes = (is_array($ohlcvsBySymbol) ? array_keys($ohlcvsBySymbol) : array());
         for ($i = 0; $i < count($timeframes); $i++) {
             $timeframe = $timeframes[$i];
-            $stored = $ohlcvsBySymbol[$timeframe];
+            $stored = $this->ohlcvs[$symbol][$timeframe];
             $duration = $this->parse_timeframe($timeframe) * 1000;
             $candleTimestamp = $this->parse_to_int($timestamp / $duration) * $duration;
-            $length = count($stored);
+            $candles = $stored;
+            $length = count($candles);
             if ($length > 0) {
-                $candle = $stored[$length - 1];
+                $candle = $this->safe_list($candles, $length - 1);
                 $lastTimestamp = $this->safe_integer($candle, 0, 0);
                 if ($lastTimestamp > $candleTimestamp) {
                     continue;
@@ -810,13 +874,13 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
                     if (($prevLow !== null) && ($price !== null) && ($price > $prevLow)) {
                         $low = $prevLow;
                     }
-                    $volume = $this->sum($this->safe_number($candle, 5), $size);
-                    $stored->append(array( $candleTimestamp, $this->safe_number($candle, 1), $high, $low, $price, $volume ));
+                    $volume = (($this->safe_number($candle, 5) ?? 0) + $size);
+                    $stored->append(array($candleTimestamp, $this->safe_number($candle, 1), $high, $low, $price, $volume));
                     $client->resolve($stored, 'ohlcv::' . $symbol . '::' . $timeframe);
                     continue;
                 }
             }
-            $stored->append(array( $candleTimestamp, $price, $price, $price, $price, $size ));
+            $stored->append(array($candleTimestamp, $price, $price, $price, $price, $size));
             $client->resolve($stored, 'ohlcv::' . $symbol . '::' . $timeframe);
         }
     }
@@ -827,21 +891,21 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
 
     private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data, requires a level 2 $market data subscription, one price ladder per account
+         * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data, requires a level 2 market data subscription, one price ladder per account
          *
          * @see https://www.interactivebrokers.com/docs/web-api/ws/booktrader
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountId] the account id, defaults to options["accountId"]
-         * @param {string} [$params->exchange] the deep book exchange, all by default
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~ indexed by $market symbols
+         * @param {string} [$params.accountId] the account id, defaults to options["accountId"]
+         * @param {string} [$params.exchange] the deep book exchange, all by default
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures} indexed by market symbols
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        $unifiedSymbol = $this->safe_string($market, 'symbol', '');
-        list($accountId, $query) = Async\await($this->loadAccountId($params));
+        $unifiedSymbol = $market['symbol'];
+        list($accountId, $query) = Async\await($this->load_account_id($params));
         $bookExchange = $this->safe_string($query, 'exchange');
         $url = Async\await($this->ibkr_connect());
         $client = $this->client($url);
@@ -853,7 +917,11 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         if ($bookExchange !== null) {
             $request = $request . '+' . $bookExchange;
         }
-        Async\await($this->ibkr_subscribe($client, $messageHash, $request, array( 'conid' => $market['id'], 'symbol' => $unifiedSymbol, 'accountId' => $accountId )));
+        Async\await($this->ibkr_subscribe($client, $messageHash, $request, array(
+            'conid' => $market['id'],
+            'symbol' => $unifiedSymbol,
+            'accountId' => $accountId,
+        )));
         $orderbook = Async\await($future);
         return $orderbook->limit();
     }
@@ -864,29 +932,29 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
 
     private function do_un_watch_order_book(string $symbol, $params = array()) {
         /**
-         * unWatches the order book of a $market, ubd cancels the price ladder of the account
+         * unWatches the order book of a market, ubd cancels the price ladder of the account
          *
          * @see https://www.interactivebrokers.com/docs/web-api/ws/booktrader
          *
-         * @param {string} $symbol unified $symbol of the $market
+         * @param {string} $symbol unified symbol of the market
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountId] the account id, defaults to options["accountId"]
+         * @param {string} [$params.accountId] the account id, defaults to options["accountId"]
          * @return {boolean} true
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        $unifiedSymbol = $this->safe_string($market, 'symbol', '');
-        list($accountId, $query) = Async\await($this->loadAccountId($params));
+        $unifiedSymbol = $market['symbol'];
+        list($accountId, $query) = Async\await($this->load_account_id($params));
         $url = Async\await($this->ibkr_connect());
         $client = $this->client($url);
         $subscription = $this->extend(array(
             'topic' => 'orderbook',
-            'symbols' => array( $unifiedSymbol ),
+            'symbols' => array($unifiedSymbol),
         ), $query);
-        return Async\await($this->ibkr_unsubscribe($client, array( 'orderbook::' . $unifiedSymbol ), 'ubd+' . $accountId, $subscription));
+        return Async\await($this->ibkr_unsubscribe($client, array('orderbook::' . $unifiedSymbol), 'ubd+' . $accountId, $subscription));
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // the price ladder is a list of rows, the first message after subscribing is an empty placeholder ladder,
         // then the full ladder is sent, then only the changed rows are sent, every row carries its full state
@@ -936,11 +1004,13 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
                 'ask' => $this->safe_string($entry, 'ask'),
             );
         }
-        $subscription = $this->extend($subscription, array( 'ladder' => $ladder ));
+        $subscription = $this->extend($subscription, array(
+            'ladder' => $ladder,
+        ));
         // the order book is rebuilt from all the rows of the ladder
         $bids = array();
         $asks = array();
-        $rowIds = is_array($ladder) ? array_keys($ladder) : array();
+        $rowIds = (is_array($ladder) ? array_keys($ladder) : array());
         for ($i = 0; $i < count($rowIds); $i++) {
             $row = $ladder[$rowIds[$i]];
             $rawPrice = $this->safe_string($row, 'price');
@@ -954,17 +1024,17 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
                 $priceWords = explode(' ', $pricePart);
                 $rawPrice = implode('', $priceWords);
             }
-            $price = $this->ibkrParseValue($rawPrice);
+            $price = $this->ibkr_parse_value($rawPrice);
             if ($price === null) {
                 continue;
             }
-            $bid = $this->ibkrParseValue($this->safe_string($row, 'bid'));
-            $ask = $this->ibkrParseValue($this->safe_string($row, 'ask'));
+            $bid = $this->ibkr_parse_value($this->safe_string($row, 'bid'));
+            $ask = $this->ibkr_parse_value($this->safe_string($row, 'ask'));
             if ($bid !== null) {
-                $bids[] = array( $price, $bid );
+                $bids[] = array($price, $bid);
             }
             if ($ask !== null) {
-                $asks[] = array( $price, $ask );
+                $asks[] = array($price, $ask);
             }
         }
         // the placeholder ladder sent right after subscribing has no sizes, it is not emitted
@@ -979,13 +1049,15 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         // the first filled ladders carry only the best bid and ask, the deeper sizes arrive a few seconds later,
         // the top-of-book-only ladders are skipped until a deeper level arrives or skipFirstItemTimeout elapses
         if (!$emitted) {
-            $options = $this->safe_dict($this->options, 'watchOrderBook', array());
+            $options = $this->options['watchOrderBook'];
             $skipFirstItem = $this->safe_bool($options, 'skipFirstItem', true);
             $isTopOfBookOnly = ($bidsLength <= 1) && ($asksLength <= 1);
             if ($skipFirstItem && $isTopOfBookOnly) {
                 $now = $this->milliseconds();
                 $firstFilled = $this->safe_integer($subscription, 'firstFilled', $now);
-                $subscription = $this->extend($subscription, array( 'firstFilled' => $firstFilled ));
+                $subscription = $this->extend($subscription, array(
+                    'firstFilled' => $firstFilled,
+                ));
                 $client->subscriptions[$messageHash] = $subscription;
                 $skipTimeout = $this->safe_integer($options, 'skipFirstItemTimeout', 10000);
                 if (($now - $firstFilled) < $skipTimeout) {
@@ -993,15 +1065,19 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
                 }
             }
         }
-        $subscription = $this->extend($subscription, array( 'emitted' => true ));
+        $subscription = $this->extend($subscription, array(
+            'emitted' => true,
+        ));
         $client->subscriptions[$messageHash] = $subscription;
         $timestamp = $this->milliseconds();
-        $snapshot = $this->parse_order_book(array( 'bids' => $bids, 'asks' => $asks ), $symbol, $timestamp);
-        $orderbook = $this->safe_value($this->orderbooks, $symbol);
-        if ($orderbook === null) {
-            $orderbook = $this->order_book(array());
-            $this->orderbooks[$symbol] = $orderbook;
+        $snapshot = $this->parse_order_book(array(
+            'bids' => $bids,
+            'asks' => $asks,
+        ), $symbol, $timestamp);
+        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+            $this->orderbooks[$symbol] = $this->order_book(array());
         }
+        $orderbook = $this->orderbooks[$symbol];
         $orderbook->reset($snapshot);
         $client->resolve($orderbook, $messageHash);
     }
@@ -1012,28 +1088,27 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://www.interactivebrokers.com/docs/web-api/ws/order-updates
          *
-         * @param {string} [$symbol] unified market $symbol of the market the $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} [$symbol] unified market symbol of the market the orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string[]} [$params->filters] order status $filters, e.g. array( 'Submitted', 'Filled' )
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string[]} [$params.filters] order status filters, e.g. [ 'Submitted', 'Filled' ]
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          *
-         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-live-$orders
-         *
+         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-live-orders
          */
         Async\await($this->load_markets());
         $messageHash = 'orders';
         $unifiedSymbol = null;
         if ($symbol !== null) {
-            $watchOrdersOptions = $this->safe_dict($this->options, 'watchOrders', array());
+            $watchOrdersOptions = $this->options['watchOrders'];
             $warnIfWithoutSymbol = $this->safe_bool($watchOrdersOptions, 'warnIfWithoutSymbol', true);
             if ($warnIfWithoutSymbol) {
-                throw new ExchangeError($this->id . ' watchOrders() with a symbol argument can miss order updates => the orders from previous sessions are not fetched, and the sor updates of the orders not created on this connection carry only the orderId and the status (no conid), so they can not be matched to a symbol. It is recommended to call watchOrders() without the symbol argument and filter the results by symbol. To proceed with the symbol argument anyway and acknowledge this, set exchange.options["watchOrders"]["warnIfWithoutSymbol"] = false');
+                throw new ExchangeError($this->id . ' watchOrders() with a symbol argument can miss order updates: the orders from previous sessions are not fetched, and the sor updates of the orders not created on this connection carry only the orderId and the status (no conid), so they can not be matched to a symbol. It is recommended to call watchOrders() without the symbol argument and filter the results by symbol. To proceed with the symbol argument anyway and acknowledge this, set exchange.options["watchOrders"]["warnIfWithoutSymbol"] = false');
             }
             $unifiedSymbol = $this->symbol($symbol);
             $messageHash = $messageHash . '::' . $unifiedSymbol;
@@ -1043,11 +1118,11 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         // the sor updates of the orders that were not created on this connection carry only the orderId and the status,
         // the full raw orders are seeded from the rest snapshot, the updates are merged into them by orderId
         $rawOrders = array();
-        if (!(is_array($client->subscriptions) && array_key_exists('sor' ?? '', $client->subscriptions))) {
-            $options = $this->safe_dict($this->options, 'watchOrders', array());
+        if (!(is_array($client->subscriptions) && array_key_exists('sor', $client->subscriptions))) {
+            $options = $this->options['watchOrders'];
             $fetchOrdersSnapshot = $this->safe_bool($options, 'fetchOrdersSnapshot', true);
             if ($fetchOrdersSnapshot) {
-                $snapshot = Async\await($this->fetchLiveOrdersRaw());
+                $snapshot = Async\await($this->fetch_live_orders_raw());
                 for ($i = 0; $i < count($snapshot); $i++) {
                     $rawOrder = $snapshot[$i];
                     $orderId = $this->safe_string($rawOrder, 'orderId');
@@ -1068,7 +1143,9 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
             );
             $requestArgs = $this->json($requestParams);
         }
-        Async\await($this->ibkr_subscribe($client, 'sor', 'sor+' . $requestArgs, array( 'rawOrders' => $rawOrders )));
+        Async\await($this->ibkr_subscribe($client, 'sor', 'sor+' . $requestArgs, array(
+            'rawOrders' => $rawOrders,
+        )));
         $orders = Async\await($future);
         $resultLimit = $limit;
         if ($this->newUpdates) {
@@ -1095,10 +1172,12 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         $client = $this->client($url);
         $this->clean_unsubscription($client, 'orders', 'unsubscribe::orders', true);
         $emptyArgs = '{}'; // a separate literal, the php transpiler turns '+{}' into '+array()'
-        return Async\await($this->ibkr_unsubscribe($client, array( 'sor' ), 'uor+' . $emptyArgs, array( 'topic' => 'orders' )));
+        return Async\await($this->ibkr_unsubscribe($client, array('sor'), 'uor+' . $emptyArgs, array(
+            'topic' => 'orders',
+        )));
     }
 
-    public function handle_orders(Client $client, array $message) {
+    public function handle_orders(Client $client, array $message): void {
         //
         //     {
         //         "topic": "sor",
@@ -1147,16 +1226,18 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
             }
             $parsed = $this->parse_order($this->extend(array(), $merged));
             $orders->append($parsed);
-            $orderSymbol = $this->safe_string($parsed, 'symbol');
+            $orderSymbol = $parsed['symbol'];
             if ($orderSymbol !== null) {
                 $symbols[$orderSymbol] = true;
             }
         }
         if ($subscription !== null) {
-            $client->subscriptions['sor'] = $this->extend($subscription, array( 'rawOrders' => $rawOrders ));
+            $client->subscriptions['sor'] = $this->extend($subscription, array(
+                'rawOrders' => $rawOrders,
+            ));
         }
         $client->resolve($orders, 'orders');
-        $keys = is_array($symbols) ? array_keys($symbols) : array();
+        $keys = (is_array($symbols) ? array_keys($symbols) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $client->resolve($orders, 'orders::' . $keys[$i]);
         }
@@ -1168,17 +1249,17 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
          * @see https://www.interactivebrokers.com/docs/web-api/ws/trades
          *
-         * @param {string} [$symbol] unified market $symbol of the market the $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} [$symbol] unified market symbol of the market the trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->realtimeUpdatesOnly] return only the executions made after subscribing, default true, false also returns the executions of the last $params->days days, the filtering is done $client-side
-         * @param {int} [$params->days] number of days of past executions requested on subscribing, default 1
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {boolean} [$params.realtimeUpdatesOnly] return only the executions made after subscribing, default true, false also returns the executions of the last params.days days, the filtering is done client-side
+         * @param {int} [$params.days] number of days of past executions requested on subscribing, default 1
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         Async\await($this->load_markets());
         $messageHash = 'myTrades';
@@ -1191,7 +1272,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         $client = $this->client($url);
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
         $future = $client->reusableFuture($messageHash);
-        $options = $this->safe_dict($this->options, 'watchMyTrades', array());
+        $options = $this->options['watchMyTrades'];
         $realtimeUpdatesOnly = $this->safe_bool($params, 'realtimeUpdatesOnly', $this->safe_bool($options, 'realtimeUpdatesOnly', true));
         // the server handles realtimeUpdatesOnly=true unreliably, sometimes it replays the executions of the last days anyway,
         // sometimes it sends no executions at all (not even the new ones), so the stream is always requested with
@@ -1230,10 +1311,12 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         $url = Async\await($this->ibkr_connect());
         $client = $this->client($url);
         $this->clean_unsubscription($client, 'myTrades', 'unsubscribe::myTrades', true);
-        return Async\await($this->ibkr_unsubscribe($client, array( 'str' ), 'utr', array( 'topic' => 'myTrades' )));
+        return Async\await($this->ibkr_unsubscribe($client, array('str'), 'utr', array(
+            'topic' => 'myTrades',
+        )));
     }
 
-    public function handle_my_trades(Client $client, array $message) {
+    public function handle_my_trades(Client $client, array $message): void {
         //
         //     {
         //         "topic": "str",
@@ -1277,7 +1360,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         }
         // the same execution can be sent several times, first without the commission, then with it, then again unchanged,
         // an execution identical to the cached one with the same id is not emitted again
-        $options = $this->safe_dict($this->options, 'watchMyTrades', array());
+        $options = $this->options['watchMyTrades'];
         $skipDuplicates = $this->safe_bool($options, 'skipDuplicates', true);
         $symbols = array();
         for ($i = 0; $i < count($args); $i++) {
@@ -1301,7 +1384,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
             $tradeSymbol = $this->safe_string($trade, 'symbol', '');
             $symbols[$tradeSymbol] = true;
         }
-        $keys = is_array($symbols) ? array_keys($symbols) : array();
+        $keys = (is_array($symbols) ? array_keys($symbols) : array());
         $keysLength = count($keys);
         if ($keysLength === 0) {
             return;
@@ -1318,22 +1401,22 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
 
     private function do_watch_balance($params = array()) {
         /**
-         * watch $balance and get the amount of funds available for trading or funds locked in orders, the cash comes from the account ledger stream, the first call takes a fetchBalance $snapshot for the holdings and the locked amounts
+         * watch balance and get the amount of funds available for trading or funds locked in orders, the cash comes from the account ledger stream, the first call takes a fetchBalance snapshot for the holdings and the locked amounts
          *
          * @see https://www.interactivebrokers.com/docs/web-api/ws/account-ledger
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountId] the account id, defaults to $options["accountId"]
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$balance-structure $balance structure~
+         * @param {string} [$params.accountId] the account id, defaults to options["accountId"]
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         Async\await($this->load_markets());
-        list($accountId, $query) = Async\await($this->loadAccountId($params));
+        list($accountId, $query) = Async\await($this->load_account_id($params));
         $url = Async\await($this->ibkr_connect());
         $client = $this->client($url);
         $messageHash = 'balance';
         $subscribeHash = 'sld::' . $accountId;
         if (!(is_array($client->subscriptions) && array_key_exists($subscribeHash ?? '', $client->subscriptions))) {
-            $options = $this->safe_dict($this->options, 'watchBalance', array());
+            $options = $this->options['watchBalance'];
             $fetchBalanceSnapshot = $this->safe_bool($options, 'fetchBalanceSnapshot', true);
             if ($fetchBalanceSnapshot) {
                 $snapshotRequest = array(
@@ -1348,7 +1431,9 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
         $future = $client->reusableFuture($messageHash);
         $emptyArgs = '{}'; // a separate literal, the php transpiler turns '+{}' into '+array()'
-        Async\await($this->ibkr_subscribe($client, $subscribeHash, 'sld+' . $accountId . '+' . $emptyArgs, array( 'accountId' => $accountId )));
+        Async\await($this->ibkr_subscribe($client, $subscribeHash, 'sld+' . $accountId . '+' . $emptyArgs, array(
+            'accountId' => $accountId,
+        )));
         $balance = Async\await($future);
         return $balance;
     }
@@ -1364,19 +1449,19 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
          * @see https://www.interactivebrokers.com/docs/web-api/ws/account-ledger
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountId] the account id, defaults to options["accountId"]
+         * @param {string} [$params.accountId] the account id, defaults to options["accountId"]
          * @return {boolean} true
          */
-        list($accountId, $query) = Async\await($this->loadAccountId($params));
+        list($accountId, $query) = Async\await($this->load_account_id($params));
         $url = Async\await($this->ibkr_connect());
         $client = $this->client($url);
         $this->balance = array();
         $emptyArgs = '{}'; // a separate literal, the php transpiler turns '+{}' into '+array()'
         $ledgerHash = 'sld::' . $accountId;
-        return Async\await($this->ibkr_unsubscribe($client, array( 'balance', $ledgerHash ), 'uld+' . $accountId . '+' . $emptyArgs, $query));
+        return Async\await($this->ibkr_unsubscribe($client, array('balance', $ledgerHash), 'uld+' . $accountId . '+' . $emptyArgs, $query));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //     {
         //         "result": [
@@ -1409,7 +1494,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
             $this->balance[$code] = $account;
             $changed = true;
         }
-        if (!$changed && (is_array($this->balance) && array_key_exists('info' ?? '', $this->balance))) {
+        if (!$changed && (is_array($this->balance) && array_key_exists('info', $this->balance))) {
             return;
         }
         $this->balance['info'] = $message;
@@ -1419,7 +1504,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         $client->resolve($this->balance, 'balance');
     }
 
-    public function handle_session_status(Client $client, array $message) {
+    public function handle_session_status(Client $client, array $message): void {
         //
         //     { "topic": "sts", "args": { "authenticated": true, "competing": false, "message": "", "fail": "", "serverName": "...", "serverVersion": "..." } }
         //
@@ -1435,7 +1520,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
             $client->subscriptions['ibkrAuthenticated'] = false;
             if ($this->safe_bool($this->options, 'useGateway', false)) {
                 // e.g. taken over by a login with the same username elsewhere, see options.autoRegainSession
-                $this->ibkrGatewayOnSessionLost();
+                $this->ibkr_gateway_on_session_lost();
             }
             $error = new AuthenticationError($this->id . ' the brokerage session is not authenticated ' . $this->json($message));
             $client->reject($error);
@@ -1460,17 +1545,17 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         return true;
     }
 
-    public function ping(Client $client) {
+    public function ping(Client $client): string {
         // https://www.interactivebrokers.com/docs/web-api/ws/ping - "tic" keeps the websocket session alive, no response is sent
         return 'tic';
     }
 
-    public function handle_text_message(Client $client, string $message) {
+    public function handle_text_message(Client $client, string $message): void {
         // plain text frames carry no data, but like every message they prove the connection is alive
         $client->lastPong = $this->milliseconds();
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         //
         // every message (including the 10 second system heartbeats) proves the connection is alive
         //
@@ -1501,6 +1586,5 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         } elseif ($topic === 'sts') {
             $this->handle_session_status($client, $message);
         }
-        // system only marks the connection as open, act, blt, ntf, spl and ssd are not used
     }
 }

@@ -580,17 +580,14 @@ class coinone extends coinone$1["default"] {
             'quote_currency': 'KRW',
         };
         let market = undefined;
-        let response = undefined;
         if (symbolsNormalized !== undefined) {
             const first = this.safeString(symbolsNormalized, 0);
             market = this.market(first);
             request['quote_currency'] = market['quote'];
             request['target_currency'] = market['base'];
-            response = await this.v2PublicGetTickerNewQuoteCurrencyTargetCurrency(this.extend(request, params));
         }
-        else {
-            response = await this.v2PublicGetTickerNewQuoteCurrency(this.extend(request, params));
-        }
+        const requestParams = this.extend(request, params);
+        const response = (symbolsNormalized !== undefined) ? await this.v2PublicGetTickerNewQuoteCurrencyTargetCurrency(requestParams) : await this.v2PublicGetTickerNewQuoteCurrency(requestParams);
         //
         //     {
         //         "result": "success",
@@ -1247,14 +1244,14 @@ class coinone extends coinone$1["default"] {
             const currencyId = this.safeString(parts, 0);
             const secondPart = this.safeString(parts, 1);
             const code = this.safeCurrencyCode(currencyId);
-            const address = this.safeString(this.safeValue(result, code), 'address', value);
+            const address = this.safeString(this.safeDict(result, code), 'address', value);
             this.checkAddress(address);
             const depositAddress = {
                 'info': address,
                 'currency': code,
                 'network': undefined,
                 'address': address,
-                'tag': this.safeString(this.safeValue(result, code), 'tag'),
+                'tag': this.safeString(this.safeDict(result, code), 'tag'),
             };
             if ((secondPart === 'tag' || secondPart === 'memo')) {
                 depositAddress['tag'] = value;
@@ -1264,34 +1261,39 @@ class coinone extends coinone$1["default"] {
                 result[code] = depositAddress;
             }
         }
-        return this.toArray(result);
+        const addresses = [];
+        const currencyCodes = Object.keys(result);
+        for (let i = 0; i < currencyCodes.length; i++) {
+            addresses.push(this.safeDict(result, currencyCodes[i], {}));
+        }
+        return addresses;
     }
     sign(path, api = ['public'], method = 'GET', params = {}) {
         const apiName = api[0];
         const request = this.implodeParams(path, params);
         const query = this.omit(params, this.extractParams(path));
-        const apiUrl = this.safeString(this.urls['api'], 'rest');
+        const apiUrl = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }
         let url = apiUrl + '/';
         const isPublic = (apiName === 'public') || (apiName === 'v2Public');
         if (apiName === 'v2Public') {
-            const apiUrl2 = this.safeString(this.urls['api'], 'v2Public');
+            const apiUrl2 = this.urls['api']['v2Public'];
             if (apiUrl2 === undefined) {
                 throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
             }
             url = apiUrl2 + '/';
         }
         else if (apiName === 'v2Private') {
-            const apiUrl3 = this.safeString(this.urls['api'], 'v2Private');
+            const apiUrl3 = this.urls['api']['v2Private'];
             if (apiUrl3 === undefined) {
                 throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
             }
             url = apiUrl3 + '/';
         }
         else if (apiName === 'v2_1Private') {
-            const apiUrl4 = this.safeString(this.urls['api'], 'v2_1Private');
+            const apiUrl4 = this.urls['api']['v2_1Private'];
             if (apiUrl4 === undefined) {
                 throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
             }

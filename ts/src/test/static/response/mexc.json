@@ -3085,6 +3085,62 @@
                 ]
             }
         ],
+        "fetchFundingRate": [
+            {
+                "description": "linear swap funding rate with mark and index price",
+                "method": "fetchFundingRate",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "success": true,
+                    "code": 0,
+                    "data": {
+                        "symbol": "BTC_USDT",
+                        "fundingRate": 0.000074,
+                        "maxFundingRate": 0.0018,
+                        "minFundingRate": -0.0018,
+                        "collectCycle": 8,
+                        "nextSettleTime": 1797465600000,
+                        "timestamp": 1797446612372,
+                        "idxPrice": 42962,
+                        "fairPrice": 42946.2,
+                        "fundingType": 0
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "symbol": "BTC_USDT",
+                        "fundingRate": 0.000074,
+                        "maxFundingRate": 0.0018,
+                        "minFundingRate": -0.0018,
+                        "collectCycle": 8,
+                        "nextSettleTime": 1797465600000,
+                        "timestamp": 1797446612372,
+                        "idxPrice": 42962,
+                        "fairPrice": 42946.2,
+                        "fundingType": 0
+                    },
+                    "symbol": "BTC/USDT:USDT",
+                    "markPrice": 42946.2,
+                    "indexPrice": 42962,
+                    "interestRate": null,
+                    "estimatedSettlePrice": null,
+                    "timestamp": 1797446612372,
+                    "datetime": "2026-12-16T18:43:32.372Z",
+                    "fundingRate": 0.000074,
+                    "fundingTimestamp": 1797465600000,
+                    "fundingDatetime": "2026-12-17T00:00:00.000Z",
+                    "nextFundingRate": null,
+                    "nextFundingTimestamp": null,
+                    "nextFundingDatetime": null,
+                    "previousFundingRate": null,
+                    "previousFundingTimestamp": null,
+                    "previousFundingDatetime": null,
+                    "interval": "8h"
+                }
+            }
+        ],
         "fetchFundingRates": [
             {
                 "description": "all swap markets",
@@ -3147,8 +3203,8 @@
                             "fundingType": 0
                         },
                         "symbol": "BTC/USDT:USDT",
-                        "markPrice": null,
-                        "indexPrice": null,
+                        "markPrice": 59895.6,
+                        "indexPrice": 59915.6,
                         "interestRate": null,
                         "estimatedSettlePrice": null,
                         "timestamp": 1796216534799,
@@ -3178,8 +3234,8 @@
                             "fundingType": 0
                         },
                         "symbol": "ETH/USDT:USDT",
-                        "markPrice": null,
-                        "indexPrice": null,
+                        "markPrice": 1680.16,
+                        "indexPrice": 1680.81,
                         "interestRate": null,
                         "estimatedSettlePrice": null,
                         "timestamp": 1796216534799,
@@ -3209,8 +3265,8 @@
                             "fundingType": 0
                         },
                         "symbol": "BTC/USD:BTC",
-                        "markPrice": null,
-                        "indexPrice": null,
+                        "markPrice": 59818.2,
+                        "indexPrice": 59841.5,
                         "interestRate": null,
                         "estimatedSettlePrice": null,
                         "timestamp": 1796216534799,
@@ -3294,8 +3350,8 @@
                             "fundingType": 0
                         },
                         "symbol": "BTC/USDT:USDT",
-                        "markPrice": null,
-                        "indexPrice": null,
+                        "markPrice": 59895.6,
+                        "indexPrice": 59915.6,
                         "interestRate": null,
                         "estimatedSettlePrice": null,
                         "timestamp": 1796216534799,
@@ -3325,8 +3381,8 @@
                             "fundingType": 0
                         },
                         "symbol": "ETH/USDT:USDT",
-                        "markPrice": null,
-                        "indexPrice": null,
+                        "markPrice": 1680.16,
+                        "indexPrice": 1680.81,
                         "interestRate": null,
                         "estimatedSettlePrice": null,
                         "timestamp": 1796216534799,

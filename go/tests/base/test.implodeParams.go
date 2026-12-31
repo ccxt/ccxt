@@ -8,16 +8,10 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestImplodeParams() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	var path string = "v2/watchlists/{timeframe_id}/{symbol_id}"
-	var params map[string]any = map[string]any{
-		"timeframe_id": "1m",
-		"symbol_id":    "BTC/USDT",
-		"extra_param":  "should_be_ignored",
-	}
-	var expected string = "v2/watchlists/1m/BTC/USDT"
-	var result string = exchange.ImplodeParams(path, params)
-	assert((result == expected), "implodeParams did not produce the expected result: "+result+" != "+expected)
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	path := "v2/watchlists/{timeframe_id}/{symbol_id}"
+	params := map[string]any{"timeframe_id": "1m", "symbol_id": "BTC/USDT", "extra_param": "should_be_ignored"}
+	expected := "v2/watchlists/1m/BTC/USDT"
+	result := exchange.ImplodeParams(path, params)
+	Assert(result == expected, "implodeParams did not produce the expected result: "+result+" != "+expected)
 }

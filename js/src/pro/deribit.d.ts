@@ -1,6 +1,9 @@
 import deribitRest from '../deribit.js';
-import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Strings, Tickers, Market, int } from '../base/types.js';
+import { ArrayCache, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
+import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Dictionary, Strings, Tickers, Market, List, int, NullableList } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class deribit extends deribitRest {
     describe(): Dict;
     requestId(): int;
@@ -114,8 +117,8 @@ export default class deribit extends deribitRest {
     watchOrderBookForSymbols(symbols: string[], limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: Dict): void;
     cleanOrderBook(data: Dict): Dict;
-    handleDelta(bookside: any, delta: any): void;
-    handleDeltas(bookside: any, deltas: any[]): void;
+    handleDelta(bookside: OrderBookSide, delta: List): void;
+    handleDeltas(bookside: OrderBookSide, deltas: List): void;
     /**
      * @method
      * @name deribit#watchOrders
@@ -153,11 +156,14 @@ export default class deribit extends deribitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<import("../base/types.js").Dictionary<import("../base/types.js").Dictionary<OHLCV[]>>>;
+    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<Dictionary<Dictionary<OHLCV[]>>>;
     handleOHLCV(client: Client, message: Dict): void;
-    parseWsOHLCV(ohlcv: any, market?: Market): OHLCV;
-    watchMultipleWrapper(channelName: string, channelDescriptor: Str, symbolsArray?: any, params?: Dict): Promise<any>;
+    parseWsOHLCV(ohlcv: Dict, market?: Market): OHLCV;
+    watchMultipleWrapper(name: 'trades', subscription: Str, symbolsArray: string[], params?: Dict): Promise<ArrayCache>;
+    watchMultipleWrapper(name: 'book', subscription: Str, symbolsArray: string[], params?: Dict): Promise<WsOrderBook>;
+    watchMultipleWrapper(name: 'chart.trades', subscription: Str, symbolsArray: string[][], params?: Dict): Promise<[string, string, ArrayCacheByTimestamp]>;
+    watchMultipleWrapper(name: string, subscription: Str, symbolsArray?: NullableList, params?: Dict): Promise<unknown>;
     handleMessage(client: Client, message: Dict): void;
     handleAuthenticationMessage(client: Client, message: Dict): Dict;
-    authenticate(params?: Dict): Promise<any>;
+    authenticate(params?: Dict): Promise<unknown>;
 }

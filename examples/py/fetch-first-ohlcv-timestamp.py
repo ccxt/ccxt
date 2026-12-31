@@ -10,6 +10,9 @@ sys.path.append(root + '/python')
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 # ----------------------------------------------------------------------------
+import asyncio
+import math
+import ccxt.async_support as ccxt  # noqa: E402
 
 
 # ###### Description ######
@@ -69,16 +72,13 @@ async def fetch_first_bar_timestamp(exchange, symbol, use_minute_timeframe=False
                 break
     return found_start_time
 
-
 # ###### Usage ######
 run_example = False  # set to true to run example
 
-
 if run_example:
     my_ex = ccxt.binance()
-    await my_ex.load_markets()
+    asyncio.run(my_ex.load_markets())
     symbol = 'TRUMP/USDT'
-    earliest_timestamp = 
-asyncio.run(fetch_first_bar_timestamp(my_ex, symbol, True))
+    earliest_timestamp = asyncio.run(fetch_first_bar_timestamp(my_ex, symbol, True))
     print('- Earliest bar timestamp:', earliest_timestamp, ', readable: ', my_ex.iso8601(earliest_timestamp))
     print('- market.created value:', my_ex.market(symbol)['created'])

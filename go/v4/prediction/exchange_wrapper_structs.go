@@ -757,6 +757,39 @@ func WithFetchRawEventsBySearchParams(params map[string]any) FetchRawEventsBySea
 	}
 }
 
+type FetchRawEventsListOptionsStruct struct {
+	Params           *map[string]any
+	Queries          *[]string
+	RequestedEventId *string
+	RequestedSlug    *string
+}
+
+type FetchRawEventsListOptions func(opts *FetchRawEventsListOptionsStruct)
+
+func WithFetchRawEventsListParams(params map[string]any) FetchRawEventsListOptions {
+	return func(opts *FetchRawEventsListOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+func WithFetchRawEventsListQueries(queries []string) FetchRawEventsListOptions {
+	return func(opts *FetchRawEventsListOptionsStruct) {
+		opts.Queries = &queries
+	}
+}
+
+func WithFetchRawEventsListRequestedEventId(requestedEventId string) FetchRawEventsListOptions {
+	return func(opts *FetchRawEventsListOptionsStruct) {
+		opts.RequestedEventId = &requestedEventId
+	}
+}
+
+func WithFetchRawEventsListRequestedSlug(requestedSlug string) FetchRawEventsListOptions {
+	return func(opts *FetchRawEventsListOptionsStruct) {
+		opts.RequestedSlug = &requestedSlug
+	}
+}
+
 type FetchRedeemableConditionsOptionsStruct struct {
 	Outcomes *[]string
 }
@@ -766,6 +799,37 @@ type FetchRedeemableConditionsOptions func(opts *FetchRedeemableConditionsOption
 func WithFetchRedeemableConditionsOutcomes(outcomes []string) FetchRedeemableConditionsOptions {
 	return func(opts *FetchRedeemableConditionsOptionsStruct) {
 		opts.Outcomes = &outcomes
+	}
+}
+
+type CancelClobOrdersOptionsStruct struct {
+	Params  *map[string]any
+	Request *map[string]any
+}
+
+type CancelClobOrdersOptions func(opts *CancelClobOrdersOptionsStruct)
+
+func WithCancelClobOrdersParams(params map[string]any) CancelClobOrdersOptions {
+	return func(opts *CancelClobOrdersOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+func WithCancelClobOrdersRequest(request map[string]any) CancelClobOrdersOptions {
+	return func(opts *CancelClobOrdersOptionsStruct) {
+		opts.Request = &request
+	}
+}
+
+type FetchRawEventOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchRawEventOptions func(opts *FetchRawEventOptionsStruct)
+
+func WithFetchRawEventParams(params map[string]any) FetchRawEventOptions {
+	return func(opts *FetchRawEventOptionsStruct) {
+		opts.Params = &params
 	}
 }
 

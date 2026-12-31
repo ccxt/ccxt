@@ -202,9 +202,14 @@ public partial class BaseExchange
             var keepAliveValue = this.safeInteger(wsOptions, "keepAlive", 30000) ?? 30000;
             var keepAlive = keepAliveValue;
             var decompressBinary = this.safeBool(this.options, "decompressBinary", true) as bool? ?? true;
+            // only hand the client a ping delegate when the exchange overrides ping(); a null
+            // delegate tells the client to rely on the runtime keepalive instead
+            var pingMethod = this.GetType().GetMethod("ping", new Type[] { typeof(WebSocketClient) });
+            var hasCustomPing = pingMethod != null && pingMethod.DeclaringType != typeof(BaseExchange) && pingMethod.DeclaringType != typeof(Exchange);
+            WebSocketClient.pingDelegate pingHandler = hasCustomPing ? (c) => ping(c) : null;
             var client = new WebSocketClient(url, proxy,
                 (c, message) => routeMessage(c, message),
-                (c) => ping(c),
+                pingHandler,
                 (c, error) => onClose(c, error),
                 (c, error) => onError(c, error),
                 this.verbose, keepAlive, decompressBinary, this.validateServerSsl);
@@ -229,6 +234,14 @@ public partial class BaseExchange
 
             return client;
         });
+    }
+
+    public virtual async Task sendWsMessage(string url, IDictionary<string, object> message)
+    {
+        var client = this.client(url);
+        var backoffDelay = client.startedConnecting ? 0 : this.calculateWsBackoffDelay(url);
+        await client.connect(backoffDelay);
+        await client.send(message);
     }
 
     public async Task<object> watch(object url2, object messageHash2, object message = null, object subscribeHash2 = null, object subscription = null)

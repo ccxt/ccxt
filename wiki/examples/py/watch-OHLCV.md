@@ -15,9 +15,7 @@ async def example():
     while True:
         ohlcv = await binance.watch_ohlcv(symbol, timeframe)
         print(ohlcv)
-
     await binance.close()
-
 
 asyncio.run(example())
 

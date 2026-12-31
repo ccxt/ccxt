@@ -1,6 +1,7 @@
 import alpacaRest from '../alpaca.js';
 import type { List, Int, Str, Ticker, OrderBook, Order, Trade, OHLCV, Dict, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class alpaca extends alpacaRest {
     describe(): Dict;
     /**
@@ -41,7 +42,7 @@ export default class alpaca extends alpacaRest {
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: Dict): void;
-    handleDelta(bookside: any, delta: any): void;
+    handleDelta(bookside: OrderBookSide, delta: Dict): void;
     /**
      * @method
      * @name alpaca#watchTrades
@@ -83,7 +84,7 @@ export default class alpaca extends alpacaRest {
     handleOrder(client: Client, message: Dict): void;
     handleMyTrade(client: Client, message: Dict): void;
     parseMyTrade(trade: Dict, market?: Market): Trade | undefined;
-    authenticate(url: Str, params?: Dict): Promise<any>;
+    authenticate(url: Str, params?: Dict): Promise<Dict>;
     handleErrorMessage(client: Client, message: Dict): boolean;
     handleConnected(client: Client, message: Dict): Dict;
     handleCryptoMessage(client: Client, message: Dict[]): void;

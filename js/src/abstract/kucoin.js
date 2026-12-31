@@ -962,10 +962,10 @@ class Exchange extends _Exchange {
         return this.request('market/collateral-discount-ratio', ['uta'], 'GET', params, { 'cost': 20 });
     }
     utaGetMarketIndexPrice(params = {}) {
-        return this.request('market/index-price', ['uta'], 'GET', params, { 'cost': 20 });
+        return this.request('market/index-price', ['uta'], 'GET', params, { 'cost': 4 });
     }
     utaGetMarketPositionTiers(params = {}) {
-        return this.request('market/position-tiers', ['uta'], 'GET', params, { 'cost': 40 });
+        return this.request('market/position-tiers', ['uta'], 'GET', params, { 'cost': 30 });
     }
     utaGetMarketOpenInterest(params = {}) {
         return this.request('market/open-interest', ['uta'], 'GET', params, { 'cost': 20 });
@@ -1051,6 +1051,9 @@ class Exchange extends _Exchange {
     utaPrivateGetDcpQuery(params = {}) {
         return this.request('dcp/query', ['utaPrivate'], 'GET', params, { 'cost': 4 });
     }
+    utaPrivateGetAccountGetDcp(params = {}) {
+        return this.request('account/get-dcp', ['utaPrivate'], 'GET', params, { 'cost': 4 });
+    }
     utaPrivateGetUnifiedAccountLeverage(params = {}) {
         return this.request('unified/account/leverage', ['utaPrivate'], 'GET', params, { 'cost': 20 });
     }
@@ -1085,10 +1088,13 @@ class Exchange extends _Exchange {
         return this.request('{accountMode}/order/cancel-all', ['utaPrivate'], 'POST', params, { 'cost': 40 });
     }
     utaPrivatePostSubAccountCanTransferOut(params = {}) {
-        return this.request('sub-account/canTransferOut', ['utaPrivate'], 'POST', params, { 'cost': 10 });
+        return this.request('sub-account/canTransferOut', ['utaPrivate'], 'POST', params, { 'cost': 30 });
     }
     utaPrivatePostDcpSet(params = {}) {
         return this.request('dcp/set', ['utaPrivate'], 'POST', params, { 'cost': 4 });
+    }
+    utaPrivatePostAccountSetDcp(params = {}) {
+        return this.request('account/set-dcp', ['utaPrivate'], 'POST', params, { 'cost': 4 });
     }
     utaPrivatePostAccountModeAccountModifyLeverageMarginCross(params = {}) {
         return this.request('{accountMode}/account/modify-leverage-margin-cross', ['utaPrivate'], 'POST', params, { 'cost': 40 });

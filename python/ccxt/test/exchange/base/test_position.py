@@ -63,7 +63,15 @@ def test_position(exchange, skipped_properties, method, entry, symbol, now):
         'side': 'long',
         'percentage': exchange.parse_number('1.234'),
     }
-    emptyot_allowed_for = ['positionMargin', 'liquidationPrice', 'initialMargin', 'initialMarginPercentage', 'maintenanceMargin', 'maintenanceMarginPercentage', 'marginRatio']
+    emptyot_allowed_for = [
+        'positionMargin',
+        'liquidationPrice',
+        'initialMargin',
+        'initialMarginPercentage',
+        'maintenanceMargin',
+        'maintenanceMarginPercentage',
+        'marginRatio',
+    ]
     test_shared_methods.assert_structure(exchange, skipped_properties, method, entry, format, emptyot_allowed_for)
     test_shared_methods.assert_timestamp_and_datetime(exchange, skipped_properties, method, entry, now)
     test_shared_methods.assert_symbol(exchange, skipped_properties, method, entry, 'symbol', symbol)
@@ -83,7 +91,7 @@ def test_position(exchange, skipped_properties, method, entry, symbol, now):
     test_shared_methods.assert_greater(exchange, skipped_properties, method, entry, 'liquidationPrice', '0')
     test_shared_methods.assert_greater(exchange, skipped_properties, method, entry, 'markPrice', '0')
     test_shared_methods.assert_greater(exchange, skipped_properties, method, entry, 'collateral', '0')
-    # testSharedMethods.assertGreaterOrEqual (exchange, skippedProperties, method, entry, 'percentage', '0'); # percentage might be < 0
+    # testSharedMethods.assertGreaterOrEqual (exchange, skippedProperties, method, entry, 'percentage', '0'); // percentage might be < 0
     margin_mode = exchange.safe_string(entry, 'marginMode')
     if margin_mode == 'isolated':
         log_text = test_shared_methods.log_template(exchange, method, entry)

@@ -1,5 +1,6 @@
 import Exchange from '../abstract/prediction/myriad.js';
-import type { OrderSide, OrderType, Int, Str, Num, Dict, int, Strings, PredictionOrderRequest, Market, PredictionOrderBook, OHLCV, PredictionTradingFee, PredictionEvent, Balances, fetchEventsParams, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, Bool, NullableDict } from '../base/types.js';
+import { ArrayCache } from '../base/ws/Cache.js';
+import type { OrderSide, OrderType, Int, Str, Num, Dict, int, Strings, PredictionOrderRequest, Market, PredictionOrderBook, OHLCV, PredictionTradingFee, PredictionEvent, Balances, fetchEventsParams, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, Bool, NullableDict, List } from '../base/types.js';
 import type Client from '../base/ws/Client.js';
 /**
  * @class myriad
@@ -139,8 +140,8 @@ export default class myriad extends Exchange {
      */
     parseTradeQuote(quote: Dict, market?: NullableDict): Dict;
     signEvmTransaction(tx: Dict, privateKey: string): string;
-    ethRpc(rpcUrl: Str, method: string, rpcParams: any[]): Promise<any>;
-    ensureErc20Allowance(rpcUrl: Str, networkId: Str, token: Str, owner: Str, spender: Str): Promise<any>;
+    ethRpc(rpcUrl: Str, method: string, rpcParams: List): Promise<Dict | Str>;
+    ensureErc20Allowance(rpcUrl: Str, networkId: Str, token: Str, owner: Str, spender: Str): Promise<void>;
     /**
      * @method
      * @name myriad#createOrder
@@ -443,7 +444,7 @@ export default class myriad extends Exchange {
      * @param {object} market the parsed ccxt market
      * @returns {object} an event structure
      */
-    parseMarketToEvent(raw: Dict, market: any): PredictionEvent;
+    parseMarketToEvent(raw: Dict, market: Market): PredictionEvent;
     /**
      * @ignore
      * @method
@@ -527,7 +528,7 @@ export default class myriad extends Exchange {
      * @param {object} [market] the outcome object the candle belongs to
      * @returns {int[]} a candle ordered as timestamp, open, high, low, close, volume
      */
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name myriad#fetchTickers
@@ -587,9 +588,9 @@ export default class myriad extends Exchange {
     requestId(url: Str): int;
     fromWei(wei: Str): Num;
     marketOutcomeToSymbol(networkId: Str, marketId: Str, outcomeId: Str): Str;
-    connectCentrifugo(url: Str): Promise<any>;
+    connectCentrifugo(url: Str): Promise<Bool>;
     pong(client: Client, message?: NullableDict): Promise<void>;
-    subscribeMyriadChannel(messageHash: string, channel: string, params?: Dict): Promise<any>;
+    subscribeMyriadChannel(messageHash: string, channel: string, params?: Dict): Promise<ArrayCache | PredictionTicker>;
     handleTextMessage(client: Client, message: string): void;
     handleMessage(client: Client, message: Dict): void;
     handleCentrifugoFrame(client: Client, msg: Dict): void;
@@ -695,7 +696,7 @@ export default class myriad extends Exchange {
     seedPositionBalances(trader: string): Promise<void>;
     handlePosition(client: Client, data: Dict): void;
     walletAddressFromKeys(): string;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
     /**
      * @ignore
      * @method
@@ -707,10 +708,5 @@ export default class myriad extends Exchange {
      * @param {object} params the request parameters
      * @returns {object} a dict with url, method, body and headers
      */
-    sign(path: string, api?: string[], method?: string, params?: Dict): {
-        url: string;
-        method: string;
-        body: Str;
-        headers: Dict;
-    };
+    sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
 }

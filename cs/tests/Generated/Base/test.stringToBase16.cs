@@ -7,16 +7,16 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testStringToBase16()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            string? result1 = exchange.stringToBase16("hello");
-            string expected1 = "0x68656c6c6f";
-            Assert((result1 == expected1), ((("stringToBase16 failed for \"hello\", expected: " + expected1) + ", got: ") + result1));
-            string? result2 = exchange.stringToBase16("world 1!@#$%^&*()");
-            string expected2 = "0x776f726c64203121402324255e262a2829";
-            Assert((result2 == expected2), ((("stringToBase16 failed for \"world 1!@#$%^&*()\", expected: " + expected2) + ", got: ") + result2));
-        }
+    public void testStringToBase16()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        string result1 = exchange.stringToBase16("hello");
+        string expected1 = "0x68656c6c6f";
+        Assert((result1 == expected1), ((("stringToBase16 failed for \"hello\", expected: " + expected1) + ", got: ") + result1));
+        string result2 = exchange.stringToBase16("world 1!@#$%^&*()");
+        string expected2 = "0x776f726c64203121402324255e262a2829";
+        Assert((result2 == expected2), ((("stringToBase16 failed for \"world 1!@#$%^&*()\", expected: " + expected2) + ", got: ") + result2));
+    }
 }

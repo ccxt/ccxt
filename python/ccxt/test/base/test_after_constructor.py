@@ -33,13 +33,12 @@ def helper_test_init_throttler():
     assert exchange.in_array(cost, [1, 1])
     assert not ('maxCapacity' in token_bucket) or exchange.in_array(token_bucket['maxCapacity'], [1000, 1000])
 
-
 def helper_test_sandbox_state(exchange, expect_enabled=True):
     assert exchange.urls is not None
     assert 'test' in exchange.urls
     is_sandbox_mode_enabled = test_shared_methods.exchange_prop(exchange, 'isSandboxModeEnabled')
     if expect_enabled:
-        assert is_sandbox_mode_enabled
+        assert is_sandbox_mode_enabled is True
         assert exchange.safe_string(exchange.safe_value(exchange.urls, 'api'), 'public') == 'https://testnet.org'
         assert exchange.safe_string(exchange.safe_value(exchange.urls, 'apiBackup'), 'public') == 'https://example.com'
     else:
@@ -47,8 +46,47 @@ def helper_test_sandbox_state(exchange, expect_enabled=True):
         assert exchange.safe_string(exchange.safe_value(exchange.urls, 'api'), 'public') == 'https://example.com'
         assert exchange.safe_string(exchange.safe_value(exchange.urls, 'test'), 'public') == 'https://testnet.org'
 
+def helper_test_init_sandbox_props():
+    # todo: sandbox for real exchanges
+    opts = {
+        'id': 'sampleexchange',
+        'sandbox': False,
+        'testnet': False,
+        'urls': {
+            'api': {
+                'public': 'https://example.com',
+            },
+            'test': {
+                'public': 'https://testnet.org',
+            },
+        },
+    }
+    #
+    # CASE A: when sandbox is not enabled
+    #
+    exchange3 = ccxt.Exchange(opts)
+    helper_test_sandbox_state(exchange3, False)
+    exchange3.set_sandbox_mode(True)
+    helper_test_sandbox_state(exchange3, True)
+    #
+    # CASE B: when sandbox is enabled
+    #
+    opts['sandbox'] = True
+    exchange4 = ccxt.Exchange(opts)
+    helper_test_sandbox_state(exchange4, True)
+    exchange4.set_sandbox_mode(False)
+    helper_test_sandbox_state(exchange4, False)
+    #
+    # same for `testnet`
+    #
+    opts['sandbox'] = False
+    opts['testnet'] = True
+    exchange5 = ccxt.Exchange(opts)
+    helper_test_sandbox_state(exchange5, True)
+    exchange5.set_sandbox_mode(False)
+    helper_test_sandbox_state(exchange5, False)
 
-def helper_test_init_sandbox():
+def helper_test_init_sandbox_opts():
     # todo: sandbox for real exchanges
     opts = {
         'id': 'sampleexchange',
@@ -90,9 +128,12 @@ def helper_test_init_sandbox():
     exchange5.set_sandbox_mode(False)
     helper_test_sandbox_state(exchange5, False)
 
+def helper_test_init_sandbox():
+    helper_test_init_sandbox_opts()
+    helper_test_init_sandbox_props()
 
 def helper_test_init_market():
-    # ############# markets ############# #
+    # ############# markets ############# //
     sample_market = {
         'id': 'BtcUsd',
         'symbol': 'BTC/USD',
@@ -110,7 +151,6 @@ def helper_test_init_market():
         },
     })
     assert (exchange2.markets is not None) and (exchange2.markets['BTC/USD'] is not None)
-
 
 def helper_test_properties():
     exchange = ccxt.Exchange({})
@@ -203,15 +243,41 @@ def helper_test_properties():
     assert exchange.features is None, 'features should be undefined'
     assert test_shared_methods.exchange_prop(exchange, 'minFundingAddressLength') >= 1, 'minFundingAddressLength should be >= 1'
     assert test_shared_methods.exchange_prop(exchange, 'isSandboxModeEnabled') is False, 'isSandboxModeEnabled should be false'
-    assert test_shared_methods.exchange_prop(exchange, 'enableRateLimit'), 'enableRateLimit should be true'
+    assert test_shared_methods.exchange_prop(exchange, 'enableRateLimit') is True, 'enableRateLimit should be true'
     assert test_shared_methods.exchange_prop(exchange, 'rateLimiterAlgorithm') == 'leakyBucket', 'rateLimiterAlgorithm should be "leakyBucket"'
     assert test_shared_methods.exchange_prop(exchange, 'rateLimit') == 2000, 'rateLimit should be 2000'
     assert not exchange.certified, 'certified should be false'
     assert not exchange.pro, 'pro should be false'
     assert not exchange.alias, 'alias should be false'
-    http_exception_keys = ['400', '401', '403', '404', '405', '407', '408', '409', '410', '418', '422', '429', '451', '500', '501', '502', '503', '504', '511', '520', '521', '522', '525', '526', '530']
+    http_exception_keys = [
+        '400',
+        '401',
+        '403',
+        '404',
+        '405',
+        '407',
+        '408',
+        '409',
+        '410',
+        '418',
+        '422',
+        '429',
+        '451',
+        '500',
+        '501',
+        '502',
+        '503',
+        '504',
+        '511',
+        '520',
+        '521',
+        '522',
+        '525',
+        '526',
+        '530',
+    ]
     # php errors with below, bcz integer key cast
-    # testSharedMethods.assertDeepEqual (exchange, {}, 'httpExceptionKeys', Object.keys (testSharedMethods.exchangeProp (exchange, 'httpExceptions')), httpExceptionKeys); # todo: add better deepAssert with error classes
+    # testSharedMethods.assertDeepEqual (exchange, {}, 'httpExceptionKeys', Object.keys (testSharedMethods.exchangeProp (exchange, 'httpExceptions')), httpExceptionKeys); // todo: add better deepAssert with error classes
     assert len((list(test_shared_methods.exchange_prop(exchange, 'httpExceptions').keys()))) == len(http_exception_keys), 'httpExceptions should have ' + str((len(http_exception_keys))) + ' keys'
     limits = {
         'leverage': {
@@ -251,10 +317,10 @@ def helper_test_properties():
     assert test_shared_methods.exchange_prop(exchange, 'paddingMode') is None or test_shared_methods.exchange_prop(exchange, 'paddingMode') == 5, 'paddingMode should be undefined or 5'
     test_shared_methods.assert_deep_equal(exchange, {}, 'headers', exchange.headers, {})
     # assert (exchange.origin === '*');
-    assert test_shared_methods.exchange_prop(exchange, 'substituteCommonCurrencyCodes'), 'substituteCommonCurrencyCodes should be true'
+    assert test_shared_methods.exchange_prop(exchange, 'substituteCommonCurrencyCodes') is True, 'substituteCommonCurrencyCodes should be true'
     # assert (testSharedMethods.exchangeProp (exchange, 'quoteJsonNumbers') === true);
     # assert (testSharedMethods.exchangeProp (exchange, 'handleContentTypeApplicationZip') === false);
-    assert test_shared_methods.exchange_prop(exchange, 'reduceFees'), 'reduceFees should be true'
+    assert test_shared_methods.exchange_prop(exchange, 'reduceFees') is True, 'reduceFees should be true'
     fees = {
         'trading': {
             'tierBased': None,
@@ -280,7 +346,7 @@ def helper_test_properties():
     test_shared_methods.assert_deep_equal(exchange, {}, 'status', exchange.status, status)
     assert exchange.timeout == 10000, 'timeout should be 10000'
     assert not exchange.verbose, 'verbose should be false'
-    # assert (testSharedMethods.exchangeProp (exchange, 'newUpdates') === true, 'newUpdates should be true'); # todo WS
+    # assert (testSharedMethods.exchangeProp (exchange, 'newUpdates') === true, 'newUpdates should be true'); // todo WS
     assert test_shared_methods.exchange_prop(exchange, 'reloadingMarkets') is not True, 'reloadingMarkets should be false'
     assert test_shared_methods.exchange_prop(exchange, 'marketsLoading') is None, 'marketsLoading should be undefined'
     # undefined or false
@@ -288,8 +354,8 @@ def helper_test_properties():
     assert exchange.name is None, 'name should be undefined'
     assert exchange.exceptions is None, 'exceptions should be undefined'
     assert exchange.timeframes is None, 'timeframes should be undefined'
-    # testSharedMethods.assertDeepEqual (exchange, {}, 'clients', testSharedMethods.exchangeProp (exchange, 'clients'), {}); # todo WS
-    # testSharedMethods.assertDeepEqual (exchange, {}, 'streaming', testSharedMethods.exchangeProp (exchange, 'streaming'), {}); # todo WS
+    # testSharedMethods.assertDeepEqual (exchange, {}, 'clients', testSharedMethods.exchangeProp (exchange, 'clients'), {}); // todo WS
+    # testSharedMethods.assertDeepEqual (exchange, {}, 'streaming', testSharedMethods.exchangeProp (exchange, 'streaming'), {}); // todo WS
     #
     # instance dynamic cache
     #
@@ -328,7 +394,6 @@ def helper_test_properties():
     # fetch history
     fetch_history_cache = exchange.get_fetch_cache()
     assert len(fetch_history_cache) == 0, 'fetchHistoryCache should be an empty array'
-
 
 def test_after_constructor():
     # here should be added all needed tests

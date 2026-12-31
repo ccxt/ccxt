@@ -1,0 +1,46 @@
+---
+title: "How to display the OKX order book in PHP"
+description: "Use CCXT fetch_order_book in PHP on OKX. Read the first two fields of each price level."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, php, okx, order-books]
+---
+
+Read the first two fields of each price level. Some venues append order counts, so avoid assuming a level contains exactly two values.
+
+In CCXT, `fetch_order_book` returns bid and ask levels in one snapshot.
+
+## Run the example
+
+Save the code as `example.php`. Public market data requires no API key.
+
+```bash
+composer require ccxt/ccxt
+```
+
+```php
+<?php
+require __DIR__ . '/vendor/autoload.php';
+$e = new \ccxt\okx([]);
+$s = 'BTC/USDT';
+$book = $e->fetch_order_book($s, 5);
+foreach (['bids', 'asks'] as $side) {
+    foreach (array_slice($book[$side], 0, 5) as $row) {
+        echo "$side $row[0] $row[1]\n";
+    }
+}
+```
+
+```bash
+php example.php
+```
+
+## Check the result
+
+If either side is empty, skip that observation. A missing ask cannot be substituted with zero when calculating a spread.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

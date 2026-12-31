@@ -2,6 +2,7 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use indexmap::IndexMap;
 use ccxt::Value;
 // The watch* tests validate results with the REST base validators —
 // re-export them so the sibling modules resolve them via `use super::*`.
@@ -43,7 +44,7 @@ pub use test_watchTradesForSymbols::testWatchTradesForSymbols;
 
 /// Marker map of available WS method tests (Go `FunctionsMap`).
 pub fn available_tests() -> Value {
-    let mut m = indexmap::IndexMap::new();
+    let mut m = IndexMap::new();
     m.insert("watchBalance".to_string(), Value::Bool(true));
     m.insert("watchBidsAsks".to_string(), Value::Bool(true));
     m.insert("watchLiquidationsForSymbols".to_string(), Value::Bool(true));

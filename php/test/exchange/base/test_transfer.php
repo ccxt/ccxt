@@ -21,11 +21,11 @@ function test_transfer($exchange, $skipped_properties, $method, $entry, $request
         'toAccount' => 'swap',
         'status' => 'ok',
     );
-    $empty_allowed_for = ['fromAccount', 'toAccount'];
+    $empty_allowed_for = array('fromAccount', 'toAccount');
     assert_structure($exchange, $skipped_properties, $method, $entry, $format, $empty_allowed_for);
     assert_timestamp_and_datetime($exchange, $skipped_properties, $method, $entry, $exchange->milliseconds());
-    assert_currency_code($exchange, $skipped_properties, $method, $entry, $entry['currency'], $requested_code);
+    assert_currency_code($exchange, $skipped_properties, $method, $entry, ($entry)['currency'], $requested_code);
     //
-    assert_in_array($exchange, $skipped_properties, $method, $entry, 'status', ['ok', 'pending', 'failed']);
+    assert_in_array($exchange, $skipped_properties, $method, $entry, 'status', array('ok', 'pending', 'failed'));
     assert_greater_or_equal($exchange, $skipped_properties, $method, $entry, 'amount', '0');
 }

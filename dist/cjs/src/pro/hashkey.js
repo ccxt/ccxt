@@ -65,7 +65,7 @@ class hashkey extends hashkey$1["default"] {
         return await this.watch(url, messageHash, undefined, messageHash);
     }
     getPrivateUrl(listenKey) {
-        const wsUrl = this.safeString(this.urls['api']['ws'], 'private');
+        const wsUrl = this.urls['api']['ws']['private'];
         if ((wsUrl === undefined) || (listenKey === undefined)) {
             throw new errors.ExchangeError(this.id + ' getPrivateUrl() requires a private websocket url and a listen key');
         }
@@ -89,9 +89,9 @@ class hashkey extends hashkey$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
-        const topic = 'kline_' + interval;
+        const topic = `kline_${interval}`;
         const messageHash = 'ohlcv:' + symbolValue + ':' + timeframe;
         const ohlcv = await this.wathPublic(market, topic, messageHash, params);
         let limitResolved = limit;
@@ -136,15 +136,16 @@ class hashkey extends hashkey$1["default"] {
         if (timeframe === undefined) {
             return;
         }
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
-        if (!(timeframe in this.ohlcvs[symbol])) {
+        const ohlcvsBySymbol = this.ohlcvs;
+        const symbolOhlcvs = this.safeDict(ohlcvsBySymbol, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            this.ohlcvs[symbol][timeframe] = new Cache.ArrayCacheByTimestamp(limit);
+            symbolOhlcvs[timeframe] = new Cache.ArrayCacheByTimestamp(limit);
+            ohlcvsBySymbol[symbol] = symbolOhlcvs;
+            this.ohlcvs = ohlcvsBySymbol;
         }
         const data = this.safeList(message, 'data', []);
-        const stored = this.ohlcvs[symbol][timeframe];
+        const stored = symbolOhlcvs[timeframe];
         for (let i = 0; i < data.length; i++) {
             const candle = this.safeDict(data, i, {});
             const parsed = this.parseWsOHLCV(candle, market);
@@ -190,7 +191,7 @@ class hashkey extends hashkey$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const topic = 'realtimes';
         const messageHash = 'ticker:' + symbolValue;
         return await this.wathPublic(market, topic, messageHash, params);
@@ -229,7 +230,7 @@ class hashkey extends hashkey$1["default"] {
         const symbol = this.safeString(ticker, 'symbol', '');
         const messageHash = 'ticker:' + symbol;
         this.tickers[symbol] = ticker;
-        client.resolve(this.tickers[symbol], messageHash);
+        client.resolve(ticker, messageHash);
     }
     /**
      * @method
@@ -248,7 +249,7 @@ class hashkey extends hashkey$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const topic = 'trade';
         const messageHash = 'trades:' + symbolValue;
         const trades = await this.wathPublic(market, topic, messageHash, params);
@@ -286,11 +287,13 @@ class hashkey extends hashkey$1["default"] {
         const marketId = this.safeString(message, 'symbol');
         const market = this.safeMarket(marketId);
         const symbol = this.safeString(market, 'symbol', '');
-        if (!(symbol in this.trades)) {
+        const tradesBySymbol = this.trades;
+        if (!(symbol in tradesBySymbol)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            this.trades[symbol] = new Cache.ArrayCache(limit);
+            tradesBySymbol[symbol] = new Cache.ArrayCache(limit);
+            this.trades = tradesBySymbol;
         }
-        const stored = this.trades[symbol];
+        const stored = tradesBySymbol[symbol];
         let data = this.safeList(message, 'data');
         if (data !== undefined) {
             data = this.sortBy(data, 't');
@@ -318,7 +321,7 @@ class hashkey extends hashkey$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const topic = 'depth';
         const messageHash = 'orderbook:' + symbolValue;
         const orderbook = await this.wathPublic(market, topic, messageHash, params);
@@ -357,10 +360,12 @@ class hashkey extends hashkey$1["default"] {
         const marketId = this.safeString(message, 'symbol');
         const symbol = this.safeSymbol(marketId);
         const messageHash = 'orderbook:' + symbol;
-        if (!(symbol in this.orderbooks)) {
-            this.orderbooks[symbol] = this.orderBook({});
+        const orderbooks = this.orderbooks;
+        if (!(symbol in orderbooks)) {
+            orderbooks[symbol] = this.orderBook({});
+            this.orderbooks = orderbooks;
         }
-        const orderbook = this.orderbooks[symbol];
+        const orderbook = orderbooks[symbol];
         const data = this.safeList(message, 'data', []);
         const dataEntry = this.safeDict(data, 0);
         const timestamp = this.safeInteger(dataEntry, 't');
@@ -456,7 +461,7 @@ class hashkey extends hashkey$1["default"] {
         const rawTimeInForce = this.safeString(order, 'f');
         const timeInForce = this.parseOrderTimeInForceValue(rawType, rawTimeInForce);
         let type = this.parseOrderType(rawType);
-        if (this.safeBool(marketResolved, 'contract', false)) { // swap orders are always have type 'LIMIT', thus we can not define the correct type
+        if (marketResolved['contract']) { // swap orders are always have type 'LIMIT', thus we can not define the correct type
             type = undefined;
         }
         return this.safeOrder({
@@ -743,7 +748,7 @@ class hashkey extends hashkey$1["default"] {
         if (subscribeHash in client.subscriptions) {
             return;
         }
-        const options = this.safeDict(this.options, 'watchBalance');
+        const options = this.options['watchBalance'];
         const snapshot = this.safeBool(options, 'fetchBalanceSnapshot', true);
         if (snapshot) {
             const messageHash = type + ':fetchBalanceSnapshot';
@@ -757,12 +762,19 @@ class hashkey extends hashkey$1["default"] {
     }
     async loadBalanceSnapshot(client, messageHash, type) {
         const response = await this.fetchBalance({ 'type': type });
-        this.balance[type] = this.extend(response, this.safeDict(this.balance, type, {}));
-        // don't remove the future from the .futures cache
+        const balance = this.extend(response, this.safeDict(this.balance, type, {}));
+        this.balance[type] = balance;
         if (messageHash in client.futures) {
-            const future = client.futures[messageHash];
-            future.resolve();
-            client.resolve(this.balance[type], 'balance:' + type);
+            // Rust stores a handle that must be settled by hash. Keep native futures cached after resolving them.
+            const handle = this.safeDict(client.futures, messageHash);
+            if ((handle !== undefined) && !('resolve' in handle)) {
+                client.resolve(undefined, messageHash);
+            }
+            else {
+                const future = client.reusableFuture(messageHash);
+                future.resolve(undefined);
+            }
+            client.resolve(balance, 'balance:' + type);
         }
     }
     handleBalance(client, message) {
@@ -802,9 +814,10 @@ class hashkey extends hashkey$1["default"] {
         if (code !== undefined) {
             balance[code] = account;
         }
-        this.balance[type] = this.safeBalance(balance);
+        const updatedBalance = this.safeBalance(balance);
+        this.balance[type] = updatedBalance;
         const messageHash = 'balance:' + type;
-        client.resolve(this.balance[type], messageHash);
+        client.resolve(updatedBalance, messageHash);
     }
     async authenticate(params = {}) {
         let listenKey = this.safeString(this.options, 'listenKey');

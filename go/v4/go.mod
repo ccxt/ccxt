@@ -11,7 +11,6 @@ require (
 	github.com/gorilla/websocket v1.5.3
 	golang.org/x/crypto v0.54.0
 	golang.org/x/net v0.56.0
-	google.golang.org/protobuf v1.36.11
 )
 
 require (
@@ -26,6 +25,7 @@ require (
 	github.com/x448/float16 v0.8.4 // indirect
 	golang.org/x/sync v0.18.0 // indirect
 	golang.org/x/sys v0.47.0 // indirect
+	google.golang.org/protobuf v1.36.11 // indirect
 )
 
 // require github.com/ethereum/go-ethereum v1.14.12 // indirect

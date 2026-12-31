@@ -6,11 +6,11 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
 use ccxt\ArgumentsRequired;
 use ccxt\BadRequest;
 use ccxt\NotSupported;
+use ccxt\ExchangeError;
+use ccxt\AuthenticationError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -128,17 +128,15 @@ class bybit extends \ccxt\async\bybit {
             ),
             'options' => array(
                 'watchTicker' => array(
-                    'name' => 'tickers', // 'tickers' for 24hr statistical ticker or 'tickers_lt' for leverage token ticker
+                    'name' => 'tickers',
                 ),
                 'watchPositions' => array(
-                    'fetchPositionsSnapshot' => true, // or false
-                    'awaitPositionsSnapshot' => true, // whether to wait for the positions snapshot before providing updates
+                    'fetchPositionsSnapshot' => true,
+                    'awaitPositionsSnapshot' => true,
                 ),
                 'watchMyTrades' => array(
                     // filter execType: https://bybit-exchange.github.io/docs/api-explorer/v5/position/execution
-                    'execType' => array(
-                        'Trade', 'AdlTrade', 'BustTrade', 'Settle',
-                    ),
+                    'execType' => array('Trade', 'AdlTrade', 'BustTrade', 'Settle'),
                 ),
                 'spot' => array(
                     'timeframes' => array(
@@ -184,7 +182,7 @@ class bybit extends \ccxt\async\bybit {
 
     public function request_id(): int {
         $this->lock_id();
-        $requestId = $this->sum($this->safe_integer($this->options, 'requestId', 0), 1);
+        $requestId = ($this->safe_integer($this->options, 'requestId', 0) + 1);
         $this->options['requestId'] = $requestId;
         $this->unlock_id();
         return $requestId;
@@ -201,13 +199,12 @@ class bybit extends \ccxt\async\bybit {
         $isSpot = null;
         $type = null;
         $market = null;
-        $wsUrls = $this->safe_dict($this->urls['api'], 'ws', array());
-        $accessibilityUrls = $this->safe_dict($wsUrls, $accessibility, array());
+        $accessibilityUrls = $this->safe_dict($this->urls['api']['ws'], $accessibility, array());
         $url = $this->urls['api']['ws'];
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $isUsdcSettled = $market['settle'] === 'USDC';
-            $type = $this->safe_string($market, 'type');
+            $type = $market['type'];
         } else {
             list($marketType, $paramsMarketType) = $this->handle_market_type_and_params($methodValue, null, $params);
             $type = $marketType;
@@ -217,7 +214,7 @@ class bybit extends \ccxt\async\bybit {
         }
         $isSpot = ($type === 'spot');
         if ($isPrivate) {
-            $unified = Async\await($this->isUnifiedEnabled());
+            $unified = Async\await($this->is_unified_enabled());
             $isUnifiedMargin = $this->safe_bool($unified, 0, false);
             $isUnifiedAccount = $this->safe_bool($unified, 1, false);
             if ($isUsdcSettled && (!$isUnifiedMargin) && (!$isUnifiedAccount)) {
@@ -225,23 +222,21 @@ class bybit extends \ccxt\async\bybit {
             } else {
                 $url = $accessibilityUrls['contract'];
             }
+        } elseif ($isSpot) {
+            $url = $accessibilityUrls['spot'];
+        } elseif (($type === 'swap') || ($type === 'future')) {
+            $subType = $this->handle_sub_type_and_params($methodValue, $market, $params, 'linear')[0];
+            $url = $this->safe_string($accessibilityUrls, $subType);
         } else {
-            if ($isSpot) {
-                $url = $accessibilityUrls['spot'];
-            } elseif (($type === 'swap') || ($type === 'future')) {
-                $subType = $this->handle_sub_type_and_params($methodValue, $market, $params, 'linear')[0];
-                $url = $this->safe_string($accessibilityUrls, $subType);
-            } else {
-                // option
-                $url = $accessibilityUrls['option'];
-            }
+            // option
+            $url = $accessibilityUrls['option'];
         }
         $urlResolved = $this->implode_hostname($url);
         return $urlResolved;
     }
 
     public function clean_params(array $params): array {
-        $paramsOmitted = $this->omit($params, array( 'type', 'subType', 'settle', 'defaultSettle', 'unifiedMargin' ));
+        $paramsOmitted = $this->omit($params, array('type', 'subType', 'settle', 'defaultSettle', 'unifiedMargin'));
         return $paramsOmitted;
     }
 
@@ -256,46 +251,44 @@ class bybit extends \ccxt\async\bybit {
          * @see https://bybit-exchange.github.io/docs/v5/order/create-order
          * @see https://bybit-exchange.github.io/docs/v5/websocket/trade/guideline#createamendcancel-order
          *
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->timeInForce] "GTC", "IOC", "FOK"
-         * @param {bool} [$params->postOnly] true or false whether the order is post-only
-         * @param {bool} [$params->reduceOnly] true or false whether the order is reduce-only
-         * @param {string} [$params->positionIdx] *contracts only*  0 for one-way mode, 1 buy $side  of hedged mode, 2 sell $side of hedged mode
-         * @param {boolean} [$params->isLeverage] *unified spot only* false then spot trading true then margin trading
-         * @param {string} [$params->tpslMode] *contract only* 'full' or 'partial'
-         * @param {string} [$params->mmp] *option only* market maker protection
-         * @param {string} [$params->triggerDirection] *contract only* the direction for trigger orders, 'ascending' or 'descending'
-         * @param {float} [$params->triggerPrice] The $price at which a trigger order is triggered at
-         * @param {float} [$params->stopLossPrice] The $price at which a stop loss order is triggered at
-         * @param {float} [$params->takeProfitPrice] The $price at which a take profit order is triggered at
-         * @param {array} [$params->takeProfit] *takeProfit object in $params* containing the triggerPrice at which the attached take profit order will be triggered
-         * @param {float} [$params->takeProfit.triggerPrice] take profit trigger $price
-         * @param {array} [$params->stopLoss] *stopLoss object in $params* containing the triggerPrice at which the attached stop loss order will be triggered
-         * @param {float} [$params->stopLoss.triggerPrice] stop loss trigger $price
-         * @param {string} [$params->trailingAmount] the quote $amount to trail away from the current market $price
-         * @param {string} [$params->trailingTriggerPrice] the $price to trigger a trailing order, default uses the $price argument
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {string} [$params.timeInForce] "GTC", "IOC", "FOK"
+         * @param {bool} [$params.postOnly] true or false whether the order is post-only
+         * @param {bool} [$params.reduceOnly] true or false whether the order is reduce-only
+         * @param {string} [$params.positionIdx] *contracts only*  0 for one-way mode, 1 buy side  of hedged mode, 2 sell side of hedged mode
+         * @param {boolean} [$params.isLeverage] *unified spot only* false then spot trading true then margin trading
+         * @param {string} [$params.tpslMode] *contract only* 'full' or 'partial'
+         * @param {string} [$params.mmp] *option only* market maker protection
+         * @param {string} [$params.triggerDirection] *contract only* the direction for trigger orders, 'ascending' or 'descending'
+         * @param {float} [$params.triggerPrice] The price at which a trigger order is triggered at
+         * @param {float} [$params.stopLossPrice] The price at which a stop loss order is triggered at
+         * @param {float} [$params.takeProfitPrice] The price at which a take profit order is triggered at
+         * @param {array} [$params.takeProfit] *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered
+         * @param {float} [$params.takeProfit.triggerPrice] take profit trigger price
+         * @param {array} [$params.stopLoss] *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered
+         * @param {float} [$params.stopLoss.triggerPrice] stop loss trigger price
+         * @param {string} [$params.trailingAmount] the quote amount to trail away from the current market price
+         * @param {string} [$params.trailingTriggerPrice] the price to trigger a trailing order, default uses the price argument
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $orderRequest = $this->create_order_request($symbol, $type, $side, $amount, $price, $params, true);
-        $url = $this->implode_hostname($this->safe_string($this->urls['api']['ws']['private'], 'trade', ''));
+        $url = $this->implode_hostname($this->urls['api']['ws']['private']['trade']);
         Async\await($this->authenticate($url));
-        $requestId = (string) $this->request_id();
+        $requestId = ((string) $this->request_id());
         $request = array(
             'op' => 'order.create',
             'reqId' => $requestId,
-            'args' => array(
-                $orderRequest,
-            ),
+            'args' => array($orderRequest),
             'header' => array(
-                'X-BAPI-TIMESTAMP' => (string) $this->milliseconds(),
+                'X-BAPI-TIMESTAMP' => ((string) $this->milliseconds()),
                 'X-BAPI-RECV-WINDOW' => $this->number_to_string($this->options['recvWindow']),
             ),
         );
@@ -313,40 +306,38 @@ class bybit extends \ccxt\async\bybit {
          * @see https://bybit-exchange.github.io/docs/v5/order/amend-order
          * @see https://bybit-exchange.github.io/docs/v5/websocket/trade/guideline#createamendcancel-order
          *
-         * @param {string} $id cancel order $id
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * @param {string} $id cancel order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} $price the $price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {float} $price the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] The $price that a trigger order is triggered at
-         * @param {float} [$params->stopLossPrice] The $price that a stop loss order is triggered at
-         * @param {float} [$params->takeProfitPrice] The $price that a take profit order is triggered at
-         * @param {array} [$params->takeProfit] *takeProfit object in $params* containing the triggerPrice that the attached take profit order will be triggered
-         * @param {float} [$params->takeProfit.triggerPrice] take profit trigger $price
-         * @param {array} [$params->stopLoss] *stopLoss object in $params* containing the triggerPrice that the attached stop loss order will be triggered
-         * @param {float} [$params->stopLoss.triggerPrice] stop loss trigger $price
-         * @param {string} [$params->triggerBy] 'IndexPrice', 'MarkPrice' or 'LastPrice', default is 'LastPrice', required if no initial value for triggerPrice
-         * @param {string} [$params->slTriggerBy] 'IndexPrice', 'MarkPrice' or 'LastPrice', default is 'LastPrice', required if no initial value for stopLoss
-         * @param {string} [$params->tpTriggerby] 'IndexPrice', 'MarkPrice' or 'LastPrice', default is 'LastPrice', required if no initial value for takeProfit
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {float} [$params.triggerPrice] The price that a trigger order is triggered at
+         * @param {float} [$params.stopLossPrice] The price that a stop loss order is triggered at
+         * @param {float} [$params.takeProfitPrice] The price that a take profit order is triggered at
+         * @param {array} [$params.takeProfit] *takeProfit object in params* containing the triggerPrice that the attached take profit order will be triggered
+         * @param {float} [$params.takeProfit.triggerPrice] take profit trigger price
+         * @param {array} [$params.stopLoss] *stopLoss object in params* containing the triggerPrice that the attached stop loss order will be triggered
+         * @param {float} [$params.stopLoss.triggerPrice] stop loss trigger price
+         * @param {string} [$params.triggerBy] 'IndexPrice', 'MarkPrice' or 'LastPrice', default is 'LastPrice', required if no initial value for triggerPrice
+         * @param {string} [$params.slTriggerBy] 'IndexPrice', 'MarkPrice' or 'LastPrice', default is 'LastPrice', required if no initial value for stopLoss
+         * @param {string} [$params.tpTriggerby] 'IndexPrice', 'MarkPrice' or 'LastPrice', default is 'LastPrice', required if no initial value for takeProfit
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $orderRequest = $this->edit_order_request($id, $symbol, $type, $side, $amount, $price, $params);
-        $url = $this->implode_hostname($this->safe_string($this->urls['api']['ws']['private'], 'trade', ''));
+        $url = $this->implode_hostname($this->urls['api']['ws']['private']['trade']);
         Async\await($this->authenticate($url));
-        $requestId = (string) $this->request_id();
+        $requestId = ((string) $this->request_id());
         $request = array(
             'op' => 'order.amend',
             'reqId' => $requestId,
-            'args' => array(
-                $orderRequest,
-            ),
+            'args' => array($orderRequest),
             'header' => array(
-                'X-BAPI-TIMESTAMP' => (string) $this->milliseconds(),
+                'X-BAPI-TIMESTAMP' => ((string) $this->milliseconds()),
                 'X-BAPI-RECV-WINDOW' => $this->number_to_string($this->options['recvWindow']),
             ),
         );
@@ -364,12 +355,12 @@ class bybit extends \ccxt\async\bybit {
          * @see https://bybit-exchange.github.io/docs/v5/order/cancel-order
          * @see https://bybit-exchange.github.io/docs/v5/websocket/trade/guideline#createamendcancel-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] *spot only* whether the order is a trigger order
-         * @param {string} [$params->orderFilter] *spot only* 'Order' or 'StopOrder' or 'tpslOrder'
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {boolean} [$params.trigger] *spot only* whether the order is a trigger order
+         * @param {string} [$params.orderFilter] *spot only* 'Order' or 'StopOrder' or 'tpslOrder'
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -378,20 +369,15 @@ class bybit extends \ccxt\async\bybit {
             throw new ArgumentsRequired($this->id . ' cancelOrderWs() requires a symbol argument');
         }
         $orderRequest = $this->cancel_order_request($id, $symbol, $params);
-        $url = $this->implode_hostname($this->safe_string($this->urls['api']['ws']['private'], 'trade', ''));
+        $url = $this->implode_hostname($this->urls['api']['ws']['private']['trade']);
         Async\await($this->authenticate($url));
-        $requestId = (string) $this->request_id();
-        if (is_array($orderRequest) && array_key_exists('orderFilter' ?? '', $orderRequest)) {
-            unset($orderRequest['orderFilter']);
-        }
+        $requestId = ((string) $this->request_id());
         $request = array(
             'op' => 'order.cancel',
             'reqId' => $requestId,
-            'args' => array(
-                $orderRequest,
-            ),
+            'args' => array($this->omit($orderRequest, 'orderFilter')),
             'header' => array(
-                'X-BAPI-TIMESTAMP' => (string) $this->milliseconds(),
+                'X-BAPI-TIMESTAMP' => ((string) $this->milliseconds()),
                 'X-BAPI-RECV-WINDOW' => $this->number_to_string($this->options['recvWindow']),
             ),
         );
@@ -404,30 +390,30 @@ class bybit extends \ccxt\async\bybit {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/ticker
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/etp-ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $messageHash = 'ticker:' . $symbolValue;
         $url = Async\await($this->get_url_by_market_type($symbolValue, false, 'watchTicker', $params));
         $paramsValue = $this->clean_params($params);
-        $options = $this->safe_dict($this->options, 'watchTicker', array());
+        $options = $this->options['watchTicker'];
         $topic = $this->safe_string($options, 'name', 'tickers');
-        if ((!$this->safe_bool($market, 'spot', false)) && $topic !== 'tickers') {
+        if ((!$market['spot']) && $topic !== 'tickers') {
             throw new BadRequest($this->id . ' watchTicker() only supports name tickers for contract markets');
         }
-        $topics = array( $topic . '.' . $this->safe_string($market, 'id', '') );
-        return Async\await($this->watch_topics($url, array( $messageHash ), $topics, $paramsValue));
+        $topics = array($topic . '.' . $this->safe_string($market, 'id', ''));
+        return Async\await($this->watch_topics($url, array($messageHash), $topics, $paramsValue));
     }
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -436,14 +422,14 @@ class bybit extends \ccxt\async\bybit {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * watches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
          *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/ticker
-         * @see https://bybit-exchange.github.io/docs/v5/websocket/public/etp-$ticker
+         * @see https://bybit-exchange.github.io/docs/v5/websocket/public/etp-ticker
          *
-         * @param {string[]} $symbols unified symbol of the market to fetch the $ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -484,9 +470,9 @@ class bybit extends \ccxt\async\bybit {
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/ticker
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/etp-ticker
          *
-         * @param {string[]} $symbols unified $symbol of the market to fetch the ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -500,7 +486,7 @@ class bybit extends \ccxt\async\bybit {
         $topics = array();
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $this->safe_string($marketIds, $i, '');
-            $symbol = $symbolsValue[$i];
+            $symbol = $this->safe_string($symbolsValue, $i, '');
             $topics[] = $topic . '.' . $marketId;
             $subMessageHashes[] = 'ticker:' . $symbol;
             $messageHashes[] = 'unsubscribe:ticker:' . $symbol;
@@ -520,14 +506,14 @@ class bybit extends \ccxt\async\bybit {
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/ticker
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/etp-ticker
          *
-         * @param {string[]} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string[]} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        return Async\await($this->un_watch_tickers(array( $symbol ), $params));
+        return Async\await($this->un_watch_tickers(array($symbol), $params));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         // linear
         //     {
@@ -687,13 +673,13 @@ class bybit extends \ccxt\async\bybit {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * watches best bid & ask for $symbols
+         * watches best bid & ask for symbols
          *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/orderbook
          *
-         * @param {string[]} $symbols unified symbol of the market to fetch the $ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -723,13 +709,13 @@ class bybit extends \ccxt\async\bybit {
 
     private function do_un_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * unWatches best bid & ask for $symbols
+         * unWatches best bid & ask for symbols
          *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/orderbook
          *
-         * @param {string[]} $symbols unified $symbol of the market to fetch the ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -741,7 +727,7 @@ class bybit extends \ccxt\async\bybit {
         $topics = array();
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $this->safe_string($marketIds, $i, '');
-            $symbol = $symbolsValue[$i];
+            $symbol = $this->safe_string($symbolsValue, $i, '');
             $topics[] = 'orderbook.1.' . $marketId;
             $subMessageHashes[] = 'bidask:' . $symbol;
             $messageHashes[] = 'unsubscribe:bidask:' . $symbol;
@@ -779,7 +765,7 @@ class bybit extends \ccxt\async\bybit {
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/kline
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/etp-kline
          *
-         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -787,23 +773,25 @@ class bybit extends \ccxt\async\bybit {
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $params['callerMethodName'] = 'watchOHLCV';
-        $result = Async\await($this->watch_ohlcv_for_symbols(array( array( $symbol, $timeframe ) ), $since, $limit, $params));
+        $result = Async\await($this->watch_ohlcv_for_symbols(array(
+            array($symbol, $timeframe),
+        ), $since, $limit, $params));
         $bySymbol = $result[$symbol];
         return $bySymbol[$timeframe];
     }
 
-    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
+    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_ohlcv_for_symbols(...))($symbolsAndTimeframes, $since, $limit, $params);
     }
 
     private function do_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/kline
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/etp-kline
          *
-         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified $symbols and timeframes to fetch OHLCV $data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
+         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -821,7 +809,7 @@ class bybit extends \ccxt\async\bybit {
         for ($i = 0; $i < count($symbolsAndTimeframes); $i++) {
             $data = $this->safe_list($symbolsAndTimeframes, $i);
             $market = $this->market($this->safe_string($data, 0, ''));
-            $symbolString = $this->safe_string($market, 'symbol', '');
+            $symbolString = $market['symbol'];
             $unfiedTimeframe = $this->safe_string($data, 1, '');
             $timeframeId = $this->safe_string($this->timeframes, $unfiedTimeframe, $unfiedTimeframe);
             $marketId = $this->safe_string($market, 'id', '');
@@ -843,12 +831,12 @@ class bybit extends \ccxt\async\bybit {
 
     private function do_un_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, $params = array()) {
         /**
-         * unWatches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/kline
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/etp-kline
          *
-         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified $symbols and timeframes to fetch OHLCV $data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
+         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} A list of candles ordered as timestamp, open, high, low, close, volume
          */
@@ -865,7 +853,7 @@ class bybit extends \ccxt\async\bybit {
         for ($i = 0; $i < count($symbolsAndTimeframes); $i++) {
             $data = $this->safe_list($symbolsAndTimeframes, $i);
             $market = $this->market($this->safe_string($data, 0, ''));
-            $symbolString = $this->safe_string($market, 'symbol', '');
+            $symbolString = $market['symbol'];
             $unfiedTimeframe = $this->safe_string($data, 1, '');
             $timeframeId = $this->safe_string($this->timeframes, $unfiedTimeframe, $unfiedTimeframe);
             $marketId = $this->safe_string($market, 'id', '');
@@ -890,16 +878,18 @@ class bybit extends \ccxt\async\bybit {
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/kline
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/etp-kline
          *
-         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $params['callerMethodName'] = 'watchOHLCV';
-        return Async\await($this->un_watch_ohlcv_for_symbols(array( array( $symbol, $timeframe ) ), $params));
+        return Async\await($this->un_watch_ohlcv_for_symbols(array(
+            array($symbol, $timeframe),
+        ), $params));
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "topic": "kline.5.BTCUSDT",
@@ -932,18 +922,17 @@ class bybit extends \ccxt\async\bybit {
             return;
         }
         $marketId = $this->safe_string($topicParts, $topicLength - 1);
-        $isSpot = mb_strpos($client->url, 'spot') > -1;
+        $isSpot = mb_strpos($client->url, 'spot') !== false;
         $marketType = 'contract';
         if ($isSpot) {
             $marketType = 'spot';
         }
         $market = $this->safe_market($marketId, null, null, $marketType);
         $symbol = $this->safe_string($market, 'symbol', '');
-        if (!(is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
-            $this->ohlcvs[$symbol] = array();
-        }
-        if ($this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe) === null) {
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
             $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
             $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
         }
         $stored = $this->ohlcvs[$symbol][$timeframe];
@@ -952,7 +941,7 @@ class bybit extends \ccxt\async\bybit {
             $stored->append($parsed);
         }
         $messageHash = 'ohlcv::' . $symbol . '::' . $timeframe;
-        $resolveData = array( $symbol, $timeframe, $stored );
+        $resolveData = array($symbol, $timeframe, $stored);
         $client->resolve($resolveData, $messageHash);
     }
 
@@ -997,12 +986,12 @@ class bybit extends \ccxt\async\bybit {
          *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/orderbook
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
-        return Async\await($this->watch_order_book_for_symbols(array( $symbol ), $limit, $params));
+        return Async\await($this->watch_order_book_for_symbols(array($symbol), $limit, $params));
     }
 
     public function watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1015,10 +1004,10 @@ class bybit extends \ccxt\async\bybit {
          *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/orderbook
          *
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {int} [$limit] the maximum amount of order book entries to return.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1033,19 +1022,21 @@ class bybit extends \ccxt\async\bybit {
         $market = $this->market($symbolsNormalized[0]);
         if ($limit !== null) {
             $limits = array(
-                'spot' => array( 1, 50, 200, 1000 ),
-                'option' => array( 25, 100 ),
-                'default' => array( 1, 50, 200, 1000 ),
+                'spot' => array(1, 50, 200, 1000),
+                'option' => array(25, 100),
+                'default' => array(1, 50, 200, 1000),
             );
             $selectedLimits = $this->safe_list_2($limits, $market['type'], 'default', array());
-            if (!$this->in_array($limit, $selectedLimits)) {
-                throw new BadRequest($this->id . ' watchOrderBookForSymbols() => for ' . $this->safe_string($market, 'type', '') . ' markets limit can be one of => ' . $this->json($selectedLimits));
+            if (!in_array($limit, $selectedLimits, true)) {
+                throw new BadRequest($this->id . ' watchOrderBookForSymbols(): for ' . $market['type'] . ' markets limit can be one of: ' . $this->json($selectedLimits));
             }
         }
-        $limitParam = $this->safe_integer(array( 'limit' => $limit ), 'limit');
-        $limitDefault = ($this->safe_bool($market, 'option', false)) ? 100 : 50;
+        $limitParam = $this->safe_integer(array(
+            'limit' => $limit,
+        ), 'limit');
+        $limitDefault = ($market['option']) ? 100 : 50;
         $limitValue = ($limitParam === null) ? $limitDefault : $limitParam;
-        $topicPrefix = 'orderbook.' . (string) $limitValue . '.';
+        $topicPrefix = 'orderbook.' . ((string) $limitValue) . '.';
         $topics = array();
         $messageHashes = array();
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
@@ -1066,14 +1057,14 @@ class bybit extends \ccxt\async\bybit {
 
     private function do_un_watch_order_book_for_symbols(array $symbols, $params = array()) {
         /**
-         * unsubscribe from the orderbook $channel
+         * unsubscribe from the orderbook channel
          *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/orderbook
          *
-         * @param {string[]} $symbols unified $symbol of the $market to unwatch the trades for
+         * @param {string[]} $symbols unified symbol of the market to unwatch the trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->limit] orderbook $limit, default is null
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {int} [$params.limit] orderbook limit, default is undefined
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1085,10 +1076,10 @@ class bybit extends \ccxt\async\bybit {
         $defaultLimit = 500;
         if ($limitParam === null) {
             $firstMarket = $this->market($symbolsNormalized[0]);
-            $defaultLimit = ($this->safe_bool($firstMarket, 'spot', false)) ? 50 : 500;
+            $defaultLimit = ($firstMarket['spot']) ? 50 : 500;
         }
         $limit = ($limitParam === null) ? $defaultLimit : $limitParam;
-        $channel .= (string) $limit;
+        $channel .= ((string) $limit);
         $subMessageHashes = array();
         $messageHashes = array();
         $topics = array();
@@ -1117,13 +1108,13 @@ class bybit extends \ccxt\async\bybit {
          *
          * @param {string} $symbol symbol of the market to unwatch the trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->limit] orderbook limit, default is null
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {int} [$params.limit] orderbook limit, default is undefined
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
-        return Async\await($this->un_watch_order_book_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_order_book_for_symbols(array($symbol), $params));
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     {
         //         "topic": "orderbook.50.BTCUSDT",
@@ -1199,12 +1190,12 @@ class bybit extends \ccxt\async\bybit {
         }
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $bidAsk = $this->parse_order_book_bid_ask($delta, 0, 1);
         $bookside->storeArray($bidAsk);
     }
 
-    public function handle_deltas(mixed $bookside, array $deltas) {
+    public function handle_deltas(mixed $bookside, array $deltas): void {
         for ($i = 0; $i < count($deltas); $i++) {
             $this->handle_delta($bookside, $deltas[$i]);
         }
@@ -1220,13 +1211,13 @@ class bybit extends \ccxt\async\bybit {
          *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/trade
          *
-         * @param {string} $symbol unified market $symbol of the market trades were made in
+         * @param {string} $symbol unified market symbol of the market trades were made in
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
-        return Async\await($this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params));
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $params));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1235,15 +1226,15 @@ class bybit extends \ccxt\async\bybit {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a list of $symbols
+         * get the list of most recent trades for a list of symbols
          *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/trade
          *
-         * @param {string[]} $symbols unified $symbol of the $market to fetch $trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1286,7 +1277,7 @@ class bybit extends \ccxt\async\bybit {
          *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/trade
          *
-         * @param {string[]} $symbols unified $symbol of the $market to unwatch the trades for
+         * @param {string[]} $symbols unified symbol of the market to unwatch the trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
@@ -1321,14 +1312,14 @@ class bybit extends \ccxt\async\bybit {
          *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/trade
          *
-         * @param {string} $symbol unified $symbol of the market to unwatch the trades for
+         * @param {string} $symbol unified symbol of the market to unwatch the trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
-        return Async\await($this->un_watch_trades_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_trades_for_symbols(array($symbol), $params));
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //     {
         //         "topic": "publicTrade.BTCUSDT",
@@ -1348,9 +1339,8 @@ class bybit extends \ccxt\async\bybit {
         //         ]
         //     }
         //
-        $data = $this->safe_list($message, 'data', array());
+        $trades = $this->safe_list($message, 'data', array());
         $topic = $this->safe_string($message, 'topic', '');
-        $trades = $data;
         $parts = explode('.', $topic);
         $isSpot = mb_strpos($client->url, 'spot') !== false;
         $marketType = 'contract';
@@ -1360,12 +1350,11 @@ class bybit extends \ccxt\async\bybit {
         $marketId = $this->safe_string($parts, 1);
         $market = $this->safe_market($marketId, null, null, $marketType);
         $symbol = $this->safe_string($market, 'symbol', '');
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $stored = $this->trades[$symbol];
         for ($j = 0; $j < count($trades); $j++) {
             $parsed = $this->parse_ws_trade($trades[$j], $market);
             $stored->append($parsed);
@@ -1406,7 +1395,7 @@ class bybit extends \ccxt\async\bybit {
         //         "S": "BUY"
         //     }
         //
-        $id = $this->safe_string_n($trade, array( 'i', 'T', 'v' ));
+        $id = $this->safe_string_n($trade, array('i', 'T', 'v'));
         $isContract = ($this->safe_bool($trade, 'BT') !== null);
         $marketType = 'spot';
         if ($isContract) {
@@ -1428,7 +1417,10 @@ class bybit extends \ccxt\async\bybit {
             }
         } else {
             // spot private
-            $takerOrMaker = $this->safe_value($trade, 'm');
+            $isMaker = $this->safe_bool($trade, 'm');
+            if ($isMaker !== null) {
+                $takerOrMaker = $isMaker ? 'maker' : 'taker';
+            }
         }
         $price = $this->safe_string($trade, 'p');
         $amount = $this->safe_string_2($trade, 'q', 'v');
@@ -1466,18 +1458,18 @@ class bybit extends \ccxt\async\bybit {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/private/execution
          * @see https://bybit-exchange.github.io/docs/v5/websocket/private/fast-execution
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->unifiedMargin] use unified margin account
-         * @param {boolean} [$params->executionFast] use fast execution
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.unifiedMargin] use unified margin account
+         * @param {boolean} [$params.executionFast] use fast execution
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $method = 'watchMyTrades';
         $messageHash = 'myTrades';
@@ -1502,7 +1494,7 @@ class bybit extends \ccxt\async\bybit {
         if ($executionFast) {
             $topic = 'execution.fast';
         }
-        $trades = Async\await($this->watch_topics($url, array( $messageHash ), array( $topic ), $paramsExecutionFast));
+        $trades = Async\await($this->watch_topics($url, array($messageHash), array($topic), $paramsExecutionFast));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $trades->getLimit($symbolResolved, $limit);
@@ -1521,11 +1513,11 @@ class bybit extends \ccxt\async\bybit {
          * @see https://bybit-exchange.github.io/docs/v5/websocket/private/execution
          * @see https://bybit-exchange.github.io/docs/v5/websocket/private/fast-execution
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->unifiedMargin] use unified margin account
-         * @param {boolean} [$params->executionFast] use fast execution
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.unifiedMargin] use unified margin account
+         * @param {boolean} [$params.executionFast] use fast execution
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $method = 'watchMyTrades';
         $messageHash = 'unsubscribe:myTrades';
@@ -1549,10 +1541,10 @@ class bybit extends \ccxt\async\bybit {
         if ($executionFast) {
             $topic = 'execution.fast';
         }
-        return Async\await($this->un_watch_topics($url, 'myTrades', array(), array( $messageHash ), array( $subHash ), array( $topic ), $paramsExecutionFast));
+        return Async\await($this->un_watch_topics($url, 'myTrades', array(), array($messageHash), array($subHash), array($topic), $paramsExecutionFast));
     }
 
-    public function handle_my_trades(Client $client, array $message) {
+    public function handle_my_trades(Client $client, array $message): void {
         //
         // spot
         //    {
@@ -1657,9 +1649,9 @@ class bybit extends \ccxt\async\bybit {
             $execTypeOption = $this->handle_option('watchMyTrades', 'filterExecTypes');
         }
         $execTypes = null;
-        if (gettype($execTypeOption) === 'string') {
+        if (is_string($execTypeOption)) {
             // a single execution type is accepted as a plain string as well
-            $execTypes = array( $execTypeOption );
+            $execTypes = array($execTypeOption);
         } else {
             $execTypes = $execTypeOption;
         }
@@ -1674,19 +1666,19 @@ class bybit extends \ccxt\async\bybit {
                 if ($executionFast) {
                     $execType = 'Trade';
                 }
-                if (($execTypes !== null) && !$this->in_array($execType, $execTypes)) {
+                if (($execTypes !== null) && !in_array($execType, $execTypes, true)) {
                     continue;
                 }
                 $parsed = $this->parse_trade($rawTrade);
             }
-            $symbol = $this->safe_string($parsed, 'symbol');
+            $symbol = $parsed['symbol'];
             if ($symbol === null) {
                 continue;
             }
             $symbols[$symbol] = true;
             $trades->append($parsed);
         }
-        $keys = is_array($symbols) ? array_keys($symbols) : array();
+        $keys = (is_array($symbols) ? array_keys($symbols) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $currentMessageHash = 'myTrades:' . $keys[$i];
             $client->resolve($trades, $currentMessageHash);
@@ -1702,11 +1694,10 @@ class bybit extends \ccxt\async\bybit {
 
     private function do_watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/private/position
          *
          * watch all open positions
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {int} [$since] the earliest time in ms to fetch positions for
          * @param {int} [$limit] the maximum number of positions to retrieve
          * @param {array} $params extra parameters specific to the exchange API endpoint
@@ -1736,14 +1727,14 @@ class bybit extends \ccxt\async\bybit {
             $snapshot = Async\await($client->future('fetchPositionsSnapshot'));
             return $this->filter_by_symbols_since_limit($snapshot, $symbolsNormalized, $since, $limit, true);
         }
-        $newPositions = Async\await($this->watch_topics($url, array( $messageHash ), array( 'position' ), $params));
+        $newPositions = Async\await($this->watch_topics($url, array($messageHash), array('position'), $params));
         if ($this->newUpdates) {
             return $newPositions;
         }
         return $this->filter_by_symbols_since_limit($cache, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function set_positions_cache(Client $client, ?array $symbols = null) {
+    public function set_positions_cache(Client $client, ?array $symbols = null): void {
         if ($this->positions !== null) {
             return;
         }
@@ -1759,14 +1750,20 @@ class bybit extends \ccxt\async\bybit {
         }
     }
 
-    public function load_positions_snapshot(Client $client, string $messageHash) {
+    public function load_positions_snapshot(Client $client, string $messageHash): PromiseInterface {
         return Async\async(self::do_load_positions_snapshot(...))($client, $messageHash);
     }
 
     private function do_load_positions_snapshot(Client $client, string $messageHash) {
         // as only one ws channel gives positions for all types, for snapshot must load all positions
-        $linearPositions = Async\await($this->fetch_positions(null, array( 'type' => 'swap', 'subType' => 'linear' )));
-        $inversePositions = Async\await($this->fetch_positions(null, array( 'type' => 'swap', 'subType' => 'inverse' )));
+        $linearPositions = Async\await($this->fetch_positions(null, array(
+            'type' => 'swap',
+            'subType' => 'linear',
+        )));
+        $inversePositions = Async\await($this->fetch_positions(null, array(
+            'type' => 'swap',
+            'subType' => 'inverse',
+        )));
         $this->positions = new ArrayCacheBySymbolBySide();
         $cache = $this->positions;
         for ($i = 0; $i < count($linearPositions); $i++) {
@@ -1783,7 +1780,7 @@ class bybit extends \ccxt\async\bybit {
         }
     }
 
-    public function handle_positions(Client $client, array $message) {
+    public function handle_positions(Client $client, array $message): void {
         //
         //    {
         //        topic: 'position',
@@ -1873,7 +1870,7 @@ class bybit extends \ccxt\async\bybit {
          *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/private/position
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} status of the unwatch request
          */
@@ -1888,8 +1885,8 @@ class bybit extends \ccxt\async\bybit {
         }
         $url = Async\await($this->get_url_by_market_type(null, true, $method, $params));
         Async\await($this->authenticate($url));
-        $topics = array( 'position' );
-        return Async\await($this->un_watch_topics($url, 'positions', $symbols, array( $messageHash ), array( $subHash ), $topics, $params));
+        $topics = array('position');
+        return Async\await($this->un_watch_topics($url, 'positions', $symbols, array($messageHash), array($subHash), $topics, $params));
     }
 
     public function watch_liquidations(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1902,31 +1899,31 @@ class bybit extends \ccxt\async\bybit {
          *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/public/all-liquidation
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {int} [$since] the earliest time in ms to fetch liquidations for
          * @param {int} [$limit] the maximum number of liquidation structures to retrieve
          * @param {array} [$params] exchange specific parameters for the bitmex api endpoint
-         * @param {string} [$params->method] exchange specific $method, supported => liquidation, allLiquidation
+         * @param {string} [$params.method] exchange specific method, supported: liquidation, allLiquidation
          * @return {array} an array of {@link https://github.com/ccxt/ccxt/wiki/Manual#liquidation-structure liquidation structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $url = Async\await($this->get_url_by_market_type($symbolValue, false, 'watchLiquidations', $params));
         list($method, $paramsMethod) = $this->handle_option_string_and_params($this->clean_params($params), 'watchLiquidations', 'method', 'allLiquidation');
         $messageHash = 'liquidations::' . $symbolValue;
         $marketId = $this->safe_string($market, 'id', '');
         $topic = $method . '.' . $marketId;
-        $newLiquidation = Async\await($this->watch_topics($url, array( $messageHash ), array( $topic ), $paramsMethod));
+        $newLiquidation = Async\await($this->watch_topics($url, array($messageHash), array($topic), $paramsMethod));
         if ($this->newUpdates) {
             return $newLiquidation;
         }
-        return $this->filter_by_symbols_since_limit($this->liquidations, array( $symbolValue ), $since, $limit, true);
+        return $this->filter_by_symbols_since_limit($this->liquidations, array($symbolValue), $since, $limit, true);
     }
 
-    public function handle_liquidation(Client $client, array $message) {
+    public function handle_liquidation(Client $client, array $message): void {
         //
         //     {
         //         "data": {
@@ -1956,7 +1953,7 @@ class bybit extends \ccxt\async\bybit {
         //         ]
         //     }
         //
-        if ((gettype($message['data']) === 'array' && array_keys($message['data']) === array_keys(array_keys($message['data'])))) {
+        if (gettype($message['data']) === 'array' && array_is_list($message['data'])) {
             $rawLiquidations = $this->safe_list($message, 'data', array());
             for ($i = 0; $i < count($rawLiquidations); $i++) {
                 $rawLiquidation = $this->safe_dict($rawLiquidations, $i);
@@ -1970,8 +1967,8 @@ class bybit extends \ccxt\async\bybit {
                 }
                 $cache = $this->liquidations;
                 $cache->append($liquidation);
-                $client->resolve(array( $liquidation ), 'liquidations');
-                $client->resolve(array( $liquidation ), 'liquidations::' . $symbol);
+                $client->resolve(array($liquidation), 'liquidations');
+                $client->resolve(array($liquidation), 'liquidations::' . $symbol);
             }
         } else {
             $rawLiquidation = $this->safe_dict($message, 'data', array());
@@ -1985,8 +1982,8 @@ class bybit extends \ccxt\async\bybit {
             }
             $cache = $this->liquidations;
             $cache->append($liquidation);
-            $client->resolve(array( $liquidation ), 'liquidations');
-            $client->resolve(array( $liquidation ), 'liquidations::' . $symbol);
+            $client->resolve(array($liquidation), 'liquidations');
+            $client->resolve(array($liquidation), 'liquidations::' . $symbol);
         }
     }
 
@@ -2040,15 +2037,15 @@ class bybit extends \ccxt\async\bybit {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/private/order
          *
-         * @param {string} $symbol unified market $symbol of the market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2072,7 +2069,7 @@ class bybit extends \ccxt\async\bybit {
                 $topics[] = 'stopOrder';
             }
         }
-        $orders = Async\await($this->watch_topics($url, array( $messageHash ), $topics, $params));
+        $orders = Async\await($this->watch_topics($url, array($messageHash), $topics, $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $orders->getLimit($symbolResolved, $limit);
@@ -2090,10 +2087,10 @@ class bybit extends \ccxt\async\bybit {
          *
          * @see https://bybit-exchange.github.io/docs/v5/websocket/private/order
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->unifiedMargin] use unified margin account
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.unifiedMargin] use unified margin account
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2116,10 +2113,10 @@ class bybit extends \ccxt\async\bybit {
                 $topics[] = 'stopOrder';
             }
         }
-        return Async\await($this->un_watch_topics($url, 'orders', array(), array( $messageHash ), array( $subHash ), $topics, $params));
+        return Async\await($this->un_watch_topics($url, 'orders', array(), array($messageHash), array($subHash), $topics, $params));
     }
 
-    public function handle_order_ws(Client $client, array $message) {
+    public function handle_order_ws(Client $client, array $message): void {
         //
         //    {
         //        "reqId":"1",
@@ -2146,7 +2143,7 @@ class bybit extends \ccxt\async\bybit {
         $client->resolve($order, $messageHash);
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         //     spot
         //     {
@@ -2239,14 +2236,14 @@ class bybit extends \ccxt\async\bybit {
         $symbols = array();
         for ($i = 0; $i < count($rawOrders); $i++) {
             $parsed = $this->parse_order($this->safe_dict($rawOrders, $i, array()));
-            $symbol = $this->safe_string($parsed, 'symbol');
+            $symbol = $parsed['symbol'];
             if ($symbol === null) {
                 continue;
             }
             $symbols[$symbol] = true;
             $orders->append($parsed);
         }
-        $symbolsArray = is_array($symbols) ? array_keys($symbols) : array();
+        $symbolsArray = (is_array($symbols) ? array_keys($symbols) : array());
         for ($i = 0; $i < count($symbolsArray); $i++) {
             $currentMessageHash = 'orders:' . $symbolsArray[$i];
             $client->resolve($orders, $currentMessageHash);
@@ -2266,7 +2263,7 @@ class bybit extends \ccxt\async\bybit {
          * @see https://bybit-exchange.github.io/docs/v5/websocket/private/wallet
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2275,7 +2272,7 @@ class bybit extends \ccxt\async\bybit {
         $messageHash = 'balances';
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('watchBalance', null, $params);
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('watchBalance', null, $paramsMarketType);
-        $unified = Async\await($this->isUnifiedEnabled());
+        $unified = Async\await($this->is_unified_enabled());
         $isUnifiedMargin = $this->safe_bool($unified, 0, false);
         $isUnifiedAccount = $this->safe_bool($unified, 1, false);
         $url = Async\await($this->get_url_by_market_type(null, true, $method, $paramsSubType));
@@ -2300,12 +2297,10 @@ class bybit extends \ccxt\async\bybit {
             // unified margin account using v5
             if ($type === 'spot') {
                 $messageHash .= ':spot';
+            } elseif ($subType === 'linear') {
+                $messageHash .= ':unified';
             } else {
-                if ($subType === 'linear') {
-                    $messageHash .= ':unified';
-                } else {
-                    $messageHash .= ':contract';
-                }
+                $messageHash .= ':contract';
             }
         }
         $privateType = $this->get_private_type($url);
@@ -2316,11 +2311,11 @@ class bybit extends \ccxt\async\bybit {
         if ($privateType === 'spot') {
             $topic = 'outboundAccountInfo';
         }
-        $topics = array( $topic );
-        return Async\await($this->watch_topics($url, array( $messageHash ), $topics, $paramsSubType));
+        $topics = array($topic);
+        return Async\await($this->watch_topics($url, array($messageHash), $topics, $paramsSubType));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         // spot
         //    {
@@ -2476,7 +2471,7 @@ class bybit extends \ccxt\async\bybit {
             $data = $this->safe_list($message, 'data', array());
             for ($i = 0; $i < count($data); $i++) {
                 $B = $this->safe_list($data[$i], 'B', array());
-                $rawBalances = $this->array_concat($rawBalances, $B);
+                $rawBalances = array_merge($rawBalances, $B);
             }
             $info = $rawBalances;
         }
@@ -2485,7 +2480,7 @@ class bybit extends \ccxt\async\bybit {
             for ($i = 0; $i < count($data); $i++) {
                 $result = $this->safe_dict($data, 0, array());
                 $account = $this->safe_string_lower($result, 'accountType');
-                $rawBalances = $this->array_concat($rawBalances, $this->safe_list($result, 'coin', array()));
+                $rawBalances = array_merge($rawBalances, $this->safe_list($result, 'coin', array()));
             }
             $info = $this->safe_list($message, 'data', array());
         }
@@ -2515,7 +2510,7 @@ class bybit extends \ccxt\async\bybit {
         }
     }
 
-    public function parse_ws_balance(array $balance, ?string $accountType = null) {
+    public function parse_ws_balance(array $balance, ?string $accountType = null): void {
         //
         // spot
         //    {
@@ -2544,7 +2539,7 @@ class bybit extends \ccxt\async\bybit {
         $account = $this->account();
         $currencyId = $this->safe_string_2($balance, 'a', 'coin');
         $code = $this->safe_currency_code($currencyId);
-        $account['free'] = $this->safe_string_n($balance, array( 'availableToWithdraw', 'f', 'free' ));
+        $account['free'] = $this->safe_string_n($balance, array('availableToWithdraw', 'f', 'free'));
         $used = $this->safe_string_2($balance, 'l', 'locked');
         if ($used !== null) {
             $account['used'] = $used;
@@ -2566,14 +2561,12 @@ class bybit extends \ccxt\async\bybit {
                 $accountBalance[$code] = $account;
             }
             $this->balance[$accountType] = $accountBalance;
-        } else {
-            if ($code !== null) {
-                $this->balance[$code] = $account;
-            }
+        } elseif ($code !== null) {
+            $this->balance[$code] = $account;
         }
     }
 
-    public function watch_topics(string $url, array $messageHashes, array $topics, $params = array()) {
+    public function watch_topics(string $url, array $messageHashes, array $topics, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_topics(...))($url, $messageHashes, $topics, $params);
     }
 
@@ -2594,7 +2587,8 @@ class bybit extends \ccxt\async\bybit {
             // recorded on any subscription so a later call with a new hash
             // does not resend already-subscribed topics.
             $subscribedTopics = array();
-            $subscriptionHashes = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+            $subscriptionsByHash = $client->subscriptions;
+            $subscriptionHashes = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
             for ($i = 0; $i < count($subscriptionHashes); $i++) {
                 $existing = $this->safe_dict($client->subscriptions, $subscriptionHashes[$i], array());
                 $recordedTopics = $this->safe_list($existing, 'topics', array());
@@ -2630,7 +2624,7 @@ class bybit extends \ccxt\async\bybit {
         return Async\await($this->watch_multiple($url, $messageHashes, $message, $messageHashes, $subscription));
     }
 
-    public function un_watch_topics(string $url, string $topic, ?array $symbols, array $messageHashes, array $subMessageHashes, array $topics, $params = array(), array $subExtension = array()) {
+    public function un_watch_topics(string $url, string $topic, ?array $symbols, array $messageHashes, array $subMessageHashes, array $topics, $params = array(), array $subExtension = array()): PromiseInterface {
         return Async\async(self::do_un_watch_topics(...))($url, $topic, $symbols, $messageHashes, $subMessageHashes, $topics, $params, $subExtension);
     }
 
@@ -2652,7 +2646,7 @@ class bybit extends \ccxt\async\bybit {
         return Async\await($this->watch_multiple($url, $messageHashes, $message, $messageHashes, $this->extend($subscription, $subExtension)));
     }
 
-    public function authenticate(string $url, $params = array()) {
+    public function authenticate(string $url, $params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($url, $params);
     }
 
@@ -2661,7 +2655,7 @@ class bybit extends \ccxt\async\bybit {
         $messageHash = 'authenticated';
         $client = $this->client($url);
         $future = $client->reusableFuture($messageHash);
-        $authenticated = $this->safe_value($client->subscriptions, $messageHash);
+        $authenticated = $this->safe_bool($client->subscriptions, $messageHash);
         if ($authenticated === null) {
             $expiresInt = $this->milliseconds() + 10000;
             $expires = $this->number_to_string($expiresInt);
@@ -2670,9 +2664,7 @@ class bybit extends \ccxt\async\bybit {
             $signature = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256', 'hex');
             $request = array(
                 'op' => 'auth',
-                'args' => array(
-                    $this->apiKey, $expires, $signature,
-                ),
+                'args' => array($this->apiKey, $expires, $signature),
             );
             $message = $this->extend($request, $params);
             $this->watch($url, $messageHash, $message, $messageHash);
@@ -2724,7 +2716,7 @@ class bybit extends \ccxt\async\bybit {
         //       "connId":"cojifin88smerbj9t560-406"
         //   }
         //
-        $code = $this->safe_string_n($message, array( 'code', 'ret_code', 'retCode' ));
+        $code = $this->safe_string_n($message, array('code', 'ret_code', 'retCode'));
         try {
             if ($code !== null && $code !== '0') {
                 $feedback = $this->id . ' ' . $this->json($message);
@@ -2739,7 +2731,7 @@ class bybit extends \ccxt\async\bybit {
                 $request = $this->safe_dict($message, 'request', array());
                 $op = $this->safe_string($request, 'op');
                 if ($op === 'auth') {
-                    throw new AuthenticationError('Authentication failed => ' . $ret_msg);
+                    throw new AuthenticationError('Authentication failed: ' . $ret_msg);
                 } else {
                     throw new ExchangeError($this->id . ' ' . $ret_msg);
                 }
@@ -2749,7 +2741,8 @@ class bybit extends \ccxt\async\bybit {
             $reqId = $this->safe_string_2($message, 'req_id', 'reqId');
             $foundSubscription = false;
             if ($reqId !== null) {
-                $keys = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+                $subscriptionsByHash = $client->subscriptions;
+                $keys = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
                 for ($i = 0; $i < count($keys); $i++) {
                     $messageHash = $keys[$i];
                     if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
@@ -2792,7 +2785,7 @@ class bybit extends \ccxt\async\bybit {
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         $topic = $this->safe_string_2($message, 'topic', 'op', '');
         if ($this->handle_error_message($client, $message) === true) {
             return;
@@ -2840,9 +2833,9 @@ class bybit extends \ccxt\async\bybit {
             'auth' => array($this, 'handle_authenticate'),
             'unsubscribe' => array($this, 'handle_un_subscribe'),
         );
-        $exacMethod = $this->safe_value($methods, $topic);
-        if ($exacMethod !== null) {
-            $exacMethod($client, $message);
+        if (is_array($methods) && array_key_exists($topic ?? '', $methods)) {
+            $exactMethod = $methods[$topic];
+            $exactMethod($client, $message);
             return;
         }
         // 'order' is a substring of 'orderbook', so an orderbook topic like
@@ -2853,7 +2846,7 @@ class bybit extends \ccxt\async\bybit {
             $this->handle_order_book($client, $message);
             return;
         }
-        $keys = is_array($methods) ? array_keys($methods) : array();
+        $keys = (is_array($methods) ? array_keys($methods) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             if (mb_strpos($topic, $key) !== false) {
@@ -2926,8 +2919,10 @@ class bybit extends \ccxt\async\bybit {
         $code = $this->safe_integer($message, 'retCode');
         $messageHash = 'authenticated';
         if ($success || ($code === 0)) {
-            $future = $this->safe_value($client->futures, $messageHash);
-            $future->resolve(true);
+            if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
+                $future = $client->futures[$messageHash];
+                $future->resolve(true);
+            }
         } else {
             $error = new AuthenticationError($this->id . ' ' . $this->json($message));
             $client->reject($error, $messageHash);
@@ -2970,12 +2965,12 @@ class bybit extends \ccxt\async\bybit {
         //     },
         // }
         $reqId = $this->safe_string($message, 'req_id');
-        $keys = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+        $subscriptionsByHash = $client->subscriptions;
+        $keys = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $messageHash = $keys[$i];
             if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
                 continue;
-                // the previous iteration can have deleted the messageHash from the subscriptions
             }
             if (str_starts_with($messageHash, 'unsubscribe')) {
                 $subscription = $client->subscriptions[$messageHash];
@@ -2983,7 +2978,7 @@ class bybit extends \ccxt\async\bybit {
                 if ($reqId !== $subId) {
                     continue;
                 }
-                $messageHashes = $this->safe_string_list($subscription, array( 'messageHashes' ));
+                $messageHashes = $this->safe_string_list($subscription, array('messageHashes'));
                 $subMessageHashes = $this->safe_list($subscription, 'subMessageHashes', array());
                 if ($messageHashes !== null) {
                     for ($j = 0; $j < count($messageHashes); $j++) {

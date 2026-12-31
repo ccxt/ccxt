@@ -24,25 +24,27 @@ function example() {
             'secret' => 'MY_SECRET',
         ));
         $exchange->set_sandbox_mode(true);
-        \React\Async\await($exchange->load_markets());
+        Async\await($exchange->load_markets());
         $exchange->verbose = true; // uncomment for debugging purposes if necessary
-        $orders = \React\Async\await($exchange->create_orders([array(
-    'symbol' => 'LTC/USDT:USDT',
-    'type' => 'limit',
-    'side' => 'buy',
-    'amount' => 10,
-    'price' => 55,
-), array(
-    'symbol' => 'ETH/USDT:USDT',
-    'type' => 'market',
-    'side' => 'buy',
-    'amount' => 0.5,
-)]));
+        $orders = Async\await($exchange->create_orders(array(
+            array(
+                'symbol' => 'LTC/USDT:USDT',
+                'type' => 'limit',
+                'side' => 'buy',
+                'amount' => 10,
+                'price' => 55,
+            ),
+            array(
+                'symbol' => 'ETH/USDT:USDT',
+                'type' => 'market',
+                'side' => 'buy',
+                'amount' => 0.5,
+            ),
+        )));
         var_dump($orders);
     }) ();
 }
 
-
-\React\Async\await(example());
+Async\await(example());
 
 ```

@@ -6,7 +6,7 @@ import Exchange from './abstract/coinbaseexchange.js';
 import { InsufficientFunds, ArgumentsRequired, ExchangeError, InvalidOrder, InvalidAddress, AuthenticationError, OrderNotFound, OnMaintenance, PermissionDenied, RateLimitExceeded } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Int, OrderSide, OrderType, Trade, OHLCV, Order, Balances, Str, Transaction, Ticker, OrderBook, Tickers, Strings, Market, Currency, CurrencyInterface, Num, Account, Currencies, TradingFees, Dict, Fee, int, List, LedgerEntry, DepositAddress, NullableDict, Endpoint, Bool } from './base/types.js';
+import type { Int, OrderSide, OrderType, Trade, OHLCV, Order, BalanceAccount, Balances, Str, Transaction, Ticker, OrderBook, Tickers, Strings, Market, Currency, CurrencyInterface, Num, Account, Currencies, TradingFees, Dict, Fee, int, List, LedgerEntry, DepositAddress, NullableDict, Endpoint, Bool } from './base/types.js';
 
 // ----------------------------------------------------------------------------
 
@@ -796,7 +796,7 @@ export default class coinbaseexchange extends Exchange {
             const balance = this.safeDict (rawBalances, i);
             const currencyId = this.safeString (balance, 'currency');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (balance, 'available');
             account['used'] = this.safeString (balance, 'hold');
             account['total'] = this.safeString (balance, 'balance');
@@ -990,7 +990,7 @@ export default class coinbaseexchange extends Exchange {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const request: Dict = {};
-        const response = await this.publicGetProductsSparkLines (this.extend (request, params));
+        const response: Dict = await this.publicGetProductsSparkLines (this.extend (request, params));
         //
         //     {
         //         YYY-USD: [
@@ -1043,12 +1043,8 @@ export default class coinbaseexchange extends Exchange {
         };
         // publicGetProductsIdTicker or publicGetProductsIdStats
         const method = this.safeString (this.options, 'fetchTickerMethod', 'publicGetProductsIdTicker');
-        let response = undefined;
-        if (method === 'publicGetProductsIdStats') {
-            response = await this.publicGetProductsIdStats (this.extend (request, params));
-        } else {
-            response = await this.publicGetProductsIdTicker (this.extend (request, params));
-        }
+        const requestParams: Dict = this.extend (request, params);
+        const response: Dict = (method === 'publicGetProductsIdStats') ? await this.publicGetProductsIdStats (requestParams) : await this.publicGetProductsIdTicker (requestParams);
         //
         // publicGetProductsIdTicker
         //
@@ -1270,7 +1266,7 @@ export default class coinbaseexchange extends Exchange {
         return result;
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [
         //         1591514160,
@@ -1478,16 +1474,16 @@ export default class coinbaseexchange extends Exchange {
         }
         const request: Dict = {};
         const clientOrderId = this.safeString2 (params, 'clientOrderId', 'client_oid');
-        let response = undefined;
         if (clientOrderId === undefined) {
             request['id'] = id;
-            response = await this.privateGetOrdersId (this.extend (request, params));
+            const response = await this.privateGetOrdersId (this.extend (request, params));
+            return this.parseOrder (response);
         } else {
             request['client_oid'] = clientOrderId;
             const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId', 'client_oid' ]);
-            response = await this.privateGetOrdersClientClientOid (this.extend (request, paramsOmitted));
+            const response = await this.privateGetOrdersClientClientOid (this.extend (request, paramsOmitted));
+            return this.parseOrder (response);
         }
-        return this.parseOrder (response);
     }
 
     /**
@@ -1721,13 +1717,13 @@ export default class coinbaseexchange extends Exchange {
             market = this.market (symbol);
             request['product_id'] = market['symbol']; // the request will be more performant if you include it
         }
-        let response = undefined;
         if (clientOrderId === undefined) {
-            response = await this.privateDeleteOrdersId (this.extend (request, paramsOmitted));
+            const response = await this.privateDeleteOrdersId (this.extend (request, paramsOmitted));
+            return this.safeOrder ({ 'info': response });
         } else {
-            response = await this.privateDeleteOrdersClientClientOid (this.extend (request, paramsOmitted));
+            const response = await this.privateDeleteOrdersClientClientOid (this.extend (request, paramsOmitted));
+            return this.safeOrder ({ 'info': response });
         }
-        return this.safeOrder ({ 'info': response });
     }
 
     /**
@@ -1781,22 +1777,25 @@ export default class coinbaseexchange extends Exchange {
             'currency': currency['id'],
             'amount': amount,
         };
-        let response = undefined;
+        const response: Dict = await this.submitWithdrawal (request, address, tagWithdrawTag, paramsWithdrawTag);
+        if (response === undefined) {
+            throw new ExchangeError (this.id + ' withdraw() error: ' + this.json (response));
+        }
+        return this.parseTransaction (response, currency);
+    }
+
+    async submitWithdrawal (request: Dict, address: string, tagWithdrawTag: Str, paramsWithdrawTag: Dict): Promise<Dict> {
         if ('payment_method_id' in paramsWithdrawTag) {
-            response = await this.privatePostWithdrawalsPaymentMethod (this.extend (request, paramsWithdrawTag));
+            return await this.privatePostWithdrawalsPaymentMethod (this.extend (request, paramsWithdrawTag));
         } else if ('coinbase_account_id' in paramsWithdrawTag) {
-            response = await this.privatePostWithdrawalsCoinbaseAccount (this.extend (request, paramsWithdrawTag));
+            return await this.privatePostWithdrawalsCoinbaseAccount (this.extend (request, paramsWithdrawTag));
         } else {
             request['crypto_address'] = address;
             if (tagWithdrawTag !== undefined) {
                 request['destination_tag'] = tagWithdrawTag;
             }
-            response = await this.privatePostWithdrawalsCrypto (this.extend (request, paramsWithdrawTag));
+            return await this.privatePostWithdrawalsCrypto (this.extend (request, paramsWithdrawTag));
         }
-        if (response === undefined) {
-            throw new ExchangeError (this.id + ' withdraw() error: ' + this.json (response));
-        }
-        return this.parseTransaction (response, currency);
     }
 
     parseLedgerEntryType (type: Str): Str {
@@ -2273,10 +2272,10 @@ export default class coinbaseexchange extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if ((code === 400) || (code === 404)) {
             if (body.startsWith ('{')) {
-                const message = this.safeString (response, 'message');
+                const message = this.safeString (response, 'message', '');
                 const feedback = this.id + ' ' + message;
                 this.throwExactlyMatchedException (this.exceptions['exact'], message, feedback);
                 this.throwBroadlyMatchedException (this.exceptions['broad'], message, feedback);
@@ -2287,7 +2286,7 @@ export default class coinbaseexchange extends Exchange {
         return undefined;
     }
 
-    override async request (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}, config: Dict = {}) {
+    override async request (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}, config: Dict = {}): Promise<unknown> {
         const response = await this.fetch2 (path, api, method, params, config);
         const message = this.safeString (response, 'message');
         if (message !== undefined) {

@@ -480,8 +480,8 @@ class bitvavo extends bitvavo$1["default"] {
     }
     parseMarkets(markets) {
         const result = [];
-        const defaultFees = this.safeDict(this.fees, 'trading', {});
-        const feesByCategory = this.safeDict(this.fees, 'byCategory', {});
+        const defaultFees = this.fees['trading'];
+        const feesByCategory = this.fees['byCategory'];
         for (let i = 0; i < markets.length; i++) {
             const market = this.safeDict(markets, i);
             const id = this.safeString(market, 'market');
@@ -664,6 +664,7 @@ class bitvavo extends bitvavo$1["default"] {
                 };
             }
         }
+        const currencyType = isFiat ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure({
             'info': rawCurrency,
             'id': id,
@@ -675,7 +676,7 @@ class bitvavo extends bitvavo$1["default"] {
             'networks': networks,
             'fee': withdrawFee,
             'precision': undefined,
-            'type': isFiat ? 'fiat' : 'crypto',
+            'type': currencyType,
             'limits': {
                 'amount': {
                     'min': undefined,
@@ -1513,7 +1514,7 @@ class bitvavo extends bitvavo$1["default"] {
                 cost = this.safeNumber(paramsOmitted, 'cost');
             }
             if (cost !== undefined) {
-                const precision = this.safeNumber(this.currency(this.safeString(market, 'quote')), 'precision');
+                const precision = this.safeNumber(this.currency(market['quote']), 'precision');
                 request['amountQuote'] = this.decimalToPrecision(cost, number.TRUNCATE, precision, this.precisionMode);
             }
             else {
@@ -1801,9 +1802,10 @@ class bitvavo extends bitvavo$1["default"] {
             await this.loadMarkets();
         }
         const [codGroupId, paramsCodGroupId] = this.handleOptionIntegerAndParams(params, 'cancelAllOrdersAfter', 'codGroupId', 1);
+        const expiryAfterSeconds = (timeout > 0) ? this.parseToInt(timeout / 1000) : 0;
         const request = {
             'codGroupId': codGroupId,
-            'expiryAfterSeconds': (timeout > 0) ? this.parseToInt(timeout / 1000) : 0,
+            'expiryAfterSeconds': expiryAfterSeconds,
         };
         const response = await this.privatePostCancelOrdersAfter(this.extend(request, paramsCodGroupId));
         //

@@ -1,0 +1,62 @@
+---
+title: "How to download Bitcoin 1-minute candles from Binance to CSV in Python"
+description: "Use CCXT fetch_ohlcv in Python on Binance. Seven complete days contain 10,080 one-minute slots."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, ohlcv]
+---
+
+Seven complete days contain 10,080 one-minute slots. Advance by one minute beyond the last timestamp actually received and reject gaps before writing the file.
+
+In CCXT, `fetch_ohlcv` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt pandas
+```
+
+```python
+import ccxt
+import pandas as pd
+
+exchange = ccxt.binance({})
+symbol = "BTC/USDT"
+step = 60000
+end = exchange.milliseconds() // step * step
+cursor = end - 10080 * step
+rows = []
+while cursor < end:
+    page = exchange.fetch_ohlcv(symbol, "1m", cursor, 1000)
+    fresh = [bar for bar in page if cursor <= bar[0] < end]
+    if not fresh:
+        break
+    rows.extend(fresh)
+    cursor = fresh[-1][0] + step
+df = (
+    pd.DataFrame(rows, columns=["ms", "open", "high", "low", "close", "volume"])
+    .drop_duplicates("ms")
+    .sort_values("ms")
+)
+df["utc"] = pd.to_datetime(df.ms, unit="ms", utc=True)
+print("Missing intervals", 10080 - len(df))
+if len(df) != 10080:
+    raise ValueError("Incomplete history")
+df.to_csv("history.csv", index=False)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+For a quick integrity check, compare the difference between adjacent timestamps with 60,000 milliseconds. A missing minute can represent a trading halt or a gap in history. Do not invent volume to fill it.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

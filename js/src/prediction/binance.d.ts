@@ -1,5 +1,5 @@
 import Exchange from '../abstract/prediction/binance.js';
-import type { OrderSide, OrderType, Int, int, Str, Dict, Bool, Strings, Num, Market, PredictionOrderBook, PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, fetchEventsParams, Balances, PredictionPosition, PredictionTrade, NullableDict } from '../base/types.js';
+import type { OrderSide, OrderType, Int, int, Str, Dict, Bool, List, Strings, Num, Market, PredictionOrderBook, PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, fetchEventsParams, Balances, PredictionPosition, PredictionTrade, NullableDict } from '../base/types.js';
 /**
  * @class binance
  * @augments Exchange
@@ -291,8 +291,8 @@ export default class binance extends Exchange {
      * @returns {object} a quote
      */
     fetchQuote(request: Dict, params?: Dict): Promise<Dict>;
-    priceToPrecision(outcome: Str, price: any): string;
-    amountToPrecision(outcome: Str, amount: any): string;
+    priceToPrecision(outcome: Str, price: Num | Str): string;
+    amountToPrecision(outcome: Str, amount: Num | Str): string;
     /**
      * @method
      * @name binance#createOrder
@@ -348,7 +348,7 @@ export default class binance extends Exchange {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     cancelOrders(ids: string[], outcome?: Str, params?: Dict): Promise<PredictionOrder[]>;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
     /**
      * @ignore
      * @method
@@ -360,10 +360,5 @@ export default class binance extends Exchange {
      * @param {object} [params] request parameters
      * @returns {object} a dictionary with url, method, body and headers
      */
-    sign(path: string, api?: string[], method?: string, params?: Dict): {
-        url: string;
-        method: string;
-        body: any;
-        headers: any;
-    };
+    sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
 }

@@ -32,6 +32,10 @@ export const blogPosts = defineCollections({
     // optional social-preview (og:image / twitter:image) path under public/, e.g. /images/blog/x.png
     image: z.string().optional(),
   }),
+  // keeps the post's markdown available at runtime for /blog/<slug>.md
+  postprocess: {
+    includeProcessedMarkdown: true,
+  },
 });
 
 // fumadocs compiles `.md` with MDX format:'md' (so <...>/{...} are literal) but

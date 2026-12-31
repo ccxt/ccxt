@@ -64,6 +64,7 @@
 * [fetchOpenInterest](#fetchopeninterest)
 * [fetchFundingHistory](#fetchfundinghistory)
 * [reserveRequestWeight](#reserverequestweight)
+* [setFundingPremiumFormulas](#setfundingpremiumformulas)
 * [approveAgent](#approveagent)
 * [noop](#noop)
 * [claimRewards](#claimrewards)
@@ -433,7 +434,7 @@ hyperliquid.fetchOHLCV (symbol, timeframe, since?, limit?, params?)
 <a name="fetchTrades" id="fetchtrades"></a>
 
 ### fetchTrades{docsify-ignore}
-get the list of most recent trades for a particular symbol
+get the list of most recent trades for a particular symbol, the trades of a user address if one is given or set as the wallet address, otherwise the market's public trades
 
 **Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
 **Returns**: <code>Array&lt;Trade&gt;</code> - a list of [trade structures](https://docs.ccxt.com/?id=trade-structure)
@@ -450,10 +451,11 @@ get the list of most recent trades for a particular symbol
 | since | <code>int</code> | No | the earliest time in ms to fetch trades for |
 | limit | <code>int</code> | No | the maximum number of trades structures to retrieve |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.until | <code>int</code> | No | timestamp in ms of the latest trade |
+| params.until | <code>int</code> | No | timestamp in ms of the latest trade, user trades only |
 | params.address | <code>string</code> | No | wallet address that made trades |
 | params.user | <code>string</code> | No | wallet address that made trades |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
+| params.method | <code>string</code> | No | 'userFills' (the default with a user address) or 'recentTrades' (the default without one), recentTrades returns the market's last trades of all users, since and limit are applied to them on the client side |
 
 
 ```javascript
@@ -567,7 +569,7 @@ create a trade order
 | type | <code>string</code> | Yes | 'market' or 'limit' |
 | side | <code>string</code> | Yes | 'buy' or 'sell' |
 | amount | <code>float</code> | Yes | how much of currency you want to trade in units of base currency |
-| price | <code>float</code> | No | the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders |
+| price | <code>float</code> | No | the price at which the order is to be fulfilled, in units of the quote currency, also required for market orders, which are sent with a limit price derived from it |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.timeInForce | <code>string</code> | No | 'Gtc', 'Ioc', 'Alo' |
 | params.postOnly | <code>bool</code> | No | true or false whether the order is post-only |
@@ -1571,6 +1573,27 @@ Instead of trading to increase the address based rate limits, this action allows
 
 ```javascript
 hyperliquid.reserveRequestWeight (weight, params?)
+```
+
+
+<a name="setFundingPremiumFormulas" id="setfundingpremiumformulas"></a>
+
+### setFundingPremiumFormulas{docsify-ignore}
+sets the funding premium formula of one or more assets of a HIP-3 perp dex, the request must be signed by the deployer of the dex or by one of its sub-deployers
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a response object
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| formulas | <code>object</code> | Yes | a dictionary with the unified symbol or the exchange-specific asset name (eg: 'xyz:AAPL') as key and the formula as value, either 'impactMid' (or 'm', the default of the exchange) or 'impactSpread' (or 's') |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hyperliquid.setFundingPremiumFormulas (formulas, params?)
 ```
 
 

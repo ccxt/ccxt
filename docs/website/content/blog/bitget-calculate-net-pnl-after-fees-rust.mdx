@@ -1,0 +1,110 @@
+---
+title: "How to calculate net PnL after fees on Bitget in Rust"
+description: "Fetch your BTC/USDT fills on Bitget with CCXT in Rust and compute the gross PnL on the amount bought and sold, then subtract the trading fees."
+author: CCXT Team
+date: 2026-11-04T15:16:00Z
+tags: [tutorials, rust, bitget, trades, portfolio]
+---
+
+A strategy that looks profitable before fees can lose money after them. This program computes the gross result on your BTC/USDT round trips on Bitget and then takes the fees off.
+
+Gross PnL is the amount both bought and sold, times the difference between the average sell price and the average buy price.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `BITGET_API_KEY`, `BITGET_SECRET` and `BITGET_PASSPHRASE` in the environment. A read-only key is enough.
+
+```rust
+use std::env;
+
+use ccxt::{Bitget, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Bitget::with_config(
+        Config::new()
+            .api_key(&env::var("BITGET_API_KEY").expect("set BITGET_API_KEY"))
+            .secret(&env::var("BITGET_SECRET").expect("set BITGET_SECRET"))
+            .password(&env::var("BITGET_PASSPHRASE").expect("set BITGET_PASSPHRASE")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let market = exchange.market(symbol)?;
+    let trades = exchange
+        .fetch_my_trades(Some(symbol), None, Some(100), Params::none())
+        .await?;
+
+    let (mut spent, mut received, mut bought, mut sold) = (0.0, 0.0, 0.0, 0.0);
+    let (mut fee_quote, mut fee_base, mut fee_other) = (0.0, 0.0, 0);
+    for t in &trades {
+        let (Some(price), Some(amount)) = (t.price, t.amount) else { continue };
+        match t.side.as_deref() {
+            Some("buy") => {
+                spent += price * amount;
+                bought += amount;
+            }
+            Some("sell") => {
+                received += price * amount;
+                sold += amount;
+            }
+            _ => continue,
+        }
+        // A fee in the quote currency is a direct cost; one in the base is valued at the fill price.
+        if let Some(fee) = &t.fee {
+            match (fee.currency.as_deref(), fee.cost) {
+                (Some(code), Some(cost)) if code == market.quote => fee_quote += cost,
+                (Some(code), Some(cost)) if code == market.base => fee_base += cost * price,
+                (Some(_), Some(_)) => fee_other += 1,
+                _ => {}
+            }
+        }
+    }
+    let fees = fee_quote + fee_base;
+    let closed = bought.min(sold);
+    println!("{} fills on {symbol}: bought {bought:.6}, sold {sold:.6}", trades.len());
+    if closed > 0.0 {
+        // Compare the average sell with the average buy over the amount that was both bought and sold.
+        let gross = closed * (received / sold - spent / bought);
+        println!("gross PnL on {closed:.6} BTC round-tripped: {gross:+.2} USDT");
+        println!("fees {fees:.4} USDT, net {:+.2} USDT", gross - fees);
+    } else {
+        println!("no amount was both bought and sold in this window; fees so far {fees:.4} USDT");
+    }
+    if fee_other > 0 {
+        println!("{fee_other} fills paid their fee in a third currency, which is not included");
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+22 fills on BTC/USDT: bought 0.011000, sold 0.011000
+gross PnL on 0.011000 BTC round-tripped: +6.40 USDT
+fees 1.1200 USDT, net +5.28 USDT
+```
+
+Here the fees took about a sixth of the gross profit. On a strategy with many small trades that share is often much higher.
+
+Fees arrive in different currencies. One charged in USDT is added directly. One charged in BTC is converted at the price of that fill. A fee in a third currency, such as an exchange discount token, cannot be valued from this data, so the program counts those fills and tells you they are left out. Only the amount that was both bought and sold is counted; an open remainder has no realized result yet.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

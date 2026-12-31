@@ -1,0 +1,58 @@
+---
+title: "Fetching 1,000 Binance trades in Rust and async Python"
+description: "With markets loaded, we measured latency, CPU time and resident memory over 300 fetchTrades calls per client."
+author: CCXT Team
+date: 2026-12-15T12:00:00Z
+tags: [engineering, performance, benchmark]
+---
+
+A bot might load Binance markets once and fetch trades all day. How much
+time does it spend on each batch once the market data is in memory?
+
+We replayed the same 1,000 BTC/USDT spot trades through a local HTTP server.
+A typical `fetchTrades` call took **5.16 ms in Rust** and **11.73 ms in
+async Python**. That includes the local request, JSON decoding and the work
+of turning Binance’s `aggTrades` records into CCXT trades.
+
+## How consistent were the calls?
+
+![Median and 95th percentile latency. Rust took 5.16 and 5.71 ms. Python took 11.73 and 12.20 ms.](/images/benchmarks/binance-trades-python-latency.svg)
+
+Across 300 calls per client, 95% of batches finished within **5.71 ms** in
+Rust and **12.20 ms** in Python. On a live connection, the trip to Binance
+and back can easily take longer than the work measured here.
+
+## How much CPU did a batch use?
+
+Rust used **5.57 ms** of client CPU time per call and Python used **12.56 ms**.
+That works out to about seven seconds of CPU time saved per million trades
+at this batch size.
+
+![CPU time per 1,000 trades. Rust used 5.57 ms and Python used 12.56 ms.](/images/benchmarks/binance-trades-python-cpu.svg)
+
+## Most of the memory was already in use
+
+After warm-up, Rust used **207.0 MiB** and Python **312.5 MiB**. The highest
+samples during the timed calls were close to those starting figures.
+We released each batch as we went. A bot that keeps a trade history in
+memory will need more room.
+
+![Resident memory after warm-up and at the highest sample. Rust used 207.0 and 207.5 MiB. Python used 312.5 and 312.9 MiB.](/images/benchmarks/binance-trades-python-memory.svg)
+
+For a look at startup costs, see [our market decoding benchmark](/blog/binance-json-rust-python).
+
+## How we measured
+
+We used an Apple M5 Max running macOS, a Rust release build and Python
+3.13.1 with `ccxt.async_support` and the built-in `json` module, without
+`orjson`. We disabled rate limiting for local replay and sent one request
+at a time.
+
+Each client ran in six fresh processes. Each process loaded markets, made
+ten warm-up calls and timed the next 50. We pooled latency across all 300
+calls and took the median of the six runs for CPU time per call and resident
+memory. We sampled memory roughly every millisecond, so brief peaks may
+have slipped through.
+
+We checked the last batch of every run. All 1,000 trades matched on ID,
+timestamp, symbol, side, price, amount and cost.

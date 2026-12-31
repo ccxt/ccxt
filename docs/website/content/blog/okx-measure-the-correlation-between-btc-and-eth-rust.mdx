@@ -1,0 +1,83 @@
+---
+title: "How to measure the correlation between Bitcoin and Ethereum in Rust"
+description: "Fetch hourly BTC/USDT and ETH/USDT candles from OKX with fetch_ohlcv in Rust and compute the correlation of their hourly returns."
+author: CCXT Team
+date: 2026-09-27T11:05:00Z
+tags: [tutorials, rust, okx, analytics, ohlcv]
+---
+
+Correlation measures how closely two assets move together, from -1 (opposite) through 0 (unrelated) to +1 (in step). This program computes it for the hourly returns of BTC and ETH on OKX.
+
+It is the Pearson correlation: the covariance of the two return series divided by the product of their standard deviations.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{ExchangeRuntime, Okx, Params};
+
+fn returns(candles: &[[f64; 6]]) -> Vec<f64> {
+    candles.windows(2).map(|w| w[1][4] / w[0][4] - 1.0).collect()
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let (first, second) = ("BTC/USDT", "ETH/USDT");
+
+    let mut exchange = Okx::new(None);
+    exchange.load_markets(false, ()).await?;
+    let mut a = exchange.fetch_ohlcv(first, Some("1h"), None, Some(200), Params::none()).await?;
+    let mut b = exchange.fetch_ohlcv(second, Some("1h"), None, Some(200), Params::none()).await?;
+    a.pop(); // drop the candles that are still forming
+    b.pop();
+
+    // Pair the two series by timestamp so a missing candle cannot shift one of them.
+    let paired: Vec<([f64; 6], [f64; 6])> = a
+        .iter()
+        .filter_map(|x| b.iter().find(|y| y[0] == x[0]).map(|y| (*x, *y)))
+        .collect();
+    let (xs, ys): (Vec<_>, Vec<_>) = paired.into_iter().unzip();
+    let (rx, ry) = (returns(&xs), returns(&ys));
+    if rx.len() < 30 {
+        return Err("not enough overlapping candles".into());
+    }
+
+    let n = rx.len() as f64;
+    let (mx, my) = (rx.iter().sum::<f64>() / n, ry.iter().sum::<f64>() / n);
+    let covariance: f64 = rx.iter().zip(&ry).map(|(x, y)| (x - mx) * (y - my)).sum();
+    let (vx, vy): (f64, f64) = (
+        rx.iter().map(|x| (x - mx).powi(2)).sum(),
+        ry.iter().map(|y| (y - my).powi(2)).sum(),
+    );
+    let correlation = covariance / (vx * vy).sqrt();
+    println!("{first} and {second}: correlation of {} hourly returns = {correlation:.3}", rx.len());
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT and ETH/USDT: correlation of 198 hourly returns = 0.890
+```
+
+A value near 0.9 means the two moved almost in lockstep over the window, so holding both diversifies less than it appears to.
+
+Correlate returns, not prices. Two prices that both drift upward look correlated even when their hour-to-hour moves are unrelated. The program also pairs candles by timestamp before computing returns. If one series were missing an hour, lining the two up by position would compare different hours from that point on and understate the correlation.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

@@ -1,5 +1,6 @@
 import Exchange from '../abstract/prediction/polymarket.js';
-import type { OrderSide, OrderType, Int, int, Str, Num, Dict, Market, PredictionTickers, PredictionOrderBook, OHLCV, PredictionOrderRequest, Balances, Strings, PredictionOpenInterest, PredictionTradingFee, PredictionEvent, PredictionTicker, PredictionOrder, PredictionTrade, PredictionPosition, fetchEventsParams, Bool, NullableDict, List, Transaction, TransferEntry } from '../base/types.js';
+import { ArrayCacheByOutcomeById } from '../base/ws/Cache.js';
+import type { OrderSide, OrderType, Int, int, Str, Num, Dict, Market, PredictionTickers, PredictionOrderBook, OHLCV, PredictionOrderRequest, Balances, Status, Strings, PredictionOpenInterest, PredictionTradingFee, PredictionEvent, PredictionTicker, PredictionOrder, PredictionTrade, PredictionPosition, fetchEventsParams, Bool, NullableDict, List, Transaction, TransferEntry } from '../base/types.js';
 import type Client from '../base/ws/Client.js';
 /**
  * @class polymarket
@@ -22,6 +23,7 @@ export default class polymarket extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     fetchMarkets(params?: Dict): Promise<Market[]>;
+    parseGammaEvents(response: List): Dict[];
     /**
      * @ignore
      * @method
@@ -54,7 +56,7 @@ export default class polymarket extends Exchange {
      * @param {int} [params.limit] max number of events to fetch (default options.fetchMarketsLimit); the listing is ordered by 24h volume so the most active markets come first
      * @returns {object[]} an array of raw gamma event objects
      */
-    fetchRawEventsList(params?: Dict): Promise<Dict[]>;
+    fetchRawEventsList(params?: Dict, queries?: string[], requestedEventId?: Str, requestedSlug?: Str): Promise<Dict[]>;
     parseEventToMarkets(event: Dict): Market[];
     /**
      * @ignore
@@ -67,7 +69,7 @@ export default class polymarket extends Exchange {
      * @param {string} outcomeSymbol the outcome token id or handle
      * @returns {object} the resolved outcome object
      */
-    fetchOutcome(outcomeSymbol: string): Promise<any>;
+    fetchOutcome(outcomeSymbol: string): Promise<Dict>;
     /**
      * @ignore
      * @method
@@ -77,7 +79,7 @@ export default class polymarket extends Exchange {
      * @param {string[]} outcomeSymbols outcome token ids or handles
      * @returns {object} the outcome cache
      */
-    fetchOutcomes(outcomeSymbols: string[]): Promise<any>;
+    fetchOutcomes(outcomeSymbols: string[]): Promise<NullableDict>;
     /**
      * @method
      * @name polymarket#fetchTicker
@@ -136,7 +138,7 @@ export default class polymarket extends Exchange {
      * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(outcome: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name polymarket#fetchTime
@@ -154,7 +156,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [status structure](https://docs.ccxt.com/#/?id=exchange-status-structure)
      */
-    fetchStatus(params?: Dict): Promise<any>;
+    fetchStatus(params?: Dict): Promise<Status>;
     /**
      * @method
      * @name polymarket#fetchOpenInterest
@@ -188,6 +190,7 @@ export default class polymarket extends Exchange {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     fetchTrades(outcome: string, since?: Int, limit?: Int, params?: Dict): Promise<PredictionTrade[]>;
+    parseTradeRows(response: List | Dict): Dict[];
     /**
      * @method
      * @name polymarket#fetchMyTrades
@@ -478,6 +481,7 @@ export default class polymarket extends Exchange {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     createOrders(orders: PredictionOrderRequest[], params?: Dict): Promise<PredictionOrder[]>;
+    parseClobOrderBatch(response: List, requests: Dict[], outcomes: Dict[]): Dict[];
     /**
      * @ignore
      * @method
@@ -532,6 +536,7 @@ export default class polymarket extends Exchange {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     cancelAllOrders(outcome?: Str, params?: Dict): Promise<PredictionOrder[]>;
+    cancelClobOrders(params?: Dict, request?: NullableDict): Promise<Dict>;
     /**
      * @method
      * @name polymarket#fetchEvents
@@ -564,6 +569,7 @@ export default class polymarket extends Exchange {
      * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
      */
     fetchEvent(id: string, params?: Dict): Promise<PredictionEvent>;
+    fetchRawEvent(id: string, isSlug: boolean, params?: Dict, fallback?: Dict): Promise<Dict>;
     parseEvent(rawEvent: Dict): PredictionEvent;
     /**
      * @ignore
@@ -573,8 +579,8 @@ export default class polymarket extends Exchange {
      * @param {object[]} rawEvents the raw gamma event objects
      * @returns {object[]} a list of event structures
      */
-    parseEvents(rawEvents: any[]): Dict[];
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    parseEvents(rawEvents: Dict[]): Dict[];
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
     nonce(): int;
     /**
      * @ignore
@@ -587,16 +593,11 @@ export default class polymarket extends Exchange {
      * @param {object} params the request parameters
      * @returns {object} a dict with url, method, body and headers
      */
-    sign(path: string, api?: string[], method?: string, params?: Dict): {
-        url: string;
-        method: string;
-        body: Str;
-        headers: any;
-    };
-    hashMessage(message: any): string;
+    sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
+    hashMessage(message: string | Uint8Array): string;
     ethChecksumAddress(address: string): string;
     signHash(hash: string, privateKey: string): Dict;
-    signMessage(message: any, privateKey: string): Dict;
+    signMessage(message: string | Uint8Array, privateKey: string): Dict;
     signClobAuth(address: string, timestamp: string, nonce: number): string;
     /**
      * @method
@@ -627,6 +628,8 @@ export default class polymarket extends Exchange {
      * @returns {object} the api credentials { apiKey, secret, passphrase }
      */
     createOrDeriveApiKey(params?: Dict): Promise<Dict>;
+    checkApiCredentials(creds?: NullableDict): Dict;
+    requestApiCredentials(params: Dict): Promise<Dict>;
     setApiCredentials(response: Dict): Dict;
     /**
      * @ignore
@@ -635,7 +638,7 @@ export default class polymarket extends Exchange {
      * @description ensures L2 api credentials are available for private requests — uses the provided apiKey/secret/password when present, otherwise derives them from the privateKey
      */
     loadApiCredentials(): Promise<void>;
-    ping(client: any): string;
+    ping(client: Client): Dict | Str;
     handleTextMessage(client: Client, message: string): void;
     handleMessage(client: Client, message: Dict): void;
     handleListMessage(client: Client, message: List): void;
@@ -697,7 +700,7 @@ export default class polymarket extends Exchange {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     watchMyTrades(outcome?: Str, since?: Int, limit?: Int, params?: Dict): Promise<PredictionTrade[]>;
-    subscribeUserChannel(messageHash: string, params?: Dict): Promise<any>;
+    subscribeUserChannel(messageHash: string, params?: Dict): Promise<ArrayCacheByOutcomeById>;
     handleOrder(client: Client, event: Dict): void;
     handleMyTrade(client: Client, event: Dict): void;
     tokenIdToSymbol(tokenId: Str): Str;

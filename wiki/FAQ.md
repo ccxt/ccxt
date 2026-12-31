@@ -784,6 +784,21 @@ exchange.cancel_order(order['id'], 'RGOOGL/USDT')
 
 The option applies to every method of that instance, so keep a separate instance without it for crypto trading. A few venue limits apply to stock markets: `fetch_order_book` and `fetch_trades` are private endpoints that need an API key whitelisted for stock trading, `fetch_order_book` takes no `limit`, `fetch_trades` takes no `since` or `paginate`, and only market and limit orders are supported, so trigger, stop-loss, take-profit and trailing orders are rejected.
 
+## How to trade stocks and ETFs at Gate.io?
+
+Open a [Gate Stocks Account](https://www.gate.com/help/tradfi/stock-spot/50974/gate-stocks-faqs) and transfer USDT into it before buying. Use `stock=True` to load stocks and ETFs. The `.US` suffix identifies US listings, such as Apple (`AAPL.US/USD`) and the SPY ETF (`SPY.US/USD`).
+
+```python
+import ccxt
+
+exchange = ccxt.gate({'apiKey': 'YOUR_API_KEY', 'secret': 'YOUR_SECRET'})
+exchange.load_markets(params={'stock': True})
+print(exchange.fetch_ticker('SPY.US/USD')['ask'])
+
+# Uncomment to place a real limit order for 0.01 Apple shares at $300 per share.
+# exchange.create_order('AAPL.US/USD', 'limit', 'buy', 0.01, 300)
+```
+
 ## How to use the Prediction Exchanges in CCXT?
 
 Prediction-market exchanges (Polymarket, Kalshi, Hyperliquid, Limitless, Myriad) live in their own `prediction` namespace and work like any other CCXT exchange, with one key difference: instead of a market `symbol` you address an **outcome** — a handle of the form `MARKET:LABEL` (for example `TRUMP_WIN_2024:YES`). Wherever an outcome is accepted you can pass either the unified handle or the venue's raw `outcomeId` (a Polymarket token id, a Kalshi ticker, ...) — both resolve to the same outcome. Prices are probabilities between 0 and 1, amounts are shares, and costs are in the collateral currency (usually USDC/USD).

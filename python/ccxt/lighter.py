@@ -5,14 +5,14 @@
 
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.lighter import ImplicitAPI
-from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, Int, MarginModification, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, Transaction, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, FundingRate, FundingRates, Int, MarginModification, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, Transaction, TransferEntry
 from ccxt.base.errors import BadRequest
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import NotSupported
 from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -25,7 +25,7 @@ class lighter(Exchange, ImplicitAPI):
             'name': 'Lighter',
             'countries': [],
             'version': 'v1',
-            'rateLimit': 1000,  # 60 requests per minute - normal account
+            'rateLimit': 1000,
             'certified': False,
             'pro': True,
             'dex': True,
@@ -163,192 +163,311 @@ class lighter(Exchange, ImplicitAPI):
                 'fees': 'https://docs.lighter.xyz/perpetual-futures/fees',
                 'referral': {
                     'url': 'https://app.lighter.xyz/?referral=715955W9',
-                    'discount': 0.1,  # user gets 10% of the points
+                    'discount': 0.1,
                 },
             },
             'api': {
                 'root': {
                     'get': {
                         # root
-                        '': {'cost': 1},  # status
-                        'info': {'cost': 1},
+                        '': {
+                            'cost': 1,
+                        },
+                        'info': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'public': {
                     'get': {
                         # account
-                        'account': {'cost': 1},
-                        'accountsByL1Address': {'cost': 1},
-                        'apikeys': {'cost': 1},
+                        'account': {
+                            'cost': 1,
+                        },
+                        'accountsByL1Address': {
+                            'cost': 1,
+                        },
+                        'apikeys': {
+                            'cost': 1,
+                        },
                         # order
-                        'exchangeStats': {'cost': 1},
-                        'assetDetails': {'cost': 1},
-                        'orderBookDetails': {'cost': 1},
-                        'orderBookOrders': {'cost': 1},
-                        'orderBooks': {'cost': 1},
-                        'recentTrades': {'cost': 1},
+                        'exchangeStats': {
+                            'cost': 1,
+                        },
+                        'assetDetails': {
+                            'cost': 1,
+                        },
+                        'orderBookDetails': {
+                            'cost': 1,
+                        },
+                        'orderBookOrders': {
+                            'cost': 1,
+                        },
+                        'orderBooks': {
+                            'cost': 1,
+                        },
+                        'recentTrades': {
+                            'cost': 1,
+                        },
+                        'trades': {
+                            'cost': 1,
+                        },
                         # transaction
-                        'blockTxs': {'cost': 1},
-                        'nextNonce': {'cost': 1},
-                        'tx': {'cost': 1},
-                        'txFromL1TxHash': {'cost': 1},
-                        'txs': {'cost': 1},
+                        'blockTxs': {
+                            'cost': 1,
+                        },
+                        'nextNonce': {
+                            'cost': 1,
+                        },
+                        'tx': {
+                            'cost': 1,
+                        },
+                        'txFromL1TxHash': {
+                            'cost': 1,
+                        },
+                        'txs': {
+                            'cost': 1,
+                        },
                         # announcement
-                        'announcement': {'cost': 1},
+                        'announcement': {
+                            'cost': 1,
+                        },
                         # block
-                        'block': {'cost': 1},
-                        'blocks': {'cost': 1},
-                        'currentHeight': {'cost': 1},
+                        'block': {
+                            'cost': 1,
+                        },
+                        'blocks': {
+                            'cost': 1,
+                        },
+                        'currentHeight': {
+                            'cost': 1,
+                        },
                         # candlestick
-                        'candles': {'cost': 1},
-                        'markPriceCandles': {'cost': 1},
-                        'fundings': {'cost': 1},
+                        'candles': {
+                            'cost': 1,
+                        },
+                        'markPriceCandles': {
+                            'cost': 1,
+                        },
+                        'fundings': {
+                            'cost': 1,
+                        },
                         # bridge
-                        'fastbridge/info': {'cost': 1},
+                        'fastbridge/info': {
+                            'cost': 1,
+                        },
                         # funding
-                        'funding-rates': {'cost': 1},
+                        'funding-rates': {
+                            'cost': 1,
+                        },
                         # info
-                        'withdrawalDelay': {'cost': 1},
-                        'partnerStats': {'cost': 1},
-                        'syntheticSpotInfo': {'cost': 1},
-                        'tokenlist': {'cost': 1},
+                        'withdrawalDelay': {
+                            'cost': 1,
+                        },
+                        'partnerStats': {
+                            'cost': 1,
+                        },
+                        'syntheticSpotInfo': {
+                            'cost': 1,
+                        },
+                        'tokenlist': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
                         # transaction
-                        'sendTx': {'cost': 1},
-                        'sendTxBatch': {'cost': 1},
+                        'sendTx': {
+                            'cost': 1,
+                        },
+                        'sendTxBatch': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
                         # account
-                        'accountLimits': {'cost': 1},
-                        'accountMetadata': {'cost': 1},
-                        'pnl': {'cost': 1},
-                        'l1Metadata': {'cost': 1},
-                        'liquidations': {'cost': 1},
-                        'positionFunding': {'cost': 1},
-                        'publicPoolsMetadata': {'cost': 1},
-                        'getMakerOnlyApiKeys': {'cost': 1},
+                        'accountLimits': {
+                            'cost': 1,
+                        },
+                        'accountMetadata': {
+                            'cost': 1,
+                        },
+                        'pnl': {
+                            'cost': 1,
+                        },
+                        'l1Metadata': {
+                            'cost': 1,
+                        },
+                        'liquidations': {
+                            'cost': 1,
+                        },
+                        'positionFunding': {
+                            'cost': 1,
+                        },
+                        'publicPoolsMetadata': {
+                            'cost': 1,
+                        },
+                        'getMakerOnlyApiKeys': {
+                            'cost': 1,
+                        },
                         # order
-                        'accountActiveOrders': {'cost': 1},
-                        'accountInactiveOrders': {'cost': 1},
-                        'accountOrders': {'cost': 1},
-                        'export': {'cost': 1},
-                        'export/historicalTrades': {'cost': 1},
-                        'trades': {'cost': 1},
+                        'accountActiveOrders': {
+                            'cost': 1,
+                        },
+                        'accountInactiveOrders': {
+                            'cost': 1,
+                        },
+                        'accountOrders': {
+                            'cost': 1,
+                        },
+                        'export': {
+                            'cost': 1,
+                        },
+                        'export/historicalTrades': {
+                            'cost': 1,
+                        },
+                        'trades': {
+                            'cost': 1,
+                        },
                         # transaction
-                        'accountTxs': {'cost': 1},
-                        'deposit/history': {'cost': 1},
-                        'transfer/history': {'cost': 1},
-                        'withdraw/history': {'cost': 1},
+                        'accountTxs': {
+                            'cost': 1,
+                        },
+                        'deposit/history': {
+                            'cost': 1,
+                        },
+                        'transfer/history': {
+                            'cost': 1,
+                        },
+                        'withdraw/history': {
+                            'cost': 1,
+                        },
                         # referral
-                        'referral/points': {'cost': 1},
+                        'referral/points': {
+                            'cost': 1,
+                        },
                         # info
-                        'transferFeeInfo': {'cost': 1},
+                        'transferFeeInfo': {
+                            'cost': 1,
+                        },
                         # rfq
-                        'rfq/get': {'cost': 1},
-                        'rfq/list': {'cost': 1},
+                        'rfq/get': {
+                            'cost': 1,
+                        },
+                        'rfq/list': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
                         # account
-                        'changeAccountTier': {'cost': 1},
-                        'setMakerOnlyApiKeys': {'cost': 1},
+                        'changeAccountTier': {
+                            'cost': 1,
+                        },
+                        'setMakerOnlyApiKeys': {
+                            'cost': 1,
+                        },
                         # notification
-                        'notification/ack': {'cost': 1},
+                        'notification/ack': {
+                            'cost': 1,
+                        },
                         # rfq
-                        'rfq/create': {'cost': 1},
-                        'rfq/respond': {'cost': 1},
-                        'rfq/update': {'cost': 1},
+                        'rfq/create': {
+                            'cost': 1,
+                        },
+                        'rfq/respond': {
+                            'cost': 1,
+                        },
+                        'rfq/update': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
-            'httpExceptions': {
-            },
+            'httpExceptions': {},
             'exceptions': {
                 'exact': {
-                    '20001': BadRequest,  # invalid param
-                    '21146': ExchangeError,  # system account cannot be an integrator
-                    '21500': ExchangeError,  # transaction not found
-                    '21501': ExchangeError,  # invalid tx info
-                    '21502': ExchangeError,  # marshal tx failed
-                    '21503': ExchangeError,  # marshal event failed
-                    '21504': ExchangeError,  # fail to l1 signature
-                    '21505': ExchangeError,  # unsupported tx type
-                    '21506': ExchangeError,  # too many pending txs. Please try again later
-                    '21507': ExchangeError,  # account is below maintenance margin, can't execute transaction
-                    '21508': ExchangeError,  # account is below initial margin, can't execute transaction
-                    '21511': ExchangeError,  # invalid tx type for account
-                    '21512': ExchangeError,  # invalid l1 request id
-                    '21600': InvalidOrder,  # given order is not an active limit order
-                    '21601': InvalidOrder,  # order book is full
-                    '21602': InvalidOrder,  # invalid market index
-                    '21603': InvalidOrder,  # invalid min amounts for market
-                    '21604': InvalidOrder,  # invalid margin fractions for market
-                    '21605': InvalidOrder,  # invalid market status
-                    '21606': InvalidOrder,  # market already exist for given index
-                    '21607': InvalidOrder,  # invalid market fees
-                    '21608': InvalidOrder,  # invalid quote multiplier
-                    '21611': InvalidOrder,  # invalid interest rate
-                    '21612': InvalidOrder,  # invalid open interest
-                    '21613': InvalidOrder,  # invalid margin mode
-                    '21614': InvalidOrder,  # no position found
-                    '21700': InvalidOrder,  # invalid order index
-                    '21701': InvalidOrder,  # invalid base amount
-                    '21702': InvalidOrder,  # invalid price
-                    '21703': InvalidOrder,  # invalid isAsk
-                    '21704': InvalidOrder,  # invalid OrderType
-                    '21705': InvalidOrder,  # invalid OrderTimeInForce
-                    '21706': InvalidOrder,  # invalid order base or quote amount
-                    '21707': InvalidOrder,  # account is not owner of the order
-                    '21708': InvalidOrder,  # order is empty
-                    '21709': InvalidOrder,  # order is inactive
-                    '21710': InvalidOrder,  # unsupported order type
-                    '21711': InvalidOrder,  # invalid expiry
-                    '21712': InvalidOrder,  # account has a queued cancel all orders request
-                    '21713': InvalidOrder,  # invalid cancel all time in force
-                    '21714': InvalidOrder,  # invalid cancel all time
-                    '21715': InvalidOrder,  # given order is not an active order
-                    '21716': InvalidOrder,  # order is not expired
-                    '21717': InvalidOrder,  # maximum active limit order count reached
-                    '21718': InvalidOrder,  # maximum active limit order count per market reached
-                    '21719': InvalidOrder,  # maximum pending order count reached
-                    '21720': InvalidOrder,  # maximum pending order count per market reached
-                    '21721': InvalidOrder,  # maximum twap order count reached
-                    '21722': InvalidOrder,  # maximum conditional order count reached
-                    '21723': InvalidOrder,  # invalid account health
-                    '21724': InvalidOrder,  # invalid liquidation size
-                    '21725': InvalidOrder,  # invalid liquidation price
-                    '21726': InvalidOrder,  # insurance fund cannot be partially liquidated
-                    '21727': InvalidOrder,  # invalid client order index
-                    '21728': InvalidOrder,  # client order index already exists
-                    '21729': InvalidOrder,  # invalid order trigger price
-                    '21730': InvalidOrder,  # order status is not pending
-                    '21731': InvalidOrder,  # order can not be triggered
-                    '21732': InvalidOrder,  # reduce only increases position
-                    '21733': InvalidOrder,  # order price flagged as an accidental price
-                    '21734': InvalidOrder,  # limit order price is too far from the mark price
-                    '21735': InvalidOrder,  # SL/TP order price is too far from the trigger price
-                    '21736': InvalidOrder,  # invalid order trigger status
-                    '21737': InvalidOrder,  # invalid order status
-                    '21738': InvalidOrder,  # invalid reduce only direction
-                    '21739': InvalidOrder,  # not enough margin to create the order
-                    '21740': InvalidOrder,  # invalid reduce only mode
-                    '21901': InvalidOrder,  # deleverage against itself
-                    '21902': InvalidOrder,  # deleverage does not match liquidation status
-                    '21903': InvalidOrder,  # deleverage with open orders
-                    '21904': InvalidOrder,  # invalid deleverage size
-                    '21905': InvalidOrder,  # invalid deleverage price
-                    '21906': InvalidOrder,  # invalid deleverage side
-                    '22400': BadRequest,  # invalid timestamps: end_timestamp must be greater than start_timestamp
-                    '23000': RateLimitExceeded,  # Too Many Requests!
-                    '23001': RateLimitExceeded,  # Too Many Subscriptions!
-                    '23002': RateLimitExceeded,  # Too Many Different Accounts!
-                    '23003': RateLimitExceeded,  # Too Many Connections!
-                    '29404': BadRequest,  # not found
+                    '20001': BadRequest,
+                    '21146': ExchangeError,
+                    '21500': ExchangeError,
+                    '21501': ExchangeError,
+                    '21502': ExchangeError,
+                    '21503': ExchangeError,
+                    '21504': ExchangeError,
+                    '21505': ExchangeError,
+                    '21506': ExchangeError,
+                    '21507': ExchangeError,
+                    '21508': ExchangeError,
+                    '21511': ExchangeError,
+                    '21512': ExchangeError,
+                    '21600': InvalidOrder,
+                    '21601': InvalidOrder,
+                    '21602': InvalidOrder,
+                    '21603': InvalidOrder,
+                    '21604': InvalidOrder,
+                    '21605': InvalidOrder,
+                    '21606': InvalidOrder,
+                    '21607': InvalidOrder,
+                    '21608': InvalidOrder,
+                    '21611': InvalidOrder,
+                    '21612': InvalidOrder,
+                    '21613': InvalidOrder,
+                    '21614': InvalidOrder,
+                    '21700': InvalidOrder,
+                    '21701': InvalidOrder,
+                    '21702': InvalidOrder,
+                    '21703': InvalidOrder,
+                    '21704': InvalidOrder,
+                    '21705': InvalidOrder,
+                    '21706': InvalidOrder,
+                    '21707': InvalidOrder,
+                    '21708': InvalidOrder,
+                    '21709': InvalidOrder,
+                    '21710': InvalidOrder,
+                    '21711': InvalidOrder,
+                    '21712': InvalidOrder,
+                    '21713': InvalidOrder,
+                    '21714': InvalidOrder,
+                    '21715': InvalidOrder,
+                    '21716': InvalidOrder,
+                    '21717': InvalidOrder,
+                    '21718': InvalidOrder,
+                    '21719': InvalidOrder,
+                    '21720': InvalidOrder,
+                    '21721': InvalidOrder,
+                    '21722': InvalidOrder,
+                    '21723': InvalidOrder,
+                    '21724': InvalidOrder,
+                    '21725': InvalidOrder,
+                    '21726': InvalidOrder,
+                    '21727': InvalidOrder,
+                    '21728': InvalidOrder,
+                    '21729': InvalidOrder,
+                    '21730': InvalidOrder,
+                    '21731': InvalidOrder,
+                    '21732': InvalidOrder,
+                    '21733': InvalidOrder,
+                    '21734': InvalidOrder,
+                    '21735': InvalidOrder,
+                    '21736': InvalidOrder,
+                    '21737': InvalidOrder,
+                    '21738': InvalidOrder,
+                    '21739': InvalidOrder,
+                    '21740': InvalidOrder,
+                    '21901': InvalidOrder,
+                    '21902': InvalidOrder,
+                    '21903': InvalidOrder,
+                    '21904': InvalidOrder,
+                    '21905': InvalidOrder,
+                    '21906': InvalidOrder,
+                    '22400': BadRequest,
+                    '23000': RateLimitExceeded,
+                    '23001': RateLimitExceeded,
+                    '23002': RateLimitExceeded,
+                    '23003': RateLimitExceeded,
+                    '29404': BadRequest,
                 },
-                'broad': {
-                },
+                'broad': {},
             },
             'fees': {
                 'taker': 0,
@@ -370,40 +489,114 @@ class lighter(Exchange, ImplicitAPI):
                 'accountIndex': None,
                 'apiKeyIndex': None,
                 'lighterPrivateKey': None,
-                'wasmExecPath': None,  # [JS Only] users should set the path to wasm_exec.js. It can be downloaded here https://github.com/ccxt/lighter-wasm
-                'libraryPath': None,  # users should set the path to the lighter signing library. It can be downloaded here https://github.com/elliottech/lighter-python/tree/main/lighter/signers, GO users don't need it
+                'wasmExecPath': None,
+                'libraryPath': None,
                 'integratorAccountIndex': 718718,
                 'integratorMakerFee': 1000,
                 'integratorTakerFee': 1000,
-                'authDeadlineExpiry': 28800,  # 8h validity for auth tokens
+                'authDeadlineExpiry': 28800,
                 'authDeadlineMinimumRemaining': 60,
-                'tiersForAccountIndexes': {},  # being filled on the fly
+                'tiersForAccountIndexes': {},
             },
             'features': {
                 'default': {
                     'sandbox': True,
                     'createOrder': {
+                        'marginMode': False,
+                        'triggerPrice': False,
+                        'triggerPriceType': None,
+                        'triggerDirection': False,
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
+                        'attachedStopLossTakeProfit': None,
                         'timeInForce': {
+                            # the venue enum is IOC, GTT and post-only, and createOrderRequest maps
+                            # only 'ioc' and 'gtt', so a GTC spelling would be dropped on the wire
+                            'GTC': False,
                             'IOC': True,
-                            'FOK': True,
+                            'FOK': False,
                             'PO': True,
                             'GTD': False,
                         },
+                        'hedged': False,
                         'leverage': False,
-                        'marketBuyRequiresPrice': False,
+                        'marketBuyRequiresPrice': True,
                         'marketBuyByCost': False,
                         'selfTradePrevention': False,
                         'trailing': False,
                         'iceberg': False,
                     },
+                    'createOrders': None,
+                    'fetchMyTrades': {
+                        'marginMode': False,
+                        'limit': 100,
+                        'daysBack': None,
+                        'untilDays': None,
+                        'symbolRequired': False,
+                    },
+                    'fetchOrder': None,
+                    'fetchOpenOrders': {
+                        'marginMode': False,
+                        'limit': None,
+                        'trigger': False,
+                        'trailing': False,
+                        'symbolRequired': True,
+                    },
+                    'fetchOrders': None,
+                    'fetchClosedOrders': {
+                        'marginMode': False,
+                        'limit': 100,
+                        'daysBack': None,
+                        'daysBackCanceled': None,
+                        'untilDays': None,
+                        'trigger': False,
+                        'trailing': False,
+                        'symbolRequired': True,
+                    },
+                    'fetchOHLCV': {
+                        'limit': None,
+                    },
+                },
+                'spot': {
+                    'extends': 'default',
+                },
+                'forPerps': {
+                    'extends': 'default',
+                    'createOrder': {
+                        'triggerPrice': True,
+                        'stopLossPrice': True,
+                        'takeProfitPrice': True,
+                        'attachedStopLossTakeProfit': {
+                            'triggerPriceType': {
+                                'last': False,
+                                'mark': False,
+                                'index': False,
+                            },
+                            'triggerPrice': True,
+                            'type': True,
+                            'price': True,
+                        },
+                    },
+                },
+                'swap': {
+                    'linear': {
+                        'extends': 'forPerps',
+                    },
+                    'inverse': None,
                 },
             },
         })
 
-    def load_account(self, chainId: object, privateKey: Str, apiKeyIndex: str, accountIndex: str, params: dict = {}):
+    def get_lighter_signer(self, auth: dict) -> object:
+        # Native ports cache a library handle, not a JSON dictionary.
+        if ('signer' in auth) and not self.is_empty_string(auth['signer']):
+            return auth['signer']
+        return None
+
+    def load_account(self, chainId: Int, privateKey: Str, apiKeyIndex: str, accountIndex: str, params: dict = {}) -> object:
         self.init_auth_object(accountIndex, apiKeyIndex)
-        cachedAuths = self.safe_dict(self.safe_dict(self.safe_dict(self.options, 'auths', {}), accountIndex, {}), apiKeyIndex)
-        signer = self.safe_value(cachedAuths, 'signer')
+        cachedAuths = self.safe_dict(self.safe_dict(self.safe_dict(self.options, 'auths', {}), accountIndex, {}), apiKeyIndex, {})
+        signer = self.get_lighter_signer(cachedAuths)
         if signer is not None:
             return signer
         libraryPath = self.handle_option_string_and_params(params, 'loadAccount', 'libraryPath')[0]
@@ -411,7 +604,9 @@ class lighter(Exchange, ImplicitAPI):
         if lighterPrivateKeyIsSet and (libraryPath is not None) and (apiKeyIndex is not None) and (accountIndex is not None):
             # load lighter library, and create lighter client
             signer = self.load_lighter_library(libraryPath, chainId, privateKey, self.parse_to_int(apiKeyIndex), self.parse_to_int(accountIndex), True)
-            self.set_auth_entry(accountIndex, apiKeyIndex, {'signer': signer})
+            self.set_auth_entry(accountIndex, apiKeyIndex, {
+                'signer': signer,
+            })
             return signer
         privateKeyIsSet = (self.privateKey is not None) and (self.privateKey != '')
         if privateKeyIsSet and (apiKeyIndex is not None) and (accountIndex is not None):
@@ -419,7 +614,9 @@ class lighter(Exchange, ImplicitAPI):
                 raise NotSupported(self.id + ' after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt')
             # load lighter library without creating lighter client
             signer = self.load_lighter_library(libraryPath, chainId, '', self.parse_to_int(apiKeyIndex), self.parse_to_int(accountIndex), False)
-            self.set_auth_entry(accountIndex, apiKeyIndex, {'signer': signer})
+            self.set_auth_entry(accountIndex, apiKeyIndex, {
+                'signer': signer,
+            })
             res = self.change_api_key()
             self.handle_builder_fee_approval(self.parse_to_int(accountIndex), self.parse_to_int(apiKeyIndex))
             return res
@@ -441,7 +638,7 @@ class lighter(Exchange, ImplicitAPI):
                 'token': None,
             })
 
-    def get_lighter_private_key(self, strAccountIndex: str, strApiKeyIndex: str):
+    def get_lighter_private_key(self, strAccountIndex: str, strApiKeyIndex: str) -> Str:
         auths = self.safe_dict(self.options, 'auths', {})
         accountAuths = self.safe_dict(auths, strAccountIndex, {})
         apiKeyAuths = self.safe_dict(accountAuths, strApiKeyIndex, {})
@@ -465,11 +662,11 @@ class lighter(Exchange, ImplicitAPI):
         if cachedSigner is not None:
             return True
         signer = self.load_account(self.safe_integer(self.options, 'chainId'), self.get_lighter_private_key(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex)
-        self.handle_builder_fee_approval(accountIndex, apiKeyIndex)
+        self.handle_builder_fee_approval(accountIndex, (apiKeyIndex))
         loaded = (signer is not None)
         return loaded
 
-    def handle_api_key_index(self, params: object, methodName1: str, optionName1: str, optionName2: str, defaultValue: object = None) -> list:
+    def handle_api_key_index(self, params: object, methodName1: str, optionName1: str, optionName2: str, defaultValue: Int = None) -> list:
         apiKeyIndexOption, paramsApiKeyIndex = self.handle_option_and_params_2(params, methodName1, optionName1, optionName2, defaultValue)
         apiKeyIndex = self.safe_integer([apiKeyIndexOption], 0)
         if (apiKeyIndex is not None) and (apiKeyIndex >= 4) and (apiKeyIndex <= 254):
@@ -479,7 +676,7 @@ class lighter(Exchange, ImplicitAPI):
         self.options['apiKeyIndex'] = defaultApiKeyIndex  # default to a value to avoid overriding other keys
         return [defaultApiKeyIndex, paramsApiKeyIndex]
 
-    def handle_account_index(self, params: object, methodName1: str, optionName1: str, optionName2: str, defaultValue: object = None) -> list:
+    def handle_account_index(self, params: object, methodName1: str, optionName1: str, optionName2: str, defaultValue: Int = None) -> list:
         accountIndexOption, paramsAccountIndex = self.handle_option_and_params_2(params, methodName1, optionName1, optionName2, defaultValue)
         accountIndex = accountIndexOption
         if accountIndex is None:
@@ -490,7 +687,9 @@ class lighter(Exchange, ImplicitAPI):
                 walletAddress = self.eth_get_address_from_private_key(self.privateKey)
             if walletAddress is None or walletAddress == '':
                 raise ArgumentsRequired(self.id + ' ' + methodName1 + '() requires an ' + optionName1 + '/' + optionName2 + ' parameter or walletAddress to fetch accountIndex. Alternatively set privateKey in credentials to enable automatic walletAddress detection.')
-            res = self.publicGetAccountsByL1Address({'l1_address': walletAddress})
+            res = self.publicGetAccountsByL1Address({
+                'l1_address': walletAddress,
+            })
             #
             # {
             #     "code": 200,
@@ -559,19 +758,22 @@ class lighter(Exchange, ImplicitAPI):
         minimumRemaining = self.safe_integer(self.options, 'authDeadlineMinimumRemaining', 60)
         if (cachedDeadline is not None) and (minimumRemaining is not None) and (cachedDeadline - minimumRemaining >= self.seconds()):
             return self.safe_string(cachedAuth, 'token')
-        deadline = self.sum(self.seconds(), self.safe_integer(self.options, 'authDeadlineExpiry', 28800))
+        deadline = (self.seconds() + self.safe_integer(self.options, 'authDeadlineExpiry', 28800))
         request = {
             'deadline': deadline,
             'api_key_index': self.parse_to_int(apiKeyIndex),
             'account_index': self.parse_to_int(accountIndex),
         }
-        signer = self.safe_value(cachedAuth, 'signer')
+        signer = self.get_lighter_signer(cachedAuth)
         if signer is None:
             self.check_required_credentials()
             raise AuthenticationError(self.id + ' could not load the signer, set options["libraryPath"] to the lighter signing library. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt')
         token = self.lighter_create_auth_token(signer, request)
         if (accountIndex is not None) and (apiKeyIndex is not None):
-            self.set_auth_entry(accountIndex, apiKeyIndex, {'deadline': deadline, 'token': token})
+            self.set_auth_entry(accountIndex, apiKeyIndex, {
+                'deadline': deadline,
+                'token': token,
+            })
         return token
 
     def pow(self, n: str, m: str) -> Str:
@@ -589,18 +791,18 @@ class lighter(Exchange, ImplicitAPI):
 
     def hash_message(self, message: str) -> str:
         binaryMessage = self.encode(message)
-        binaryMessageLength = self.binary_length(binaryMessage)
+        binaryMessageLength = len(binaryMessage)
         x19 = self.base16_to_binary('19')
         newline = self.base16_to_binary('0a')
-        prefix = self.binary_concat(x19, self.encode('Ethereum Signed Message:'), newline, self.encode(self.number_to_string(binaryMessageLength)))
-        return '0x' + self.hash(self.binary_concat(prefix, binaryMessage), 'keccak', 'hex')
+        prefix = (x19 + self.encode('Ethereum Signed Message:') + newline + self.encode(self.number_to_string(binaryMessageLength)))
+        return '0x' + self.hash((prefix + binaryMessage), 'keccak', 'hex')
 
     def sign_hash(self, hash: str, privateKey: str) -> str:
         self.check_required_credentials()
         signature = self.ecdsa(hash[-64:], privateKey[-64:], 'secp256k1', None)
         r = self.safe_string(signature, 'r', '')
         s = self.safe_string(signature, 's', '')
-        v = self.int_to_base16(self.sum(27, signature['v']))
+        v = self.int_to_base16((27 + (self.safe_integer(signature, 'v') or 0)))
         return '0x' + r.rjust(64, '0') + s.rjust(64, '0') + v
 
     def sign_l1_and_prepare_tx_info(self, txInfo: str, message: str, privateKey: str) -> str:
@@ -642,7 +844,9 @@ class lighter(Exchange, ImplicitAPI):
         if isStandardTier is not None:
             cachedIsStandard = (isStandardTier is True)
             return cachedIsStandard
-        accountLimits = self.privateGetAccountLimits({'account_index': accountIndex})
+        accountLimits = self.privateGetAccountLimits({
+            'account_index': accountIndex,
+        })
         #
         #    {
         #        "code": 200,
@@ -670,7 +874,9 @@ class lighter(Exchange, ImplicitAPI):
         signer = self.load_account(self.safe_integer(self.options, 'chainId'), self.get_lighter_private_key(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, params)
         accountIndexInt = self.parse_to_int(accountIndex)
         apiKeyIndexInt = self.parse_to_int(apiKeyIndex)
-        nonce = self.fetch_nonce(accountIndexInt, apiKeyIndexInt, self.extend(params, {'skipNonce': False}))
+        nonce = self.fetch_nonce(accountIndexInt, apiKeyIndexInt, self.extend(params, {
+            'skipNonce': False,
+        }))
         expiry = self.milliseconds() + 365 * 864000
         signRaw = {
             'integrator_account_index': builder,
@@ -690,14 +896,17 @@ class lighter(Exchange, ImplicitAPI):
         response = self.publicPostSendTx(request)
         return response
 
-    def change_api_key(self, params: dict = {}):
+    def change_api_key(self, params: dict = {}) -> object:
         apiKeyIndex, paramsApiKeyIndex = self.handle_api_key_index(params, 'changeApiKey', 'apiKeyIndex', 'api_key_index')
         accountIndex, paramsAccountIndex = self.handle_account_index(paramsApiKeyIndex, 'changeApiKey', 'accountIndex', 'account_index')
         strAccountIndex = self.number_to_string(accountIndex)
         strApiKeyIndex = self.number_to_string(apiKeyIndex)
-        signerNotLoad = self.safe_value(self.safe_dict(self.safe_dict(self.safe_dict(self.options, 'auths', {}), strAccountIndex, {}), strApiKeyIndex, {}), 'signer')
+        cachedAuth = self.safe_dict(self.safe_dict(self.safe_dict(self.options, 'auths', {}), strAccountIndex, {}), strApiKeyIndex, {})
+        signerNotLoad = self.get_lighter_signer(cachedAuth)
         privateKey, publicKey = self.lighter_generate_api_key(signerNotLoad)
-        nonce = self.fetch_nonce(accountIndex, apiKeyIndex, self.extend(paramsAccountIndex, {'skipNonce': False}))
+        nonce = self.fetch_nonce(accountIndex, apiKeyIndex, self.extend(paramsAccountIndex, {
+            'skipNonce': False,
+        }))
         signRaw = {
             'pubkey': self.encode(publicKey),
             'nonce': nonce,
@@ -713,8 +922,11 @@ class lighter(Exchange, ImplicitAPI):
             'tx_info': newTxInfo,
         }
         self.publicPostSendTx(request)
-        self.set_auth_entry(strAccountIndex, strApiKeyIndex, {'lighterPrivateKey': privateKey, 'signer': signer})  # reassign signer in go
-        self.handle_builder_fee_approval(accountIndex, apiKeyIndex)
+        self.set_auth_entry(strAccountIndex, strApiKeyIndex, {
+            'lighterPrivateKey': privateKey,
+            'signer': signer,
+        })  # reassign signer in go
+        self.handle_builder_fee_approval((accountIndex), (apiKeyIndex))
         return signer
 
     def set_sandbox_mode(self, enable: bool):
@@ -727,27 +939,29 @@ class lighter(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' requires a type argument')
         if side is None:
             raise ArgumentsRequired(self.id + ' requires a side argument')
-        """
- @ignore
-        helper function to build the request
-        :param str symbol: unified symbol of the market to create an order in
-        :param str type: 'market' or 'limit'
-        :param str side: 'buy' or 'sell'
-        :param float amount: how much you want to trade in units of the base currency
-        :param float [price]: the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.nonce]: nonce for the account
-        :param int [params.apiKeyIndex]: apiKeyIndex
-        :param int [params.accountIndex]: accountIndex
-        :param int [params.orderExpiry]: orderExpiry
-        :returns dict[]: request to be sent to the exchange
-        """
+        # *
+        # @method
+        # @ignore
+        # @name lighter#createOrderRequest
+        # @description helper function to build the request
+        # @param {string} symbol unified symbol of the market to create an order in
+        # @param {string} type 'market' or 'limit'
+        # @param {string} side 'buy' or 'sell'
+        # @param {float} amount how much you want to trade in units of the base currency
+        # @param {float} price order price in units of the quote currency, required for both limit and market orders
+        # @param {object} [params] extra parameters specific to the exchange API endpoint
+        # @param {int} [params.nonce] nonce for the account
+        # @param {int} [params.apiKeyIndex] apiKeyIndex
+        # @param {int} [params.accountIndex] accountIndex
+        # @param {int} [params.orderExpiry] orderExpiry
+        # @returns {object[]} request to be sent to the exchange
+        #
         if price is None:
             raise ArgumentsRequired(self.id + ' createOrder() requires a price argument')
         reduceOnly = self.safe_bool_2(params, 'reduceOnly', 'reduce_only', False)  # default false
         orderType = type.upper()
         market = self.market(symbol)
-        orderSide = side.upper()
+        orderSide = (side).upper()
         request = {
             'market_index': self.parse_to_int(market['id']),
         }
@@ -786,14 +1000,13 @@ class lighter(Exchange, ImplicitAPI):
         if postOnly:
             timeInForceNum = 2
             orderExpiry = -1
-        else:
-            if not isMarketOrder:
-                if timeInForce == 'ioc':
-                    timeInForceNum = 0
-                    orderExpiry = 0
-                elif timeInForce == 'gtt':
-                    timeInForceNum = 1
-                    orderExpiry = -1
+        elif not isMarketOrder:
+            if timeInForce == 'ioc':
+                timeInForceNum = 0
+                orderExpiry = 0
+            elif timeInForce == 'gtt':
+                timeInForceNum = 1
+                orderExpiry = -1
         marketInfo = self.safe_dict(market, 'info', {})
         amountStr = None
         priceStr = self.price_to_precision(symbol, price)
@@ -802,7 +1015,20 @@ class lighter(Exchange, ImplicitAPI):
         triggerPriceStr = '0'  # default is 0
         defaultClientOrderId = self.rand_number(9)  # c# only support int32 2147483647.
         clientOrderId = self.safe_integer_2(paramsOmitted, 'client_order_index', 'clientOrderId', defaultClientOrderId)
-        paramsRequest = self.omit(paramsOmitted, ['reduceOnly', 'reduce_only', 'timeInForce', 'postOnly', 'nonce', 'apiKeyIndex', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'client_order_index', 'clientOrderId'])
+        paramsRequest = self.omit(paramsOmitted, [
+            'reduceOnly',
+            'reduce_only',
+            'timeInForce',
+            'postOnly',
+            'nonce',
+            'apiKeyIndex',
+            'stopPrice',
+            'triggerPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'client_order_index',
+            'clientOrderId',
+        ])
         if isConditional:
             amountStr = self.number_to_string(amount)
             if stopLossPrice is not None:
@@ -850,14 +1076,14 @@ class lighter(Exchange, ImplicitAPI):
             takeProfitOrderLimitPrice = self.safe_number_2(takeProfit, 'price', 'takeProfitPrice', takeProfitOrderTriggerPrice)
             # amount should be 0 for child orders
             if stopLoss is not None:
-                orderObj = self.safe_dict(self.create_order_request(symbol, stopLossOrderType, triggerOrderSide, 0.0, stopLossOrderLimitPrice, self.extend(paramsRequest, {
+                orderObj = self.safe_dict(self.create_order_request(symbol, stopLossOrderType, triggerOrderSide, 0, stopLossOrderLimitPrice, self.extend(paramsRequest, {
                     'stopLossPrice': stopLossOrderTriggerPrice,
                     'reduceOnly': True,
                 })), 0, {})
                 orderObj['client_order_index'] = 0
                 orders.append(orderObj)
             if takeProfit is not None:
-                orderObj = self.safe_dict(self.create_order_request(symbol, takeProfitOrderType, triggerOrderSide, 0.0, takeProfitOrderLimitPrice, self.extend(paramsRequest, {
+                orderObj = self.safe_dict(self.create_order_request(symbol, takeProfitOrderType, triggerOrderSide, 0, takeProfitOrderLimitPrice, self.extend(paramsRequest, {
                     'takeProfitPrice': takeProfitOrderTriggerPrice,
                     'reduceOnly': True,
                 })), 0, {})
@@ -877,10 +1103,13 @@ class lighter(Exchange, ImplicitAPI):
         skipNonce = self.handle_option_bool_and_params(params, 'fetchNonce', 'skipNonce', True)[0]
         if skipNonce:
             return self.milliseconds()
-        response = self.publicGetNextNonce({'account_index': accountIndex, 'api_key_index': apiKeyIndex})
+        response = self.publicGetNextNonce({
+            'account_index': accountIndex,
+            'api_key_index': apiKeyIndex,
+        })
         return self.parse_to_int(self.safe_integer(response, 'nonce'))
 
-    def sign_and_create_order(self, method: str, symbol: str, type: OrderType, side: OrderSide, amount: Num, price: Num = None, params: dict = {}) -> list[object]:
+    def sign_and_create_order(self, method: str, symbol: str, type: OrderType, side: OrderSide, amount: Num, price: Num = None, params: dict = {}) -> list:
         if self.markets is None:
             self.load_markets()
         # non-destructively get values from opts/params
@@ -908,13 +1137,13 @@ class lighter(Exchange, ImplicitAPI):
         if self.safe_integer(order, 'nonce') is None:
             order['nonce'] = self.fetch_nonce(accountIndex, apiKeyIndex)
         txType = None
-        txInfo: dict
+        txInfo = None
         if totalOrderRequests < 2:
             txType, txInfo = self.lighter_sign_create_order(signer, order)
         else:
             # the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
             # a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
-            groupOrderExpiry = self.sum(self.milliseconds(), 2419200000)  # 28 days
+            groupOrderExpiry = (self.milliseconds() + 2419200000)  # 28 days
             updatedOrderRequests = []
             for i in range(0, totalOrderRequests):
                 leg = self.extend({}, self.safe_dict(orderRequests, i, {}))
@@ -943,7 +1172,7 @@ class lighter(Exchange, ImplicitAPI):
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
         :param float amount: how much of currency you want to trade in units of base currency
-        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+        :param float price: order price in units of the quote currency, required for both limit and market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.timeInForce]: 'GTT' or 'IOC', default is 'GTT'
         :param int [params.clientOrderId]: client order id, should be unique for each order, default is a random number
@@ -1048,8 +1277,9 @@ class lighter(Exchange, ImplicitAPI):
         #     }
         #
         status = self.safe_string(response, 'status')
+        statusValue = 'ok' if (status == '200') else 'error'
         return {
-            'status': 'ok' if (status == '200') else 'error',  # if there's no Errors, status = 'ok'
+            'status': statusValue,
             'updated': None,
             'eta': None,
             'url': None,
@@ -1167,7 +1397,7 @@ class lighter(Exchange, ImplicitAPI):
         #
         spotMarkets = self.safe_list(response, 'spot_order_book_details', [])
         swapMarkets = self.safe_list(response, 'order_book_details', [])
-        markets = self.array_concat(spotMarkets, swapMarkets)
+        markets = (spotMarkets + swapMarkets)
         result = []
         for i in range(0, len(markets)):
             market = markets[i]
@@ -1195,6 +1425,8 @@ class lighter(Exchange, ImplicitAPI):
             amountPrecision = None if (amountDecimals is None) else self.parse_number(self.parse_precision(amountDecimals))
             pricePrecision = None if (priceDecimals is None) else self.parse_number(self.parse_precision(priceDecimals))
             quoteMultiplier = self.safe_number(market, 'quote_multiplier')
+            linear = True if (type == 'swap') else None
+            inverse = False if (type == 'swap') else None
             result.append({
                 'id': id,
                 'symbol': symbol,
@@ -1212,8 +1444,8 @@ class lighter(Exchange, ImplicitAPI):
                 'option': False,
                 'active': self.safe_string(market, 'status') == 'active',
                 'contract': type == 'swap',
-                'linear': True if (type == 'swap') else None,
-                'inverse': False if (type == 'swap') else None,
+                'linear': linear,
+                'inverse': inverse,
                 'taker': self.safe_number(market, 'taker_fee'),
                 'maker': self.safe_number(market, 'maker_fee'),
                 'contractSize': quoteMultiplier,
@@ -1317,7 +1549,7 @@ class lighter(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://apidocs.lighter.xyz/reference/orderbookorders
 
@@ -1530,7 +1762,7 @@ class lighter(Exchange, ImplicitAPI):
         #
         spotTickers = self.safe_list(response, 'spot_order_book_details', [])
         swapTickers = self.safe_list(response, 'order_book_details', [])
-        tickers = self.array_concat(spotTickers, swapTickers)
+        tickers = (spotTickers + swapTickers)
         return self.parse_ticker(self.safe_dict(tickers, 0, {}), market)
 
     def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
@@ -1549,10 +1781,10 @@ class lighter(Exchange, ImplicitAPI):
         response = self.publicGetOrderBookDetails(params)
         spotTickers = self.safe_list(response, 'spot_order_book_details', [])
         swapTickers = self.safe_list(response, 'order_book_details', [])
-        tickers = self.array_concat(spotTickers, swapTickers)
+        tickers = (spotTickers + swapTickers)
         return self.parse_tickers(tickers, symbolsNormalized)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         # {
         #     "t": 1767700500000,
@@ -1608,11 +1840,13 @@ class lighter(Exchange, ImplicitAPI):
                 endTs = until
             elif limit is not None:
                 duration = self.parse_timeframe(timeframe)
-                endTs = self.sum(since, duration * limit * 1000)
+                endTs = (since + (duration * limit * 1000))
             else:
                 endTs = now
         else:
-            count = self.safe_integer({'limit': limit}, 'limit', 100)
+            count = self.safe_integer({
+                'limit': limit,
+            }, 'limit', 100)
             timeframeMs = self.parse_timeframe(timeframe) * 1000
             span = timeframeMs * count
             if until is not None:
@@ -1785,7 +2019,9 @@ class lighter(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         accounts = self.safe_list(response, 'accounts', [])
         for i in range(0, len(accounts)):
             account = self.safe_dict(accounts, i, {})
@@ -2054,9 +2290,10 @@ class lighter(Exchange, ImplicitAPI):
         #     }
         #
         accountType = self.safe_string(account, 'account_type')
+        accountTypeValue = 'main' if (accountType == '0') else 'subaccount'
         return {
             'id': self.safe_string(account, 'account_index'),
-            'type': 'main' if (accountType == '0') else 'subaccount',
+            'type': accountTypeValue,
             'code': None,
             'info': account,
         }
@@ -2160,7 +2397,7 @@ class lighter(Exchange, ImplicitAPI):
         request = {
             'market_id': market['id'],
             'account_index': accountIndex,
-            'limit': 100,  # required, max 100
+            'limit': 100,
         }
         if limit is not None:
             request['limit'] = min(limit, 100)
@@ -2326,7 +2563,7 @@ class lighter(Exchange, ImplicitAPI):
             'canceled-child': 'canceled',
             'canceled-liquidation': 'canceled',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     def parse_order_type(self, type: Str) -> Str:
         types = {
@@ -2340,7 +2577,7 @@ class lighter(Exchange, ImplicitAPI):
             'twap-sub': 'twap',
             'liquidation': 'market',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_order_type_integer(self, typeInteger: Int) -> Str:
         if typeInteger is None:
@@ -2380,8 +2617,8 @@ class lighter(Exchange, ImplicitAPI):
         transfer currency internally between wallets on the same account
         :param str code: unified currency code
         :param float amount: amount to transfer
-        :param str fromAccount: account to transfer from(spot, perp)
-        :param str toAccount: account to transfer to(spot, perp)
+        :param str fromAccount: account to transfer from (spot, perp)
+        :param str toAccount: account to transfer to (spot, perp)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.accountIndex]: account index
         :param str [params.toAccountIndex]: to account index, defaults to fromAccountIndex
@@ -2398,7 +2635,7 @@ class lighter(Exchange, ImplicitAPI):
         strApiKeyIndex = self.number_to_string(apiKeyIndex)
         signer = self.load_account(self.safe_integer(self.options, 'chainId'), self.get_lighter_private_key(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsToAccountIndex)
         currency = self.currency(code)
-        currencyCode = self.safe_string(currency, 'code', '')
+        currencyCode = currency['code']
         if (currencyCode != 'USDC') and (currencyCode != 'ETH'):
             raise ExchangeError(self.id + ' transfer() only supports USDC and ETH transfers')
         amountDecimals = '6' if (currencyCode == 'USDC') else '8'
@@ -2439,7 +2676,7 @@ class lighter(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of  transfers structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.accountIndex]: account index
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `transfer structures <https://docs.ccxt.com/?id=transfer-structure>`
         """
         if self.markets is None:
@@ -2486,7 +2723,8 @@ class lighter(Exchange, ImplicitAPI):
         cursor = self.safe_string(response, 'cursor')
         first = self.safe_dict(rows, 0)
         if (first is not None) and (cursor is not None):
-            rows[0]['cursor'] = cursor
+            first['cursor'] = cursor
+            rows[0] = first
         return self.parse_transfers(rows, currency, since, limit, paramsApiKeyIndex)
 
     def parse_transfer(self, transfer: dict, currency: Currency = None) -> TransferEntry:
@@ -2536,7 +2774,7 @@ class lighter(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.accountIndex]: account index
         :param str [params.address]: l1_address
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         if self.markets is None:
@@ -2581,7 +2819,8 @@ class lighter(Exchange, ImplicitAPI):
         cursor = self.safe_string(response, 'cursor')
         first = self.safe_dict(data, 0)
         if (first is not None) and (cursor is not None):
-            data[0]['cursor'] = cursor
+            first['cursor'] = cursor
+            data[0] = first
         return self.parse_transactions(data, currency, since, limit)
 
     def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
@@ -2595,7 +2834,7 @@ class lighter(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of withdrawals structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.accountIndex]: account index
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchWithdrawals', 'paginate', False)
@@ -2637,7 +2876,8 @@ class lighter(Exchange, ImplicitAPI):
         cursor = self.safe_string(response, 'cursor')
         first = self.safe_dict(data, 0)
         if (first is not None) and (cursor is not None):
-            data[0]['cursor'] = cursor
+            first['cursor'] = cursor
+            data[0] = first
         return self.parse_transactions(data, currency, since, limit)
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
@@ -2699,7 +2939,7 @@ class lighter(Exchange, ImplicitAPI):
             'completed': 'ok',
             'claimable': 'ok',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
@@ -2722,7 +2962,7 @@ class lighter(Exchange, ImplicitAPI):
         strApiKeyIndex = self.number_to_string(apiKeyIndex)
         signer = self.load_account(self.safe_integer(self.options, 'chainId'), self.get_lighter_private_key(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex)
         currency = self.currency(code)
-        currencyCode = self.safe_string(currency, 'code', '')
+        currencyCode = currency['code']
         if (currencyCode != 'USDC') and (currencyCode != 'ETH'):
             raise ExchangeError(self.id + ' withdraw() only supports USDC and ETH transfers')
         amountDecimals = '6' if (currencyCode == 'USDC') else '8'
@@ -2803,7 +3043,7 @@ class lighter(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of trades structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.accountIndex]: account index
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param int [params.until]: timestamp in ms of the latest trade to fetch
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
@@ -2813,10 +3053,6 @@ class lighter(Exchange, ImplicitAPI):
         if paginate:
             return self.fetch_paginated_call_cursor('fetchMyTrades', symbol, since, limit, paramsPaginate, 'next_cursor', 'cursor', None, 50)
         accountIndex, paramsAccountIndex = self.handle_account_index(paramsPaginate, 'fetchMyTrades', 'accountIndex', 'account_index')
-        apiKeyIndex, paramsApiKeyIndex = self.handle_api_key_index(paramsAccountIndex, 'fetchMyTrades', 'apiKeyIndex', 'api_key_index')
-        strAccountIndex = self.number_to_string(accountIndex)
-        strApiKeyIndex = self.number_to_string(apiKeyIndex)
-        self.load_account(self.safe_integer(self.options, 'chainId'), self.get_lighter_private_key(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex)
         request = {
             'sort_by': 'timestamp',
             'limit': 100,
@@ -2824,14 +3060,15 @@ class lighter(Exchange, ImplicitAPI):
         }
         if limit is not None:
             request['limit'] = min(limit, 100)
-        until, paramsUntil = self.handle_option_integer_and_params_2(paramsApiKeyIndex, 'fetchMyTrades', 'until', 'from')
+        paramsOmitted = self.omit(paramsAccountIndex, ['apiKeyIndex', 'api_key_index'])
+        until, paramsUntil = self.handle_option_integer_and_params_2(paramsOmitted, 'fetchMyTrades', 'until', 'from')
         if until is not None:
             request['from'] = until
         market = None
         if symbol is not None:
             market = self.market(symbol)
             request['market_id'] = market['id']
-        response = self.privateGetTrades(self.extend(request, paramsUntil))
+        response = self.publicGetTrades(self.extend(request, paramsUntil))
         #
         #     {
         #         "code": 200,
@@ -2864,12 +3101,13 @@ class lighter(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'trades', [])
-        for i in range(0, len(data)):
-            data[i]['account_index'] = accountIndex
         nextCursor = self.safe_string(response, 'next_cursor')
-        first = self.safe_dict(data, 0)
-        if (first is not None) and (nextCursor is not None):
-            data[0]['next_cursor'] = nextCursor
+        for i in range(0, len(data)):
+            trade = data[i]
+            trade['account_index'] = accountIndex
+            if (i == 0) and (nextCursor is not None):
+                trade['next_cursor'] = nextCursor
+            data[i] = trade
         return self.parse_trades(data, market, since, limit, paramsUntil)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
@@ -2991,10 +3229,11 @@ class lighter(Exchange, ImplicitAPI):
         leverageNum = self.parse_number(leverage)
         if (leverageNum is None) or (leverageNum <= 0):
             raise BadRequest(self.id + ' modifyLeverageAndMarginMode() requires leverage > 0')
+        marginModeId = 0 if (marginMode == 'cross') else 1
         signRaw = {
             'market_index': self.parse_to_int(market['id']),
             'initial_margin_fraction': self.parse_to_int(10000 / leverageNum),
-            'margin_mode': 0 if (marginMode == 'cross') else 1,  # 0: CROSS, 1: ISOLATED
+            'margin_mode': marginModeId,
             'nonce': nonce,
             'api_key_index': apiKeyIndex,
             'account_index': accountIndex,
@@ -3006,7 +3245,7 @@ class lighter(Exchange, ImplicitAPI):
         }
         return self.publicPostSendTx(request)
 
-    def sign_and_cancel_order(self, method: str, id: str, symbol: Str = None, params: dict = {}) -> list[object]:
+    def sign_and_cancel_order(self, method: str, id: str, symbol: Str = None, params: dict = {}) -> list:
         if self.markets is None:
             self.load_markets()
         if symbol is None:
@@ -3054,7 +3293,7 @@ class lighter(Exchange, ImplicitAPI):
         response = self.publicPostSendTx(request)
         return self.parse_order(response, market)
 
-    def sign_and_cancel_all_orders(self, method: str, symbol: Str = None, params: dict = {}) -> list[object]:
+    def sign_and_cancel_all_orders(self, method: str, symbol: Str = None, params: dict = {}) -> list:
         if self.markets is None:
             self.load_markets()
         apiKeyIndex, paramsApiKeyIndex = self.handle_api_key_index(params, method, 'apiKeyIndex', 'api_key_index')
@@ -3064,8 +3303,8 @@ class lighter(Exchange, ImplicitAPI):
         signer = self.load_account(self.safe_integer(self.options, 'chainId'), self.get_lighter_private_key(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex)
         nonce = self.fetch_nonce(accountIndex, apiKeyIndex, paramsAccountIndex)
         signRaw = {
-            'time_in_force': 0,  # 0: IMMEDIATE 1: SCHEDULED 2: ABORT
-            'time': 0,  # if time_in_force is not IMMEDIATE, set the timestamp_ms here
+            'time_in_force': 0,
+            'time': 0,
             'nonce': nonce,
             'api_key_index': apiKeyIndex,
             'account_index': accountIndex,
@@ -3079,7 +3318,7 @@ class lighter(Exchange, ImplicitAPI):
     def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
         cancel all open orders
-        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.accountIndex]: account index
         :param str [params.apiKeyIndex]: api key index
@@ -3105,7 +3344,7 @@ class lighter(Exchange, ImplicitAPI):
         if timeout is None:
             raise ArgumentsRequired(self.id + ' cancelAllOrdersAfter() requires a timeout argument')
         isScheduled = (timeout != 0)
-        if isScheduled and ((timeout < 300000) or (timeout > 1296000000)):
+        if isScheduled and (((timeout) < 300000) or ((timeout) > 1296000000)):
             raise BadRequest(self.id + ' timeout should be between 5 minutes and 15 days, or 0 to cancel the timer.')
         apiKeyIndex, paramsApiKeyIndex = self.handle_api_key_index(params, 'cancelOrder', 'apiKeyIndex', 'api_key_index')
         accountIndex, paramsAccountIndex = self.handle_account_index(paramsApiKeyIndex, 'cancelAllOrdersAfter', 'accountIndex', 'account_index')
@@ -3117,7 +3356,7 @@ class lighter(Exchange, ImplicitAPI):
         cancelTime = 0
         if isScheduled:
             timeInForce = 1
-            cancelTime = self.sum(self.milliseconds(), timeout)
+            cancelTime = (self.milliseconds() + timeout)
         signRaw = {
             'time_in_force': timeInForce,
             'time': cancelTime,
@@ -3175,7 +3414,7 @@ class lighter(Exchange, ImplicitAPI):
         direction = self.safe_integer(paramsApiKeyIndex, 'direction')  # 1 increase margin 0 decrease margin
         if direction is None:
             raise ArgumentsRequired(self.id + ' setMargin() requires a direction parameter either 1 (increase margin) or 0 (decrease margin)')
-        if not self.in_array(direction, [0, 1]):
+        if (direction not in [0, 1]):
             raise ArgumentsRequired(self.id + ' setMargin() requires a direction parameter either 1 (increase margin) or 0 (decrease margin)')
         if symbol is None:
             raise ArgumentsRequired(self.id + ' setMargin() requires a symbol argument')
@@ -3217,18 +3456,18 @@ class lighter(Exchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
         }
 
-    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params={}):
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
         url = None
         if apiName == 'root':
-            baseApiUrl = self.safe_string(self.urls['api'], 'public')
+            baseApiUrl = self.urls['api']['public']
             if baseApiUrl is None:
-                raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+                raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
             url = self.implode_hostname(baseApiUrl)
         else:
             baseApiUrl2 = self.safe_string(self.urls['api'], apiName)
             if baseApiUrl2 is None:
-                raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+                raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
             url = self.implode_hostname(baseApiUrl2) + '/api/' + self.version + '/' + path
         authHeaders = None
         if apiName == 'private':
@@ -3241,13 +3480,28 @@ class lighter(Exchange, ImplicitAPI):
                 multipartHeaders = {
                     'Content-Type': 'multipart/form-data',
                 }
-                return {'url': url, 'method': method, 'body': params, 'headers': multipartHeaders}
+                return {
+                    'url': url,
+                    'method': method,
+                    'body': params,
+                    'headers': multipartHeaders,
+                }
             url += '?' + self.rawencode(params)
         if apiName == 'private':
-            return {'url': url, 'method': method, 'body': None, 'headers': authHeaders}
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+            return {
+                'url': url,
+                'method': method,
+                'body': None,
+                'headers': authHeaders,
+            }
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if (response is None) or (response is None):
             return None  # fallback to default error handler
         #

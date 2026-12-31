@@ -7,24 +7,18 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchBalanceAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchBalanceBody(ch, exchange, skippedProperties)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchBalance"
+		outcome1 := <-exchange.FetchBalanceAsync()
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
+		}
+		response := ccxt.StructResultMap(outcome1.Value, ccxt.BalancesToMap)
+		TestBalance(exchange, skippedProperties, method, response)
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
 	return ch
-}
-func testFetchBalanceBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchBalance"
-
-	r := <-exchange.FetchBalanceAsync()
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var response any = nil
-	if !ccxt.StructAbsent(r.Value) {
-		response = ccxt.StructBox(r.Value, ccxt.BalancesToMap)
-	}
-	TestBalance(exchange, skippedProperties, method, response)
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
 }

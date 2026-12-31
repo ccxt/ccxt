@@ -58,7 +58,7 @@ function chainHasTest (node, name, operator, joiner) {
 }
 
 function exits (statement) {
-    if (statement.type === 'ReturnStatement' || statement.type === 'ThrowStatement') {
+    if (statement.type === 'ReturnStatement' || statement.type === 'ThrowStatement' || statement.type === 'ContinueStatement' || statement.type === 'BreakStatement') {
         return true;
     }
     if (statement.type === 'BlockStatement' && statement.body.length > 0) {
@@ -86,7 +86,7 @@ function guarded (node, name) {
                 return true;
             }
         }
-        // an earlier `if (x === undefined) { return / throw }` in the same block
+        // an earlier `if (x === undefined) { return / throw / continue / break }` in the same block
         if ((p.type === 'BlockStatement' || p.type === 'Program') && Array.isArray (p.body)) {
             for (const statement of p.body) {
                 if (statement === child) {

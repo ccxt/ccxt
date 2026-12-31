@@ -7,59 +7,39 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestWatchBalanceAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, code string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testWatchBalanceBody(ch, exchange, skippedProperties, code)
-	return ch
-}
-func testWatchBalanceBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, code string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "watchBalance"
-	var now int64 = exchange.Milliseconds()
-	var ends int64 = now + 15000
-	for now < ends {
-		var response any = map[string]any{}
-		var success bool = true
-
-		{
-			func() (ret_ any) {
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "watchBalance"
+		now := exchange.Milliseconds()
+		ends := now + int64(15000)
+		for now < ends {
+			response := map[string]any{}
+			success := true
+			func() {
 				defer func() {
 					if e := recover(); e != nil {
-						if e == "break" {
-							return
+						typed1, _ := e.(*ccxt.Error)
+						if !IsTemporaryFailure(typed1) {
+							panic(e)
 						}
-						ret_ = func() any {
-							// catch block:
-							eErr, _ := e.(*ccxt.Error)
-							if !IsTemporaryFailure(eErr) {
-								panic(e)
-							}
-							now = exchange.Milliseconds()
-							// continue;
-							success = false
-							return nil
-						}()
+						now = exchange.Milliseconds()
+						success = false
 					}
 				}()
-				// try block:
-
-				r := <-exchange.WatchBalanceAsync()
-				if r.Err != nil {
-					panic(r.Err)
+				outcome2 := <-exchange.WatchBalanceAsync()
+				if outcome2.Err != nil {
+					panic(outcome2.Err)
 				}
-				if ccxt.StructAbsent(r.Value) {
-					response = nil
-				} else {
-					response = ccxt.StructBox(r.Value, ccxt.BalancesToMap)
-				}
-				return nil
+				response = ccxt.StructResultMap(outcome2.Value, ccxt.BalancesToMap)
 			}()
-
+			if !success {
+				continue
+			}
+			TestBalance(exchange, skippedProperties, method, response)
+			now = exchange.Milliseconds()
 		}
-		if !success {
-			continue
-		}
-		TestBalance(exchange, skippedProperties, method, response)
-		now = exchange.Milliseconds()
-	}
-	return nil
+		ch <- ccxt.AsyncResult[any]{Value: true}
+	}()
+	return ch
 }

@@ -7,7 +7,7 @@ import { Precise } from './base/Precise.js';
 import Exchange from './abstract/paradex.js';
 import { ExchangeError, PermissionDenied, AuthenticationError, BadRequest, ArgumentsRequired, BadSymbol, OperationRejected, InvalidOrder, OrderNotFound, DuplicateOrderId, ExchangeNotAvailable, AccountNotEnabled, AccountSuspended, OnMaintenance, RateLimitExceeded, NotSupported } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { NullableDict, Str, Num, Dict, Int, Market, OrderType, OrderSide, Order, OrderBook, Strings, Ticker, Tickers, Trade, Balances, Currency, Transaction, OHLCV, Position, int, MarginMode, Leverage, Greeks, FundingRate, FundingRates, FundingRateHistory, FundingHistory, Liquidation, TradingFeeInterface, TradingFees, TransferEntry, OrderRequest, Bool, List, Status, Endpoint, AllGreeks, OpenInterest, MarketInterface, Option, OptionChain } from './base/types.js';
+import type { BalanceAccount, NullableDict, Str, Num, Dict, Int, Market, OrderType, OrderSide, Order, OrderBook, Strings, Ticker, Tickers, Trade, Balances, Currency, Transaction, OHLCV, Position, int, MarginMode, Leverage, Greeks, FundingRate, FundingRates, FundingRateHistory, FundingHistory, Liquidation, TradingFeeInterface, TradingFees, TransferEntry, OrderRequest, Bool, List, Status, Endpoint, AllGreeks, OpenInterest, MarketInterface, Option, OptionChain } from './base/types.js';
 import { ecdsa } from './base/functions/crypto.js';
 //  ---------------------------------------------------------------------------
 
@@ -545,8 +545,9 @@ export default class paradex extends Exchange {
         //     }
         //
         const status = this.safeString (response, 'status');
+        const statusValue = (status === 'ok') ? 'ok' : 'maintenance';
         return {
-            'status': (status === 'ok') ? 'ok' : 'maintenance',
+            'status': statusValue,
             'updated': undefined,
             'eta': undefined,
             'url': undefined,
@@ -564,7 +565,7 @@ export default class paradex extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
-        const fetchMarketsOptions = this.safeDict (this.options, 'fetchMarkets', {});
+        const fetchMarketsOptions: Dict = this.options['fetchMarkets'];
         // the types come from params or the option, as a list or a comma separated string such as 'swap,spot'
         const typesSource = ('types' in params) ? params : fetchMarketsOptions;
         let types: string[] = [ 'swap', 'spot', 'option' ];
@@ -612,7 +613,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'results', []) as List;
+        const data = this.safeList (response, 'results', []);
         // the endpoint has no type filter, so unwanted kinds are dropped before the costly parse
         const assetKinds: Dict = {};
         for (let i = 0; i < types.length; i++) {
@@ -793,6 +794,9 @@ export default class paradex extends Exchange {
             const isLive = (expiry === undefined) || (expiry === 0) || (expiry > now);
             active = (tradingMode !== 'RFQ_ONLY') && isOpen && isLive;
         }
+        const linear = (isSpot) ? undefined : true;
+        const inverse = (isSpot) ? undefined : false;
+        const contractSize = (isSpot) ? undefined : this.parseNumber ('1');
         return this.safeMarketStructure ({
             'id': marketId,
             'symbol': symbol,
@@ -810,11 +814,11 @@ export default class paradex extends Exchange {
             'option': isOption,
             'active': active,
             'contract': !isSpot,
-            'linear': (isSpot) ? undefined : true,
-            'inverse': (isSpot) ? undefined : false,
+            'linear': linear,
+            'inverse': inverse,
             'taker': takerFee,
             'maker': makerFee,
-            'contractSize': (isSpot) ? undefined : this.parseNumber ('1'),
+            'contractSize': contractSize,
             'expiry': expiry,
             'expiryDatetime': expireDatetime,
             'strike': this.parseNumber (strikePrice),
@@ -899,12 +903,16 @@ export default class paradex extends Exchange {
         const datetime = this.convertExpireDate (expiryDate);
         const timestamp = this.parse8601 (datetime);
         let active: Bool = undefined;
-        if ((timestamp !== undefined) && (this.sum (timestamp, 86400000) <= this.milliseconds ())) {
-            active = false;
+        if (timestamp !== undefined) {
+            const nextDay = this.parseToInt (this.sum (timestamp, 86400000));
+            if (nextDay <= this.milliseconds ()) {
+                active = false;
+            }
         }
         const strikeInId = strike.replace ('.', '_');
         const idTail: string = '-' + strikeInId + '-' + optionType;
         const symbolTail: string = '-' + strike + '-' + optionType;
+        const optionTypeValue = (optionType === 'C') ? 'call' : 'put';
         return {
             'id': base + '-' + quote + '-' + idDate + idTail,
             'symbol': base + '/' + quote + ':' + settle + '-' + expiryDate + symbolTail,
@@ -928,7 +936,7 @@ export default class paradex extends Exchange {
             'contractSize': this.parseNumber ('1'),
             'expiry': timestamp,
             'expiryDatetime': datetime,
-            'optionType': (optionType === 'C') ? 'call' : 'put',
+            'optionType': optionTypeValue,
             'strike': this.parseNumber (strike),
             'precision': {
                 'amount': undefined,
@@ -1082,7 +1090,7 @@ export default class paradex extends Exchange {
         //
         const fees = this.safeList (response, 'results', []) as List;
         // markets left out by options.fetchMarkets.types are skipped
-        const loadedFees = this.filterLoadedSummaries (fees);
+        const loadedFees: Dict[] = this.filterLoadedSummaries (fees);
         const result: Dict = {};
         for (let i = 0; i < loadedFees.length; i++) {
             const fee = this.parseTradingFee (this.extend ({}, loadedFees[i]));
@@ -1136,8 +1144,8 @@ export default class paradex extends Exchange {
         if (since !== undefined) {
             requestUntil['start_at'] = since;
             // the venue rejects a range wider than its bar cap, so an until past the window is clamped to it
-            const barWindowEnd = this.sum (this.parseToInt (since), windowLength - 1);
-            const clampedEndAt = this.safeInteger (requestUntil, 'end_at', barWindowEnd) as number;
+            const barWindowEnd = this.parseToInt (this.sum (since, windowLength - 1));
+            const clampedEndAt = this.safeInteger (requestUntil, 'end_at', barWindowEnd);
             if (!hasEnd || (clampedEndAt > barWindowEnd)) {
                 requestUntil['end_at'] = barWindowEnd;
             }
@@ -1167,7 +1175,7 @@ export default class paradex extends Exchange {
         return this.parseOHLCVs (data, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [
         //         1720071900000,
@@ -1263,7 +1271,7 @@ export default class paradex extends Exchange {
      */
     filterLoadedSummaries (summaries: Dict[], marketType: Str = undefined): Dict[] {
         const result: Dict[] = [];
-        const marketsById = this.markets_by_id;
+        const marketsById: NullableDict = this.markets_by_id;
         if (marketsById === undefined) {
             return result;
         }
@@ -1421,7 +1429,7 @@ export default class paradex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const marketSymbol: string = this.safeString (market, 'symbol', '');
+        const marketSymbol: string = market['symbol'];
         const rates = await this.fetchFundingRates ([ marketSymbol ], params);
         const rate = this.safeDict (rates, marketSymbol);
         if (rate === undefined) {
@@ -1465,9 +1473,10 @@ export default class paradex extends Exchange {
         if ((hours !== undefined) && Precise.stringGt (hours, '0')) {
             interval = hours + 'h';
         }
+        const symbol = funds ? marketResolved['symbol'] : undefined;
         return {
             'info': contract,
-            'symbol': funds ? marketResolved['symbol'] : undefined,
+            'symbol': symbol,
             'markPrice': this.safeNumber (contract, 'mark_price'),
             'indexPrice': this.safeNumber (contract, 'underlying_price'),
             'interestRate': undefined,
@@ -1583,7 +1592,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const trades = this.safeList (response, 'results', []) as List;
+        const trades = this.safeList (response, 'results', []);
         const tagged: List = [];
         for (let i = 0; i < trades.length; i++) {
             tagged.push (this.extend (trades[i], { 'next': this.safeString (response, 'next') }));
@@ -1673,7 +1682,7 @@ export default class paradex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'contract', false)) {
+        if (!market['contract']) {
             throw new BadRequest (this.id + ' fetchOpenInterest() supports contract markets only');
         }
         const request: Dict = {
@@ -1738,20 +1747,20 @@ export default class paradex extends Exchange {
         }, marketResolved);
     }
 
-    hashMessage (message: any): string {
+    hashMessage (message: string | Uint8Array): string {
         const hashed: string = this.hash (message, keccak, 'hex');
         return '0x' + hashed;
     }
 
     signHash (hash: string, privateKey: string): string {
-        const signature = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
+        const signature: Dict = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
         const r = this.safeString (signature, 'r', '');
         const s = this.safeString (signature, 's', '');
         const v = this.intToBase16 (this.sum (27, signature['v']));
         return '0x' + r.padStart (64, '0') + s.padStart (64, '0') + v;
     }
 
-    signMessage (message: any, privateKey: string): string {
+    signMessage (message: string | Uint8Array, privateKey: string): string {
         return this.signHash (this.hashMessage (message), privateKey.slice (-64));
     }
 
@@ -2028,7 +2037,7 @@ export default class paradex extends Exchange {
         return Precise.stringMul (num, '100000000');
     }
 
-    encodeTimeInForce (timeInForce: Str): Str {
+    encodeTimeInForce (timeInForce: string): Str {
         const timeInForces: Dict = {
             'GTC': 'GTC',
             'IOC': 'IOC',
@@ -2147,10 +2156,12 @@ export default class paradex extends Exchange {
         if (!isMarket) {
             orderPrice = this.scaleNumber (this.safeString (request, 'price'));
         }
+        const encodedMarket = this.stringToBase16 (this.safeString (request, 'market'));
+        const side = (this.safeString (request, 'side') === 'BUY') ? '1' : '2';
         const orderReq: Dict = {
             'timestamp': now,
-            'market': this.stringToBase16 (this.safeString (request, 'market')),
-            'side': (this.safeString (request, 'side') === 'BUY') ? '1' : '2',
+            'market': encodedMarket,
+            'side': side,
             'orderType': this.stringToBase16 (this.safeString (request, 'type')),
             'size': this.scaleNumber (this.safeString (request, 'size')),
             'price': orderPrice,
@@ -2412,14 +2423,13 @@ export default class paradex extends Exchange {
         }
         const request: Dict = {};
         const clientOrderId = this.safeStringN (params, [ 'clOrdID', 'clientOrderId', 'client_order_id' ]);
-        let response: Dict;
         if (clientOrderId !== undefined) {
             request['client_id'] = clientOrderId;
-            response = await this.privateDeleteOrdersByClientIdClientId (this.extend (request, params));
-        } else {
-            request['order_id'] = id;
-            response = await this.privateDeleteOrdersOrderId (this.extend (request, params));
+            const canceled: Dict = await this.privateDeleteOrdersByClientIdClientId (this.extend (request, params));
+            return this.parseOrder (canceled);
         }
+        request['order_id'] = id;
+        const response: Dict = await this.privateDeleteOrdersOrderId (this.extend (request, params));
         //
         // if success, no response...
         //
@@ -2555,14 +2565,13 @@ export default class paradex extends Exchange {
         const request: Dict = {};
         const clientOrderId = this.safeStringN (params, [ 'clOrdID', 'clientOrderId', 'client_order_id' ]);
         const paramsOmitted: Dict = this.omit (params, [ 'clOrdID', 'clientOrderId', 'client_order_id' ]);
-        let response: Dict;
         if (clientOrderId !== undefined) {
             request['client_id'] = clientOrderId;
-            response = await this.privateGetOrdersByClientIdClientId (this.extend (request, paramsOmitted));
-        } else {
-            request['order_id'] = id;
-            response = await this.privateGetOrdersOrderId (this.extend (request, paramsOmitted));
+            const order: Dict = await this.privateGetOrdersByClientIdClientId (this.extend (request, paramsOmitted));
+            return this.parseOrder (order);
         }
+        request['order_id'] = id;
+        const response: Dict = await this.privateGetOrdersOrderId (this.extend (request, paramsOmitted));
         //
         //     {
         //         "id": "1718941725080201704028870000",
@@ -2767,7 +2776,7 @@ export default class paradex extends Exchange {
             const balance: Dict = this.safeDict (response, i, {});
             const currencyId = this.safeString (balance, 'token');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = this.safeString (balance, 'size');
             if (code !== undefined) {
                 result[code] = account;
@@ -2835,7 +2844,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const trades = this.safeList (response, 'results', []) as List;
+        const trades = this.safeList (response, 'results', []);
         const tagged: List = [];
         for (let i = 0; i < trades.length; i++) {
             tagged.push (this.extend (trades[i], { 'next': this.safeString (response, 'next') }));
@@ -2859,7 +2868,7 @@ export default class paradex extends Exchange {
         }
         const market = this.market (symbol);
         const response = await this.privateGetPositions (params);
-        const data = this.safeList (response, 'results', []) as List;
+        const data = this.safeList (response, 'results', []);
         // unlike fetchPositions, a closed or flat position is kept so the market still gets a structured position
         const matching: List = [];
         const marketId: string = this.safeString (market, 'id', '');
@@ -2869,7 +2878,7 @@ export default class paradex extends Exchange {
                 matching.push (data[i]);
             }
         }
-        const positions = this.parsePositions (matching, [ this.safeString (market, 'symbol', '') ]);
+        const positions = this.parsePositions (matching, [ market['symbol'] ]);
         return this.safeDict (positions, 0, {}) as Position;
     }
 
@@ -3036,7 +3045,7 @@ export default class paradex extends Exchange {
         return this.parseLiquidations (data, market, since, limit);
     }
 
-    override parseLiquidation (liquidation: any, market: Market = undefined): Liquidation {
+    override parseLiquidation (liquidation: Dict | List, market: Market = undefined): Liquidation {
         //
         //     {
         //         "created_at": 1697213130097,
@@ -3254,7 +3263,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const rows = this.safeList (response, 'results', []) as List;
+        const rows = this.safeList (response, 'results', []);
         // the cursor pagination reads the next page cursor from the parsed entries
         const next = this.safeString (response, 'next');
         const tagged: List = [];
@@ -3437,7 +3446,7 @@ export default class paradex extends Exchange {
      * @param {float} [params.leverage] the rate of leverage, the current leverage of the market is kept when omitted
      * @returns {object} response from the exchange
      */
-    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}) {
+    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         this.checkRequiredArgument ('setMarginMode', symbol, 'symbol');
         await this.authenticateRest ();
         if (this.markets === undefined) {
@@ -3448,7 +3457,7 @@ export default class paradex extends Exchange {
         let leverage = leverageOption;
         if (leverage === undefined) {
             // the endpoint always sets the leverage too, keep the current one instead of resetting it
-            const leverageSymbol: string = this.safeString (market, 'symbol', '');
+            const leverageSymbol: string = market['symbol'];
             const currentLeverage = await this.fetchLeverage (leverageSymbol);
             leverage = this.safeInteger (currentLeverage, 'longLeverage');
             if (leverage === undefined) {
@@ -3530,7 +3539,7 @@ export default class paradex extends Exchange {
      * @param {string} [params.marginMode] 'cross' or 'isolated'
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         this.checkRequiredArgument ('setLeverage', symbol, 'symbol');
         await this.authenticateRest ();
         if (this.markets === undefined) {
@@ -4022,8 +4031,8 @@ export default class paradex extends Exchange {
             requestUntil['start_at'] = since;
             // a page holds the newest rows of its range, so a range wider than one page would return the latest
             // rows and skip since, the range is cut to one page of rows from since
-            const pageWindowEnd = this.sum (this.parseToInt (since), pageSize * rowSpacing);
-            const pageEndAt = this.safeInteger (requestUntil, 'end_at', pageWindowEnd) as number;
+            const pageWindowEnd = this.parseToInt (this.sum (since, pageSize * rowSpacing));
+            const pageEndAt = this.safeInteger (requestUntil, 'end_at', pageWindowEnd);
             if ((this.safeInteger (requestUntil, 'end_at') === undefined) || (pageEndAt > pageWindowEnd)) {
                 requestUntil['end_at'] = pageWindowEnd;
             }
@@ -4068,7 +4077,7 @@ export default class paradex extends Exchange {
             });
         }
         const sorted = this.sortBy (rates, 'timestamp');
-        return this.filterBySymbolSinceLimit (sorted, this.safeString (market, 'symbol'), since, limit) as FundingRateHistory[];
+        return this.filterBySymbolSinceLimit (sorted, market['symbol'], since, limit) as FundingRateHistory[];
     }
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
@@ -4143,7 +4152,7 @@ export default class paradex extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
@@ -4175,7 +4184,7 @@ export default class paradex extends Exchange {
             //         "orders": [ null ]
             //     }
             //
-            const batchErrors = this.safeList (response, 'errors', []) as List;
+            const batchErrors = this.safeList (response, 'errors', []);
             for (let i = 0; i < batchErrors.length; i++) {
                 const batchErrorCode = this.safeString (batchErrors[i], 'error');
                 if (batchErrorCode !== undefined) {
@@ -4195,7 +4204,7 @@ export default class paradex extends Exchange {
         // the broad patterns read the message of a validation failure only, other codes carry free text that could match them by accident
         if ((errorCode === 'INVALID_REQUEST_PARAMETER') && (message !== undefined)) {
             // an unknown market fails the validation of the market field, "market: FOO-USD-PERP does not exist."
-            if ((message.indexOf ('market') === 0) && (message.indexOf ('does not exist') >= 0)) {
+            if (message.startsWith ('market') && (message.indexOf ('does not exist') >= 0)) {
                 throw new BadSymbol (feedback);
             }
             this.throwBroadlyMatchedException (this.exceptions['broad'], message, feedback);

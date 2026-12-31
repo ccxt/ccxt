@@ -44,22 +44,22 @@ class dydx extends \ccxt\async\dydx {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
-         * @see https://docs.dydx.xyz/indexer-client/websockets#$trades
+         * @see https://docs.dydx.xyz/indexer-client/websockets#trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of {@link https://github.com/ccxt/ccxt/wiki/Manual#public-$trades trade structures}
+         * @return {array[]} a list of {@link https://github.com/ccxt/ccxt/wiki/Manual#public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $url = $this->safe_string($this->urls['api'], 'ws');
+        $url = $this->urls['api']['ws'];
         $market = $this->market($symbol);
-        $messageHash = 'trade:' . $this->safe_string($market, 'symbol', '');
+        $messageHash = 'trade:' . $market['symbol'];
         $request = array(
             'type' => 'subscribe',
             'channel' => 'v4_trades',
@@ -83,16 +83,16 @@ class dydx extends \ccxt\async\dydx {
          *
          * @see https://docs.dydx.xyz/indexer-client/websockets#trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $url = $this->safe_string($this->urls['api'], 'ws');
+        $url = $this->urls['api']['ws'];
         $market = $this->market($symbol);
-        $messageHash = 'trade:' . $this->safe_string($market, 'symbol', '');
+        $messageHash = 'trade:' . $market['symbol'];
         $request = array(
             'type' => 'unsubscribe',
             'channel' => 'v4_trades',
@@ -101,7 +101,7 @@ class dydx extends \ccxt\async\dydx {
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         // {
         //     "type": "subscribed",
@@ -129,11 +129,16 @@ class dydx extends \ccxt\async\dydx {
         $symbol = $this->safe_string($market, 'symbol', '');
         $content = $this->safe_dict($message, 'contents');
         $rawTrades = $this->safe_list($content, 'trades', array());
-        $stored = $this->safe_value($this->trades, $symbol);
+        $tradesBySymbol = $this->trades;
+        $stored = null;
+        if (is_array($tradesBySymbol) && array_key_exists($symbol ?? '', $tradesBySymbol)) {
+            $stored = $tradesBySymbol[$symbol];
+        }
         if ($stored === null) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
             $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $tradesBySymbol[$symbol] = $stored;
+            $this->trades = $tradesBySymbol;
         }
         $parsedTrades = $this->parse_trades($rawTrades, $market);
         for ($i = 0; $i < count($parsedTrades); $i++) {
@@ -183,17 +188,17 @@ class dydx extends \ccxt\async\dydx {
          *
          * @see https://docs.dydx.xyz/indexer-client/websockets#orders
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $url = $this->safe_string($this->urls['api'], 'ws');
+        $url = $this->urls['api']['ws'];
         $market = $this->market($symbol);
-        $messageHash = 'orderbook:' . $this->safe_string($market, 'symbol', '');
+        $messageHash = 'orderbook:' . $market['symbol'];
         $request = array(
             'type' => 'subscribe',
             'channel' => 'v4_orderbook',
@@ -215,14 +220,14 @@ class dydx extends \ccxt\async\dydx {
          *
          * @param {string} $symbol unified array of symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $url = $this->safe_string($this->urls['api'], 'ws');
+        $url = $this->urls['api']['ws'];
         $market = $this->market($symbol);
-        $messageHash = 'orderbook:' . $this->safe_string($market, 'symbol', '');
+        $messageHash = 'orderbook:' . $market['symbol'];
         $request = array(
             'type' => 'unsubscribe',
             'channel' => 'v4_orderbook',
@@ -231,7 +236,7 @@ class dydx extends \ccxt\async\dydx {
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // {
         //     "type": "subscribed",
@@ -259,23 +264,29 @@ class dydx extends \ccxt\async\dydx {
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
         $content = $this->safe_dict($message, 'contents');
-        $orderbook = $this->safe_value($this->orderbooks, $symbol);
+        $orderbooks = $this->orderbooks;
+        $orderbook = null;
+        if (is_array($orderbooks) && array_key_exists($symbol ?? '', $orderbooks)) {
+            $orderbook = $orderbooks[$symbol];
+        }
         if ($orderbook === null) {
             $orderbook = $this->order_book();
         }
-        $orderbook['symbol'] = $symbol;
+        $orderbookDict = $orderbook;
+        $orderbookDict['symbol'] = $symbol;
         $asks = $this->safe_list($content, 'asks', array());
         $bids = $this->safe_list($content, 'bids', array());
-        $this->handle_deltas($orderbook['asks'], $asks);
-        $this->handle_deltas($orderbook['bids'], $bids);
-        $orderbook['nonce'] = $this->safe_integer($message, 'message_id');
+        $this->handle_deltas($orderbookDict['asks'], $asks);
+        $this->handle_deltas($orderbookDict['bids'], $bids);
+        $orderbookDict['nonce'] = $this->safe_integer($message, 'message_id');
         $messageHash = 'orderbook:' . $symbol;
-        $this->orderbooks[$symbol] = $orderbook;
+        $orderbooks[$symbol] = $orderbook;
+        $this->orderbooks = $orderbooks;
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
-        if ((gettype($delta) === 'array' && array_keys($delta) === array_keys(array_keys($delta)))) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
+        if (gettype($delta) === 'array' && array_is_list($delta)) {
             $price = $this->safe_float($delta, 0);
             $amount = $this->safe_float($delta, 1);
             $bookside->store($price, $amount);
@@ -291,11 +302,11 @@ class dydx extends \ccxt\async\dydx {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.dydx.xyz/indexer-client/websockets#candles
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -305,9 +316,9 @@ class dydx extends \ccxt\async\dydx {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $url = $this->safe_string($this->urls['api'], 'ws');
+        $url = $this->urls['api']['ws'];
         $market = $this->market($symbol);
-        $messageHash = 'ohlcv:' . $this->safe_string($market, 'symbol', '');
+        $messageHash = 'ohlcv:' . $market['symbol'];
         $resolution = $this->safe_string($this->timeframes, $timeframe, $timeframe);
         $request = array(
             'type' => 'subscribe',
@@ -322,28 +333,28 @@ class dydx extends \ccxt\async\dydx {
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
-    public function un_watch_ohlcv(string $symbol, $timeframe = '1m', $params = array()): PromiseInterface {
+    public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_ohlcv(...))($symbol, $timeframe, $params);
     }
 
-    private function do_un_watch_ohlcv(string $symbol, $timeframe = '1m', $params = array()) {
+    private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
-         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.dydx.xyz/indexer-client/websockets#candles
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {array} [$params->timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
+         * @param {array} [$params.timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $url = $this->safe_string($this->urls['api'], 'ws');
+        $url = $this->urls['api']['ws'];
         $market = $this->market($symbol);
-        $messageHash = 'ohlcv:' . $this->safe_string($market, 'symbol', '');
+        $messageHash = 'ohlcv:' . $market['symbol'];
         $resolution = $this->safe_string($this->timeframes, $timeframe, $timeframe);
         $request = array(
             'type' => 'unsubscribe',
@@ -353,7 +364,7 @@ class dydx extends \ccxt\async\dydx {
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         // {
         //     "type": "subscribed",
@@ -412,17 +423,27 @@ class dydx extends \ccxt\async\dydx {
         $marketId = $this->safe_string($part, 0);
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
-        $content = $this->safe_dict($message, 'contents');
+        $content = $this->safe_dict($message, 'contents', array());
         $candles = $this->safe_list($content, 'candles');
         $messageHash = 'ohlcv:' . $symbol;
         $ohlcv = $this->safe_dict($candles, 0, $content);
         $parsed = $this->parse_ohlcv($ohlcv, $market);
-        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-        $stored = $this->safe_value($this->ohlcvs[$symbol], $timeframe);
+        $ohlcvsBySymbol = $this->ohlcvs;
+        $symbolOhlcvs = $this->safe_dict($ohlcvsBySymbol, $symbol, array());
+        $stored = null;
+        if (($timeframe !== null) && (is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
+            $stored = $symbolOhlcvs[$timeframe];
+        }
         if ($stored === null) {
             $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
             $stored = new ArrayCacheByTimestamp($limit);
-            $this->ohlcvs[$symbol][$timeframe] = $stored;
+            $updatedSymbolOhlcvs = $this->extend($symbolOhlcvs, array());
+            $updatedSymbolOhlcvs[($timeframe)] = $stored;
+            $ohlcvsBySymbol[$symbol] = $updatedSymbolOhlcvs;
+            $this->ohlcvs = $ohlcvsBySymbol;
+        } else {
+            $ohlcvsBySymbol[$symbol] = $symbolOhlcvs;
+            $this->ohlcvs = $ohlcvsBySymbol;
         }
         $stored->append($parsed);
         $client->resolve($stored, $messageHash);
@@ -446,7 +467,7 @@ class dydx extends \ccxt\async\dydx {
         return true;
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         $type = $this->safe_string($message, 'type');
         if ($type === 'error') {
             $this->handle_error_message($client, $message);
@@ -454,14 +475,12 @@ class dydx extends \ccxt\async\dydx {
         }
         if ($type !== null) {
             $topic = $this->safe_string($message, 'channel');
-            $methods = array(
-                'v4_trades' => array($this, 'handle_trades'),
-                'v4_orderbook' => array($this, 'handle_order_book'),
-                'v4_candles' => array($this, 'handle_ohlcv'),
-            );
-            $method = $this->safe_value($methods, $topic);
-            if ($method !== null) {
-                $method($client, $message);
+            if ($topic === 'v4_trades') {
+                $this->handle_trades($client, $message);
+            } elseif ($topic === 'v4_orderbook') {
+                $this->handle_order_book($client, $message);
+            } elseif ($topic === 'v4_candles') {
+                $this->handle_ohlcv($client, $message);
             }
         }
     }

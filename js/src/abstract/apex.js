@@ -5,7 +5,7 @@
 // EDIT THE CORRESPONDENT .ts FILE INSTEAD
 
 // -------------------------------------------------------------------------------
-import { Exchange as _Exchange } from '../base/Exchange.js';
+import { ZklinkExchange as _Exchange } from '../base/exchanges/ZklinkExchange.js';
 class Exchange extends _Exchange {
     publicGetV3Symbols(params = {}) {
         return this.request('v3/symbols', ['public'], 'GET', params, { 'cost': 1 });

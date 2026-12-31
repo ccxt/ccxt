@@ -7,18 +7,19 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.interactivebrokers import ImplicitAPI
 import hashlib
 import math
-from ccxt.base.types import Account, Balances, Bool, Int, LastPrice, LastPrices, Market, Num, Order, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, OpenInterest, OpenInterests, Trade
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import InvalidProxySettings
-from ccxt.base.errors import ExchangeClosedByUser
+from typing import Optional
+from ccxt.base.types import Account, Balances, Bool, Int, LastPrice, LastPrices, Market, Num, OpenInterest, OpenInterests, Order, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade
 from ccxt.base.errors import OperationFailed
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import NullResponse
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeClosedByUser
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import InvalidProxySettings
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -31,7 +32,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
             'name': 'Interactive Brokers',
             'countries': ['US'],
             'version': 'v1',
-            'rateLimit': 120,  # the client portal gateway allows ~10 requests per second
+            'rateLimit': 120,
             'pro': True,
             'has': {
                 'CORS': None,
@@ -149,208 +150,594 @@ class interactivebrokers(Exchange, ImplicitAPI):
                 'webapi': {
                     'get': {
                         # 'iserver' endpoints do not work on free-trial accounts
-                        'v1/api/iserver/account/pnl/partitioned': {'cost': 1},
-                        'v1/api/acesws/:accountId/signatures-and-owners': {'cost': 1},
-                        'v1/api/iserver/accounts': {'cost': 1},  # must be called before modifying an order or querying open orders
-                        'v1/api/iserver/account/search/:searchPattern': {'cost': 1},
-                        'v1/api/iserver/account/:accountId/summary/balances': {'cost': 1},
-                        'v1/api/iserver/account/:accountId/summary/margins': {'cost': 1},
-                        'v1/api/iserver/account/:accountId/summary/market_value': {'cost': 1},
-                        'v1/api/iserver/account/:accountId/summary': {'cost': 1},
-                        'v1/api/iserver/account/:accountId/summary/available_funds': {'cost': 1},
-                        'v1/api/iserver/account/mta': {'cost': 1},
-                        'v1/api/iserver/account/alert/:alertId': {'cost': 1},
-                        'v1/api/iserver/account/:accountId/alerts': {'cost': 1},
-                        'v1/api/iserver/currency/pairs': {'cost': 1},
-                        'v1/api/iserver/exchangerate': {'cost': 1},
-                        'v1/api/iserver/contract/:conid/info': {'cost': 1},
-                        'v1/api/iserver/secdef/info': {'cost': 1},
-                        'v1/api/trsrv/secdef': {'cost': 1},
-                        'v1/api/iserver/contract/:conid/info-and-rules': {'cost': 1},
-                        'v1/api/trsrv/all-conids': {'cost': 1},
-                        'v1/api/iserver/contract/:conid/algos': {'cost': 1},
-                        'v1/api/iserver/secdef/bond-filters': {'cost': 1},
-                        'v1/api/trsrv/futures': {'cost': 1},
-                        'v1/api/iserver/secdef/search': {'cost': 1},
-                        'v1/api/trsrv/stocks': {'cost': 1},
-                        'v1/api/iserver/secdef/strikes': {'cost': 1},
-                        'v1/api/trsrv/secdef/schedule': {'cost': 1},
-                        'v1/api/forecast/category/tree': {'cost': 1},
-                        'v1/api/forecast/contract/details': {'cost': 1},
-                        'v1/api/forecast/contract/rules': {'cost': 1},
-                        'v1/api/forecast/contract/schedules': {'cost': 1},
-                        'v1/api/forecast/contract/market': {'cost': 1},
-                        'v1/api/iserver/account/allocation/group': {'cost': 1},
-                        'v1/api/iserver/account/allocation/accounts': {'cost': 1},
-                        'v1/api/iserver/account/allocation/presets': {'cost': 1},
-                        'v1/api/iserver/account/allocation/models': {'cost': 1},
-                        'v1/api/fyi/deliveryoptions': {'cost': 1},
-                        'v1/api/fyi/disclaimer/:typecode': {'cost': 1},
-                        'v1/api/fyi/settings': {'cost': 1},
-                        'v1/api/fyi/unreadnumber': {'cost': 1},
-                        'v1/api/fyi/notifications': {'cost': 1},
-                        'v1/api/iserver/marketdata/unsubscribeall': {'cost': 1},
-                        'v1/api/iserver/marketdata/history': {'cost': 1},
-                        'v1/api/iserver/marketdata/snapshot': {'cost': 1},
-                        'v1/api/iserver/account/orders': {'cost': 1},
-                        'v1/api/iserver/account/order/status/:orderId': {'cost': 1},
-                        'v1/api/iserver/account/trades': {'cost': 1},
-                        'v1/api/portfolio/:accountId/allocation': {'cost': 1},
-                        'v1/api/portfolio/:accountId/meta': {'cost': 1},
-                        'v1/api/portfolio/:accountId/ledger': {'cost': 1},
-                        'v1/api/portfolio/:accountId/summary': {'cost': 1},
-                        'v1/api/portfolio/:accountId/position/:conid': {'cost': 1},
-                        'v1/api/portfolio/:accountId/positions/:pageId': {'cost': 1},
-                        'v1/api/portfolio2/:accountId/positions': {'cost': 1},
-                        'v1/api/portfolio/positions/:conid': {'cost': 1},
-                        'v1/api/portfolio/:accountId/combo/positions': {'cost': 1},
-                        'v1/api/portfolio/accounts': {'cost': 1},
-                        'v1/api/portfolio/subaccounts': {'cost': 1},
-                        'v1/api/portfolio/subaccounts2': {'cost': 1},
-                        'v1/api/sso/validate': {'cost': 1},
-                        'v1/api/iserver/scanner/params': {'cost': 1},
-                        'v1/api/iserver/watchlist': {'cost': 1},
-                        'v1/api/iserver/watchlists': {'cost': 1},
-                        'gw/api/v1/accounts/:accountId/details': {'cost': 1},
-                        'gw/api/v1/accounts/status': {'cost': 1},
-                        'gw/api/v1/accounts/:accountId/login-messages': {'cost': 1},
-                        'gw/api/v1/accounts/login-messages': {'cost': 1},
-                        'gw/api/v1/accounts/:accountId/tasks': {'cost': 1},
-                        'gw/api/v1/accounts/:accountId/status': {'cost': 1},
-                        'gw/api/v1/accounts/:accountId/kyc': {'cost': 1},
-                        'gw/api/v1/accounts': {'cost': 1},
-                        'gw/api/v1/client-instructions/:clientInstructionId': {'cost': 1},
-                        'gw/api/v1/instructions/:instructionId': {'cost': 1},
-                        'gw/api/v1/instruction-sets/:instructionSetId': {'cost': 1},
-                        'gw/api/v1/statements/available': {'cost': 1},
-                        'gw/api/v1/tax-documents/available': {'cost': 1},
-                        'gw/api/v1/trade-confirmations/available': {'cost': 1},
-                        'gw/api/v1/enumerations/complex-asset-transfer': {'cost': 1},
-                        'gw/api/v1/enumerations/:enumerationType': {'cost': 1},
-                        'gw/api/v1/forms': {'cost': 1},
-                        'gw/api/v1/participating-banks': {'cost': 1},
-                        'gw/api/v1/requests': {'cost': 1},
-                        'gw/api/v1/forms/required-forms': {'cost': 1},
-                        'gw/api/v1/requests/:requestId/status': {'cost': 1},
-                        'gw/api/v1/validations/usernames/:username': {'cost': 1},
-                        'gw/api/v1/restrictions/list': {'cost': 1},
-                        'gw/api/v1/restrictions/lists/ids': {'cost': 1},
-                        'gw/api/v1/restrictions/restriction': {'cost': 1},
-                        'gw/api/v1/restrictions/ids': {'cost': 1},
-                        'gw/api/v1/restrictions/user': {'cost': 1},
-                        'gw/api/v1/restrictions/account': {'cost': 1},
-                        'gw/api/v1/restrictions/restriction-scope': {'cost': 1},
-                        'gw/api/v1/tax-vouchers/:requestId/download': {'cost': 1},
-                        'gw/api/v1/tax-vouchers/dividends': {'cost': 1},
-                        'gw/api/v1/tax-vouchers/active-countries': {'cost': 1},
-                        'gw/api/v1/tax-vouchers/years': {'cost': 1},
-                        'gw/api/v1/tax-vouchers/:requestId/state': {'cost': 1},
-                        'gw/api/v1/echo/https': {'cost': 1},
+                        'v1/api/iserver/account/pnl/partitioned': {
+                            'cost': 1,
+                        },
+                        'v1/api/acesws/:accountId/signatures-and-owners': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/accounts': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/search/:searchPattern': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/:accountId/summary/balances': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/:accountId/summary/margins': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/:accountId/summary/market_value': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/:accountId/summary': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/:accountId/summary/available_funds': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/mta': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/alert/:alertId': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/:accountId/alerts': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/currency/pairs': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/exchangerate': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/contract/:conid/info': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/secdef/info': {
+                            'cost': 1,
+                        },
+                        'v1/api/trsrv/secdef': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/contract/:conid/info-and-rules': {
+                            'cost': 1,
+                        },
+                        'v1/api/trsrv/all-conids': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/contract/:conid/algos': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/secdef/bond-filters': {
+                            'cost': 1,
+                        },
+                        'v1/api/trsrv/futures': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/secdef/search': {
+                            'cost': 1,
+                        },
+                        'v1/api/trsrv/stocks': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/secdef/strikes': {
+                            'cost': 1,
+                        },
+                        'v1/api/trsrv/secdef/schedule': {
+                            'cost': 1,
+                        },
+                        'v1/api/forecast/category/tree': {
+                            'cost': 1,
+                        },
+                        'v1/api/forecast/contract/details': {
+                            'cost': 1,
+                        },
+                        'v1/api/forecast/contract/rules': {
+                            'cost': 1,
+                        },
+                        'v1/api/forecast/contract/schedules': {
+                            'cost': 1,
+                        },
+                        'v1/api/forecast/contract/market': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/allocation/group': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/allocation/accounts': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/allocation/presets': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/allocation/models': {
+                            'cost': 1,
+                        },
+                        'v1/api/fyi/deliveryoptions': {
+                            'cost': 1,
+                        },
+                        'v1/api/fyi/disclaimer/:typecode': {
+                            'cost': 1,
+                        },
+                        'v1/api/fyi/settings': {
+                            'cost': 1,
+                        },
+                        'v1/api/fyi/unreadnumber': {
+                            'cost': 1,
+                        },
+                        'v1/api/fyi/notifications': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/marketdata/unsubscribeall': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/marketdata/history': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/marketdata/snapshot': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/orders': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/order/status/:orderId': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/trades': {
+                            'cost': 1,
+                        },
+                        'v1/api/portfolio/:accountId/allocation': {
+                            'cost': 1,
+                        },
+                        'v1/api/portfolio/:accountId/meta': {
+                            'cost': 1,
+                        },
+                        'v1/api/portfolio/:accountId/ledger': {
+                            'cost': 1,
+                        },
+                        'v1/api/portfolio/:accountId/summary': {
+                            'cost': 1,
+                        },
+                        'v1/api/portfolio/:accountId/position/:conid': {
+                            'cost': 1,
+                        },
+                        'v1/api/portfolio/:accountId/positions/:pageId': {
+                            'cost': 1,
+                        },
+                        'v1/api/portfolio2/:accountId/positions': {
+                            'cost': 1,
+                        },
+                        'v1/api/portfolio/positions/:conid': {
+                            'cost': 1,
+                        },
+                        'v1/api/portfolio/:accountId/combo/positions': {
+                            'cost': 1,
+                        },
+                        'v1/api/portfolio/accounts': {
+                            'cost': 1,
+                        },
+                        'v1/api/portfolio/subaccounts': {
+                            'cost': 1,
+                        },
+                        'v1/api/portfolio/subaccounts2': {
+                            'cost': 1,
+                        },
+                        'v1/api/sso/validate': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/scanner/params': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/watchlist': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/watchlists': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/accounts/:accountId/details': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/accounts/status': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/accounts/:accountId/login-messages': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/accounts/login-messages': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/accounts/:accountId/tasks': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/accounts/:accountId/status': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/accounts/:accountId/kyc': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/accounts': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/client-instructions/:clientInstructionId': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/instructions/:instructionId': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/instruction-sets/:instructionSetId': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/statements/available': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/tax-documents/available': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/trade-confirmations/available': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/enumerations/complex-asset-transfer': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/enumerations/:enumerationType': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/forms': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/participating-banks': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/requests': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/forms/required-forms': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/requests/:requestId/status': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/validations/usernames/:username': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/restrictions/list': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/restrictions/lists/ids': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/restrictions/restriction': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/restrictions/ids': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/restrictions/user': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/restrictions/account': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/restrictions/restriction-scope': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/tax-vouchers/:requestId/download': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/tax-vouchers/dividends': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/tax-vouchers/active-countries': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/tax-vouchers/years': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/tax-vouchers/:requestId/state': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/echo/https': {
+                            'cost': 1,
+                        },
                         # from 1.0
-                        'v1/api/md/regsnapshot': {'cost': 1},
-                        'v1/api/contract/trading-schedule': {'cost': 1},
+                        'v1/api/md/regsnapshot': {
+                            'cost': 1,
+                        },
+                        'v1/api/contract/trading-schedule': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'v1/api/oauth/request_token': {'cost': 1},
-                        'v1/api/oauth/access_token': {'cost': 1},
-                        'v1/api/oauth/live_session_token': {'cost': 1},
-                        'gw/api/v1/sso-browser-sessions': {'cost': 1},
-                        'gw/api/v1/sso-sessions': {'cost': 1},
-                        'oauth2/api/v1/token': {'cost': 1},
-                        'v1/api/iserver/dynaccount': {'cost': 1},
-                        'v1/api/iserver/account': {'cost': 1},
-                        'v1/api/iserver/account/:accountId/alert/activate': {'cost': 1},
-                        'v1/api/iserver/account/:accountId/alert': {'cost': 1},
-                        'v1/api/iserver/contract/rules': {'cost': 1},
-                        'v1/api/iserver/secdef/search': {'cost': 1},
-                        'v1/api/iserver/account/allocation/group': {'cost': 1},
-                        'v1/api/iserver/account/allocation/group/delete': {'cost': 1},
-                        'v1/api/iserver/account/allocation/group/single': {'cost': 1},
-                        'v1/api/iserver/account/allocation/presets': {'cost': 1},
-                        'v1/api/fa/fa-preset/get': {'cost': 1},
-                        'v1/api/fa/model/accounts-details': {'cost': 1},
-                        'v1/api/fa/model/invest-divest': {'cost': 1},
-                        'v1/api/fa/is-full-master': {'cost': 1},
-                        'v1/api/fa/model/cash-analyzer': {'cost': 1},
-                        'v1/api/fa/model/rebalance/to-existing-targets': {'cost': 1},
-                        'v1/api/fa/model/rebalance/to-new-targets': {'cost': 1},
-                        'v1/api/fa/model/rebalance/to-specific-targets': {'cost': 1},
-                        'v1/api/fa/model/list': {'cost': 1},
-                        'v1/api/fa/model/positions': {'cost': 1},
-                        'v1/api/fa/model/summary': {'cost': 1},
-                        'v1/api/fa/model/save': {'cost': 1},
-                        'v1/api/fa/fa-preset/save': {'cost': 1},
-                        'v1/api/iserver/account/:modelCode/orders': {'cost': 1},
-                        'v1/api/fa/model/submit-transfers': {'cost': 1},
-                        'v1/api/fa/model/invest-divest-positions': {'cost': 1},
-                        'v1/api/fa/model/tws-invest-divest': {'cost': 1},
-                        'v1/api/fyi/settings/:typecode': {'cost': 1},
-                        'v1/api/fyi/deliveryoptions/device': {'cost': 1},
-                        'v1/api/iserver/marketdata/unsubscribe': {'cost': 1},
-                        'v1/api/iserver/reply/:replyId': {'cost': 1},  # a list of order entries or reply prompts, a dict on reject
-                        'v1/api/iserver/notification': {'cost': 1},
-                        'v1/api/iserver/account/:accountId/order/:orderId': {'cost': 1},  # a list of order entries or reply prompts, a dict on reject
-                        'v1/api/iserver/account/:accountId/orders/whatif': {'cost': 1},
-                        'v1/api/iserver/questions/suppress/reset': {'cost': 1},
-                        'v1/api/iserver/account/:accountId/orders': {'cost': 1},  # a list of order entries or reply prompts, a dict on reject
-                        'v1/api/iserver/questions/suppress': {'cost': 1},
-                        'v1/api/portfolio/:accountId/positions/invalidate': {'cost': 1},
-                        'v1/api/pa/performance': {'cost': 1},
-                        'v1/api/pa/allperiods': {'cost': 1},
-                        'v1/api/pa/allocation': {'cost': 1},
-                        'v1/api/pa/transactions': {'cost': 1},
-                        'v1/api/iserver/scanner/run': {'cost': 1},
-                        'v1/api/tickle': {'cost': 1},
-                        'v1/api/iserver/auth/status': {'cost': 1},
-                        'v1/api/iserver/auth/ssodh/init': {'cost': 1},
-                        'v1/api/iserver/watchlist': {'cost': 1},
-                        'gw/api/v1/accounts/:accountId/tasks': {'cost': 1},
-                        'gw/api/v1/accounts': {'cost': 1},
-                        'gw/api/v1/accounts/documents': {'cost': 1},
-                        'gw/api/v1/instructions/cancel': {'cost': 1},
-                        'gw/api/v1/bank-instructions:bulk': {'cost': 1},
-                        'gw/api/v1/instructions/cancel:bulk': {'cost': 1},
-                        'gw/api/v1/external-asset-transfers:bulk': {'cost': 1},
-                        'gw/api/v2/external-asset-transfers:bulk': {'cost': 1},
-                        'gw/api/v1/external-cash-transfers:bulk': {'cost': 1},
-                        'gw/api/v1/internal-asset-transfers:bulk': {'cost': 1},
-                        'gw/api/v1/internal-cash-transfers:bulk': {'cost': 1},
-                        'gw/api/v1/instructions/query': {'cost': 1},
-                        'gw/api/v1/bank-instructions': {'cost': 1},
-                        'gw/api/v1/external-cash-transfers': {'cost': 1},
-                        'gw/api/v1/internal-cash-transfers': {'cost': 1},
-                        'gw/api/v1/external-asset-transfers': {'cost': 1},
-                        'gw/api/v2/external-asset-transfers': {'cost': 1},
-                        'gw/api/v1/internal-asset-transfers': {'cost': 1},
-                        'gw/api/v1/bank-instructions/query': {'cost': 1},
-                        'gw/api/v1/external-cash-transfers/query': {'cost': 1},
-                        'gw/api/v1/tax-documents': {'cost': 1},
-                        'gw/api/v1/trade-confirmations': {'cost': 1},
-                        'gw/api/v1/statements': {'cost': 1},
-                        'gw/api/v1/restrictions': {'cost': 1},
-                        'gw/api/v1/restrictions/verify': {'cost': 1},
-                        'gw/api/v1/balances/query': {'cost': 1},
-                        'gw/api/v1/tax-vouchers': {'cost': 1},
-                        'gw/api/v1/echo/signed-jwt': {'cost': 1},
-                        'v1/api/logout': {'cost': 1},  # todo: if logout needed
+                        'v1/api/oauth/request_token': {
+                            'cost': 1,
+                        },
+                        'v1/api/oauth/access_token': {
+                            'cost': 1,
+                        },
+                        'v1/api/oauth/live_session_token': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/sso-browser-sessions': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/sso-sessions': {
+                            'cost': 1,
+                        },
+                        'oauth2/api/v1/token': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/dynaccount': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/:accountId/alert/activate': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/:accountId/alert': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/contract/rules': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/secdef/search': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/allocation/group': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/allocation/group/delete': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/allocation/group/single': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/allocation/presets': {
+                            'cost': 1,
+                        },
+                        'v1/api/fa/fa-preset/get': {
+                            'cost': 1,
+                        },
+                        'v1/api/fa/model/accounts-details': {
+                            'cost': 1,
+                        },
+                        'v1/api/fa/model/invest-divest': {
+                            'cost': 1,
+                        },
+                        'v1/api/fa/is-full-master': {
+                            'cost': 1,
+                        },
+                        'v1/api/fa/model/cash-analyzer': {
+                            'cost': 1,
+                        },
+                        'v1/api/fa/model/rebalance/to-existing-targets': {
+                            'cost': 1,
+                        },
+                        'v1/api/fa/model/rebalance/to-new-targets': {
+                            'cost': 1,
+                        },
+                        'v1/api/fa/model/rebalance/to-specific-targets': {
+                            'cost': 1,
+                        },
+                        'v1/api/fa/model/list': {
+                            'cost': 1,
+                        },
+                        'v1/api/fa/model/positions': {
+                            'cost': 1,
+                        },
+                        'v1/api/fa/model/summary': {
+                            'cost': 1,
+                        },
+                        'v1/api/fa/model/save': {
+                            'cost': 1,
+                        },
+                        'v1/api/fa/fa-preset/save': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/:modelCode/orders': {
+                            'cost': 1,
+                        },
+                        'v1/api/fa/model/submit-transfers': {
+                            'cost': 1,
+                        },
+                        'v1/api/fa/model/invest-divest-positions': {
+                            'cost': 1,
+                        },
+                        'v1/api/fa/model/tws-invest-divest': {
+                            'cost': 1,
+                        },
+                        'v1/api/fyi/settings/:typecode': {
+                            'cost': 1,
+                        },
+                        'v1/api/fyi/deliveryoptions/device': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/marketdata/unsubscribe': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/reply/:replyId': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/notification': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/:accountId/order/:orderId': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/:accountId/orders/whatif': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/questions/suppress/reset': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/:accountId/orders': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/questions/suppress': {
+                            'cost': 1,
+                        },
+                        'v1/api/portfolio/:accountId/positions/invalidate': {
+                            'cost': 1,
+                        },
+                        'v1/api/pa/performance': {
+                            'cost': 1,
+                        },
+                        'v1/api/pa/allperiods': {
+                            'cost': 1,
+                        },
+                        'v1/api/pa/allocation': {
+                            'cost': 1,
+                        },
+                        'v1/api/pa/transactions': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/scanner/run': {
+                            'cost': 1,
+                        },
+                        'v1/api/tickle': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/auth/status': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/auth/ssodh/init': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/watchlist': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/accounts/:accountId/tasks': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/accounts': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/accounts/documents': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/instructions/cancel': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/bank-instructions:bulk': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/instructions/cancel:bulk': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/external-asset-transfers:bulk': {
+                            'cost': 1,
+                        },
+                        'gw/api/v2/external-asset-transfers:bulk': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/external-cash-transfers:bulk': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/internal-asset-transfers:bulk': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/internal-cash-transfers:bulk': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/instructions/query': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/bank-instructions': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/external-cash-transfers': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/internal-cash-transfers': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/external-asset-transfers': {
+                            'cost': 1,
+                        },
+                        'gw/api/v2/external-asset-transfers': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/internal-asset-transfers': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/bank-instructions/query': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/external-cash-transfers/query': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/tax-documents': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/trade-confirmations': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/statements': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/restrictions': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/restrictions/verify': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/balances/query': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/tax-vouchers': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/echo/signed-jwt': {
+                            'cost': 1,
+                        },
+                        'v1/api/logout': {
+                            'cost': 1,
+                        },
                     },
                     'put': {
-                        'v1/api/iserver/account/allocation/group': {'cost': 1},
-                        'v1/api/fyi/disclaimer/:typecode': {'cost': 1},
-                        'v1/api/fyi/notifications/:notificationId': {'cost': 1},
-                        'v1/api/fyi/deliveryoptions/email': {'cost': 1},
+                        'v1/api/iserver/account/allocation/group': {
+                            'cost': 1,
+                        },
+                        'v1/api/fyi/disclaimer/:typecode': {
+                            'cost': 1,
+                        },
+                        'v1/api/fyi/notifications/:notificationId': {
+                            'cost': 1,
+                        },
+                        'v1/api/fyi/deliveryoptions/email': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'v1/api/iserver/account/:accountId/alert/:alertId': {'cost': 1},
-                        'v1/api/fyi/deliveryoptions/:deviceId': {'cost': 1},
-                        'v1/api/iserver/account/:accountId/order/:orderId': {'cost': 1},
-                        'v1/api/iserver/watchlist': {'cost': 1},
+                        'v1/api/iserver/account/:accountId/alert/:alertId': {
+                            'cost': 1,
+                        },
+                        'v1/api/fyi/deliveryoptions/:deviceId': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/account/:accountId/order/:orderId': {
+                            'cost': 1,
+                        },
+                        'v1/api/iserver/watchlist': {
+                            'cost': 1,
+                        },
                     },
                     'patch': {
-                        'gw/api/v1/accounts': {'cost': 1},
-                        'gw/api/v1/accounts/:accountId/status': {'cost': 1},
-                        'gw/api/v1/accounts/:accountId/tasks': {'cost': 1},
-                        'gw/api/v1/requests/:requestId/status': {'cost': 1},
+                        'gw/api/v1/accounts': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/accounts/:accountId/status': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/accounts/:accountId/tasks': {
+                            'cost': 1,
+                        },
+                        'gw/api/v1/requests/:requestId/status': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -366,49 +753,49 @@ class interactivebrokers(Exchange, ImplicitAPI):
             'precisionMode': TICK_SIZE,
             'requiredCredentials': {
                 # oauth 1.0a credentials
-                'apiKey': False,  # access token
-                'secret': False,  # encrypted access token secret
+                'apiKey': False,
+                'secret': False,
             },
             'options': {
-                'accountId': None,  # default account used by private methods, filled by fetchAccounts
+                'accountId': None,
                 'accounts': [],
                 # client portal gateway, a self-hosted (e.g. docker) gateway that is already logged in, replaces oauth
                 # https://www.interactivebrokers.com/campus/ibkr-api-page/cpapi-v1/#gw-step-one
                 # the gateway serves a self-signed certificate, disable its validation with validateServerSsl = false (python async: verify = False)
                 'useGateway': False,
                 'gatewayUrl': 'https://localhost:5000/',
-                'gatewayKeepAlive': True,  # POST /tickle in the background every gatewayKeepAliveInterval ms, the session ends after a few idle minutes, set to false to stop the loop (it keeps the js/php event loop running)
+                'gatewayKeepAlive': True,
                 'gatewayKeepAliveInterval': 60000,
-                'gatewayAuthCheckInterval': 120000,  # ms, re-check iserver/auth/status before private calls at most this often (the keep-alive tickles refresh it too)
-                'autoRegainSession': 0,  # seconds, when the brokerage session is lost (e.g. taken over by a login with the same username on another device) take it back with POST iserver/auth/ssodh/init (which disconnects the other device) this many seconds later, retried every autoRegainSession seconds until it succeeds, 0 to never take it back, private calls throw AuthenticationError while the session is lost
-                'gatewayReauthenticate': True,  # on the first sign in of the instance, POST iserver/auth/ssodh/init when the brokerage session is not authenticated, a session lost later is handled by autoRegainSession
-                'gatewayReauthenticateRetries': 5,  # iserver/auth/status polls after ssodh/init
+                'gatewayAuthCheckInterval': 120000,
+                'autoRegainSession': 0,
+                'gatewayReauthenticate': True,
+                'gatewayReauthenticateRetries': 5,
                 'gatewayReauthenticateDelay': 1000,
-                'gatewayAuthenticatedTimestamp': None,  # filled by signIn () and the keep-alive tickles
-                'gatewaySessionLostTimestamp': None,  # filled when the brokerage session is found not authenticated, see autoRegainSession
+                'gatewayAuthenticatedTimestamp': None,
+                'gatewaySessionLostTimestamp': None,
                 'gatewayRegainScheduled': False,
-                'gatewaySessionEstablished': False,  # set after the first successful sign in, the brokerage session found not authenticated afterwards is handled by autoRegainSession
+                'gatewaySessionEstablished': False,
                 'gatewayKeepAliveStarted': False,
                 'fetchPortfolioAccounts': {
-                    'method': 'privateGetPortfolioAccounts',  # or 'privateGetPortfolioSubaccounts'
+                    'method': 'privateGetPortfolioAccounts',
                 },
                 # oauth 1.0a
                 'realm': 'limited_poa',
-                'signaturePemPath': None,  # private signature key, signs the live session token request
-                'encryptionPemPath': None,  # private encryption key, decrypts the access token secret
-                'dhParamPemPath': None,  # diffie-hellman parameters
-                'dhGen': self.convert_to_big_int('2'),  # diffie-hellman generator
-                'liveSessionToken': None,  # filled by signIn ()
-                'liveSessionTokenExpiration': None,  # filled by signIn ()
-                'accessTokenSecretHex': None,  # decrypted access token secret, filled by signIn ()
-                'liveSessionTokenRefreshMargin': 60000,  # re-sign in when the token expires within this many ms
+                'signaturePemPath': None,
+                'encryptionPemPath': None,
+                'dhParamPemPath': None,
+                'dhGen': self.convert_to_big_int('2'),
+                'liveSessionToken': None,
+                'liveSessionTokenExpiration': None,
+                'accessTokenSecretHex': None,
+                'liveSessionTokenRefreshMargin': 60000,
                 'signInInitRequest': {
                     'publish': True,
                     'compete': True,
                 },
-                'serviceAccountsLoaded': False,  # iserver/accounts must be called once per session before trading endpoints
+                'serviceAccountsLoaded': False,
                 'queryAccountsFirst': {
-                    'retries': 3,  # re-query iserver/accounts and retry on {"error":"Please query /accounts first"}
+                    'retries': 3,
                     'retryDelay': 1000,
                 },
                 'fetchMarkets': {
@@ -418,10 +805,9 @@ class interactivebrokers(Exchange, ImplicitAPI):
                         # OPT  = Options FUT= Futures (includes Single Stock Futures, Futures Options)
                         # CASH = Forex (includes currency conversion and leveraged forex)
                         # MRGN = Margin (Only applicable for IB-UK/IB-EU/IB-IE/IB-CE accounts requesting Margin).
-                        'STK': ['NYSE'],  # "AMEX,NYSE,CBOE,PHLX,CHX,ARCA,ISLAND,ISE,IDEAL,NASDAQQ,REALNYSE,DRCTEDGE,BEX,BATS,NITEECN,EDGEA,CSFBALGO,PSX,BYX,ITG,PDQ,IBKRATS,NYSEFLOOR,CITADEL,NYSEDARK,MIAX,IBDARK,CITADELDP,NASDDARK,IEX,WEDBUSH,SUMMER,WINSLOW,FINRA,LIQITG,UBSDARK,BTIG,VIRTU,JEFF,OPCO,COWEN,DBK,JPMC,EDGX,JANE,NEEDHAM,FRACSHARE,RBCALGO,VIRTUDP,BAYCREST,FOXRIVER,MND,NITEEXST,PEARL,GSDARK,NITERTL,NYSENAT,IEXMID,HRT,FLOWTRADE,HRTDP,JANELP,PEAK6,CTDLZERO,HRTMID,JANEZERO,HRTEXST,IMCLP,LTSE,SOCGENDP,MEMX,INTELCROS,VIRTUBYIN,JUMPTRADE,NITEZERO,TPLUS1,XTXEXST,XTXDP,XTXMID,COWENLP,BARCDP,JUMPLP,OLDMCLP,RBCCMALP,WALLBETH,IBEOS,JONES,GSLP,BLUEOCEAN,USIBSILP,OVERNIGHT,JANEMID,IBATSEOS,HRTZERO,VIRTUALGO,G1XLP,VIRTUMID,GLOBALXLP,CTDLMID,TPLUS0, SMART;AMEX;BATS;BOX;CBOE;CBOE2;EDGX;EMERALD;…2;NASDAQBX;NASDAQOM; OTC,IDEAL,IBFX,UBSFX,JPMCFX,DBKFX,CITIFX,BARCFX,RBSFX,RBCFX,BOAFX,HSBCFX,GSFX,IDEALFX,NOMFX,MSFX,BARC2FX,ETFFX,NATIXISFX,NOM2FX,CSFX,DBK2FX,RBS2FX,UBS2FX,BOA2FX,GS2FX,JPMC2FX,RBC2FX,SCBFX,CITADELFX,KNIGHTFX,HSBC2FX,CBKFX,SCB2FX,CBK2FX,NOM3FX,BNPFX,BNP2FX,VIRTUFX,ANZFX,ANZ2FX,XTXFX,FXSETTLE,TDFX,WFFX,CITI2FX,IBCMSCFX,WF2FX,BNYFX,BNY2FX,PEARL;PHLX;PSE;SAPPHIRE
-                        # 'CRYPTO': [ 'PAXOS', 'ZEROHASH', 'ZEROHASHE' ],
+                        'STK': ['NYSE'],
                     },
-                    'types': ['crypto', 'forex', 'swap', 'future', 'cfd', 'stock'],  # 'crypto', 'forex', 'swap', 'future', 'cfd', 'stock', 'bond' (bonds are opt-in)
+                    'types': ['crypto', 'forex', 'swap', 'future', 'cfd', 'stock'],
                     'stockAmountIncrement': '1',
                     'forexAmountIncrement': '1',
                     'cryptoAmountIncrement': '0.00000001',
@@ -435,31 +821,42 @@ class interactivebrokers(Exchange, ImplicitAPI):
                     # the coinbase derivatives (COINDERIV) futures symbols are discovered with the market scanner (iserver/scanner/run, location FUT.COINDERIV),
                     # https://investors.interactivebrokers.com/en/index.php?f=26662&hm=us&ex=us&rgt=0&rsk=1&pm=0&rst=101004100808080101
                     # https://www.interactivebrokers.com/en/pricing/commissions-futures.php?region=americas
-                    'cryptoSpotSymbols': ['BTC', 'ETH', 'LTC', 'BCH', 'SOL', 'XRP', 'ADA', 'DOGE', 'AVAX', 'LINK'],  # resolved via iserver/secdef/search
+                    'cryptoSpotSymbols': [
+                        'BTC',
+                        'ETH',
+                        'LTC',
+                        'BCH',
+                        'SOL',
+                        'XRP',
+                        'ADA',
+                        'DOGE',
+                        'AVAX',
+                        'LINK',
+                    ],
                     'cryptoCoinbasePerpSymbols': {
                         # the -NANO / -MICRO suffix follows the IBKR contract name ("nano Bitcoin ...", "Micro ..."), the multiplier is the contract size
                         # perp style futures (nominal 2030-12-20 expiry)
-                        'BIP': 'BTC',  # nano Bitcoin BTC Perpetual Futures, 0.01 BTC
-                        'ETP': 'ETH',  # nano Ether ETH Perpetual Futures, 0.1 ETH
-                        'SLP': 'SOL',  # Nano Solana Perp Style Futures, 5 SOL
-                        'XPP': 'XRP',  # Nano XRP Perp Style Futures, 500 XRP
-                        'ADP': 'ADA',  # Cardano Perp Style Futures, 1000 ADA
-                        'AVP': 'AVAX',  # Avalanche Perp Style Futures, 10 AVAX
-                        'BCP': 'BCH',  # Bitcoin Cash Perp Style Futures, 1 BCH
-                        'DOP': 'DOGE',  # Dogecoin Perp Style Futures, 5000 DOGE
-                        'ENA': 'ENA',  # Ethena Perp Style Futures, 5000 ENA
-                        'HEP': 'HBAR',  # Hedera Perp Style Futures, 5000 HBAR
-                        'HYP': 'HYPE',  # Hype Perp Style Futures, 10 HYPE
-                        'LCP': 'LTC',  # Litecoin Perp Style Futures, 5 LTC
-                        'LNP': 'LINK',  # Chainlink Perp Style Futures, 50 LINK
-                        'NER': 'NEAR',  # Near Protocol Index, 500 NEAR
-                        'OND': 'ONDO',  # OND Perp Style Futures, 1000 ONDO
-                        'PEP': '1000PEPE',  # 1k Pepe Perp Style Futures, 100000 x 1000 PEPE
-                        'POP': 'DOT',  # Polkadot Perp Style Futures, 100 DOT
-                        'SHP': '1000SHIB',  # 1K Shib Perp Style Futures, 10000 x 1000 SHIB
-                        'SUP': 'SUI',  # SUI Perp Style Futures, 500 SUI
-                        'XLP': 'XLM',  # Stellar Perp Style Futures, 5000 XLM
-                        'ZEC': 'ZEC',  # Zcash Perp Style Futures, 1 ZEC
+                        'BIP': 'BTC',
+                        'ETP': 'ETH',
+                        'SLP': 'SOL',
+                        'XPP': 'XRP',
+                        'ADP': 'ADA',
+                        'AVP': 'AVAX',
+                        'BCP': 'BCH',
+                        'DOP': 'DOGE',
+                        'ENA': 'ENA',
+                        'HEP': 'HBAR',
+                        'HYP': 'HYPE',
+                        'LCP': 'LTC',
+                        'LNP': 'LINK',
+                        'NER': 'NEAR',
+                        'OND': 'ONDO',
+                        'PEP': '1000PEPE',
+                        'POP': 'DOT',
+                        'SHP': '1000SHIB',
+                        'SUP': 'SUI',
+                        'XLP': 'XLM',
+                        'ZEC': 'ZEC',
                         # coinbase derivatives dated (monthly) futures
                         'BIT': 'BTC',
                         'ET': 'ETH',
@@ -477,35 +874,29 @@ class interactivebrokers(Exchange, ImplicitAPI):
                     # https://www.interactivebrokers.com/en/pricing/commissions-futures.php?region=americas
                     'cryptoCmeFutureSymbols': {
                         # CME standard futures
-                        'BRR': 'BTC',  # CME CF Bitcoin Reference Rate, 5 BTC
-                        'ETHUSDRR': 'ETH',  # CME CF Ether-Dollar Reference Rate, 50 ETH
-                        'SOL': 'SOL',  # CME CF Solana Dollar Reference Rate, 500 SOL
-                        'XRP': 'XRP',  # CME CF XRP-Dollar Reference Rate, 50000 XRP
-                        'LNK': 'LINK',  # CME CF Chainlink Dollar Reference Rate, 5000 LINK
-                        'XLM': 'XLM',  # CME CF Stellar Lumens Dollar Reference Rate, 250000 XLM
-                        'ADA': 'ADA',  # CME CF Cardano Dollar Reference Rate, 100000 ADA
+                        'BRR': 'BTC',
+                        'ETHUSDRR': 'ETH',
+                        'SOL': 'SOL',
+                        'XRP': 'XRP',
+                        'LNK': 'LINK',
+                        'XLM': 'XLM',
+                        'ADA': 'ADA',
                         # CME micro futures
-                        'MBT': 'BTC',  # Micro Bitcoin, 0.1 BTC
-                        'MET': 'ETH',  # Micro Ether, 0.1 ETH
-                        'EEM': 'ETH',  # Micro Ether Euro, 0.1 ETH, quoted in EUR
-                        'MSL': 'SOL',  # Micro Solana, 25 SOL
-                        'MXP': 'XRP',  # Micro XRP, 2500 XRP
-                        'MLN': 'LINK',  # Micro Chainlink, 250 LINK
-                        'MXL': 'XLM',  # Micro Lumens, 12500 XLM
-                        # CME other bitcoin and ether futures, kept under their IBKR ticker, BTC and ETH on CME are BRR and ETHUSDRR
-                        # 'BFF' - CME CF Bitcoin Reference Rate New York (Bitcoin Friday Futures), 0.02 BTC
-                        # 'QTF' -  Spot-Quoted Bitcoin (Cleared Future), 0.01 BTC
-                        # 'QTM' - Bitcoin Marker Spot Quoted Futures, 0.01 BTC
-                        # 'QEF' - Spot-Quoted Ether (Cleared Future), 0.2 ETH
-                        # 'QEM' - Ether Marker Spot Quoted Futures, 0.2 ETH
+                        'MBT': 'BTC',
+                        'MET': 'ETH',
+                        'EEM': 'ETH',
+                        'MSL': 'SOL',
+                        'MXP': 'XRP',
+                        'MLN': 'LINK',
+                        'MXL': 'XLM',
                     },
                     'cryptoCboeFutureSymbols': {
                         # CFE (cboe) futures, a single contract with a far (2035) expiry
-                        'PBT': 'BTC',  # Cboe Kaiko Bitcoin Index, 0.01 BTC
-                        'PET': 'ETH',  # Cboe Kaiko Ether Index, 0.1 ETH
+                        'PBT': 'BTC',
+                        'PET': 'ETH',
                     },
-                    'cfdExchanges': ['IBUSCFD', 'IBCFD'],  # us and non-us cfds, on duplicate symbols the last exchange wins
-                    'forexCurrencies': ['USD'],  # fx pairs involving these currencies, via iserver/currency/pairs
+                    'cfdExchanges': ['IBUSCFD', 'IBCFD'],
+                    'forexCurrencies': ['USD'],
                     'defaultMinCost': 1,
                     'endpointRetries': 3,
                     'retryDelay': 1000,
@@ -513,35 +904,54 @@ class interactivebrokers(Exchange, ImplicitAPI):
                 'fetchTickers': {
                     # 31 last, 55 symbol, 70 high, 71 low, 82 change, 83 change %, 84 bid, 85 ask size, 86 ask, 88 bid size,
                     # 7295 open, 7296 close, 7635 mark, 7741 prior close, 7762 volume (full precision), 6509 market data availability
-                    'fields': ['31', '55', '70', '71', '82', '83', '84', '85', '86', '88', '6457', '6509', '7058', '7295', '7296', '7635', '7741', '7762'],
-                    'retries': 5,  # the first snapshot request only subscribes, data arrives on subsequent requests
+                    'fields': [
+                        '31',
+                        '55',
+                        '70',
+                        '71',
+                        '82',
+                        '83',
+                        '84',
+                        '85',
+                        '86',
+                        '88',
+                        '6457',
+                        '6509',
+                        '7058',
+                        '7295',
+                        '7296',
+                        '7635',
+                        '7741',
+                        '7762',
+                    ],
+                    'retries': 5,
                     'retryDelay': 500,
                 },
                 'fetchOHLCV': {
                     'limit': 1000,
                 },
                 'fetchOrders': {
-                    'force': True,  # refresh the order list before reading it, the cached list misses the orders created after it was built
-                    'retryDelay': 500,  # the list is rebuilt asynchronously after a refresh, also the first request of a session may return an incomplete snapshot
+                    'force': True,
+                    'retryDelay': 500,
                 },
                 'fetchBalance': {
-                    'positions': True,  # add the holdings of portfolio2/{accountId}/positions with an asset class of positionAssetClasses as balances
-                    'positionAssetClasses': ['CRYPTO'],  # add 'STK' to also list the shares, e.g. AAPL
-                    'openOrders': True,  # compute 'used' from the open spot orders of the current brokerage session (iserver/account/orders)
+                    'positions': True,
+                    'positionAssetClasses': ['CRYPTO'],
+                    'openOrders': True,
                 },
                 'fetchMyTrades': {
-                    'days': 7,  # max 7, iserver/account/trades
-                    'transactionsDays': 90,  # pa/transactions, used for crypto markets
+                    'days': 7,
+                    'transactionsDays': 90,
                     'transactionsCurrency': 'USD',
                 },
                 'createOrder': {
-                    'autoConfirmOrderReplies': True,  # automatically confirm order warnings via iserver/reply/{replyid}
+                    'autoConfirmOrderReplies': True,
                     'maxReplies': 10,
                 },
             },
             'features': {
                 'default': {
-                    'sandbox': True,  # but needs switch from gateway
+                    'sandbox': True,
                     'createOrder': {
                         'marginMode': False,
                         'triggerPrice': True,
@@ -588,7 +998,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
                     'fetchOrders': {
                         'marginMode': False,
                         'limit': None,
-                        'daysBack': 1,  # current brokerage session only
+                        'daysBack': 1,
                         'untilDays': None,
                         'trigger': False,
                         'trailing': False,
@@ -597,7 +1007,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
                     'fetchClosedOrders': {
                         'marginMode': False,
                         'limit': None,
-                        'daysBack': 1,  # current brokerage session only
+                        'daysBack': 1,
                         'daysBackCanceled': 1,
                         'untilDays': None,
                         'trigger': False,
@@ -622,15 +1032,15 @@ class interactivebrokers(Exchange, ImplicitAPI):
             },
             'exceptions': {
                 'exact': {
-                    '503': OperationFailed,  # {"error":"Service Unavailable","statusCode":503}
+                    '503': OperationFailed,
                 },
                 'broad': {
-                    'insufficient funds in your': InsufficientFunds,  # {"error":"Order rejected due to insufficient funds in your Crypto Account. As a Crypto Plus customer, you must first have funds in your Crypto account before purchasing cryptocurrency products.  Please transfer funds to your Crypto account to trade this product."}'
-                    ' doesn\'t exist': OrderNotFound,  # {"error":"OrderID 468370477 doesn't exist"}
-                    'Please query /accounts first': AuthenticationError,  # {"error":"Please query /accounts first"}
-                    'Cash Quantity cannot be used for self order': InvalidOrder,  # {"error":"Cash Quantity cannot be used for this order"}
-                    'No Contracts retrieved': NullResponse,  # {"error":"No Contracts retrieved "}
-                    'Finished: EMPTY response is received': NullResponse,  # {"error":"Finished: EMPTY response is received."} from Iserver/Scanner/Run
+                    'insufficient funds in your': InsufficientFunds,
+                    ' doesn\'t exist': OrderNotFound,
+                    'Please query /accounts first': AuthenticationError,
+                    'Cash Quantity cannot be used for this order': InvalidOrder,
+                    'No Contracts retrieved': NullResponse,
+                    'Finished: EMPTY response is received': NullResponse,
                 },
             },
             'commonCurrencies': {},
@@ -638,7 +1048,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
 
     def sign_in(self, params: dict = {}) -> dict:
         """
-        obtains a live session token via the oauth 1.0a diffie-hellman exchange and opens the brokerage session, must be called prior to using other authenticated methods(called automatically by authenticate)
+        obtains a live session token via the oauth 1.0a diffie-hellman exchange and opens the brokerage session, must be called prior to using other authenticated methods (called automatically by authenticate)
 
         https://www.interactivebrokers.com/docs/web-api/api-reference/authentication/oauth-1-0-a/req-live-session-token
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/initialize-session
@@ -684,7 +1094,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
         self.options['liveSessionToken'] = liveSessionToken
         self.options['liveSessionTokenExpiration'] = self.safe_integer(response, 'live_session_token_expiration')
         # open the brokerage session
-        initRequest = self.safe_dict(self.options, 'signInInitRequest', {})
+        initRequest = self.options['signInInitRequest']
         self.webapiPostV1ApiIserverAuthSsodhInit(initRequest)
         self.fetch_service_accounts()
         return response
@@ -692,7 +1102,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
     def authenticate(self, params: dict = {}) -> Str:
         """
         signs in when there is no live session token yet or the current one is about to expire
- @ignore
+        @ignore
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns str: the live session token
         """
@@ -706,9 +1116,9 @@ class interactivebrokers(Exchange, ImplicitAPI):
             pollInterval = self.safe_integer(self.options, 'signInPollInterval', 100)
             maxWait = self.safe_integer(self.options, 'signInMaxWait', 60000)
             waited = 0
-            while(self.safe_bool(self.options, 'signInInProgress', False) and (waited < maxWait)):
+            while self.safe_bool(self.options, 'signInInProgress', False) and (waited < maxWait):
                 self.sleep(pollInterval)
-                waited = self.sum(waited, pollInterval)
+                waited = (waited + pollInterval)
             if self.ibkr_is_authenticated():
                 return self.safe_string(self.options, 'liveSessionToken')
         self.options['signInInProgress'] = True
@@ -723,7 +1133,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
     def ibkr_is_authenticated(self) -> bool:
         """
         True when the current session can be used without signing in again, with options.useGateway the gateway session was confirmed authenticated within options.gatewayAuthCheckInterval ms, otherwise the oauth live session token is fresh
- @ignore
+        @ignore
         :returns boolean: whether the current session can be used
         """
         if not self.safe_bool(self.options, 'useGateway', False):
@@ -732,12 +1142,13 @@ class interactivebrokers(Exchange, ImplicitAPI):
         if authenticatedTimestamp is None:
             return False
         checkInterval = self.safe_integer(self.options, 'gatewayAuthCheckInterval', 120000)
-        return self.milliseconds() < self.sum(authenticatedTimestamp, checkInterval)
+        validUntil = self.parse_to_int((authenticatedTimestamp + checkInterval))
+        return self.milliseconds() < validUntil
 
     def ibkr_gateway_sign_in(self, params: dict = {}) -> dict:
         """
-        checks that the client portal gateway session is authenticated(taking the brokerage session back via ssodh/init options.autoRegainSession seconds after it was lost), loads the trading accounts and starts the keep-alive loop
- @ignore
+        checks that the client portal gateway session is authenticated (taking the brokerage session back via ssodh/init options.autoRegainSession seconds after it was lost), loads the trading accounts and starts the keep-alive loop
+        @ignore
 
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/get-brokerage-status
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/initialize-session
@@ -776,9 +1187,10 @@ class interactivebrokers(Exchange, ImplicitAPI):
             if regainDelay <= 0:
                 gatewayUrl = self.safe_string(self.options, 'gatewayUrl')
                 raise AuthenticationError(self.id + ' the brokerage session of the client portal gateway is not authenticated (e.g. it was taken over by a login with the same username elsewhere), log in again at ' + gatewayUrl + ' in a browser or set options.autoRegainSession to take it back automatically, ' + self.json(response))
-            regainTimestamp = self.sum(lostTimestamp, regainDelay)
+            regainTimestamp = self.parse_to_int((lostTimestamp + regainDelay))
             if self.milliseconds() < regainTimestamp:
-                regainDatetime = self.iso8601(regainTimestamp)
+                regainTime = self.iso8601(regainTimestamp)
+                regainDatetime = regainTime if (regainTime is not None) else ''
                 raise AuthenticationError(self.id + ' the brokerage session of the client portal gateway is not authenticated (e.g. it was taken over by a login with the same username elsewhere), it will be taken back at ' + regainDatetime + ' (options.autoRegainSession), ' + self.json(response))
             response = self.ibkr_gateway_regain_session(params)
             authenticated = self.safe_bool(response, 'authenticated', False)
@@ -786,7 +1198,8 @@ class interactivebrokers(Exchange, ImplicitAPI):
                 # try again options.autoRegainSession seconds later
                 self.options['gatewaySessionLostTimestamp'] = self.milliseconds()
                 self.ibkr_gateway_schedule_regain()
-                retryDatetime = self.iso8601(self.sum(self.milliseconds(), regainDelay))
+                retryTime = self.iso8601(self.milliseconds() + regainDelay)
+                retryDatetime = retryTime if (retryTime is not None) else ''
                 raise AuthenticationError(self.id + ' failed to take back the brokerage session of the client portal gateway, retrying at ' + retryDatetime + ' (options.autoRegainSession), ' + self.json(response))
         self.options['gatewaySessionLostTimestamp'] = None
         self.options['serviceAccountsLoaded'] = False
@@ -798,30 +1211,29 @@ class interactivebrokers(Exchange, ImplicitAPI):
 
     def ibkr_gateway_regain_session(self, params: dict = {}) -> dict:
         """
-        opens the brokerage session of the client portal gateway with POST iserver/auth/ssodh/init(taking it over from any other login with the same username) and polls iserver/auth/status until it is authenticated
- @ignore
+        opens the brokerage session of the client portal gateway with POST iserver/auth/ssodh/init (taking it over from any other login with the same username) and polls iserver/auth/status until it is authenticated
+        @ignore
 
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/initialize-session
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: the last iserver/auth/status response
         """
-        initRequest = self.safe_dict(self.options, 'signInInitRequest', {})
+        initRequest = self.options['signInInitRequest']
         self.webapiPostV1ApiIserverAuthSsodhInit(initRequest)
         retries = self.safe_integer(self.options, 'gatewayReauthenticateRetries', 5)
         retryDelay = self.safe_integer(self.options, 'gatewayReauthenticateDelay', 1000)
-        response = {}
         for i in range(0, retries):
             self.sleep(retryDelay)
             response = self.webapiPostV1ApiIserverAuthStatus(params)
-            if self.safe_bool(response, 'authenticated', False):
-                break
-        return response
+            if self.safe_bool(response, 'authenticated', False) or (i >= retries - 1):
+                return response
+        return {}
 
     def ibkr_gateway_regain_delay(self) -> int:
         """
         options.autoRegainSession in milliseconds, 0 when the lost brokerage session must not be taken back
- @ignore
+        @ignore
         :returns int: the delay in milliseconds
         """
         seconds = self.safe_number(self.options, 'autoRegainSession', 0)
@@ -832,7 +1244,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
     def ibkr_gateway_on_session_lost(self) -> int:
         """
         marks the brokerage session as lost and schedules taking it back, see options.autoRegainSession
- @ignore
+        @ignore
         :returns int: the timestamp when the session was found lost
         """
         self.options['gatewayAuthenticatedTimestamp'] = None
@@ -848,16 +1260,18 @@ class interactivebrokers(Exchange, ImplicitAPI):
     def ibkr_gateway_schedule_regain(self) -> bool:
         """
         schedules taking the lost brokerage session back options.autoRegainSession seconds after it was lost, so it is regained even when no private calls are made, the synchronous python and php versions take it back on the next private call instead
- @ignore
+        @ignore
         :returns boolean: True if it was scheduled
         """
         regainDelay = self.ibkr_gateway_regain_delay()
         if (regainDelay <= 0) or self.safe_bool(self.options, 'gatewayRegainScheduled', False):
             return False
-        lostTimestamp = self.safe_integer(self.options, 'gatewaySessionLostTimestamp', self.milliseconds())
-        wait = self.sum(lostTimestamp, regainDelay) - self.milliseconds()
-        if wait <= 0:
-            wait = regainDelay
+        now = self.milliseconds()
+        lostTimestamp = self.safe_integer(self.options, 'gatewaySessionLostTimestamp', now)
+        regainTimestamp = self.parse_to_int((lostTimestamp + regainDelay))
+        wait = regainDelay
+        if regainTimestamp > now:
+            wait = regainTimestamp - now
         try:
             self.delay(wait, self.ibkr_gateway_regain_loop)
             self.options['gatewayRegainScheduled'] = True
@@ -866,10 +1280,10 @@ class interactivebrokers(Exchange, ImplicitAPI):
             return False
         return True
 
-    def ibkr_gateway_regain_loop(self) -> object:
+    def ibkr_gateway_regain_loop(self):
         """
         takes the lost brokerage session back, rescheduled every options.autoRegainSession seconds until it succeeds, stops when it is set to 0 or the instance is closed
- @ignore
+        @ignore
         :returns None:
         """
         self.options['gatewayRegainScheduled'] = False
@@ -893,7 +1307,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
     def ibkr_gateway_start_keep_alive(self) -> bool:
         """
         schedules the keep-alive loop once, see options.gatewayKeepAlive
- @ignore
+        @ignore
         :returns boolean: True if the loop is running
         """
         keepAlive = self.safe_bool(self.options, 'gatewayKeepAlive', True)
@@ -910,10 +1324,10 @@ class interactivebrokers(Exchange, ImplicitAPI):
             return False
         return True
 
-    def ibkr_gateway_keep_alive(self) -> object:
+    def ibkr_gateway_keep_alive(self):
         """
         keeps the client portal gateway session alive with POST /tickle every options.gatewayKeepAliveInterval ms and tracks its authentication status, stops when options.gatewayKeepAlive is set to False or the instance is closed
- @ignore
+        @ignore
 
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/get-session-token
 
@@ -941,7 +1355,6 @@ class interactivebrokers(Exchange, ImplicitAPI):
             if self.safe_bool(authStatus, 'authenticated', False):
                 if self.safe_integer(self.options, 'gatewaySessionLostTimestamp') is None:
                     self.options['gatewayAuthenticatedTimestamp'] = self.milliseconds()
-                # otherwise it was regained outside of this instance (e.g. a new login at options.gatewayUrl), the next private call re-loads the accounts
             else:
                 # e.g. taken over by a login with the same username elsewhere, see options.autoRegainSession
                 self.ibkr_gateway_on_session_lost()
@@ -960,7 +1373,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
     def ibkr_has_fresh_session_token(self) -> bool:
         """
         True when a live session token is set and is not about to expire
- @ignore
+        @ignore
         :returns boolean: whether the current live session token can be used
         """
         liveSessionToken = self.safe_string(self.options, 'liveSessionToken')
@@ -970,12 +1383,12 @@ class interactivebrokers(Exchange, ImplicitAPI):
         if expiration is None:
             return True
         refreshMargin = self.safe_integer(self.options, 'liveSessionTokenRefreshMargin', 60000)
-        return self.sum(self.milliseconds(), refreshMargin) < expiration
+        return (self.milliseconds() + refreshMargin) < expiration
 
     def load_account_id(self, params: dict = {}) -> list:
         """
         returns the account id from params, options, or the first account returned by fetchAccounts
- @ignore
+        @ignore
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.accountId]: the account id to use
         :returns Array: the account id and the params without accountId
@@ -991,7 +1404,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
 
     def fetch_balance(self, params: dict = {}) -> Balances:
         """
-        query for balance and get the amount of funds available for trading or funds locked in orders, the cash comes from the ledger, the crypto holdings from the positions and the locked('used') amounts from the open orders of the current brokerage session
+        query for balance and get the amount of funds available for trading or funds locked in orders, the cash comes from the ledger, the crypto holdings from the positions and the locked ('used') amounts from the open orders of the current brokerage session
 
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-portfolio-ledger
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-uncached-positions
@@ -999,8 +1412,8 @@ class interactivebrokers(Exchange, ImplicitAPI):
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.accountId]: the account id, defaults to options["accountId"] or the selected account
-        :param boolean [params.positions]: add the holdings of options.fetchBalance.positionAssetClasses(crypto by default) as balances, default True
-        :param boolean [params.openOrders]: compute the locked('used') amounts from the open orders, default True
+        :param boolean [params.positions]: add the holdings of options.fetchBalance.positionAssetClasses (crypto by default) as balances, default True
+        :param boolean [params.openOrders]: compute the locked ('used') amounts from the open orders, default True
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
         self.authenticate()
@@ -1019,19 +1432,6 @@ class interactivebrokers(Exchange, ImplicitAPI):
         promises.append(self.webapiGetV1ApiPortfolioAccountIdLedger(self.extend(request, query)))
         if withPositions:
             promises.append(self.webapiGetV1ApiPortfolio2AccountIdPositions(request))
-            #
-            #     [
-            #         {
-            #             "position": 0.04,
-            #             "conid": "495759171",
-            #             "avgCost": 2428.04,
-            #             "currency": "USD",
-            #             "description": "ETH CRYPTO",
-            #             "secType": "CRYPTO",
-            #             ...
-            #         }
-            #     ]
-            #
         if withOpenOrders:
             promises.append(self.fetch_live_orders_raw())
         results = promises
@@ -1101,13 +1501,13 @@ class interactivebrokers(Exchange, ImplicitAPI):
             account['total'] = self.safe_string(balance, 'cashbalance')
             result[code] = account
         # holdings, from the positions
-        balanceOptions = self.safe_dict(self.options, 'fetchBalance', {})
+        balanceOptions = self.options['fetchBalance']
         positionAssetClasses = self.safe_list(balanceOptions, 'positionAssetClasses', ['CRYPTO'])
         for i in range(0, len(positions)):
             position = positions[i]
             # portfolio2 positions have "secType", the cached portfolio positions have "assetClass"
             assetClass = self.safe_string_2(position, 'secType', 'assetClass')
-            if not self.in_array(assetClass, positionAssetClasses):
+            if (assetClass not in positionAssetClasses):
                 continue
             code = self.ibkr_balance_code(position)
             if (code is None) or (code in result):
@@ -1124,7 +1524,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
                 continue
             marketId = self.safe_string(order, 'conid')
             market = self.safe_market(marketId)
-            if self.safe_bool(market, 'contract', False):
+            if market['contract']:
                 continue  # contracts lock margin, not the currencies, see fetchPositions
             remaining = self.safe_string_2(order, 'remainingQuantity', 'size')
             if (remaining is None) or not Precise.string_gt(remaining, '0'):
@@ -1172,7 +1572,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
     def ibkr_balance_code(self, position: dict) -> Str:
         """
         resolves the currency code of a position held as a balance, BTC for the BTC crypto, AAPL for the AAPL shares
- @ignore
+        @ignore
         :param dict position: a raw position from portfolio2/{accountId}/positions
         :returns str|None: the currency code
         """
@@ -1193,21 +1593,21 @@ class interactivebrokers(Exchange, ImplicitAPI):
 
     def before_close(self) -> object:
         """
-        stops the client portal gateway keep-alive and session-regain loops when close() is called, otherwise the scheduled tickles keep the event loop alive after close()
- @ignore
+        stops the client portal gateway keep-alive and session-regain loops when close () is called, otherwise the scheduled tickles keep the event loop alive after close ()
+        @ignore
         :returns None:
         """
         self.options['gatewayKeepAlive'] = False
         self.options['autoRegainSession'] = 0
         return None
 
-    def load_markets(self, reload=False, params: dict = {}):
+    def load_markets(self, reload: object = False, params: dict = {}) -> dict:
         self.authenticate()
         return super(interactivebrokers, self).load_markets(reload, params)
 
     def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
-        retrieves data on the market types of options.fetchMarkets.types: stocks of options.fetchMarkets.exchanges.STK, crypto of options.fetchMarkets.cryptoSpotSymbols, fx pairs of options.fetchMarkets.forexCurrencies, coinbase derivatives perp-style futures discovered with the market scanner(as swap, e.g. BTC/USD:USD), dated coinbase derivatives futures(scanned) and CME and CFE crypto futures of options.fetchMarkets.cryptoCmeFutureSymbols(as future, e.g. BTC/USD:USD-261127) and cfds of options.fetchMarkets.cfdExchanges(as swap, e.g. AAPL/USD:USD), bonds of options.fetchMarkets.bondSymbols are loaded only with 'bond' in options.fetchMarkets.types(as spot, e.g. US-T-4.125-270131.SMART/USD), the market id is the IBKR conid
+        retrieves data on the market types of options.fetchMarkets.types: stocks of options.fetchMarkets.exchanges.STK, crypto of options.fetchMarkets.cryptoSpotSymbols, fx pairs of options.fetchMarkets.forexCurrencies, coinbase derivatives perp-style futures discovered with the market scanner (as swap, e.g. BTC/USD:USD), dated coinbase derivatives futures (scanned) and CME and CFE crypto futures of options.fetchMarkets.cryptoCmeFutureSymbols (as future, e.g. BTC/USD:USD-261127) and cfds of options.fetchMarkets.cfdExchanges (as swap, e.g. AAPL/USD:USD), bonds of options.fetchMarkets.bondSymbols are loaded only with 'bond' in options.fetchMarkets.types (as spot, e.g. US-T-4.125-270131.SMART/USD), the market id is the IBKR conid
 
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-conids-by-exchange
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-bond-filters
@@ -1221,22 +1621,22 @@ class interactivebrokers(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
-        options = self.safe_dict(self.options, 'fetchMarkets', {})
+        options = self.options['fetchMarkets']
         types = self.safe_list(options, 'types', [])
         promises = []
         # the order matters, on symbol collisions the earlier contract keeps the plain symbol
-        if self.in_array('stock', types):
+        if ('stock' in types):
             promises.append(self.fetch_stock_markets(params))
-        if self.in_array('crypto', types):
+        if ('crypto' in types):
             promises.append(self.fetch_crypto_markets(params))
-        if self.in_array('forex', types):
+        if ('forex' in types):
             promises.append(self.fetch_forex_markets(params))
-        if self.in_array('swap', types) or self.in_array('future', types):
+        if ('swap' in types) or ('future' in types):
             # the swaps and the futures come from the same scans and requests
             promises.append(self.fetch_futures_and_swap_markets(params))
-        if self.in_array('cfd', types):
+        if ('cfd' in types):
             promises.append(self.fetch_cfd_markets(params))
-        if self.in_array('bond', types):
+        if ('bond' in types):
             promises.append(self.fetch_bond_markets(params))
         results = promises
         markets = self.arrays_concat(results)
@@ -1244,8 +1644,8 @@ class interactivebrokers(Exchange, ImplicitAPI):
 
     def ibkr_disambiguate_contract_symbols(self, markets: list[Market]) -> list[Market]:
         """
-        gives a unique symbol to the contract markets that share a symbol with an earlier market, e.g. the GRAYSCALE BITCOIN MINI ETF CFD(ticker BTC) and the BTC perp-style future both map to BTC/USD:USD, the cfd becomes BTC.IBUSCFD/USD:USD
- @ignore
+        gives a unique symbol to the contract markets that share a symbol with an earlier market, e.g. the GRAYSCALE BITCOIN MINI ETF CFD (ticker BTC) and the BTC perp-style future both map to BTC/USD:USD, the cfd becomes BTC.IBUSCFD/USD:USD
+        @ignore
         :param dict[] markets: parsed markets
         :returns dict[]: the markets with unique symbols
         """
@@ -1322,14 +1722,13 @@ class interactivebrokers(Exchange, ImplicitAPI):
             secdefs = self.safe_list(responses[i], 'secdef', [])
             for j in range(0, len(secdefs)):
                 secdef = secdefs[j]
-                conid = self.safe_string(secdef, 'conid', '')
-                entry = self.safe_dict(plainEntries, conid)
+                entry = self.safe_dict(plainEntries, self.safe_string(secdef, 'conid', ''))
                 entries.append(self.extend(entry, secdef))
         return entries
 
     def fetch_forex_markets(self, params: dict = {}) -> list[Market]:
         entries = {}
-        options = self.safe_dict(self.options, 'fetchMarkets', {})
+        options = self.options['fetchMarkets']
         forexCurrencies = self.safe_list(options, 'forexCurrencies', [])
         promises = []
         for i in range(0, len(forexCurrencies)):
@@ -1338,13 +1737,10 @@ class interactivebrokers(Exchange, ImplicitAPI):
                 'currency': fxCurrency,
             }
             promises.append(self.markets_endpoint_call(self.extend(pairsRequest, params), 'webapiGetV1ApiIserverCurrencyPairs', {}))
-            #
-            #    { "USD": [ { "symbol": "EUR.USD", "conid": 12087792, "ccyPair": "EUR" } ] }
-            #
         fxResults = promises
         for i in range(0, len(fxResults)):
             pairsResponse = fxResults[i]
-            fxCurrency = forexCurrencies[i]
+            fxCurrency = self.safe_string(forexCurrencies, i)
             pairs = self.safe_list(pairsResponse, fxCurrency, [])
             for j in range(0, len(pairs)):
                 pair = self.safe_dict(pairs, j, {})
@@ -1356,7 +1752,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
 
     def fetch_crypto_markets(self, params: dict = {}) -> list[Market]:
         entries = {}
-        options = self.safe_dict(self.options, 'fetchMarkets', {})
+        options = self.options['fetchMarkets']
         cryptoSpotSymbols = self.safe_list(options, 'cryptoSpotSymbols', [])
         promises = []
         for i in range(0, len(cryptoSpotSymbols)):
@@ -1366,17 +1762,6 @@ class interactivebrokers(Exchange, ImplicitAPI):
                 'secType': 'CRYPTO',
             }
             promises.append(self.markets_endpoint_call(self.extend(searchRequest, params), 'webapiPostV1ApiIserverSecdefSearch', []))
-            #
-            #     [
-            #         {
-            #             "conid": "479624278",
-            #             "companyName": "Bitcoin cryptocurrency",
-            #             "symbol": "BTC",
-            #             "sections": [ { "secType": "CRYPTO", "exchange": "PAXOS;" } ]
-            #         },
-            #         ...
-            #     ]
-            #
         results = promises
         neededSecTypes = ['CRYPTO']  # CFD, OPT - they should already be fetched in other calls
         for i in range(0, len(results)):
@@ -1386,7 +1771,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
                 sections = self.safe_list(entry, 'sections', [])
                 for k in range(0, len(sections)):
                     secType = self.safe_string(sections[k], 'secType')
-                    if self.in_array(secType, neededSecTypes):
+                    if (secType in neededSecTypes):
                         conid = self.safe_string(entry, 'conid')
                         if conid is not None:
                             entries[conid] = entry
@@ -1395,12 +1780,12 @@ class interactivebrokers(Exchange, ImplicitAPI):
 
     def fetch_coinbase_derivatives_symbols(self) -> list[str]:
         """
-        discovers the coinbase derivatives(COINDERIV) futures symbols with the market scanner, the MOST_ACTIVE scan misses the contracts that have not traded yet, so it is merged with the NOT_YET_TRADED_TODAY scan
- @ignore
+        discovers the coinbase derivatives (COINDERIV) futures symbols with the market scanner, the MOST_ACTIVE scan misses the contracts that have not traded yet, so it is merged with the NOT_YET_TRADED_TODAY scan
+        @ignore
 
         https://www.interactivebrokers.com/campus/ibkr-api-page/cpapi-v1/#scanner-run
 
-        :returns str[]: the unique IBKR symbols, e.g. ['BIP', 'ETP', 'BIT', ...]
+        :returns str[]: the unique IBKR symbols, e.g. [ 'BIP', 'ETP', 'BIT', ... ]
         """
         scanTypes = ['MOST_ACTIVE', 'NOT_YET_TRADED_TODAY']  # these two ones cover all coinbase symbols
         result = []
@@ -1438,14 +1823,14 @@ class interactivebrokers(Exchange, ImplicitAPI):
                 contract = contracts[j]
                 listingExchange = self.safe_string(contract, 'listing_exchange')
                 symbol = self.safe_string(contract, 'symbol')
-                if (symbol is not None) and (listingExchange == 'COINDERIV') and not self.in_array(symbol, result):
+                if (symbol is not None) and (listingExchange == 'COINDERIV') and (symbol not in result):
                     result.append(symbol)
         return result
 
     def fetch_futures_and_swap_markets(self, params: dict = {}) -> list[Market]:
         """
-        retrieves the coinbase derivatives(COINDERIV) perp-style futures(as swaps) and dated futures, whose symbols are discovered with the market scanner, together with the CME and CFE dated crypto futures of options.fetchMarkets.cryptoCmeFutureSymbols, the swaps are kept with 'swap' in options.fetchMarkets.types and the futures with 'future'
- @ignore
+        retrieves the coinbase derivatives (COINDERIV) perp-style futures (as swaps) and dated futures, whose symbols are discovered with the market scanner, together with the CME and CFE dated crypto futures of options.fetchMarkets.cryptoCmeFutureSymbols, the swaps are kept with 'swap' in options.fetchMarkets.types and the futures with 'future'
+        @ignore
 
         https://www.interactivebrokers.com/campus/ibkr-api-page/cpapi-v1/#scanner-run
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-future-by-symbol
@@ -1453,7 +1838,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
-        options = self.safe_dict(self.options, 'fetchMarkets', {})
+        options = self.options['fetchMarkets']
         types = self.safe_list(options, 'types', [])
         cryptoCmeFutureSymbols = self.safe_dict(options, 'cryptoCmeFutureSymbols', {})
         cryptoCboeFutureSymbols = self.safe_dict(options, 'cryptoCboeFutureSymbols', {})
@@ -1465,7 +1850,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
         targetSymbolsLength = len(targetSymbols)
         for i in range(0, targetSymbolsLength):
             targetSymbol = self.safe_string(targetSymbols, i, '')
-            if not self.in_array(targetSymbol, symbols):
+            if (targetSymbol not in symbols):
                 symbols.append(targetSymbol)
         joined = ','.join(symbols)
         request = {
@@ -1504,11 +1889,11 @@ class interactivebrokers(Exchange, ImplicitAPI):
         detailMarkets = []
         for i in range(0, len(details)):
             venue = self.safe_string(details[i], 'listingExchange')
-            if self.in_array(venue, allowedVenues):
+            if (venue in allowedVenues):
                 detailMarkets.append(self.safe_dict(details, i))
         markets = self.parse_markets(detailMarkets)
-        withSwaps = self.in_array('swap', types)
-        withFutures = self.in_array('future', types)
+        withSwaps = ('swap' in types)
+        withFutures = ('future' in types)
         result = []
         for i in range(0, len(markets)):
             market = markets[i]
@@ -1522,7 +1907,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
     def fetch_cfd_markets(self, params: dict = {}) -> list[Market]:
         """
         retrieves the cfd contracts listed on options.fetchMarkets.cfdExchanges
- @ignore
+        @ignore
 
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-conids-by-exchange
 
@@ -1530,7 +1915,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
         :returns dict[]: an array of objects representing market data
         """
         entries = {}
-        options = self.safe_dict(self.options, 'fetchMarkets', {})
+        options = self.options['fetchMarkets']
         cfdExchanges = self.safe_list(options, 'cfdExchanges', [])
         promises = []
         for i in range(0, len(cfdExchanges)):
@@ -1539,9 +1924,6 @@ class interactivebrokers(Exchange, ImplicitAPI):
                 'assetClass': 'CFD',
             }
             promises.append(self.markets_endpoint_call(request, 'webapiGetV1ApiTrsrvAllConids', []))
-            #
-            #     [ { "ticker": "AAPL", "conid": 120549942, "exchange": null } ]
-            #
         responses = promises
         for i in range(0, len(responses)):
             cfds = self.safe_list(responses, i, [])
@@ -1564,7 +1946,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
     def fetch_bond_markets(self, params: dict = {}) -> list[Market]:
         """
         retrieves the bonds of the issuers of options.fetchMarkets.bondSymbols, narrowed by options.fetchMarkets.bondFilters
- @ignore
+        @ignore
 
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-contract-symbols-from-body
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-bond-filters
@@ -1574,7 +1956,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
         :returns dict[]: an array of objects representing market data
         """
         entries = {}
-        options = self.safe_dict(self.options, 'fetchMarkets', {})
+        options = self.options['fetchMarkets']
         bondSymbols = self.safe_list(options, 'bondSymbols', [])
         bondFilters = self.safe_dict(options, 'bondFilters', {})
         searchPromises = []
@@ -1584,20 +1966,6 @@ class interactivebrokers(Exchange, ImplicitAPI):
                 'secType': 'BOND',
             }
             searchPromises.append(self.markets_endpoint_call(self.extend(searchRequest, params), 'webapiPostV1ApiIserverSecdefSearch', []))
-            #
-            #     [
-            #         {
-            #             "issuers": [
-            #                 { "id": "e1359061", "name": "United States Treasury" },
-            #                 { "id": "e3773654", "name": "United States Treasury Floating Rate Note" }
-            #             ],
-            #             "bondid": 0,
-            #             "conid": "2147483647",
-            #             "companyHeader": "Government Fixed Income",
-            #             "sections": [ { "secType": "BOND" } ]
-            #         }
-            #     ]
-            #
         searchResults = searchPromises
         # the filters are sent as columnId:value pairs joined by a comma, e.g. 29:Notes,27:202701
         filterIds = list(bondFilters.keys())
@@ -1893,8 +2261,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
                 marketBase = self.safe_string(market, 'base', '')
                 marketId = self.safe_string(market, 'id', '')
                 marketQuote = self.safe_string(market, 'quote', '')
-                marketInfo = self.safe_dict(market, 'info', {})
-                listingExchange = self.safe_string(marketInfo, 'exchange', 'SMART')
+                listingExchange = self.safe_string(self.safe_dict(market, 'info', {}), 'exchange', 'SMART')
                 base = marketBase + '-' + marketId
                 symbol = base + '.' + listingExchange + '/' + marketQuote
                 market = self.extend(market, {
@@ -1907,7 +2274,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
 
     def fetch_stock_markets(self, params: dict = {}) -> list[Market]:
         entries = {}
-        options = self.safe_dict(self.options, 'fetchMarkets', {})
+        options = self.options['fetchMarkets']
         exchangesDict = self.safe_dict(options, 'exchanges', {})
         stockExchanges = self.safe_list(exchangesDict, 'STK', [])
         for j in range(0, len(stockExchanges)):
@@ -1928,38 +2295,41 @@ class interactivebrokers(Exchange, ImplicitAPI):
         markets = self.fetch_sec_with_details(entries)
         return self.parse_markets(markets)
 
-    def markets_endpoint_call(self, request: dict, ep: str, defaultValue: object = None):
-        opts = self.safe_dict(self.options, 'fetchMarkets', {})
+    def markets_endpoint_call(self, request: dict, ep: str, defaultValue: dict | list | None = None) -> Optional[dict | list]:
+        opts = self.options['fetchMarkets']
         retries = self.safe_integer(opts, 'endpointRetries', 3)
         retryDelay = self.safe_integer(opts, 'retryDelay', 1000)
         for i in range(0, retries):
             isLastRetry = (i >= retries - 1)
-            data = None
             try:
-                if ep == 'webapiGetV1ApiTrsrvSecdef':
-                    data = self.webapiGetV1ApiTrsrvSecdef(request)
-                elif ep == 'webapiPostV1ApiIserverScannerRun':
+                if ep == 'webapiPostV1ApiIserverScannerRun':
                     retryDelay = max(retryDelay, 1000)
-                    data = self.webapiPostV1ApiIserverScannerRun(request)
-                elif ep == 'webapiGetV1ApiTrsrvFutures':
-                    data = self.webapiGetV1ApiTrsrvFutures(request)
-                elif ep == 'webapiPostV1ApiIserverSecdefSearch':
-                    data = self.webapiPostV1ApiIserverSecdefSearch(request)
-                elif ep == 'webapiGetV1ApiTrsrvAllConids':
-                    data = self.webapiGetV1ApiTrsrvAllConids(request)
-                elif ep == 'webapiGetV1ApiIserverCurrencyPairs':
-                    data = self.webapiGetV1ApiIserverCurrencyPairs(request)
-                elif ep == 'webapiGetV1ApiIserverSecdefInfo':
-                    data = self.webapiGetV1ApiIserverSecdefInfo(request)
+                data = self.ibkr_request_markets(request, ep)
+                if data is not None:
+                    return data
             except Exception as e:
-                if isinstance(e, NullResponse):
-                    data = defaultValue
-                if data is None:
-                    if isLastRetry:
-                        raise e
-                    self.sleep(retryDelay)
-            if data is not None:
-                return data
+                if (isinstance(e, NullResponse)) and (defaultValue is not None):
+                    return defaultValue
+                if isLastRetry:
+                    raise e
+                self.sleep(retryDelay)
+        return None
+
+    def ibkr_request_markets(self, request: dict, ep: str) -> Optional[dict | list]:
+        if ep == 'webapiGetV1ApiTrsrvSecdef':
+            return self.webapiGetV1ApiTrsrvSecdef(request)
+        elif ep == 'webapiPostV1ApiIserverScannerRun':
+            return self.webapiPostV1ApiIserverScannerRun(request)
+        elif ep == 'webapiGetV1ApiTrsrvFutures':
+            return self.webapiGetV1ApiTrsrvFutures(request)
+        elif ep == 'webapiPostV1ApiIserverSecdefSearch':
+            return self.webapiPostV1ApiIserverSecdefSearch(request)
+        elif ep == 'webapiGetV1ApiTrsrvAllConids':
+            return self.webapiGetV1ApiTrsrvAllConids(request)
+        elif ep == 'webapiGetV1ApiIserverCurrencyPairs':
+            return self.webapiGetV1ApiIserverCurrencyPairs(request)
+        elif ep == 'webapiGetV1ApiIserverSecdefInfo':
+            return self.webapiGetV1ApiIserverSecdefInfo(request)
         return None
 
     def parse_market(self, market: dict) -> Market:
@@ -2280,7 +2650,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
         isForex = (assetClass == 'CASH')
         isStock = (assetClass == 'STK')
         isBond = (assetClass == 'BOND')
-        options = self.safe_dict(self.options, 'fetchMarkets', {})
+        options = self.options['fetchMarkets']
         baseTickerId = self.safe_string_2(market, 'ticker', 'symbol')
         listingExchange = self.safe_string_2(market, 'listingExchange', 'exchange', 'default')
         if isBond:
@@ -2365,23 +2735,26 @@ class interactivebrokers(Exchange, ImplicitAPI):
             base = '.'.join(tickerParts)
             if isCfd:
                 contractSize = '1'  # one cfd is one share or index point, the multiplier is reported as 0 or 1
-        else:
-            if not isSpot:
-                contractSize = self.safe_string(self.options, 'defaultContractSize', '1')
+        elif not isSpot:
+            contractSize = self.safe_string(self.options, 'defaultContractSize', '1')
+        if (base is None) or (quote is None):
+            return None
         symbol = base + '.' + microNanoPrefix + listingExchange + '/' + quote  # specific to IBKR
         settleId = None
         settle = None
         if isContract:
             settleId = quoteId
             settle = quote
-            symbol = base + '.' + microNanoPrefix + listingExchange + '/' + quote + ':' + settle
+            symbol = symbol + ':' + settle
             if isFuture:
-                symbol = base + '.' + microNanoPrefix + listingExchange + '/' + quote + ':' + settle + '-' + self.yymmdd(expiry)
+                symbol = symbol + '-' + self.yymmdd(expiry)
         marketType = 'spot'
         if isPerp:
             marketType = 'swap'
         elif isFuture:
             marketType = 'future'
+        linear = True if isContract else None
+        inverse = False if isContract else None
         return self.safe_market_structure({
             'id': id,
             'symbol': symbol,
@@ -2399,8 +2772,8 @@ class interactivebrokers(Exchange, ImplicitAPI):
             'option': False,
             'active': True,
             'contract': isContract,
-            'linear': True if isContract else None,
-            'inverse': False if isContract else None,
+            'linear': linear,
+            'inverse': inverse,
             'contractSize': self.parse_number(contractSize),
             'expiry': expiry,
             'expiryDatetime': self.iso8601(expiry),
@@ -2479,7 +2852,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
     def ibkr_fetch_snapshot(self, symbols: list[str], fields: str, readyFields: list[str], params: dict = {}) -> list:
         """
         fetches a market data snapshot, the first snapshot request only subscribes to the market data, so the request is retried until data arrives
- @ignore
+        @ignore
 
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
 
@@ -2493,21 +2866,19 @@ class interactivebrokers(Exchange, ImplicitAPI):
         for i in range(0, len(symbols)):
             market = self.market(symbols[i])
             conids.append(self.safe_string(market, 'id', ''))
-        options = self.safe_dict(self.options, 'fetchTickers', {})
+        options = self.options['fetchTickers']
         retries = self.safe_integer(options, 'retries', 5)
         retryDelay = self.safe_integer(options, 'retryDelay', 500)
         request = {
             'conids': ','.join(conids),
             'fields': fields,
         }
-        response = []
         for i in range(0, retries + 1):
             response = self.webapiGetV1ApiIserverMarketdataSnapshot(self.extend(request, params))
-            if self.ibkr_snapshot_ready(response, readyFields):
-                break
-            if i < retries:
-                self.sleep(retryDelay)
-        return response
+            if self.ibkr_snapshot_ready(response, readyFields) or (i >= retries):
+                return response
+            self.sleep(retryDelay)
+        return []
 
     def ibkr_snapshot_ready(self, response: list, fieldIds: list[str]) -> bool:
         numFields = len(fieldIds)
@@ -2763,7 +3134,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         maxLimit = 1000
-        configuredLimit = self.safe_integer(self.safe_dict(self.options, 'fetchOHLCV', {}), 'limit')
+        configuredLimit = self.safe_integer(self.options['fetchOHLCV'], 'limit')
         if configuredLimit is not None:
             maxLimit = configuredLimit
         requestLimit = maxLimit
@@ -2820,7 +3191,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
         iso = self.iso8601(timestamp)
         return self.yyyymmdd(timestamp, '') + '-' + iso[11:19]
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         return [
             self.safe_integer(ohlcv, 't'),
             self.safe_number(ohlcv, 'o'),
@@ -2837,7 +3208,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-all-accounts
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.method]: 'privateGetPortfolioAccounts'(default) or 'privateGetPortfolioSubaccounts'
+        :param str [params.method]: 'privateGetPortfolioAccounts' (default) or 'privateGetPortfolioSubaccounts'
         :returns dict[]: a list of `account structures <https://docs.ccxt.com/?id=account-structure>`
         """
         # as required by IBKR, iserver/accounts must be called at least once before any other trading endpoint
@@ -2888,7 +3259,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
 
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-accounts/get-brokerage-accounts
 
- @ignore
+        @ignore
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: the raw response from the exchange
         """
@@ -2975,9 +3346,9 @@ class interactivebrokers(Exchange, ImplicitAPI):
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-all-accounts
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-all-subaccounts
 
- @ignore
+        @ignore
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.method]: 'privateGetPortfolioAccounts'(default) or 'privateGetPortfolioSubaccounts'
+        :param str [params.method]: 'privateGetPortfolioAccounts' (default) or 'privateGetPortfolioSubaccounts'
         :returns dict[]: the raw response from the exchange
         """
         self.authenticate()
@@ -3026,11 +3397,11 @@ class interactivebrokers(Exchange, ImplicitAPI):
 
     def switch_to_account(self, accountId: str, params: dict = {}) -> dict:
         """
-        switch the active account(for users with multiple accounts)
+        switch the active account (for users with multiple accounts)
 
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-accounts/set-active-account
 
- @ignore
+        @ignore
         :param str accountId: the account id to switch to
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: the raw response from the exchange
@@ -3066,7 +3437,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
         :param float amount: how much of currency you want to trade in units of base currency
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param float [params.triggerPrice]: the stop price, creates a STP(market) or STP LMT(limit) order
+        :param float [params.triggerPrice]: the stop price, creates a STP (market) or STP LMT (limit) order
         :param float [params.trailingAmount]: the trailing offset in quote currency, creates a TRAIL or TRAILLMT order
         :param float [params.trailingPercent]: the trailing offset in percent, creates a TRAIL or TRAILLMT order
         :param str [params.timeInForce]: 'DAY', 'IOC', 'GTC', 'OPG' or 'PAX'
@@ -3121,7 +3492,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
     def create_order_request(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> dict:
         """
         builds a single order ticket for createOrder and editOrder
- @ignore
+        @ignore
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
@@ -3185,36 +3556,39 @@ class interactivebrokers(Exchange, ImplicitAPI):
         if clientOrderId is None:
             clientOrderId = 'ccxt' + self.uuid22()
         request['cOID'] = clientOrderId
-        query = self.omit(params, ['triggerPrice', 'stopPrice', 'trailingAmount', 'trailingPercent', 'clientOrderId', 'cOID', 'timeInForce', 'tif', 'cost', 'cashQty'])
+        query = self.omit(params, [
+            'triggerPrice',
+            'stopPrice',
+            'trailingAmount',
+            'trailingPercent',
+            'clientOrderId',
+            'cOID',
+            'timeInForce',
+            'tif',
+            'cost',
+            'cashQty',
+        ])
         queryKeys = list(query.keys())
         for i in range(0, len(queryKeys)):
             key = queryKeys[i]
             request[key] = query[key]
         return request
 
-    def ibkr_handle_order_replies(self, response: object, methodName: str) -> dict:
+    def ibkr_handle_order_replies(self, response: dict | list, methodName: str) -> dict:
         """
         confirms order reply prompts until the order is accepted, or throws InvalidOrder when options.createOrder.autoConfirmOrderReplies is False
- @ignore
+        @ignore
         :param dict response: the order submission response
         :param str methodName: the calling method name
         :returns dict: the accepted order entry
         """
-        options = self.safe_dict(self.options, 'createOrder', {})
+        options = self.options['createOrder']
         autoConfirm = self.safe_bool(options, 'autoConfirmOrderReplies', True)
         maxReplies = self.safe_integer(options, 'maxReplies', 10)
         errorPrefix = self.id + ' ' + methodName + '() '
         current = response
         for i in range(0, maxReplies + 1):
-            if not isinstance(current, list):
-                #
-                # advanced order reject
-                #
-                #     { "orderId": 123456789, "reqId": "22170", "text": "...", "options": [ ... ], "messageId": "p12", "prompt": true }
-                #
-                text = self.safe_string(current, 'text')
-                raise InvalidOrder(errorPrefix + 'rejected: ' + text)
-            first = self.safe_dict(current, 0, {})
+            first = self.ibkr_parse_order_reply(current, errorPrefix)
             orderId = self.safe_string_2(first, 'order_id', 'orderId')
             if orderId is not None:
                 return first
@@ -3238,6 +3612,17 @@ class interactivebrokers(Exchange, ImplicitAPI):
             }
             current = self.webapiPostV1ApiIserverReplyReplyId(replyRequest)
         raise InvalidOrder(errorPrefix + 'exceeded options.createOrder.maxReplies order reply confirmations')
+
+    def ibkr_parse_order_reply(self, response: dict | list, errorPrefix: str) -> dict:
+        if not isinstance(response, list):
+            #
+            # advanced order reject
+            #
+            #     { "orderId": 123456789, "reqId": "22170", "text": "...", "options": [ ... ], "messageId": "p12", "prompt": true }
+            #
+            text = self.safe_string(response, 'text', '')
+            raise InvalidOrder(errorPrefix + 'rejected: ' + text)
+        return self.safe_dict(response, 0, {})
 
     def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
@@ -3320,28 +3705,17 @@ class interactivebrokers(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
+        response = self.ibkr_fetch_order_status(id, params)
+        if response is None:
+            raise NullResponse(self.id + ' fetchOrder() returned empty response')
+        return self.parse_order(self.extend({}, response), market)
+
+    def ibkr_fetch_order_status(self, id: str, params: dict = {}) -> Optional[dict]:
         request = {
             'orderId': id,
         }
-        response = None
         try:
-            response = self.webapiGetV1ApiIserverAccountOrderStatusOrderId(self.extend(request, params))
-            #
-            #     {
-            #         "order_id": 1799796559,
-            #         "conid": 265598,
-            #         "side": "BUY",
-            #         "order_status": "Filled",
-            #         "order_type": "MARKET",
-            #         "size": "0.0",
-            #         "total_size": "5.0",
-            #         "cum_fill": "5.0",
-            #         "average_price": "192.26",
-            #         "tif": "DAY",
-            #         "order_time": "231211180049",
-            #         ...
-            #     }
-            #
+            return self.webapiGetV1ApiIserverAccountOrderStatusOrderId(self.extend(request, params))
         except Exception as ex:
             if isinstance(ex, InvalidProxySettings):
                 raise ex  # rethrow this error since it means the user has a problem with their proxy settings that needs to be fixed
@@ -3354,9 +3728,6 @@ class interactivebrokers(Exchange, ImplicitAPI):
                 raise OrderNotFound(newMessage)
             else:
                 raise InvalidOrder(message)
-        if response is None:
-            raise NullResponse(self.id + ' fetchOrder() returned empty response')
-        return self.parse_order(self.extend({}, response), market)
 
     def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -3462,7 +3833,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
     def fetch_orders_by_status_filter(self, status: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetches the live orders, then keeps only the orders with the given unified status, the exchange-side filters are not used by default: a comma-separated list of them returns no orders and each filter has its own cached list
- @ignore
+        @ignore
         :param str status: unified order status to keep, 'open', 'closed' or 'canceled'
         :param str [symbol]: unified market symbol
         :param int [since]: the earliest time in ms to fetch orders for
@@ -3483,8 +3854,8 @@ class interactivebrokers(Exchange, ImplicitAPI):
 
     def fetch_live_orders_raw(self, params: dict = {}) -> list[dict]:
         """
-        fetches the raw live orders of the current brokerage session, refreshes the cached order list first(options.fetchOrders.force) and retries once when the request only starts the order subscription
- @ignore
+        fetches the raw live orders of the current brokerage session, refreshes the cached order list first (options.fetchOrders.force) and retries once when the request only starts the order subscription
+        @ignore
 
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
 
@@ -3494,7 +3865,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
         self.authenticate()
         if self.markets is None:
             self.load_markets()
-        options = self.safe_dict(self.options, 'fetchOrders', {})
+        options = self.options['fetchOrders']
         retryDelay = self.safe_integer(options, 'retryDelay', 500)
         force = self.safe_bool(params, 'force', self.safe_bool(options, 'force', True))
         query = self.omit(params, 'force')
@@ -3557,7 +3928,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
             'Inactive': 'rejected',
             'PendingSubmit': 'open',
             'PreSubmitted': 'open',
-            'Presubmitted': 'open',  # websocket sor topic
+            'Presubmitted': 'open',
             'Submitted': 'open',
             'Filled': 'closed',
             'PendingCancel': 'open',
@@ -3666,7 +4037,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
 
     def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-        fetch all trades made by the user, over the last days(max 7) via iserver/account/trades, or for crypto markets(which iserver/account/trades does not return) via pa/transactions
+        fetch all trades made by the user, over the last days (max 7) via iserver/account/trades, or for crypto markets (which iserver/account/trades does not return) via pa/transactions
 
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-trade-history
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio-analyst/get-transactions
@@ -3687,7 +4058,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        options = self.safe_dict(self.options, 'fetchMyTrades', {})
+        options = self.options['fetchMyTrades']
         defaultMethod = 'privateGetIserverAccountTrades'
         if symbol is not None:
             symbolMarket = self.market(symbol)
@@ -3737,7 +4108,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
     def fetch_my_trades_from_transactions(self, market: Market, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         fetches the trades of a single market via pa/transactions, used for crypto markets as iserver/account/trades does not return them
- @ignore
+        @ignore
 
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio-analyst/get-transactions
 
@@ -3749,7 +4120,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
         """
         if market is None:
             raise ArgumentsRequired(self.id + ' fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions')
-        options = self.safe_dict(self.options, 'fetchMyTrades', {})
+        options = self.options['fetchMyTrades']
         accountId, accountQuery = self.load_account_id(params)
         currency, query = self.handle_option_and_params(accountQuery, 'fetchMyTrades', 'currency', self.safe_string(options, 'transactionsCurrency', 'USD'))
         days = self.safe_integer(options, 'transactionsDays', 90)
@@ -3758,7 +4129,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
             days = max(1, self.parse_to_int(int(math.ceil(daysPassed))))
         request = {
             'acctIds': [accountId],
-            'conids': [self.parse_to_int(self.safe_string(market, 'id'))],  # only one conid at a time is supported
+            'conids': [self.parse_to_int(market['id'])],
             'currency': currency,
             'days': days,
         }
@@ -3992,10 +4363,14 @@ class interactivebrokers(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        positions = response if isinstance(response, list) else []
+        return self.parse_positions_for_symbol(response, market)
+
+    def parse_positions_for_symbol(self, response: list | dict, market: Market) -> list[Position]:
         result = []
-        for i in range(0, len(positions)):
-            position = self.parse_position(self.safe_dict(positions, i, {}), market)
+        if not isinstance(response, list):
+            return result
+        for i in range(0, len(response)):
+            position = self.parse_position(self.safe_dict(response, i, {}), market)
             if Precise.string_gt(self.safe_string(position, 'contracts', '0'), '0'):
                 result.append(position)
         return result
@@ -4043,7 +4418,9 @@ class interactivebrokers(Exchange, ImplicitAPI):
 
     def ibkr_encrypt(self, value: str) -> str:
         # RFC 3986 percent-encoding (also escapes !'()*), as required by the oauth 1.0a signature base string
-        encoded = self.urlencode({'v': value})
+        encoded = self.urlencode({
+            'v': value,
+        })
         return encoded[2:]  # strip the 'v=' prefix
 
     def ibkr_base_string(self, method: str, url: str, params: dict, prepend: str = '') -> str:
@@ -4072,7 +4449,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
     def ibkr_implode_path(self, path: str, params: dict) -> str:
         """
         replaces the ':name' path parameters of the webapi endpoints with the matching values of params
- @ignore
+        @ignore
         :param str path: the endpoint path, e.g. 'v1/api/iserver/account/:accountId/orders'
         :param dict params: the request params, the path params are read from here
         :returns str: the imploded path, e.g. 'v1/api/iserver/account/U1234567/orders'
@@ -4092,9 +4469,9 @@ class interactivebrokers(Exchange, ImplicitAPI):
     def ibkr_path_params(self, path: str) -> list[str]:
         """
         the names of the ':name' path parameters of a webapi endpoint
- @ignore
+        @ignore
         :param str path: the endpoint path, e.g. 'v1/api/iserver/account/:accountId/orders'
-        :returns str[]: the names of the path params, e.g. ['accountId']
+        :returns str[]: the names of the path params, e.g. [ 'accountId' ]
         """
         segments = path.split('/')
         pathParams = []
@@ -4107,7 +4484,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
     def ibkr_gateway_base_url(self, baseUrl: str, gatewayUrl: str) -> str:
         """
         maps an api.ibkr.com base url to the client portal gateway url, e.g. 'https://api.ibkr.com/v1/api/' -> 'https://localhost:5000/v1/api/'
- @ignore
+        @ignore
         :param str baseUrl: the configured api url
         :param str gatewayUrl: options.gatewayUrl
         :returns str: the gateway base url
@@ -4123,8 +4500,8 @@ class interactivebrokers(Exchange, ImplicitAPI):
 
     def ibkr_check_oauth_credentials(self) -> bool:
         """
-        throws an AuthenticationError when the oauth 1.0a credentials(apiKey, secret and options.consumer_key) are missing, requiredCredentials can not be used for self, because the client portal gateway mode needs no credentials
- @ignore
+        throws an AuthenticationError when the oauth 1.0a credentials (apiKey, secret and options.consumer_key) are missing, requiredCredentials can not be used for this, because the client portal gateway mode needs no credentials
+        @ignore
         :returns boolean: True if the oauth credentials are set
         """
         if (self.apiKey is None) or (self.apiKey == ''):
@@ -4139,7 +4516,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
     def ibkr_is_gateway_request(self, path: str) -> bool:
         """
         tells whether a request is routed to the client portal gateway instead of the oauth api
- @ignore
+        @ignore
         :param str path: the endpoint path
         :returns boolean: True if the request is sent to the client portal gateway
         """
@@ -4178,7 +4555,12 @@ class interactivebrokers(Exchange, ImplicitAPI):
                 'Content-Type': 'application/json',
                 'User-Agent': 'ccxt',
             }
-            return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+            return {
+                'url': url,
+                'method': method,
+                'body': requestBody,
+                'headers': requestHeaders,
+            }
         self.ibkr_check_oauth_credentials()
         oauthParams = self.ibkr_oauth_base(self.options['consumer_key'], self.apiKey)
         if isLiveSessionTokenRequest:
@@ -4199,7 +4581,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
             # private requests are signed with HMAC-SHA256 using the live session token obtained by signIn ()
             liveSessionToken = self.safe_string(self.options, 'liveSessionToken')
             if liveSessionToken is None:
-                raise AuthenticationError(self.id + ' requires a live session token, call signIn() first (or set options.useGateway = True to use the client portal gateway)')
+                raise AuthenticationError(self.id + ' requires a live session token, call signIn() first (or set options.useGateway = true to use the client portal gateway)')
             oauthParams['oauth_signature_method'] = 'HMAC-SHA256'
             signingParams = oauthParams
             if isGetOrDelete:
@@ -4217,12 +4599,17 @@ class interactivebrokers(Exchange, ImplicitAPI):
                 'Content-Type': 'application/json',
                 'User-Agent': 'ccxt',
             }
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
     def ibkr_is_auth_request(self, path: str) -> bool:
         """
-        tells whether the endpoint is used by signIn() itself, so it must not trigger authenticate()
- @ignore
+        tells whether the endpoint is used by signIn () itself, so it must not trigger authenticate ()
+        @ignore
         :param str path: the endpoint path
         :returns boolean: True for the session/authentication endpoints
         """
@@ -4236,9 +4623,9 @@ class interactivebrokers(Exchange, ImplicitAPI):
             'v1/api/tickle',
             'v1/api/logout',
         ]
-        return self.in_array(path, authPaths)
+        return (path in authPaths)
 
-    def request(self, path: str, api: list[str] = ['public'], method: object = 'GET', params: dict = {}, config: dict = {}):
+    def request(self, path: str, api: list[str] = ['public'], method: object = 'GET', params: dict = {}, config: dict = {}) -> object:
         # every non-auth call renews an expired live session token (or re-checks the gateway session) first,
         # so methods that do not call authenticate () themselves never send a stale token
         if not self.ibkr_is_auth_request(path) and not self.safe_bool(self.options, 'signInInProgress', False):
@@ -4251,7 +4638,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
             # done here instead of sign (), which cannot change the instance in the statically typed ports
             self.set_validate_server_ssl(False)
         isAccountsPath = (path == 'iserver/accounts') or (path == 'v1/api/iserver/accounts')
-        options = self.safe_dict(self.options, 'queryAccountsFirst', {})
+        options = self.options['queryAccountsFirst']
         retries = self.safe_integer(options, 'retries', 3)
         retryDelay = self.safe_integer(options, 'retryDelay', 1000)
         for i in range(0, retries + 1):
@@ -4268,7 +4655,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
                 self.sleep(retryDelay)
         return None
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if (code == 401) and self.safe_bool(self.options, 'useGateway', False):
             # the gateway answers every request with 401 once its sso login is lost (daily reset, container restart, competing login)
             self.options['gatewayAuthenticatedTimestamp'] = None

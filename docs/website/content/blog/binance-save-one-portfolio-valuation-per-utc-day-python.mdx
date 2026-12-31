@@ -1,0 +1,73 @@
+---
+title: "How to save a daily snapshot of your Binance portfolio in Python"
+description: "Use CCXT fetch_balance in Python on Binance. Exclusive file creation keeps a second run from replacing the first snapshot."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, portfolio]
+---
+
+Exclusive file creation keeps a second run from replacing the first snapshot. Store unpriced symbols alongside the subtotal for later reconciliation.
+
+In CCXT, `fetch_balance` returns the wallet amounts grouped by currency.
+
+## Run the example
+
+Save the code as `example.py`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. Use a read-only key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+
+import ccxt
+
+exchange = ccxt.binance(
+    {"apiKey": os.environ["BINANCE_API_KEY"], "secret": os.environ["BINANCE_SECRET"]}
+)
+balance = exchange.fetch_balance()["total"]
+quotes = exchange.fetch_tickers()
+values = {}
+unpriced = []
+for coin, qty in balance.items():
+    if not qty:
+        continue
+    price = 1 if coin == "USDT" else quotes.get(coin + "/USDT", {}).get("last")
+    if price:
+        values[coin] = qty * price
+    else:
+        unpriced.append(coin)
+total = sum(values.values())
+stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+path = Path(f"portfolio-{stamp}.json")
+record = {
+    "date": stamp,
+    "currency": "USDT",
+    "total": total,
+    "values": values,
+    "unpriced": unpriced,
+}
+with path.open("x") as f:
+    json.dump(record, f, indent=2)
+print(path, total, "unpriced", unpriced)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+A second run on the same UTC day stops with `FileExistsError` and leaves the first snapshot untouched. The `unpriced` list names the coins left out of the total.
+
+Keep the account, currency and observation time alongside each value. When reconciling changes, separate transfers from trading activity.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

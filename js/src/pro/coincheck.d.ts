@@ -14,7 +14,7 @@ export default class coincheck extends coincheckRest {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
-    handleOrderBook(client: Client, message: any[]): void;
+    handleOrderBook(client: Client, message: List): void;
     /**
      * @method
      * @name coincheck#watchTrades
@@ -27,7 +27,7 @@ export default class coincheck extends coincheckRest {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     watchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
-    handleTrades(client: Client, message: any[]): void;
+    handleTrades(client: Client, message: List): void;
     parseWsTrade(trade: List, market?: Market): Trade;
     handleListMessage(client: Client, message: List): void;
 }

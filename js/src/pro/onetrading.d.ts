@@ -1,5 +1,5 @@
 import onetradingRest from '../onetrading.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Balances, Dict, NullableDict, Market } from '../base/types.js';
+import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Balances, Dict, NullableDict, List, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 export default class onetrading extends onetradingRest {
@@ -60,8 +60,8 @@ export default class onetrading extends onetradingRest {
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: Dict): void;
-    handleBookDelta(orderbook: WsOrderBook, delta: any): void;
-    handleBookDeltas(orderbook: WsOrderBook, deltas: any[]): void;
+    handleBookDelta(orderbook: WsOrderBook, delta: Dict | List): void;
+    handleBookDeltas(orderbook: WsOrderBook, deltas: List[]): void;
     /**
      * @method
      * @name onetrading#watchOrders
@@ -82,6 +82,7 @@ export default class onetrading extends onetradingRest {
     handleAccountUpdate(client: Client, message: Dict): void;
     parseWsOrderStatus(status: Str): Str;
     updateBalance(balance: Dict): void;
+    resetSubscription(client: Client, subscriptionHash: string): string;
     /**
      * @method
      * @name onetrading#watchOHLCV
@@ -103,6 +104,6 @@ export default class onetrading extends onetradingRest {
     handleMessage(client: Client, message: Dict): void;
     handlePricePointUpdates(client: Client, message: Dict): Dict;
     handleAuthenticationMessage(client: Client, message: Dict): Dict;
-    watchMany(messageHash: string, request: Dict, subscriptionHash: string, symbols?: Strings, params?: Dict): Promise<any>;
-    authenticate(params?: Dict): Promise<any>;
+    watchMany(messageHash: string, request: Dict, subscriptionHash: string, symbols?: Strings, params?: Dict): Promise<unknown>;
+    authenticate(params?: Dict): Promise<boolean>;
 }

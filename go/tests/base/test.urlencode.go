@@ -8,18 +8,10 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestUrlencode() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	// todo: add nulls
-	// todo: add sort
-	var dict1 map[string]any = map[string]any{
-		"a": 1,
-		"c": "+&",
-	}
-	// as key-order not preserved, expect mixed order
-	var expected1 string = "a=1&c=%2B%26"
-	var expected2 string = "c=%2B%26&a=1"
-	var encoded string = exchange.Urlencode(dict1)
-	assert((encoded == expected1) || (encoded == expected2), "testUrlencode: expected "+expected1+" or "+expected2+" but got "+encoded)
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	dict1 := map[string]any{"a": 1, "c": "+&"}
+	expected1 := "a=1&c=%2B%26"
+	expected2 := "c=%2B%26&a=1"
+	encoded := exchange.Urlencode(dict1)
+	Assert((encoded == expected1) || (encoded == expected2), "testUrlencode: expected "+expected1+" or "+expected2+" but got "+encoded)
 }

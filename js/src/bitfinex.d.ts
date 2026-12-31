@@ -6,10 +6,10 @@ import type { TransferEntry, Int, OrderSide, OrderType, Trade, OHLCV, Order, Fun
  */
 export default class bitfinex extends Exchange {
     describe(): Dict;
-    isFiat(code: any): boolean;
+    isFiat(code: string): boolean;
     getCurrencyName(code: string): string;
-    amountToPrecision(symbol: Str, amount: any): string;
-    priceToPrecision(symbol: Str, price: any): string;
+    amountToPrecision(symbol: Str, amount: Num | string): string;
+    priceToPrecision(symbol: Str, price: Num | string): string;
     /**
      * @method
      * @name bitfinex#fetchStatus
@@ -38,7 +38,7 @@ export default class bitfinex extends Exchange {
      * @returns {object} an associative dictionary of currencies
      */
     fetchCurrencies(params?: Dict): Promise<Currencies>;
-    parseCurrenciesCustom(ids: any[], indexed: Dict, indexedNetworks: Dict): Dict;
+    parseCurrenciesCustom(ids: string[], indexed: Dict, indexedNetworks: Dict): Dict;
     parseCurrencyCustom(id: string, indexed: Dict, indexedNetworks: Dict): Currency;
     /**
      * @method
@@ -139,7 +139,7 @@ export default class bitfinex extends Exchange {
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: List | undefined, market?: Market): OHLCV;
     parseOrderStatus(status: Str): Str;
     parseOrderFlags(flags: Str): string[];
     parseTimeInForce(orderType: Str): string;
@@ -358,7 +358,7 @@ export default class bitfinex extends Exchange {
     parsePosition(position: Dict, market?: Market): Position;
     nonce(): int;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
     parseLedgerEntryType(type: Str): Str;
     parseLedgerEntry(item: Dict, currency?: Currency): LedgerEntry;
     /**
@@ -400,7 +400,7 @@ export default class bitfinex extends Exchange {
      */
     fetchFundingRateHistory(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<FundingRateHistory[]>;
     parseFundingRateRow(contract: List, market?: Market): FundingRate;
-    parseFundingRateHistoryRow(contract: any, market?: Market): FundingRateHistory;
+    parseFundingRateHistoryRow(contract: List, market?: Market): FundingRateHistory;
     /**
      * @method
      * @name bitfinex#fetchOpenInterests

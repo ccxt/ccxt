@@ -30,7 +30,7 @@
             {
                 "description": "Linear swap fetch open orders",
                 "method": "fetchOpenOrders",
-                "url": "https://api.hbdm.vn/v5/trade/order/opens?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-05T09%3A36%3A06&contract_code=LTC-USDT&Signature=1K9Ac91l92BbEdxlYFfKFbEVE6Dx%2BOS3lxuMSoGJV2Q%3D",
+                "url": "https://api.hbdm.com/v5/trade/order/opens?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-05T09%3A36%3A06&contract_code=LTC-USDT&Signature=1K9Ac91l92BbEdxlYFfKFbEVE6Dx%2BOS3lxuMSoGJV2Q%3D",
                 "input": [
                     "LTC/USDT:USDT"
                 ]
@@ -38,7 +38,7 @@
             {
                 "description": "Linear swap takeProfit fetchOpenOrders",
                 "method": "fetchOpenOrders",
-                "url": "https://api.hbdm.vn/v5/algo/order/opens?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-06T10%3A05%3A15&contract_code=BTC-USDT&type=tp&Signature=GLVcz31H1EmVUn%2BixoTU8MsGD81t4JOsMG%2F%2F4djaEhA%3D",
+                "url": "https://api.hbdm.com/v5/algo/order/opens?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-06T10%3A05%3A15&contract_code=BTC-USDT&type=tp&Signature=GLVcz31H1EmVUn%2BixoTU8MsGD81t4JOsMG%2F%2F4djaEhA%3D",
                 "input": [
                     "BTC/USDT:USDT",
                     null,
@@ -51,7 +51,7 @@
             {
                 "description": "Linear swap trailing fetchOpenOrders",
                 "method": "fetchOpenOrders",
-                "url": "https://api.hbdm.vn/v5/algo/order/opens?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-06T10%3A45%3A13&contract_code=BTC-USDT&type=trailing_stop&Signature=dQDbaO95qXTnAFC568GicX%2Fv%2FgWgsiJRPU4D75d%2FExg%3D",
+                "url": "https://api.hbdm.com/v5/algo/order/opens?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-06T10%3A45%3A13&contract_code=BTC-USDT&type=trailing_stop&Signature=dQDbaO95qXTnAFC568GicX%2Fv%2FgWgsiJRPU4D75d%2FExg%3D",
                 "input": [
                     "BTC/USDT:USDT",
                     null,
@@ -104,7 +104,7 @@
             {
                 "description": "Linear swap market buy",
                 "method": "createOrder",
-                "url": "https://api.hbdm.vn/v5/trade/order?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-06T09%3A23%3A32&Signature=A%2FmeJ6oFLzbl%2BsCwt6xVMZSlAgQP40r9WqiaoxdlaqQ%3D",
+                "url": "https://api.hbdm.com/v5/trade/order?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-06T09%3A23%3A32&Signature=A%2FmeJ6oFLzbl%2BsCwt6xVMZSlAgQP40r9WqiaoxdlaqQ%3D",
                 "input": [
                     "BTC/USDT:USDT",
                     "market",
@@ -152,7 +152,7 @@
             {
                 "description": "Linear swap limit buy with IOC",
                 "method": "createOrder",
-                "url": "https://api.hbdm.vn/v5/trade/order?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-05T08%3A59%3A05&Signature=Cq5DsAEoX0FvsO9%2BsXk3Uj3Bmc8eNOv8vbK%2B1XjsfHo%3D",
+                "url": "https://api.hbdm.com/v5/trade/order?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-05T08%3A59%3A05&Signature=Cq5DsAEoX0FvsO9%2BsXk3Uj3Bmc8eNOv8vbK%2B1XjsfHo%3D",
                 "input": [
                     "LTC/USDT:USDT",
                     "limit",
@@ -169,7 +169,7 @@
             {
                 "description": "Linear swap limit sell with takeProfitPrice",
                 "method": "createOrder",
-                "url": "https://api.hbdm.vn/v5/algo/order?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-06T09%3A31%3A52&Signature=BcjAR%2B9CSdpdsNiUFfgTjbVRBAg64BMgHqTlR1klZjo%3D",
+                "url": "https://api.hbdm.com/v5/algo/order?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-06T09%3A31%3A52&Signature=BcjAR%2B9CSdpdsNiUFfgTjbVRBAg64BMgHqTlR1klZjo%3D",
                 "input": [
                     "BTC/USDT:USDT",
                     "limit",
@@ -230,7 +230,7 @@
             {
                 "description": "Linear swap trailing percent order",
                 "method": "createOrder",
-                "url": "https://api.hbdm.vn/v5/algo/order?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-06T10%3A36%3A46&Signature=374tciQoWqNU%2FaQTrYp%2FJW6KNGkQwJQcJW2tLQ0wZHU%3D",
+                "url": "https://api.hbdm.com/v5/algo/order?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-06T10%3A36%3A46&Signature=374tciQoWqNU%2FaQTrYp%2FJW6KNGkQwJQcJW2tLQ0wZHU%3D",
                 "input": [
                     "BTC/USDT:USDT",
                     "market",
@@ -249,7 +249,7 @@
             {
                 "description": "Create an isolated linear swap order",
                 "method": "createOrder",
-                "url": "https://api.hbdm.vn/v5/trade/order?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-05T09%3A34%3A39&Signature=zZhFA1Q8ppNLTUgs43gdcXO18lkheWn17kzs0Gw7CsI%3D",
+                "url": "https://api.hbdm.com/v5/trade/order?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-05T09%3A34%3A39&Signature=zZhFA1Q8ppNLTUgs43gdcXO18lkheWn17kzs0Gw7CsI%3D",
                 "input": [
                     "LTC/USDT:USDT",
                     "limit",
@@ -282,7 +282,7 @@
             {
                 "description": "Linear swap createOrder with attached stopLoss and takeProfit",
                 "method": "createOrder",
-                "url": "https://api.hbdm.vn/v5/trade/order?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-10T06%3A05%3A11&Signature=tmb4YHnaEtljmICwNF65vLaFLvCRSJvu4fowSgxzuao%3D",
+                "url": "https://api.hbdm.com/v5/trade/order?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-10T06%3A05%3A11&Signature=tmb4YHnaEtljmICwNF65vLaFLvCRSJvu4fowSgxzuao%3D",
                 "input": [
                     "BTC/USDT:USDT",
                     "limit",
@@ -332,7 +332,7 @@
             {
                 "description": "Linear swap createOrders",
                 "method": "createOrders",
-                "url": "https://api.hbdm.vn/v5/trade/batch_orders?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-07T08%3A25%3A46&Signature=MBpVleKZ26gLMXU6l8CxHvB7dx7D4edmfs%2FHUbG8bRA%3D",
+                "url": "https://api.hbdm.com/v5/trade/batch_orders?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-07T08%3A25%3A46&Signature=MBpVleKZ26gLMXU6l8CxHvB7dx7D4edmfs%2FHUbG8bRA%3D",
                 "input": [
                     [
                         {
@@ -432,7 +432,7 @@
             {
                 "description": "Linear swap fetchOrders",
                 "method": "fetchOrders",
-                "url": "https://api.hbdm.vn/v5/trade/order/history?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-09T09%3A41%3A16&contract_code=BTC-USDT&limit=1&margin_mode=cross&Signature=UCfHZLAXWRfDTSTzcVkvT3LxwCTydB7uxR6qu3wBDCc%3D",
+                "url": "https://api.hbdm.com/v5/trade/order/history?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-09T09%3A41%3A16&contract_code=BTC-USDT&limit=1&margin_mode=cross&Signature=UCfHZLAXWRfDTSTzcVkvT3LxwCTydB7uxR6qu3wBDCc%3D",
                 "input": [
                     "BTC/USDT:USDT",
                     null,
@@ -442,7 +442,7 @@
             {
                 "description": "Linear swap takeProfit fetchOrders",
                 "method": "fetchOrders",
-                "url": "https://api.hbdm.vn/v5/algo/order/history?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-09T09%3A38%3A58&contract_code=BTC-USDT&limit=1&margin_mode=cross&type=tp&Signature=fYxHAaXmdc3xQ%2BSVUfwF9UPmv3p64WS0G4MnyWxrWnI%3D",
+                "url": "https://api.hbdm.com/v5/algo/order/history?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-09T09%3A38%3A58&contract_code=BTC-USDT&limit=1&margin_mode=cross&type=tp&Signature=fYxHAaXmdc3xQ%2BSVUfwF9UPmv3p64WS0G4MnyWxrWnI%3D",
                 "input": [
                     "BTC/USDT:USDT",
                     null,
@@ -466,7 +466,7 @@
             {
                 "description": "Linear swap fetchOrder",
                 "method": "fetchOrder",
-                "url": "https://api.hbdm.vn/v5/trade/order?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-09T00%3A56%3A12&contract_code=BTC-USDT&margin_mode=cross&order_id=1513828877079584768&Signature=Je%2Fu0oz8E%2FW9pLF06oEo37SeLzfZ7XlgFWiwj5aDGZc%3D",
+                "url": "https://api.hbdm.com/v5/trade/order?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-09T00%3A56%3A12&contract_code=BTC-USDT&margin_mode=cross&order_id=1513828877079584768&Signature=Je%2Fu0oz8E%2FW9pLF06oEo37SeLzfZ7XlgFWiwj5aDGZc%3D",
                 "input": [
                     "1513828877079584768",
                     "BTC/USDT:USDT"
@@ -495,7 +495,7 @@
             {
                 "description": "Linear swap takeProfit fetchOrder",
                 "method": "fetchOrder",
-                "url": "https://api.hbdm.vn/v5/algo/order?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-09T01%3A10%3A06&algo_id=1513832307038027776&type=tp&Signature=0iKD9cOKKlgYcT93Glx4hAo4Y%2B7i56oBoh0yNukBU%2Fw%3D",
+                "url": "https://api.hbdm.com/v5/algo/order?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-09T01%3A10%3A06&algo_id=1513832307038027776&type=tp&Signature=0iKD9cOKKlgYcT93Glx4hAo4Y%2B7i56oBoh0yNukBU%2Fw%3D",
                 "input": [
                     "1513832307038027776",
                     "BTC/USDT:USDT",
@@ -519,7 +519,7 @@
             {
                 "description": "Linear swap fetchMyTrades",
                 "method": "fetchMyTrades",
-                "url": "https://api.hbdm.vn/v5/trade/order/details?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-10T04%3A58%3A44&contract_code=BTC-USDT&limit=1&Signature=mItqj24DHsZoG%2FMQnCpvfwVPoo41u%2FEM17bXPpGDBJ8%3D",
+                "url": "https://api.hbdm.com/v5/trade/order/details?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-10T04%3A58%3A44&contract_code=BTC-USDT&limit=1&Signature=mItqj24DHsZoG%2FMQnCpvfwVPoo41u%2FEM17bXPpGDBJ8%3D",
                 "input": [
                     "BTC/USDT:USDT",
                     null,
@@ -561,7 +561,7 @@
             {
                 "description": "Linear swap fetchClosedOrders",
                 "method": "fetchClosedOrders",
-                "url": "https://api.hbdm.vn/v5/trade/order/history?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-09T10%3A21%3A38&contract_code=BTC-USDT&limit=1&margin_mode=cross&states=filled&Signature=qcoOJSWrpPI9Bs513sNz1fQsVvmJhziC7h1vn6E%2BuT8%3D",
+                "url": "https://api.hbdm.com/v5/trade/order/history?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-09T10%3A21%3A38&contract_code=BTC-USDT&limit=1&margin_mode=cross&states=filled&Signature=qcoOJSWrpPI9Bs513sNz1fQsVvmJhziC7h1vn6E%2BuT8%3D",
                 "input": [
                     "BTC/USDT:USDT",
                     null,
@@ -571,7 +571,7 @@
             {
                 "description": "Linear swap takeProfit fetchClosedOrders",
                 "method": "fetchClosedOrders",
-                "url": "https://api.hbdm.vn/v5/algo/order/history?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-09T10%3A20%3A21&contract_code=BTC-USDT&limit=1&margin_mode=cross&states=effective&type=tp&Signature=hWOmml1B8QVSQQTd1Z3KB3Ff2WuBqWy0tc0mtFBZ7Kg%3D",
+                "url": "https://api.hbdm.com/v5/algo/order/history?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-09T10%3A20%3A21&contract_code=BTC-USDT&limit=1&margin_mode=cross&states=effective&type=tp&Signature=hWOmml1B8QVSQQTd1Z3KB3Ff2WuBqWy0tc0mtFBZ7Kg%3D",
                 "input": [
                     "BTC/USDT:USDT",
                     null,
@@ -595,7 +595,7 @@
             {
                 "description": "Linear swap cancelAllOrders",
                 "method": "cancelAllOrders",
-                "url": "https://api.hbdm.vn/v5/trade/cancel_all_orders?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-08T06%3A20%3A54&Signature=cpvCub5PjeIlH1eQWjMn38HfDxzlGAQKU1YLi7B3kQg%3D",
+                "url": "https://api.hbdm.com/v5/trade/cancel_all_orders?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-08T06%3A20%3A54&Signature=cpvCub5PjeIlH1eQWjMn38HfDxzlGAQKU1YLi7B3kQg%3D",
                 "input": [
                     "BTC/USDT:USDT"
                 ],
@@ -626,7 +626,7 @@
             {
                 "description": "Linear fetchPositions",
                 "method": "fetchPositions",
-                "url": "https://api.hbdm.vn/v5/trade/position/opens?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-08T08%3A08%3A46&Signature=DGNpvgLcbGKB6w5%2FDyNOdLm0aHwrDQRm1BHR6R1Qhz0%3D",
+                "url": "https://api.hbdm.com/v5/trade/position/opens?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-08T08%3A08%3A46&Signature=DGNpvgLcbGKB6w5%2FDyNOdLm0aHwrDQRm1BHR6R1Qhz0%3D",
                 "input": [
                     [
                         "BTC/USDT:USDT"
@@ -660,7 +660,7 @@
             {
                 "description": "Fetch linear position",
                 "method": "fetchPosition",
-                "url": "https://api.hbdm.vn/v5/trade/position/opens?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-08T08%3A05%3A56&contract_code=BTC-USDT&Signature=TDcpcIGjdzgVJQ87nbsf6x48oCKHNxhe5YNTY0cMOOw%3D",
+                "url": "https://api.hbdm.com/v5/trade/position/opens?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-08T08%3A05%3A56&contract_code=BTC-USDT&Signature=TDcpcIGjdzgVJQ87nbsf6x48oCKHNxhe5YNTY0cMOOw%3D",
                 "input": [
                     "BTC/USDT:USDT"
                 ]
@@ -714,7 +714,7 @@
             {
                 "description": "Linear swap fetchOpenInterest",
                 "method": "fetchOpenInterest",
-                "url": "https://api.hbdm.vn/v5/market/open_interest?contract_code=BTC-USDT",
+                "url": "https://api.hbdm.com/v5/market/open_interest?contract_code=BTC-USDT",
                 "input": [
                     "BTC/USDT:USDT"
                 ]
@@ -763,7 +763,7 @@
             {
                 "description": "Linear swap fetchSettlementHistory",
                 "method": "fetchSettlementHistory",
-                "url": "https://api.hbdm.vn/v5/market/settlement_history?contract_code=BTC-USDT&limit=1",
+                "url": "https://api.hbdm.com/v5/market/settlement_history?contract_code=BTC-USDT&limit=1",
                 "input": [
                     "BTC/USDT:USDT",
                     null,
@@ -791,7 +791,7 @@
             {
                 "description": "Linear swap setLeverage",
                 "method": "setLeverage",
-                "url": "https://api.hbdm.vn/v5/position/lever?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-12T03%3A05%3A09&Signature=NBMyY%2BveWKDHQKHFOYOWTXoZ3jThk6PLOx5KHuR6ziI%3D",
+                "url": "https://api.hbdm.com/v5/position/lever?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-12T03%3A05%3A09&Signature=NBMyY%2BveWKDHQKHFOYOWTXoZ3jThk6PLOx5KHuR6ziI%3D",
                 "input": [
                     10,
                     "BTC/USDT:USDT"
@@ -1452,7 +1452,7 @@
             {
                 "description": "Linear swap fetchFundingRateHistory",
                 "method": "fetchFundingRateHistory",
-                "url": "https://api.hbdm.vn/v5/market/funding_rate_history?contract_code=BTC-USDT&limit=1",
+                "url": "https://api.hbdm.com/v5/market/funding_rate_history?contract_code=BTC-USDT&limit=1",
                 "input": [
                     "BTC/USDT:USDT",
                     null,
@@ -1462,7 +1462,7 @@
             {
                 "description": "Linear swap fetchFundingRateHistory caps limit above the exchange max of 100",
                 "method": "fetchFundingRateHistory",
-                "url": "https://api.hbdm.vn/v5/market/funding_rate_history?contract_code=BTC-USDT&limit=100",
+                "url": "https://api.hbdm.com/v5/market/funding_rate_history?contract_code=BTC-USDT&limit=100",
                 "input": [
                     "BTC/USDT:USDT",
                     null,
@@ -1472,7 +1472,7 @@
             {
                 "description": "Linear swap fetchFundingRateHistory sends until as end_time",
                 "method": "fetchFundingRateHistory",
-                "url": "https://api.hbdm.vn/v5/market/funding_rate_history?contract_code=BTC-USDT&limit=100&end_time=1792540799999",
+                "url": "https://api.hbdm.com/v5/market/funding_rate_history?contract_code=BTC-USDT&limit=100&end_time=1792540799999",
                 "input": [
                     "BTC/USDT:USDT",
                     null,
@@ -1495,7 +1495,7 @@
             {
                 "description": "Linear swap fetchFundingRate",
                 "method": "fetchFundingRate",
-                "url": "https://api.hbdm.vn/v5/market/funding_rate?contract_code=BTC-USDT",
+                "url": "https://api.hbdm.com/v5/market/funding_rate?contract_code=BTC-USDT",
                 "input": [
                     "BTC/USDT:USDT"
                 ]
@@ -1536,7 +1536,7 @@
             {
                 "description": "Linear swap fetch funding history",
                 "method": "fetchFundingHistory",
-                "url": "https://api.hbdm.vn/v5/account/bills?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-18T08%3A47%3A28&contract_code=BTC-USDT&margin_mode=cross&type=30%2C31&Signature=68ThPR8lf0R4XXyGG%2BPv0B8ykZ%2BVsHhKqRICJ2uzfuk%3D",
+                "url": "https://api.hbdm.com/v5/account/bills?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-18T08%3A47%3A28&contract_code=BTC-USDT&margin_mode=cross&type=30%2C31&Signature=68ThPR8lf0R4XXyGG%2BPv0B8ykZ%2BVsHhKqRICJ2uzfuk%3D",
                 "input": [
                     "BTC/USDT:USDT"
                 ]
@@ -1564,7 +1564,7 @@
             {
                 "description": "Linear swap set the positionMode to single side",
                 "method": "setPositionMode",
-                "url": "https://api.hbdm.vn/v5/position/mode?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-12T03%3A11%3A33&Signature=IMKyBZFu9%2B9zgbwgtQg%2BV8%2BW5NMIV5kwfZhk9Srk4OM%3D",
+                "url": "https://api.hbdm.com/v5/position/mode?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-12T03%3A11%3A33&Signature=IMKyBZFu9%2B9zgbwgtQg%2BV8%2BW5NMIV5kwfZhk9Srk4OM%3D",
                 "input": [
                     false,
                     "BTC/USDT:USDT"
@@ -1602,7 +1602,7 @@
             {
                 "description": "Linear swap closePosition",
                 "method": "closePosition",
-                "url": "https://api.hbdm.vn/v5/trade/position?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-08T06%3A59%3A34&Signature=8yRQdsqcdnLjrUdMgDDvX4eLCfytjdDNf7fjaQtu1cs%3D",
+                "url": "https://api.hbdm.com/v5/trade/position?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-08T06%3A59%3A34&Signature=8yRQdsqcdnLjrUdMgDDvX4eLCfytjdDNf7fjaQtu1cs%3D",
                 "input": [
                     "BTC/USDT:USDT",
                     null,
@@ -1617,7 +1617,7 @@
             {
                 "description": "Linear swap fetchPositionADLRank",
                 "method": "fetchPositionADLRank",
-                "url": "https://api.hbdm.vn/v5/trade/position/opens?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-08T08%3A14%3A29&Signature=mKNovO%2FBrfxK%2B53FrfyQluGuGyWQ4cU58%2BYFBGriWsE%3D",
+                "url": "https://api.hbdm.com/v5/trade/position/opens?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-08T08%3A14%3A29&Signature=mKNovO%2FBrfxK%2B53FrfyQluGuGyWQ4cU58%2BYFBGriWsE%3D",
                 "input": [
                     "BTC/USDT:USDT"
                 ]
@@ -1627,7 +1627,7 @@
             {
                 "description": "Linear swap fetchBalance",
                 "method": "fetchBalance",
-                "url": "https://api.hbdm.vn/v5/account/balance?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-02-05T12%3A12%3A36&Signature=b6wRf3vfL74%2BqrNQHfBFK%2FwY0Dn1DfxtKVsA5vIyf6c%3D",
+                "url": "https://api.hbdm.com/v5/account/balance?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-02-05T12%3A12%3A36&Signature=b6wRf3vfL74%2BqrNQHfBFK%2FwY0Dn1DfxtKVsA5vIyf6c%3D",
                 "input": [
                     {
                         "subType": "linear",
@@ -1640,7 +1640,7 @@
             {
                 "description": "linear swap cancel order",
                 "method": "cancelOrder",
-                "url": "https://api.hbdm.vn/v5/trade/cancel_order?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-05T09%3A54%3A04&Signature=lM2NGUFb8ktHcF%2F0DNv6cRk%2Fzm7BYKS4gaWLK0gVei0%3D",
+                "url": "https://api.hbdm.com/v5/trade/cancel_order?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-05T09%3A54%3A04&Signature=lM2NGUFb8ktHcF%2F0DNv6cRk%2Fzm7BYKS4gaWLK0gVei0%3D",
                 "input": [
                     "1512509978516443136",
                     "LTC/USDT:USDT"
@@ -1650,7 +1650,7 @@
             {
                 "description": "Linear swap algo cancelOrder",
                 "method": "cancelOrder",
-                "url": "https://api.hbdm.vn/v5/algo/cancel_orders?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-06T10%3A27%3A20&Signature=EpQ6gyxH8TiqDptJa46FcC8EY%2FC5oOXmFTKc5dq3OeQ%3D",
+                "url": "https://api.hbdm.com/v5/algo/cancel_orders?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-06T10%3A27%3A20&Signature=EpQ6gyxH8TiqDptJa46FcC8EY%2FC5oOXmFTKc5dq3OeQ%3D",
                 "input": [
                     "1512871666507657216",
                     "BTC/USDT:USDT",
@@ -1665,7 +1665,7 @@
             {
                 "description": "Linear swap cancelOrders",
                 "method": "cancelOrders",
-                "url": "https://api.hbdm.vn/v5/trade/cancel_batch_orders?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-07T08%3A57%3A19&Signature=wFSV31j1FeYysqhJZof7HJ9h8yuxMJp%2Fq3ByxFy8pCU%3D",
+                "url": "https://api.hbdm.com/v5/trade/cancel_batch_orders?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-07T08%3A57%3A19&Signature=wFSV31j1FeYysqhJZof7HJ9h8yuxMJp%2Fq3ByxFy8pCU%3D",
                 "input": [
                     [
                         "1513225117834096640",
@@ -1690,7 +1690,7 @@
             {
                 "description": "Linear swap fetchCanceledOrders",
                 "method": "fetchCanceledOrders",
-                "url": "https://api.hbdm.vn/v5/trade/order/history?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-10T05%3A44%3A07&contract_code=BTC-USDT&limit=1&margin_mode=cross&states=partially_canceled%2Ccanceled&Signature=we9EKlyeiRfefEfwzjWjf2yRwo9FiZS9cJovKweM2yw%3D",
+                "url": "https://api.hbdm.com/v5/trade/order/history?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-10T05%3A44%3A07&contract_code=BTC-USDT&limit=1&margin_mode=cross&states=partially_canceled%2Ccanceled&Signature=we9EKlyeiRfefEfwzjWjf2yRwo9FiZS9cJovKweM2yw%3D",
                 "input": [
                     "BTC/USDT:USDT",
                     null,
@@ -1700,7 +1700,7 @@
             {
                 "description": "Linear swap takeProfit fetchCanceledOrders",
                 "method": "fetchCanceledOrders",
-                "url": "https://api.hbdm.vn/v5/algo/order/history?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-09T09%3A57%3A55&contract_code=BTC-USDT&limit=1&margin_mode=cross&states=canceled&type=tp&Signature=lX8E60OvbS7fEc40zv0Lquzs%2BfYLX%2F3yB0NbKx5vqs4%3D",
+                "url": "https://api.hbdm.com/v5/algo/order/history?AccessKeyId=9e973c1c-10b310b3-ntmuw4rrsr-c313b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2026-06-09T09%3A57%3A55&contract_code=BTC-USDT&limit=1&margin_mode=cross&states=canceled&type=tp&Signature=lX8E60OvbS7fEc40zv0Lquzs%2BfYLX%2F3yB0NbKx5vqs4%3D",
                 "input": [
                     "BTC/USDT:USDT",
                     null,
@@ -1715,7 +1715,7 @@
             {
                 "description": "Linear swap fetchLiquidations",
                 "method": "fetchLiquidations",
-                "url": "https://api.hbdm.vn/v5/market/liquidation_orders?contract_code=BTC-USDT&limit=1",
+                "url": "https://api.hbdm.com/v5/market/liquidation_orders?contract_code=BTC-USDT&limit=1",
                 "input": [
                     "BTC/USDT:USDT",
                     null,

@@ -7,28 +7,22 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchFundingRateHistoryAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchFundingRateHistoryBody(ch, exchange, skippedProperties, symbol)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchFundingRateHistory"
+		outcome1 := <-exchange.FetchFundingRateHistoryAsync(symbol)
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
+		}
+		fundingRatesHistory := ccxt.FundingRateHistoriesToList(outcome1.Value)
+		AssertNonEmtpyArray(exchange, skippedProperties, method, fundingRatesHistory, symbol)
+		for i := 0; i < len(fundingRatesHistory); i++ {
+			TestFundingRateHistory(exchange, skippedProperties, method, fundingRatesHistory[i], symbol)
+		}
+		AssertTimestampOrder(exchange, method, symbol, fundingRatesHistory, true)
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
 	return ch
-}
-func testFetchFundingRateHistoryBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchFundingRateHistory"
-
-	r := <-exchange.FetchFundingRateHistoryAsync(symbol)
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var fundingRatesHistory []any = nil
-	if r.Value != nil {
-		fundingRatesHistory = ccxt.FundingRateHistoriesToList(r.Value)
-	}
-	AssertNonEmtpyArray(exchange, skippedProperties, method, fundingRatesHistory, symbol)
-	for i := 0; i < len(fundingRatesHistory); i++ {
-		TestFundingRateHistory(exchange, skippedProperties, method, fundingRatesHistory[i], symbol)
-	}
-	AssertTimestampOrder(exchange, method, symbol, fundingRatesHistory, true)
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
 }

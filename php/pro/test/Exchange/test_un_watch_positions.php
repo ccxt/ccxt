@@ -12,11 +12,10 @@ use React\Promise;
 
 function create_order_after_delay($exchange) {
     return Async\async(function () use ($exchange) {
-        \React\Async\await($exchange->sleep(3000));
-        \React\Async\await($exchange->create_order('BTC/USDT:USDT', 'market', 'buy', 0.001));
+        Async\await($exchange->sleep(3000));
+        Async\await($exchange->create_order('BTC/USDT:USDT', 'market', 'buy', 0.001));
     }) ();
 }
-
 
 function test_un_watch_positions($exchange, $skipped_properties, $symbol) {
     return Async\async(function () use ($exchange, $skipped_properties, $symbol) {
@@ -26,12 +25,12 @@ function test_un_watch_positions($exchange, $skipped_properties, $symbol) {
         $positions_subscription = null;
         try {
             // First call uses snapshot
-            $positions_subscription = \React\Async\await($exchange->watch_positions());
+            $positions_subscription = Async\await($exchange->watch_positions());
             // trigger a position update
-            $exchange->spawn('create_order_after_delay', $exchange);
+            $exchange->spawn($create_order_after_delay, $exchange);
             // Second call uses subscription
-            $positions_subscription = \React\Async\await($exchange->watch_positions());
-        } catch(\Throwable $e) {
+            $positions_subscription = Async\await($exchange->watch_positions());
+        } catch (\Throwable $e) {
             if (!is_temporary_failure($e)) {
                 throw $e;
             }
@@ -39,20 +38,20 @@ function test_un_watch_positions($exchange, $skipped_properties, $symbol) {
             return false;
         }
         // Verify that we have a subscription
-        assert(gettype($positions_subscription) === 'array' && array_is_list($positions_subscription), $exchange->id . ' ' . $method . ' requires a valid positions subscription to test unsubscribe');
+        assert((gettype($positions_subscription) === 'array' && array_is_list($positions_subscription)), $exchange->id . ' ' . $method . ' requires a valid positions subscription to test unsubscribe');
         // Assert unWatchPositions for one symbol is not supported
         $error_response = null;
         try {
-            $error_response = \React\Async\await($exchange->un_watch_positions([$symbol]));
-        } catch(\Throwable $e) {
+            $error_response = Async\await($exchange->un_watch_positions(array($symbol)));
+        } catch (\Throwable $e) {
             $error_response = $e;
         }
         assert($error_response !== null, $exchange->id . ' ' . $method . ' must throw an error when unwatching a specific symbol, returned ' . $exchange->json($error_response));
         // Test unwatching all positions (without specific symbols)
         $response_all = null;
         try {
-            $response_all = \React\Async\await($exchange->un_watch_positions());
-        } catch(\Throwable $e) {
+            $response_all = Async\await($exchange->un_watch_positions());
+        } catch (\Throwable $e) {
             if (!is_temporary_failure($e)) {
                 throw $e;
             }
@@ -63,17 +62,18 @@ function test_un_watch_positions($exchange, $skipped_properties, $symbol) {
         // Test that we can resubscribe after unwatching (to ensure cleanup was proper)
         $resubscribe_response = null;
         try {
-            $resubscribe_response = \React\Async\await($exchange->watch_positions());
-            $exchange->spawn('create_order_after_delay', $exchange);
-            $resubscribe_response = \React\Async\await($exchange->watch_positions());
-        } catch(\Throwable $e) {
+            $resubscribe_response = Async\await($exchange->watch_positions());
+            $exchange->spawn($create_order_after_delay, $exchange);
+            $resubscribe_response = Async\await($exchange->watch_positions());
+        } catch (\Throwable $e) {
             if (!is_temporary_failure($e)) {
                 throw $e;
             }
-            throw new Exception($exchange->id . ' ' . $method . ' failed to resubscribe after unwatch, indicating potential cleanup issues');
+            // If resubscription fails, it might indicate the unwatch didn't work properly
+            throw new \Exception($exchange->id . ' ' . $method . ' failed to resubscribe after unwatch, indicating potential cleanup issues');
         }
         // Verify resubscription works
-        assert(gettype($resubscribe_response) === 'array' && array_is_list($resubscribe_response), $exchange->id . ' ' . $method . ' must allow resubscription after unwatch, returned ' . $exchange->json($resubscribe_response));
+        assert((gettype($resubscribe_response) === 'array' && array_is_list($resubscribe_response)), $exchange->id . ' ' . $method . ' must allow resubscription after unwatch, returned ' . $exchange->json($resubscribe_response));
         return true;
     }) ();
 }

@@ -1,0 +1,47 @@
+---
+title: "How to fetch your filled orders on Bybit in Python"
+description: "Use CCXT fetch_closed_orders in Python on Bybit. A closed order summarizes executions at the order level."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, orders]
+---
+
+A closed order summarizes executions at the order level. Use its filled amount and average price to reconcile the purchase.
+
+In CCXT, `fetch_closed_orders` returns completed orders for the requested market.
+
+## Run the example
+
+Save the code as `example.py`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Use a read-only key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+exchange = ccxt.bybit(
+    {"apiKey": os.environ["BYBIT_API_KEY"], "secret": os.environ["BYBIT_SECRET"]}
+)
+symbol = "BTC/USDT"
+for order in exchange.fetch_closed_orders(symbol, limit=20):
+    if order["status"] == "closed" and order["filled"]:
+        print(order["id"], order["filled"], order["average"])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

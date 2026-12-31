@@ -14,7 +14,7 @@ class bequant(hitbtc, ImplicitAPI):
             'id': 'bequant',
             'name': 'Bequant',
             'pro': True,
-            'countries': ['MT'],  # Malta
+            'countries': ['MT'],
             'has': {
                 'CORS': None,
                 'spot': True,
@@ -31,12 +31,8 @@ class bequant(hitbtc, ImplicitAPI):
                     'private': 'https://api.bequant.io/api/3',
                 },
                 'www': 'https://bequant.io',
-                'doc': [
-                    'https://api.bequant.io/',
-                ],
-                'fees': [
-                    'https://bequant.io/fees-and-limits',
-                ],
+                'doc': ['https://api.bequant.io/'],
+                'fees': ['https://bequant.io/fees-and-limits'],
                 'referral': 'https://bequant.io/referral/dd104e3bee7634ec',
             },
         })

@@ -20,8 +20,6 @@ async def example():
     while True:
         trades = await binance.watch_trades_for_symbols(symbols)
         print(trades)
-
     await binance.close()
-
 
 asyncio.run(example())

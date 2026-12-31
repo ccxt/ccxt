@@ -1,0 +1,85 @@
+---
+title: "How to calculate Bollinger Bands from OKX candles in Rust"
+description: "Fetch 15-minute ETH/USDT candles from OKX with fetch_ohlcv in Rust and compute 20-period Bollinger Bands with two standard deviations."
+author: CCXT Team
+date: 2026-12-03T10:37:00Z
+tags: [tutorials, rust, okx, indicators, ohlcv]
+---
+
+Bollinger Bands put a channel around a moving average, two standard deviations above and below it. The channel widens when the price is volatile and narrows when it is quiet. This program computes the bands on 15-minute ETH/USDT candles from OKX.
+
+The middle band is the mean of the last 20 closes. The standard deviation is the population form, dividing by 20, which is the convention for this indicator.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "ETH/USDT";
+    let period = 20;
+    let width = 2.0;
+
+    let mut exchange = Okx::new(None);
+    exchange.load_markets(false, ()).await?;
+    let mut candles = exchange
+        .fetch_ohlcv(symbol, Some("15m"), None, Some(100), Params::none())
+        .await?;
+    candles.pop(); // drop the candle that is still forming
+
+    if candles.len() < period {
+        return Err("not enough candles".into());
+    }
+    let window: Vec<f64> = candles[candles.len() - period..].iter().map(|c| c[4]).collect();
+    let mean = window.iter().sum::<f64>() / period as f64;
+    let variance = window.iter().map(|c| (c - mean).powi(2)).sum::<f64>() / period as f64;
+    let deviation = variance.sqrt();
+    let (upper, lower) = (mean + width * deviation, mean - width * deviation);
+    let close = window[period - 1];
+
+    let position = if close > upper {
+        "above the upper band"
+    } else if close < lower {
+        "below the lower band"
+    } else {
+        "inside the bands"
+    };
+    println!("{symbol} 15m Bollinger({period}, {width})");
+    println!("upper {upper:.2}  middle {mean:.2}  lower {lower:.2}");
+    println!("last close {close} is {position}");
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output shows the three bands and where the last close sits:
+
+```text
+ETH/USDT 15m Bollinger(20, 2)
+upper 1589.20  middle 1580.29  lower 1571.38
+last close 1571.59 is inside the bands
+```
+
+The values should be close to a Bollinger(20, 2) overlay on an OKX 15-minute chart. As with the other indicator examples, the forming candle is dropped first.
+
+A close outside a band means the price is unusually far from its recent average. It does not say which way the price goes next: in a strong trend the price can ride along a band for many candles.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

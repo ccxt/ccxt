@@ -30,17 +30,17 @@ function test_deposit_withdrawal($exchange, $skipped_properties, $method, $entry
         'updated' => 1502962946233,
         'fee' => array(),
     );
-    $empty_allowed_for = ['address', 'addressTo', 'addressFrom', 'tag', 'tagTo', 'tagFrom']; // below we still do assertion for to/from
+    $empty_allowed_for = array('address', 'addressTo', 'addressFrom', 'tag', 'tagTo', 'tagFrom'); // below we still do assertion for to/from
     assert_structure($exchange, $skipped_properties, $method, $entry, $format, $empty_allowed_for);
     assert_timestamp_and_datetime($exchange, $skipped_properties, $method, $entry, $now);
-    assert_currency_code($exchange, $skipped_properties, $method, $entry, $entry['currency'], $requested_code);
+    assert_currency_code($exchange, $skipped_properties, $method, $entry, ($entry)['currency'], $requested_code);
     assert_unified_network_code($exchange, $skipped_properties, $method, $entry, $exchange->safe_string($entry, 'network'));
     //
-    assert_in_array($exchange, $skipped_properties, $method, $entry, 'status', ['ok', 'pending', 'failed', 'rejected', 'canceled']);
-    assert_in_array($exchange, $skipped_properties, $method, $entry, 'type', ['deposit', 'withdrawal']);
+    assert_in_array($exchange, $skipped_properties, $method, $entry, 'status', array('ok', 'pending', 'failed', 'rejected', 'canceled'));
+    assert_in_array($exchange, $skipped_properties, $method, $entry, 'type', array('deposit', 'withdrawal'));
     assert_greater_or_equal($exchange, $skipped_properties, $method, $entry, 'amount', '0');
     assert_fee_structure($exchange, $skipped_properties, $method, $entry, 'fee');
-    if ($entry['type'] === 'deposit') {
+    if (($entry)['type'] === 'deposit') {
         assert_type($exchange, $skipped_properties, $entry, 'addressFrom', $format);
     } else {
         assert_type($exchange, $skipped_properties, $entry, 'addressTo', $format);

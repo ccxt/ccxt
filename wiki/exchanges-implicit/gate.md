@@ -1,6 +1,6 @@
 Every endpoint in `gate`'s `api` definition is exposed as an **implicit method** — a thin, generated wrapper around the raw exchange endpoint. Use these for exchange-specific functionality the [CCXT API](/docs/exchanges/gate) does not cover.
 
-These methods are available in every CCXT language — TypeScript, JavaScript, Python, PHP, C#, Go and Java. Call them by the camelCase name shown in the tables below (e.g. `publicWalletGetCurrencyChains`); Python and PHP use the snake_case form (`public_wallet_get_currency_chains`), and Go uses the PascalCase form (`PublicWalletGetCurrencyChains`). Switch tabs for the call in each language:
+These methods are available in every CCXT language — TypeScript, JavaScript, Python, PHP, C#, Go and Java. Call them by the camelCase name shown in the tables below (e.g. `publicStockGetSymbols`); Python and PHP use the snake_case form (`public_stock_get_symbols`), and Go uses the PascalCase form (`PublicStockGetSymbols`). Switch tabs for the call in each language:
 
 <!-- tabs:start -->
 
@@ -8,7 +8,7 @@ These methods are available in every CCXT language — TypeScript, JavaScript, P
 
 ```javascript
 const gate = new ccxt.gate ();
-const response = await gate.publicWalletGetCurrencyChains (params);
+const response = await gate.publicStockGetSymbols (params);
 ```
 
 #### **TypeScript**
@@ -16,7 +16,7 @@ const response = await gate.publicWalletGetCurrencyChains (params);
 ```typescript
 import ccxt from 'ccxt';
 const gate = new ccxt.gate ();
-const response = await gate.publicWalletGetCurrencyChains (params);
+const response = await gate.publicStockGetSymbols (params);
 ```
 
 #### **Python**
@@ -24,14 +24,14 @@ const response = await gate.publicWalletGetCurrencyChains (params);
 ```python
 import ccxt
 gate = ccxt.gate()
-response = gate.public_wallet_get_currency_chains(params)
+response = gate.public_stock_get_symbols(params)
 ```
 
 #### **PHP**
 
 ```php
 $gate = new \ccxt\gate();
-$response = $gate->public_wallet_get_currency_chains($params);
+$response = $gate->public_stock_get_symbols($params);
 ```
 
 #### **C#**
@@ -39,14 +39,14 @@ $response = $gate->public_wallet_get_currency_chains($params);
 ```csharp
 using ccxt;
 var gate = new Gate();
-var response = await gate.publicWalletGetCurrencyChains(parameters);
+var response = await gate.publicStockGetSymbols(parameters);
 ```
 
 #### **Go**
 
 ```go
 gate := ccxt.NewGate(nil)
-response := <-gate.PublicWalletGetCurrencyChains(params)
+response := <-gate.PublicStockGetSymbols(params)
 ```
 
 <!-- tabs:end -->
@@ -55,12 +55,21 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 
 📚 **Official gate API documentation:** [gate.com](https://www.gate.com/docs/developers/apiv4/en)
 
-> 395 implicit endpoints across 2 access groups.
+> 466 implicit endpoints across 2 access groups.
 
 ## public
 
 | Method | HTTP | Endpoint | Cost |
 | --- | --- | --- | --- |
+| `publicStockGetSymbols` | GET | `symbols` | 4 |
+| `publicStockGetSymbolsDetail` | GET | `symbols/detail` | 4 |
+| `publicStockGetMarketSymbolOrderbook` | GET | `market/{symbol}/orderbook` | 4 |
+| `publicStockGetExchanges` | GET | `exchanges` | 4 |
+| `publicStockGetFeeRate` | GET | `fee-rate` | 4 |
+| `publicCrossexGetRuleSymbols` | GET | `rule/symbols` | 1 |
+| `publicCrossexGetRuleOpenCapacity` | GET | `rule/open_capacity` | 1 |
+| `publicCrossexGetRuleRiskLimits` | GET | `rule/risk_limits` | 1 |
+| `publicCrossexGetTransfersCoin` | GET | `transfers/coin` | 1 |
 | `publicWalletGetCurrencyChains` | GET | `currency_chains` | 1 |
 | `publicUnifiedGetCurrencies` | GET | `currencies` | 1 |
 | `publicUnifiedGetHistoryLoanRate` | GET | `history_loan_rate` | 1 |
@@ -136,6 +145,66 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 
 | Method | HTTP | Endpoint | Cost |
 | --- | --- | --- | --- |
+| `privateStockGetUsersAssets` | GET | `users/assets` | 4 |
+| `privateStockGetOrders` | GET | `orders` | 4 |
+| `privateStockGetOrdersHistory` | GET | `orders/history` | 4 |
+| `privateStockGetOrdersDeals` | GET | `orders/deals` | 4 |
+| `privateStockGetPositions` | GET | `positions` | 4 |
+| `privateStockGetTransactions` | GET | `transactions` | 4 |
+| `privateStockGetUsersBalanceRecords` | GET | `users/balance-records` | 4 |
+| `privateStockPostOrders` | POST | `orders` | 4 |
+| `privateStockPostPositionsClose` | POST | `positions/close` | 4 |
+| `privateStockPostTransactions` | POST | `transactions` | 4 |
+| `privateStockPutUsersMarginFeature` | PUT | `users/margin-feature` | 4 |
+| `privateStockPutOrdersOrderId` | PUT | `orders/{order_id}` | 4 |
+| `privateStockDeleteOrders` | DELETE | `orders` | 4 |
+| `privateStockDeleteOrdersOrderId` | DELETE | `orders/{order_id}` | 4 |
+| `privateCrossexGetTransfers` | GET | `transfers` | 1 |
+| `privateCrossexGetOrdersOrderId` | GET | `orders/{order_id}` | 1 |
+| `privateCrossexGetAccounts` | GET | `accounts` | 1 |
+| `privateCrossexGetPositionsLeverage` | GET | `positions/leverage` | 1 |
+| `privateCrossexGetMarginPositionsLeverage` | GET | `margin_positions/leverage` | 1 |
+| `privateCrossexGetPositionsMarginMode` | GET | `positions/margin_mode` | 1 |
+| `privateCrossexGetInterestRate` | GET | `interest_rate` | 1 |
+| `privateCrossexGetFee` | GET | `fee` | 1 |
+| `privateCrossexGetPositions` | GET | `positions` | 1 |
+| `privateCrossexGetSecurityPositions` | GET | `security_positions` | 1 |
+| `privateCrossexGetMarginPositions` | GET | `margin_positions` | 1 |
+| `privateCrossexGetAdlRank` | GET | `adl_rank` | 1 |
+| `privateCrossexGetOpenOrders` | GET | `open_orders` | 1 |
+| `privateCrossexGetHistoryOrders` | GET | `history_orders` | 1 |
+| `privateCrossexGetHistoryPositions` | GET | `history_positions` | 1 |
+| `privateCrossexGetHistoryMarginPositions` | GET | `history_margin_positions` | 1 |
+| `privateCrossexGetHistoryMarginInterests` | GET | `history_margin_interests` | 1 |
+| `privateCrossexGetHistoryTrades` | GET | `history_trades` | 1 |
+| `privateCrossexGetAccountBook` | GET | `account_book` | 1 |
+| `privateCrossexGetCoinDiscountRate` | GET | `coin_discount_rate` | 1 |
+| `privateCrossexGetMarketTickers` | GET | `market/tickers` | 20 |
+| `privateCrossexGetMarketFundingInfo` | GET | `market/funding_info` | 20 |
+| `privateCrossexGetPredictionRuleSymbols` | GET | `prediction/rule/symbols` | 1 |
+| `privateCrossexGetFundAccounts` | GET | `fund_accounts` | 1 |
+| `privateCrossexGetFundAccountBook` | GET | `fund_account_book` | 1 |
+| `privateCrossexGetPredictionOrdersOrderId` | GET | `prediction/orders/{order_id}` | 1 |
+| `privateCrossexGetPredictionOpenOrders` | GET | `prediction/open_orders` | 1 |
+| `privateCrossexGetPredictionHistoryOrders` | GET | `prediction/history_orders` | 1 |
+| `privateCrossexGetPredictionHistoryTrades` | GET | `prediction/history_trades` | 1 |
+| `privateCrossexGetPredictionPositions` | GET | `prediction/positions` | 1 |
+| `privateCrossexGetPredictionHistoryPositions` | GET | `prediction/history_positions` | 1 |
+| `privateCrossexPostTransfers` | POST | `transfers` | 20 |
+| `privateCrossexPostOrders` | POST | `orders` | 2 |
+| `privateCrossexPostBatchCancelOrders` | POST | `batch_cancel_orders` | 2 |
+| `privateCrossexPostConvertQuote` | POST | `convert/quote` | 20 |
+| `privateCrossexPostConvertOrders` | POST | `convert/orders` | 20 |
+| `privateCrossexPostPositionsLeverage` | POST | `positions/leverage` | 2 |
+| `privateCrossexPostMarginPositionsLeverage` | POST | `margin_positions/leverage` | 2 |
+| `privateCrossexPostPosition` | POST | `position` | 20 |
+| `privateCrossexPostPositionsMarginMode` | POST | `positions/margin_mode` | 2 |
+| `privateCrossexPostPositionsMargin` | POST | `positions/margin` | 2 |
+| `privateCrossexPostPredictionOrders` | POST | `prediction/orders` | 2 |
+| `privateCrossexPutOrdersOrderId` | PUT | `orders/{order_id}` | 2 |
+| `privateCrossexPutAccounts` | PUT | `accounts` | 12 |
+| `privateCrossexDeleteOrdersOrderId` | DELETE | `orders/{order_id}` | 2 |
+| `privateCrossexDeletePredictionOrdersOrderId` | DELETE | `prediction/orders/{order_id}` | 2 |
 | `privateWithdrawalsPostWithdrawals` | POST | `withdrawals` | 20 |
 | `privateWithdrawalsPostPush` | POST | `push` | 1 |
 | `privateWithdrawalsDeleteWithdrawalsWithdrawalId` | DELETE | `withdrawals/{withdrawal_id}` | 1 |
@@ -316,6 +385,7 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 | `privateFuturesPostSettleAutoorderV1ChaseStop` | POST | `{settle}/autoorder/v1/chase/stop` | 0.4 |
 | `privateFuturesPostSettleAutoorderV1ChaseStopAll` | POST | `{settle}/autoorder/v1/chase/stop_all` | 0.4 |
 | `privateFuturesPutSettleOrdersOrderId` | PUT | `{settle}/orders/{order_id}` | 1 |
+| `privateFuturesPutSettlePriceOrdersAmendOrderId` | PUT | `{settle}/price_orders/amend/{order_id}` | 1 |
 | `privateFuturesPutSettlePriceOrdersOrderId` | PUT | `{settle}/price_orders/{order_id}` | 1 |
 | `privateFuturesDeleteSettleOrders` | DELETE | `{settle}/orders` | 0.26666666666666666 |
 | `privateFuturesDeleteSettleOrdersOrderId` | DELETE | `{settle}/orders/{order_id}` | 0.26666666666666666 |
@@ -446,6 +516,7 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 | `privateRebateGetPartnerDataAggregated` | GET | `partner/data/aggregated` | 1.3333333333333333 |
 | `privateOtcGetGetUserDefBank` | GET | `get_user_def_bank` | 1 |
 | `privateOtcGetOrderList` | GET | `order/list` | 1 |
+| `privateOtcGetStableCoinOrderDetail` | GET | `stable_coin/order/detail` | 1 |
 | `privateOtcGetStableCoinOrderList` | GET | `stable_coin/order/list` | 1 |
 | `privateOtcGetOrderDetail` | GET | `order/detail` | 1 |
 | `privateOtcGetBankList` | GET | `bank/list` | 1 |

@@ -6,7 +6,7 @@
 
 import testSharedMethods from './base/test.sharedMethods.js';
 async function testFeatures(exchange, skippedProperties) {
-    const marketTypes = ['spot', 'swap', 'future', 'option'];
+    const marketTypes = ['spot', 'swap', 'cfd', 'future', 'option'];
     const subTypes = ['linear', 'inverse'];
     const features = exchange.features;
     const keys = Object.keys(features);

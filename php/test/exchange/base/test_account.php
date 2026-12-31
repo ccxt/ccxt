@@ -13,10 +13,11 @@ function test_account($exchange, $skipped_properties, $method, $entry) {
     $format = array(
         'info' => array(),
         'code' => 'BTC',
+        // 'name': 'account name', // todo
         'type' => 'spot',
         'id' => '12345',
     );
-    $empty_allowed_for = ['code', 'id'];
+    $empty_allowed_for = array('code', 'id');
     assert_structure($exchange, $skipped_properties, $method, $entry, $format, $empty_allowed_for);
-    assert_currency_code($exchange, $skipped_properties, $method, $entry, $entry['code']);
+    assert_currency_code($exchange, $skipped_properties, $method, $entry, ($entry)['code']);
 }

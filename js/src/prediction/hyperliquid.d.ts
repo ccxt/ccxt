@@ -173,7 +173,7 @@ export default class hyperliquid extends Exchange {
      * @param {object} [market] the market the candle belongs to
      * @returns {int[]} a candle ordered as timestamp, open, high, low, close, volume
      */
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name hyperliquid#fetchBalance
@@ -360,13 +360,13 @@ export default class hyperliquid extends Exchange {
      * @returns {object} an event structure
      */
     parseEvent(raw: Dict): PredictionEvent;
-    amountToPrecision(outcome: Str, amount: any): string;
-    priceToPrecision(outcome: Str, price: any): string;
-    hashMessage(message: any): string;
+    amountToPrecision(outcome: Str, amount: Num | Str): string;
+    priceToPrecision(outcome: Str, price: Num | Str): string;
+    hashMessage(message: string | Uint8Array): string;
     signHash(hash: string, privateKey: string): Dict;
-    signMessage(message: any, privateKey: string): Dict;
-    constructPhantomAgent(hash: any, isTestnet?: boolean): Dict;
-    actionHash(action: Dict, vaultAddress: Str, nonce: number): any;
+    signMessage(message: string | Uint8Array, privateKey: string): Dict;
+    constructPhantomAgent(hash: Uint8Array, isTestnet?: boolean): Dict;
+    actionHash(action: Dict, vaultAddress: Str, nonce: number): Uint8Array;
     signL1Action(action: Dict, nonce: number, vaultAddress?: Str): Dict;
     signUserSignedAction(messageTypes: Dict, message: Dict): Dict;
     buildApproveBuilderFeeSig(message: Dict): Dict;
@@ -379,18 +379,13 @@ export default class hyperliquid extends Exchange {
      * @param {string} maxFeeRate the maximum builder fee rate to approve, e.g. '0%'
      * @returns {object} the raw exchange response
      */
-    approveBuilderFee(builder: string, maxFeeRate: string): Promise<any>;
-    initializeClient(): Promise<any>;
+    approveBuilderFee(builder: string, maxFeeRate: string): Promise<Dict>;
+    initializeClient(): Promise<void>;
     handlePublicAddress(methodName: string, params: Dict): [Str, Dict];
     formatVaultAddress(address?: Str): Str;
-    sign(path: string, api?: string[], method?: string, params?: Dict): {
-        url: string;
-        method: string;
-        body: Str;
-        headers: NullableDict;
-    };
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
-    calculateRateLimiterCost(api: string[], method: string, path: string, params: Dict, config?: Dict): any;
+    sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
+    calculateRateLimiterCost(api: string[], method: string, path: string, params: Dict, config?: Dict): Num;
     /**
      * @ignore
      * @method

@@ -1,0 +1,79 @@
+---
+title: "How to fetch recent trades from Bybit in Rust"
+description: "Read the latest public BTC/USDT trades from Bybit with fetch_trades in Rust and total the taker buy and sell volume."
+author: CCXT Team
+date: 2026-12-23T16:47:00Z
+tags: [tutorials, rust, bybit, trades, market-data]
+---
+
+The public trade feed shows every execution on a market: when it happened, at what price, for how much, and which side took liquidity. This program reads the most recent BTC/USDT spot trades on Bybit and adds up the taker buy and sell volume.
+
+`fetch_trades` returns a `Vec<Trade>`. Price, amount and side are `Option`s, because an exchange can leave a field out.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bybit, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Bybit::new(None);
+    exchange.load_markets(false, ()).await?;
+    let trades = exchange
+        .fetch_trades(symbol, None, Some(60), Params::none())
+        .await?;
+
+    let (mut bought, mut sold) = (0.0, 0.0);
+    for t in &trades {
+        let (Some(price), Some(amount)) = (t.price, t.amount) else {
+            continue;
+        };
+        match t.side.as_deref() {
+            Some("buy") => bought += amount,
+            Some("sell") => sold += amount,
+            _ => {}
+        }
+        println!(
+            "{} {:<4} {:>12.2} {:.6}",
+            t.datetime.as_deref().unwrap_or("-"),
+            t.side.as_deref().unwrap_or("-"),
+            price,
+            amount
+        );
+    }
+    println!("{} trades: taker bought {bought:.4} BTC, taker sold {sold:.4} BTC", trades.len());
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+Each line is one trade, followed by the totals:
+
+```text
+2026-12-30T15:48:27.719Z buy      48937.20 0.006311
+2026-12-30T15:48:27.722Z buy      48937.20 0.004188
+60 trades: taker bought 0.9718 BTC, taker sold 0.0391 BTC
+```
+
+`side` is the taker's side: a `buy` lifted an ask and a `sell` hit a bid. Bybit returns at most 60 recent trades for a spot market, which is why the limit is 60. Sixty trades can span less than a second on a busy market, so treat the totals as a snapshot. For a longer window, collect trades over time with the WebSocket feed instead of calling this repeatedly.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

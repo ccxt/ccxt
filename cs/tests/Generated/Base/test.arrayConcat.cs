@@ -7,11 +7,11 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testArrayConcat()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            AssertDeepEqual(exchange, null, "testArrayConcat", exchange.arrayConcat(new List<object>() {"b"}, new List<object>() {"a", "c"}), new List<object>() {"b", "a", "c"});
-        }
+    public void testArrayConcat()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        AssertDeepEqual(exchange, null, "testArrayConcat", exchange.arrayConcat(new List<object> {"b"}, new List<object> {"a", "c"}), new List<object> {"b", "a", "c"});
+    }
 }

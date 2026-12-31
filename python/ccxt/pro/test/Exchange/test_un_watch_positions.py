@@ -18,7 +18,6 @@ async def create_order_after_delay(exchange):
     await exchange.sleep(3000)
     await exchange.create_order('BTC/USDT:USDT', 'market', 'buy', 0.001)
 
-
 async def test_un_watch_positions(exchange, skipped_properties, symbol):
     method = 'unWatchPositions'
     exchange.set_sandbox_mode(True)
@@ -64,7 +63,8 @@ async def test_un_watch_positions(exchange, skipped_properties, symbol):
     except Exception as e:
         if not test_shared_methods.is_temporary_failure(e):
             raise e
-        raise Error(exchange.id + ' ' + method + ' failed to resubscribe after unwatch, indicating potential cleanup issues')
+        # If resubscription fails, it might indicate the unwatch didn't work properly
+        raise Exception(exchange.id + ' ' + method + ' failed to resubscribe after unwatch, indicating potential cleanup issues')
     # Verify resubscription works
     assert isinstance(resubscribe_response, list), exchange.id + ' ' + method + ' must allow resubscription after unwatch, returned ' + exchange.json(resubscribe_response)
     return True

@@ -7,13 +7,13 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testSum()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            // AssertDeepEqual (exchange, undefined, 'testSum', exchange.sum (), undefined); // todo: bugs in py
-            AssertDeepEqual(exchange, null, "testSum", exchange.sum(2), 2);
-            AssertDeepEqual(exchange, null, "testSum", exchange.sum(2, 30, 400), 432);
-        }
+    public void testSum()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        // testSharedMethods.assertDeepEqual (exchange, undefined, 'testSum', exchange.sum (), undefined); // todo: bugs in py
+        AssertDeepEqual(exchange, null, "testSum", exchange.sum(2), 2);
+        AssertDeepEqual(exchange, null, "testSum", exchange.sum(2, 30, 400), 432);
+    }
 }

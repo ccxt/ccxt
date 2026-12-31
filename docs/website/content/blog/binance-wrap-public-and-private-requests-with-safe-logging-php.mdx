@@ -1,0 +1,63 @@
+---
+title: "How to log Binance API requests safely in PHP"
+description: "Use CCXT fetch_balance in PHP on Binance. Separate account access from the public ticker method."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, php, binance, security]
+---
+
+Separate account access from the public ticker method. Log exception class names without headers or signed URLs.
+
+In CCXT, `fetch_balance` returns the wallet amounts grouped by currency.
+
+## Run the example
+
+Save the code as `example.php`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. Use a read-only key.
+
+```bash
+composer require ccxt/ccxt
+```
+
+```php
+<?php
+require __DIR__ . '/vendor/autoload.php';
+$e = new \ccxt\binance([
+    'apiKey' => getenv('BINANCE_API_KEY'),
+    'secret' => getenv('BINANCE_SECRET'),
+]);
+$s = 'BTC/USDT';
+class Reader
+{
+    public function __construct(private $client) {}
+    public function price($pair)
+    {
+        return $this->client->fetch_ticker($pair)['last'];
+    }
+    public function verify()
+    {
+        try {
+            $this->client->fetch_balance();
+            return true;
+        } catch (\ccxt\BaseError $err) {
+            error_log(get_class($err));
+            return false;
+        }
+    }
+}
+$reader = new Reader($e);
+print_r([$reader->price($s), $reader->verify()]);
+```
+
+```bash
+php example.php
+```
+
+## Check the result
+
+Keep credentials and signed request data out of logs. If a private read fails, check the selected account, network, key permissions and local clock before rotating the key.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

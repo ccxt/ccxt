@@ -7,27 +7,21 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchMarketLeverageTiersAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchMarketLeverageTiersBody(ch, exchange, skippedProperties, symbol)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchMarketLeverageTiers"
+		outcome1 := <-exchange.FetchMarketLeverageTiersAsync(symbol)
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
+		}
+		tiers := ccxt.LeverageTiersToList(outcome1.Value)
+		AssertNonEmtpyArray(exchange, skippedProperties, method, tiers, symbol)
+		for j := 0; j < len(tiers); j++ {
+			TestLeverageTier(exchange, skippedProperties, method, tiers[j])
+		}
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
 	return ch
-}
-func testFetchMarketLeverageTiersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchMarketLeverageTiers"
-
-	r := <-exchange.FetchMarketLeverageTiersAsync(symbol)
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var tiers []any = nil
-	if r.Value != nil {
-		tiers = ccxt.LeverageTiersToList(r.Value)
-	}
-	AssertNonEmtpyArray(exchange, skippedProperties, method, tiers, symbol)
-	for j := 0; j < len(tiers); j++ {
-		TestLeverageTier(exchange, skippedProperties, method, tiers[j])
-	}
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
 }

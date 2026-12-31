@@ -12,62 +12,166 @@ include_once (__DIR__.'/../../../../ccxt.php');
 // --------------------------------------------------------------------------------------------------------------------
 function test_ws_order_book() {
     $order_book_input = array(
-        'bids' => [[10, 10], [9.1, 11], [8.2, 12], [7.3, 13], [6.4, 14], [4.5, 13], [4.5, 0]],
-        'asks' => [[16.6, 10], [15.5, 11], [14.4, 12], [13.3, 13], [12.2, 14], [11.1, 13]],
+        'bids' => array(
+            array(10, 10),
+            array(9.1, 11),
+            array(8.2, 12),
+            array(7.3, 13),
+            array(6.4, 14),
+            array(4.5, 13),
+            array(4.5, 0),
+        ),
+        'asks' => array(
+            array(16.6, 10),
+            array(15.5, 11),
+            array(14.4, 12),
+            array(13.3, 13),
+            array(12.2, 14),
+            array(11.1, 13),
+        ),
         'timestamp' => 1574827239000,
         'nonce' => 69,
         'symbol' => null,
     );
     $order_book_target = array(
-        'bids' => [[10, 10], [9.1, 11], [8.2, 12], [7.3, 13], [6.4, 14]],
-        'asks' => [[11.1, 13], [12.2, 14], [13.3, 13], [14.4, 12], [15.5, 11], [16.6, 10]],
+        'bids' => array(
+            array(10, 10),
+            array(9.1, 11),
+            array(8.2, 12),
+            array(7.3, 13),
+            array(6.4, 14),
+        ),
+        'asks' => array(
+            array(11.1, 13),
+            array(12.2, 14),
+            array(13.3, 13),
+            array(14.4, 12),
+            array(15.5, 11),
+            array(16.6, 10),
+        ),
         'timestamp' => 1574827239000,
         'datetime' => '2019-11-27T04:00:39.000Z',
         'nonce' => 69,
         'symbol' => null,
     );
     $store_bid = array(
-        'bids' => [[10, 10], [9.1, 11], [8.2, 12], [7.3, 13], [6.4, 14], [3, 4]],
-        'asks' => [[11.1, 13], [12.2, 14], [13.3, 13], [14.4, 12], [15.5, 11], [16.6, 10]],
+        'bids' => array(
+            array(10, 10),
+            array(9.1, 11),
+            array(8.2, 12),
+            array(7.3, 13),
+            array(6.4, 14),
+            array(3, 4),
+        ),
+        'asks' => array(
+            array(11.1, 13),
+            array(12.2, 14),
+            array(13.3, 13),
+            array(14.4, 12),
+            array(15.5, 11),
+            array(16.6, 10),
+        ),
         'timestamp' => 1574827239000,
         'datetime' => '2019-11-27T04:00:39.000Z',
         'nonce' => 69,
         'symbol' => null,
     );
     $limited_order_book_target = array(
-        'bids' => [[10, 10], [9.1, 11], [8.2, 12], [7.3, 13], [6.4, 14]],
-        'asks' => [[11.1, 13], [12.2, 14], [13.3, 13], [14.4, 12], [15.5, 11]],
+        'bids' => array(
+            array(10, 10),
+            array(9.1, 11),
+            array(8.2, 12),
+            array(7.3, 13),
+            array(6.4, 14),
+        ),
+        'asks' => array(
+            array(11.1, 13),
+            array(12.2, 14),
+            array(13.3, 13),
+            array(14.4, 12),
+            array(15.5, 11),
+        ),
         'timestamp' => 1574827239000,
         'datetime' => '2019-11-27T04:00:39.000Z',
         'nonce' => 69,
         'symbol' => null,
     );
     $limited_deleted_order_book_target = array(
-        'bids' => [[10, 10], [9.1, 11], [8.2, 12], [7.3, 13], [6.4, 14]],
-        'asks' => [[11.1, 13], [12.2, 14], [13.3, 13], [14.4, 12]],
+        'bids' => array(
+            array(10, 10),
+            array(9.1, 11),
+            array(8.2, 12),
+            array(7.3, 13),
+            array(6.4, 14),
+        ),
+        'asks' => array(
+            array(11.1, 13),
+            array(12.2, 14),
+            array(13.3, 13),
+            array(14.4, 12),
+        ),
         'timestamp' => 1574827239000,
         'datetime' => '2019-11-27T04:00:39.000Z',
         'nonce' => 69,
         'symbol' => null,
     );
     $indexed_order_book_input = array(
-        'bids' => [[10, 10, '1234'], [9.1, 11, '1235'], [8.2, 12, '1236'], [7.3, 13, '1237'], [6.4, 14, '1238'], [4.5, 13, '1239']],
-        'asks' => [[16.6, 10, '1240'], [15.5, 11, '1241'], [14.4, 12, '1242'], [13.3, 13, '1243'], [12.2, 14, '1244'], [11.1, 13, '1244']],
+        'bids' => array(
+            array(10, 10, '1234'),
+            array(9.1, 11, '1235'),
+            array(8.2, 12, '1236'),
+            array(7.3, 13, '1237'),
+            array(6.4, 14, '1238'),
+            array(4.5, 13, '1239'),
+        ),
+        'asks' => array(
+            array(16.6, 10, '1240'),
+            array(15.5, 11, '1241'),
+            array(14.4, 12, '1242'),
+            array(13.3, 13, '1243'),
+            array(12.2, 14, '1244'),
+            array(11.1, 13, '1244'),
+        ),
         'timestamp' => 1574827239000,
         'nonce' => 69,
         'symbol' => null,
     );
     $indexed_order_book_target = array(
-        'bids' => [[10, 10, '1234'], [9.1, 11, '1235'], [8.2, 12, '1236'], [7.3, 13, '1237'], [6.4, 14, '1238'], [4.5, 13, '1239']],
-        'asks' => [[11.1, 13, '1244'], [13.3, 13, '1243'], [14.4, 12, '1242'], [15.5, 11, '1241'], [16.6, 10, '1240']],
+        'bids' => array(
+            array(10, 10, '1234'),
+            array(9.1, 11, '1235'),
+            array(8.2, 12, '1236'),
+            array(7.3, 13, '1237'),
+            array(6.4, 14, '1238'),
+            array(4.5, 13, '1239'),
+        ),
+        'asks' => array(
+            array(11.1, 13, '1244'),
+            array(13.3, 13, '1243'),
+            array(14.4, 12, '1242'),
+            array(15.5, 11, '1241'),
+            array(16.6, 10, '1240'),
+        ),
         'timestamp' => 1574827239000,
         'datetime' => '2019-11-27T04:00:39.000Z',
         'nonce' => 69,
         'symbol' => null,
     );
     $limited_indexed_order_book_target = array(
-        'bids' => [[10, 10, '1234'], [9.1, 11, '1235'], [8.2, 12, '1236'], [7.3, 13, '1237'], [6.4, 14, '1238']],
-        'asks' => [[11.1, 13, '1244'], [13.3, 13, '1243'], [14.4, 12, '1242'], [15.5, 11, '1241'], [16.6, 10, '1240']],
+        'bids' => array(
+            array(10, 10, '1234'),
+            array(9.1, 11, '1235'),
+            array(8.2, 12, '1236'),
+            array(7.3, 13, '1237'),
+            array(6.4, 14, '1238'),
+        ),
+        'asks' => array(
+            array(11.1, 13, '1244'),
+            array(13.3, 13, '1243'),
+            array(14.4, 12, '1242'),
+            array(15.5, 11, '1241'),
+            array(16.6, 10, '1240'),
+        ),
         'timestamp' => 1574827239000,
         'datetime' => '2019-11-27T04:00:39.000Z',
         'nonce' => 69,
@@ -114,47 +218,129 @@ function test_ws_order_book() {
     //     'symbol': undefined,
     // };
     $overwrite1234 = array(
-        'bids' => [[9.1, 11, '1235'], [9, 3, '1231'], [9, 1, '1232'], [8.2, 12, '1236'], [7.3, 13, '1237'], [6.4, 14, '1238'], [4.5, 13, '1239'], [4, 2, '12399']],
-        'asks' => [[11.1, 13, '1244'], [13.3, 13, '1243'], [14.4, 12, '1242'], [15.5, 11, '1241'], [16.6, 10, '1240']],
+        'bids' => array(
+            array(9.1, 11, '1235'),
+            array(9, 3, '1231'),
+            array(9, 1, '1232'),
+            array(8.2, 12, '1236'),
+            array(7.3, 13, '1237'),
+            array(6.4, 14, '1238'),
+            array(4.5, 13, '1239'),
+            array(4, 2, '12399'),
+        ),
+        'asks' => array(
+            array(11.1, 13, '1244'),
+            array(13.3, 13, '1243'),
+            array(14.4, 12, '1242'),
+            array(15.5, 11, '1241'),
+            array(16.6, 10, '1240'),
+        ),
         'timestamp' => 1574827239000,
         'datetime' => '2019-11-27T04:00:39.000Z',
         'nonce' => 69,
         'symbol' => null,
     );
     $overwrite1244 = array(
-        'bids' => [[10, 10, '1234'], [9.1, 11, '1235'], [8.2, 12, '1236'], [7.3, 13, '1237'], [6.4, 14, '1238'], [4.5, 13, '1239']],
-        'asks' => [[13.3, 13, '1243'], [13.5, 13, '1244'], [14.4, 12, '1242'], [15.5, 11, '1241'], [16.6, 10, '1240']],
+        'bids' => array(
+            array(10, 10, '1234'),
+            array(9.1, 11, '1235'),
+            array(8.2, 12, '1236'),
+            array(7.3, 13, '1237'),
+            array(6.4, 14, '1238'),
+            array(4.5, 13, '1239'),
+        ),
+        'asks' => array(
+            array(13.3, 13, '1243'),
+            array(13.5, 13, '1244'),
+            array(14.4, 12, '1242'),
+            array(15.5, 11, '1241'),
+            array(16.6, 10, '1240'),
+        ),
         'timestamp' => 1574827239000,
         'datetime' => '2019-11-27T04:00:39.000Z',
         'nonce' => 69,
         'symbol' => null,
     );
     $counted_order_book_input = array(
-        'bids' => [[10, 10, 1], [9.1, 11, 1], [8.2, 12, 1], [7.3, 13, 1], [7.3, 0, 1], [6.4, 14, 5], [4.5, 13, 5], [4.5, 13, 1], [4.5, 13, 0]],
-        'asks' => [[16.6, 10, 1], [15.5, 11, 1], [14.4, 12, 1], [13.3, 13, 3], [12.2, 14, 3], [11.1, 13, 3], [11.1, 13, 12]],
+        'bids' => array(
+            array(10, 10, 1),
+            array(9.1, 11, 1),
+            array(8.2, 12, 1),
+            array(7.3, 13, 1),
+            array(7.3, 0, 1),
+            array(6.4, 14, 5),
+            array(4.5, 13, 5),
+            array(4.5, 13, 1),
+            array(4.5, 13, 0),
+        ),
+        'asks' => array(
+            array(16.6, 10, 1),
+            array(15.5, 11, 1),
+            array(14.4, 12, 1),
+            array(13.3, 13, 3),
+            array(12.2, 14, 3),
+            array(11.1, 13, 3),
+            array(11.1, 13, 12),
+        ),
         'timestamp' => 1574827239000,
         'nonce' => 69,
         'symbol' => null,
     );
     $counted_order_book_target = array(
-        'bids' => [[10, 10, 1], [9.1, 11, 1], [8.2, 12, 1], [6.4, 14, 5]],
-        'asks' => [[11.1, 13, 12], [12.2, 14, 3], [13.3, 13, 3], [14.4, 12, 1], [15.5, 11, 1], [16.6, 10, 1]],
+        'bids' => array(
+            array(10, 10, 1),
+            array(9.1, 11, 1),
+            array(8.2, 12, 1),
+            array(6.4, 14, 5),
+        ),
+        'asks' => array(
+            array(11.1, 13, 12),
+            array(12.2, 14, 3),
+            array(13.3, 13, 3),
+            array(14.4, 12, 1),
+            array(15.5, 11, 1),
+            array(16.6, 10, 1),
+        ),
         'timestamp' => 1574827239000,
         'datetime' => '2019-11-27T04:00:39.000Z',
         'nonce' => 69,
         'symbol' => null,
     );
     $stored_counted_orderbook_target = array(
-        'bids' => [[10, 10, 1], [9.1, 11, 1], [8.2, 12, 1], [6.4, 14, 5], [1, 1, 6]],
-        'asks' => [[11.1, 13, 12], [12.2, 14, 3], [13.3, 13, 3], [14.4, 12, 1], [15.5, 11, 1], [16.6, 10, 1]],
+        'bids' => array(
+            array(10, 10, 1),
+            array(9.1, 11, 1),
+            array(8.2, 12, 1),
+            array(6.4, 14, 5),
+            array(1, 1, 6),
+        ),
+        'asks' => array(
+            array(11.1, 13, 12),
+            array(12.2, 14, 3),
+            array(13.3, 13, 3),
+            array(14.4, 12, 1),
+            array(15.5, 11, 1),
+            array(16.6, 10, 1),
+        ),
         'timestamp' => 1574827239000,
         'datetime' => '2019-11-27T04:00:39.000Z',
         'nonce' => 69,
         'symbol' => null,
     );
     $limited_counted_order_book_target = array(
-        'bids' => [[10, 10, 1], [9.1, 11, 1], [8.2, 12, 1], [6.4, 14, 5]],
-        'asks' => [[11.1, 13, 12], [12.2, 14, 3], [13.3, 13, 3], [14.4, 12, 1], [15.5, 11, 1]],
+        'bids' => array(
+            array(10, 10, 1),
+            array(9.1, 11, 1),
+            array(8.2, 12, 1),
+            array(6.4, 14, 5),
+        ),
+        'asks' => array(
+            array(11.1, 13, 12),
+            array(12.2, 14, 3),
+            array(13.3, 13, 3),
+            array(14.4, 12, 1),
+            array(15.5, 11, 1),
+        ),
         'timestamp' => 1574827239000,
         'datetime' => '2019-11-27T04:00:39.000Z',
         'nonce' => 69,
@@ -240,20 +426,20 @@ function test_ws_order_book() {
     $indexed_order_book->limit();
     assert(equals($indexed_order_book, $indexed_order_book_target));
     $indexed_bids = $indexed_order_book['bids'];
-    $indexed_bids->store_array([1000, 0, '12345']);
+    $indexed_bids->store_array(array(1000, 0, '12345'));
     assert(equals($indexed_order_book, $indexed_order_book_target));
-    $indexed_bids->store_array([10, 0, '1234']);
-    $indexed_bids->store_array([10, 2, '1231']);
-    $indexed_bids->store_array([10, 1, '1232']);
-    $indexed_bids->store_array([4, 2, '12399']);
-    $indexed_bids->store_array([9, 2, '1231']);
-    $indexed_bids->store_array([9, 3, '1231']);
-    $indexed_bids->store_array([9, 1, '1232']);
+    $indexed_bids->store_array(array(10, 0, '1234'));
+    $indexed_bids->store_array(array(10, 2, '1231'));
+    $indexed_bids->store_array(array(10, 1, '1232'));
+    $indexed_bids->store_array(array(4, 2, '12399'));
+    $indexed_bids->store_array(array(9, 2, '1231'));
+    $indexed_bids->store_array(array(9, 3, '1231'));
+    $indexed_bids->store_array(array(9, 1, '1232'));
     $indexed_order_book->limit();
     assert(equals($indexed_order_book, $overwrite1234));
     $indexed_order_book = new IndexedOrderBook($indexed_order_book_input);
     $indexed_asks = $indexed_order_book['asks'];
-    $indexed_asks->store_array([13.5, 13, '1244']);
+    $indexed_asks->store_array(array(13.5, 13, '1244'));
     $indexed_order_book->limit();
     assert(equals($indexed_order_book, $overwrite1244));
     // --------------------------------------------------------------------------------------------------------------------
@@ -262,8 +448,15 @@ function test_ws_order_book() {
     // left the side with trailing holes and a length that overcounted the rows,
     // and limit() then dereferenced one of those holes
     $noop_deltas = new IndexedOrderBook(array(
-        'bids' => [[100, 1, 'a'], [101, 0, 'ghost'], [102, 1, 'c']],
-        'asks' => [[200, 0, 'ghost'], [201, 1, 'd']],
+        'bids' => array(
+            array(100, 1, 'a'),
+            array(101, 0, 'ghost'),
+            array(102, 1, 'c'),
+        ),
+        'asks' => array(
+            array(200, 0, 'ghost'),
+            array(201, 1, 'd'),
+        ),
     ), 2);
     assert(count($noop_deltas['bids']) === 2);
     assert(count($noop_deltas['asks']) === 1);
@@ -283,10 +476,10 @@ function test_ws_order_book() {
     $counted_order_book->limit();
     assert(equals($counted_order_book, $counted_order_book_target));
     $counted_bids = $counted_order_book['bids'];
-    $counted_bids->store_array([5, 0, 6]);
+    $counted_bids->store_array(array(5, 0, 6));
     $counted_order_book->limit();
     assert(equals($counted_order_book, $counted_order_book_target));
-    $counted_bids->store_array([1, 1, 6]);
+    $counted_bids->store_array(array(1, 1, 6));
     $counted_order_book->limit();
     assert(equals($counted_order_book, $stored_counted_orderbook_target));
     // --------------------------------------------------------------------------------------------------------------------
@@ -359,15 +552,23 @@ function test_ws_order_book() {
     $desync_bids = $desync_book['bids'];
     $desync_asks = $desync_book['asks'];
     // a delta beyond the trimmed tail must reinsert cleanly
-    $desync_bids->store_array([6.4, 14]);
+    $desync_bids->store_array(array(6.4, 14));
     // a delta on a surviving level must update that level in place
-    $desync_asks->store_array([11.1, 7]);
+    $desync_asks->store_array(array(11.1, 7));
     // a delete on a surviving level must remove exactly that level
-    $desync_bids->store_array([9.1, 0]);
+    $desync_bids->store_array(array(9.1, 0));
     $desync_book->limit();
     $desync_target = array(
-        'bids' => [[10, 10], [8.2, 12], [6.4, 14]],
-        'asks' => [[11.1, 7], [12.2, 14], [13.3, 13]],
+        'bids' => array(
+            array(10, 10),
+            array(8.2, 12),
+            array(6.4, 14),
+        ),
+        'asks' => array(
+            array(11.1, 7),
+            array(12.2, 14),
+            array(13.3, 13),
+        ),
         'timestamp' => 1574827239000,
         'datetime' => '2019-11-27T04:00:39.000Z',
         'nonce' => 69,
@@ -376,7 +577,7 @@ function test_ws_order_book() {
     assert(equals($desync_book, $desync_target));
     // every row must be a well formed price and amount pair, the php
     // corruption produced rows holding only an amount
-    $desync_sides = [$desync_book['bids'], $desync_book['asks']];
+    $desync_sides = array($desync_book['bids'], $desync_book['asks']);
     for ($i = 0; $i < count($desync_sides); $i++) {
         $side = $desync_sides[$i];
         for ($k = 0; $k < count($side); $k++) {
@@ -391,15 +592,35 @@ function test_ws_order_book() {
     // in php while python handled it, an update of a trimmed id must reinsert
     // cleanly and a delete of a trimmed id must be a no op
     $trim_indexed_input = array(
-        'bids' => [[10, 1, 'x'], [9, 1, 'y'], [8, 1, 'z'], [7, 1, 'w'], [6, 1, 'v']],
-        'asks' => [[11, 1, 'a'], [12, 1, 'b'], [13, 1, 'c'], [14, 1, 'd'], [15, 1, 'e']],
+        'bids' => array(
+            array(10, 1, 'x'),
+            array(9, 1, 'y'),
+            array(8, 1, 'z'),
+            array(7, 1, 'w'),
+            array(6, 1, 'v'),
+        ),
+        'asks' => array(
+            array(11, 1, 'a'),
+            array(12, 1, 'b'),
+            array(13, 1, 'c'),
+            array(14, 1, 'd'),
+            array(15, 1, 'e'),
+        ),
         'timestamp' => 1574827239000,
         'nonce' => 70,
         'symbol' => null,
     );
     $trim_indexed_target = array(
-        'bids' => [[10, 1, 'x'], [9, 1, 'y'], [8, 1, 'z']],
-        'asks' => [[11, 1, 'a'], [12, 1, 'b'], [13, 1, 'c']],
+        'bids' => array(
+            array(10, 1, 'x'),
+            array(9, 1, 'y'),
+            array(8, 1, 'z'),
+        ),
+        'asks' => array(
+            array(11, 1, 'a'),
+            array(12, 1, 'b'),
+            array(13, 1, 'c'),
+        ),
         'timestamp' => 1574827239000,
         'datetime' => '2019-11-27T04:00:39.000Z',
         'nonce' => 70,
@@ -410,13 +631,13 @@ function test_ws_order_book() {
     $trim_asks = $trim_indexed_book['asks'];
     $trim_bids = $trim_indexed_book['bids'];
     // update of a trimmed id reinserts cleanly
-    $trim_asks->store_array([15, 2, 'e']);
-    $trim_bids->store_array([7, 2, 'w']);
+    $trim_asks->store_array(array(15, 2, 'e'));
+    $trim_bids->store_array(array(7, 2, 'w'));
     // delete of a trimmed id is a no op, on both sides via ids that were
     // trimmed and never reinserted (d on asks, v on bids); the final limit
     // below also re-trims the reinserted w, exercising the cleanup twice
-    $trim_asks->store_array([14, 0, 'd']);
-    $trim_bids->store_array([6, 0, 'v']);
+    $trim_asks->store_array(array(14, 0, 'd'));
+    $trim_bids->store_array(array(6, 0, 'v'));
     $trim_indexed_book->limit();
     assert(equals($trim_indexed_book, $trim_indexed_target));
 }

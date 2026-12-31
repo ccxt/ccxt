@@ -383,6 +383,7 @@ export default class indodax extends Exchange {
             }
             const isMaintenance = this.safeInteger(market, 'is_maintenance');
             const inMaintenance = (isMaintenance !== undefined) && (isMaintenance !== 0);
+            const active = inMaintenance ? false : true;
             result.push({
                 'id': id,
                 'symbol': base + '/' + quote,
@@ -398,7 +399,7 @@ export default class indodax extends Exchange {
                 'swap': false,
                 'future': false,
                 'option': false,
-                'active': inMaintenance ? false : true,
+                'active': active,
                 'contract': false,
                 'linear': undefined,
                 'inverse': undefined,
@@ -1376,6 +1377,7 @@ export default class indodax extends Exchange {
                 'rate': undefined,
             };
         }
+        const transactionType = (depositId === undefined) ? 'withdraw' : 'deposit';
         return {
             'id': this.safeString2(transaction, 'withdraw_id', 'deposit_id'),
             'txid': this.safeString2(transaction, 'txid', 'tx'),
@@ -1386,7 +1388,7 @@ export default class indodax extends Exchange {
             'address': this.safeString(transaction, 'withdraw_address'),
             'addressTo': undefined,
             'amount': this.safeNumberN(transaction, ['amount', 'withdraw_amount', 'deposit_amount']),
-            'type': (depositId === undefined) ? 'withdraw' : 'deposit',
+            'type': transactionType,
             'currency': this.safeCurrencyCode(undefined, currency),
             'status': this.parseTransactionStatus(status),
             'updated': undefined,
@@ -1548,28 +1550,29 @@ export default class indodax extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
     handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
-        if (response === undefined) {
+        if ((response === undefined) || (response === null)) {
             return undefined;
         }
         // { success: 0, error: "invalid order." }
         // or
         // [{ data, ... }, { ... }, ... ]
         // {"success":"1","status":"approved","withdraw_currency":"strm","withdraw_address":"0x2b9A8cd5535D99b419aEfFBF1ae8D90a7eBdb24E","withdraw_amount":"2165.05767839","fee":"21.11000000","amount_after_fee":"2143.94767839","submit_time":"1730759489","withdraw_id":"strm-3423","txid":""}
-        if (Array.isArray(response)) {
-            return undefined; // public endpoints may return []-arrays
+        if (Array.isArray(response) || !this.isDictionary(response)) {
+            return undefined; // public endpoints may return []-arrays or non-JSON text
         }
-        const error = this.safeString(response, 'error', '');
-        const status = this.safeString(response, 'success');
+        const data = response;
+        const error = this.safeString(data, 'error', '');
+        const status = this.safeString(data, 'success');
         if ((status === undefined) && (error === '')) {
             return undefined; // no 'success' property on public responses
         }
         if (status === 'approved') {
             return undefined;
         }
-        if (this.safeInteger(response, 'success', 0) === 1) {
+        if (this.safeInteger(data, 'success', 0) === 1) {
             // { success: 1, return: { orders: [] }}
-            if (!('return' in response)) {
-                throw new ExchangeError(this.id + ': malformed response: ' + this.json(response));
+            if (!('return' in data)) {
+                throw new ExchangeError(this.id + ': malformed response: ' + this.json(data));
             }
             else {
                 return undefined;

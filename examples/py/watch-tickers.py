@@ -20,8 +20,6 @@ async def example():
     while True:
         tickers = await binance.watch_tickers(symbols)
         print(tickers['BTC/USDT'], tickers['ETH/USDT'], tickers['DOGE/USDT'])
-
     await binance.close()
-
 
 asyncio.run(example())

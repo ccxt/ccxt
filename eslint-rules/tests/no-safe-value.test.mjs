@@ -20,8 +20,11 @@ test ('no-safe-value', () => {
             wrap ("const v = safeValue (response, 'x');"), // free function, not the method
             wrap ("const v = other.safeValue (response, 'x');"),
             wrap ("const fee = this.safeNumber (response, 'fee'); const safeValue = 1;"),
+            { 'code': "export class BaseExchange { safeBool (d: any, k: any) { const v = this.safeValue (d, k); return v; } }", 'filename': 'ts/src/base/Exchange.ts' },
         ],
         'invalid': [
+            { 'code': "export class BaseExchange { otherMethod (d: any, k: any) { const v = this.safeValue (d, k); return v; } }", 'filename': 'ts/src/base/Exchange.ts', 'errors': [ err ('safeValue') ] },
+            { 'code': "export default class x { safeBool (d: any, k: any) { const v = this.safeValue (d, k); return v; } }", 'filename': 'ts/src/foo.ts', 'errors': [ err ('safeValue') ] },
             { 'code': wrap ("const data = this.safeValue (response, 'data', {});"), 'errors': [ err ('safeValue') ] },
             { 'code': wrap ("const rows = this.safeValue (response, 'result', []);"), 'errors': [ err ('safeValue') ] },
             { 'code': wrap ("const networks = this.safeValue2 (response, 'networks', 'chains');"), 'errors': [ err ('safeValue2') ] },

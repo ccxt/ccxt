@@ -12,7 +12,6 @@ sys.path.append(root)
 # ----------------------------------------------------------------------------
 # -*- coding: utf-8 -*-
 
-from ccxt.base.decimal_to_precision import number_to_string  # noqa E402
 from ccxt.base.precise import Precise  # noqa E402
 from ccxt.test.exchange.base import test_shared_methods  # noqa E402
 
@@ -53,7 +52,24 @@ def test_ticker(exchange, skipped_properties, method, entry, symbol):
         'quoteVolume': exchange.parse_number('1.234'),
     }
     # todo: atm, many exchanges fail, so temporarily decrease stict mode
-    empty_allowed_for = ['timestamp', 'datetime', 'open', 'high', 'low', 'close', 'last', 'baseVolume', 'quoteVolume', 'previousClose', 'bidVolume', 'askVolume', 'vwap', 'change', 'percentage', 'average']
+    empty_allowed_for = [
+        'timestamp',
+        'datetime',
+        'open',
+        'high',
+        'low',
+        'close',
+        'last',
+        'baseVolume',
+        'quoteVolume',
+        'previousClose',
+        'bidVolume',
+        'askVolume',
+        'vwap',
+        'change',
+        'percentage',
+        'average',
+    ]
     # trick csharp-transpiler for string
     if not ('BidsAsks' in str(method)):
         empty_allowed_for.append('bid')
@@ -112,7 +128,7 @@ def test_ticker(exchange, skipped_properties, method, entry, symbol):
     open = exchange.omit_zero(exchange.safe_string(entry, 'open'))
     close = exchange.omit_zero(exchange.safe_string(entry, 'close'))
     if not ('compareQuoteVolumeBaseVolume' in skipped_properties):
-        # assert (baseVolumeDefined === quoteVolumeDefined, 'baseVolume or quoteVolume should be either both defined or both undefined' + logText); # No, exchanges might not report both values
+        # assert (baseVolumeDefined === quoteVolumeDefined, 'baseVolume or quoteVolume should be either both defined or both undefined' + logText); // No, exchanges might not report both values
         # skip the quoteVolume/baseVolume identity for inverse (coin-margined) contracts: their
         # volumes carry contract-denominated units (e.g. binance DOGEUSD_PERP reports quoteVolume
         # far above baseVolume * high), so the spot-derived invariant does not hold there,
@@ -245,7 +261,15 @@ def test_ticker(exchange, skipped_properties, method, entry, symbol):
         #
         # change
         #
-        approx_value = exchange.safe_string_n(entry, ['open', 'close', 'average', 'bid', 'ask', 'vwap', 'previousClose'])
+        approx_value = exchange.safe_string_n(entry, [
+            'open',
+            'close',
+            'average',
+            'bid',
+            'ask',
+            'vwap',
+            'previousClose',
+        ])
         if change is not None:
             # - should be above -price and (for non-options) below +price*maxIncrease
             assert Precise.string_ge(change, Precise.string_neg(approx_value)), 'change should be above -price ' + log_text

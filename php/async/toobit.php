@@ -7,12 +7,12 @@ namespace ccxt\async;
 
 use Exception; // a common import
 use ccxt\async\abstract\toobit as Exchange;
-use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
-use ccxt\BadRequest;
-use ccxt\BadSymbol;
 use ccxt\OrderNotFound;
 use ccxt\NotSupported;
+use ccxt\BadRequest;
+use ccxt\BadSymbol;
+use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -24,9 +24,9 @@ class toobit extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'toobit',
             'name' => 'Toobit',
-            'countries' => array( 'KY' ), // Cayman Islands
+            'countries' => array('KY'),
             'version' => 'v1',
-            'rateLimit' => 20, // 50 requests per second
+            'rateLimit' => 20,
             'certified' => false,
             'pro' => true,
             'has' => array(
@@ -99,9 +99,7 @@ class toobit extends Exchange {
                     'private' => 'https://api.toobit.com',
                 ),
                 'www' => 'https://www.toobit.com/',
-                'doc' => array(
-                    'https://api-docs.toobit.com/',
-                ),
+                'doc' => array('https://api-docs.toobit.com/'),
                 'referral' => array(
                     'url' => 'https://www.toobit.com/en-US/r?i=dvCpJj',
                 ),
@@ -110,115 +108,307 @@ class toobit extends Exchange {
             'api' => array(
                 'common' => array(
                     'get' => array(
-                        'api/v1/time' => array( 'cost' => 1 ),
-                        'api/v1/ping' => array( 'cost' => 1 ),
-                        'api/v1/exchangeInfo' => array( 'cost' => 1 ),
-                        'quote/v1/depth' => array( 'cost' => 1 ), // todo: by limit 1-10
-                        'quote/v1/depth/merged' => array( 'cost' => 1 ),
-                        'quote/v1/trades' => array( 'cost' => 1 ),
-                        'quote/v1/klines' => array( 'cost' => 1 ),
-                        'quote/v1/index/klines' => array( 'cost' => 1 ),
-                        'quote/v1/indexPriceComponents' => array( 'cost' => 1 ),
-                        'quote/v1/markPrice/klines' => array( 'cost' => 1 ),
-                        'quote/v1/markPrice' => array( 'cost' => 10 ), // 5 requests per second
-                        'quote/v1/index' => array( 'cost' => 1 ),
-                        'quote/v1/ticker/24hr' => array( 'cost' => 40 ), // todo: 1-40 depending noSymbol
-                        'quote/v1/contract/ticker/24hr' => array( 'cost' => 40 ), // todo: 1-40 depending noSymbol
-                        'quote/v1/ticker/price' => array( 'cost' => 1 ),
-                        'quote/v1/contract/ticker/price' => array( 'cost' => 1 ),
-                        'quote/v1/ticker/bookTicker' => array( 'cost' => 1 ),
-                        'quote/v1/contract/ticker/bookTicker' => array( 'cost' => 1 ),
-                        'api/v1/futures/fundingRate' => array( 'cost' => 1 ),
-                        'api/v1/futures/historyFundingRate' => array( 'cost' => 1 ),
-                        'api/v1/futures/riskLimits' => array( 'cost' => 1 ),
+                        'api/v1/time' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/ping' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/exchangeInfo' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/depth' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/depth/merged' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/klines' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/index/klines' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/indexPriceComponents' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/markPrice/klines' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/markPrice' => array(
+                            'cost' => 10,
+                        ),
+                        'quote/v1/index' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/ticker/24hr' => array(
+                            'cost' => 40,
+                        ),
+                        'quote/v1/contract/ticker/24hr' => array(
+                            'cost' => 40,
+                        ),
+                        'quote/v1/ticker/price' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/contract/ticker/price' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/ticker/bookTicker' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/contract/ticker/bookTicker' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/fundingRate' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/historyFundingRate' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/riskLimits' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'api/v1/account' => array( 'cost' => 5 ),
-                        'api/v1/account/checkApiKey' => array( 'cost' => 1 ),
-                        'api/v1/spot/order' => array( 'cost' => 1 * 1.67 ),
-                        'api/v1/spot/openOrders' => array( 'cost' => 1 * 1.67 ),
-                        'api/v1/futures/openOrders' => array( 'cost' => 1 * 1.67 ),
-                        'api/v1/spot/tradeOrders' => array( 'cost' => 5 * 1.67 ),
-                        'api/v1/futures/historyOrders' => array( 'cost' => 5 * 1.67 ),
-                        'api/v1/account/trades' => array( 'cost' => 5 * 1.67 ),
-                        'api/v1/account/balanceFlow' => array( 'cost' => 5 ),
-                        'api/v1/account/depositOrders' => array( 'cost' => 5 ),
-                        'api/v1/account/withdrawOrders' => array( 'cost' => 5 ),
-                        'api/v1/account/deposit/address' => array( 'cost' => 1 ),
+                        'api/v1/account' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/account/checkApiKey' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/spot/order' => array(
+                            'cost' => 1 * 1.67,
+                        ),
+                        'api/v1/spot/openOrders' => array(
+                            'cost' => 1 * 1.67,
+                        ),
+                        'api/v1/futures/openOrders' => array(
+                            'cost' => 1 * 1.67,
+                        ),
+                        'api/v1/spot/tradeOrders' => array(
+                            'cost' => 5 * 1.67,
+                        ),
+                        'api/v1/futures/historyOrders' => array(
+                            'cost' => 5 * 1.67,
+                        ),
+                        'api/v1/account/trades' => array(
+                            'cost' => 5 * 1.67,
+                        ),
+                        'api/v1/account/balanceFlow' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/account/depositOrders' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/account/withdrawOrders' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/account/deposit/address' => array(
+                            'cost' => 1,
+                        ),
                         // contracts
-                        'api/v1/subAccount' => array( 'cost' => 5 ),
-                        'api/v1/account/subAccount' => array( 'cost' => 5 ),
-                        'api/v1/subAccount/list' => array( 'cost' => 5 ),
-                        'api/v1/futures/accountLeverage' => array( 'cost' => 1 ),
-                        'api/v1/futures/order' => array( 'cost' => 1 * 1.67 ),
-                        'api/v1/futures/positions' => array( 'cost' => 5 * 1.67 ),
-                        'api/v1/futures/historyPositions' => array( 'cost' => 5 ),
-                        'api/v1/futures/balance' => array( 'cost' => 5 ),
-                        'api/v1/futures/userTrades' => array( 'cost' => 5 * 1.67 ),
-                        'api/v1/futures/balanceFlow' => array( 'cost' => 5 ),
-                        'api/v1/futures/commissionRate' => array( 'cost' => 5 ),
-                        'api/v1/futures/todayPnl' => array( 'cost' => 5 ),
-                        'api/v1/account/download/detail' => array( 'cost' => 10 ),
-                        'api/v1/agent/inviteUserList' => array( 'cost' => 1 ),
-                        'api/v1/agent/commissionDataList' => array( 'cost' => 1 ),
-                        'api/v1/agent/commissionDataInfo' => array( 'cost' => 1 ),
-                        'api/v1/agent/inviteRelationCheck' => array( 'cost' => 1 ),
-                        'api/v1/agent/depositDetailList' => array( 'cost' => 1 ),
-                        'api/v1/agent/querySubAgentData' => array( 'cost' => 1 ),
-                        'api/v1/agent/spotOrdersList' => array( 'cost' => 1 ),
-                        'api/v1/agent/futuresOrdersList' => array( 'cost' => 1 ),
-                        'api/v1/agent/futuresPositionsList' => array( 'cost' => 1 ),
-                        'api/v1/agent/invite-commission-detail' => array( 'cost' => 1 ),
-                        'api/v1/agent/user/export' => array( 'cost' => 1 ),
-                        'api/v1/agent/export-list' => array( 'cost' => 1 ),
-                        'api/v1/agent/export-url' => array( 'cost' => 1 ),
+                        'api/v1/subAccount' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/account/subAccount' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/subAccount/list' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/futures/accountLeverage' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/order' => array(
+                            'cost' => 1 * 1.67,
+                        ),
+                        'api/v1/futures/positions' => array(
+                            'cost' => 5 * 1.67,
+                        ),
+                        'api/v1/futures/historyPositions' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/futures/balance' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/futures/userTrades' => array(
+                            'cost' => 5 * 1.67,
+                        ),
+                        'api/v1/futures/balanceFlow' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/futures/commissionRate' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/futures/todayPnl' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/account/download/detail' => array(
+                            'cost' => 10,
+                        ),
+                        'api/v1/agent/inviteUserList' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/agent/commissionDataList' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/agent/commissionDataInfo' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/agent/inviteRelationCheck' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/agent/depositDetailList' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/agent/querySubAgentData' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/agent/spotOrdersList' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/agent/futuresOrdersList' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/agent/futuresPositionsList' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/agent/invite-commission-detail' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/agent/user/export' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/agent/export-list' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/agent/export-url' => array(
+                            'cost' => 1,
+                        ),
                         // v2
-                        'api/v2/account/balance-flow' => array( 'cost' => 5 ),
-                        'api/v2/futures/order' => array( 'cost' => 1 * 1.67 ),
-                        'api/v2/futures/open-orders' => array( 'cost' => 1 * 1.67 ),
-                        'api/v2/futures/history-orders' => array( 'cost' => 5 * 1.67 ),
-                        'api/v2/futures/user-trades' => array( 'cost' => 5 * 1.67 ),
-                        'api/v2/futures/algo-order' => array( 'cost' => 1 * 1.67 ),
-                        'api/v2/futures/open-algo-orders' => array( 'cost' => 1 * 1.67 ),
-                        'api/v2/futures/history-algo-orders' => array( 'cost' => 5 * 1.67 ),
-                        'api/v2/futures/voucher/list' => array( 'cost' => 5 ),
+                        'api/v2/account/balance-flow' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v2/futures/order' => array(
+                            'cost' => 1 * 1.67,
+                        ),
+                        'api/v2/futures/open-orders' => array(
+                            'cost' => 1 * 1.67,
+                        ),
+                        'api/v2/futures/history-orders' => array(
+                            'cost' => 5 * 1.67,
+                        ),
+                        'api/v2/futures/user-trades' => array(
+                            'cost' => 5 * 1.67,
+                        ),
+                        'api/v2/futures/algo-order' => array(
+                            'cost' => 1 * 1.67,
+                        ),
+                        'api/v2/futures/open-algo-orders' => array(
+                            'cost' => 1 * 1.67,
+                        ),
+                        'api/v2/futures/history-algo-orders' => array(
+                            'cost' => 5 * 1.67,
+                        ),
+                        'api/v2/futures/voucher/list' => array(
+                            'cost' => 5,
+                        ),
                     ),
                     'post' => array(
-                        'api/v1/spot/orderTest' => array( 'cost' => 1 * 1.67 ),
-                        'api/v1/spot/order' => array( 'cost' => 1 * 1.67 ),
-                        'api/v1/futures/order' => array( 'cost' => 1 * 1.67 ),
-                        'api/v1/spot/batchOrders' => array( 'cost' => 2 * 1.67 ),
-                        'api/v1/subAccount/transfer' => array( 'cost' => 1 ),
-                        'api/v1/account/withdraw' => array( 'cost' => 1 ),
+                        'api/v1/spot/orderTest' => array(
+                            'cost' => 1 * 1.67,
+                        ),
+                        'api/v1/spot/order' => array(
+                            'cost' => 1 * 1.67,
+                        ),
+                        'api/v1/futures/order' => array(
+                            'cost' => 1 * 1.67,
+                        ),
+                        'api/v1/spot/batchOrders' => array(
+                            'cost' => 2 * 1.67,
+                        ),
+                        'api/v1/subAccount/transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/account/withdraw' => array(
+                            'cost' => 1,
+                        ),
                         // contracts
-                        'api/v1/futures/marginType' => array( 'cost' => 1 ),
-                        'api/v1/futures/leverage' => array( 'cost' => 1 ),
-                        'api/v1/futures/batchOrders' => array( 'cost' => 2 * 1.67 ),
-                        'api/v1/futures/position/trading-stop' => array( 'cost' => 3 * 1.67 ),
-                        'api/v1/futures/positionMargin' => array( 'cost' => 1 ),
-                        'api/v1/futures/order/update' => array( 'cost' => 2 * 1.67 ),
-                        'api/v1/futures/autoAddMargin' => array( 'cost' => 1 ),
-                        'api/v1/futures/flashClose' => array( 'cost' => 1 ),
-                        'api/v1/futures/reversePosition' => array( 'cost' => 5 ),
-                        'api/v1/account/download/apply' => array( 'cost' => 1000 ),
-                        'api/v1/userDataStream' => array( 'cost' => 1 ),
-                        'api/v1/listenKey' => array( 'cost' => 1 ),
+                        'api/v1/futures/marginType' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/leverage' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/batchOrders' => array(
+                            'cost' => 2 * 1.67,
+                        ),
+                        'api/v1/futures/position/trading-stop' => array(
+                            'cost' => 3 * 1.67,
+                        ),
+                        'api/v1/futures/positionMargin' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/order/update' => array(
+                            'cost' => 2 * 1.67,
+                        ),
+                        'api/v1/futures/autoAddMargin' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/flashClose' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/reversePosition' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/account/download/apply' => array(
+                            'cost' => 1000,
+                        ),
+                        'api/v1/userDataStream' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/listenKey' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'api/v1/spot/order' => array( 'cost' => 1 * 1.67 ),
-                        'api/v1/futures/order' => array( 'cost' => 1 * 1.67 ),
-                        'api/v1/spot/openOrders' => array( 'cost' => 5 * 1.67 ),
-                        'api/v1/futures/batchOrders' => array( 'cost' => 3 * 1.67 ),
-                        'api/v1/spot/cancelOrderByIds' => array( 'cost' => 5 * 1.67 ),
-                        'api/v1/futures/cancelOrderByIds' => array( 'cost' => 3 * 1.67 ),
-                        'api/v1/userDataStream' => array( 'cost' => 1 ),
-                        'api/v1/listenKey' => array( 'cost' => 1 ),
+                        'api/v1/spot/order' => array(
+                            'cost' => 1 * 1.67,
+                        ),
+                        'api/v1/futures/order' => array(
+                            'cost' => 1 * 1.67,
+                        ),
+                        'api/v1/spot/openOrders' => array(
+                            'cost' => 5 * 1.67,
+                        ),
+                        'api/v1/futures/batchOrders' => array(
+                            'cost' => 3 * 1.67,
+                        ),
+                        'api/v1/spot/cancelOrderByIds' => array(
+                            'cost' => 5 * 1.67,
+                        ),
+                        'api/v1/futures/cancelOrderByIds' => array(
+                            'cost' => 3 * 1.67,
+                        ),
+                        'api/v1/userDataStream' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/listenKey' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'put' => array(
-                        'api/v1/userDataStream' => array( 'cost' => 1 ),
-                        'api/v1/listenKey' => array( 'cost' => 1 ),
+                        'api/v1/userDataStream' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/listenKey' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -241,189 +431,189 @@ class toobit extends Exchange {
             'precisionMode' => TICK_SIZE,
             'exceptions' => array(
                 'exact' => array(
-                    '-1000' => '\\ccxt\\OperationFailed', // An unknown error occurred while processing the request.
-                    '-1001' => '\\ccxt\\OperationFailed', // Internal error; unable to process your request. Please try again.
-                    '-1002' => '\\ccxt\\PermissionDenied', // You are not authorized to execute this request.
-                    '-1003' => '\\ccxt\\RateLimitExceeded', // Too many requests queued.
-                    '-1004' => '\\ccxt\\BadRequest', // {"code":-1004,"msg":"Missing required parameter \u0027xyz\u0027"} | {"code":-1004,"msg":"Bad request"}
-                    '-1005' => '\\ccxt\\PermissionDenied', // No Permission
-                    '-1006' => '\\ccxt\\OperationFailed', // An unexpected response was received from the message bus. Execution status unknown.
-                    '-1007' => '\\ccxt\\OperationFailed', // Timeout waiting for response from backend server. Send status unknown; execution status unknown.
-                    '-1014' => '\\ccxt\\OperationFailed', // Unsupported order combination.
-                    '-1015' => '\\ccxt\\RateLimitExceeded', // Reach the rate limit .Please slow down your request speed.
-                    '-1016' => '\\ccxt\\OperationRejected', // This service is no longer available.
-                    '-1020' => '\\ccxt\\OperationRejected', // This operation is not supported.
-                    '-1021' => '\\ccxt\\OperationRejected', // Timestamp for this request is outside of the recvWindow.
-                    '-1022' => '\\ccxt\\OperationRejected', // Signature for this request is not valid.
-                    '-1023' => '\\ccxt\\PermissionDenied', // Please set IP whitelist before using API
-                    '-1031' => '\\ccxt\\OperationRejected', // The feature has been suspended
-                    '-1100' => '\\ccxt\\BadRequest', // Illegal characters found in a parameter.
-                    '-1101' => '\\ccxt\\BadRequest', // Too many parameters sent for this endpoint.
-                    '-1102' => '\\ccxt\\BadRequest', // A mandatory parameter was not sent, was empty/null, or malformed.
-                    '-1103' => '\\ccxt\\BadRequest', // An unknown parameter was sent.
-                    '-1104' => '\\ccxt\\BadRequest', // Not all sent parameters were read.
-                    '-1105' => '\\ccxt\\BadRequest', // A parameter was empty.
-                    '-1106' => '\\ccxt\\BadRequest', // A parameter was sent when not required.
-                    '-1107' => '\\ccxt\\PermissionDenied', // The accessKey is missing from the request header or parameters, or the accessKey is not in the correct format.
-                    '-1111' => '\\ccxt\\BadRequest', // Precision is over the maximum defined for this asset.
-                    '-1112' => '\\ccxt\\OperationRejected', // No orders on book for symbol.
-                    '-1114' => '\\ccxt\\BadRequest', // TimeInForce parameter sent when not required.
-                    '-1115' => '\\ccxt\\BadRequest', // Invalid timeInForce.
-                    '-1116' => '\\ccxt\\BadRequest', // Invalid orderType.
-                    '-1117' => '\\ccxt\\BadRequest', // Invalid side.
-                    '-1118' => '\\ccxt\\InvalidOrder', // New client order ID was empty.
-                    '-1119' => '\\ccxt\\InvalidOrder', // Original client order ID was empty.
-                    '-1120' => '\\ccxt\\BadRequest', // Invalid interval.
-                    '-1121' => '\\ccxt\\BadSymbol', // Invalid symbol.
-                    '-1125' => '\\ccxt\\OperationRejected', // This listenKey does not exist.
-                    '-1127' => '\\ccxt\\OperationRejected', // Lookup interval is too big.
-                    '-1128' => '\\ccxt\\BadRequest', // Combination of optional parameters invalid.
-                    '-1129' => '\\ccxt\\BadRequest', // The time range cannot exceed one year.
-                    '-1130' => '\\ccxt\\BadRequest', // Invalid data sent for a parameter.
-                    '-1131' => '\\ccxt\\InsufficientFunds', // Balance insufficient
-                    '-1132' => '\\ccxt\\OperationRejected', // Order price too high.
-                    '-1133' => '\\ccxt\\OperationRejected', // Order price lower than the minimum,please check general broker info.
-                    '-1134' => '\\ccxt\\OperationRejected', // Order price decimal too long,please check general broker info.
-                    '-1135' => '\\ccxt\\OperationRejected', // Order quantity too large.
-                    '-1136' => '\\ccxt\\OperationRejected', // Order quantity lower than the minimum.
-                    '-1137' => '\\ccxt\\OperationRejected', // Order quantity decimal too long.
-                    '-1138' => '\\ccxt\\OperationRejected', // Order price exceeds permissible range.
-                    '-1139' => '\\ccxt\\OperationRejected', // Order has been filled.
-                    '-1140' => '\\ccxt\\OperationRejected', // Transaction amount lower than the minimum.
-                    '-1141' => '\\ccxt\\InvalidOrder', // Duplicate clientOrderId
-                    '-1142' => '\\ccxt\\InvalidOrder', // Order has been canceled
-                    '-1143' => '\\ccxt\\OrderNotFound', // Cannot be found on order book
-                    '-1144' => '\\ccxt\\OperationRejected', // Order has been locked
-                    '-1145' => '\\ccxt\\OperationRejected', // This order type does not support cancellation
-                    '-1146' => '\\ccxt\\OperationFailed', // Order creation timeout
-                    '-1147' => '\\ccxt\\OperationFailed', // Order cancellation timeout
-                    '-1148' => '\\ccxt\\InvalidOrder', // Market order amount decimal too long
-                    '-1149' => '\\ccxt\\OperationFailed', // Create order failed
-                    '-1150' => '\\ccxt\\OperationFailed', // Cancel order failed
-                    '-1151' => '\\ccxt\\OperationRejected', // The trading pair is not open yet
-                    '-1153' => '\\ccxt\\PermissionDenied', // User not exist
-                    '-1156' => '\\ccxt\\InvalidOrder', // Order quantity invalid
-                    '-1157' => '\\ccxt\\OperationRejected', // The trading pair is not available for api trading
-                    '-1158' => '\\ccxt\\InvalidOrder', // create limit maker order failed
-                    '-1161' => '\\ccxt\\OperationRejected', // Reduce margin forbidden
-                    '-1164' => '\\ccxt\\OperationRejected', // Auto add margin error
-                    '-1165' => '\\ccxt\\BadRequest', // Invalid stopType.
-                    '-1166' => '\\ccxt\\BadRequest', // Invalid callbackType.
-                    '-1170' => '\\ccxt\\OperationRejected', // finance account exist.
-                    '-1171' => '\\ccxt\\ExchangeError', // account not exist.
-                    '-1172' => '\\ccxt\\OperationFailed', // Balance transfer failed.
-                    '-1181' => '\\ccxt\\PermissionDenied', // Currently not allowed to withdraw.
-                    '-1182' => '\\ccxt\\PermissionDenied', // Currently not allowed to deposit.
-                    '-1193' => '\\ccxt\\OperationRejected', // Create order count limit
-                    '-1194' => '\\ccxt\\OperationRejected', // Create market order forbidden
-                    '-1195' => '\\ccxt\\OperationRejected', // Create limit order price too small
-                    '-1196' => '\\ccxt\\OperationRejected', // Create limit order price too big
-                    '-1197' => '\\ccxt\\OperationRejected', // Create limit order buy price too big
-                    '-1198' => '\\ccxt\\OperationRejected', // Create limit order sell price too small
-                    '-1199' => '\\ccxt\\OperationRejected', // Create order buy quantity too small
-                    '-1200' => '\\ccxt\\OperationRejected', // Create order buy quantity too big
-                    '-1201' => '\\ccxt\\OperationRejected', // Create limit order sell price too big
-                    '-1202' => '\\ccxt\\OperationRejected', // Create order sell quantity too small
-                    '-1203' => '\\ccxt\\OperationRejected', // Create order sell quantity too big
-                    '-1204' => '\\ccxt\\PermissionDenied', // account not authorized
-                    '-1205' => '\\ccxt\\BadRequest', // same account not transfer
-                    '-1206' => '\\ccxt\\OperationRejected', // Orders over the maximum transaction amount
-                    '-1207' => '\\ccxt\\InvalidOrder', // planOrder count limit.
-                    '-1208' => '\\ccxt\\InvalidOrder', // stopProfitLoss order count limit.
-                    '-1209' => '\\ccxt\\InvalidOrder', // stopProfitLoss order position limit.
-                    '-1210' => '\\ccxt\\InvalidOrder', // dynamic stop profit long fallQuantity high.
-                    '-1211' => '\\ccxt\\InvalidOrder', // dynamic stop profit activePrice low.
-                    '-1212' => '\\ccxt\\InvalidOrder', // dynamic stop profit activePrice high.
-                    '-1213' => '\\ccxt\\BadSymbol', // Account symbol does not match
-                    '-1214' => '\\ccxt\\PermissionDenied', // No opening trades
-                    '-1215' => '\\ccxt\\PermissionDenied', // No closing trades
-                    '-1216' => '\\ccxt\\OperationRejected', // Trigger transfer limit failed
-                    '-1217' => '\\ccxt\\InvalidOrder', // Create stop order buy price too big
-                    '-1300' => '\\ccxt\\BadRequest', // Duplicate transferId
-                    '-1400' => '\\ccxt\\BadRequest', // API voucher type is not allowed.
-                    '-1401' => '\\ccxt\\PermissionDenied', // You are not eligible to use API trial voucher.
-                    '-1402' => '\\ccxt\\OperationFailed', // API voucher query failed.
-                    '-1403' => '\\ccxt\\OperationFailed', // API voucher receive failed.
-                    '-1404' => '\\ccxt\\ExchangeError', // API voucher agent config failed.
-                    '-1405' => '\\ccxt\\ExchangeError', // API voucher not found.
-                    '-1406' => '\\ccxt\\OperationRejected', // API voucher is already in use.
-                    '-1407' => '\\ccxt\\OperationRejected', // API voucher threshold is not met.
-                    '-1408' => '\\ccxt\\InsufficientFunds', // Contract asset is less than zero.
-                    '-1409' => '\\ccxt\\OperationRejected', // API voucher status is invalid.
-                    '-1410' => '\\ccxt\\InsufficientFunds', // API voucher system account balance is insufficient.
-                    '-1411' => '\\ccxt\\OperationRejected', // API voucher transfer is processing.
-                    '-1412' => '\\ccxt\\OperationRejected', // API voucher can not be merged.
-                    '-1413' => '\\ccxt\\BadRequest', // API voucher trade rate does not match.
-                    '-1414' => '\\ccxt\\BadRequest', // API voucher fee rule does not match.
-                    '-1415' => '\\ccxt\\BadRequest', // API voucher token does not match.
-                    '-1416' => '\\ccxt\\InsufficientFunds', // Some API vouchers can not be received due to insufficient system balance.
-                    '-1417' => '\\ccxt\\OperationRejected', // Some API vouchers do not meet the receiving threshold.
-                    '-2010' => '\\ccxt\\OperationFailed', // NEW_ORDER_REJECTED
-                    '-2011' => '\\ccxt\\OperationFailed', // CANCEL_REJECTED
-                    '-2013' => '\\ccxt\\OrderNotFound', // Order does not exist.
-                    '-2014' => '\\ccxt\\PermissionDenied', // API-key format invalid.
-                    '-2015' => '\\ccxt\\PermissionDenied', // Invalid API-key, IP, or permissions for action.
-                    '-2016' => '\\ccxt\\BadRequest', // No trading window could be found for the symbol. Try ticker/24hrs instead.
-                    '-2017' => '\\ccxt\\PermissionDenied', // The API key has expired. Please update your API key immediately.
-                    '-2018' => '\\ccxt\\PermissionDenied', // API triggered risk control restrictions have been suspended, if you have any questions, please contact support@toobit.com .
+                    '-1000' => '\\ccxt\\OperationFailed',
+                    '-1001' => '\\ccxt\\OperationFailed',
+                    '-1002' => '\\ccxt\\PermissionDenied',
+                    '-1003' => '\\ccxt\\RateLimitExceeded',
+                    '-1004' => '\\ccxt\\BadRequest',
+                    '-1005' => '\\ccxt\\PermissionDenied',
+                    '-1006' => '\\ccxt\\OperationFailed',
+                    '-1007' => '\\ccxt\\OperationFailed',
+                    '-1014' => '\\ccxt\\OperationFailed',
+                    '-1015' => '\\ccxt\\RateLimitExceeded',
+                    '-1016' => '\\ccxt\\OperationRejected',
+                    '-1020' => '\\ccxt\\OperationRejected',
+                    '-1021' => '\\ccxt\\OperationRejected',
+                    '-1022' => '\\ccxt\\OperationRejected',
+                    '-1023' => '\\ccxt\\PermissionDenied',
+                    '-1031' => '\\ccxt\\OperationRejected',
+                    '-1100' => '\\ccxt\\BadRequest',
+                    '-1101' => '\\ccxt\\BadRequest',
+                    '-1102' => '\\ccxt\\BadRequest',
+                    '-1103' => '\\ccxt\\BadRequest',
+                    '-1104' => '\\ccxt\\BadRequest',
+                    '-1105' => '\\ccxt\\BadRequest',
+                    '-1106' => '\\ccxt\\BadRequest',
+                    '-1107' => '\\ccxt\\PermissionDenied',
+                    '-1111' => '\\ccxt\\BadRequest',
+                    '-1112' => '\\ccxt\\OperationRejected',
+                    '-1114' => '\\ccxt\\BadRequest',
+                    '-1115' => '\\ccxt\\BadRequest',
+                    '-1116' => '\\ccxt\\BadRequest',
+                    '-1117' => '\\ccxt\\BadRequest',
+                    '-1118' => '\\ccxt\\InvalidOrder',
+                    '-1119' => '\\ccxt\\InvalidOrder',
+                    '-1120' => '\\ccxt\\BadRequest',
+                    '-1121' => '\\ccxt\\BadSymbol',
+                    '-1125' => '\\ccxt\\OperationRejected',
+                    '-1127' => '\\ccxt\\OperationRejected',
+                    '-1128' => '\\ccxt\\BadRequest',
+                    '-1129' => '\\ccxt\\BadRequest',
+                    '-1130' => '\\ccxt\\BadRequest',
+                    '-1131' => '\\ccxt\\InsufficientFunds',
+                    '-1132' => '\\ccxt\\OperationRejected',
+                    '-1133' => '\\ccxt\\OperationRejected',
+                    '-1134' => '\\ccxt\\OperationRejected',
+                    '-1135' => '\\ccxt\\OperationRejected',
+                    '-1136' => '\\ccxt\\OperationRejected',
+                    '-1137' => '\\ccxt\\OperationRejected',
+                    '-1138' => '\\ccxt\\OperationRejected',
+                    '-1139' => '\\ccxt\\OperationRejected',
+                    '-1140' => '\\ccxt\\OperationRejected',
+                    '-1141' => '\\ccxt\\InvalidOrder',
+                    '-1142' => '\\ccxt\\InvalidOrder',
+                    '-1143' => '\\ccxt\\OrderNotFound',
+                    '-1144' => '\\ccxt\\OperationRejected',
+                    '-1145' => '\\ccxt\\OperationRejected',
+                    '-1146' => '\\ccxt\\OperationFailed',
+                    '-1147' => '\\ccxt\\OperationFailed',
+                    '-1148' => '\\ccxt\\InvalidOrder',
+                    '-1149' => '\\ccxt\\OperationFailed',
+                    '-1150' => '\\ccxt\\OperationFailed',
+                    '-1151' => '\\ccxt\\OperationRejected',
+                    '-1153' => '\\ccxt\\PermissionDenied',
+                    '-1156' => '\\ccxt\\InvalidOrder',
+                    '-1157' => '\\ccxt\\OperationRejected',
+                    '-1158' => '\\ccxt\\InvalidOrder',
+                    '-1161' => '\\ccxt\\OperationRejected',
+                    '-1164' => '\\ccxt\\OperationRejected',
+                    '-1165' => '\\ccxt\\BadRequest',
+                    '-1166' => '\\ccxt\\BadRequest',
+                    '-1170' => '\\ccxt\\OperationRejected',
+                    '-1171' => '\\ccxt\\ExchangeError',
+                    '-1172' => '\\ccxt\\OperationFailed',
+                    '-1181' => '\\ccxt\\PermissionDenied',
+                    '-1182' => '\\ccxt\\PermissionDenied',
+                    '-1193' => '\\ccxt\\OperationRejected',
+                    '-1194' => '\\ccxt\\OperationRejected',
+                    '-1195' => '\\ccxt\\OperationRejected',
+                    '-1196' => '\\ccxt\\OperationRejected',
+                    '-1197' => '\\ccxt\\OperationRejected',
+                    '-1198' => '\\ccxt\\OperationRejected',
+                    '-1199' => '\\ccxt\\OperationRejected',
+                    '-1200' => '\\ccxt\\OperationRejected',
+                    '-1201' => '\\ccxt\\OperationRejected',
+                    '-1202' => '\\ccxt\\OperationRejected',
+                    '-1203' => '\\ccxt\\OperationRejected',
+                    '-1204' => '\\ccxt\\PermissionDenied',
+                    '-1205' => '\\ccxt\\BadRequest',
+                    '-1206' => '\\ccxt\\OperationRejected',
+                    '-1207' => '\\ccxt\\InvalidOrder',
+                    '-1208' => '\\ccxt\\InvalidOrder',
+                    '-1209' => '\\ccxt\\InvalidOrder',
+                    '-1210' => '\\ccxt\\InvalidOrder',
+                    '-1211' => '\\ccxt\\InvalidOrder',
+                    '-1212' => '\\ccxt\\InvalidOrder',
+                    '-1213' => '\\ccxt\\BadSymbol',
+                    '-1214' => '\\ccxt\\PermissionDenied',
+                    '-1215' => '\\ccxt\\PermissionDenied',
+                    '-1216' => '\\ccxt\\OperationRejected',
+                    '-1217' => '\\ccxt\\InvalidOrder',
+                    '-1300' => '\\ccxt\\BadRequest',
+                    '-1400' => '\\ccxt\\BadRequest',
+                    '-1401' => '\\ccxt\\PermissionDenied',
+                    '-1402' => '\\ccxt\\OperationFailed',
+                    '-1403' => '\\ccxt\\OperationFailed',
+                    '-1404' => '\\ccxt\\ExchangeError',
+                    '-1405' => '\\ccxt\\ExchangeError',
+                    '-1406' => '\\ccxt\\OperationRejected',
+                    '-1407' => '\\ccxt\\OperationRejected',
+                    '-1408' => '\\ccxt\\InsufficientFunds',
+                    '-1409' => '\\ccxt\\OperationRejected',
+                    '-1410' => '\\ccxt\\InsufficientFunds',
+                    '-1411' => '\\ccxt\\OperationRejected',
+                    '-1412' => '\\ccxt\\OperationRejected',
+                    '-1413' => '\\ccxt\\BadRequest',
+                    '-1414' => '\\ccxt\\BadRequest',
+                    '-1415' => '\\ccxt\\BadRequest',
+                    '-1416' => '\\ccxt\\InsufficientFunds',
+                    '-1417' => '\\ccxt\\OperationRejected',
+                    '-2010' => '\\ccxt\\OperationFailed',
+                    '-2011' => '\\ccxt\\OperationFailed',
+                    '-2013' => '\\ccxt\\OrderNotFound',
+                    '-2014' => '\\ccxt\\PermissionDenied',
+                    '-2015' => '\\ccxt\\PermissionDenied',
+                    '-2016' => '\\ccxt\\BadRequest',
+                    '-2017' => '\\ccxt\\PermissionDenied',
+                    '-2018' => '\\ccxt\\PermissionDenied',
                     // errors above 3xxx are from swap API
-                    '-3000' => '\\ccxt\\BadRequest', // Option not exist.
-                    '-3001' => '\\ccxt\\OperationRejected', // The option has expired.
-                    '-3002' => '\\ccxt\\InvalidOrder', // Order failed: position exceeded limit
-                    '-3050' => '\\ccxt\\ExchangeError', // The ApiKey corresponding to the account already exists
-                    '-3051' => '\\ccxt\\OperationRejected', // The sub-user has assets are not allowed to be deleted
-                    '-3052' => '\\ccxt\\BadRequest', // sub-user id error
-                    '-3101' => '\\ccxt\\OperationRejected', // Open margin account error
-                    '-3102' => '\\ccxt\\OperationRejected', // Get margin safety error
-                    '-3103' => '\\ccxt\\BadRequest', // Risk config is not exit
-                    '-3105' => '\\ccxt\\OperationRejected', // Token can not borrow
-                    '-3107' => '\\ccxt\\OperationRejected', // Token can not withdraw
-                    '-3108' => '\\ccxt\\OperationRejected', // Get token avail withdraw error
-                    '-3109' => '\\ccxt\\OperationRejected', // Margin withdraw failed
-                    '-3110' => '\\ccxt\\InsufficientFunds', // Margin avail withdraw not enough failed
-                    '-3116' => '\\ccxt\\OperationRejected', // Repay fail
-                    '-3117' => '\\ccxt\\OperationRejected', // Get margin all position fail
-                    '-3120' => '\\ccxt\\OperationRejected', // Get repay order fail
-                    '-3124' => '\\ccxt\\OperationRejected', // Position and order data error
-                    '-3125' => '\\ccxt\\OperationRejected', // Position size cannot meet target leverage
-                    '-3126' => '\\ccxt\\OperationRejected', // Adjust leverage fail
-                    '-3127' => '\\ccxt\\OperationFailed', // Adjust leverage timeout
-                    '-3128' => '\\ccxt\\OperationRejected', // The margin mode cannot be changed while you have an open order/position
-                    '-3129' => '\\ccxt\\BadRequest', // Cone futures change position type error
-                    '-3130' => '\\ccxt\\OperationRejected', // Order margin insufficient
-                    '-3131' => '\\ccxt\\NotSupported', // Leverage reduction is not supported in Isolated Margin Mode with open positions.
-                    '-3132' => '\\ccxt\\InvalidOrder', // Maximum allowed leverage reached, please lower your leverage.
-                    '-3133' => '\\ccxt\\InvalidOrder', // The number of open orders exceeds the limit.
-                    '-3136' => '\\ccxt\\OperationRejected', // Quick symbol activity only limit/buy/ioc order is supported
-                    '-3137' => '\\ccxt\\OperationRejected', // Open countdown is not over
-                    '-3138' => '\\ccxt\\OperationRejected', // Open activity pre_hold is handling
-                    '-3139' => '\\ccxt\\OperationRejected', // Open activity max amount limit
-                    '-3140' => '\\ccxt\\OperationRejected', // Open activity min amount limit
-                    '-3141' => '\\ccxt\\InvalidOrder', // Invalid long stop profit price.
-                    '-3142' => '\\ccxt\\InvalidOrder', // Invalid long stop loss price.
-                    '-3143' => '\\ccxt\\InvalidOrder', // Invalid short stop profit price.
-                    '-3144' => '\\ccxt\\InvalidOrder', // Invalid short stop loss price.
-                    '-3145' => '\\ccxt\\InvalidOrder', // No position, Please confirm your position direction.
-                    '-3147' => '\\ccxt\\OperationRejected', // previous transfer is being processed. please try again later.
-                    '-3148' => '\\ccxt\\InvalidOrder', // create order exceeds max futures risk limit.
-                    '-3149' => '\\ccxt\\InvalidOrder', // The reduction in margin is unlawful.
-                    '-3150' => '\\ccxt\\NotSupported', // cross position margin adjustments are not supported.
-                    '-3151' => '\\ccxt\\NotSupported', // Separate position mode is not supported.
-                    '-3152' => '\\ccxt\\BadRequest', // Separate-position mismatch: position mode must be SEPARATE.
-                    '-3153' => '\\ccxt\\BadRequest', // Whole-position mismatch: position mode must be WHOLE.
-                    '-32045' => '\\ccxt\\ExchangeError', // Copy trading follower not found.
-                    '-32090' => '\\ccxt\\OperationRejected', // Trading pair change is not allowed.
-                    '-32093' => '\\ccxt\\OperationRejected', // Copy trading position type cannot be changed.
-                    '-120041' => '\\ccxt\\PermissionDenied', // Copy trading leader is not available.
-                    '-120047' => '\\ccxt\\ExchangeError', // Leader does not exist.
-                    '-120055' => '\\ccxt\\OperationRejected', // The follower currently has copy position, cannot be removed.
-                    '-120067' => '\\ccxt\\ExchangeError', // Copy trading level config not found.
-                    '-120072' => '\\ccxt\\BadRequest', // Copy trading leader config is invalid.
-                    '-120073' => '\\ccxt\\OperationRejected', // Unable to switch invite setting.
-                    '-120078' => '\\ccxt\\BadRequest', // unLeadStartTime or unLeadEndTime is invalid.
-                    '-120510' => '\\ccxt\\BadRequest', // Invite code already exists.
-                    '-120511' => '\\ccxt\\BadRequest', // Invite code contains sensitive content.
-                    '-120512' => '\\ccxt\\BadRequest', // Invite code is invalid.
+                    '-3000' => '\\ccxt\\BadRequest',
+                    '-3001' => '\\ccxt\\OperationRejected',
+                    '-3002' => '\\ccxt\\InvalidOrder',
+                    '-3050' => '\\ccxt\\ExchangeError',
+                    '-3051' => '\\ccxt\\OperationRejected',
+                    '-3052' => '\\ccxt\\BadRequest',
+                    '-3101' => '\\ccxt\\OperationRejected',
+                    '-3102' => '\\ccxt\\OperationRejected',
+                    '-3103' => '\\ccxt\\BadRequest',
+                    '-3105' => '\\ccxt\\OperationRejected',
+                    '-3107' => '\\ccxt\\OperationRejected',
+                    '-3108' => '\\ccxt\\OperationRejected',
+                    '-3109' => '\\ccxt\\OperationRejected',
+                    '-3110' => '\\ccxt\\InsufficientFunds',
+                    '-3116' => '\\ccxt\\OperationRejected',
+                    '-3117' => '\\ccxt\\OperationRejected',
+                    '-3120' => '\\ccxt\\OperationRejected',
+                    '-3124' => '\\ccxt\\OperationRejected',
+                    '-3125' => '\\ccxt\\OperationRejected',
+                    '-3126' => '\\ccxt\\OperationRejected',
+                    '-3127' => '\\ccxt\\OperationFailed',
+                    '-3128' => '\\ccxt\\OperationRejected',
+                    '-3129' => '\\ccxt\\BadRequest',
+                    '-3130' => '\\ccxt\\OperationRejected',
+                    '-3131' => '\\ccxt\\NotSupported',
+                    '-3132' => '\\ccxt\\InvalidOrder',
+                    '-3133' => '\\ccxt\\InvalidOrder',
+                    '-3136' => '\\ccxt\\OperationRejected',
+                    '-3137' => '\\ccxt\\OperationRejected',
+                    '-3138' => '\\ccxt\\OperationRejected',
+                    '-3139' => '\\ccxt\\OperationRejected',
+                    '-3140' => '\\ccxt\\OperationRejected',
+                    '-3141' => '\\ccxt\\InvalidOrder',
+                    '-3142' => '\\ccxt\\InvalidOrder',
+                    '-3143' => '\\ccxt\\InvalidOrder',
+                    '-3144' => '\\ccxt\\InvalidOrder',
+                    '-3145' => '\\ccxt\\InvalidOrder',
+                    '-3147' => '\\ccxt\\OperationRejected',
+                    '-3148' => '\\ccxt\\InvalidOrder',
+                    '-3149' => '\\ccxt\\InvalidOrder',
+                    '-3150' => '\\ccxt\\NotSupported',
+                    '-3151' => '\\ccxt\\NotSupported',
+                    '-3152' => '\\ccxt\\BadRequest',
+                    '-3153' => '\\ccxt\\BadRequest',
+                    '-32045' => '\\ccxt\\ExchangeError',
+                    '-32090' => '\\ccxt\\OperationRejected',
+                    '-32093' => '\\ccxt\\OperationRejected',
+                    '-120041' => '\\ccxt\\PermissionDenied',
+                    '-120047' => '\\ccxt\\ExchangeError',
+                    '-120055' => '\\ccxt\\OperationRejected',
+                    '-120067' => '\\ccxt\\ExchangeError',
+                    '-120072' => '\\ccxt\\BadRequest',
+                    '-120073' => '\\ccxt\\OperationRejected',
+                    '-120078' => '\\ccxt\\BadRequest',
+                    '-120510' => '\\ccxt\\BadRequest',
+                    '-120511' => '\\ccxt\\BadRequest',
+                    '-120512' => '\\ccxt\\BadRequest',
                 ),
                 'broad' => array(
                     'Unknown order sent' => '\\ccxt\\OrderNotFound',
@@ -479,7 +669,6 @@ class toobit extends Exchange {
                     'WAVES' => 'WAVES',
                     'ICP' => 'ICP',
                     'ONE' => 'ONE',
-                    // 'CHZ2': 'CHZ2',
                 ),
                 'networksById' => array(
                     'ETH' => 'ERC20',
@@ -635,7 +824,7 @@ class toobit extends Exchange {
         /**
          * the latest known information on the availability of the exchange API
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-status-structure status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         $response = Async\await($this->commonGetApiV1Ping($params));
         return array(
@@ -889,7 +1078,7 @@ class toobit extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves data on $all markets for toobit
+         * retrieves data on all markets for toobit
          *
          * @see https://api-docs.toobit.com/api/spot-market-data.html#exchange-information
          * @see https://api-docs.toobit.com/api/usdt-m-market-data.html#exchange-information
@@ -1034,7 +1223,7 @@ class toobit extends Exchange {
         //
         $symbols = $this->safe_list($response, 'symbols', array());
         $contracts = $this->safe_list($response, 'contracts', array());
-        $all = $this->array_concat($symbols, $contracts);
+        $all = array_merge($symbols, $contracts);
         $result = array();
         for ($i = 0; $i < count($all); $i++) {
             $parsed = $this->parse_market($this->safe_dict($all, $i, array()));
@@ -1045,7 +1234,7 @@ class toobit extends Exchange {
         return $result;
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'symbol');
         $baseId = $this->safe_string($market, 'baseAsset', '');
         $quoteId = $this->safe_string($market, 'quoteAsset');
@@ -1068,9 +1257,10 @@ class toobit extends Exchange {
         $symbol = $base . '/' . $quote;
         $isContract = ($this->safe_string($market, 'contractMultiplier') !== null);
         $inverse = $this->safe_bool_2($market, 'isInverse', 'inverse');
-        if ($isContract) {
+        if ($isContract && ($settle !== null)) {
             $symbol = $base . '/' . $quote . ':' . $settle;
         }
+        $marketType = $isContract ? 'swap' : 'spot';
         $result = array(
             'id' => $id,
             'symbol' => $symbol,
@@ -1080,7 +1270,7 @@ class toobit extends Exchange {
             'baseId' => $baseId,
             'quoteId' => $quoteId,
             'settleId' => $settleId,
-            'type' => $isContract ? 'swap' : 'spot',
+            'type' => $marketType,
             'spot' => !$isContract,
             'margin' => false,
             'swap' => $isContract,
@@ -1135,13 +1325,13 @@ class toobit extends Exchange {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://api-docs.toobit.com/api/spot-$market-data.html#order-book
-         * @see https://api-docs.toobit.com/api/usdt-m-$market-data.html#order-book
+         * @see https://api-docs.toobit.com/api/spot-market-data.html#order-book
+         * @see https://api-docs.toobit.com/api/usdt-m-market-data.html#order-book
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1191,16 +1381,16 @@ class toobit extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get a list of the most recent trades for a particular $symbol
+         * get a list of the most recent trades for a particular symbol
          *
-         * @see https://api-docs.toobit.com/api/spot-$market-data.html#recent-trades-list
-         * @see https://api-docs.toobit.com/api/usdt-m-$market-data.html#recent-trades-list
+         * @see https://api-docs.toobit.com/api/spot-market-data.html#recent-trades-list
+         * @see https://api-docs.toobit.com/api/usdt-m-market-data.html#recent-trades-list
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum number of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1279,12 +1469,10 @@ class toobit extends Exchange {
             $side = $isBuyerMaker ? 'sell' : 'buy';
         } elseif ($isBuyerTaker !== null) {
             $side = $isBuyerTaker ? 'buy' : 'sell';
+        } elseif ($isBuyer) {
+            $side = 'buy';
         } else {
-            if ($isBuyer) {
-                $side = 'buy';
-            } else {
-                $side = 'sell';
-            }
+            $side = 'sell';
         }
         $feeCurrencyId = $this->safe_string($trade, 'feeCoinId');
         $feeAmount = $this->safe_string($trade, 'feeAmount');
@@ -1325,21 +1513,21 @@ class toobit extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
-         * @see https://api-docs.toobit.com/api/spot-$market-data.html#kline-candlestick-data
-         * @see https://api-docs.toobit.com/api/usdt-m-$market-data.html#kline-candlestick-data
-         * @see https://api-docs.toobit.com/api/usdt-m-$market-data.html#index-price-kline-candlestick-data
-         * @see https://api-docs.toobit.com/api/usdt-m-$market-data.html#mark-price-kline-candlestick-data
+         * @see https://api-docs.toobit.com/api/spot-market-data.html#kline-candlestick-data
+         * @see https://api-docs.toobit.com/api/usdt-m-market-data.html#kline-candlestick-data
+         * @see https://api-docs.toobit.com/api/usdt-m-market-data.html#index-price-kline-candlestick-data
+         * @see https://api-docs.toobit.com/api/usdt-m-market-data.html#mark-price-kline-candlestick-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of $candles to fetch
-         * @param {array} [$params] extra parameters specific to the exchange API $endpoint
-         * @param {string} [$params->price] "mark" or "index" for mark price and index price $candles
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
-         * @return {int[][]} A list of $candles ordered as timestamp, open, high, low, close, volume
+         * @param {int} [$limit] the maximum amount of candles to fetch
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params.price] "mark" or "index" for mark price and index price candles
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1368,9 +1556,9 @@ class toobit extends Exchange {
             // mark and index klines walk backwards from `to` and ignore a lone `from`
             $duration = $this->parse_timeframe($timeframe);
             if ($limit === null) {
-                $request['to'] = $this->sum($since, $duration * 2000 * 1000); // exchange default limit
+                $request['to'] = ($since + ($duration * 2000 * 1000)); // exchange default limit
             } else {
-                $request['to'] = $this->sum($since, $duration * $limit * 1000);
+                $request['to'] = ($since + ($duration * $limit * 1000));
             }
         } elseif (($since !== null) && ($limit !== null)) {
             // without an end time the exchange returns the latest candles, not the ones starting at since
@@ -1381,11 +1569,9 @@ class toobit extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        $candles = array();
         if ($endpoint === 'index') {
             $request['symbol'] = $this->safe_string($market['info'], 'indexToken'); // index klines take the index id instead of the market id
             $indexResponse = Async\await($this->commonGetQuoteV1IndexKlines($this->extend($request, $paramsPrice)));
-            $candles = $this->safe_list($indexResponse, 'data', array());
             //
             //     {
             //         "code": 200,
@@ -1413,9 +1599,9 @@ class toobit extends Exchange {
             //         ]
             //     }
             //
+            return $this->parse_ohlcvs($this->safe_list($indexResponse, 'data', array()), $market, $timeframe, $since, $limit);
         } elseif ($endpoint === 'mark') {
             $markResponse = Async\await($this->commonGetQuoteV1MarkPriceKlines($this->extend($request, $paramsPrice)));
-            $candles = $this->safe_list($markResponse, 'data', array());
             //
             //     {
             //         "code": 200,
@@ -1433,6 +1619,7 @@ class toobit extends Exchange {
             //         ]
             //     }
             //
+            return $this->parse_ohlcvs($this->safe_list($markResponse, 'data', array()), $market, $timeframe, $since, $limit);
         } else {
             $candles = Async\await($this->commonGetQuoteV1Klines($this->extend($request, $paramsPrice)));
             //
@@ -1452,18 +1639,18 @@ class toobit extends Exchange {
             //        ],
             //        ...
             //
+            return $this->parse_ohlcvs($candles, $market, $timeframe, $since, $limit);
         }
-        return $this->parse_ohlcvs($candles, $market, $timeframe, $since, $limit);
     }
 
     public function parse_ohlcv(mixed $ohlcv, ?array $market = null): array {
         return array(
-            $this->safe_integer_n($ohlcv, array( 0, 'time', 't' )),
-            $this->safe_number_n($ohlcv, array( 1, 'open', 'o' )),
-            $this->safe_number_n($ohlcv, array( 2, 'high', 'h' )),
-            $this->safe_number_n($ohlcv, array( 3, 'low', 'l' )),
-            $this->safe_number_n($ohlcv, array( 4, 'close', 'c' )),
-            $this->safe_number_n($ohlcv, array( 5, 'volume', 'v' )),
+            $this->safe_integer_n($ohlcv, array(0, 'time', 't')),
+            $this->safe_number_n($ohlcv, array(1, 'open', 'o')),
+            $this->safe_number_n($ohlcv, array(2, 'high', 'h')),
+            $this->safe_number_n($ohlcv, array(3, 'low', 'l')),
+            $this->safe_number_n($ohlcv, array(4, 'close', 'c')),
+            $this->safe_number_n($ohlcv, array(5, 'volume', 'v')),
         );
     }
 
@@ -1473,14 +1660,14 @@ class toobit extends Exchange {
 
     private function do_fetch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
-         * @see https://api-docs.toobit.com/api/spot-$market-data.html#_24hr-$ticker-price-change-statistics
-         * @see https://api-docs.toobit.com/api/usdt-m-$market-data.html#_24hr-$ticker-price-change-statistics
+         * @see https://api-docs.toobit.com/api/spot-market-data.html#_24hr-ticker-price-change-statistics
+         * @see https://api-docs.toobit.com/api/usdt-m-market-data.html#_24hr-ticker-price-change-statistics
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the $ticker for, all $market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1499,12 +1686,8 @@ class toobit extends Exchange {
             }
         }
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchTickers', $market, $params);
-        $response = null;
-        if ($type === 'spot') {
-            $response = Async\await($this->commonGetQuoteV1Ticker24hr($this->extend($request, $paramsMarketType)));
-        } else {
-            $response = Async\await($this->commonGetQuoteV1ContractTicker24hr($this->extend($request, $paramsMarketType)));
-        }
+        $query = $this->extend($request, $paramsMarketType);
+        $response = ($type === 'spot') ? Async\await($this->commonGetQuoteV1Ticker24hr($query)) : Async\await($this->commonGetQuoteV1ContractTicker24hr($query));
         //
         //    [
         //        {
@@ -1539,7 +1722,7 @@ class toobit extends Exchange {
         $last = $this->safe_string($ticker, 'c');
         $baseVolume = $this->safe_string($ticker, 'v');
         $contractSize = $this->safe_number($marketResolved, 'contractSize');
-        if (($this->safe_bool($marketResolved, 'contract', false)) && ($contractSize !== null)) {
+        if (($marketResolved['contract']) && ($contractSize !== null)) {
             // 'v' counts contracts, and a ticker reports base volume
             $baseVolume = Precise::string_mul($baseVolume, $this->number_to_string($contractSize));
         }
@@ -1576,10 +1759,10 @@ class toobit extends Exchange {
         /**
          * fetches the last price for multiple markets
          *
-         * @see https://api-docs.toobit.com/api/spot-$market-data.html#symbol-price-ticker
-         * @see https://api-docs.toobit.com/api/usdt-m-$market-data.html#symbol-price-ticker
+         * @see https://api-docs.toobit.com/api/spot-market-data.html#symbol-price-ticker
+         * @see https://api-docs.toobit.com/api/usdt-m-market-data.html#symbol-price-ticker
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the last prices
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the last prices
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a dictionary of lastprices structures
          */
@@ -1628,12 +1811,12 @@ class toobit extends Exchange {
         /**
          * fetches the bid and ask price and volume for multiple markets
          *
-         * @see https://api-docs.toobit.com/api/spot-$market-data.html#symbol-order-book-ticker
-         * @see https://api-docs.toobit.com/api/usdt-m-$market-data.html#symbol-order-book-ticker
+         * @see https://api-docs.toobit.com/api/spot-market-data.html#symbol-order-book-ticker
+         * @see https://api-docs.toobit.com/api/usdt-m-market-data.html#symbol-order-book-ticker
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1699,11 +1882,11 @@ class toobit extends Exchange {
         /**
          * fetch the funding rate for multiple markets
          *
-         * @see https://api-docs.toobit.com/api/usdt-m-$market-data.html#funding-rate
+         * @see https://api-docs.toobit.com/api/usdt-m-market-data.html#funding-rate
          *
-         * @param {string[]|null} $symbols list of unified $market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rates-structure funding rates structures~, indexed by $market $symbols
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rates-structure funding rates structures}, indexed by market symbols
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1764,15 +1947,15 @@ class toobit extends Exchange {
         /**
          * fetches historical funding rate prices
          *
-         * @see https://api-docs.toobit.com/api/usdt-m-$market-data.html#get-funding-rate-history
+         * @see https://api-docs.toobit.com/api/usdt-m-market-data.html#get-funding-rate-history
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
          * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~ to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest funding rate to fetch
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @param {int} [$params.until] timestamp in ms of the latest funding rate to fetch
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1828,14 +2011,13 @@ class toobit extends Exchange {
          * @see https://api-docs.toobit.com/api/usdt-m-account-and-trading.html#futures-account-balance-user-data
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $response = null;
         $marketType = $this->handle_market_type_and_params('fetchBalance', null, $params)[0];
-        if ($this->in_array($marketType, array( 'swap', 'future' ))) {
+        if (in_array($marketType, array('swap', 'future'), true)) {
             $response = Async\await($this->privateGetApiV1FuturesBalance());
             //
             //     [
@@ -1849,6 +2031,7 @@ class toobit extends Exchange {
             //         }
             //     ]
             //
+            return $this->parse_balance_list($response);
         } else {
             $response = Async\await($this->privateGetApiV1Account());
             //
@@ -1866,8 +2049,8 @@ class toobit extends Exchange {
             //        ]
             //    }
             //
+            return $this->parse_balance_list($response);
         }
-        return $this->parse_balance_list($response);
     }
 
     public function parse_balance_list(mixed $response): array {
@@ -1876,7 +2059,7 @@ class toobit extends Exchange {
             'timestamp' => null,
             'datetime' => null,
         );
-        $balances = $this->safe_list($response, 'balances', $response);
+        $balances = (gettype($response) === 'array' && array_is_list($response)) ? $response : $this->safe_list($response, 'balances', array());
         for ($i = 0; $i < count($balances); $i++) {
             $balance = $this->safe_dict($balances, $i);
             $code = $this->safe_currency_code($this->safe_string($balance, 'asset'));
@@ -1902,27 +2085,26 @@ class toobit extends Exchange {
          * @see https://api-docs.toobit.com/api/spot-account-and-trading.html#new-order-trade
          * @see https://api-docs.toobit.com/api/usdt-m-account-and-trading.html#new-order-trade
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market', 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->cost] *spot $market buy only* the quote quantity that can be used as an alternative for the $amount
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {float} [$params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $response = array();
-        if ($this->safe_bool($market, 'spot', false)) {
-            list($request, $paramsRequest) = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
-            $response = Async\await($this->privatePostApiV1SpotOrder($this->extend($request, $paramsRequest)));
-        } else {
-            list($request, $paramsRequest) = $this->create_contract_order_request($symbol, $type, $side, $amount, $price, $params);
-            $response = Async\await($this->privatePostApiV1FuturesOrder($this->extend($request, $paramsRequest)));
+        if ($market['spot']) {
+            list($spotRequest, $spotParams) = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
+            $spotResponse = Async\await($this->privatePostApiV1SpotOrder($this->extend($spotRequest, $spotParams)));
+            return $this->parse_order($this->extend(array(), $spotResponse), $market);
         }
+        list($request, $paramsRequest) = $this->create_contract_order_request($symbol, $type, $side, $amount, $price, $params);
+        $response = Async\await($this->privatePostApiV1FuturesOrder($this->extend($request, $paramsRequest)));
         //
         //     {
         //         "symbol": "ETHUSDT",
@@ -1980,7 +2162,7 @@ class toobit extends Exchange {
         } else {
             $request['type'] = strtoupper($type);
         }
-        return array( $request, $paramsPostOnly );
+        return array($request, $paramsPostOnly);
     }
 
     public function create_contract_order_request(?string $symbol, string $type, string $side, ?float $amount, ?float $price = null, $params = array()): array {
@@ -2006,7 +2188,7 @@ class toobit extends Exchange {
         if ($price !== null) {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
-        if ($this->in_array($type, array( 'limit', 'LIMIT' ))) {
+        if (in_array($type, array('limit', 'LIMIT'), true)) {
             $request['type'] = strtoupper($type);
             $request['price'] = $this->price_to_precision($symbol, $price);
         } elseif ($type === 'market') {
@@ -2032,7 +2214,10 @@ class toobit extends Exchange {
             'last' => 'CONTRACT_PRICE',
         );
         if ($hasStopLoss) {
-            $request['stopLoss'] = $this->safe_value($stopLoss, 'triggerPrice');
+            $request['stopLoss'] = null;
+            if ($this->safe_string($stopLoss, 'triggerPrice') !== null) {
+                $request['stopLoss'] = $stopLoss['triggerPrice'];
+            }
             $limitPrice = $this->safe_string($stopLoss, 'price');
             if ($limitPrice !== null) {
                 $request['slOrderType'] = 'LIMIT';
@@ -2044,7 +2229,10 @@ class toobit extends Exchange {
             }
         }
         if ($hasTakeProfit) {
-            $request['takeProfit'] = $this->safe_value($takeProfit, 'triggerPrice');
+            $request['takeProfit'] = null;
+            if ($this->safe_string($takeProfit, 'triggerPrice') !== null) {
+                $request['takeProfit'] = $takeProfit['triggerPrice'];
+            }
             $limitPrice = $this->safe_string($takeProfit, 'price');
             if ($limitPrice !== null) {
                 $request['tpOrderType'] = 'LIMIT';
@@ -2055,11 +2243,11 @@ class toobit extends Exchange {
                 $request['tpTriggerBy'] = $this->safe_string($triggerPriceTypes, $triggerPriceType, $triggerPriceType);
             }
         }
-        $paramsOmitted = $this->omit($paramsTrigger, array( 'stopLoss', 'takeProfit' ));
+        $paramsOmitted = $this->omit($paramsTrigger, array('stopLoss', 'takeProfit'));
         if ($this->safe_string($paramsOmitted, 'newClientOrderId') === null) {
             $request['newClientOrderId'] = $this->uuid();
         }
-        return array( $request, $paramsOmitted );
+        return array($request, $paramsOmitted);
     }
 
     public function parse_order(array $order, ?array $market = null): array {
@@ -2209,10 +2397,10 @@ class toobit extends Exchange {
          * @see https://api-docs.toobit.com/api/spot-account-and-trading.html#cancel-order-trade
          * @see https://api-docs.toobit.com/api/usdt-m-account-and-trading.html#cancel-order-trade
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2230,12 +2418,8 @@ class toobit extends Exchange {
         if ($marketType === 'none') {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument or the "defaultType" parameter to be set to "spot" or "swap"');
         }
-        $response = array();
-        if ($marketType === 'spot') {
-            $response = Async\await($this->privateDeleteApiV1SpotOrder($this->extend($request, $paramsMarketType)));
-        } else {
-            $response = Async\await($this->privateDeleteApiV1FuturesOrder($this->extend($request, $paramsMarketType)));
-        }
+        $query = $this->extend($request, $paramsMarketType);
+        $response = ($marketType === 'spot') ? Async\await($this->privateDeleteApiV1SpotOrder($query)) : Async\await($this->privateDeleteApiV1FuturesOrder($query));
         // response same as in `createOrder`
         $status = $this->parse_order_status($this->safe_string($response, 'status'));
         if ($status !== 'open') {
@@ -2250,14 +2434,14 @@ class toobit extends Exchange {
 
     private function do_cancel_all_orders(?string $symbol = null, $params = array()) {
         /**
-         * cancel all open orders in a $market
+         * cancel all open orders in a market
          *
          * @see https://api-docs.toobit.com/api/spot-account-and-trading.html#cancel-all-open-orders-trade
          * @see https://api-docs.toobit.com/api/usdt-m-account-and-trading.html#cancel-orders-trade
          *
-         * @param {string} $symbol unified $symbol
+         * @param {string} $symbol unified symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2272,18 +2456,12 @@ class toobit extends Exchange {
         if ($marketType === 'none') {
             throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a symbol argument or the "defaultType" parameter to be set to "spot" or "swap"');
         }
-        $response = null;
-        if ($marketType === 'spot') {
-            $response = Async\await($this->privateDeleteApiV1SpotOpenOrders($this->extend($request, $paramsMarketType)));
-            //
-            // {"success":true}  // always same response
-            //
-        } else {
-            $response = Async\await($this->privateDeleteApiV1FuturesBatchOrders($this->extend($request, $paramsMarketType)));
-            //
-            // { "code": 200, "message":"success", "timestamp":1541161088303 }
-            //
-        }
+        $query = $this->extend($request, $paramsMarketType);
+        $response = ($marketType === 'spot') ? Async\await($this->privateDeleteApiV1SpotOpenOrders($query)) : Async\await($this->privateDeleteApiV1FuturesBatchOrders($query));
+        //
+        // spot: {"success":true}
+        // futures: { "code": 200, "message":"success", "timestamp":1541161088303 }
+        //
         return array(
             $this->safe_order(array(
                 'info' => $response,
@@ -2302,10 +2480,10 @@ class toobit extends Exchange {
          * @see https://api-docs.toobit.com/api/spot-account-and-trading.html#cancel-multiple-orders-trade
          * @see https://api-docs.toobit.com/api/usdt-m-account-and-trading.html#cancel-multiple-orders-trade
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string[]} $ids order ids
+         * @param {string} [$symbol] unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2321,31 +2499,26 @@ class toobit extends Exchange {
         if ($marketType === 'none') {
             throw new ArgumentsRequired($this->id . ' cancelOrders() requires a symbol argument or the "defaultType" parameter to be set to "spot" or "swap"');
         }
-        $response = null;
-        if ($marketType === 'spot') {
-            $response = Async\await($this->privateDeleteApiV1SpotCancelOrderByIds($this->extend($request, $paramsMarketType)));
-            //
-            // {"success":true}  // always same response
-            //
-        } else {
-            $response = Async\await($this->privateDeleteApiV1FuturesCancelOrderByIds($this->extend($request, $paramsMarketType)));
-            //
-            // {
-            //     "code":200,
-            //     "result":[
-            //         {
-            //             "orderId":"1327047813809448704",
-            //             "code":-2013
-            //         },
-            //         {
-            //             "orderId":"1327047814212101888",
-            //             "code":-2013
-            //         }
-            //     ]
-            // }
-            //
-            // or empty array if no orders were canceled
-        }
+        $query = $this->extend($request, $paramsMarketType);
+        $response = ($marketType === 'spot') ? Async\await($this->privateDeleteApiV1SpotCancelOrderByIds($query)) : Async\await($this->privateDeleteApiV1FuturesCancelOrderByIds($query));
+        //
+        // spot: {"success":true}
+        // futures:
+        // {
+        //     "code":200,
+        //     "result":[
+        //         {
+        //             "orderId":"1327047813809448704",
+        //             "code":-2013
+        //         },
+        //         {
+        //             "orderId":"1327047814212101888",
+        //             "code":-2013
+        //         }
+        //     ]
+        // }
+        //
+        // or empty array if no orders were canceled
         $result = $this->safe_list($response, 'result', array());
         return $this->parse_orders($result, $market);
     }
@@ -2361,10 +2534,10 @@ class toobit extends Exchange {
          * @see https://api-docs.toobit.com/api/spot-account-and-trading.html#query-order-user-data
          * @see https://api-docs.toobit.com/api/usdt-m-account-and-trading.html#query-order-user-data
          *
-         * @param {string} $id the order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
@@ -2376,12 +2549,8 @@ class toobit extends Exchange {
             'orderId' => $id,
         );
         $market = $this->market($symbol);
-        $response = array();
-        if ($this->safe_bool($market, 'spot', false)) {
-            $response = Async\await($this->privateGetApiV1SpotOrder($this->extend($request, $params)));
-        } else {
-            $response = Async\await($this->privateGetApiV1FuturesOrder($this->extend($request, $params)));
-        }
+        $query = $this->extend($request, $params);
+        $response = ($market['spot']) ? Async\await($this->privateGetApiV1SpotOrder($query)) : Async\await($this->privateGetApiV1FuturesOrder($query));
         //
         //    {
         //        "time": "1756140208069",
@@ -2424,11 +2593,11 @@ class toobit extends Exchange {
          * @see https://api-docs.toobit.com/api/spot-account-and-trading.html#current-open-orders-user-data
          * @see https://api-docs.toobit.com/api/usdt-m-account-and-trading.html#query-current-open-order-user-data
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2443,9 +2612,8 @@ class toobit extends Exchange {
             $request['limit'] = $limit;
         }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchOpenOrders', $market, $params);
-        $response = array();
         if ($marketType === 'spot') {
-            $response = Async\await($this->privateGetApiV1SpotOpenOrders($this->extend($request, $paramsMarketType)));
+            $spotResponse = Async\await($this->privateGetApiV1SpotOpenOrders($this->extend($request, $paramsMarketType)));
             //
             //    [
             //        {
@@ -2473,9 +2641,9 @@ class toobit extends Exchange {
             //        }, ...
             //    ]
             //
-        } else {
-            $response = Async\await($this->privateGetApiV1FuturesOpenOrders($this->extend($request, $paramsMarketType)));
+            return $this->parse_orders($spotResponse, $market, $since, $limit);
         }
+        $response = Async\await($this->privateGetApiV1FuturesOpenOrders($this->extend($request, $paramsMarketType)));
         return $this->parse_orders($response, $market, $since, $limit);
     }
 
@@ -2489,11 +2657,11 @@ class toobit extends Exchange {
          *
          * @see https://api-docs.toobit.com/api/spot-account-and-trading.html#all-orders-user-data
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2512,7 +2680,6 @@ class toobit extends Exchange {
             $requestUntil['symbol'] = $market['id'];
         }
         $marketType = $this->handle_market_type_and_params('fetchOrders', $market, $paramsUntil)[0];
-        $response = array();
         if ($marketType === 'spot') {
             $response = Async\await($this->privateGetApiV1SpotTradeOrders($requestUntil));
             //
@@ -2542,10 +2709,9 @@ class toobit extends Exchange {
             //        }, ...
             //    ]
             //
-        } else {
-            throw new NotSupported($this->id . ' fetchOrders() is not supported for ' . $marketType . ' markets');
+            return $this->parse_orders($response, $market, $since, $limit);
         }
-        return $this->parse_orders($response, $market, $since, $limit);
+        throw new NotSupported($this->id . ' fetchOrders() is not supported for ' . $marketType . ' markets');
     }
 
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -2558,11 +2724,11 @@ class toobit extends Exchange {
          *
          * @see https://api-docs.toobit.com/api/usdt-m-account-and-trading.html#query-history-orders-user-data
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         // returns the most recent closed or canceled orders up to circa two weeks ago
         if ($this->markets === null) {
@@ -2579,7 +2745,6 @@ class toobit extends Exchange {
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
         $marketType = $this->handle_market_type_and_params('fetchClosedOrders', $market, $paramsUntil)[0];
-        $response = array();
         if ($marketType === 'spot') {
             throw new NotSupported($this->id . ' fetchClosedOrders() is not supported for ' . $marketType . ' markets');
         } else {
@@ -2610,16 +2775,22 @@ class toobit extends Exchange {
             //        }
             //    ]
             //
+            $ordersList = $this->parse_closed_order_rows($response);
+            return $this->parse_orders($ordersList, $market, $since, $limit);
         }
+    }
+
+    public function parse_closed_order_rows(mixed $response): array {
         $ordersList = array();
-        $responseList = array();
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
+        if (gettype($response) === 'array' && array_is_list($response)) {
             $responseList = $response;
+            for ($i = 0; $i < count($responseList); $i++) {
+                $ordersList[] = array(
+                    'result' => $responseList[$i],
+                );
+            }
         }
-        for ($i = 0; $i < count($responseList); $i++) {
-            $ordersList[] = array( 'result' => $responseList[$i] );
-        }
-        return $this->parse_orders($ordersList, $market, $since, $limit);
+        return $ordersList;
     }
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -2633,12 +2804,12 @@ class toobit extends Exchange {
          * @see https://api-docs.toobit.com/api/spot-account-and-trading.html#account-trade-list-user-data
          * @see https://api-docs.toobit.com/api/usdt-m-account-and-trading.html#account-trade-list-user-data
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch trades for
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {int} [$params.until] the latest time in ms to fetch trades for
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
@@ -2657,7 +2828,6 @@ class toobit extends Exchange {
         $request['symbol'] = $market['id'];
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchMyTrades', $market, $params);
         list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $paramsMarketType);
-        $response = array();
         if ($marketType === 'spot') {
             $response = Async\await($this->privateGetApiV1AccountTrades($this->extend($requestUntil, $paramsUntil)));
             //
@@ -2685,6 +2855,7 @@ class toobit extends Exchange {
             //            "ticketId": "4864450547563401875"
             //        }, ...
             //
+            return $this->parse_trades($response, $market, $since, $limit);
         } else {
             $response = Async\await($this->privateGetApiV1FuturesUserTrades($requestUntil));
             //
@@ -2707,8 +2878,8 @@ class toobit extends Exchange {
             //        }
             //    ]
             //
+            return $this->parse_trades($response, $market, $since, $limit);
         }
-        return $this->parse_trades($response, $market, $since, $limit);
     }
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): PromiseInterface {
@@ -2717,22 +2888,22 @@ class toobit extends Exchange {
 
     private function do_transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()) {
         /**
-         * transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
          * @see https://api-docs.toobit.com/api/spot-account-and-trading.html#account-transfer
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount 'spot', 'swap'
          * @param {string} $toAccount 'spot', 'swap'
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $currency = $this->currency($code);
-        $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
+        $accountsByType = $this->options['accountsByType'];
         $fromId = $this->safe_string($accountsByType, $fromAccount, $fromAccount);
         $toId = $this->safe_string($accountsByType, $toAccount, $toAccount);
         $request = array(
@@ -2782,12 +2953,12 @@ class toobit extends Exchange {
          * @see https://api-docs.toobit.com/api/spot-account-and-trading.html#get-account-transaction-history-list-user-data
          * @see https://api-docs.toobit.com/api/usdt-m-account-and-trading.html#get-futures-account-transaction-history-list-user-data
          *
-         * @param {string} [$code] unified $currency $code, default is null
-         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is null
-         * @param {int} [$limit] max number of ledger entries to return, default is null
+         * @param {string} [$code] unified currency code, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [$limit] max number of ledger entries to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] end time in ms
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @param {int} [$params.until] end time in ms
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2806,12 +2977,8 @@ class toobit extends Exchange {
             $requestUntil['limit'] = $limit;
         }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchLedger', null, $paramsUntil);
-        $response = null;
-        if ($marketType === 'spot') {
-            $response = Async\await($this->privateGetApiV1AccountBalanceFlow($this->extend($requestUntil, $paramsMarketType)));
-        } else {
-            $response = Async\await($this->privateGetApiV1FuturesBalanceFlow($this->extend($requestUntil, $paramsMarketType)));
-        }
+        $query = $this->extend($requestUntil, $paramsMarketType);
+        $response = ($marketType === 'spot') ? Async\await($this->privateGetApiV1AccountBalanceFlow($query)) : Async\await($this->privateGetApiV1FuturesBalanceFlow($query));
         //
         // both answers are same format
         //
@@ -2868,7 +3035,7 @@ class toobit extends Exchange {
             'USER_ACCOUNT_TRANSFER' => 'transfer',
             'AIRDROP' => 'rebate',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function fetch_trading_fees($params = array()): PromiseInterface {
@@ -2879,31 +3046,33 @@ class toobit extends Exchange {
         /**
          * fetch the trading fees for multiple markets
          *
-         * @see https://api-docs.toobit.com/api/usdt-m-account-and-trading.html#user-trade-$fee-rate-user-data
+         * @see https://api-docs.toobit.com/api/usdt-m-account-and-trading.html#user-trade-fee-rate-user-data
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$fee-structure $fee structures~ indexed by $market symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $response = null;
-        $market = null;
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchTradingFees', null, $params);
         if ($marketType === 'spot') {
-            throw new NotSupported($this->id . ' fetchTradingFees() => does not support ' . $marketType . ' markets');
-        } elseif ($this->in_array($marketType, array( 'swap', 'future' ))) {
+            throw new NotSupported($this->id . ' fetchTradingFees(): does not support ' . $marketType . ' markets');
+        } elseif (in_array($marketType, array('swap', 'future'), true)) {
             list($symbol, $paramsSymbol) = $this->handle_param_string($paramsMarketType, 'symbol');
             if ($symbol === null) {
                 throw new BadRequest($this->id . ' fetchTradingFees requires a params["symbol"]');
             }
-            $symbolMarket = $this->market($symbol);
-            $market = $symbolMarket;
+            $market = $this->market($symbol);
             $request = array(
-                'symbol' => $symbolMarket['id'],
+                'symbol' => $market['id'],
             );
             $response = Async\await($this->privateGetApiV1FuturesCommissionRate($this->extend($request, $paramsSymbol)));
+            return $this->parse_trading_fees_response($response, $market);
         }
+        return $this->parse_trading_fees_response(null, null);
+    }
+
+    public function parse_trading_fees_response(?array $response, ?array $market): array {
         //
         // {
         //     "openMakerFee": "0.000006", // The trade fee rate for opening pending orders
@@ -2942,11 +3111,11 @@ class toobit extends Exchange {
          *
          * @see https://api-docs.toobit.com/api/spot-wallet.html#deposit-history-user-data
          *
-         * @param {string} [$code] unified currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposit structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         return Async\await($this->fetch_deposits_or_withdrawals_helper('deposits', $code, $since, $limit, $params));
     }
@@ -2961,11 +3130,11 @@ class toobit extends Exchange {
          *
          * @see https://api-docs.toobit.com/api/spot-wallet.html#withdrawal-records-user-data
          *
-         * @param {string} [$code] unified currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawal structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         return Async\await($this->fetch_deposits_or_withdrawals_helper('withdrawals', $code, $since, $limit, $params));
     }
@@ -2991,68 +3160,28 @@ class toobit extends Exchange {
             $request['limit'] = $limit;
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
-        $response = array();
-        if ($type === 'deposits') {
-            $response = Async\await($this->privateGetApiV1AccountDepositOrders($this->extend($requestUntil, $paramsUntil)));
-            //
-            // [
-            //     {
-            //         "time": 1499865549590,
-            //         "id": 100234,
-            //         "coinName": "EOS",
-            //         "statusCode": "DEPOSIT_CAN_WITHDRAW",
-            //         "status": "2", // 2=SUCCESS, 11=REJECT, 12=AUDIT
-            //         "address": "deposit2bb",
-            //         "txId": "98A3EA560C6B3336D348B6C83F0F95ECE4F1F5919E94BD006E5BF3BF264FACFC",
-            //         "txIdUrl": "",
-            //         "requiredConfirmTimes": "5",
-            //         "confirmTimes": "5",
-            //         "quantity": "1.01",
-            //         "coin": "EOS",
-            //         "fromAddress": "clarkkent",
-            //         "fromAddressTag": "19029901"
-            //         "addressTag": "19012584",
-            //     }
-            // ]
-            //
-        } elseif ($type === 'withdrawals') {
-            $response = Async\await($this->privateGetApiV1AccountWithdrawOrders($this->extend($requestUntil, $paramsUntil)));
-            //
-            // [
-            //     {
-            //         "time":"1536232111669",
-            //         "id ":"90161227158286336",
-            //         "accountId":"517256161325920",
-            //         "coinName":"BHC",
-            //         "statusCode":"PROCESSING_STATUS",
-            //         "status":3,
-            //         "address":"0x815bF1c3cc0f49b8FC66B21A7e48fCb476051209",
-            //         "txId ":"",
-            //         "txIdUrl ":"",
-            //         "requiredConfirmTimes ":0, // Number of confirmation requests
-            //         "confirmTimes ":0, // number of confirmations
-            //         "quantity":"14", // Withdrawal amount
-            //         "coinId ":"BHC",
-            //         "addressExt":"address tag",
-            //         "arriveQuantity":"14",
-            //         "walletHandleTime":"1536232111669",
-            //         "feeCoinId ":"BHC",
-            //         "feeCoinName ":"BHC",
-            //         "fee":"0.1",
-            //         "kernelId":"", // Exclusive to BEAM and GRIN
-            //         "isInternalTransfer": false // Whether internal transfer
-            //     }
-            // ]
-            //
-        }
+        $response = Async\await($this->fetch_transaction_orders($type, $requestUntil, $paramsUntil));
         $transactType = ($type === 'deposits') ? 'deposit' : 'withdrawal';
         $results = array();
         for ($i = 0; $i < count($response); $i++) {
             $results[] = $this->extend($this->parse_transaction_with_type($this->safe_dict($response, $i, array()), $currency, $transactType), $paramsUntil);
         }
         $sorted = $this->sort_by($results, 'timestamp');
-        $currencyCode = ($currency !== null) ? $this->safe_string($currency, 'code') : null;
+        $currencyCode = ($currency !== null) ? $currency['code'] : null;
         return $this->filter_by_currency_since_limit($sorted, $currencyCode, $since, $limit);
+    }
+
+    public function fetch_transaction_orders(?string $type, array $request, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_transaction_orders(...))($type, $request, $params);
+    }
+
+    private function do_fetch_transaction_orders(?string $type, array $request, $params = array()) {
+        if ($type === 'deposits') {
+            return Async\await($this->privateGetApiV1AccountDepositOrders($this->extend($request, $params)));
+        } elseif ($type === 'withdrawals') {
+            return Async\await($this->privateGetApiV1AccountWithdrawOrders($this->extend($request, $params)));
+        }
+        return array();
     }
 
     public function parse_transaction_with_type(array $transaction, ?array $currency = null, ?string $transactType = null): array {
@@ -3152,20 +3281,20 @@ class toobit extends Exchange {
     public function parse_transaction_status(?string $status, ?string $type = null): ?string {
         $statusesByType = array(
             'deposit' => array(
-                '2' => 'ok', // DEPOSIT_CAN_WITHDRAW
-                '11' => 'failed', // REJECT
-                '12' => 'pending', // AUDIT
+                '2' => 'ok',
+                '11' => 'failed',
+                '12' => 'pending',
             ),
             'withdrawal' => array(
-                '0' => 'pending', // WITHDRAWAL_STATUS_UNKNOWN
-                '1' => 'pending', // BROKER_AUDITING_STATUS
-                '2' => 'failed', // BROKER_REJECT_STATUS
-                '3' => 'pending', // AUDITING_STATUS
-                '6' => 'ok', // WITHDRAWAL_SUCCESS_STATUS
-                '7' => 'failed', // WITHDRAWAL_FAILURE_STATUS
-                '9' => 'canceled', // WITHDRAWAL_CANCELLED_STATUS
-                '10' => 'pending', // WAIT_MERCHANT_PASS
-                '11' => 'pending', // APPLY_CANCEL, cancellation requested but not final yet
+                '0' => 'pending',
+                '1' => 'pending',
+                '2' => 'failed',
+                '3' => 'pending',
+                '6' => 'ok',
+                '7' => 'failed',
+                '9' => 'canceled',
+                '10' => 'pending',
+                '11' => 'pending',
             ),
         );
         if ($status === null) {
@@ -3181,13 +3310,13 @@ class toobit extends Exchange {
 
     private function do_fetch_deposit_address(string $code, $params = array()) {
         /**
-         * fetch the deposit address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
          * @see https://api-docs.toobit.com/api/spot-wallet.html#deposit-address-user-data
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3238,13 +3367,13 @@ class toobit extends Exchange {
          *
          * @see https://api-docs.toobit.com/api/spot-wallet.html#withdraw-user-data
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination $tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @param {string} [$params->addressType] recipient identifier type, one of BLOCK_CHAIN, PHONE_NUMBER, EMAIL, or UID
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @param {string} [$params.addressType] recipient identifier type, one of BLOCK_CHAIN, PHONE_NUMBER, EMAIL, or UID
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address);
@@ -3259,7 +3388,7 @@ class toobit extends Exchange {
         $request = array(
             'coin' => $currency['id'],
             'address' => $address,
-            'quantity' => $this->currency_to_precision($this->safe_string($currency, 'code'), $amount),
+            'quantity' => $this->currency_to_precision($currency['code'], $amount),
             'chainType' => $this->network_code_to_id($networkCode, $code),
             'clientOrderId' => $this->milliseconds(),
         );
@@ -3279,7 +3408,7 @@ class toobit extends Exchange {
         return $this->parse_transaction($response, $currency);
     }
 
-    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()) {
+    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_set_margin_mode(...))($marginMode, $symbol, $params);
     }
 
@@ -3290,9 +3419,9 @@ class toobit extends Exchange {
          * @see https://api-docs.toobit.com/api/usdt-m-account-and-trading.html#change-margin-type-trade
          *
          * @param {string} $marginMode 'cross' or 'isolated'
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} $response from the exchange
+         * @return {array} response from the exchange
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' setMarginMode() requires a symbol argument');
@@ -3316,20 +3445,20 @@ class toobit extends Exchange {
         return $response;
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_set_leverage(...))($leverage, $symbol, $params);
     }
 
     private function do_set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
         /**
-         * set the level of $leverage for a $market
+         * set the level of leverage for a market
          *
-         * @see https://api-docs.toobit.com/api/usdt-m-account-and-trading.html#change-initial-$leverage-trade
+         * @see https://api-docs.toobit.com/api/usdt-m-account-and-trading.html#change-initial-leverage-trade
          *
-         * @param {float} $leverage the rate of $leverage
-         * @param {string} $symbol unified $market $symbol
+         * @param {float} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} $response from the exchange
+         * @return {array} response from the exchange
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
@@ -3355,13 +3484,13 @@ class toobit extends Exchange {
 
     private function do_fetch_leverage(string $symbol, $params = array()) {
         /**
-         * fetch the set leverage for a $market
+         * fetch the set leverage for a market
          *
-         * @see https://api-docs.toobit.com/api/usdt-m-account-and-trading.html#get-the-leverage-multiple-and-position-mode-user-$data
+         * @see https://api-docs.toobit.com/api/usdt-m-account-and-trading.html#get-the-leverage-multiple-and-position-mode-user-data
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-structure leverage structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-structure leverage structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3408,9 +3537,9 @@ class toobit extends Exchange {
          *
          * @see https://api-docs.toobit.com/api/usdt-m-account-and-trading.html#query-position-user-data
          *
-         * @param {string[]|null} $symbols list of unified $market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3513,13 +3642,13 @@ class toobit extends Exchange {
             $timestamp = $this->milliseconds();
             // Add timestamp to parameters for signed endpoints
             $extraQuery['recvWindow'] = $this->safe_string($this->options, 'recvWindow', '5000');
-            $extraQuery['timestamp'] = (string) $timestamp;
+            $extraQuery['timestamp'] = ((string) $timestamp);
             $queryExtended = $this->extend($query, $extraQuery);
             $queryString = '';
             $privateBody = '';
             if ($isPost || $isDelete) {
                 // everything else except Batch-Orders
-                if ((gettype($params) !== 'array' || array_keys($params) !== array_keys(array_keys($params)))) {
+                if (!(gettype($params) === 'array' && array_is_list($params))) {
                     $privateBody = $this->urlencode($queryExtended);
                 } else {
                     $queryString = $this->urlencode($extraQuery);
@@ -3549,9 +3678,19 @@ class toobit extends Exchange {
             if ($isPost || $isDelete) {
                 $requestBody = $privateBody;
             }
-            return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $privateHeaders );
+            return array(
+                'url' => $url,
+                'method' => $method,
+                'body' => $requestBody,
+                'headers' => $privateHeaders,
+            );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {

@@ -1,0 +1,57 @@
+---
+title: "How to cancel an unfilled Bybit order after a timeout in Python"
+description: "Use CCXT cancel_order in Python on Bybit. A cancellation can race with a fill."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, orders]
+---
+
+A cancellation can race with a fill. Read the final executed amount before placing any replacement and leave unrelated orders alone.
+
+In CCXT, `cancel_order` requests cancellation of a specific order.
+
+## Run the example
+
+Save the code as `example.py`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+import time
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.bybit(
+    {"apiKey": os.environ["BYBIT_API_KEY"], "secret": os.environ["BYBIT_SECRET"]}
+)
+symbol = "BTC/USDT"
+bid = exchange.fetch_order_book(symbol)["bids"][0][0]
+order = exchange.create_order(symbol, "limit", "buy", 0.001, bid, {"postOnly": True})
+try:
+    time.sleep(30)
+finally:
+    try:
+        exchange.cancel_order(order["id"], symbol)
+    except ccxt.OrderNotFound:
+        pass
+    print(exchange.fetch_order(order["id"], symbol, {"acknowledged": True}))
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

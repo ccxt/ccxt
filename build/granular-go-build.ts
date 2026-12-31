@@ -13,10 +13,19 @@ const foldersToSearch = [
     `./go/v4`
 ];
 
+// base tests that construct a concrete exchange (binance, myokx, ...): a granular
+// build keeps only the exchanges it was asked for, so these cannot compile here
 const filesToDelete =[
     `./go/tests/base/test.structs.go`,
     `./go/tests/base/test.types.rest.go`,
-    `./go/tests/base/test.types.pro.go`
+    `./go/tests/base/test.types.pro.go`,
+    `./go/tests/base/test.threadSafety.go`
+]
+
+// the standalone calls of the deleted tests, stripped from test.languageSpecific.go
+const callsToStrip = [
+    `TestStructs`,
+    `TestThreadSafety`
 ]
 
 const whiteListFolders = [
@@ -242,9 +251,11 @@ function main() {
     const languageSpecificFile = './go/tests/base/test.languageSpecific.go';
     if (fs.existsSync(languageSpecificFile)) {
         let fileContent = fs.readFileSync(languageSpecificFile, 'utf-8');
-        // Match only a standalone call line; leave calls inside compound statements untouched.
-        const regex = /^[\t ]*TestStructs\(\);?[\t ]*(?:\r?\n|$)/m;
-        fileContent = fileContent.replace(regex, '');
+        for (const call of callsToStrip) {
+            // Match only a standalone call line; leave calls inside compound statements untouched.
+            const regex = new RegExp(`^[\\t ]*${call}\\(\\);?[\\t ]*(?:\\r?\\n|$)`, 'm');
+            fileContent = fileContent.replace(regex, '');
+        }
         fs.writeFileSync(languageSpecificFile, fileContent);
         log.green(`Modified: ${languageSpecificFile}`);
     }

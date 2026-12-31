@@ -6,7 +6,7 @@ import Exchange from './abstract/digifinex.js';
 import { AccountSuspended, BadRequest, BadResponse, NetworkError, DDoSProtection, NotSupported, AuthenticationError, PermissionDenied, ExchangeError, InsufficientFunds, InvalidOrder, InvalidNonce, OrderNotFound, InvalidAddress, RateLimitExceeded, BadSymbol, ArgumentsRequired, NullResponse } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
-import type { Balances, Bool, BorrowInterest, CancellationRequest, CrossBorrowRate, CrossBorrowRates, Currencies, Currency, DepositAddress, Dict, Fee, FeeString, FundingRate, FundingRateHistory, Int, LedgerEntry, LeverageTier, LeverageTiers, List, MarginModification, Market, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry, int, NullableDict, NullableList, DepositWithdrawFees, Status, Endpoint, FundingHistory } from './base/types.js';
+import type { BalanceAccount, Balances, Bool, BorrowInterest, CancellationRequest, CrossBorrowRate, CrossBorrowRates, Currencies, Currency, DepositAddress, Dict, Fee, FeeString, FundingRate, FundingRateHistory, Int, LedgerEntry, LeverageTier, LeverageTiers, List, MarginModification, Market, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry, int, NullableDict, NullableList, DepositWithdrawFees, Status, Endpoint, FundingHistory } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -862,7 +862,7 @@ export default class digifinex extends Exchange {
         for (let i = 0; i < rows.length; i++) {
             const balance = this.safeDict (rows, i);
             const code = this.safeCurrencyCode (this.safeString (balance, 'currency'));
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             const free = this.safeString2 (balance, 'free', 'avail_balance');
             const total = this.safeString2 (balance, 'total', 'equity');
             account['free'] = free;
@@ -889,21 +889,10 @@ export default class digifinex extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let marketType: Str = undefined;
-        let paramsMarketType = undefined;
-        [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchBalance', undefined, params);
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchBalance', undefined, params);
         const [ marginMode, query ] = this.handleMarginModeAndParams ('fetchBalance', paramsMarketType);
-        let response = undefined;
         const isMargin = (marginMode !== undefined) || (marketType === 'margin');
-        if (isMargin) {
-            response = await this.privateSpotGetMarginAssets (query);
-        } else if (marketType === 'spot') {
-            response = await this.privateSpotGetSpotAssets (query);
-        } else if (marketType === 'swap') {
-            response = await this.privateSwapGetAccountBalance (query);
-        } else {
-            throw new NotSupported (this.id + ' fetchBalance() not support this market type');
-        }
+        const response: Dict = await this.fetchBalanceResponse (isMargin, marketType, query);
         //
         // spot and margin
         //
@@ -948,6 +937,18 @@ export default class digifinex extends Exchange {
         return this.parseBalanceList (balances);
     }
 
+    async fetchBalanceResponse (isMargin: boolean, marketType: string, query: Dict): Promise<Dict> {
+        if (isMargin) {
+            return await this.privateSpotGetMarginAssets (query);
+        } else if (marketType === 'spot') {
+            return await this.privateSpotGetSpotAssets (query);
+        } else if (marketType === 'swap') {
+            return await this.privateSwapGetAccountBalance (query);
+        } else {
+            throw new NotSupported (this.id + ' fetchBalance() not support this market type');
+        }
+    }
+
     /**
      * @method
      * @name digifinex#fetchOrderBook
@@ -969,14 +970,13 @@ export default class digifinex extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let response = undefined;
         if (marketType === 'swap') {
             request['instrument_id'] = market['id'];
-            response = await this.publicSwapGetPublicDepth (this.extend (request, query));
         } else {
             request['symbol'] = market['id'];
-            response = await this.publicSpotGetOrderBook (this.extend (request, query));
         }
+        const requestParams: Dict = this.extend (request, query);
+        const response: Dict = (marketType === 'swap') ? await this.publicSwapGetPublicDepth (requestParams) : await this.publicSpotGetOrderBook (requestParams);
         //
         // spot
         //
@@ -1049,12 +1049,8 @@ export default class digifinex extends Exchange {
         }
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTickers', market, params);
         const request: Dict = {};
-        let response = undefined;
-        if (type === 'swap') {
-            response = await this.publicSwapGetPublicTickers (this.extend (request, paramsMarketType));
-        } else {
-            response = await this.publicSpotGetTicker (this.extend (request, paramsMarketType));
-        }
+        const requestParams: Dict = this.extend (request, paramsMarketType);
+        const response: Dict = (type === 'swap') ? await this.publicSwapGetPublicTickers (requestParams) : await this.publicSpotGetTicker (requestParams);
         //
         // spot
         //
@@ -1111,7 +1107,7 @@ export default class digifinex extends Exchange {
                 'date': date,
             }, this.safeDict (tickers, i));
             const ticker = this.parseTicker (rawTicker);
-            const symbol = this.safeString (ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 result[symbol] = ticker;
             }
@@ -1135,14 +1131,14 @@ export default class digifinex extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {};
-        let response = undefined;
-        if (this.safeBool (market, 'swap', false)) {
+        const isSwap = market['swap'];
+        if (isSwap) {
             request['instrument_id'] = market['id'];
-            response = await this.publicSwapGetPublicTicker (this.extend (request, params));
         } else {
             request['symbol'] = market['id'];
-            response = await this.publicSpotGetTicker (this.extend (request, params));
         }
+        const requestParams: Dict = this.extend (request, params);
+        const response: Dict = (isSwap) ? await this.publicSwapGetPublicTicker (requestParams) : await this.publicSpotGetTicker (requestParams);
         //
         // spot
         //
@@ -1191,7 +1187,7 @@ export default class digifinex extends Exchange {
         const date = this.safeInteger (response, 'date');
         const tickers = this.safeList (response, 'ticker', []);
         const firstTicker = this.safeDict (tickers, 0, {});
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!isSwap) {
             return this.parseTicker (this.extend ({ 'date': date }, firstTicker), market);
         }
         return this.parseTicker (this.safeDict (response, 'data', {}), market);
@@ -1246,12 +1242,12 @@ export default class digifinex extends Exchange {
         const symbol = this.safeSymbol (marketId, market, undefined, marketType);
         const marketResolved: Market = this.safeMarket (marketId, market, undefined, marketType);
         let timestamp = this.safeTimestamp (ticker, 'date');
-        if (this.safeBool (marketResolved, 'swap', false)) {
+        if (marketResolved['swap']) {
             timestamp = this.safeInteger (ticker, 'timestamp');
         }
         const last = this.safeString (ticker, 'last');
         let percentage = this.safeString2 (ticker, 'change', 'price_change_percent');
-        if (this.safeBool (marketResolved, 'swap', false)) {
+        if (marketResolved['swap']) {
             // swap endpoints return a raw ratio, spot already returns a percent
             percentage = Precise.stringMul (percentage, '100');
         }
@@ -1493,20 +1489,20 @@ export default class digifinex extends Exchange {
         const market = this.market (symbol);
         const request: Dict = {};
         if (limit !== undefined) {
-            if (this.safeBool (market, 'swap', false)) {
+            if (market['swap']) {
                 request['limit'] = Math.min (limit, 100);
             } else {
                 request['limit'] = limit;
             }
         }
-        let response = undefined;
-        if (this.safeBool (market, 'swap', false)) {
+        const isSwap = market['swap'];
+        if (isSwap) {
             request['instrument_id'] = market['id'];
-            response = await this.publicSwapGetPublicTrades (this.extend (request, params));
         } else {
             request['symbol'] = market['id'];
-            response = await this.publicSpotGetTrades (this.extend (request, params));
         }
+        const requestParams: Dict = this.extend (request, params);
+        const response: Dict = (isSwap) ? await this.publicSwapGetPublicTrades (requestParams) : await this.publicSpotGetTrades (requestParams);
         //
         // spot
         //
@@ -1552,7 +1548,7 @@ export default class digifinex extends Exchange {
         return this.parseTrades (data, market, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [
         //         1556712900,
@@ -1604,14 +1600,16 @@ export default class digifinex extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {};
-        let response = undefined;
-        if (this.safeBool (market, 'swap', false)) {
+        let candles: List;
+        if (market['swap']) {
             request['instrument_id'] = market['id'];
             request['granularity'] = timeframe;
             if (limit !== undefined) {
                 request['limit'] = Math.min (limit, 100);
             }
-            response = await this.publicSwapGetPublicCandles (this.extend (request, params));
+            const response = await this.publicSwapGetPublicCandles (this.extend (request, params));
+            const data = this.safeDict (response, 'data', {});
+            candles = this.safeList (data, 'candles', []);
         } else {
             const until = this.safeInteger (params, 'until');
             request['symbol'] = market['id'];
@@ -1640,7 +1638,8 @@ export default class digifinex extends Exchange {
                 }
             }
             const paramsOmitted = this.omit (params, 'until');
-            response = await this.publicSpotGetKline (this.extend (request, paramsOmitted));
+            const response = await this.publicSpotGetKline (this.extend (request, paramsOmitted));
+            candles = this.safeList (response, 'data', []);
         }
         //
         // spot
@@ -1669,13 +1668,6 @@ export default class digifinex extends Exchange {
         //         }
         //     }
         //
-        let candles: NullableList = undefined;
-        if (this.safeBool (market, 'swap', false)) {
-            const data = this.safeDict (response, 'data', {});
-            candles = this.safeList (data, 'candles', []);
-        } else {
-            candles = this.safeList (response, 'data', []);
-        }
         return this.parseOHLCVs (candles, market, timeframe, since, limit);
     }
 
@@ -1706,16 +1698,7 @@ export default class digifinex extends Exchange {
         const marginResult = this.handleMarginModeAndParams ('createOrder', params);
         const marginMode = marginResult[0];
         const request = this.createOrderRequest (symbol, type, side, amount, price, params);
-        let response = undefined;
-        if (this.safeBool (market, 'swap', false)) {
-            response = await this.privateSwapPostTradeOrderPlace (request);
-        } else {
-            if (marginMode !== undefined) {
-                response = await this.privateSpotPostMarginOrderNew (request);
-            } else {
-                response = await this.privateSpotPostSpotOrderNew (request);
-            }
-        }
+        const response: Dict = await this.submitOrder (request, market['swap'], marginMode !== undefined);
         //
         // spot and margin
         //
@@ -1741,6 +1724,16 @@ export default class digifinex extends Exchange {
         order['amount'] = amount;
         order['price'] = price;
         return order;
+    }
+
+    async submitOrder (request: Dict, isSwap: boolean, isMargin: boolean): Promise<Dict> {
+        if (isSwap) {
+            return await this.privateSwapPostTradeOrderPlace (request);
+        }
+        if (isMargin) {
+            return await this.privateSpotPostMarginOrderNew (request);
+        }
+        return await this.privateSpotPostSpotOrderNew (request);
     }
 
     /**
@@ -1791,14 +1784,16 @@ export default class digifinex extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {};
-        let response = undefined;
-        if (this.safeBool (market, 'swap', false)) {
-            response = await this.privateSwapPostTradeBatchOrder (ordersRequests);
+        let data: string[];
+        if (market['swap']) {
+            const response = await this.privateSwapPostTradeBatchOrder (ordersRequests);
+            data = this.safeList (response, 'data', []);
         } else {
             request['market'] = (marginMode !== undefined) ? 'margin' : 'spot';
             request['symbol'] = market['id'];
             request['list'] = this.json (ordersRequests);
-            response = await this.privateSpotPostMarketOrderBatchNew (request);
+            const response = await this.privateSpotPostMarketOrderBatchNew (request);
+            data = this.safeList (response, 'order_ids', []);
         }
         //
         // spot
@@ -1821,12 +1816,6 @@ export default class digifinex extends Exchange {
         //         ]
         //     }
         //
-        let data: string[] = [];
-        if (this.safeBool (market, 'swap', false)) {
-            data = this.safeList (response, 'data', []);
-        } else {
-            data = this.safeList (response, 'order_ids', []);
-        }
         const result: Dict[] = [];
         for (let i = 0; i < orders.length; i++) {
             const rawOrder = this.safeDict (orders, i);
@@ -1874,7 +1863,7 @@ export default class digifinex extends Exchange {
         request[marketIdRequest] = market['id'];
         let postOnly = this.isPostOnly (isMarketOrder, false, paramsMarginMode);
         let postOnlyParsed = 0;
-        let paramsRequest = undefined;
+        let paramsRequest: NullableDict = undefined;
         if (swap) {
             const reduceOnly = this.safeBool (paramsMarginMode, 'reduceOnly', false);
             const timeInForce = this.safeString (paramsMarginMode, 'timeInForce');
@@ -1969,7 +1958,7 @@ export default class digifinex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         params['createMarketBuyOrderRequiresPrice'] = false;
@@ -1996,9 +1985,7 @@ export default class digifinex extends Exchange {
             market = this.market (symbol);
         }
         const idValue = this.numberToString (id);
-        let marketType: Str = undefined;
-        let paramsMarketType = undefined;
-        [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelOrder', market, params);
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelOrder', market, params);
         const request: Dict = {
             'order_id': idValue,
         };
@@ -2011,17 +1998,8 @@ export default class digifinex extends Exchange {
             request['market'] = marketType;
         }
         const [ marginMode, query ] = this.handleMarginModeAndParams ('cancelOrder', paramsMarketType);
-        let response = undefined;
         const isMargin = (marginMode !== undefined) || (marketType === 'margin');
-        if (isMargin) {
-            response = await this.privateSpotPostMarginOrderCancel (this.extend (request, query));
-        } else if (marketType === 'spot') {
-            response = await this.privateSpotPostSpotOrderCancel (this.extend (request, query));
-        } else if (marketType === 'swap') {
-            response = await this.privateSwapPostTradeCancelOrder (this.extend (request, query));
-        } else {
-            throw new NotSupported (this.id + ' cancelOrder() not support this market type');
-        }
+        const response: Dict = await this.cancelOrderResponse (isMargin, marketType, this.extend (request, query));
         //
         // spot and margin
         //
@@ -2057,6 +2035,18 @@ export default class digifinex extends Exchange {
                 'info': response,
                 'id': this.safeString (response, 'data'),
             });
+        }
+    }
+
+    async cancelOrderResponse (isMargin: boolean, marketType: string, query: Dict): Promise<Dict> {
+        if (isMargin) {
+            return await this.privateSpotPostMarginOrderCancel (query);
+        } else if (marketType === 'spot') {
+            return await this.privateSpotPostSpotOrderCancel (query);
+        } else if (marketType === 'swap') {
+            return await this.privateSwapPostTradeCancelOrder (query);
+        } else {
+            throw new NotSupported (this.id + ' cancelOrder() not support this market type');
         }
     }
 
@@ -2110,7 +2100,7 @@ export default class digifinex extends Exchange {
             if (market === undefined) {
                 throw new ArgumentsRequired (this.id + ' cancelOrders() requires a symbol argument for swap markets');
             }
-            const marketSymbol = this.safeString (market, 'symbol', '');
+            const marketSymbol = market['symbol'];
             const orders: CancellationRequest[] = [];
             for (let i = 0; i < ids.length; i++) {
                 const orderItem: CancellationRequest = {
@@ -2170,7 +2160,7 @@ export default class digifinex extends Exchange {
                 throw new ArgumentsRequired (this.id + ' cancelOrdersForSymbols() requires a symbol for each order');
             }
             const market = this.market (symbol);
-            const orderMarketType = this.safeString (market, 'type');
+            const orderMarketType = market['type'];
             if (marketType === undefined) {
                 marketType = orderMarketType;
             } else if (marketType !== orderMarketType) {
@@ -2188,7 +2178,7 @@ export default class digifinex extends Exchange {
             const ordersRequests: Dict[] = [];
             for (let i = 0; i < ids.length; i++) {
                 const market = this.market (this.safeString (symbols, i));
-                const marketId = this.safeString (market, 'id');
+                const marketId = market['id'];
                 const orderId = ids[i];
                 ordersRequests.push ({
                     'instrument_id': marketId,
@@ -2422,9 +2412,7 @@ export default class digifinex extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        let marketType: Str = undefined;
-        let paramsMarketType = undefined;
-        [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOpenOrders', market, params);
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOpenOrders', market, params);
         const [ marginMode, query ] = this.handleMarginModeAndParams ('fetchOpenOrders', paramsMarketType);
         const request: Dict = {};
         const swap = (marketType === 'swap');
@@ -2445,17 +2433,8 @@ export default class digifinex extends Exchange {
             }
             request[marketIdRequest] = market['id'];
         }
-        let response = undefined;
         const isMargin = (marginMode !== undefined) || (marketType === 'margin');
-        if (isMargin) {
-            response = await this.privateSpotGetMarginOrderCurrent (this.extend (request, query));
-        } else if (marketType === 'spot') {
-            response = await this.privateSpotGetSpotOrderCurrent (this.extend (request, query));
-        } else if (marketType === 'swap') {
-            response = await this.privateSwapGetTradeOpenOrders (this.extend (request, query));
-        } else {
-            throw new NotSupported (this.id + ' fetchOpenOrders() not support this market type');
-        }
+        const response: Dict = await this.fetchOpenOrdersResponse (isMargin, marketType, this.extend (request, query));
         //
         // spot and margin
         //
@@ -2511,6 +2490,18 @@ export default class digifinex extends Exchange {
         return this.parseOrders (data, market, since, limit);
     }
 
+    async fetchOpenOrdersResponse (isMargin: boolean, marketType: string, query: Dict): Promise<Dict> {
+        if (isMargin) {
+            return await this.privateSpotGetMarginOrderCurrent (query);
+        } else if (marketType === 'spot') {
+            return await this.privateSpotGetSpotOrderCurrent (query);
+        } else if (marketType === 'swap') {
+            return await this.privateSwapGetTradeOpenOrders (query);
+        } else {
+            throw new NotSupported (this.id + ' fetchOpenOrders() not support this market type');
+        }
+    }
+
     /**
      * @method
      * @name digifinex#fetchOrders
@@ -2531,9 +2522,7 @@ export default class digifinex extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        let marketType: Str = undefined;
-        let paramsMarketType = undefined;
-        [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOrders', market, params);
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOrders', market, params);
         const [ marginMode, query ] = this.handleMarginModeAndParams ('fetchOrders', paramsMarketType);
         const request: Dict = {};
         if (marketType === 'swap') {
@@ -2556,17 +2545,8 @@ export default class digifinex extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let response = undefined;
         const isMargin = (marginMode !== undefined) || (marketType === 'margin');
-        if (isMargin) {
-            response = await this.privateSpotGetMarginOrderHistory (this.extend (request, query));
-        } else if (marketType === 'spot') {
-            response = await this.privateSpotGetSpotOrderHistory (this.extend (request, query));
-        } else if (marketType === 'swap') {
-            response = await this.privateSwapGetTradeHistoryOrders (this.extend (request, query));
-        } else {
-            throw new NotSupported (this.id + ' fetchOrders() not support this market type');
-        }
+        const response: Dict = await this.fetchOrdersResponse (isMargin, marketType, this.extend (request, query));
         //
         // spot and margin
         //
@@ -2622,6 +2602,18 @@ export default class digifinex extends Exchange {
         return this.parseOrders (data, market, since, limit);
     }
 
+    async fetchOrdersResponse (isMargin: boolean, marketType: string, query: Dict): Promise<Dict> {
+        if (isMargin) {
+            return await this.privateSpotGetMarginOrderHistory (query);
+        } else if (marketType === 'spot') {
+            return await this.privateSpotGetSpotOrderHistory (query);
+        } else if (marketType === 'swap') {
+            return await this.privateSwapGetTradeHistoryOrders (query);
+        } else {
+            throw new NotSupported (this.id + ' fetchOrders() not support this market type');
+        }
+    }
+
     /**
      * @method
      * @name digifinex#fetchOrder
@@ -2641,9 +2633,7 @@ export default class digifinex extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        let marketType: Str = undefined;
-        let paramsMarketType = undefined;
-        [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOrder', market, params);
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOrder', market, params);
         const [ marginMode, query ] = this.handleMarginModeAndParams ('fetchOrder', paramsMarketType);
         const idValue = this.numberToString (id);
         const request: Dict = {
@@ -2656,17 +2646,8 @@ export default class digifinex extends Exchange {
         } else {
             request['market'] = marketType;
         }
-        let response = undefined;
         const isMargin = (marginMode !== undefined) || (marketType === 'margin');
-        if (isMargin) {
-            response = await this.privateSpotGetMarginOrder (this.extend (request, query));
-        } else if (marketType === 'spot') {
-            response = await this.privateSpotGetSpotOrder (this.extend (request, query));
-        } else if (marketType === 'swap') {
-            response = await this.privateSwapGetTradeOrderInfo (this.extend (request, query));
-        } else {
-            throw new NotSupported (this.id + ' fetchOrder() not support this market type');
-        }
+        const response: Dict = await this.fetchOrderResponse (isMargin, marketType, this.extend (request, query));
         //
         // spot and margin
         //
@@ -2715,12 +2696,23 @@ export default class digifinex extends Exchange {
         //         }
         //     }
         //
-        const data = this.safeValue (response, 'data');
-        const order = (!isMargin && (marketType === 'swap')) ? data : this.safeValue (data, 0);
+        const order: NullableDict = (!isMargin && (marketType === 'swap')) ? this.safeDict (response, 'data') : this.safeDict (this.safeList (response, 'data'), 0);
         if (order === undefined) {
             throw new OrderNotFound (this.id + ' fetchOrder() order ' + idValue + ' not found');
         }
         return this.parseOrder (this.extend ({}, order), market);
+    }
+
+    async fetchOrderResponse (isMargin: boolean, marketType: string, query: Dict): Promise<Dict> {
+        if (isMargin) {
+            return await this.privateSpotGetMarginOrder (query);
+        } else if (marketType === 'spot') {
+            return await this.privateSpotGetSpotOrder (query);
+        } else if (marketType === 'swap') {
+            return await this.privateSwapGetTradeOrderInfo (query);
+        } else {
+            throw new NotSupported (this.id + ' fetchOrder() not support this market type');
+        }
     }
 
     /**
@@ -2744,9 +2736,7 @@ export default class digifinex extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        let marketType: Str = undefined;
-        let paramsMarketType = undefined;
-        [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchMyTrades', market, params);
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchMyTrades', market, params);
         const [ marginMode, query ] = this.handleMarginModeAndParams ('fetchMyTrades', paramsMarketType);
         if (marketType === 'swap') {
             if (since !== undefined) {
@@ -2768,17 +2758,8 @@ export default class digifinex extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let response = undefined;
         const isMargin = (marginMode !== undefined) || (marketType === 'margin');
-        if (isMargin) {
-            response = await this.privateSpotGetMarginMytrades (this.extend (request, query));
-        } else if (marketType === 'spot') {
-            response = await this.privateSpotGetSpotMytrades (this.extend (request, query));
-        } else if (marketType === 'swap') {
-            response = await this.privateSwapGetTradeHistoryTrades (this.extend (request, query));
-        } else {
-            throw new NotSupported (this.id + ' fetchMyTrades() not support this market type');
-        }
+        const response: Dict = await this.fetchMyTradesResponse (isMargin, marketType, this.extend (request, query));
         //
         // spot and margin
         //
@@ -2830,6 +2811,18 @@ export default class digifinex extends Exchange {
         }
         const data: Dict[] = this.safeList (response, responseRequest, []);
         return this.parseTrades (data, market, since, limit);
+    }
+
+    async fetchMyTradesResponse (isMargin: boolean, marketType: string, query: Dict): Promise<Dict> {
+        if (isMargin) {
+            return await this.privateSpotGetMarginMytrades (query);
+        } else if (marketType === 'spot') {
+            return await this.privateSpotGetSpotMytrades (query);
+        } else if (marketType === 'swap') {
+            return await this.privateSwapGetTradeHistoryTrades (query);
+        } else {
+            throw new NotSupported (this.id + ' fetchMyTrades() not support this market type');
+        }
     }
 
     parseLedgerEntryType (type: Str): Str {
@@ -2904,9 +2897,7 @@ export default class digifinex extends Exchange {
             await this.loadMarkets ();
         }
         const request: Dict = {};
-        let marketType: Str = undefined;
-        let paramsMarketType = undefined;
-        [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchLedger', undefined, params);
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchLedger', undefined, params);
         const [ marginMode, query ] = this.handleMarginModeAndParams ('fetchLedger', paramsMarketType);
         if (marketType === 'swap') {
             if (since !== undefined) {
@@ -2930,17 +2921,8 @@ export default class digifinex extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let response = undefined;
         const isMargin = (marginMode !== undefined) || (marketType === 'margin');
-        if (isMargin) {
-            response = await this.privateSpotGetMarginFinancelog (this.extend (request, query));
-        } else if (marketType === 'spot') {
-            response = await this.privateSpotGetSpotFinancelog (this.extend (request, query));
-        } else if (marketType === 'swap') {
-            response = await this.privateSwapGetAccountFinanceRecord (this.extend (request, query));
-        } else {
-            throw new NotSupported (this.id + ' fetchLedger() not support this market type');
-        }
+        const response: Dict = await this.fetchLedgerResponse (isMargin, marketType, this.extend (request, query));
         //
         // spot and margin
         //
@@ -2982,6 +2964,18 @@ export default class digifinex extends Exchange {
             ledger = this.safeList (data, 'finance', []);
         }
         return this.parseLedger (ledger, currency, since, limit);
+    }
+
+    async fetchLedgerResponse (isMargin: boolean, marketType: string, query: Dict): Promise<Dict> {
+        if (isMargin) {
+            return await this.privateSpotGetMarginFinancelog (query);
+        } else if (marketType === 'spot') {
+            return await this.privateSpotGetSpotFinancelog (query);
+        } else if (marketType === 'swap') {
+            return await this.privateSwapGetAccountFinanceRecord (query);
+        } else {
+            throw new NotSupported (this.id + ' fetchLedger() not support this market type');
+        }
     }
 
     override parseDepositAddress (depositAddress: Dict, currency: Currency = undefined): DepositAddress {
@@ -3038,7 +3032,7 @@ export default class digifinex extends Exchange {
         //     }
         //
         const data: Dict[] = this.safeList (response, 'data', []);
-        const addresses = this.indexBy (this.parseDepositAddresses (data, [ this.safeString (currency, 'code', '') ], false), 'currency');
+        const addresses = this.indexBy (this.parseDepositAddresses (data, [ currency['code'] ], false), 'currency');
         const address = this.safeDict (addresses, code);
         if (address === undefined) {
             throw new InvalidAddress (this.id + ' fetchDepositAddress() did not return an address for ' + code + ' - create the deposit address in the user settings on the exchange website first.');
@@ -3064,12 +3058,8 @@ export default class digifinex extends Exchange {
         if (limit !== undefined) {
             request['size'] = Math.min (500, limit);
         }
-        let response = undefined;
-        if (type === 'deposit') {
-            response = await this.privateSpotGetDepositHistory (this.extend (request, params));
-        } else {
-            response = await this.privateSpotGetWithdrawHistory (this.extend (request, params));
-        }
+        const requestParams: Dict = this.extend (request, params);
+        const response: Dict = (type === 'deposit') ? await this.privateSpotGetDepositHistory (requestParams) : await this.privateSpotGetWithdrawHistory (requestParams);
         //
         //     {
         //         "code": 200,
@@ -3281,13 +3271,12 @@ export default class digifinex extends Exchange {
         }
         const currency = this.currency (code);
         const currencyId = this.safeString (currency, 'id');
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const fromId = this.safeString (accountsByType, fromAccount, fromAccount);
         const toId = this.safeString (accountsByType, toAccount, toAccount);
         const request: Dict = {};
         const fromSwap = (fromAccount === 'swap');
         const toSwap = (toAccount === 'swap');
-        let response = undefined;
         const amountString = this.currencyToPrecision (code, amount);
         if (fromSwap || toSwap) {
             if ((fromId !== '1') && (toId !== '1')) {
@@ -3306,7 +3295,6 @@ export default class digifinex extends Exchange {
             //         }
             //     }
             //
-            response = await this.privateSwapPostAccountTransfer (this.extend (request, params));
         } else {
             request['currency_mark'] = currencyId;
             request['num'] = amountString;
@@ -3317,8 +3305,9 @@ export default class digifinex extends Exchange {
             //         "code": 0
             //     }
             //
-            response = await this.privateSpotPostTransfer (this.extend (request, params));
         }
+        const requestParams: Dict = this.extend (request, params);
+        const response: Dict = (fromSwap || toSwap) ? await this.privateSwapPostAccountTransfer (requestParams) : await this.privateSpotPostTransfer (requestParams);
         if (response === undefined) {
             throw new NullResponse (this.id + ' transfer() returned empty response');
         }
@@ -3511,7 +3500,7 @@ export default class digifinex extends Exchange {
         return this.parseBorrowRates (result, 'currency');
     }
 
-    override parseBorrowRate (info: any, currency: Currency = undefined) {
+    override parseBorrowRate (info: Dict | List | undefined, currency: Currency = undefined): CrossBorrowRate {
         //
         //     {
         //         "valuation_rate": 1,
@@ -3531,7 +3520,7 @@ export default class digifinex extends Exchange {
         };
     }
 
-    parseBorrowRates (info: any[], codeKey: string): Dict {
+    parseBorrowRates (info: Dict[], codeKey: string): Dict {
         //
         //     {
         //         "valuation_rate": 1,
@@ -3567,7 +3556,7 @@ export default class digifinex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' fetchFundingRate() supports swap contracts only');
         }
         const request: Dict = {
@@ -3671,7 +3660,7 @@ export default class digifinex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' fetchFundingRateHistory() supports swap contracts only');
         }
         const request: Dict = {
@@ -3733,7 +3722,7 @@ export default class digifinex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadRequest (this.id + ' fetchTradingFee() supports swap markets only');
         }
         const request: Dict = {
@@ -3791,7 +3780,6 @@ export default class digifinex extends Exchange {
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const request: Dict = {};
         let market: Market = undefined;
-        let marketType: Str = undefined;
         if (symbolsNormalized !== undefined) {
             const symbolsLength = symbolsNormalized.length;
             if (symbolsLength > 1) {
@@ -3800,12 +3788,9 @@ export default class digifinex extends Exchange {
             const symbol = this.safeString (symbolsNormalized, 0);
             market = this.market (symbol);
         }
-        let paramsMarketType = undefined;
-        [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchPositions', market, params);
+        const [ marketTypeRaw, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchPositions', market, params);
         const [ marginMode, query ] = this.handleMarginModeAndParams ('fetchPositions', paramsMarketType);
-        if (marginMode !== undefined) {
-            marketType = 'margin';
-        }
+        const marketType = (marginMode !== undefined) ? 'margin' : marketTypeRaw;
         if (market !== undefined) {
             let marketIdRequest: Str = 'symbol';
             if (marketType === 'swap') {
@@ -3813,14 +3798,11 @@ export default class digifinex extends Exchange {
             }
             request[marketIdRequest] = market['id'];
         }
-        let response = undefined;
-        if (marketType === 'spot' || marketType === 'margin') {
-            response = await this.privateSpotGetMarginPositions (this.extend (request, query));
-        } else if (marketType === 'swap') {
-            response = await this.privateSwapGetAccountPositions (this.extend (request, query));
-        } else {
+        if ((marketType !== 'spot') && (marketType !== 'margin') && (marketType !== 'swap')) {
             throw new NotSupported (this.id + ' fetchPositions() not support this market type');
         }
+        const requestParams: Dict = this.extend (request, query);
+        const response: Dict = (marketType === 'swap') ? await this.privateSwapGetAccountPositions (requestParams) : await this.privateSpotGetMarginPositions (requestParams);
         //
         // swap
         //
@@ -3903,26 +3885,19 @@ export default class digifinex extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {};
-        let marketType: Str = undefined;
-        let paramsMarketType = undefined;
-        [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchPosition', market, params);
+        const [ marketTypeRaw, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchPosition', market, params);
         const [ marginMode, query ] = this.handleMarginModeAndParams ('fetchPosition', paramsMarketType);
-        if (marginMode !== undefined) {
-            marketType = 'margin';
-        }
+        const marketType = (marginMode !== undefined) ? 'margin' : marketTypeRaw;
         let marketIdRequest: Str = 'symbol';
         if (marketType === 'swap') {
             marketIdRequest = 'instrument_id';
         }
         request[marketIdRequest] = market['id'];
-        let response = undefined;
-        if (marketType === 'spot' || marketType === 'margin') {
-            response = await this.privateSpotGetMarginPositions (this.extend (request, query));
-        } else if (marketType === 'swap') {
-            response = await this.privateSwapGetAccountPositions (this.extend (request, query));
-        } else {
+        if ((marketType !== 'spot') && (marketType !== 'margin') && (marketType !== 'swap')) {
             throw new NotSupported (this.id + ' fetchPosition() not support this market type');
         }
+        const requestParams: Dict = this.extend (request, query);
+        const response: Dict = (marketType === 'swap') ? await this.privateSwapGetAccountPositions (requestParams) : await this.privateSpotGetMarginPositions (requestParams);
         //
         // swap
         //
@@ -4102,7 +4077,7 @@ export default class digifinex extends Exchange {
      * @param {string} [params.side] either 'long' or 'short', required for isolated markets only
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setLeverage() requires a symbol argument');
         }
@@ -4270,7 +4245,7 @@ export default class digifinex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadRequest (this.id + ' fetchMarketLeverageTiers() supports swap markets only');
         }
         const request: Dict = {
@@ -4308,7 +4283,7 @@ export default class digifinex extends Exchange {
         return this.parseMarketLeverageTiers (data, market);
     }
 
-    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+    override parseMarketLeverageTiers (info: Dict, market: Market = undefined): LeverageTier[] {
         //
         //     {
         //         "instrument_id": "BTCUSDTPERP",
@@ -4423,7 +4398,7 @@ export default class digifinex extends Exchange {
         return this.parseDepositWithdrawFees (data, codes);
     }
 
-    override parseDepositWithdrawFees (response: any, codes: Strings = undefined, currencyIdKey: Str = undefined): any {
+    override parseDepositWithdrawFees (response: NullableList, codes: Strings = undefined, currencyIdKey: Str = undefined): DepositWithdrawFees {
         //
         //     [
         //         {
@@ -4467,9 +4442,10 @@ export default class digifinex extends Exchange {
                 depositWithdrawInfo.push (entry);
                 const networkId = this.safeString (entry, 'chain');
                 const withdrawFee = this.safeNumber (entry, 'min_withdraw_fee');
+                const withdrawPercentage = (withdrawFee !== undefined) ? false : undefined;
                 const withdrawResult: Dict = {
                     'fee': withdrawFee,
-                    'percentage': (withdrawFee !== undefined) ? false : undefined,
+                    'percentage': withdrawPercentage,
                 };
                 const depositResult: Dict = {
                     'fee': undefined,
@@ -4584,10 +4560,11 @@ export default class digifinex extends Exchange {
         //
         const marketId = this.safeString (data, 'instrument_id');
         const rawType = this.safeInteger (data, 'type');
+        const changeType = (rawType === 1) ? 'add' : 'reduce';
         return {
             'info': data,
             'symbol': this.safeSymbol (marketId, market, undefined, 'swap'),
-            'type': (rawType === 1) ? 'add' : 'reduce',
+            'type': changeType,
             'marginMode': 'isolated',
             'amount': this.safeNumber (data, 'amount'),
             'total': undefined,
@@ -4678,7 +4655,7 @@ export default class digifinex extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}) {
+    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setMarginMode() requires a symbol argument');
         }
@@ -4704,7 +4681,7 @@ export default class digifinex extends Exchange {
         }
         const request = '/' + this.implodeParams (path, params);
         const payload = pathPart + request;
-        const apiUrl = this.safeString (this.urls['api'], 'rest');
+        const apiUrl: Str = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
@@ -4740,7 +4717,7 @@ export default class digifinex extends Exchange {
                 }
             }
             const hasPostBody = (method === 'POST') && (urlencoded !== '');
-            let requestBody = undefined;
+            let requestBody: Str = undefined;
             if (hasPostBody) {
                 requestBody = urlencoded;
             }
@@ -4758,7 +4735,7 @@ export default class digifinex extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fall back to default error handler
         }

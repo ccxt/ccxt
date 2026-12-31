@@ -179,6 +179,13 @@ type ReserveRequestWeightMessage struct {
 	Weight int    `json:"weight" msgpack:"weight"`
 }
 
+// perpDeploy message (HIP-3 deployer actions), a sorted list of [asset, formula] pairs
+
+type SetFundingPremiumFormulasMessage struct {
+	Type                      string     `json:"type" msgpack:"type"`
+	SetFundingPremiumFormulas [][]string `json:"setFundingPremiumFormulas" msgpack:"setFundingPremiumFormulas"`
+}
+
 // SetReferrer message
 
 type SetReferrerMessage struct {
@@ -663,6 +670,15 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 		}
 
 		return msgpackEncode(reserveRequestWeightMsg)
+	case "perpDeploy":
+		var msg SetFundingPremiumFormulasMessage
+
+		err := decodeHyperliquidMessage(converted, &msg)
+		if err != nil {
+			panic(err)
+		}
+
+		return msgpackEncode(msg)
 	case "setReferrer":
 		var msg SetReferrerMessage
 

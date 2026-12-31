@@ -65,9 +65,7 @@ class bittrade extends bittrade$1["default"] {
         const marketId = this.safeString(market, 'id', '');
         const messageHash = 'market.' + marketId + '.detail';
         const api = this.safeString(this.options, 'api', 'api');
-        const apiUrls = this.safeDict(this.urls, 'api', {});
-        const wsUrls = this.safeDict(apiUrls, 'ws', {});
-        const apiWsUrls = this.safeDict(wsUrls, api, {});
+        const apiWsUrls = this.safeDict(this.urls['api']['ws'], api, {});
         const hostname = { 'hostname': this.hostname };
         const url = this.implodeParams(apiWsUrls['public'], hostname);
         const requestId = this.requestId();
@@ -133,14 +131,12 @@ class bittrade extends bittrade$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         // only supports a limit of 150 at this time
         const marketId = this.safeString(market, 'id', '');
         const messageHash = 'market.' + marketId + '.trade.detail';
         const api = this.safeString(this.options, 'api', 'api');
-        const apiUrls = this.safeDict(this.urls, 'api', {});
-        const wsUrls = this.safeDict(apiUrls, 'ws', {});
-        const apiWsUrls = this.safeDict(wsUrls, api, {});
+        const apiWsUrls = this.safeDict(this.urls['api']['ws'], api, {});
         const hostname = { 'hostname': this.hostname };
         const url = this.implodeParams(apiWsUrls['public'], hostname);
         const requestId = this.requestId();
@@ -192,12 +188,11 @@ class bittrade extends bittrade$1["default"] {
         const marketId = this.safeString(parts, 1);
         const market = this.safeMarket(marketId);
         const symbol = this.safeString(market, 'symbol', '');
-        let tradesCache = this.safeValue(this.trades, symbol);
-        if (tradesCache === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            tradesCache = new Cache.ArrayCache(limit);
-            this.trades[symbol] = tradesCache;
+            this.trades[symbol] = new Cache.ArrayCache(limit);
         }
+        const tradesCache = this.trades[symbol];
         for (let i = 0; i < data.length; i++) {
             const trade = this.parseTrade(this.safeDict(data, i, {}), market);
             tradesCache.append(trade);
@@ -221,14 +216,12 @@ class bittrade extends bittrade$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
         const marketId = this.safeString(market, 'id', '');
         const messageHash = 'market.' + marketId + '.kline.' + interval;
         const api = this.safeString(this.options, 'api', 'api');
-        const apiUrls = this.safeDict(this.urls, 'api', {});
-        const wsUrls = this.safeDict(apiUrls, 'ws', {});
-        const apiWsUrls = this.safeDict(wsUrls, api, {});
+        const apiWsUrls = this.safeDict(this.urls['api']['ws'], api, {});
         const hostname = { 'hostname': this.hostname };
         const url = this.implodeParams(apiWsUrls['public'], hostname);
         const requestId = this.requestId();
@@ -277,15 +270,18 @@ class bittrade extends bittrade$1["default"] {
         const symbol = this.safeString(market, 'symbol', '');
         const interval = this.safeString(parts, 3);
         const timeframe = this.findTimeframe(interval);
-        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-        let stored = this.safeValue(this.ohlcvs[symbol], timeframe);
-        if (stored === undefined) {
-            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            stored = new Cache.ArrayCacheByTimestamp(limit);
-            this.ohlcvs[symbol][timeframe] = stored;
+        if (timeframe === undefined) {
+            return;
         }
-        const tick = this.safeDict(message, 'tick');
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
+            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new Cache.ArrayCacheByTimestamp(limit);
+        }
+        const tick = this.safeDict(message, 'tick', {});
         const parsed = this.parseOHLCV(tick, market);
+        const stored = this.ohlcvs[symbol][timeframe];
         stored.append(parsed);
         client.resolve(stored, ch);
     }
@@ -306,15 +302,13 @@ class bittrade extends bittrade$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         // only supports a limit of 150 at this time
         const limitValue = 150;
         const marketId = this.safeString(market, 'id', '');
         const messageHash = 'market.' + marketId + '.mbp.150';
         const api = this.safeString(this.options, 'api', 'api');
-        const apiUrls = this.safeDict(this.urls, 'api', {});
-        const wsUrls = this.safeDict(apiUrls, 'ws', {});
-        const apiWsUrls = this.safeDict(wsUrls, api, {});
+        const apiWsUrls = this.safeDict(this.urls['api']['ws'], api, {});
         const hostname = { 'hostname': this.hostname };
         const url = this.implodeParams(apiWsUrls['public'], hostname);
         const requestId = this.requestId();
@@ -358,11 +352,14 @@ class bittrade extends bittrade$1["default"] {
         const symbol = this.safeString(subscription, 'symbol');
         const messageHash = this.safeString(subscription, 'messageHash');
         const timestamp = this.safeInteger(message, 'ts');
-        const orderbook = this.safeValue(this.orderbooks, symbol);
-        if (orderbook === undefined) {
+        if (symbol === undefined) {
+            return;
+        }
+        if (!(symbol in this.orderbooks)) {
             // the book was removed (unwatch/cleanCache) before the snapshot arrived
             return;
         }
+        const orderbook = this.orderbooks[symbol];
         const data = this.safeDict(message, 'data');
         const snapshot = this.parseOrderBook(data, symbol);
         snapshot['nonce'] = this.safeInteger(data, 'seqNum');
@@ -385,9 +382,7 @@ class bittrade extends bittrade$1["default"] {
             const limit = this.safeInteger(subscription, 'limit');
             const params = this.safeDict(subscription, 'params');
             const api = this.safeString(this.options, 'api', 'api');
-            const apiUrls = this.safeDict(this.urls, 'api', {});
-            const wsUrls = this.safeDict(apiUrls, 'ws', {});
-            const apiWsUrls = this.safeDict(wsUrls, api, {});
+            const apiWsUrls = this.safeDict(this.urls['api']['ws'], api, {});
             const hostname = { 'hostname': this.hostname };
             const url = this.implodeParams(apiWsUrls['public'], hostname);
             const requestId = this.requestId();
@@ -450,8 +445,9 @@ class bittrade extends bittrade$1["default"] {
         if ((nonce !== undefined) && (prevSeqNum <= nonce) && (seqNum > nonce)) {
             const asks = this.safeList(tick, 'asks', []);
             const bids = this.safeList(tick, 'bids', []);
-            this.handleDeltas(orderbook['asks'], asks);
-            this.handleDeltas(orderbook['bids'], bids);
+            const sides = orderbook;
+            this.handleDeltas(sides['asks'], asks);
+            this.handleDeltas(sides['bids'], bids);
             orderbook['nonce'] = seqNum;
             const timestamp = this.safeInteger(message, 'ts');
             orderbook['timestamp'] = timestamp;
@@ -490,11 +486,11 @@ class bittrade extends bittrade$1["default"] {
         const parts = ch.split('.');
         const marketId = this.safeString(parts, 1);
         const symbol = this.safeSymbol(marketId);
-        const orderbook = this.safeValue(this.orderbooks, symbol);
-        if (orderbook === undefined) {
+        if (!(symbol in this.orderbooks)) {
             // no active subscription holds a book for this symbol, drop the delta
             return;
         }
+        const orderbook = this.orderbooks[symbol];
         if (this.safeInteger(orderbook, 'nonce') === undefined) {
             orderbook.cache.push(message);
         }
@@ -591,16 +587,17 @@ class bittrade extends bittrade$1["default"] {
         const type = this.safeString(parts, 0);
         if (type === 'market') {
             const methodName = this.safeString(parts, 2);
-            const methods = {
-                'mbp': this.handleOrderBook,
-                'detail': this.handleTicker,
-                'trade': this.handleTrades,
-                'kline': this.handleOHLCV,
-                // ...
-            };
-            const method = this.safeValue(methods, methodName);
-            if (method !== undefined) {
-                method.call(this, client, message);
+            if (methodName === 'mbp') {
+                this.handleOrderBook(client, message);
+            }
+            else if (methodName === 'detail') {
+                this.handleTicker(client, message);
+            }
+            else if (methodName === 'trade') {
+                this.handleTrades(client, message);
+            }
+            else if (methodName === 'kline') {
+                this.handleOHLCV(client, message);
             }
         }
     }

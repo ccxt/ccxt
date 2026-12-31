@@ -10,9 +10,8 @@ sys.path.append(root + '/python')
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 # ----------------------------------------------------------------------------
-
-
-print('CCXT Version:', ccxt.version)
+import asyncio
+import ccxt.async_support as ccxt  # noqa: E402
 
 
 # ------------------------------------------------------------------------------
@@ -46,10 +45,12 @@ async def example():
     params = {
         'stopLoss': {
             'triggerPrice': stop_loss_trigger_price,
+            # set a 'price' to act as limit order, otherwise remove it for a market order
             'price': stop_loss_trigger_price * 0.98,
         },
         'takeProfit': {
             'triggerPrice': take_profit_trigger_price,
+            # set a 'price' to act as limit order, otherwise remove it for a market order
             'price': take_profit_trigger_price * 0.98,
         },
     }
@@ -59,6 +60,7 @@ async def example():
     print('Going to open a position', 'for', amount, 'contracts worth', position_amount, market['base'], '~', position_value, market['settle'], 'using', side, order_type, 'order (', (exchange.price_to_precision(symbol, price) if order_type == 'limit' else ''), '), using the following params:')
     print(params)
     print('-----------------------------------------------------------------------')
+    # exchange.verbose = True  // uncomment for debugging purposes if necessary
     try:
         created_order = await exchange.create_order(symbol, order_type, side, amount, price, params)
         print('Created an order', created_order)
@@ -69,8 +71,8 @@ async def example():
         print('Fetched all your orders for this symbol', all_open_orders)
     except Exception as e:
         print(str(e))
-
     await exchange.close()
 
+print('CCXT Version:', ccxt.version)
 
 asyncio.run(example())

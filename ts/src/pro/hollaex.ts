@@ -24,6 +24,7 @@ export default class hollaex extends hollaexRest {
                 'watchTicker': false,
                 'watchTickers': false, // for now
                 'watchTrades': true,
+                'unWatchTrades': true,
                 'watchTradesForSymbols': false,
             },
             'urls': {
@@ -73,11 +74,11 @@ export default class hollaex extends hollaexRest {
         const market = this.market (symbol);
         const marketId = this.safeString (market, 'id', '');
         const messageHash = 'orderbook' + ':' + marketId;
-        const orderbook: WsOrderBook = await this.watchPublic (messageHash, params);
+        const orderbook = await this.watchPublic (messageHash, params) as WsOrderBook;
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //         "topic":"orderbook",
@@ -143,10 +144,10 @@ export default class hollaex extends hollaexRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const marketId = this.safeString (market, 'id', '');
         const messageHash = 'trade' + ':' + marketId;
-        const trades = await this.watchPublic (messageHash, params);
+        const trades = await this.watchPublic (messageHash, params) as ArrayCache;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolValue, limit);
@@ -154,7 +155,31 @@ export default class hollaex extends hollaexRest {
         return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    /**
+     * @method
+     * @name hollaex#unWatchTrades
+     * @description unWatches the list of most recent trades for a particular symbol
+     * @see https://apidocs.hollaex.com/#sending-receiving-messages
+     * @see https://apidocs.hollaex.com/#public-events
+     * @param {string} symbol unified symbol of the market to unwatch the trades for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} true once hollaex acknowledges the unsubscribe
+     */
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (symbol);
+        const marketId = this.safeString (market, 'id', '');
+        const subMessageHash = 'trade' + ':' + marketId;
+        const subscription: Dict = {
+            'topic': 'trades',
+            'symbols': [ market['symbol'] ],
+        };
+        return await this.unWatchPublic (subMessageHash, subscription, params);
+    }
+
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "trade",
@@ -175,16 +200,15 @@ export default class hollaex extends hollaexRest {
         const market = this.safeMarket (marketId);
         const marketIdValue = this.safeString (market, 'id', '');
         const symbol = this.safeString (market, 'symbol', '');
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const data = this.safeList (message, 'data', []);
         const parsedTrades = this.parseTrades (data, market);
         for (let i = 0; i < parsedTrades.length; i++) {
-            stored.append (this.safeDict (parsedTrades, i));
+            stored.append (parsedTrades[i]);
         }
         if (channel !== undefined) {
             const messageHash = channel + ':' + marketIdValue;
@@ -212,11 +236,11 @@ export default class hollaex extends hollaexRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
             const marketId = this.safeString (market, 'id', '');
             messageHash = messageHash + ':' + marketId;
         }
-        const trades = await this.watchPrivate (messageHash, params);
+        const trades = await this.watchPrivate (messageHash, params) as ArrayCache;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolResolved, limit);
@@ -224,7 +248,7 @@ export default class hollaex extends hollaexRest {
         return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
     }
 
-    handleMyTrades (client: Client, message: Dict, subscription: Dict | undefined = undefined) {
+    handleMyTrades (client: Client, message: Dict, subscription: Dict | undefined = undefined): void {
         //
         // {
         //     "topic":"usertrade",
@@ -267,7 +291,7 @@ export default class hollaex extends hollaexRest {
             stored.append (parsed);
             const symbol = this.safeString (trade, 'symbol');
             const market = this.market (symbol);
-            const marketId = this.safeString (market, 'id');
+            const marketId = market['id'];
             if (marketId !== undefined) {
                 marketIds[marketId] = true;
             }
@@ -303,11 +327,11 @@ export default class hollaex extends hollaexRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
             const marketId = this.safeString (market, 'id', '');
             messageHash = messageHash + ':' + marketId;
         }
-        const orders = await this.watchPrivate (messageHash, params);
+        const orders = await this.watchPrivate (messageHash, params) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -315,7 +339,7 @@ export default class hollaex extends hollaexRest {
         return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
     }
 
-    handleOrder (client: Client, message: Dict, subscription: Dict | undefined = undefined) {
+    handleOrder (client: Client, message: Dict, subscription: Dict | undefined = undefined): void {
         //
         //     {
         //         "topic": "order",
@@ -375,7 +399,7 @@ export default class hollaex extends hollaexRest {
         //
         const channel = this.safeString (message, 'topic');
         const dataDict = this.safeDict (message, 'data');
-        let rawOrders = this.safeList (message, 'data', []);
+        let rawOrders: Dict[] = this.safeList (message, 'data', []);
         if (dataDict !== undefined) {
             rawOrders = [ dataDict ];
         }
@@ -396,7 +420,7 @@ export default class hollaex extends hollaexRest {
             stored.append (parsed);
             const symbol = this.safeString (order, 'symbol');
             const market = this.market (symbol);
-            const marketId = this.safeString (market, 'id');
+            const marketId = market['id'];
             if (marketId !== undefined) {
                 marketIds[marketId] = true;
             }
@@ -423,10 +447,10 @@ export default class hollaex extends hollaexRest {
      */
     override async watchBalance (params: Dict = {}): Promise<Balances> {
         const messageHash = 'wallet';
-        return await this.watchPrivate (messageHash, params);
+        return await this.watchPrivate (messageHash, params) as Balances;
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "wallet",
@@ -455,7 +479,7 @@ export default class hollaex extends hollaexRest {
             const parts = key.split ('_');
             const currencyId = this.safeString (parts, 0);
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.safeDict (this.balance, code, this.account ());
+            const account: Dict = this.safeDict (this.balance, code, this.account ());
             const second = this.safeString (parts, 1);
             const freeOrTotal = (second === 'available') ? 'free' : 'total';
             account[freeOrTotal] = this.safeString (data, key);
@@ -467,8 +491,8 @@ export default class hollaex extends hollaexRest {
         client.resolve (this.balance, messageHash);
     }
 
-    async watchPublic (messageHash: string, params: Dict = {}) {
-        const url: Str = this.safeString (this.urls['api'], 'ws');
+    async watchPublic (messageHash: string, params: Dict = {}): Promise<unknown> {
+        const url: Str = this.urls['api']['ws'];
         const request: Dict = {
             'op': 'subscribe',
             'args': [ messageHash ],
@@ -477,7 +501,53 @@ export default class hollaex extends hollaexRest {
         return await this.watch (url, messageHash, message, messageHash);
     }
 
-    async watchPrivate (messageHash: string, params: Dict = {}) {
+    /**
+     * @ignore
+     * @method
+     * @name hollaex#unWatchPublic
+     * @description unsubscribes from a public channel, the pending unsubscription is stored under the channel because hollaex's answer names only the channel
+     * @param {string} subMessageHash the channel the watch method subscribed with, like trade:btc-usdt
+     * @param {object} subscription the topic and symbols of the caches to clean once the unsubscribe is acknowledged
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} true once hollaex acknowledges the unsubscribe
+     */
+    async unWatchPublic (subMessageHash: string, subscription: Dict, params: Dict = {}): Promise<unknown> {
+        const url: Str = this.urls['api']['ws'];
+        const messageHash = 'unsubscribe:' + subMessageHash;
+        const request: Dict = {
+            'op': 'unsubscribe',
+            'args': [ subMessageHash ],
+        };
+        const unsubscription = this.extend (subscription, {
+            'unsubscribe': true,
+            'subMessageHash': subMessageHash,
+            'messageHash': messageHash,
+        });
+        const message = this.extend (request, params);
+        return await this.watch (url, messageHash, message, messageHash, unsubscription);
+    }
+
+    handleUnSubscription (client: Client, message: Dict): void {
+        //
+        //     { "message": "Unsubscribed from channel trade:btc-usdt" }
+        //
+        // a channel not subscribed on the connection is answered with an error, the requested state is reached all the same
+        //
+        //     { "error": "Not subscribed to channel trade:btc-usdt" }
+        //
+        const text = this.safeString2 (message, 'message', 'error', '');
+        const parts = text.split (' channel ');
+        const subMessageHash = this.safeString (parts, 1, '');
+        const messageHash = 'unsubscribe:' + subMessageHash;
+        const subscription = this.safeDict (client.subscriptions, messageHash);
+        if (subscription === undefined) {
+            return;
+        }
+        this.cleanUnsubscription (client, subMessageHash, messageHash);
+        this.cleanCache (subscription);
+    }
+
+    async watchPrivate (messageHash: string, params: Dict = {}): Promise<unknown> {
         this.checkRequiredCredentials ();
         let expires: string = this.safeString (this.options, 'ws-expires', '');
         if (expires === '') {
@@ -488,7 +558,7 @@ export default class hollaex extends hollaexRest {
             // that would trigger a new connection on each received message
             this.options['ws-expires'] = expires;
         }
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const auth = 'CONNECT' + '/stream' + expires;
         const signature = this.hmac (this.encode (auth), this.encode (this.secret), sha256);
         const authParams: Dict = {
@@ -524,7 +594,7 @@ export default class hollaex extends hollaexRest {
         return true;
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         //
         // pong
         //
@@ -618,17 +688,23 @@ export default class hollaex extends hollaexRest {
             this.handlePong (client, message);
             return;
         }
-        const methods: Dict = {
-            'trade': this.handleTrades,
-            'orderbook': this.handleOrderBook,
-            'order': this.handleOrder,
-            'wallet': this.handleBalance,
-            'usertrade': this.handleMyTrades,
-        };
+        // an unsubscribe is answered in plain text naming the channel, without a request id
+        const text = this.safeString2 (message, 'message', 'error', '');
+        if (text.startsWith ('Unsubscribed from channel ') || text.startsWith ('Not subscribed to channel ')) {
+            this.handleUnSubscription (client, message);
+            return;
+        }
         const topic = this.safeString (message, 'topic');
-        const method = this.safeValue (methods, topic);
-        if (method !== undefined) {
-            method.call (this, client, message);
+        if (topic === 'trade') {
+            this.handleTrades (client, message);
+        } else if (topic === 'orderbook') {
+            this.handleOrderBook (client, message);
+        } else if (topic === 'order') {
+            this.handleOrder (client, message);
+        } else if (topic === 'wallet') {
+            this.handleBalance (client, message);
+        } else if (topic === 'usertrade') {
+            this.handleMyTrades (client, message);
         }
     }
 
@@ -642,12 +718,12 @@ export default class hollaex extends hollaexRest {
         return message;
     }
 
-    override onError (client: Client, error: any) {
+    override onError (client: Client, error: unknown): void {
         this.options['ws-expires'] = undefined;
         super.onError (client, error);
     }
 
-    override onClose (client: Client, error: any) {
+    override onClose (client: Client, error: unknown): void {
         this.options['ws-expires'] = undefined;
         super.onClose (client, error);
     }

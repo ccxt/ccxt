@@ -1,0 +1,69 @@
+---
+title: "How to find the 30-day high and low for Bitcoin on Bitget in Rust"
+description: "Fetch daily BTC/USDT candles from Bitget with fetch_ohlcv in Rust and report the 30-day high, the low, and where the current price sits in that range."
+author: CCXT Team
+date: 2026-10-02T09:50:00Z
+tags: [tutorials, rust, bitget, ohlcv, market-data]
+---
+
+Where is the price relative to its recent range? This program reads the last 30 closed daily candles of BTC/USDT on Bitget, finds the highest high and the lowest low, and places the current price between them.
+
+A candle is `[timestamp, open, high, low, close, volume]`, so the high is index 2 and the low is index 3.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bitget, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Bitget::new(None);
+    exchange.load_markets(false, ()).await?;
+    let mut candles = exchange
+        .fetch_ohlcv(symbol, Some("1d"), None, Some(31), Params::none())
+        .await?;
+    let today = candles.pop().ok_or("no candles returned")?; // still forming
+
+    let high = candles.iter().map(|c| c[2]).fold(f64::NEG_INFINITY, f64::max);
+    let low = candles.iter().map(|c| c[3]).fold(f64::INFINITY, f64::min);
+    let price = today[4];
+    let position = (price - low) / (high - low) * 100.0;
+
+    println!("{symbol} over the last {} closed days", candles.len());
+    println!("high {high}  low {low}");
+    println!("now {price}, {position:.1}% of the way from the low to the high");
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT over the last 30 closed days
+high 61493.17  low 40830.18
+now 50834.26, 48.4% of the way from the low to the high
+```
+
+The program asks for 31 candles and removes the last one, which is today's and still forming. Its close is used as the current price, while the range comes from the 30 completed days.
+
+Use the candle highs and lows, not the closes: the extreme of a day is often far from where it closed. `fold` with `f64::max` and `f64::min` finds them, because `f64` has no total order for `Iterator::max`.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)
