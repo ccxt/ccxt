@@ -551,16 +551,19 @@ test('paper: coin-settled contracts pay profit in the coin', async () => {
   await t.move(200);
   assert.ok(Math.abs(t.view().balances.find((b) => b.asset === 'BTC')!.total - 12.5) < 1e-9); // 500 / 100 - 500 / 200
 });
-test('paper: a future settles at expiry, an option at what it is worth', async () => {
+test('paper: a future settles at expiry, an option at what it is worth', async (c) => {
   for (const [type, spot, expected] of [['future', 130, 10_003], ['option', 130, 9993], ['option', 90, 9990]] as const) {
-    const t = paper(type, { expiry: Date.now() + 400, strike: 100, optionType: 'call' });
+    const t = paper(type, { expiry: Date.now() + 3_600_000, strike: 100, optionType: 'call' });
     await t.ready;
     assert.equal((await t.send({})).status, 'filled');
-    await new Promise((r) => setTimeout(r, 450));
+    // The clock moves instead of waiting: a slow computer may need longer for the order than any short wait.
+    const now = Date.now;
+    const clock = c.mock.method(Date, 'now', () => now() + 3_600_000);
     await t.move(spot);
     assert.equal(t.view().positions.length, 0);
     assert.ok(Math.abs(t.view().equityUsd - expected) < 1e-6, `${type} at ${spot}: ${t.view().equityUsd}`);
     await assert.rejects(t.send({}), /has expired/);
+    clock.mock.restore();
   }
 });
 test('selling an option counts as the asset behind it, not as its premium', async () => {
