@@ -290,7 +290,7 @@ export class Agent {
   private async compact(provider: ReturnType<typeof makeProvider>, config: ProviderConfig, signal: AbortSignal, task?: Extract<Message, { role: 'user' }>) {
     this.say('event', 'Summarising the conversation to save room.');
     const old = this.history.messages;
-    const summary = (await this.summarise(provider, config, signal)) || 'No summary could be made. Look at the desk state, and find what was said with chat_search.';
+    const summary = (await this.summarise(provider, config, signal)) || 'No summary could be made. Look at the desk_state, and find what was said with chat_search.';
     this.history = { external: this.history.external, messages: [] };
     const words = recent(task ? old.slice(0, old.lastIndexOf(task)) : old);
     const text = `${this.memory()}<summary_of_earlier_conversation>\n${summary}\n</summary_of_earlier_conversation>${words ? `\n\n<last_messages_before_the_summary>\n${words}\n</last_messages_before_the_summary>` : ''}`;
@@ -299,7 +299,7 @@ export class Agent {
       const own = task.text.replace(/^[\s\S]*<task_you_are_in_the_middle_of>\n/, '').replace(/^<memory>[\s\S]*?<\/memory>\n*/, '');
       task.text = `${text}\n\nGo on with this. The summary says what is done already, so do not repeat it:\n<task_you_are_in_the_middle_of>\n${own}`;
       this.history.messages = [task];
-    } else this.history.messages = [{ role: 'user', text }, { role: 'assistant', text: 'Understood. I have the desk.', calls: [] }];
+    } else this.history.messages = [{ role: 'user', text }, { role: 'assistant', text: 'Understood. I have the workspace.', calls: [] }];
     this.save();
   }
 

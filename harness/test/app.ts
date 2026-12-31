@@ -62,7 +62,7 @@ const mock = await mockModel({
       ] }) },
       { name: 'watch_set', args: { name: 'BTC falls 3% in an hour', condition: { kind: 'move', exchange: 'okx', symbol: 'BTC/USDT', pct: 3, minutes: 60 }, action: 'notify' } },
     ] },
-    { text: 'The desk is built and the strategy is running on paper.\n\nI started with a stock of $1,000 of each coin on both exchanges, because selling on one while buying on the other needs coins on both. After that it trades $300 at a time, **only when the gap beats both fees by 2 basis points**. Most of the time it will wait: gaps are usually about the size of the fees.\n\nI also set an alert for a 3% BTC drop within an hour.' },
+    { text: 'The workspace is built and the strategy is running on paper.\n\nI started with a stock of $1,000 of each coin on both exchanges, because selling on one while buying on the other needs coins on both. After that it trades $300 at a time, **only when the gap beats both fees by 2 basis points**. Most of the time it will wait: gaps are usually about the size of the fees.\n\nI also set an alert for a 3% BTC drop within an hour.' },
   ],
   'hooks please': [
     { calls: [
@@ -130,7 +130,7 @@ await step('asks once about anonymous counts, and no means no', async () => {
   assert.deepEqual(usage, { allowed: false });
 });
 await step('opens on one text box', async () => {
-  await page.getByRole('heading', { name: 'What should this desk do?' }).waitFor({ timeout: 20_000 });
+  await page.getByRole('heading', { name: 'What should this workspace do?' }).waitFor({ timeout: 20_000 });
   assert.equal(await page.getByRole('textbox').count(), 1);
   await page.waitForTimeout(1500);
   await shot('1-start');
@@ -148,7 +148,7 @@ await step('the first message asks which AI to use, then is sent', async () => {
   await page.getByRole('button', { name: 'Use this AI' }).click();
   await page.getByText('Build me an arbitrage desk').first().waitFor();
 });
-await step('the AI builds the desk and starts the strategy', async () => {
+await step('the AI builds the workspace and starts the strategy', async () => {
   await page.getByText('only when the gap beats both fees').waitFor({ timeout: 90_000 });
   await page.locator('.widget').nth(6).waitFor();
   await page.getByText('Running', { exact: true }).waitFor();
@@ -359,6 +359,7 @@ await step('hooks: what is always on, the ones the AI wrote, switch off and dele
   await page.locator('.hook', { hasText: 'Log every fill' }).getByRole('button', { name: 'Delete this hook' }).click();
   await page.locator('.hook', { hasText: 'Log every fill' }).waitFor({ state: 'detached' });
   assert.deepEqual((await hooks()).map((h: any) => [h.name, h.on]), [['Nothing new after 22:00', false]]);
+  await page.keyboard.press('Escape');
 });
 await step('About: logo, version, support and the chart license', async () => {
   await page.getByRole('button', { name: 'About CCXT Harness' }).click();

@@ -537,7 +537,7 @@ tone: up for support or a target, down for resistance or a stop, accent for your
     }),
     tool({
       name: 'panel_save',
-      description: 'Create or replace a custom HTML panel for this desk, then show it with layout_set kind "panel". It runs in a sealed frame with no network and gets data through the `desk` object. Read the "custom-panels" playbook first.',
+      description: 'Create or replace a custom HTML panel for this workspace, then show it with layout_set kind "panel". It runs in a sealed frame with no network and gets data through the `desk` object. Read the "custom-panels" playbook first.',
       input: z.object({ id: z.string().optional(), title: z.string().max(60), html: z.string().max(200_000) }),
       label: (a) => `Building panel ${a.title}`,
       run: async (a, ctx) => host.savePanel(a.id, a.title, a.html, ctx.deskId),
@@ -642,7 +642,7 @@ tone: up for support or a target, down for resistance or a stop, accent for your
     }),
     tool({
       name: 'mcp_tools',
-      description: 'List the tools of an MCP server the user connected (names are in the desk state). Look here before mcp_call.',
+      description: 'List the tools of an MCP server the user connected (names are in the desk_state). Look here before mcp_call.',
       input: z.object({ server: z.string(), query: z.string().optional() }),
       label: (a) => `Looking at ${a.server}`,
       run: async (a, ctx) => {
@@ -668,7 +668,7 @@ tone: up for support or a target, down for resistance or a stop, accent for your
     }),
     tool({
       name: 'playbook_read',
-      description: 'Read a playbook: a short guide to a strategy or a format. The desk state lists their names.',
+      description: 'Read a playbook: a short guide to a strategy or a format. The desk_state lists their names.',
       input: z.object({ name: z.string() }),
       label: (a) => `Reading the ${a.name} playbook`,
       run: async (a) => host.playbook(a.name),
@@ -693,7 +693,7 @@ tone: up for support or a target, down for resistance or a stop, accent for your
     }),
     tool({
       name: 'chat_search',
-      description: 'Search everything the user and you wrote in earlier chats, on all desks, newest first. Use it when the user refers to something you no longer see.',
+      description: 'Search everything the user and you wrote in earlier chats, in all workspaces, newest first. Use it when the user refers to something you no longer see.',
       input: z.object({ query: z.string().min(2).describe('words that must all appear'), limit: z.number().int().min(1).max(40).optional() }),
       label: (a) => `Looking for "${a.query}" in earlier chats`,
       run: async (a, ctx) => {

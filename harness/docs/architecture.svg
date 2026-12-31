@@ -105,7 +105,7 @@
 <text x="773" y="886" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">usage count</text>
 <rect x="50" y="930" width="970" height="66" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
 <text x="63" y="953" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Files on this computer</text>
-<text x="63" y="973" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Desks, strategies, orders, recordings and settings, as plain files. Keys are never written here: they stay in the vault.</text>
+<text x="63" y="973" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Workspaces, strategies, orders, recordings and settings, as plain files. Keys are never written here: they stay in the vault.</text>
 <rect x="1130" y="84" width="240" height="932" rx="10" fill="#f4f6f8" stroke="#9aa5b1"/>
 <text x="1148" y="111" font-size="16" font-weight="700" fill="#1b2430" text-anchor="start">Outside</text>
 <text x="1236.3" y="111" font-size="13" font-weight="400" fill="#5a6675" text-anchor="start"></text>

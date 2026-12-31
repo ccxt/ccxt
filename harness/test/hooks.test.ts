@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { csv, hookId } from '../src/engine/hooks';
+import { Engine } from '../src/engine/engine';
 import type { HookSpec } from '../src/shared/types';
 import { wholeApp } from './fake-exchange';
 import type { Step } from './mock-model';
@@ -199,5 +200,14 @@ test('a clock hook runs on time, and the day that ended is written down', async 
   assert.match(t.read('days.csv'), /^date,start_usd.*\n2020-01-01,900,1000,100,0,0\n$/);
   t.engine.rpc.deleteHook({ id: h.id });
   assert.equal(t.engine.snapshot().hooks.length, 0);
+});
+test('names of workspaces from earlier versions are brought up to date', async () => {
+  const t = await setup();
+  await t.engine.close();
+  const file = path.join(t.dir, 'desks.json');
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('New workspace', 'New desk'));
+  const again = new Engine(t.dir, {}, path.join(import.meta.dirname, '../playbooks'), () => {});
+  open.push(again);
+  assert.equal(again.snapshot().desks[0].name, 'New workspace');
 });
 test('cells', () => assert.equal(csv([-1.5, '-1.5', 'a,b', undefined]), "-1.5,'-1.5,\"a,b\","));

@@ -95,7 +95,8 @@ export class Engine {
     this.beat = this.store.read('heartbeat.json', { last: Date.now(), ping: Date.now() });
     this.store.write('heartbeat.json', this.beat);
     this.desks = this.store.read<Desk[]>('desks.json', []);
-    if (!this.desks.length) this.desks = [this.blankDesk('New desk')];
+    for (const d of this.desks) if (d.name === 'New desk') d.name = 'New workspace'; // its name in earlier versions
+    if (!this.desks.length) this.desks = [this.blankDesk('New workspace')];
     // Drawings saved by earlier versions were all made by the AI and had no id.
     for (const d of this.desks) for (const list of Object.values(d.drawings ?? {})) for (const x of list) Object.assign(x, { id: x.id ?? uid('draw'), by: x.by ?? 'ai' });
     this.notices = this.store.readLines<Notice>('notices.jsonl', 100);
@@ -291,7 +292,7 @@ export class Engine {
 
   private desk(id: string) {
     const d = this.desks.find((x) => x.id === id);
-    if (!d) throw new Error('No such desk');
+    if (!d) throw new Error('No such workspace');
     return d;
   }
 
@@ -513,8 +514,8 @@ export class Engine {
       `Time since then: ${Math.round((now - since) / 60_000)} minutes`,
       `Value of all accounts: ${equity === undefined ? 'not all accounts answered' : `$${equity}${this.beat.equity === undefined ? '' : `, it was $${this.beat.equity}`}`}`,
       `Orders placed or filled: ${orders.length ? orders.slice(-15).map((o) => `${o.side} ${o.amount} ${o.symbol} (${o.status}, by ${o.source})`).join('; ') : 'none'}`,
-      `Strategies on all desks: ${all.length ? all.slice(0, 20).map((s) => `${s.name}: ${s.status}${s.error ? `, ${s.error.slice(0, 120)}` : ''}`).join('; ') : 'none'}`,
-      `Watches on all desks: ${this.watches.all.length || 'none'}`,
+      `Strategies in all workspaces: ${all.length ? all.slice(0, 20).map((s) => `${s.name}: ${s.status}${s.error ? `, ${s.error.slice(0, 120)}` : ''}`).join('; ') : 'none'}`,
+      `Watches in all workspaces: ${this.watches.all.length || 'none'}`,
       `Waiting for the user's yes: ${this.approvals.size || 'nothing'}`,
     ];
     const text = checkInText(facts, this.beat.ping, now, !inHours(h, new Date(now)));
@@ -602,7 +603,7 @@ export class Engine {
       .sort((a, b) => b.time - a.time).slice(0, limit);
     return {
       outside: found.some((l) => l.outside),
-      text: found.length ? found.map((l) => ({ time: new Date(l.time).toISOString().slice(0, 16), desk: l.desk, who: l.role === 'user' ? 'user' : 'you', text: l.text.slice(0, 1200) })) : 'Nothing found. Try fewer or other words.',
+      text: found.length ? found.map((l) => ({ time: new Date(l.time).toISOString().slice(0, 16), workspace: l.desk, who: l.role === 'user' ? 'user' : 'you', text: l.text.slice(0, 1200) })) : 'Nothing found. Try fewer or other words.',
     };
   }
 
@@ -781,7 +782,7 @@ export class Engine {
       const agent = this.agent(deskId);
       agent.say('user', clean, undefined, files.length ? files.map((f) => f.name) : undefined);
       const title = clean || files[0].name;
-      if (desk.name === 'New desk') desk.name = title.replace(/\s+/g, ' ').slice(0, 38) + (title.length > 38 ? '…' : '');
+      if (desk.name === 'New workspace') desk.name = title.replace(/\s+/g, ' ').slice(0, 38) + (title.length > 38 ? '…' : '');
       // Someone else may have written the file, so it counts as outside text, like a web page.
       agent.send({ text: clean || 'I attached this. What does it mean for my trading?', attended: true, external: files.length > 0, files });
       this.dirty.add('desks');
@@ -791,7 +792,7 @@ export class Engine {
       this.agent(deskId).stop();
     },
     addDesk: () => {
-      const d = this.blankDesk('New desk');
+      const d = this.blankDesk('New workspace');
       this.desks.push(d);
       this.agent(d.id);
       this.dirty.add('desks');
@@ -799,7 +800,7 @@ export class Engine {
       return d.id;
     },
     renameDesk: ({ deskId, name }) => {
-      this.desk(deskId).name = String(name).trim().slice(0, 60) || 'Desk';
+      this.desk(deskId).name = String(name).trim().slice(0, 60) || 'Workspace';
       this.dirty.add('desks');
     },
     removeDesk: async ({ deskId }) => {
