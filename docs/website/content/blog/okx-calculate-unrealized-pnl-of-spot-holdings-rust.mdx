@@ -1,0 +1,99 @@
+---
+title: "How to calculate unrealized PnL on spot holdings in Rust"
+description: "For each coin held on OKX, compute the average buy price from your fills and the unrealized profit at the current price, with CCXT in Rust."
+author: CCXT Team
+date: 2026-08-30T07:01:00Z
+tags: [tutorials, rust, okx, portfolio, balances]
+---
+
+A spot exchange shows what you hold, but rarely what you paid. This program works out the paper profit on each of your BTC, ETH and SOL holdings on OKX.
+
+For every coin with a balance it takes the average price of your recent buys and compares it with the last price.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` in the environment. A read-only key is enough.
+
+```rust
+use std::env;
+
+use ccxt::{Config, ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbols = ["BTC/USDT", "ETH/USDT", "SOL/USDT"];
+
+    let mut exchange = Okx::with_config(
+        Config::new()
+            .api_key(&env::var("OKX_API_KEY").expect("set OKX_API_KEY"))
+            .secret(&env::var("OKX_SECRET").expect("set OKX_SECRET"))
+            .password(&env::var("OKX_PASSPHRASE").expect("set OKX_PASSPHRASE")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let balance = exchange.fetch_balance(()).await?;
+    let mut total = 0.0;
+    for symbol in symbols {
+        let base = symbol.split('/').next().unwrap_or("");
+        let held = balance.total.get(base).copied().unwrap_or(0.0);
+        if held == 0.0 {
+            continue;
+        }
+        let trades = exchange
+            .fetch_my_trades(Some(symbol), None, Some(100), Params::none())
+            .await?;
+        // Average price of the buys in the window.
+        let (mut bought, mut spent) = (0.0, 0.0);
+        for t in &trades {
+            if let (Some("buy"), Some(price), Some(amount)) = (t.side.as_deref(), t.price, t.amount) {
+                bought += amount;
+                spent += price * amount;
+            }
+        }
+        let Some(last) = exchange.fetch_ticker(symbol, Params::none()).await?.last else { continue };
+        if bought == 0.0 {
+            println!("{symbol:<10} holding {held}, no buys in the last {} fills", trades.len());
+            continue;
+        }
+        let average = spent / bought;
+        let pnl = held * (last - average);
+        total += pnl;
+        println!(
+            "{symbol:<10} holding {held} bought at {average:.2}, now {last}: {pnl:+.2} USDT ({:+.2}%)",
+            (last / average - 1.0) * 100.0
+        );
+    }
+    println!("unrealized PnL across these holdings: {total:+.2} USDT");
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+BTC/USDT   holding 0.012 bought at 48650.00, now 50930.50: +27.37 USDT (+4.69%)
+ETH/USDT   holding 0.25 bought at 1606.60, now 1634.00: +6.85 USDT (+1.71%)
+unrealized PnL across these holdings: +34.22 USDT
+```
+
+The profit is the amount held times the difference between the current price and the average buy price.
+
+The average comes from the buys among the last 100 fills of each market. If you bought earlier than that, or deposited the coins, the average is not your true cost; the program says so when it finds no buys at all. Coins you do not hold are skipped, which also saves the requests for their trades.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

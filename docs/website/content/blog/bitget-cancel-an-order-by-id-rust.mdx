@@ -1,0 +1,92 @@
+---
+title: "How to cancel an order by ID on Bitget in Rust"
+description: "Cancel one BTC/USDT order on Bitget by its id with CCXT in Rust, after checking it is still open, and confirm the final state."
+author: CCXT Team
+date: 2026-06-08T15:59:00Z
+tags: [tutorials, rust, bitget, orders]
+---
+
+Canceling an order is a request, not a guarantee: the order may already have filled. This program cancels one BTC/USDT order on Bitget by id and reports what really happened.
+
+It reads the order first, cancels only if it is open, and reads it again afterwards.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `ORDER_ID` to the order id; it is required. Set `BITGET_API_KEY`, `BITGET_SECRET` and `BITGET_PASSPHRASE` in the environment. Without `SUBMIT=yes` the program is a dry run: it reads the account and prints what it would do. **With `SUBMIT=yes` it sends real orders.**
+
+```rust
+use std::env;
+
+use ccxt::{Bitget, Config, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let id = env::var("ORDER_ID").expect("set ORDER_ID");
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut exchange = Bitget::with_config(
+        Config::new()
+            .api_key(&env::var("BITGET_API_KEY").expect("set BITGET_API_KEY"))
+            .secret(&env::var("BITGET_SECRET").expect("set BITGET_SECRET"))
+            .password(&env::var("BITGET_PASSPHRASE").expect("set BITGET_PASSPHRASE")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let before = exchange.fetch_order(&id, Some(symbol), Params::none()).await?;
+    let status = before.status.as_deref().unwrap_or("unknown");
+    println!(
+        "order {id}: {status}, {} {:?} at {:?}, filled {:?}",
+        before.side.as_deref().unwrap_or("-"),
+        before.amount,
+        before.price,
+        before.filled
+    );
+    if status != "open" {
+        println!("nothing to cancel: the order is already {status}");
+        return Ok(());
+    }
+    if !live {
+        println!("Dry run: set SUBMIT=yes to cancel it");
+        return Ok(());
+    }
+    match exchange.cancel_order(&id, Some(symbol), Params::none()).await {
+        Ok(_) => println!("cancel request accepted"),
+        // It filled or was canceled between our read and the cancel.
+        Err(e) if e.is("OrderNotFound") => println!("the order was no longer open: {}", e.message),
+        Err(e) => return Err(e.into()),
+    }
+    let after = exchange.fetch_order(&id, Some(symbol), Params::none()).await?;
+    println!("final state: {:?}, filled {:?}", after.status, after.filled);
+    Ok(())
+}
+```
+
+```bash
+ORDER_ID=1234567890 cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+order 1234567890: open, buy Some(0.001) at Some(49000.0), filled Some(0.0)
+Dry run: set SUBMIT=yes to cancel it
+```
+
+If the order is already `closed` or `canceled`, the program says so and sends nothing.
+
+With `SUBMIT=yes` two things can happen. The cancel is accepted, or the order is gone because it filled a moment earlier. The second case arrives as an `OrderNotFound` error, which the program treats as information, not as a failure. Either way the final `fetch_order` is the source of truth: a status of `canceled` with a non-zero `filled` means part of the order traded first.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

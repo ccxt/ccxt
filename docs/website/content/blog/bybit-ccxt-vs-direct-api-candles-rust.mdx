@@ -1,0 +1,86 @@
+---
+title: "CCXT vs the Bybit API: fetching candles in Rust"
+description: "Fetch hourly BTC/USDT candles from Bybit in Rust with a direct HTTP request and with CCXT, and compare the parsing each one needs."
+author: CCXT Team
+date: 2026-06-25T11:52:00Z
+tags: [tutorials, rust, bybit, ohlcv, comparisons]
+---
+
+Candles look like the simplest data there is, and still every exchange formats them differently. This program fetches the same three hourly candles from Bybit directly and through CCXT.
+
+The direct version has to handle Bybit's response wrapper, its error code, string numbers and its ordering.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+cargo add reqwest --features json
+cargo add serde_json
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bybit, ExchangeRuntime, Params};
+
+// Direct: Bybit returns candles as arrays of strings, newest first, inside result.list.
+async fn direct() -> Result<Vec<[f64; 6]>, Box<dyn std::error::Error>> {
+    let url = "https://api.bybit.com/v5/market/kline?category=spot&symbol=BTCUSDT&interval=60&limit=3";
+    let body: serde_json::Value = reqwest::get(url).await?.error_for_status()?.json().await?;
+    if body["retCode"].as_i64() != Some(0) {
+        return Err(format!("bybit error: {}", body["retMsg"]).into());
+    }
+    let mut candles = Vec::new();
+    for row in body["result"]["list"].as_array().ok_or("no list")? {
+        let mut candle = [0.0; 6];
+        for (i, slot) in candle.iter_mut().enumerate() {
+            *slot = row[i].as_str().ok_or("candle field is not a string")?.parse()?;
+        }
+        candles.push(candle);
+    }
+    candles.reverse(); // oldest first, like every other exchange
+    Ok(candles)
+}
+
+// CCXT: the timeframe is "1h" everywhere, and candles always come oldest first as numbers.
+async fn unified() -> Result<Vec<[f64; 6]>, Box<dyn std::error::Error>> {
+    let mut exchange = Bybit::new(None);
+    exchange.load_markets(false, ()).await?;
+    Ok(exchange.fetch_ohlcv("BTC/USDT", Some("1h"), None, Some(3), Params::none()).await?)
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    for (label, candles) in [("direct", direct().await?), ("ccxt", unified().await?)] {
+        for c in &candles {
+            println!("{label:<7} {} open {} close {} volume {}", c[0] as i64, c[1], c[4], c[5]);
+        }
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+direct  1798707600000 open 51002.1 close 50894.3 volume 533.811954
+direct  1798711200000 open 50894.3 close 50900.9 volume 409.901508
+ccxt    1798707600000 open 51002.1 close 50894.3 volume 533.811954
+ccxt    1798711200000 open 50894.3 close 50900.9 volume 409.901508
+```
+
+The rows match, apart from the newest candle, which is still forming and changed between the two requests.
+
+Count what the direct function had to know: the interval is `60`, not `1h`; the data sits in `result.list`; a failed request still returns HTTP 200 with a non-zero `retCode`; every number is a string; and the newest candle comes first, so the list must be reversed. Miss the last one and every indicator you compute runs backwards. The CCXT function is two lines and returns the same shape on every exchange.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
