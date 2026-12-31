@@ -308,6 +308,20 @@ let symbols: Vec<String> = exchange.symbols();
 let currencies = exchange.currencies();
 ```
 
+Round an amount or a price to the market's rules before sending an order:
+
+```rust
+// Err(InvalidOrder) when the amount is below the amount step, Err(BadSymbol) for an unknown symbol
+let amount: String = exchange.checked_amount_to_precision("BTC/USDT", 0.00123456789)?; // "0.001234" (truncates)
+let price: String = exchange.checked_price_to_precision("BTC/USDT", 45_000.123456)?;   // "45000.12" (rounds)
+```
+
+Use the `checked_*` forms (`checked_amount_to_precision`, `checked_price_to_precision`,
+`checked_cost_to_precision`, from `ExchangeRuntime`) in your own code. The plain
+`amount_to_precision(Some(symbol), amount)` returns `Option<String>` and **panics** on a value the
+market cannot represent, because it follows the transpiled error convention without the
+`Result` wrapper the async methods have.
+
 `Market` fields: `id`, `symbol`, `base`, `quote`, `settle`, `base_id`, `quote_id`, `market_type`,
 `spot`, `margin`, `swap`, `future`, `option`, `active`, `contract`, `linear`, `inverse`, `taker`,
 `maker`, `limits`, `precision`, `raw`.
@@ -1188,6 +1202,20 @@ let value = ticker.last * amount;
 // Correct — decide what a missing price means
 let Some(last) = ticker.last else { return Err(ccxt::ExchangeError::new("BadResponse", "ticker has no last price")) };
 let value = last * amount;
+```
+
+### Rounding with the panicking precision helpers
+
+```rust
+// Wrong — panics when the amount is below the market's amount step
+let amount = exchange.amount_to_precision(Some("BTC/USDT"), 0.0000001);
+
+// Correct — the same rounding as a Result
+match exchange.checked_amount_to_precision("BTC/USDT", 0.0000001) {
+    Ok(amount) => println!("{amount}"),
+    Err(e) if e.is("InvalidOrder") => println!("too small: {}", e.message),
+    Err(e) => return Err(e),
+}
 ```
 
 ### Polling REST for real-time data

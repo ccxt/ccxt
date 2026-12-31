@@ -1,0 +1,88 @@
+---
+title: "Build 5-minute candles from 1-minute candles — Bybit with CCXT in Rust"
+description: "Fetch 1-minute BTC/USDT candles from Bybit with fetch_ohlcv in Rust and aggregate them into 5-minute candles."
+author: CCXT Team
+date: 2026-03-22T14:57:00Z
+tags: [tutorials, rust, bybit, ohlcv, market-data]
+---
+
+Exchanges offer a fixed set of timeframes. Any other one can be built from smaller candles. This program turns one hour of 1-minute BTC/USDT candles from Bybit into 5-minute candles.
+
+Each minute is assigned to a bucket by rounding its open time down to a multiple of five minutes. Within a bucket the open is the first open, the high is the highest high, the low is the lowest low, the close is the last close, and the volume is the sum.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bybit, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let bucket_ms: i64 = 5 * 60_000;
+
+    let mut exchange = Bybit::new(None);
+    exchange.load_markets(false, ()).await?;
+    let mut minutes = exchange
+        .fetch_ohlcv(symbol, Some("1m"), None, Some(61), Params::none())
+        .await?;
+    minutes.pop(); // drop the minute that is still forming
+
+    // Group one-minute candles by the five-minute bucket their open time falls in.
+    let mut bars: Vec<[f64; 6]> = Vec::new();
+    let mut counts: Vec<usize> = Vec::new();
+    for c in &minutes {
+        let start = (c[0] as i64 / bucket_ms * bucket_ms) as f64;
+        if bars.last().map(|b| b[0]) == Some(start) {
+            let bar = bars.last_mut().unwrap();
+            bar[2] = bar[2].max(c[2]);
+            bar[3] = bar[3].min(c[3]);
+            bar[4] = c[4];
+            bar[5] += c[5];
+            *counts.last_mut().unwrap() += 1;
+        } else {
+            bars.push([start, c[1], c[2], c[3], c[4], c[5]]);
+            counts.push(1);
+        }
+    }
+    for (bar, count) in bars.iter().zip(&counts) {
+        if *count < 5 {
+            continue; // an incomplete bucket at either end
+        }
+        println!(
+            "{} o {} h {} l {} c {} v {:.3}",
+            exchange.iso8601(bar[0] as i64), bar[1], bar[2], bar[3], bar[4], bar[5]
+        );
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+2026-12-31T10:15:00.000Z o 50976 h 51010.8 l 50882.1 c 50900.4 v 34.470
+2026-12-31T10:20:00.000Z o 50900.4 h 50916.2 l 50849.6 c 50849.6 v 26.323
+2026-12-31T10:25:00.000Z o 50849.6 h 50859.8 l 50739.9 c 50821.6 v 35.792
+```
+
+The result should match the 5-minute candles the exchange serves for the same times.
+
+Buckets are aligned to the clock, not to the first candle fetched, so the first and last bucket can be incomplete. The program counts the minutes in each and prints only buckets with all five. The same code builds any timeframe that is a multiple of the source: change `bucket_ms`.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

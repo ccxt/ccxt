@@ -1,0 +1,81 @@
+---
+title: "Calculate a 14-period ATR for stop placement — OKX with CCXT in Rust"
+description: "Fetch 4-hour BTC/USDT candles from OKX with fetch_ohlcv in Rust and compute the 14-period average true range with Wilder smoothing."
+author: CCXT Team
+date: 2026-04-10T10:23:00Z
+tags: [tutorials, rust, okx, indicators, ohlcv]
+---
+
+The average true range measures how far the price typically moves in one candle, including gaps. It is widely used to set stop distances that adapt to volatility. This program computes a 14-period ATR on 4-hour BTC/USDT candles from OKX.
+
+The true range of a candle is the largest of three distances: high to low, high to the previous close, and low to the previous close.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let period = 14;
+
+    let mut exchange = Okx::new(None);
+    exchange.load_markets(false, ()).await?;
+    let mut candles = exchange
+        .fetch_ohlcv(symbol, Some("4h"), None, Some(200), Params::none())
+        .await?;
+    candles.pop(); // drop the candle that is still forming
+    if candles.len() <= period {
+        return Err("not enough candles".into());
+    }
+
+    // True range: the largest of the candle's range and the gaps from the previous close.
+    let ranges: Vec<f64> = (1..candles.len())
+        .map(|i| {
+            let (high, low, previous_close) = (candles[i][2], candles[i][3], candles[i - 1][4]);
+            (high - low).max((high - previous_close).abs()).max((low - previous_close).abs())
+        })
+        .collect();
+
+    // Wilder's smoothing, as in the original definition of ATR.
+    let n = period as f64;
+    let mut atr = ranges[..period].iter().sum::<f64>() / n;
+    for r in &ranges[period..] {
+        atr = (atr * (n - 1.0) + r) / n;
+    }
+    let close = candles[candles.len() - 1][4];
+    println!("{symbol} 4h ATR({period}) = {atr:.2} ({:.2}% of the last close {close})", atr / close * 100.0);
+    println!("a stop two ATRs below the close would sit at {:.2}", close - 2.0 * atr);
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT 4h ATR(14) = 876.11 (1.71% of the last close 51254.8)
+a stop two ATRs below the close would sit at 49502.57
+```
+
+An ATR of 876 means a typical 4-hour candle covers about that many USDT. A stop closer than one ATR is likely to be hit by ordinary noise.
+
+The smoothing is Wilder's, the same method as RSI: a plain average of the first 14 ranges, then each new range blended in with a weight of 1/14. The ATR says how much the price moves, not in which direction.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

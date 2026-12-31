@@ -1,0 +1,69 @@
+---
+title: "Measure order book depth near the mid price — Binance with CCXT in Rust"
+description: "Fetch the BTC/USDT order book from Binance with fetch_order_book in Rust and total the bids and asks within 0.1% of the mid price."
+author: CCXT Team
+date: 2026-03-13T08:00:00Z
+tags: [tutorials, rust, binance, order-books, market-data]
+---
+
+The best bid and ask show the price of a tiny order. Depth shows how much can trade before the price moves. This program adds up the BTC resting within 0.1% of the mid price on each side of the Binance book.
+
+It requests 1000 levels and sums the amounts whose price falls inside the band.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let band = 0.001; // 0.1% either side of the mid price
+
+    let mut exchange = Binance::new(None);
+    exchange.load_markets(false, ()).await?;
+    let book = exchange.fetch_order_book(symbol, Some(1000), Params::none()).await?;
+
+    let (Some(bid), Some(ask)) = (book.bids.first(), book.asks.first()) else {
+        return Err("one side of the book is empty".into());
+    };
+    let mid = (bid[0] + ask[0]) / 2.0;
+    let bid_depth: f64 = book.bids.iter().filter(|l| l[0] >= mid * (1.0 - band)).map(|l| l[1]).sum();
+    let ask_depth: f64 = book.asks.iter().filter(|l| l[0] <= mid * (1.0 + band)).map(|l| l[1]).sum();
+
+    println!("{symbol} mid {mid:.2}");
+    println!("bids within {:.1}%: {bid_depth:.4} BTC ({:.0} USDT)", band * 100.0, bid_depth * mid);
+    println!("asks within {:.1}%: {ask_depth:.4} BTC ({:.0} USDT)", band * 100.0, ask_depth * mid);
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT mid 50832.15
+bids within 0.1%: 69.9773 BTC (3557098 USDT)
+asks within 0.1%: 57.9943 BTC (2947976 USDT)
+```
+
+Read it as: a market sell of about 70 BTC would push the price down by roughly 0.1%, and a market buy of about 58 BTC would push it up by the same.
+
+The band only works if the book reaches that far. With a small limit, such as 5 levels, all the levels can sit inside the band and the total is cut short. Requesting more levels on Binance also costs more rate-limit weight, so do not poll a deep book in a tight loop.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

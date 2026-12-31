@@ -1,0 +1,94 @@
+---
+title: "Check the status of an order by id — OKX with CCXT in Rust"
+description: "Fetch a BTC/USDT order from OKX by id with fetch_order in Rust and report whether it is open, filled, partly filled or canceled."
+author: CCXT Team
+date: 2026-05-23T13:22:00Z
+tags: [tutorials, rust, okx, orders]
+---
+
+After placing an order you need to know what happened to it. This program fetches one BTC/USDT order from OKX by its id and explains its state in plain words.
+
+`fetch_order` returns an `Order` with a `status` of `open`, `closed` or `canceled`, plus the filled and remaining amounts.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `ORDER_ID` to the order id; it is required. Set `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` in the environment. A read-only key is enough.
+
+```rust
+use std::env;
+
+use ccxt::{Config, ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let id = env::var("ORDER_ID").expect("set ORDER_ID");
+
+    let mut exchange = Okx::with_config(
+        Config::new()
+            .api_key(&env::var("OKX_API_KEY").expect("set OKX_API_KEY"))
+            .secret(&env::var("OKX_SECRET").expect("set OKX_SECRET"))
+            .password(&env::var("OKX_PASSPHRASE").expect("set OKX_PASSPHRASE")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let order = match exchange.fetch_order(&id, Some(symbol), Params::none()).await {
+        Ok(order) => order,
+        Err(e) if e.is("OrderNotFound") => {
+            return Err(format!("no order {id} on {symbol}").into());
+        }
+        Err(e) => return Err(e.into()),
+    };
+
+    let status = order.status.as_deref().unwrap_or("unknown");
+    println!("order {id}: {status}");
+    println!(
+        "{} {} {:?} at {:?}",
+        order.side.as_deref().unwrap_or("-"),
+        order.order_type.as_deref().unwrap_or("-"),
+        order.amount,
+        order.price
+    );
+    println!("filled {:?}, remaining {:?}, average price {:?}", order.filled, order.remaining, order.average);
+    match (status, order.filled.unwrap_or(0.0) > 0.0) {
+        ("open", true) => println!("partly filled and still working"),
+        ("open", false) => println!("resting in the book, nothing filled yet"),
+        ("closed", _) => println!("completely filled"),
+        ("canceled", true) => println!("canceled after a partial fill"),
+        ("canceled", false) => println!("canceled with nothing filled"),
+        _ => {}
+    }
+    Ok(())
+}
+```
+
+```bash
+ORDER_ID=1234567890 cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+order 1234567890: canceled
+buy limit Some(0.002) at Some(49000.0)
+filled Some(0.0008), remaining Some(0.0012), average price Some(49000.0)
+canceled after a partial fill
+```
+
+The status alone is not enough. `closed` means completely filled, but a `canceled` order may have filled in part first, as above. Always read `filled` together with `status` before deciding what to do next.
+
+`average` is the mean price of the fills, which can differ from the limit price. An unknown id surfaces as an `OrderNotFound` error, which the program reports clearly instead of printing a raw error.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

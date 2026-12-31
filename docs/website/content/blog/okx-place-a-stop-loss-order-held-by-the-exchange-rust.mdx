@@ -1,0 +1,95 @@
+---
+title: "Place a stop-loss order held by the exchange — OKX with CCXT in Rust"
+description: "Place a BTC/USDT stop-loss on OKX in Rust by passing stopLossPrice to create_order, so the exchange holds the trigger."
+author: CCXT Team
+date: 2026-06-06T16:10:00Z
+tags: [tutorials, rust, okx, orders]
+---
+
+A stop-loss sells when the price falls to a level, to cap a loss. Watching the price from your own program works only while that program runs. This program places the stop on OKX itself, so it triggers even if your machine is off.
+
+It passes `stopLossPrice` in the `params` of `create_order`. That turns a market sell into a conditional order: nothing is sold until the price reaches the trigger.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `SIZE` to the BTC amount and `STOP` to the trigger price; both are required. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE`.
+
+```rust
+use std::env;
+
+use ccxt::{Config, ExchangeBase, ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let amount: f64 = env::var("SIZE").expect("set SIZE").parse()?;
+    let stop: f64 = env::var("STOP").expect("set STOP").parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("OKX_API_KEY").expect("set OKX_API_KEY"))
+            .secret(&env::var("OKX_SECRET").expect("set OKX_SECRET"))
+            .password(&env::var("OKX_PASSPHRASE").expect("set OKX_PASSPHRASE"));
+    }
+    let mut exchange = Okx::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let stop: f64 = exchange
+        .price_to_precision(Some(symbol), stop)
+        .ok_or("cannot round the price")?
+        .parse()?;
+    let bid = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .bid
+        .ok_or("ticker has no bid")?;
+    if stop >= bid {
+        return Err(format!("the stop {stop} is not below the best bid {bid}: it would trigger at once").into());
+    }
+    println!("Stop loss: sell {amount} {symbol} at market if the price falls to {stop}");
+    println!("that is {:.2}% below the best bid {bid}", (1.0 - stop / bid) * 100.0);
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to place the stop order");
+        return Ok(());
+    }
+    // stopLossPrice makes this a conditional order held by the exchange.
+    let order = exchange
+        .create_order(symbol, "market", "sell", amount, None, Params::new().with_float("stopLossPrice", stop))
+        .await?;
+    println!("stop order {:?} accepted, status {:?}", order.id, order.status);
+    Ok(())
+}
+```
+
+```bash
+SIZE=0.001 STOP=48000 cargo run
+```
+
+## Check the result
+
+A dry run prints the order and stops:
+
+```text
+Stop loss: sell 0.001 BTC/USDT at market if the price falls to 48000.1
+that is 5.90% below the best bid 51008.3
+Dry run: set SUBMIT=yes to place the stop order
+```
+
+The program refuses a stop at or above the best bid, because that order would trigger at once and sell immediately. Try `STOP=99999` to see the error.
+
+When the trigger is hit the exchange sends a market sell, so in a fast fall the fill can be below the stop price. A conditional order is not listed with ordinary open orders on every exchange, so keep the id that is printed in order to cancel it.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

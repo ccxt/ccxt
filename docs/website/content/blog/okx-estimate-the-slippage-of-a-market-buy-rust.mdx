@@ -1,0 +1,79 @@
+---
+title: "Estimate the slippage of a market buy — OKX with CCXT in Rust"
+description: "Walk the BTC/USDT ask side of the OKX order book in Rust to estimate the average fill price and slippage of a market buy of a given size."
+author: CCXT Team
+date: 2026-06-16T15:07:00Z
+tags: [tutorials, rust, okx, order-books, orders]
+---
+
+A market order does not fill at one price. It takes the best ask, then the next, and so on until it is complete. This program estimates what a market buy of a given size would pay on OKX, without sending anything.
+
+It walks the asks from the best price, taking from each level until the size is filled, and compares the average price with the best ask.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. `SIZE` is the amount of BTC and defaults to 2. Public market data needs no API key.
+
+```rust
+use std::env;
+
+use ccxt::{ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let size: f64 = env::var("SIZE").unwrap_or("2".into()).parse()?;
+
+    let mut exchange = Okx::new(None);
+    exchange.load_markets(false, ()).await?;
+    let book = exchange.fetch_order_book(symbol, Some(400), Params::none()).await?;
+    let best_ask = book.asks.first().ok_or("no asks in the book")?[0];
+
+    // Walk the asks from the best price until the order is filled.
+    let (mut remaining, mut cost) = (size, 0.0);
+    for level in &book.asks {
+        let take = remaining.min(level[1]);
+        cost += take * level[0];
+        remaining -= take;
+        if remaining <= 0.0 {
+            break;
+        }
+    }
+    if remaining > 0.0 {
+        return Err(format!("the book shown holds only {} BTC", size - remaining).into());
+    }
+    let average = cost / size;
+    println!("Buying {size} BTC at market would cost about {cost:.2} USDT");
+    println!("average {average:.2} against a best ask of {best_ask}");
+    println!("slippage {:.4}%", (average / best_ask - 1.0) * 100.0);
+    Ok(())
+}
+```
+
+```bash
+SIZE=2 cargo run
+```
+
+## Check the result
+
+```text
+Buying 2 BTC at market would cost about 101666.72 USDT
+average 50833.36 against a best ask of 50832.5
+slippage 0.0017%
+```
+
+Slippage here is the extra you pay over the best ask because the order is larger than the first level. It grows with size: try `SIZE=50`.
+
+If the levels returned cannot fill the size, the program says so instead of reporting a price for a partial fill. The estimate is a snapshot and excludes trading fees. The book can change between this read and a real order, so use it to size orders, not to predict an exact fill.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

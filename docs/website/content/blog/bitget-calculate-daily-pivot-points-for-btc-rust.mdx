@@ -1,0 +1,77 @@
+---
+title: "Calculate daily pivot points for BTC — Bitget with CCXT in Rust"
+description: "Fetch the previous daily BTC/USDT candle from Bitget with fetch_ohlcv in Rust and compute the classic pivot point with two support and two resistance levels."
+author: CCXT Team
+date: 2026-11-23T09:36:00Z
+tags: [tutorials, rust, bitget, indicators, ohlcv]
+---
+
+Pivot points are price levels derived from the previous day's high, low and close. Day traders use them as reference levels for the current day. This program computes the classic set for BTC/USDT on Bitget.
+
+The pivot is the average of yesterday's high, low and close. The first support and resistance mirror the low and the high around the pivot; the second pair sits one full daily range away.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bitget, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Bitget::new(None);
+    exchange.load_markets(false, ()).await?;
+    let candles = exchange
+        .fetch_ohlcv(symbol, Some("1d"), None, Some(2), Params::none())
+        .await?;
+    // The first of the two candles is yesterday, the second is still forming.
+    let [yesterday, today] = candles.as_slice() else {
+        return Err("expected two daily candles".into());
+    };
+    let (high, low, close) = (yesterday[2], yesterday[3], yesterday[4]);
+
+    let pivot = (high + low + close) / 3.0;
+    let (r1, s1) = (2.0 * pivot - low, 2.0 * pivot - high);
+    let (r2, s2) = (pivot + (high - low), pivot - (high - low));
+
+    println!("{symbol} classic pivots from {}", exchange.iso8601(yesterday[0] as i64));
+    println!("R2 {r2:.2}\nR1 {r1:.2}\nP  {pivot:.2}\nS1 {s1:.2}\nS2 {s2:.2}");
+    let price = today[4];
+    println!("price now {price}, {} the pivot", if price >= pivot { "above" } else { "below" });
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT classic pivots from 2026-12-30T00:00:00.000Z
+R2 51776.19
+R1 50885.84
+P  49294.08
+S1 48403.73
+S2 46811.97
+price now 50790.48, above the pivot
+```
+
+The levels are fixed for the whole UTC day, because they depend only on yesterday's completed candle.
+
+The program fetches two daily candles and uses a slice pattern to name them: the first is yesterday, the second is today and still forming. If the exchange returns anything other than two candles, the pattern does not match and the program stops with an error instead of computing levels from the wrong day.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

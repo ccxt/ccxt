@@ -1,0 +1,95 @@
+---
+title: "Place a take-profit limit sell above an entry price — OKX with CCXT in Rust"
+description: "Place a BTC/USDT limit sell on OKX a chosen percentage above an entry price in Rust and compute the profit if it fills."
+author: CCXT Team
+date: 2026-08-14T14:52:00Z
+tags: [tutorials, rust, okx, orders]
+---
+
+A take-profit order sells a position once it has gained a set amount. This program places a limit sell for BTC/USDT on OKX at a percentage above the price you bought at.
+
+It rounds the target to the tick size, prints the profit if the order fills, and warns when the market is already at the target.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `SIZE` to the BTC amount and `ENTRY` to the price you bought at; both are required. `TARGET_PCT` defaults to 3. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE`.
+
+```rust
+use std::env;
+
+use ccxt::{Config, ExchangeBase, ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let amount: f64 = env::var("SIZE").expect("set SIZE").parse()?;
+    let entry: f64 = env::var("ENTRY").expect("set ENTRY").parse()?;
+    let target: f64 = env::var("TARGET_PCT").unwrap_or("3".into()).parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("OKX_API_KEY").expect("set OKX_API_KEY"))
+            .secret(&env::var("OKX_SECRET").expect("set OKX_SECRET"))
+            .password(&env::var("OKX_PASSPHRASE").expect("set OKX_PASSPHRASE"));
+    }
+    let mut exchange = Okx::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let price: f64 = exchange
+        .price_to_precision(Some(symbol), entry * (1.0 + target / 100.0))
+        .ok_or("cannot round the price")?
+        .parse()?;
+    let bid = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .bid
+        .ok_or("ticker has no bid")?;
+    println!("Take profit: sell {amount} {symbol} at {price}, {target}% above the entry {entry}");
+    println!("profit if filled: {:.2} USDT before fees", amount * (price - entry));
+    if price <= bid {
+        println!("the best bid {bid} is already at or above the target: this order would fill at once");
+    }
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to place the order");
+        return Ok(());
+    }
+    let order = exchange
+        .create_limit_sell_order(symbol, amount, price, Params::none())
+        .await?;
+    println!("placed order {:?}, status {:?}", order.id, order.status);
+    Ok(())
+}
+```
+
+```bash
+SIZE=0.001 ENTRY=50000 cargo run
+```
+
+## Check the result
+
+A dry run prints the order and stops:
+
+```text
+Take profit: sell 0.001 BTC/USDT at 51500, 3% above the entry 50000
+profit if filled: 1.50 USDT before fees
+Dry run: set SUBMIT=yes to place the order
+```
+
+The profit shown is before fees. Trading fees are charged on both the buy and the sell, so a small target can be eaten by them.
+
+If the best bid is already at or above the target, the program says the order would fill at once: a limit sell fills immediately against any bid at or above its price. A resting limit sell locks the BTC, so you cannot also place a stop-loss for the same coins as a second ordinary order.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

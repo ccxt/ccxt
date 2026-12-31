@@ -1,0 +1,78 @@
+---
+title: "Print each 1-minute BTC candle as it closes — OKX with CCXT in Rust"
+description: "Subscribe to 1-minute BTC/USDT candles on OKX with watch_ohlcv from the ccxt-pro crate in Rust and print each candle once it has closed."
+author: CCXT Team
+date: 2026-08-29T17:00:00Z
+tags: [tutorials, rust, okx, websockets, ohlcv]
+---
+
+A candle stream updates the current candle many times before it closes. A strategy that acts on closed candles needs to know the moment one is final. This program prints each 1-minute BTC/USDT candle on OKX when it closes.
+
+It remembers the candle it is tracking. When an update arrives with a later open time, the tracked candle has closed and is printed.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add ccxt-pro --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::Params;
+use ccxt_pro::{ExchangeRuntime, Okx};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Okx::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    let mut forming: Option<[f64; 6]> = None;
+    let mut closed = 0;
+    while closed < 2 {
+        let candles = exchange
+            .watch_ohlcv(symbol, Some("1m"), None, None, Params::none())
+            .await?;
+        let Some(latest) = candles.last() else { continue };
+        // A new open time means the candle we were tracking has closed.
+        if let Some(previous) = forming {
+            if latest[0] > previous[0] {
+                println!(
+                    "closed {} o {} h {} l {} c {} v {}",
+                    exchange.iso8601(previous[0] as i64),
+                    previous[1], previous[2], previous[3], previous[4], previous[5]
+                );
+                closed += 1;
+            }
+        }
+        forming = Some(*latest);
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+closed 2026-12-31T10:38:00.000Z o 50783.7 h 50820.2 l 50783.7 c 50817 v 1.40429911
+closed 2026-12-31T10:39:00.000Z o 50813.6 h 51026.8 l 50801 c 50965.3 v 34.74594464
+```
+
+The program stops after two closed candles, so it runs for between one and three minutes.
+
+There is no "candle closed" message in the stream. The only sign is the next candle appearing, which is why the program compares open times. The first candle printed is complete even if the program started mid-minute, because the exchange sends the whole candle so far, not just the part since you subscribed.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

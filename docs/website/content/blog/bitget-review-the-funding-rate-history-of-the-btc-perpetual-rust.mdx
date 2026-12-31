@@ -1,0 +1,77 @@
+---
+title: "Review the funding rate history of the BTC perpetual — Bitget with CCXT in Rust"
+description: "Fetch the last 30 funding settlements of the BTC/USDT perpetual on Bitget with fetch_funding_rate_history in Rust and total what a long position paid."
+author: CCXT Team
+date: 2026-05-29T10:48:00Z
+tags: [tutorials, rust, bitget, funding, derivatives]
+---
+
+The current funding rate tells you about the next settlement. The history tells you what holding a position has actually cost. This program reads the last 30 funding settlements of the BTC/USDT perpetual on Bitget.
+
+`fetch_funding_rate_history` returns one record per settlement with a timestamp and a rate.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bitget, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT:USDT";
+
+    let mut exchange = Bitget::new(None);
+    exchange.load_markets(false, ()).await?;
+    let history = exchange
+        .fetch_funding_rate_history(Some(symbol), None, Some(30), Params::none())
+        .await?;
+
+    let mut rows: Vec<(i64, f64)> = history
+        .iter()
+        .filter_map(|h| Some((h.timestamp?, h.funding_rate?)))
+        .collect();
+    rows.sort_by_key(|r| r.0);
+    if rows.is_empty() {
+        return Err("no funding history returned".into());
+    }
+    for (timestamp, rate) in rows.iter().rev().take(5).rev() {
+        println!("{} {:+.4}%", exchange.iso8601(*timestamp), rate * 100.0);
+    }
+    let sum: f64 = rows.iter().map(|r| r.1).sum();
+    let positive = rows.iter().filter(|r| r.1 > 0.0).count();
+    println!("{symbol}: {} settlements, {positive} positive", rows.len());
+    println!("a long paid {:+.4}% in total, {:+.4}% on average", sum * 100.0, sum / rows.len() as f64 * 100.0);
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+2026-12-30T16:00:00.000Z +0.0064%
+2026-12-31T00:00:00.000Z -0.0003%
+2026-12-31T08:00:00.000Z +0.0064%
+BTC/USDT:USDT: 30 settlements, 21 positive
+a long paid +0.0826% in total, +0.0028% on average
+```
+
+A positive rate is paid by longs to shorts, so the sum is the cost of holding a long across those settlements, as a percentage of the position's value. A short received the same amount.
+
+The settlements above are eight hours apart, so 30 of them cover ten days. The program sorts the records by timestamp itself instead of assuming the order the exchange returned them in.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

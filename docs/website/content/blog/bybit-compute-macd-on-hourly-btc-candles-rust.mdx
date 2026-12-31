@@ -1,0 +1,92 @@
+---
+title: "Compute MACD on hourly BTC candles — Bybit with CCXT in Rust"
+description: "Fetch hourly BTC/USDT candles from Bybit with fetch_ohlcv in Rust and compute MACD (12, 26, 9) with its signal line and histogram."
+author: CCXT Team
+date: 2026-10-06T07:26:00Z
+tags: [tutorials, rust, bybit, indicators, ohlcv]
+---
+
+MACD is the difference between a fast and a slow exponential moving average. Its signal line is an EMA of that difference, and the histogram is the gap between the two. This program computes all three for hourly BTC/USDT on Bybit with the usual 12, 26 and 9 periods.
+
+It needs the EMA at every candle, not only the latest, because the signal line is an average of the MACD series.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bybit, ExchangeRuntime, Params};
+
+// EMA of every point, seeded with the first value.
+fn ema_series(values: &[f64], period: usize) -> Vec<f64> {
+    let k = 2.0 / (period as f64 + 1.0);
+    let mut out = Vec::with_capacity(values.len());
+    let mut value = values[0];
+    for v in values {
+        value = v * k + value * (1.0 - k);
+        out.push(value);
+    }
+    out
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Bybit::new(None);
+    exchange.load_markets(false, ()).await?;
+    let mut candles = exchange
+        .fetch_ohlcv(symbol, Some("1h"), None, Some(300), Params::none())
+        .await?;
+    candles.pop(); // drop the candle that is still forming
+
+    let closes: Vec<f64> = candles.iter().map(|c| c[4]).collect();
+    if closes.len() < 100 {
+        return Err("not enough candles".into());
+    }
+    let fast = ema_series(&closes, 12);
+    let slow = ema_series(&closes, 26);
+    let macd: Vec<f64> = fast.iter().zip(&slow).map(|(f, s)| f - s).collect();
+    let signal = ema_series(&macd, 9);
+
+    let last = macd.len() - 1;
+    let histogram = macd[last] - signal[last];
+    let previous = macd[last - 1] - signal[last - 1];
+    println!("{symbol} 1h MACD {:.2}  signal {:.2}  histogram {histogram:.2}", macd[last], signal[last]);
+    if previous <= 0.0 && histogram > 0.0 {
+        println!("histogram turned positive on the last closed candle");
+    } else if previous >= 0.0 && histogram < 0.0 {
+        println!("histogram turned negative on the last closed candle");
+    } else {
+        println!("no change of sign on the last closed candle");
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT 1h MACD 685.46  signal 618.28  histogram 67.17
+no change of sign on the last closed candle
+```
+
+A positive histogram means MACD is above its signal line. The event traders watch is the change of sign, so the program compares the last closed candle with the one before it and reports a turn only when the sign changed.
+
+MACD is in price units, so 685 on BTC and 2 on SOL are not comparable. The series here is seeded with the first close, which is why the program requires at least 100 candles before trusting the result.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

@@ -1,0 +1,72 @@
+---
+title: "Fetch several tickers in one request — Bybit with CCXT in Rust"
+description: "Read the BTC, ETH, SOL and XRP spot tickers from Bybit with a single fetch_tickers call in Rust."
+author: CCXT Team
+date: 2026-12-11T07:28:00Z
+tags: [tutorials, rust, bybit, market-data]
+---
+
+Calling `fetch_ticker` once per symbol costs one request each. `fetch_tickers` takes a list of symbols and returns all of them in one request. This program reads four spot pairs on Bybit that way.
+
+The result is a `HashMap<String, Ticker>` keyed by the unified symbol.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bybit, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbols = ["BTC/USDT", "ETH/USDT", "SOL/USDT", "XRP/USDT"];
+
+    let mut exchange = Bybit::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    // One request for all four symbols instead of four fetch_ticker calls.
+    let wanted: Vec<String> = symbols.iter().map(|s| s.to_string()).collect();
+    let tickers = exchange.fetch_tickers(Some(wanted), Params::none()).await?;
+
+    for symbol in symbols {
+        match tickers.get(symbol) {
+            Some(t) => println!(
+                "{symbol:<10} last {:>12} 24h {:>7}%",
+                t.last.map_or("n/a".to_string(), |v| v.to_string()),
+                t.percentage.map_or("n/a".to_string(), |v| format!("{v:+.2}"))
+            ),
+            None => println!("{symbol:<10} not returned"),
+        }
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT   last      50830.9 24h   +4.53%
+ETH/USDT   last      1633.18 24h   +3.77%
+SOL/USDT   last        60.69 24h   +0.75%
+XRP/USDT   last       0.7577 24h   +0.28%
+```
+
+A `HashMap` has no order, so the program walks its own list of symbols and looks each one up. That also shows clearly when a symbol is missing from the reply.
+
+Passing `None` instead of a list asks for every ticker of the default market type. On Bybit the default is linear perpetuals, not spot, so pass spot symbols, as here, when you want spot prices.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

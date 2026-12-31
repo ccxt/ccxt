@@ -1,0 +1,72 @@
+---
+title: "Compare the BTC spot and perpetual price — Binance with CCXT in Rust"
+description: "Fetch the BTC/USDT spot ticker and the BTC/USDT:USDT perpetual ticker from Binance in Rust and compute the basis between them."
+author: CCXT Team
+date: 2026-10-30T16:03:00Z
+tags: [tutorials, rust, binance, derivatives, market-data]
+---
+
+A perpetual swap tracks the spot price but rarely equals it. The difference is called the basis. This program reads both prices on Binance and prints the basis in USDT and in percent.
+
+One `Binance` instance covers both markets. The symbol decides which one a call goes to: `BTC/USDT` is spot and `BTC/USDT:USDT` is the USDT-margined perpetual.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let (spot, perpetual) = ("BTC/USDT", "BTC/USDT:USDT");
+
+    let mut exchange = Binance::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    let spot_price = exchange
+        .fetch_ticker(spot, Params::none())
+        .await?
+        .last
+        .ok_or("spot ticker has no last price")?;
+    let perp_price = exchange
+        .fetch_ticker(perpetual, Params::none())
+        .await?
+        .last
+        .ok_or("perpetual ticker has no last price")?;
+
+    let basis = perp_price - spot_price;
+    println!("spot      {spot:<14} {spot_price}");
+    println!("perpetual {perpetual:<14} {perp_price}");
+    println!("basis {basis:+.2} USDT ({:+.4}%)", basis / spot_price * 100.0);
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+spot      BTC/USDT       50792.48
+perpetual BTC/USDT:USDT  50770.4
+basis -22.08 USDT (-0.0435%)
+```
+
+A negative basis means the perpetual trades below spot, which usually goes with a negative funding rate: shorts pay longs until the gap closes. A positive basis is the opposite.
+
+The two prices come from two requests a moment apart, and each is the last trade on its market. In a fast market part of the gap is just that timing. For a cleaner comparison use the mark price of the perpetual, which is in `ticker.mark_price` when the exchange publishes it.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

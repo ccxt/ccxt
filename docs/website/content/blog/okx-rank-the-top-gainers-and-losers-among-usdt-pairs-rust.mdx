@@ -1,0 +1,79 @@
+---
+title: "Rank the top gainers and losers among USDT pairs — OKX with CCXT in Rust"
+description: "Fetch every spot ticker from OKX with fetch_tickers in Rust, keep liquid USDT pairs and print the five biggest 24-hour gainers and losers."
+author: CCXT Team
+date: 2026-05-18T18:03:00Z
+tags: [tutorials, rust, okx, market-data, analytics]
+---
+
+This program builds a movers list: the USDT pairs on OKX that gained and lost the most over the last 24 hours.
+
+It fetches every ticker in one `fetch_tickers` call, keeps the pairs quoted in USDT with at least one million USDT of volume, and sorts them by `percentage`.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut exchange = Okx::new(None);
+    exchange.load_markets(false, ()).await?;
+    let tickers = exchange.fetch_tickers(None, Params::none()).await?;
+
+    // Keep liquid USDT spot pairs that report a 24h change.
+    let mut movers: Vec<(&String, f64, f64)> = tickers
+        .iter()
+        .filter(|(symbol, _)| symbol.ends_with("/USDT"))
+        .filter_map(|(symbol, t)| Some((symbol, t.percentage?, t.quote_volume?)))
+        .filter(|(_, _, volume)| *volume >= 1_000_000.0)
+        .collect();
+    movers.sort_by(|a, b| b.1.total_cmp(&a.1));
+
+    println!("Top 5 gainers among {} liquid USDT pairs", movers.len());
+    for (symbol, change, volume) in movers.iter().take(5) {
+        println!("{symbol:<14} {change:+7.2}%  volume {:.1}M USDT", volume / 1e6);
+    }
+    println!("Top 5 losers");
+    for (symbol, change, volume) in movers.iter().rev().take(5) {
+        println!("{symbol:<14} {change:+7.2}%  volume {:.1}M USDT", volume / 1e6);
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+Top 5 gainers among 78 liquid USDT pairs
+ENJ/USDT        +51.10%  volume 4.6M USDT
+TURBO/USDT      +28.58%  volume 2.8M USDT
+MINA/USDT       +25.10%  volume 2.0M USDT
+STRK/USDT       +24.33%  volume 26.1M USDT
+ZAMA/USDT       +17.34%  volume 3.8M USDT
+Top 5 losers
+XSOXL/USDT       -8.06%  volume 8.3M USDT
+BANANA/USDT      -7.73%  volume 5.3M USDT
+```
+
+The volume filter matters. Without it the list fills with illiquid pairs where one small trade moves the price by a large percentage.
+
+`filter_map` with the `?` operator drops any ticker that lacks a change or a volume, so nothing is ranked on a missing number. Floats are sorted with `total_cmp`, because `f64` does not implement `Ord`.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

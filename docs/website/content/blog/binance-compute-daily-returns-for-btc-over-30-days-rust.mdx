@@ -1,0 +1,83 @@
+---
+title: "Compute daily returns for BTC over 30 days — Binance with CCXT in Rust"
+description: "Fetch daily BTC/USDT candles from Binance with fetch_ohlcv in Rust and compute the 30-day return, the number of up days, and the best and worst day."
+author: CCXT Team
+date: 2026-10-20T11:13:00Z
+tags: [tutorials, rust, binance, ohlcv, analytics]
+---
+
+This program summarises a month of BTC/USDT on Binance: the total return, how many days closed higher than the day before, and the best and worst single day.
+
+A daily return is `close / previous close - 1`. `windows(2)` walks the candles in overlapping pairs, which is exactly the shape that calculation needs.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Binance::new(None);
+    exchange.load_markets(false, ()).await?;
+    let mut candles = exchange
+        .fetch_ohlcv(symbol, Some("1d"), None, Some(32), Params::none())
+        .await?;
+    candles.pop(); // today's candle is still forming
+    if candles.len() < 2 {
+        return Err("not enough candles".into());
+    }
+
+    let (mut best, mut worst) = ((0.0, f64::NEG_INFINITY), (0.0, f64::INFINITY));
+    let mut up_days = 0;
+    for pair in candles.windows(2) {
+        let change = (pair[1][4] / pair[0][4] - 1.0) * 100.0;
+        if change > 0.0 {
+            up_days += 1;
+        }
+        if change > best.1 {
+            best = (pair[1][0], change);
+        }
+        if change < worst.1 {
+            worst = (pair[1][0], change);
+        }
+    }
+    let days = candles.len() - 1;
+    let total = (candles[days][4] / candles[0][4] - 1.0) * 100.0;
+    println!("{symbol} over {days} days: {total:+.2}%, {up_days} up days");
+    println!("best day  {} {:+.2}%", exchange.iso8601(best.0 as i64), best.1);
+    println!("worst day {} {:+.2}%", exchange.iso8601(worst.0 as i64), worst.1);
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT over 30 days: -16.13%, 13 up days
+best day  2026-12-06T00:00:00.000Z +7.78%
+worst day 2026-12-04T00:00:00.000Z -13.91%
+```
+
+Daily candles on Binance open at 00:00 UTC, so a "day" here is a UTC day. The date printed is the open of the candle the return belongs to.
+
+The program asks for 32 candles: 31 closed ones give 30 returns, and the last candle, still forming, is dropped. `iso8601` converts the millisecond timestamp into a readable date.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

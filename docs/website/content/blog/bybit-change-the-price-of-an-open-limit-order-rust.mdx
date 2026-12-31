@@ -1,0 +1,91 @@
+---
+title: "Change the price of an open limit order — Bybit with CCXT in Rust"
+description: "Find an open BTC/USDT order on Bybit by id in Rust and move it to a new price with edit_order."
+author: CCXT Team
+date: 2026-09-01T09:19:00Z
+tags: [tutorials, rust, bybit, orders]
+---
+
+When the market moves away from a resting order, you can move the order instead of cancelling it and placing a new one. This program changes the price of an open BTC/USDT limit order on Bybit.
+
+`edit_order` takes the order id plus the full description of the order as it should be: symbol, type, side, amount and price.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `ORDER_ID` to the order and `PRICE` to the new price; both are required. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the environment. Without `SUBMIT=yes` the program is a dry run: it reads the account and prints what it would do. **With `SUBMIT=yes` it sends real orders.**
+
+```rust
+use std::env;
+
+use ccxt::{Bybit, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let id = env::var("ORDER_ID").expect("set ORDER_ID");
+    let new_price: f64 = env::var("PRICE").expect("set PRICE").parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut exchange = Bybit::with_config(
+        Config::new()
+            .api_key(&env::var("BYBIT_API_KEY").expect("set BYBIT_API_KEY"))
+            .secret(&env::var("BYBIT_SECRET").expect("set BYBIT_SECRET")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    // Find the order among the open ones: only an open order can be edited.
+    let open = exchange
+        .fetch_open_orders(Some(symbol), None, None, Params::none())
+        .await?;
+    let order = open
+        .iter()
+        .find(|o| o.id.as_deref() == Some(id.as_str()))
+        .ok_or("no open order with that id on this symbol")?;
+    let side = order.side.as_deref().ok_or("the order has no side")?;
+    let remaining = order.remaining.or(order.amount).ok_or("the order has no amount")?;
+    let price: f64 = exchange
+        .price_to_precision(Some(symbol), new_price)
+        .ok_or("cannot round the price")?
+        .parse()?;
+    println!("order {id}: {side} {remaining} at {:?} -> new price {price}", order.price);
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to change the price");
+        return Ok(());
+    }
+    let edited = exchange
+        .edit_order(&id, symbol, "limit", side, Some(remaining), Some(price), Params::none())
+        .await?;
+    println!("edited: order {:?} now at {:?}", edited.id, edited.price);
+    Ok(())
+}
+```
+
+```bash
+ORDER_ID=1234567890 PRICE=49500 cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+order 1234567890: buy 0.001 at Some(49000.0) -> new price 49500
+Dry run: set SUBMIT=yes to change the price
+```
+
+The program looks the order up among the open orders first. That confirms it can still be edited and supplies its side and remaining amount, so those do not have to be typed in.
+
+It sends the remaining amount, not the original one. For a partly filled order that keeps the unfilled part unchanged. On Bybit an edit is a single amend request, so there is no moment without an order in the book. An order that moved in price loses its place in the queue at the old price.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
