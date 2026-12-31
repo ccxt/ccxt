@@ -1,0 +1,129 @@
+---
+title: "How to use the Binance API without managing request signatures"
+description: "What signing a Binance API request involves, the mistakes that produce \"Signature for this request is not valid\", and how CCXT signs every request for you in Python."
+author: CCXT Team
+date: 2026-12-31T10:10:00Z
+tags: [tutorials, python, binance, signing, security]
+---
+
+Public Binance endpoints are easy: send a GET, read the JSON. Private endpoints, the ones that show your balance or place an order, must be signed. Signing is where most first attempts at the Binance API stall, usually on error `-1022`: "Signature for this request is not valid."
+
+This article shows what signing involves, so you know what you are delegating, and then how to never write it yourself.
+
+## What Binance asks for
+
+Every private request needs four things:
+
+1. An `X-MBX-APIKEY` header carrying your API key.
+2. A `timestamp` parameter, in milliseconds, close to Binance's own clock.
+3. Optionally a `recvWindow`, the number of milliseconds the request stays valid.
+4. A `signature` parameter: an HMAC-SHA256 of the exact query string, keyed with your secret, written as hex.
+
+By hand, in Python:
+
+```python
+import hashlib
+import hmac
+import time
+from urllib.parse import urlencode
+
+import requests
+
+API_KEY = '...'
+SECRET = '...'
+
+def signed_get(path, params):
+    params = {**params, 'timestamp': int(time.time() * 1000), 'recvWindow': 5000}
+    query = urlencode(params)
+    signature = hmac.new(SECRET.encode(), query.encode(), hashlib.sha256).hexdigest()
+    url = f'https://api.binance.com{path}?{query}&signature={signature}'
+    return requests.get(url, headers={'X-MBX-APIKEY': API_KEY}).json()
+
+account = signed_get('/api/v3/account', {})
+```
+
+Twelve lines. It works, and it is a reasonable thing to write once to understand the mechanism.
+
+## Where it goes wrong
+
+The function is short. The ways to break it are many.
+
+- **The signed string must be byte-for-byte what you send.** Sign the parameters in one order and send them in another, and the signature is invalid. So is encoding a space as `+` in one place and `%20` in the other.
+- **POST bodies and query strings are signed together.** If you split parameters between the two, the signature covers both, concatenated in a specific order.
+- **Your clock has to agree with Binance's.** A machine a second or two off gets `-1021`: "Timestamp for this request is outside of the recvWindow."
+- **Arrays and special characters need care.** A list parameter or a symbol with unusual characters has to be encoded the same way on both sides.
+- **Not every key is HMAC.** Binance also issues RSA and Ed25519 keys, which sign differently and encode the result in Base64.
+- **Other products, other rules.** Futures live on a different host. The WebSocket API signs its requests with sorted parameters.
+
+None of these produce a helpful error. You get "signature not valid" and a search through your own code.
+
+## The same request without signing code
+
+```bash
+pip install ccxt
+```
+
+```python
+import os
+import ccxt
+
+exchange = ccxt.binance({
+    'apiKey': os.environ['BINANCE_API_KEY'],
+    'secret': os.environ['BINANCE_SECRET'],
+})
+
+balance = exchange.fetch_balance()
+print(balance['USDT']['free'])
+
+order = exchange.create_order('BTC/USDT', 'limit', 'buy', 0.001, 49000)
+print(order['id'], order['status'])
+```
+
+There is no timestamp, no `recvWindow`, no HMAC and no header in your code. CCXT builds the query, signs it, attaches the key and sends it, for every private endpoint, on spot and futures alike.
+
+The edge cases above are handled too:
+
+- **Clock drift.** Set `'options': {'adjustForTimeDifference': True}` and CCXT measures the offset from Binance's server time and corrects every timestamp.
+- **RSA and Ed25519 keys.** Put the private key, in PEM form, in `secret`. CCXT detects the key type and signs accordingly.
+- **`recvWindow`.** It defaults to ten seconds. Change it with `'options': {'recvWindow': 5000}`.
+
+## Reading errors instead of decoding them
+
+When something is wrong with your credentials, you get a named exception, not a number to look up:
+
+```python
+try:
+    exchange.fetch_balance()
+except ccxt.AuthenticationError as e:
+    print('check the key, its permissions and the IP allowlist:', e)
+except ccxt.InvalidNonce as e:
+    print('clock problem: sync the system time or enable adjustForTimeDifference:', e)
+```
+
+Binance's original code and message are still in the exception text when you need them.
+
+## Signing endpoints CCXT has no unified method for
+
+A fair objection: what about an endpoint outside the unified API? You do not go back to signing by hand. Every Binance endpoint is exposed as an implicit method, named after its path, and private ones are signed like any other call:
+
+```python
+# GET /sapi/v1/account/apiRestrictions
+restrictions = exchange.sapi_get_account_apirestrictions()
+print(restrictions['enableWithdrawals'])
+```
+
+That particular call is worth running. It tells you what your key is allowed to do, and for a trading bot the answer to "can it withdraw?" should be no.
+
+## Is delegating signing a good idea?
+
+Some honest points against it.
+
+- **You should understand what your tools do.** Writing the signing function once, as above, is a good exercise. If a request ever fails in a way you cannot explain, knowing the mechanism is how you debug it.
+- **A dependency is a dependency.** A library that holds your API secret in memory is code you are trusting. CCXT is open source and MIT licensed, so you can read exactly how it signs, in `sign()` in the Binance exchange file. Your own twelve lines are easier to audit than any library.
+- **Binance's own SDKs also sign for you.** If the only thing you want is to avoid signing code, the official `binance-sdk-*` packages do that too, and they follow Binance's documentation more literally.
+
+So why CCXT? Because signing is not a problem you solve once. Each exchange has its own scheme. OKX signs a timestamp, method, path and body and sends Base64. Bybit signs a different concatenation and sends it in headers. Hyperliquid signs typed data with a wallet key. If your project ever touches a second exchange, the signing code you wrote, or the SDK you chose, covers one of them.
+
+CCXT's signing is exercised by a very large number of users on every one of those exchanges, across key types and product lines, and breaks get fixed in a version bump. For Binance alone it saves you a dozen lines and a few bad afternoons. Across several exchanges it saves you from maintaining cryptographic plumbing that has nothing to do with trading.
+
+Whichever route you take: keep keys in environment variables or a secret manager, disable withdrawals on trading keys, and restrict them to your IP addresses. More on that in [API key security](/blog/api-key-security).

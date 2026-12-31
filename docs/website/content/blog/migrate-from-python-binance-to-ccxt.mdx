@@ -1,0 +1,192 @@
+---
+title: "How to migrate from python-binance to CCXT"
+description: "A step-by-step guide to moving a Python trading bot from python-binance to CCXT: symbols, method mapping, response fields, errors and WebSockets, with the differences that catch people out."
+author: CCXT Team
+date: 2026-12-31T09:50:00Z
+tags: [tutorials, python, binance, best-practices]
+---
+
+You have a bot on `python-binance` and a reason to move: a second exchange, a second language, or just tired of converting strings to floats. This guide walks through the migration in the order that causes the least pain.
+
+The mappings below were checked with `python-binance` 1.0.38 and CCXT 4.6.0 installed together.
+
+## Before you start: do you need to?
+
+Be honest with yourself here. If your bot only uses Binance, will only ever use Binance, and works, migrating buys you little. `python-binance` is maintained and capable. The case for moving is strongest when you are about to add another exchange, because that is when a Binance-shaped codebase starts to cost you.
+
+You also do not have to migrate all at once. The two libraries can run side by side in one process, so you can move one function at a time.
+
+## Step 1: the client
+
+```python
+# before
+from binance.client import Client
+client = Client(api_key, api_secret)
+
+# after
+import ccxt
+exchange = ccxt.binance({'apiKey': api_key, 'secret': api_secret})
+```
+
+For USD-M futures you no longer need separate methods. The same `exchange` object handles spot and futures; the symbol decides.
+
+## Step 2: symbols
+
+This is the change that touches the most lines.
+
+| Market | python-binance | CCXT |
+|---|---|---|
+| Spot | `BTCUSDT` | `BTC/USDT` |
+| USD-M perpetual | `BTCUSDT` (via `futures_*` methods) | `BTC/USDT:USDT` |
+| COIN-M perpetual | `BTCUSD_PERP` | `BTC/USD:BTC` |
+
+If your code stores Binance ids, you do not have to convert them by hand. After `exchange.load_markets()`, `exchange.markets_by_id['BTCUSDT']` gives you the matching markets, and each market's `id` field is the Binance name.
+
+## Step 3: method mapping
+
+| Task | python-binance | CCXT |
+|---|---|---|
+| Exchange info | `get_exchange_info()` | `load_markets()` |
+| Price | `get_symbol_ticker()` | `fetch_ticker()` |
+| 24h stats | `get_ticker()` | `fetch_ticker()` |
+| Order book | `get_order_book()` | `fetch_order_book()` |
+| Candles | `get_klines()` | `fetch_ohlcv()` |
+| Balance | `get_account()` / `get_asset_balance()` | `fetch_balance()` |
+| New order | `create_order()` / `order_limit_buy()` | `create_order()` |
+| Cancel | `cancel_order()` | `cancel_order()` |
+| Open orders | `get_open_orders()` | `fetch_open_orders()` |
+| Your trades | `get_my_trades()` | `fetch_my_trades()` |
+| Futures order | `futures_create_order()` | `create_order()` with a `:USDT` symbol |
+| Futures positions | `futures_position_information()` | `fetch_positions()` |
+
+## Step 4: response fields
+
+`python-binance` returns Binance's JSON as is. CCXT returns unified structures with numbers.
+
+```python
+# before
+ticker = client.get_ticker(symbol='BTCUSDT')
+last = float(ticker['lastPrice'])
+volume = float(ticker['volume'])
+
+# after
+ticker = exchange.fetch_ticker('BTC/USDT')
+last = ticker['last']
+volume = ticker['baseVolume']
+```
+
+Candles shrink from twelve string fields to six numbers:
+
+```python
+# before
+closes = [float(k[4]) for k in client.get_klines(symbol='BTCUSDT', interval='1h')]
+
+# after
+closes = [c[4] for c in exchange.fetch_ohlcv('BTC/USDT', '1h')]
+```
+
+Order fields are renamed: `orderId` becomes `id`, `executedQty` becomes `filled`, `origQty` becomes `amount`, and `status` is lower case (`open`, `closed`, `canceled`) instead of `NEW`, `FILLED`, `CANCELED`.
+
+If you depend on a Binance field that has no unified equivalent, it is still there. Every CCXT structure carries the original reply under `info`:
+
+```python
+trade_count = ticker['info']['count']
+```
+
+## Step 5: orders
+
+```python
+# before
+client.create_order(symbol='BTCUSDT', side='BUY', type='LIMIT',
+                    timeInForce='GTC', quantity=0.001, price='49000')
+
+# after
+exchange.create_order('BTC/USDT', 'limit', 'buy', 0.001, 49000)
+```
+
+Extra options go in a final `params` dictionary, using unified names where they exist:
+
+```python
+exchange.create_order('BTC/USDT', 'limit', 'buy', 0.001, 49000,
+                      {'timeInForce': 'IOC', 'clientOrderId': 'my-id-1'})
+```
+
+Use CCXT's precision helpers instead of hand-rolled rounding. They read the step sizes from Binance's own market data:
+
+```python
+amount = exchange.amount_to_precision('BTC/USDT', 0.00123456789)
+price = exchange.price_to_precision('BTC/USDT', 49000.123456)
+```
+
+## Step 6: errors
+
+```python
+# before
+from binance.exceptions import BinanceAPIException
+try:
+    ...
+except BinanceAPIException as e:
+    if e.code == -2010:
+        ...
+
+# after
+try:
+    ...
+except ccxt.InsufficientFunds:
+    ...
+except ccxt.InvalidOrder:
+    ...
+except ccxt.NetworkError:
+    ...   # the only family worth retrying
+```
+
+You stop matching numeric codes. If you do need the code, it is in the exception message.
+
+## Step 7: WebSockets
+
+This is the biggest change in style. `python-binance` offers callbacks through `ThreadedWebsocketManager`. CCXT's streaming API is `asyncio` based: you `await` the next update in a loop.
+
+```python
+import asyncio
+import ccxt.pro
+
+async def main():
+    exchange = ccxt.pro.binance()
+    try:
+        while True:
+            book = await exchange.watch_order_book('BTC/USDT')
+            print(book['bids'][0], book['asks'][0])
+    finally:
+        await exchange.close()
+
+asyncio.run(main())
+```
+
+`watch_order_book` replaces `DepthCacheManager`: it returns a complete, sorted book that CCXT keeps in sync. Private streams work the same way with `watch_orders` and `watch_balance`, and CCXT refreshes Binance's listen key for you.
+
+## What you give up
+
+Three things from `python-binance` have no direct equivalent, and you should plan for them.
+
+- **Human-readable dates in history calls.** `get_historical_klines(..., '3 days ago UTC')` becomes a millisecond `since` value. `exchange.parse8601('2026-01-01T00:00:00Z')` converts a date, and `params={'paginate': True}` makes CCXT page for you.
+- **Threaded WebSockets.** If your bot is built on threads and callbacks, moving to `asyncio` is a real refactor, not a rename.
+- **Names that match Binance's docs.** When you read Binance's reference you will translate in your head. The implicit API helps: every endpoint is callable by a name built from its path, such as `exchange.public_get_ticker_bookticker({'symbol': 'BTCUSDT'})`.
+
+## A migration order that works
+
+1. Install CCXT next to `python-binance`. Change nothing yet.
+2. Move read-only market data first: tickers, candles, order books. Compare outputs.
+3. Move account reads: balances, open orders, trade history.
+4. Move order placement on the testnet or demo trading, with `exchange.enable_demo_trading(True)`.
+5. Move WebSockets last, since that is the largest change.
+6. Remove `python-binance`.
+
+## What you get for the effort
+
+After the migration your bot has no Binance-specific code outside its configuration. Adding an exchange is this:
+
+```python
+exchange = ccxt.bybit({'apiKey': ..., 'secret': ...})
+```
+
+Everything you just rewrote keeps working against it: the tickers, the candles, the orders, the error handling. That is the payoff, and it is why the migration is worth doing once instead of writing a second integration from scratch.
