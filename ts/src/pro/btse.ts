@@ -1116,10 +1116,52 @@ export default class btse extends btseRest {
                 this.throwExactlyMatchedException (this.exceptions['ws']['exact'], code, feedback);
                 throw new ExchangeError (feedback);
             } catch (e) {
-                if ((topic !== undefined) && (topic in client.subscriptions)) {
-                    delete client.subscriptions[topic];
-                }
-                client.reject (e, topic);
+                this.rejectTopic (client, topic, e);
+            }
+        }
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name btse#rejectTopic
+     * @description rejects the calls that wait for a refused topic
+     * @param {object} client the websocket client
+     * @param {string} topic the refused topic
+     * @param {object} error the error to reject with
+     */
+    rejectTopic (client: Client, topic: Str, error: unknown): void {
+        if (topic === undefined) {
+            client.reject (error);
+            return;
+        }
+        const unsubscribeHash = 'unsubscribe:' + topic;
+        if (unsubscribeHash in client.subscriptions) {
+            // the topic itself is still subscribed
+            delete client.subscriptions[unsubscribeHash];
+            client.reject (error, unsubscribeHash);
+            return;
+        }
+        if (topic in client.subscriptions) {
+            delete client.subscriptions[topic];
+        }
+        const privateHashes: Dict = {
+            'notificationApiV3': 'orders',
+            'notificationApiV4': 'orders',
+            'fills': 'myTrades',
+            'fillsV2': 'myTrades',
+            'positionsV3': 'positions',
+        };
+        const prefix = this.safeString (privateHashes, topic);
+        if (prefix === undefined) {
+            client.reject (error, topic);
+            return;
+        }
+        const messageHashes = Object.keys (client.futures);
+        for (let i = 0; i < messageHashes.length; i++) {
+            const messageHash = messageHashes[i];
+            if ((messageHash === prefix) || messageHash.startsWith (prefix + ':')) {
+                client.reject (error, messageHash);
             }
         }
     }
