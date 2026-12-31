@@ -4,6 +4,7 @@ import { BlogTopic } from '@/components/blog-topic';
 import {
   canonicalOrder,
   countForTopics,
+  duplicatedTopic,
   resolveTopic,
   topicCanonicalUrl,
   topicDescription,
@@ -38,5 +39,8 @@ export default async function BlogTopicPair(props: PageProps<'/[lang]/blog/[slug
 export async function generateMetadata(props: PageProps<'/[lang]/blog/[slug]/[sub]'>): Promise<Metadata> {
   const params = await props.params;
   const { topics, count } = resolvePair(params.slug, params.sub);
-  return topicMetadata(topicHeading(topics), topicDescription(topics, count), topicCanonicalUrl(topics));
+  // a pair that lists the same posts as one of its topics points at that topic's page
+  const duplicate = duplicatedTopic(topics);
+  const canonical = topicCanonicalUrl(duplicate ? [duplicate] : topics);
+  return topicMetadata(topicHeading(topics), topicDescription(topics, count), canonical, count);
 }

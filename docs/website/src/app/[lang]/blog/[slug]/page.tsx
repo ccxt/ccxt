@@ -121,7 +121,7 @@ export async function generateMetadata(props: PageProps<'/[lang]/blog/[slug]'>):
     if (!topic) notFound();
     const count = countForTopics([topic]);
     if (count === 0) notFound();
-    return topicMetadata(topicHeading([topic]), topicDescription([topic], count), topicCanonicalUrl([topic]));
+    return topicMetadata(topicHeading([topic]), topicDescription([topic], count), topicCanonicalUrl([topic]), count);
   }
   const canonical = postCanonicalUrl(page);
 

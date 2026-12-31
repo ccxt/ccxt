@@ -151,8 +151,9 @@ export function tagMeta(tag: string): TagMeta {
   return { label: words.charAt(0).toUpperCase() + words.slice(1), icon: Tag, kind: 'topic' };
 }
 
-// Tag chips shown on the blog index cards and under a post's title. Plain labels,
-// not links: there are no per-tag listing pages, and the index card is itself a link.
+// Tag chips shown on the blog index cards, under a post's title and on topic pages.
+// With `linked`, each chip goes to its topic page (/blog/<tag>); the index cards leave
+// it off because the whole card is already a link.
 export function BlogTags({ tags, className, linked = false }: {
   tags: string[];
   className?: string;

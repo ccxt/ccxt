@@ -63,6 +63,23 @@ export function countForTopics(topics: Topic[]): number {
   return blog.getPages().filter((post) => topics.every((topic) => matches(post.data.tags, topic))).length;
 }
 
+// A pair that lists (nearly) the same posts as one of its topics on its own is a
+// duplicate of that topic's page: /blog/binance/tutorials against /blog/binance, when
+// all but one Binance post is a tutorial. "Nearly" is at most 2 posts or 5% missing.
+// Returns the topic it duplicates (the closest one), or undefined when the pair narrows both.
+export function duplicatedTopic(pair: Topic[]): Topic | undefined {
+  if (pair.length !== 2) return undefined;
+  const count = countForTopics(pair);
+  let closest: { topic: Topic; missing: number } | undefined;
+  for (const topic of pair) {
+    const own = countForTopics([topic]);
+    const missing = own - count;
+    if (missing > Math.max(2, own * 0.05)) continue;
+    if (!closest || missing < closest.missing) closest = { topic, missing };
+  }
+  return closest?.topic;
+}
+
 const KIND_ORDER: Record<TopicKind, number> = { exchange: 0, language: 1, topic: 2 };
 
 // One URL per pair: exchange before language before topic, then alphabetical,
@@ -133,7 +150,8 @@ export function listCombinations(topic: Topic): TopicLink[] {
   for (const other of others) {
     const pair = canonicalOrder(topic, other);
     const count = countForTopics(pair);
-    if (count >= MIN_LISTED_POSTS) links.push({ topics: pair, label: other.label, count });
+    // skip pairs that only repeat this page or the other topic's page
+    if (count >= MIN_LISTED_POSTS && !duplicatedTopic(pair)) links.push({ topics: pair, label: other.label, count });
   }
   return links.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 }
@@ -146,17 +164,19 @@ export function listExchangeLanguagePairs(): TopicLink[] {
     for (const language of all.language) {
       const pair = [exchange.topics[0], language.topics[0]];
       const count = countForTopics(pair);
-      if (count >= MIN_LISTED_POSTS) links.push({ topics: pair, label: topicHeading(pair), count });
+      if (count >= MIN_LISTED_POSTS && !duplicatedTopic(pair)) links.push({ topics: pair, label: topicHeading(pair), count });
     }
   }
   return links;
 }
 
 // Page metadata shared by the topic landing pages (/blog/<topic> and /blog/<topic>/<topic>).
-export function topicMetadata(heading: string, description: string, canonical: string): Metadata {
+// Pages below MIN_LISTED_POSTS are thin: reachable, but kept out of the index (links still followed).
+export function topicMetadata(heading: string, description: string, canonical: string, count: number): Metadata {
   return {
     title: { absolute: `${heading} | ${appName} Blog` },
     description,
+    ...(count < MIN_LISTED_POSTS ? { robots: { index: false, follow: true } } : {}),
     alternates: {
       canonical,
       types: {
