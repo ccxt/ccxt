@@ -729,7 +729,7 @@ exchange.fetch_positions(Some(vec!["BTC/USDT:USDT".into()]), Params::none()).awa
 Not every exchange implements every method. `has` is reachable through `Deref` to the base `Exchange`:
 
 ```rust
-if ccxt::safe_bool(&exchange.has, "fetchOHLCV", Some(false)).unwrap_or(false) {
+if exchange.has.get("fetchOHLCV") == Some(&ccxt::Value::Bool(true)) {
     let candles = exchange.fetch_ohlcv("BTC/USDT", Some("1h"), None, Some(100), Params::none()).await?;
 }
 ```
@@ -917,18 +917,19 @@ Typed signatures cover the unified API. Three ways down to the dynamic `Value` l
 
 ```rust
 let ticker = exchange.fetch_ticker("BTC/USDT", Params::none()).await?;
-let info = ccxt::get_value(&ticker.raw, &ccxt::Value::Str("info".into()));
+let info = ticker.raw.at("info");            // `at` returns Value::Null for a missing key
 let count = ccxt::safe_string(&info, "count", None);
 ```
 
-Helpers re-exported at the crate root: `get_value`, `safe_string`, `safe_number`, `safe_integer`,
-`safe_bool`.
+Read a `Value` with `at(key)` (nested lookups chain: `raw.at("result").at("list")`), `as_str()`,
+`as_f64()`, `as_array()` and `as_map()`. `ccxt::safe_string(&value, key, default)` is the one helper
+re-exported at the crate root; `ccxt::runtime::json_stringify(&value)` prints a `Value` as JSON.
 
 **2. `Deref` to the base `Exchange`** — read-only access to dynamic fields (`has`, `id`, `markets`, `urls`,
 `options`, `rateLimit`, `timeout`, …):
 
 ```rust
-let supports_ws_orders = ccxt::safe_bool(&exchange.has, "createOrderWs", Some(false));
+let supports_ws_orders = exchange.has.get("createOrderWs") == Some(&ccxt::Value::Bool(true));
 ```
 
 **3. `call`** — dispatch any method on the exchange by name, including ones with no typed
