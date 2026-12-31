@@ -1,5 +1,5 @@
 // Builds two versions under another name, serves the second one from this computer, and checks that the first turns into it.
-// It never reaches the real update channel or the real counts. Run with: npm run test:update (Linux server: xvfb-run -a)
+// It never reaches the real update channel or the real counts. Run with: npm run test:update (Linux server: xvfb-run -a, and APPIMAGE_EXTRACT_AND_RUN=1 if it has no FUSE)
 // INSTALL_DIR=/Applications tests replacing an app there. By default the app lives in a temporary folder.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -54,9 +54,8 @@ const publish = (version: string, bytes: Uint8Array, change: object = {}) => {
   feed = JSON.stringify({ manifest, signature: crypto.sign(null, Buffer.from(manifest), privateKey).toString('base64') });
 };
 
-const old = build('0.1.0', win ? 'nsis' : 'dir');
+const old = build('0.1.0', win ? 'nsis' : mac ? 'dir' : 'AppImage');
 const setup = (dir: string) => path.join(dir, fs.readdirSync(dir).find((f) => f.endsWith('.exe'))!);
-const marker = path.join(work, 'new-version-started');
 let exe: string;
 let installed: string;
 let next: Buffer<ArrayBufferLike>;
@@ -74,11 +73,11 @@ if (mac) {
   assert.ok(fs.existsSync(exe), 'the installer did not install');
   next = fs.readFileSync(setup(build('0.1.1', 'nsis')));
 } else {
-  // An AppImage is one file that replaces itself, so any program can stand in for the new version.
-  installed = path.join(work, 'App.AppImage');
-  fs.writeFileSync(installed, 'the old version');
-  exe = path.join(old, 'linux-unpacked', 'ccxt-harness');
-  next = Buffer.from(`#!/bin/sh\necho started > "${marker}"\n`);
+  // One file, which replaces itself.
+  const image = (dir: string) => path.join(dir, fs.readdirSync(dir).find((f) => f.endsWith('.AppImage'))!);
+  exe = installed = path.join(work, 'App.AppImage');
+  fs.copyFileSync(image(old), installed);
+  next = fs.readFileSync(image(build('0.1.1', 'AppImage')));
 }
 /** The installer is still at work for a while after the app has quit. */
 const inAsar = () => {
@@ -92,10 +91,18 @@ const inAsar = () => {
 };
 // As a table, tasklist cuts long names short.
 const running = () => execFileSync('tasklist', ['/FI', `IMAGENAME eq ${NAME}.exe`, '/NH', '/FO', 'CSV'], { encoding: 'utf8' }).includes('.exe');
-const now = () => (win ? inAsar() : mac ? execFileSync('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', path.join(installed, 'Contents/Info.plist')], { encoding: 'utf8' }).trim() : fs.readFileSync(installed, 'utf8') === next.toString() ? '0.1.1' : '0.1.0');
+const now = () => (win ? inAsar() : mac ? execFileSync('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', path.join(installed, 'Contents/Info.plist')], { encoding: 'utf8' }).trim() : fs.readFileSync(installed).equals(next) ? '0.1.1' : '0.1.0');
+/** Every process that the AppImage started carries its path. */
+const fromImage = () => fs.readdirSync('/proc').filter((p) => {
+  try {
+    return /^\d+$/.test(p) && fs.readFileSync(`/proc/${p}/environ`, 'utf8').split('\0').includes(`APPIMAGE=${installed}`);
+  } catch {
+    return false;
+  }
+}).map(Number);
 const data = path.join(work, 'data');
 const launch = async () => {
-  const app = await _electron.launch({ executablePath: exe, args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), ...(mac ? ['--use-mock-keychain'] : ['--password-store=basic'])], cwd: work, env: { ...process.env, HARNESS_DATA: data, ...(!mac && { APPIMAGE: installed }) } as any });
+  const app = await _electron.launch({ executablePath: exe, args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), ...(mac ? ['--use-mock-keychain'] : ['--password-store=basic'])], cwd: work, env: { ...process.env, HARNESS_DATA: data, ...(process.getuid?.() === 0 && { ELECTRON_DISABLE_SANDBOX: '1' }) } as any });
   return { app, page: await app.firstWindow() };
 };
 const phase = async (page: any, want: string) => {
@@ -204,9 +211,23 @@ try {
     ok('the new version kept the data and is up to date');
     await gone(app, () => app.close());
   } else {
-    for (let i = 0; i < 100 && !fs.existsSync(marker); i++) await new Promise((r) => setTimeout(r, 100));
-    assert.ok(fs.existsSync(marker), 'the new version did not open');
+    await new Promise((r) => setTimeout(r, 8000)); // long enough to unpack, start, and fail if it is going to
+    const pids = fromImage();
+    assert.ok(pids.length, 'the new version did not open');
     ok('the new version opened by itself');
+    for (const pid of pids) {
+      try {
+        process.kill(pid);
+      } catch {
+        // It went with its parent.
+      }
+    }
+    for (let i = 0; i < 50 && fromImage().length; i++) await new Promise((r) => setTimeout(r, 200));
+    ({ app, page } = await launch());
+    await phase(page, 'current');
+    assert.deepEqual(await page.evaluate(() => window.harness.call('snapshot').then((s) => s.settings.usage.allowed)), true);
+    ok('the new version kept the data and is up to date');
+    await gone(app, () => app.close());
   }
   assert.ok(downloads >= 2);
   console.log('\nAll passed');

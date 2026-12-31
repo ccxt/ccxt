@@ -285,7 +285,7 @@ function AccountForm({ old, onDone }: { old?: AccountConfig; onDone: () => void 
 function Accounts() {
   const { settings, accounts } = useApp();
   const [edit, setEdit] = useState<AccountConfig | 'new'>();
-  const [vault, setVault] = useState<{ persistent: boolean; problem?: string }>();
+  const [vault, setVault] = useState<{ persistent: boolean; problem?: string; bare?: boolean }>();
   const [removing, setRemoving] = useState<string>();
   useEffect(() => void window.harness.vault().then(setVault), []);
   if (edit) return <AccountForm old={edit === 'new' ? undefined : edit} onDone={() => setEdit(undefined)} />;
@@ -293,6 +293,7 @@ function Accounts() {
     <>
       <p>Exchange keys are encrypted by this computer’s keychain and used only by the trading engine on this machine. The AI has no way to read them, and the app has no way to withdraw.</p>
       {vault?.problem && <p className="warn">{vault.problem}</p>}
+      {vault?.bare && <p className="warn">Linux does not let this AppImage use the sandbox around its windows, one of the layers that keep web content away from the rest of the computer. On Ubuntu and Debian, install the .deb instead, which keeps it.</p>}
       {settings.accounts.map((a) => {
         const view = accounts.find((v) => v.id === a.id);
         return (

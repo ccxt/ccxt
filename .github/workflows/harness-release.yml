@@ -1,6 +1,6 @@
 name: Harness release
 
-# Builds the desktop app in harness/ for Mac and Windows, and the phone app for Android, puts the installers on a GitHub release of its own, and tells
+# Builds the desktop app in harness/ for Mac, Windows and Linux, and the phone app for Android, puts the installers on a GitHub release of its own, and tells
 # every installed copy about it. It has nothing to do with the releases of the CCXT library.
 # Run it from the Actions tab. On a pull request that changes the release code it only builds and tests.
 on:
@@ -68,10 +68,16 @@ jobs:
         include:
           - name: mac
             os: macos-15
-            app: release/mac-arm64/CCXT Harness.app/Contents/MacOS/CCXT Harness
+            folder: release/mac-arm64
+            app: CCXT Harness.app/Contents/MacOS/CCXT Harness
           - name: windows
             os: windows-latest
-            app: release/win-unpacked/CCXT Harness.exe
+            folder: release/win-unpacked
+            app: CCXT Harness.exe
+          - name: linux
+            os: ubuntu-latest
+            app: /opt/CCXT Harness/ccxt-harness # installed from the .deb, as a person does
+            screen: xvfb-run -a
     env:
       RELEASE_VERSION: ${{ needs.version.outputs.version }}
       CSC_FOR_PULL_REQUEST: true # the ad-hoc signature uses no secret, and Apple silicon refuses an unsigned app
@@ -90,13 +96,22 @@ jobs:
           name: installers-${{ matrix.name }}
           path: harness/release/publish/*
           if-no-files-found: error
-      - name: Drive the built app
-        run: npx tsx test/app.ts
+      - name: Install the package
+        if: matrix.name == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb "$PWD/$(ls release/publish/*.deb)"
+      # Inside the project it would find packages in node_modules that are missing from the app itself.
+      - name: Take the app out of the project folder
+        if: matrix.folder
+        run: cp -R "$FOLDER" "$RUNNER_TEMP/app"
         env:
-          APP: ${{ github.workspace }}/harness/${{ matrix.app }}
+          FOLDER: ${{ matrix.folder }}
+      - name: Drive the built app
+        run: ${{ matrix.screen }} npx tsx test/app.ts
+        env:
+          APP: ${{ matrix.name != 'linux' && format('{0}/app/', runner.temp) || '' }}${{ matrix.app }}
           SHOTS: ${{ runner.temp }}/shots
       - name: Turn an old version into a new one
-        run: npm run test:update
+        run: ${{ matrix.screen }} npm run test:update
         env:
           RELEASE_VERSION: ''
       - uses: actions/upload-artifact@v4

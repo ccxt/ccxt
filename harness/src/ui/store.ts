@@ -9,7 +9,7 @@ declare global {
       platform: string;
       call(method: string, args?: unknown): Promise<any>;
       panel(desk: string, method: string, args?: unknown): Promise<any>;
-      vault(): Promise<{ persistent: boolean; problem?: string; unlocking?: boolean }>;
+      vault(): Promise<{ persistent: boolean; problem?: string; unlocking?: boolean; bare?: boolean }>;
       update(action?: 'check' | 'auto' | 'restart', value?: unknown): Promise<UpdateState>;
       /** A JPEG of part of this window, in base64. Undefined while the window is hidden. The phone has none. */
       picture?(area: { x: number; y: number; width: number; height: number }): Promise<string | undefined>;

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import http from 'node:http';
+import path from 'node:path';
 import { test } from 'node:test';
 import { Usage } from '../src/engine/usage';
-import { readFeed } from '../src/main/updates';
+import { readFeed, Updates } from '../src/main/updates';
 import { newer } from '../src/shared/release';
 import type { UsageSettings } from '../src/shared/types';
 
@@ -59,4 +60,18 @@ test('nothing is counted before a yes, once a day after it, and a no forgets the
   assert.deepEqual(saved, { allowed: false });
   usage.close();
   server.close();
+});
+
+test('on Linux only the AppImage that holds this program is replaced', { skip: process.platform !== 'linux' }, () => {
+  const before = { APPIMAGE: process.env.APPIMAGE, APPDIR: process.env.APPDIR };
+  const target = (APPDIR: string) => {
+    Object.assign(process.env, { APPIMAGE: '/home/someone/App.AppImage', APPDIR });
+    return (new Updates({ config: { feed: '', publicKey: '', usage: null }, version: '1.0.0', dir: '/nowhere', packaged: true, changed() {} }) as any).target;
+  };
+  try {
+    assert.equal(target('/tmp/.mount_Terminal'), undefined, 'started from a terminal that is an AppImage itself');
+    assert.equal(target(path.dirname(process.execPath)), '/home/someone/App.AppImage');
+  } finally {
+    for (const [k, v] of Object.entries(before)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
 });

@@ -1,6 +1,6 @@
 // Makes a release that installed copies pick up by themselves.
 //   npm run release -- key                     once: makes the release key on this computer and puts its public half in release.json
-// The GitHub workflow "Harness release" does the rest for Mac, Windows and Android (next, pack, sign, publish). From a Mac, for Macs only:
+// The GitHub workflow "Harness release" does the rest for Mac, Windows, Linux and Android (next, pack, sign, publish). From a Mac, for Macs only:
 //   npm run release -- build "What changed"    tests, builds and signs the version in package.json. Publishes nothing.
 //   npm run release -- publish                 puts that build on GitHub. Every copy installs it within about 6 hours plus the next quit.
 import { execFileSync } from 'node:child_process';
@@ -24,9 +24,9 @@ const config = JSON.parse(fs.readFileSync('release.json', 'utf8'));
 const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const [what, notes] = process.argv.slice(2);
 /** What an installed copy asks for, and the file that updates it. */
-const UPDATES = { 'darwin-arm64': 'mac-arm64.zip', 'win32-x64': 'win-x64.exe', android: 'android.apk' };
+const UPDATES = { 'darwin-arm64': 'mac-arm64.zip', 'win32-x64': 'win-x64.exe', 'linux-x64': 'linux-x64.AppImage', android: 'android.apk' };
 /** Names that stay the same from version to version, for links that people share. */
-const INSTALLERS = { 'mac-arm64.dmg': 'CCXT-Harness-Apple-silicon.dmg', 'win-x64.exe': 'CCXT-Harness-Windows.exe', 'android.apk': 'CCXT-Harness-Android.apk' };
+const INSTALLERS = { 'mac-arm64.dmg': 'CCXT-Harness-Apple-silicon.dmg', 'win-x64.exe': 'CCXT-Harness-Windows.exe', 'linux-x64.deb': 'CCXT-Harness-Linux.deb', 'linux-x64.AppImage': 'CCXT-Harness-Linux.AppImage', 'android.apk': 'CCXT-Harness-Android.apk' };
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 const node = (...args) => run(process.execPath, ...args);
 const npm = (...args) => execFileSync('npm', args, { stdio: 'inherit', shell: process.platform === 'win32' });
@@ -92,14 +92,17 @@ function signAndroid(apk) {
 /** Builds the installers for the system this runs on. */
 function pack() {
   const v = process.env.RELEASE_VERSION ?? version;
-  const mac = process.platform === 'darwin';
-  if (!mac && process.platform !== 'win32') stop('Installers are built on a Mac or on Windows.');
+  const [args, ends] = {
+    darwin: [['--mac', '--arm64'], ['mac-arm64.zip', 'mac-arm64.dmg']],
+    win32: [['--win', '--x64'], ['win-x64.exe']],
+    linux: [['--linux', '--x64'], ['linux-x64.deb', 'linux-x64.AppImage']],
+  }[process.platform] ?? stop('Installers are built on a Mac, on Windows or on Linux.');
   fs.rmSync('release', { recursive: true, force: true });
   node('build.mjs');
-  node('node_modules/electron-builder/cli.js', ...(mac ? ['--mac', '--arm64'] : ['--win', '--x64']), `-c.extraMetadata.version=${v}`);
-  if (mac) run('codesign', '--verify', '--deep', '--strict', 'release/mac-arm64/CCXT Harness.app');
+  node('node_modules/electron-builder/cli.js', ...args, `-c.extraMetadata.version=${v}`);
+  if (process.platform === 'darwin') run('codesign', '--verify', '--deep', '--strict', 'release/mac-arm64/CCXT Harness.app');
   fs.mkdirSync(OUT, { recursive: true });
-  for (const end of mac ? ['mac-arm64.zip', 'mac-arm64.dmg'] : ['win-x64.exe']) fs.copyFileSync(`release/CCXT-Harness-${v}-${end}`, `${OUT}/CCXT-Harness-${v}-${end}`);
+  for (const end of ends) fs.copyFileSync(`release/CCXT-Harness-${v}-${end}`, `${OUT}/CCXT-Harness-${v}-${end}`);
 }
 
 /** Lists what is in the folder and signs the list. A copy installs nothing that is not on it. */

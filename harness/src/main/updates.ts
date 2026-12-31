@@ -68,7 +68,8 @@ export class Updates {
       // Not saved yet, so the default holds.
     }
     if (process.platform === 'darwin') this.target = path.resolve(process.execPath, '../../..');
-    else if (process.platform === 'linux') this.target = process.env.APPIMAGE;
+    // Another program's AppImage, such as a terminal, passes its own APPIMAGE on to whatever it starts. Only the one that holds this program counts.
+    else if (process.platform === 'linux') this.target = process.env.APPDIR && process.execPath.startsWith(path.join(process.env.APPDIR, '/')) ? process.env.APPIMAGE : undefined;
     // Only a copy that the installer put there can be replaced by the installer.
     else if (process.platform === 'win32' && fs.readdirSync(path.dirname(process.execPath)).some((f) => /^Uninstall .*\.exe$/.test(f))) this.target = process.execPath;
     const off = !o.packaged ? 'This copy runs from source.' : !o.config.publicKey ? 'This build has no update channel.' : undefined;
@@ -125,7 +126,7 @@ export class Updates {
   /** Reasons this copy cannot replace itself. */
   private blocked() {
     const { target } = this;
-    if (!target) return 'This copy cannot replace itself. Download the new version.';
+    if (!target) return process.platform === 'linux' ? 'This copy was installed as a package. Download the new one and install it the same way. Your data stays.' : 'This copy cannot replace itself. Download the new version.';
     if (/^\/Volumes\/|\/AppTranslocation\//.test(target)) return 'Move the app to your Applications folder to get updates automatically.';
     try {
       fs.accessSync(path.dirname(target), fs.constants.W_OK);

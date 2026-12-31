@@ -54,17 +54,27 @@
     },
     "linux": {
       "target": [
-        "AppImage"
+        "AppImage",
+        "deb"
       ],
-      "category": "Office"
+      "category": "Office;Finance",
+      "maintainer": "CCXT <info@ccxt.trade>",
+      "synopsis": "Trade crypto with an AI, on your own computer",
+      "artifactName": "CCXT-Harness-${version}-linux-x64.${ext}",
+      "syncDesktopName": true
     },
     "publish": null,
-    "npmRebuild": false
+    "npmRebuild": false,
+    "toolsets": {
+      "appimage": "1.0.3"
+    }
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "@modelcontextprotocol/client": "^2.6.0",
     "ccxt": "^4.6.0",
+    "http-proxy-agent": "^7.0.2",
+    "https-proxy-agent": "^7.0.7",
     "openai": "^7.82.1",
     "quickjs-emscripten": "^0.32.0",
     "undici": "^7.30.2",
@@ -90,5 +100,7 @@
     "react-resizable": "^5.0.0",
     "tsx": "^4.23.18",
     "typescript": "^7.1.2"
-  }
+  },
+  "homepage": "https://github.com/ccxt/ccxt",
+  "desktopName": "ccxt-harness.desktop"
 }

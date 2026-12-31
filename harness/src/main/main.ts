@@ -241,7 +241,7 @@ void app.whenReady().then(async () => {
   });
   ipcMain.handle('vault', (event) => {
     fromUi(event);
-    return { persistent: vault.persistent, problem: vault.problem, unlocking };
+    return { persistent: vault.persistent, problem: vault.problem, unlocking, bare: process.platform === 'linux' && app.isPackaged && app.commandLine.hasSwitch('no-sandbox') };
   });
   updates = new Updates({ config: release, version, dir: path.join(app.getPath('userData'), 'updates'), packaged: app.isPackaged, changed: (state) => win?.webContents.send('event', 'update', state) });
   ipcMain.handle('update', (event, action: string, value: unknown) => {

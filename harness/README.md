@@ -93,7 +93,7 @@ An API key from Anthropic, OpenAI, OpenRouter and others, a model on your own co
 - **Updates.** The app looks for a new version every six hours, downloads it in the background, and installs it when you quit or press Restart to update. It never replaces itself while it runs. Each version is signed with a release key, and a copy refuses anything that key did not sign. The version before is kept in `updates` in the app's data folder. You can turn this off in Settings, General.
 - **Counts.** On the first start the app asks whether it may count you. After a yes it sends one event when installed and one a day: a random number, the version, the system and the chip type. Nothing is sent before a yes, and a no deletes the number. See `usageEvent` in `src/engine/usage.ts`.
 
-To release, open Actions, **Harness release**, Run workflow, and write what changed. It builds and tests the Mac and Windows installers, signs them with the release key, puts them on a release `harness-v<version>` and then points every installed copy at it. The release [harness-updates](https://github.com/pcriadoperez/ccxt/releases/tag/harness-updates) always holds the newest installers. The key is the secret `HARNESS_RELEASE_KEY` of the environment `harness-release`; let that environment run on `master` only, and ask for approval there if a release should wait for a person.
+To release, open Actions, **Harness release**, Run workflow, and write what changed. It builds and tests the Mac, Windows and Linux installers, signs them with the release key, puts them on a release `harness-v<version>` and then points every installed copy at it. The release [harness-updates](https://github.com/pcriadoperez/ccxt/releases/tag/harness-updates) always holds the newest installers. The key is the secret `HARNESS_RELEASE_KEY` of the environment `harness-release`; let that environment run on `master` only, and ask for approval there if a release should wait for a person.
 
 The same workflow builds the Android app once `harness/android` is in the repository. It has its own permanent key, because Android refuses an update signed with another one: the secrets `HARNESS_ANDROID_KEYSTORE` (base64) and `HARNESS_ANDROID_KEYSTORE_PASSWORD` of the same environment, and the SHA-256 of its certificate as `androidCertificate` in `release.json`. Until those exist, a release leaves Android out.
 
@@ -104,7 +104,7 @@ npm run release -- build "What changed"   # tests, builds, signs. Publishes noth
 npm run release -- publish                # every Mac copy gets it
 ```
 
-Apple silicon Macs and Windows (x64) update themselves. The updater also handles a Linux AppImage, but no release builds one yet. The installers are not signed with a paid certificate, so the first start needs one extra step: on a Mac, System Settings, Privacy & Security, Open Anyway; on Windows, More info, Run anyway. Updates skip this step.
+Apple silicon Macs, Windows (x64) and the Linux AppImage (x64) update themselves. A copy installed from the Linux .deb says when there is a new version and links to it. Use the .deb on Ubuntu, Debian and Mint: since version 23.10 Ubuntu keeps an AppImage from using the sandbox around its windows, and the .deb brings the permission for it. The app says so in Settings when that layer is missing. The installers are not signed with a paid certificate, so the first start needs one extra step: on a Mac, System Settings, Privacy & Security, Open Anyway; on Windows, More info, Run anyway. Updates skip this step.
 
 ## Tests
 
