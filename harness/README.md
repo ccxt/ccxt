@@ -70,7 +70,7 @@ Settings, Phone connects a Telegram bot that you create yourself. The app sends 
 - **Halt trading** stops every strategy, cancels open orders and declines pending approvals. Stop and target orders that protect a position stay. The AI can halt. Only you can resume. Positions are left as they are.
 - **Outside text** (news, MCP results, market titles, files you attach) is marked as untrusted. Once a workspace has read any, the AI's own real-money orders there ask you, even on automatic.
 - **Strategy code** runs in QuickJS compiled to WebAssembly: no network, files or timers, with time and memory limits. Starting one on a real account shows you the code first.
-- **Panels** run in a frame with no origin and no network. Every order from a panel asks you.
+- **Panels** run in a frame of their own. Every order from a panel asks you. They have no internet access until you allow a site: when a panel needs one, such as `youtube.com` for a livestream, the app asks you, and the AI cannot add one by itself. Settings, Panels and websites has the list, and can block all sites or allow everything. An allowed site can receive what a panel shows, so allow only sites you trust. This computer and your home network are out of reach in every mode.
 - **MCP servers** started by a command run with your permissions. Add only ones you trust.
 
 ## Proxies
@@ -110,6 +110,7 @@ Apple silicon Macs and Windows (x64) update themselves. The updater also handles
 ```bash
 npm test             # offline: limits, approvals, sandbox, backtest, AI loop, MCP, Telegram
 npm run test:live    # engine against live public prices, with paper money
+npm run test:panels  # what a panel can reach on the internet, with real sites
 npm run test:record  # record live order books for 18 minutes, then backtest on them
 npm run test:account # small orders on a demo or testnet account; see the top of the file
 npm run test:update  # builds two versions and turns the first into the second
@@ -127,5 +128,6 @@ npm run test:app     # the real app, with a scripted model (Linux server: xvfb-r
 - On OKX spot, a buy that triggers at market is sized in money, and CCXT does not convert it. The app converts it, and refuses a trailing buy there.
 - On a Mac, a build without an Apple Developer ID counts as a new app after each update, so macOS asks for the password once. Choose Always Allow.
 - The journal uses average cost for each trader, so its split can differ from an exchange that uses first in, first out. Coins you sent in or held before have no known cost: selling them is listed as missing, not counted as profit.
+- Some sites, such as Twitch and many news pages, refuse to be shown inside another app. Allowing them does not change that.
 - When the app restarts, strategies stay stopped until you start them.
 - Two-exchange arbitrage needs money already on both exchanges. The app does not move funds.

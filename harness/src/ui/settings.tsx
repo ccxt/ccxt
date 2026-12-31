@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { parseProxy, proxyLabel, proxyUses } from '../shared/proxy';
 import { GUARD } from '../engine/guard';
 import { ALWAYS_ON } from '../shared/hooks';
+import { PANEL_ACCESS } from '../shared/access';
 import { HEARTBEAT } from '../engine/heartbeat';
-import type { AccountConfig, AccountEnv, Heartbeat, Limits, MemoryKind, McpServerConfig, ProviderConfig, ProxyConfig } from '../shared/types';
+import type { AccountConfig, AccountEnv, Heartbeat, Limits, MemoryKind, McpServerConfig, PanelAccess, ProviderConfig, ProxyConfig } from '../shared/types';
 import type { ModelInfo } from '../engine/agent/providers';
 import { Logo } from './logo';
 import { Recordings } from './recordings';
@@ -378,6 +379,35 @@ function Proxies() {
   );
 }
 
+const ACCESS: Record<PanelAccess['mode'], [string, string]> = {
+  off: ['Blocked', 'No panel reaches the internet. They still get prices and your accounts from the app.'],
+  sites: ['Allowed sites only', 'A panel reaches the sites below. When the AI needs another one, the app asks you first.'],
+  all: ['Everything', 'Panels reach any website without asking. The AI writes their code and also reads news and web text from strangers, so a tricked panel could send out your balances, positions and orders. Allowed sites only is safer.'],
+};
+function PanelSites() {
+  const { mode, sites } = useApp().settings.panelAccess ?? PANEL_ACCESS;
+  const [site, setSite] = useState('');
+  const { run, error, busy } = useAction();
+  return (
+    <>
+      <p>The AI can build panels that show a video, a livestream or part of a website. You decide what they reach.</p>
+      <Group label="Internet access for panels">
+        <div className="segments">{(Object.keys(ACCESS) as PanelAccess['mode'][]).map((m) => <button key={m} aria-pressed={mode === m} disabled={busy} onClick={() => void run(() => call('panelAccess', { mode: m }))}>{ACCESS[m][0]}</button>)}</div>
+        <small className={mode === 'all' ? 'warn' : undefined}>{ACCESS[mode][1]}</small>
+      </Group>
+      {mode === 'sites' && <>
+        {sites.map((s) => <div className="item" key={s}><div><b>{s}</b><small>and everything under it</small></div><span className="grow" /><button disabled={busy} aria-label={`Remove ${s}`} onClick={() => void run(() => call('panelAccess', { remove: s }))}>Remove</button></div>)}
+        {!sites.length && <p className="muted">No sites yet.</p>}
+        <form className="bar" onSubmit={(e) => { e.preventDefault(); void run(async () => { await call('panelAccess', { add: site }); setSite(''); }); }}>
+          <input aria-label="Website" value={site} onChange={(e) => setSite(e.target.value)} placeholder="youtube.com" /><button disabled={busy || !site.trim()}>Allow this site</button>
+        </form>
+      </>}
+      {error && <p className="error">{error}</p>}
+      <p className="muted">A site sees your IP address, or that of the proxy chosen for “Everything else”. An allowed site may load parts of itself from other addresses, as in a browser. This computer and your home network stay out of reach in every mode.</p>
+    </>
+  );
+}
+
 const NEWS = { name: 'Crypto news', url: 'https://cryptocurrency.cv/api/mcp' };
 
 function McpServers() {
@@ -620,7 +650,7 @@ function About() {
   );
 }
 
-const TABS = { ai: ['AI', Providers], accounts: ['Accounts and limits', Accounts], mcp: ['MCP connectors', McpServers], memory: ['Memory and check-ins', MemoryPage], hooks: ['Hooks', HooksPage], phone: ['Phone', Phone], proxies: ['Proxies', Proxies], recordings: ['Recordings', () => <Recordings manage />], general: ['General', General], about: ['About', About] } as const;
+const TABS = { ai: ['AI', Providers], accounts: ['Accounts and limits', Accounts], mcp: ['MCP connectors', McpServers], memory: ['Memory and check-ins', MemoryPage], hooks: ['Hooks', HooksPage], phone: ['Phone', Phone], proxies: ['Proxies', Proxies], panels: ['Panels and websites', PanelSites], recordings: ['Recordings', () => <Recordings manage />], general: ['General', General], about: ['About', About] } as const;
 export type SettingsTab = keyof typeof TABS;
 
 export function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {

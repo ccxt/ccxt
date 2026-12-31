@@ -227,7 +227,13 @@ await step('chart tools: draw, move, undo, alert, indicators, history, and the A
   await page.waitForTimeout(4000);
   await shot('13-zoomed-out');
   await page.getByRole('button', { name: 'Reset' }).click();
-  await page.mouse.click(...at(0.45, 0.25), { button: 'right' });
+  // Where the drawings are depends on the prices of the day, and a click on one selects it instead.
+  for (const [x, y] of [[0.45, 0.25], [0.45, 0.6], [0.6, 0.62], [0.3, 0.62], [0.45, 0.4]]) {
+    await page.mouse.click(...at(x, y), { button: 'right' });
+    await page.waitForTimeout(200);
+    if (await page.getByRole('button', { name: 'Buy or sell at this price' }).isVisible()) break;
+    await page.keyboard.press('Escape');
+  }
   await shot('14-menu');
   await page.getByRole('button', { name: 'Buy or sell at this price' }).click();
   assert.ok(Number(await page.getByRole('dialog').getByLabel('Price').inputValue()) > 0);

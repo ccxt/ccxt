@@ -1,7 +1,16 @@
+import { isOpen, type Reach } from '../shared/access';
 import type { PanelSpec } from '../shared/types';
 
 /** No network of any kind. The frame is also sandboxed without allow-same-origin, so it cannot reach the app around it. */
-export const PANEL_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
+const SEALED = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
+
+/** The same frame with a door for each site the user allowed. PanelNetwork checks every request again. */
+export function panelCsp(r: Reach): string {
+  if (!isOpen(r)) return SEALED;
+  const web = r.all ? 'https:' : r.sites.map((s) => `https://${s} https://*.${s}`).join(' ');
+  const live = r.all ? 'wss:' : r.sites.map((s) => `wss://${s} wss://*.${s}`).join(' ');
+  return `default-src 'none'; script-src 'unsafe-inline' ${web}; style-src 'unsafe-inline' ${web}; img-src data: blob: ${web}; font-src data: ${web}; media-src blob: ${web}; frame-src ${web}; connect-src ${web} ${live}; worker-src blob:; form-action 'none'; base-uri 'none'`;
+}
 
 const BRIDGE = `
 (() => {
@@ -47,6 +56,7 @@ const BRIDGE = `
       series.forEach((s, i) => { g.strokeStyle = s.color || css(['--accent', '--up', '--down', '--muted'][i % 4]); g.lineWidth = 1.5; g.beginPath(); s.points.forEach((p, j) => j ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))); g.stroke(); });
     },
   };
+  addEventListener('securitypolicyviolation', (e) => { let to = e.blockedURI; try { to = new URL(to).hostname || to; } catch {} send({ type: 'error', text: 'Blocked ' + to + ', because this panel has no access to that site' }); });
   addEventListener('error', (e) => send({ type: 'error', text: e.message + ' (line ' + e.lineno + ')' }));
   addEventListener('unhandledrejection', (e) => send({ type: 'error', text: String(e.reason && e.reason.message || e.reason) }));
   send({ type: 'ready' });

@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import ccxt from 'ccxt';
 import { cleanChartProps, computeIndicator, drawingLines, indicatorName, INDICATORS, type ChartProps, type ChartView, type Drawing, type IndicatorKind } from '../../shared/chart';
-import type { Approval, HookEvent, HookSpec, MemoryKind, StrategyView } from '../../shared/types';
+import type { Approval, HookEvent, HookSpec, MemoryKind, PanelAccess, StrategyView } from '../../shared/types';
+import { covers, siteOf } from '../../shared/access';
 import { HOOK_EVENTS, type Hooks } from '../hooks';
 import type { Journal } from '../journal';
 import type { Mcp } from '../mcp';
@@ -42,7 +43,9 @@ export interface ToolHost {
   drawings(deskId: string, exchange: string, symbol: string): Drawing[];
   chart(deskId: string, exchange: string, symbol: string, id?: string): { id: string; props: ChartProps; view?: ChartView } | undefined;
   setChart(deskId: string, id: string, patch: Partial<ChartProps>): void;
-  savePanel(id: string | undefined, title: string, html: string, deskId: string): { id: string; version: number };
+  savePanel(panel: { id?: string; title: string; html?: string; sites?: string[] }): { id: string; version: number };
+  /** `allow` only after the user said yes. */
+  panelSites: { access(): PanelAccess; allow(sites: string[]): void };
   playbook(name: string): string;
   savePlaybook(name: string, text: string): void;
   remember(kind: MemoryKind, change: { add?: string; remove?: string }, outside: boolean): string;
@@ -566,10 +569,29 @@ tone: up for support or a target, down for resistance or a stop, accent for your
     }),
     tool({
       name: 'panel_save',
-      description: 'Create or replace a custom HTML panel for this workspace, then show it with layout_set kind "panel". It runs in a sealed frame with no network and gets data through the `desk` object. Read the "custom-panels" playbook first.',
-      input: z.object({ id: z.string().optional(), title: z.string().max(60), html: z.string().max(200_000) }),
+      description: 'Create or replace a custom HTML panel for this workspace, then show it with layout_set kind "panel". It runs in a sealed frame and gets data through the `desk` object. It can also show a video, a livestream or part of a website: name the websites it needs in `sites`, and the app asks the user to allow the ones that are new. Read the "custom-panels" playbook first.',
+      input: z.object({
+        id: z.string().optional(), title: z.string().max(60), html: z.string().max(200_000).optional().describe('leave out to keep the code of an existing panel'),
+        sites: z.array(z.string().max(200)).max(8).optional().describe('websites the panel itself loads from, such as youtube.com. A name covers its subdomains. Leave out what an embedded page loads by itself'),
+        reason: z.string().max(200).optional().describe('for the user: why the panel needs these sites'),
+      }),
       label: (a) => `Building panel ${a.title}`,
-      run: async (a, ctx) => host.savePanel(a.id, a.title, a.html, ctx.deskId),
+      run: async (a, ctx) => {
+        const sites = a.sites && [...new Set(a.sites.map(siteOf))];
+        const { mode, sites: allowed } = host.panelSites.access();
+        const fresh = mode === 'all' ? [] : (sites ?? []).filter((s) => !allowed.some((x) => covers(x, s)));
+        if (sites?.length && mode === 'off') throw new Error('The user has blocked internet access for all panels. Only they can change that, in Settings, Panels and websites. Tell them, or build the panel without websites.');
+        if (fresh.length) {
+          const ok = await host.approve({
+            kind: 'site', deskId: ctx.deskId, title: `Allow panels to use ${fresh.join(', ')}`,
+            lines: [{ label: fresh.length > 1 ? 'Websites' : 'Website', value: `${fresh.join(', ')} and everything under ${fresh.length > 1 ? 'them' : 'it'}` }, { label: 'For the panel', value: a.title }, ...(a.reason ? [{ label: "The AI's reason", value: a.reason }] : [])],
+            why: `The site can see your IP address and that you use it, as in a browser. A panel that uses it could also send it what panels see, such as balances, positions and orders. Allow only sites you trust. You can take this back in Settings, Panels and websites.`,
+          });
+          if (!ok) throw new Error(`The user did not allow ${fresh.join(', ')}, and the panel was not saved. Do not ask for it again unless they bring it up. Offer something that works without it.`);
+          host.panelSites.allow(fresh);
+        }
+        return { ...host.savePanel({ id: a.id, title: a.title, html: a.html, sites }), ...(sites && { sites }) };
+      },
     }),
     tool({
       name: 'watch_set',

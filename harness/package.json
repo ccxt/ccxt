@@ -12,6 +12,7 @@
     "start": "node build.mjs && electron .",
     "test": "tsx --test test/*.test.ts",
     "test:app": "node build.mjs && tsx test/app.ts",
+    "test:panels": "node build.mjs && tsx test/panels.ts",
     "test:account": "tsx test/account.ts",
     "test:live": "tsx test/live.ts",
     "test:record": "tsx test/record.ts",

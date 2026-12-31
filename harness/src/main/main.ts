@@ -1,9 +1,10 @@
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, Notification, protocol, session, shell, Tray, utilityProcess, type UtilityProcess } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { PanelSpec } from '../shared/types';
-import { panelDocument, PANEL_CSP } from './panel';
-import { routeOther } from '../engine/proxy';
+import type { PanelSpec, Settings } from '../shared/types';
+import { PanelNetwork } from './network';
+import { panelCsp, panelDocument } from './panel';
+import { proxyUrl, routeOther } from '../engine/proxy';
 import { release, version } from '../shared/release';
 import { Updates } from './updates';
 import { Vault } from './vault';
@@ -14,9 +15,10 @@ const root = path.join(here, '..');
 if (process.env.HARNESS_DATA) app.setPath('userData', path.resolve(process.env.HARNESS_DATA));
 if (!app.requestSingleInstanceLock()) app.quit(); // two copies would both run the same strategies
 
-// Only the engine process uses the network, through Node. Chromium itself gets none, which also closes the paths a
-// content security policy does not cover, such as WebRTC and DNS lookups from an AI-written panel.
-app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND');
+// Chromium itself gets no network, which also closes the paths a content security policy does not cover, such as WebRTC
+// and DNS lookups from an AI-written panel. The app uses the network through Node, in the engine. What panels may reach
+// goes through PanelNetwork, once it is up; until then the proxy below leads nowhere.
+app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND , EXCLUDE 127.0.0.1');
 app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_proxied_udp');
 app.commandLine.appendSwitch('proxy-server', 'http://127.0.0.1:9');
 app.commandLine.appendSwitch('proxy-bypass-list', '<-loopback>');
@@ -35,6 +37,19 @@ let quitting = false;
 let reopen = false;
 let nextId = 1;
 let panels: PanelSpec[] = [];
+let settings: Settings | undefined;
+const network = new PanelNetwork({
+  access: () => settings?.panelAccess,
+  panels: () => panels,
+  upstream: () => (settings && proxyUrl(settings, vault.all(), settings.otherProxy)) ?? process.env.HTTPS_PROXY ?? process.env.https_proxy,
+});
+/** Connections made under the old rules end when the rules change. */
+function useSettings(next: Settings) {
+  const rules = (s?: Settings) => JSON.stringify([s?.panelAccess, s?.otherProxy, s?.proxies]);
+  const changed = rules(settings) !== rules(next);
+  settings = next;
+  if (changed) network.reset();
+}
 let started!: () => void;
 /** The window opens before the keys are unlocked, so its first calls wait here. */
 const ready = new Promise<void>((resolve) => (started = resolve));
@@ -48,6 +63,7 @@ function startEngine() {
     if (message.vault) return void vault.set(message.vault.name, message.vault.values ?? undefined).catch((e) => console.error('A sign-in could not be saved', e));
     if (message.event) {
       if (message.event === 'panels') panels = message.payload;
+      if (message.event === 'settings') useSettings(message.payload);
       if (message.event === 'notice') notify(message.payload.title, message.payload.text, message.payload.level === 'critical');
       if (message.event === 'attention') notify('Your approval is needed', message.payload.title, true);
       win?.webContents.send('event', message.event, message.payload);
@@ -116,7 +132,8 @@ function createWindow() {
   });
   // Nothing may leave through navigation, neither the app itself nor a custom panel changing its own address.
   webContents.on('will-frame-navigate', (event) => {
-    const allowed = event.isMainFrame ? 'app://ui/' : 'panel://';
+    // A frame inside a panel may only hold a website. Which one is decided where its request is made, below.
+    const allowed = event.isMainFrame ? 'app://ui/' : event.frame?.parent?.parent ? 'https://' : 'panel://';
     if (!event.url.startsWith(allowed)) event.preventDefault();
   });
   win.on('close', (event) => {
@@ -162,11 +179,23 @@ void app.whenReady().then(async () => {
   protocol.handle('panel', (request) => {
     const panel = panels.find((p) => p.id === new URL(request.url).hostname || p.id === new URL(request.url).pathname.slice(1));
     if (!panel) return new Response('Not found', { status: 404 });
-    return new Response(panelDocument(panel), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': PANEL_CSP } });
+    return new Response(panelDocument(panel), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': panelCsp(network.reach(panel.id)), 'cache-control': 'no-store' } });
   });
-  // The window itself never talks to the network. The engine process does, and it is not affected by this.
-  session.defaultSession.webRequest.onBeforeRequest((details, done) => done({ cancel: !/^(app|panel|data|devtools|blob):/.test(details.url) }));
-  session.defaultSession.setPermissionRequestHandler((_, __, done) => done(false));
+  // The window itself never talks to the network, only panels do, as far as the user allows. The engine is not affected.
+  const web = session.defaultSession;
+  web.webRequest.onBeforeRequest((details, done) => done({ cancel: !/^(app|panel|data|devtools|blob):/.test(details.url) && !network.allows(details) }));
+  // Video sites want to know which app shows them. A page from panel:// sends nothing by itself.
+  web.webRequest.onBeforeSendHeaders((details, done) => done({ requestHeaders: details.resourceType === 'subFrame' && !details.requestHeaders.Referer ? { ...details.requestHeaders, Referer: 'https://com.ccxt.harness/' } : details.requestHeaders }));
+  web.setPermissionRequestHandler((_, __, done) => done(false));
+  web.setPermissionCheckHandler((_, __, origin) => origin.startsWith('app://'));
+  web.on('will-download', (event) => event.preventDefault());
+  app.on('login', (event, _, __, info, answer) => {
+    if (!info.isProxy || info.host !== '127.0.0.1' || info.port !== network.port) return;
+    event.preventDefault();
+    answer(network.user, network.password);
+  });
+  await network.start();
+  await web.setProxy({ proxyRules: `http://127.0.0.1:${network.port}`, proxyBypassRules: '<-loopback>' });
 
   vault = new Vault(path.join(app.getPath('userData'), 'keys.bin'));
   let unlocking = vault.saved && process.platform === 'darwin';
@@ -177,7 +206,10 @@ void app.whenReady().then(async () => {
   ipcMain.handle('call', async (event, method: string, args: any) => {
     fromUi(event);
     const result = await call({ method, args });
-    if (method === 'snapshot') panels = (result as any).panels;
+    if (method === 'snapshot') {
+      panels = (result as any).panels;
+      useSettings((result as any).settings);
+    }
     // Saved only after the engine accepted the change.
     if (args?.secrets) {
       const name = { saveAccount: `account:${args.account?.id}`, saveProvider: `provider:${args.provider?.id}`, saveMcp: `mcp:${args.id}`, saveTelegram: 'telegram', saveProxy: `proxy:${args.proxy?.id}` }[method];

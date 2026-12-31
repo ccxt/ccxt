@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
+import { PANEL_ACCESS, siteOf } from '../shared/access';
 import type { AccountConfig, Approval, Desk, Limits, MemoryKind, Notice, OrderRecord, PanelSpec, ProviderConfig, ProxyConfig, Secrets, Settings, Snapshot, WidgetSpec } from '../shared/types';
 import { Agent, explain } from './agent/agent';
 import { ChatGPT, type Tokens } from './agent/chatgpt';
@@ -274,7 +275,8 @@ export class Engine {
         w.props = { ...w.props, ...patch };
         this.dirty.add('desks');
       },
-      savePanel: (id, title, html) => this.savePanel(id, title, html),
+      savePanel: (panel) => this.savePanel(panel),
+      panelSites: { access: () => this.settings.panelAccess ?? PANEL_ACCESS, allow: (sites) => this.allowSites(sites) },
       setLook: (look) => {
         this.settings.look = look;
         this.saveSettings();
@@ -484,10 +486,18 @@ export class Engine {
     return made.map((w) => ({ id: w.id, kind: w.kind }));
   }
 
-  private savePanel(id: string | undefined, title: string, html: string) {
+  private allowSites(sites: string[]) {
+    const now = this.settings.panelAccess ?? PANEL_ACCESS;
+    this.settings.panelAccess = { ...now, sites: [...new Set([...now.sites, ...sites.map(siteOf)])].sort() };
+    this.saveSettings();
+  }
+
+  private savePanel({ id, title, html, sites }: { id?: string; title: string; html?: string; sites?: string[] }) {
     const old = id ? this.panels.find((p) => p.id === id) : undefined;
     if (id && !old) throw new Error(`No panel "${id}"`);
-    const panel: PanelSpec = { id: old?.id ?? uid('panel'), title, html, version: (old?.version ?? 0) + 1 };
+    const code = html ?? old?.html;
+    if (code === undefined) throw new Error('A new panel needs html');
+    const panel: PanelSpec = { id: old?.id ?? uid('panel'), title, html: code, version: (old?.version ?? 0) + 1, sites: sites ?? old?.sites };
     this.panels = [...this.panels.filter((p) => p.id !== panel.id), panel];
     this.store.write(`panels/${panel.id}.json`, panel);
     this.emit('panels', this.panels);
@@ -948,6 +958,14 @@ export class Engine {
       if (uses.length) throw new Error(`Still used for ${uses.join(', ')}. Choose something else there first.`);
       this.settings.proxies = this.settings.proxies?.filter((p) => p.id !== id);
       delete this.secrets[`proxy:${id}`];
+      this.saveSettings();
+    },
+    panelAccess: ({ mode, add, remove }) => {
+      const now = this.settings.panelAccess ?? PANEL_ACCESS;
+      if (mode !== undefined && !['off', 'sites', 'all'].includes(mode)) throw new Error('Choose blocked, allowed sites or everything');
+      if (add) this.allowSites([String(add)]);
+      const { sites } = this.settings.panelAccess ?? now;
+      this.settings.panelAccess = { mode: mode ?? now.mode, sites: sites.filter((s) => s !== remove) };
       this.saveSettings();
     },
     useProxy: async (a) => {

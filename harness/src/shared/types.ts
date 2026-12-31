@@ -339,6 +339,14 @@ export interface PanelSpec {
   title: string;
   html: string;
   version: number;
+  /** The websites it needs. It reaches those that the user allows. */
+  sites?: string[];
+}
+
+/** What custom panels may reach on the internet: nothing, the sites on the list, or everything. */
+export interface PanelAccess {
+  mode: 'off' | 'sites' | 'all';
+  sites: string[];
 }
 
 export type DeskState = 'idle' | 'working' | 'blocked' | 'watching';
@@ -367,7 +375,7 @@ export interface Desk {
 export interface Approval {
   id: string;
   deskId?: string;
-  kind: 'order' | 'strategy' | 'tool';
+  kind: 'order' | 'strategy' | 'tool' | 'site';
   title: string;
   lines: { label: string; value: string }[];
   code?: string;
@@ -470,6 +478,7 @@ export interface Settings {
   heartbeat?: Heartbeat;
   guard?: Guard;
   look?: Look;
+  panelAccess?: PanelAccess;
   /** Disk space recordings may use. */
   recordingLimitGb?: number;
   halted?: { time: number; reason: string; by: string };

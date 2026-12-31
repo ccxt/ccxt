@@ -1,3 +1,4 @@
+import { isOpen, reach } from '../shared/access';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AccountView, OrderSupport, StrategyView, WidgetSpec } from '../shared/types';
 import type { FeedItem } from '../shared/feed';
@@ -406,9 +407,13 @@ function Watches({ deskId }: Props) {
   return <table><tbody>{list.map((w) => <tr key={w.id}><td>{w.name}<small>{say(w.condition)}</small>{w.error && <small className="down">{w.error}</small>}</td><td className="muted">{w.action === 'wake' ? 'wakes the AI' : 'tells you'}{w.lastFired && <small>last {ago(w.lastFired)}</small>}</td><td className="num"><button className="link" onClick={() => void call('removeWatch', { id: w.id })}>Remove</button></td></tr>)}</tbody></table>;
 }
 
-/** Hosts AI-written HTML. The frame has no origin, no network and no Node; this is its only way out. */
+/** Hosts AI-written HTML. The frame has no Node and no way into the app but these messages. Without allowed sites it has no origin and no network either. */
 function Panel({ props, deskId }: Props) {
-  const panel = useApp().panels.find((p) => p.id === props.id);
+  const { panels, settings } = useApp();
+  const panel = panels.find((p) => p.id === props.id);
+  const web = reach(settings.panelAccess, panel);
+  // A change of what it may reach loads it again, under the new rules.
+  const rules = web.all ? 'all' : web.sites.join(' ');
   const frame = useRef<HTMLIFrameElement>(null);
   const [problem, setProblem] = useState<string>();
   const theme = useTheme();
@@ -441,12 +446,12 @@ function Panel({ props, deskId }: Props) {
       removeEventListener('message', receive);
       stops.forEach((s) => s());
     };
-  }, [props.id, version, deskId]);
+  }, [props.id, version, deskId, rules]);
   useEffect(() => frame.current?.contentWindow?.postMessage({ type: 'theme', theme: document.documentElement.dataset.theme, vars: lookVars() }, '*'), [theme]);
   if (!panel) return <Empty>This panel was removed.</Empty>;
   return (
     <div className="column fill">
-      <iframe ref={frame} key={version} className="grow" title={panel.title} sandbox="allow-scripts" src={`panel://${panel.id}/?v=${version}`} />
+      <iframe ref={frame} key={`${version} ${rules}`} className="grow" title={panel.title} sandbox={isOpen(web) ? 'allow-scripts allow-same-origin allow-forms' : 'allow-scripts'} allow={isOpen(web) ? 'autoplay; encrypted-media' : undefined} src={`panel://${panel.id}/?v=${version}`} />
       {problem && <p className="error">{problem} <button className="link" onClick={() => void call('chat', { deskId, text: `The panel "${panel.title}" (${panel.id}) shows this error: ${problem}. Please fix it.` })}>Ask the AI to fix it</button></p>}
     </div>
   );
