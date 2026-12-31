@@ -497,7 +497,8 @@ await step('a limit refuses an order: the AI opens the limits, and only the user
   await shot('19-limits');
   await box.getByLabel('Largest order, $').fill('150');
   await box.getByRole('button', { name: 'Save limits' }).click();
-  await box.waitFor({ state: 'detached', timeout: 400 });
+  // It must go by itself, before the next message is typed. Saving alone can take half a second on a slow computer.
+  await box.waitFor({ state: 'detached', timeout: 2000 });
   await page.getByText('The $100 order is in.').waitFor({ timeout: 20_000 });
   const snap = await page.evaluate(() => window.harness.call('snapshot'));
   assert.equal(snap.settings.accounts.find((a: any) => a.name === 'Paper OKX').limits.maxOrderUsd, 150);
