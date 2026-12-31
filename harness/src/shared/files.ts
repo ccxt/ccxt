@@ -3,6 +3,8 @@ export interface Attachment {
   name: string;
   type: string;
   data: string;
+  /** A picture of the app's own window, which the AI asked for. */
+  screen?: boolean;
 }
 
 export const MAX_FILES = 5;

@@ -43,6 +43,12 @@ const SPREAD_CODE = `function onTick(ctx) {
 }`;
 
 const mock = await mockModel({
+  'check your work': [
+    { calls: [{ name: 'panel_save', args: { title: 'Too tall', html: '<div style="height:700px;background:linear-gradient(var(--up),var(--down))">Tall</div>' } }, { name: 'panel_save', args: { title: 'Nothing', html: '<script>1</script>' } }] },
+    { calls: [{ name: 'layout_set', args: { mode: 'replace', widgets: [{ kind: 'chart', props: { exchange: 'okx', symbol: 'BTC/USDT' }, x: 0, y: 0, w: 6, h: 10 }, { kind: 'panel', props: { id: 'too-tall' }, x: 6, y: 0, w: 3, h: 6 }, { kind: 'panel', props: { id: 'nothing' }, x: 9, y: 0, w: 3, h: 6 }, { kind: 'orders', x: 0, y: 40, w: 12, h: 24 }] } }] },
+    { calls: [{ name: 'screen_look', args: {} }] },
+    { text: 'I checked the screen.' },
+  ],
   'order of 100 USD': [
     { calls: [{ name: 'order_place', args: { orders: [{ account: 'Paper OKX', symbol: 'BTC/USDT', side: 'buy', type: 'limit', amount: 0.01, price: 10_000, reason: 'You asked for it' }] } }] },
     { calls: [{ name: 'limits_open', args: { account: 'Paper OKX', limit: 'maxOrderUsd', needed: '$100 per order', reason: 'You asked for a $100 order. This account allows $50 per order.' } }] },
@@ -553,6 +559,44 @@ await step('Look and layout: change a shortcut, share a workspace, take one over
   await page.evaluate((id) => window.harness.call('removeDesk', { deskId: id }), after.desks.at(-1).id);
   await page.evaluate(() => window.harness.call('chooseCustom', { theme: 'dark', layout: 'main' }));
   await page.keyboard.press('Escape');
+});
+await step('the AI looks at the screen it built, and never at a dialog', async () => {
+  fs.writeFileSync(custom('settings.json'), JSON.stringify({ theme: 'dark', layout: 'main' }));
+  await page.keyboard.press(`${mod}+n`);
+  await page.getByText('What should this workspace do?').waitFor();
+  await page.getByRole('textbox', { name: 'Message' }).fill('check your work');
+  await page.keyboard.press('Enter');
+  await page.getByText('I checked the screen.').waitFor({ timeout: 40_000 });
+  const { messages } = mock.requests.at(-1);
+  const seen = JSON.parse(messages.findLast((m: any) => m.role === 'tool').content);
+  const [chart, tall, nothing, orders] = seen.windows;
+  assert.equal(chart.problems, undefined, JSON.stringify(chart));
+  assert.match(tall.problems.join(), /cut off and need scrolling/);
+  assert.match(nothing.problems.join(), /panel is blank/);
+  assert.equal(orders.onScreen, 'part');
+  const picture = Buffer.from(messages.at(-1).content[1].image_url.url.split(',')[1], 'base64');
+  if (shots) fs.writeFileSync(path.join(shots, '25-what-the-ai-sees.jpg'), picture);
+  const real = await page.evaluate(() => { const b = document.querySelector('main.workspace')!.getBoundingClientRect(); return { rows: Math.floor((b.height + 1) / 41) }; });
+  assert.equal(seen.rowsOnScreen, real.rows);
+  const desk = await page.evaluate(() => window.harness.call('snapshot').then((s) => s.desks.find((d: any) => d.id === (document.querySelector('main.workspace') as HTMLElement).dataset.desk)));
+  assert.ok(desk);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const again = async (times: number) => {
+    await page.evaluate((deskId) => window.harness.call('chat', { deskId, text: 'check your work' }), desk.id);
+    for (let i = 0; ; i++) {
+      const chat: any[] = await page.evaluate((id) => window.harness.call('snapshot').then((s) => s.desks.find((d: any) => d.id === id).chat), desk.id);
+      if (chat.filter((c) => c.text === 'I checked the screen.').length === times) break;
+      assert.ok(i < 300, 'no answer');
+      await page.waitForTimeout(100);
+    }
+    return mock.requests.at(-1).messages.findLast((m: any) => m.role === 'tool').content;
+  };
+  assert.match(await again(2), /None\. The user has a dialog open/);
+  await page.keyboard.press('Escape');
+  await page.locator('dialog[open]').waitFor({ state: 'detached' });
+  await page.keyboard.press(`${mod}+1`);
+  assert.match(await again(3), /another workspace on the screen/);
+  return `${seen.rowsOnScreen} rows, picture of ${Math.round(picture.length / 1000)} KB`;
 });
 await step('no errors in the console', async () => assert.deepEqual(problems.filter((p) => !/example\.com|Fetch API cannot load/.test(p)), []));
 await app.close();

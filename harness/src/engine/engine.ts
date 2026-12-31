@@ -16,7 +16,8 @@ import { Mcp } from './mcp';
 import { Memory } from './memory';
 import { News } from './news';
 import { release, version } from '../shared/release';
-import { readFiles } from '../shared/files';
+import { MAX_FILE_BYTES, readFiles } from '../shared/files';
+import type { ScreenView } from '../shared/screen';
 import { readFeed, type FeedItem } from '../shared/feed';
 import { cleanChartProps, cleanDrawing, describeDrawing, drawingLines, drawingName, indicatorName, type ChartProps, type ChartView, type Drawing, type Indicator } from '../shared/chart';
 import { describeOrder, readIntent } from '../shared/order';
@@ -35,6 +36,7 @@ import { Watches } from './watches';
 
 const APPROVAL_MS = 10 * 60_000;
 
+const LOOK_MS = 15_000;
 export const PAPER_LIMITS: Limits = { mode: 'auto', maxOrderUsd: 5000, maxDailyUsd: 1_000_000, maxDailyLossUsd: 2000, maxOrdersPerMinute: 60, maxLeverage: 10, allowedSymbols: [] };
 /** Real accounts start strict. The user loosens them on purpose. */
 export const LIVE_LIMITS: Limits = { mode: 'ask', maxOrderUsd: 25, maxDailyUsd: 250, maxDailyLossUsd: 25, maxOrdersPerMinute: 10, maxLeverage: 3, allowedSymbols: [] };
@@ -79,6 +81,9 @@ export class Engine {
   private flusher = setInterval(() => this.flush(), 200);
   /** What the user sees on each chart window, and what they did there since the AI last looked. */
   private chartViews = new Map<string, ChartView>();
+  /** Rows of windows that fit on the user's screen, as the window last said. */
+  private rows?: number;
+  private looks = new Map<string, (seen: ScreenView) => void>();
   private chartNews = new Map<string, string[]>();
   private followers = new Map<string, NodeJS.Timeout>();
   private equityTimer = setInterval(() => this.recordEquity(), 60_000);
@@ -273,6 +278,8 @@ export class Engine {
       },
       halt: (reason, by) => this.halt(reason, by),
       layout: (deskId, widgets, mode) => this.layout(deskId, widgets, mode),
+      look: (deskId, widget, signal) => this.look(deskId, widget, signal),
+      widgets: (deskId) => this.desk(deskId).widgets,
       draw: (deskId, exchange, symbol, drawings, mode) => {
         const old = this.desk(deskId).drawings?.[`${exchange}|${symbol}`] ?? [];
         const made = drawings.map((d) => {
@@ -386,6 +393,7 @@ export class Engine {
       time: new Date().toISOString(),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       halted: this.settings.halted?.reason,
+      rowsOnScreen: this.rows,
       accounts: this.orders.views().map((a) => ({ name: a.name, exchange: a.exchange, env: a.env, equityUsd: Math.round(a.equityUsd * 100) / 100, mode: a.limits.mode, maxOrderUsd: a.limits.maxOrderUsd, error: a.error })),
       open: this.openNow(),
       strategies: [...this.strategies.views.values()].filter((s) => s.deskId === deskId).map((s) => ({ id: s.id, name: s.name, status: s.status, metrics: s.metrics, error: s.error })),
@@ -606,7 +614,34 @@ export class Engine {
       desk.widgets = [...desk.widgets, ...made];
     } else desk.widgets = made;
     this.dirty.add('desks');
-    return made.map((w) => ({ id: w.id, kind: w.kind }));
+    const used = Math.max(0, ...desk.widgets.map((w) => w.y + w.h));
+    const { rows } = this;
+    return {
+      windows: made.map((w) => ({ id: w.id, kind: w.kind })),
+      fit: rows === undefined ? undefined
+        : used > rows ? `The windows take ${used} rows and ${rows} fit on the user's screen, so what is below row ${rows} needs scrolling.`
+          : used < rows ? `The windows take ${used} rows and ${rows} fit on the user's screen, so the lowest ${rows - used} are empty. Make some windows higher if the user wants a full screen.`
+            : `The windows fill the ${rows} rows of the user's screen.`,
+    };
+  }
+
+  /** The app window looks at itself, because only it knows what is really on the screen. */
+  private look(deskId: string, widget: string | undefined, signal: AbortSignal): Promise<ScreenView> {
+    const id = uid('look');
+    return new Promise((resolve) => {
+      const done = (seen: ScreenView) => {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', stop);
+        this.looks.delete(id);
+        resolve(seen);
+      };
+      const stop = () => done({ hidden: 'Stopped.' });
+      const timer = setTimeout(() => done({ hidden: 'The app window did not answer, so the screen could not be looked at. Say that you did not check how it looks.' }), LOOK_MS);
+      signal.addEventListener('abort', stop);
+      this.looks.set(id, done);
+      this.flush();
+      this.emit('look', { id, deskId, widget });
+    });
   }
 
   private allowSites(sites: string[]) {
@@ -1153,6 +1188,14 @@ export class Engine {
       w.props = { ...w.props, ...patch, focus: undefined };
       this.dirty.add('desks');
       this.userDid(deskId, w.props.exchange, w.props.symbol, `set ${said}`, false);
+    },
+    screen: ({ rows }) => {
+      if (Number.isInteger(rows) && rows > 0 && rows < 500) this.rows = rows;
+    },
+    /** The answer of the window to `look`. */
+    looked: ({ id, seen }) => {
+      if (seen?.picture !== undefined && (typeof seen.picture !== 'string' || seen.picture.length > MAX_FILE_BYTES)) seen = { ...seen, picture: undefined, noPicture: 'The picture was too large.' };
+      this.looks.get(id)?.(seen);
     },
     /** Where the user has scrolled to. It reaches the AI with the next message, and is not worth saving. */
     chartView: ({ deskId, id, view }) => {

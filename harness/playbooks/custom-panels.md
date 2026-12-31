@@ -2,7 +2,12 @@
 
 A panel is an HTML fragment (markup, `<style>`, `<script>`) in a sealed frame. It has no network and no storage, unless it uses websites (see below). Use it only for something the built-in widgets cannot show.
 
-Styled already: `body`, `table`, `button`, `input`, `select`, `h1` to `h3`, `canvas`, and the classes `up`, `down`, `muted`. Colors: `var(--bg)`, `--raised`, `--line`, `--text`, `--muted`, `--accent`, `--up`, `--down`. They follow the app's light or dark theme, so do not write your own colors.
+Styled already: `body`, `table`, `button`, `input`, `select`, `h1` to `h3`, `canvas`, and the classes `up`, `down`, `muted`. Colors: `var(--bg)`, `--raised`, `--line`, `--text`, `--muted`, `--accent`, `--up`, `--down`. They follow the theme the user has chosen, so use them for everything by default. When the user asks for a look of its own, such as an old green screen or a pink newspaper, write your own colors for that panel: set the background on `body`, and give every text on it enough contrast. If they want the whole app to look like that, use `look_set` instead, and keep the variables in the panel.
+
+
+Save a new panel without an `id`. `panel_save` returns the id. Use that one, exactly, in `layout_set` as `{"kind": "panel", "props": {"id": "..."}, ...}`, and in `panel_save` when you change the panel later.
+
+A panel is as high as its window: a row is 40 pixels, and the title bar takes about 30. Make the content fit, or let one list inside it scroll. Then check it with `screen_look`.
 
 ## The desk object
 

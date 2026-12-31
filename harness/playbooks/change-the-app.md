@@ -77,7 +77,7 @@ Actions: `new-workspace`, `next-workspace`, `previous-workspace`, `workspace-1` 
 
 ## workspaces
 
-One file for each workspace that has windows: `{ "name": "...", "widgets": [{ "id", "kind", "title", "props", "x", "y", "w", "h" }] }`, on a grid 12 columns wide, where a row is 40 pixels and about 18 rows fit on the screen.
+One file for each workspace that has windows: `{ "name": "...", "widgets": [{ "id", "kind", "title", "props", "x", "y", "w", "h" }] }`, on a grid 12 columns wide, where a row is 40 pixels. About 22 rows fit in a window of 1560 by 960, and fewer in a smaller one.
 
 - The app writes these files too, whenever a window is moved. Read one again right before you change it.
 - Keep the `id` of a window that stays. Leave it out for a new one.

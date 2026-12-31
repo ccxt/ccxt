@@ -15,7 +15,7 @@ const ROOM = 120_000;
 /** A check-in starts hours after the last turn, when no provider still has the history cached. A long one is cheaper to summarise first. */
 const COLD_ROOM = 40_000;
 /** A quiet check-in that only looked is taken out of the history again, so weeks of them add nothing. */
-const LOOKS = /^(market_|best_route|prediction_search|portfolio|order_types|strategy_inspect|recording_list|chart_read|playbook_read|remember|chat_search)/;
+const LOOKS = /^(market_|best_route|prediction_search|portfolio|order_types|strategy_inspect|recording_list|chart_read|playbook_read|remember|chat_search|screen_look)/;
 
 interface Turn {
   text: string;
@@ -182,6 +182,8 @@ export class Agent {
       taint: () => void (this.history.external = true),
       tainted: () => this.history.external,
       attended: turn.attended,
+      pictures: [] as Attachment[],
+      looks: 0,
     };
     let lengthRetries = 0;
     let shortened = 0;
@@ -243,7 +245,9 @@ export class Agent {
       this.queue = this.queue.filter((t) => !t.attended);
       this.history.external ||= waiting.some((t) => t.external);
       if (waiting.length) turn.checkIn = undefined; // it has become a conversation
-      messages.push({ role: 'tool', results, note: waiting.length ? waiting.map((t) => `The user added while you were working:\n${t.text}`).join('\n\n') : undefined, files: waiting.flatMap((t) => t.files ?? []) });
+      const pictures = ctx.pictures.splice(0);
+      const note = [...(pictures.length ? ['The picture from screen_look.'] : []), ...waiting.map((t) => `The user added while you were working:\n${t.text}`)].join('\n\n');
+      messages.push({ role: 'tool', results, note: note || undefined, files: [...pictures, ...waiting.flatMap((t) => t.files ?? [])] });
       this.save();
       if (signal.aborted) throw new Error('stopped');
     }
@@ -319,7 +323,7 @@ export class Agent {
           const reply = await ask(messages, this.hooks.tools.defs);
           if (reply.stop === 'end' && reply.message.text.trim()) return reply.message.text.trim();
           if (reply.stop !== 'tools') break;
-          const ctx = { deskId: this.deskId, signal, taint: () => {}, tainted: () => this.history.external, attended: false };
+          const ctx = { deskId: this.deskId, signal, taint: () => {}, tainted: () => this.history.external, attended: false, pictures: [], looks: 0 };
           const results = await Promise.all(reply.message.calls.map((c) => (c.name === 'remember' ? this.call(c, ctx) : { id: c.id, text: 'Only remember works now. Write the summary.', error: true })));
           messages.push(reply.message, { role: 'tool', results });
         }

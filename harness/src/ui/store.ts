@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { UpdateState } from '../shared/release';
 import type { Snapshot } from '../shared/types';
+import { lookAt } from './look-at';
 
 declare global {
   interface Window {
@@ -10,6 +11,8 @@ declare global {
       panel(desk: string, method: string, args?: unknown): Promise<any>;
       vault(): Promise<{ persistent: boolean; problem?: string; unlocking?: boolean }>;
       update(action?: 'check' | 'auto' | 'restart', value?: unknown): Promise<UpdateState>;
+      /** A JPEG of part of this window, in base64. Undefined while the window is hidden. The phone has none. */
+      picture?(area: { x: number; y: number; width: number; height: number }): Promise<string | undefined>;
       openData(what?: string): Promise<void>;
       on(listener: (event: string, payload: any) => void): void;
     };
@@ -76,6 +79,7 @@ window.harness.on((event, payload) => {
   }
   if (event === 'metric') return metricListeners.get(payload.id)?.forEach((l) => l(payload.values, payload.time));
   if (!state) return;
+  if (event === 'look') return void lookAt({ ...payload, desk: state.desks.find((d) => d.id === payload.deskId) });
   if (event === 'chat') {
     const { deskId, item } = payload;
     const desks = state.desks.map((d) => {

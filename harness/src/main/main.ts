@@ -228,6 +228,17 @@ void app.whenReady().then(async () => {
     fromUi(event);
     return call({ panel: desk, method, args });
   });
+  /** For the AI's look at its own work. The window asks for it, so it can leave out dialogs. */
+  ipcMain.handle('picture', async (event, area: Electron.Rectangle) => {
+    fromUi(event);
+    if (!win?.isVisible() || win.isMinimized()) return;
+    const zoom = win.webContents.getZoomFactor();
+    const [x, y, width, height] = [area.x, area.y, area.width, area.height].map((n) => Math.round(Number(n) * zoom));
+    if (!(width > 0 && height > 0)) return;
+    const image = await Promise.race([win.webContents.capturePage({ x, y, width, height }), new Promise<undefined>((r) => setTimeout(r, 4000))]);
+    if (!image || image.isEmpty()) return;
+    return (image.getSize().width > 1400 ? image.resize({ width: 1400, quality: 'best' }) : image).toJPEG(82).toString('base64');
+  });
   ipcMain.handle('vault', (event) => {
     fromUi(event);
     return { persistent: vault.persistent, problem: vault.problem, unlocking };

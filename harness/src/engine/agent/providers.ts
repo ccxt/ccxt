@@ -58,7 +58,7 @@ const inText = (f: Attachment) => f.type === 'text/plain';
 /** What the user wrote, with text files written into it. Pictures and PDFs go next to it in each provider's own form. */
 const withText = (text: string, files?: Attachment[], blind = false) =>
   [
-    ...(files ?? []).map((f) => inText(f) ? `<attached_file name="${f.name}">\n${f.data}\n</attached_file>` : blind ? `[The user attached "${f.name}", but this model cannot open ${isPicture(f.type) ? 'pictures' : 'PDFs'}. Tell them, and suggest another model or a text version.]` : ''),
+    ...(files ?? []).map((f) => inText(f) ? `<attached_file name="${f.name}">\n${f.data}\n</attached_file>` : f.screen ? (blind ? '[This model cannot open pictures. Go by the words of the result, and do not claim to have seen the screen.]' : '') : blind ? `[The user attached "${f.name}", but this model cannot open ${isPicture(f.type) ? 'pictures' : 'PDFs'}. Tell them, and suggest another model or a text version.]` : ''),
     text,
   ].filter(Boolean).join('\n\n');
 const binary = (files?: Attachment[]) => (files ?? []).filter((f) => !inText(f));
@@ -182,7 +182,12 @@ class AnthropicProvider implements Provider {
 
 abstract class OpenAIFormat implements Provider {
   /** Set once the model has refused a picture or PDF, so the rest of the turn goes on without them. */
-  protected blind = false;
+  /** Kept between turns, or every message after a picture would first fail. */
+  private static readonly blindModels = new Set<string>();
+  protected abstract readonly model: string;
+  protected get blind() {
+    return OpenAIFormat.blindModels.has(this.model);
+  }
   abstract models(): Promise<ModelInfo[]>;
   protected abstract once(req: Request): Promise<Reply>;
 
@@ -192,8 +197,14 @@ abstract class OpenAIFormat implements Provider {
     } catch (e: any) {
       const sent = !this.blind && req.messages.some((m) => m.role !== 'assistant' && binary(m.files).length);
       if (!sent || ![400, 404, 415, 422].includes(e?.status)) throw e;
-      this.blind = true;
-      return this.once(req);
+      OpenAIFormat.blindModels.add(this.model);
+      try {
+        return await this.once(req);
+      } catch (again) {
+        // It was not the picture.
+        OpenAIFormat.blindModels.delete(this.model);
+        throw again;
+      }
     }
   }
 }
@@ -208,6 +219,10 @@ const readCall = (id: string, name: string, json: string): ToolCall => {
 
 class OpenAIProvider extends OpenAIFormat {
   private client: OpenAI;
+
+  protected get model() {
+    return `${this.config.baseUrl}|${this.config.model}`;
+  }
 
   constructor(private config: ProviderConfig, key: string) {
     super();
@@ -320,6 +335,10 @@ class OpenAIProvider extends OpenAIFormat {
 /** The user's ChatGPT plan. It takes the Responses format only, keeps nothing, and wants tools grouped under a name. */
 class ChatGPTProvider extends OpenAIFormat {
   private client: OpenAI;
+
+  protected get model() {
+    return `chatgpt|${this.config.model}`;
+  }
 
   constructor(private config: ProviderConfig, private token: () => Promise<string>, private api: string) {
     super();

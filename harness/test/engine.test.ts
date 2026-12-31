@@ -327,6 +327,46 @@ test('the AI draws on a chart, a new layout keeps the drawings, and the user can
   t.engine.rpc.clearDrawings({ deskId: t.desk().id, exchange: 'okx', symbol: 'BTC/USDT' });
   assert.deepEqual(t.desk().drawings, {});
 });
+test('a window written wrong is refused with an example, and the AI hears how much of the screen it fills', async () => {
+  const set = (...widgets: object[]) => ({ name: 'layout_set', args: { mode: 'replace', widgets: widgets.map((w) => ({ x: 0, y: 0, w: 6, h: 9, ...w })) } });
+  const t = await chat([
+    { calls: [set({ kind: 'chart', exchange: 'okx', symbol: 'BTC/USDT' }), set({ kind: 'watchlist', props: { markets: [] } }), set({ kind: 'panel' }), set({ kind: 'panel', props: { id: 'made-up' } }), { name: 'panel_save', args: { id: 'made-up', title: 'Mine', html: '<p>x</p>' } }] },
+    { calls: [{ name: 'panel_save', args: { title: 'Mine', html: '<p>x</p>' } }] },
+    { calls: [set({ kind: 'panel', props: { id: 'mine' } }), set({ kind: 'panel', props: { id: 'made-up' } }), set({ kind: 'orders', h: 24 })] },
+    { text: 'Ok.' },
+  ], {}, (e) => void e.rpc.screen({ rows: 22 }));
+  await t.idle();
+  const said = t.mock.requests.at(-1).messages.filter((m: any) => m.role === 'tool').map((m: any) => m.content);
+  assert.match(said[0], /chart window has no "exchange" and no "symbol".*inside "props", like this: \{"kind":"chart","props":\{"exchange":"okx"/);
+  assert.match(said[1], /no "markets"/);
+  assert.match(said[2], /panel window has no "id"/);
+  assert.match(said[3], /no panel "made-up".*None is saved yet/);
+  assert.match(said[4], /Leave out the id/);
+  assert.match(said[6], /take 9 rows and 22 fit .* lowest 13 are empty/);
+  assert.match(said[7], /There are: mine\./);
+  assert.match(said[8], /take 24 rows and 22 fit .*scrolling/);
+  assert.match(JSON.stringify(t.mock.requests[0].messages), /rowsOnScreen\W+22/);
+});
+test('the AI looks at the screen: words for every model, a picture for those that see, and headlines count as outside text', async () => {
+  const look: Step = { calls: [{ name: 'screen_look', args: {} }] };
+  const t = await chat([{ calls: [{ name: 'layout_set', args: { mode: 'replace', widgets: [{ kind: 'news', x: 0, y: 0, w: 6, h: 6 }] } }] }, look, look, { text: 'Checked.' }]);
+  const answered = new Set<string>();
+  const window = setInterval(() => {
+    for (const [, p] of t.events.filter(([e, p]) => e === 'look' && !answered.has(p.id))) {
+      answered.add(p.id);
+      const windows = [{ id: t.desk().widgets[0].id, kind: 'news', title: 'News', height: 200, onScreen: 'all', problems: ['it is blank'] }];
+      t.engine.rpc.looked({ id: p.id, seen: answered.size === 1 ? { rows: 22, windows, picture: 'AAAA' } : { hidden: 'The user has another workspace on the screen now.' } });
+    }
+  }, 5);
+  await t.idle();
+  clearInterval(window);
+  assert.equal(t.desk().chat.at(-1)!.text, 'Checked.');
+  const [first, second] = [t.mock.requests[2], t.mock.requests[3]].map((r) => r.messages);
+  assert.match(first.at(-2).content, /it is blank/);
+  assert.equal(first.at(-1).content[1].image_url.url, 'data:image/jpeg;base64,AAAA');
+  assert.match(second.at(-1).content, /another workspace/);
+  assert.equal((t.engine as any).agent(t.desk().id).outside, true);
+});
 const KEY = { exchange: 'okx', symbol: 'BTC/USDT' };
 const mine = (deskId: string, id: string, more: object) => ({ deskId, ...KEY, drawing: { id, kind: 'level', price: 100, ...more } });
 test('the AI sees what the user drew and did, and clearing its own drawings leaves theirs', async () => {

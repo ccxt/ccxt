@@ -9,6 +9,7 @@ import 'react-grid-layout/css/styles.css';
 import './styles.css';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { rowsIn } from '../shared/screen';
 import { GridLayout, useContainerWidth } from 'react-grid-layout';
 import type { Desk, Notice } from '../shared/types';
 import { Chat, Composer, type Held } from './chat';
@@ -142,11 +143,11 @@ function Workspace({ desk }: { desk: Desk }) {
     const moved = next.some((n) => { const w = desk.widgets.find((x) => x.id === n.i); return w && (w.x !== n.x || w.y !== n.y || w.w !== n.w || w.h !== n.h); });
     if (moved) void call('moveWidgets', { deskId: desk.id, widgets: next.map((n) => ({ id: n.i, x: n.x, y: n.y, w: n.w, h: n.h })) });
   };
-  if (alone) return <main className="workspace"><div className="widget fill expanded"><Widget widget={alone} deskId={desk.id} expanded onExpand={() => setFull(undefined)} /></div></main>;
+  if (alone) return <main className="workspace" data-desk={desk.id}><div className="widget fill expanded" data-widget={alone.id}><Widget widget={alone} deskId={desk.id} expanded onExpand={() => setFull(undefined)} /></div></main>;
   return (
-    <main className="workspace" ref={containerRef as any}>
+    <main className="workspace" data-desk={desk.id} ref={containerRef as any}>
       {mounted && <GridLayout width={width} layout={layout} gridConfig={{ cols: 12, rowHeight: 40, margin: [1, 1], containerPadding: [0, 0] }} dragConfig={{ enabled: true, handle: '.grip' }} onDragStop={save} onResizeStop={save}>
-        {desk.widgets.map((w) => <div key={w.id} className="widget"><Widget widget={w} deskId={desk.id} onExpand={() => setFull(w.id)} /></div>)}
+        {desk.widgets.map((w) => <div key={w.id} className="widget" data-widget={w.id}><Widget widget={w} deskId={desk.id} onExpand={() => setFull(w.id)} /></div>)}
       </GridLayout>}
     </main>
   );
@@ -196,6 +197,23 @@ function useShortcuts(act: (action: Action) => void) {
     window.addEventListener('keydown', down);
     return () => window.removeEventListener('keydown', down);
   }, [keys]);
+}
+
+/** Tells the AI how many rows of windows fit, also before the first window is there. The chat takes its part when it is below them. */
+function useRows(chat: number) {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!el) return;
+    let told = 0;
+    const tell = () => {
+      const rows = rowsIn(el.clientHeight - Math.min(chat, el.clientHeight * 0.6));
+      if (rows !== told) void call('screen', { rows: (told = rows) }).catch(() => {});
+    };
+    const watch = new ResizeObserver(tell);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [el, chat]);
+  return setEl;
 }
 
 function App() {
@@ -249,6 +267,8 @@ function App() {
     } as Record<string, () => void>)[action]?.();
   });
 
+  const stage = useRows(layout.chat.side === 'bottom' && chat ? layout.chat.size : 0);
+
   if (!state || !desk) return <Starting />;
   const started = desk.chat.length > 0 || desk.widgets.length > 0;
   const split = desk.widgets.length > 0;
@@ -257,7 +277,7 @@ function App() {
     <div className="app" data-side={sidebar ? layout.sidebar.side : 'none'} data-chat={!split ? undefined : chat ? layout.chat.side : 'none'} style={{ '--side': `${layout.sidebar.width}px`, '--chat': `${layout.chat.size}px` } as CSSProperties}>
       {sidebar && <Rail layout={layout} bar={bar} />}
       <Top items={topItems(layout, sidebar)} bar={bar} />
-      <div className={`stage ${split ? 'split-view' : ''}`}>
+      <div ref={stage} className={`stage ${split ? 'split-view' : ''}`}>
         {!started ? <Start key={desk.id} desk={desk} onNeedProvider={setHeld} /> : (
           <>
             {split && <Workspace key={desk.id} desk={desk} />}

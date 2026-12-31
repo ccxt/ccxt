@@ -305,7 +305,7 @@ export class Custom {
 
   savePanel({ id, title, html, sites }: { id?: string; title: string; html?: string; sites?: string[] }): PanelSpec {
     const old = id ? this.panels.get(id) : undefined;
-    if (id && !old) throw new Error(`No panel "${id}"`);
+    if (id && !old) throw new Error(`There is no panel "${id}" to change. Leave out the id to save a new one; the app gives it an id from its title.${this.panels.size ? ` The panels there are: ${[...this.panels.keys()].join(', ')}.` : ''}`);
     const code = html ?? old?.html;
     if (code === undefined) throw new Error('A new panel needs html');
     const name = old ? `panels/${old.id}.html` : this.free('panels', title);
