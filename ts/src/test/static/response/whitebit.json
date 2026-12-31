@@ -4,7 +4,7 @@
     "methods": {
         "fetchFundingRates": [
             {
-                "description": "swap funding rates, httpResponse trimmed to the rows matching the markets snapshot",
+                "description": "swap funding rates, httpResponse trimmed to the rows matching the markets snapshot, the ETH row's funding_interval_minutes hand-edited from 480 to 240 to gate the 4h branch",
                 "method": "fetchFundingRates",
                 "input": [
                     [
@@ -82,7 +82,7 @@
                                 "100": 100000
                             },
                             "max_leverage": 100,
-                            "funding_interval_minutes": 480
+                            "funding_interval_minutes": 240
                         }
                     ]
                 },
@@ -172,7 +172,7 @@
                                 "100": 100000
                             },
                             "max_leverage": 100,
-                            "funding_interval_minutes": 480
+                            "funding_interval_minutes": 240
                         },
                         "symbol": "ETH/USDT:USDT",
                         "markPrice": 1644.98,
@@ -189,7 +189,7 @@
                         "previousFundingRate": null,
                         "previousFundingTimestamp": null,
                         "previousFundingDatetime": null,
-                        "interval": "8h"
+                        "interval": "4h"
                     }
                 }
             }
