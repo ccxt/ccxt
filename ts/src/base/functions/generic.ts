@@ -2,7 +2,7 @@
 // ----------------------------------------------------------------------------
 
 import { Dict, Dictionary, IndexType } from '../types.js';
-import { isNumber, isDict, isArray } from './type.js';
+import { isNumber, isDict, isArray, isObject } from './type.js';
 
 // ----------------------------------------------------------------------------
 
@@ -12,10 +12,18 @@ const index = (x: any[]): Set<any> => new Set (values (x));
 // With a known base and open parameters, keys survive but the parameters can overwrite their values.
 type KnownRecord<T> = string extends keyof T ? never : keyof T extends never ? never : T;
 type OpenRecord<T> = unknown extends T ? never : string extends keyof T ? T : never;
+const hasOwn = (x: any, k: string): boolean => Object.prototype.hasOwnProperty.call (x, k);
+// V8 makes a slow and large dictionary of an object that gets some 20 keys or more one by one or from Object.assign, object
+// spread does not. It pays off for records only (they have an 'info' key), maps keyed by id are faster to assign.
+// Spread copies an own '__proto__' as a plain key, an assignment sets the prototype.
+const MAX_RECORD_KEYS = 64; // of the first argument, counting the keys of the second one as well costs more than it saves
+const isRecord = (x: any): boolean => isObject (x) && ('info' in x) && (keys (x).length <= MAX_RECORD_KEYS) && !hasOwn (x, '__proto__');
 const extend: {
     <T extends Dictionary<unknown>, U extends Dictionary<unknown>> (base: KnownRecord<T>, params: OpenRecord<U>): Dict & { [K in keyof T]: T[K] | U[string] };
     (...args: unknown[]): any;
-} = (...args: unknown[]) => Object.assign ({}, ...args); // NB: side-effect free
+} = (...args: any[]) => ((args.length === 2) && isRecord (args[0]) && isObject (args[1]) && !hasOwn (args[1], '__proto__'))
+    ? { ...args[0], ...args[1] }
+    : Object.assign ({}, ...args); // NB: side-effect free
 const clone = (x: any) => (isArray (x) ? Array.from (x) : extend (x)); // clone arrays or objects
 
 // ----------------------------------------------------------------------------
@@ -204,6 +212,7 @@ const deepExtend: {
 } = function (...args: any) {
     let result: any = null;
     let resultIsObject = false;
+    let maxKeys = 0; // of one argument, a cheap estimate of the size of the result
 
     for (const arg of args) {
         if (arg !== null && typeof arg === 'object' && arg.constructor === Object) {
@@ -214,9 +223,11 @@ const deepExtend: {
             }
 
             // Skip actual merging if object is empty.
-            if (Object.keys(arg).length === 0) {
+            const argKeys = Object.keys(arg).length;
+            if (argKeys === 0) {
                 continue;
             }
+            maxKeys = Math.max (maxKeys, argKeys);
 
             for (const key in arg) {
                 const value = arg[key];
@@ -236,6 +247,11 @@ const deepExtend: {
         }
     }
 
+    // Copy a record of the size of a market out of dictionary mode, smaller ones are not in it and larger ones take too long to copy.
+    // A '__proto__' key in an argument can have changed the prototype.
+    if (resultIsObject && (maxKeys >= 20) && (maxKeys <= 40) && ('info' in result) && (Object.getPrototypeOf (result) === Object.prototype)) {
+        return { ...result };
+    }
     return result;
 }
 
