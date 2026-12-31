@@ -3559,48 +3559,46 @@ export default class whitebit extends Exchange {
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const response = await this.v4PublicGetFutures (params);
         //
-        //    [
-        //        {
-        //            "name": "BTC_USDT",
-        //            "type": "direct",
-        //            "quanto_multiplier": "0.0001",
-        //            "ref_discount_rate": "0",
-        //            "order_price_deviate": "0.5",
-        //            "maintenance_rate": "0.005",
-        //            "mark_type": "index",
-        //            "last_price": "38026",
-        //            "mark_price": "37985.6",
-        //            "index_price": "37954.92",
-        //            "funding_rate_indicative": "0.000219",
-        //            "mark_price_round": "0.01",
-        //            "funding_offset": 0,
-        //            "in_delisting": false,
-        //            "risk_limit_base": "1000000",
-        //            "interest_rate": "0.0003",
-        //            "order_price_round": "0.1",
-        //            "order_size_min": 1,
-        //            "ref_rebate_rate": "0.2",
-        //            "funding_interval": 28800,
-        //            "risk_limit_step": "1000000",
-        //            "leverage_min": "1",
-        //            "leverage_max": "100",
-        //            "risk_limit_max": "8000000",
-        //            "maker_fee_rate": "-0.00025",
-        //            "taker_fee_rate": "0.00075",
-        //            "funding_rate": "0.002053",
-        //            "order_size_max": 1000000,
-        //            "funding_next_apply": 1610035200,
-        //            "short_users": 977,
-        //            "config_change_time": 1609899548,
-        //            "trade_size": 28530850594,
-        //            "position_size": 5223816,
-        //            "long_users": 455,
-        //            "funding_impact_value": "60000",
-        //            "orders_limit": 50,
-        //            "trade_id": 10851092,
-        //            "orderbook_id": 2129638396
-        //        }
-        //    ]
+        //    {
+        //        "success": true,
+        //        "message": null,
+        //        "result": [
+        //            {
+        //                "ticker_id": "BTC_PERP",
+        //                "stock_currency": "BTC",
+        //                "money_currency": "USDT",
+        //                "last_price": "50851.4",
+        //                "stock_volume": "64970.141",
+        //                "money_volume": "3273344849.9935",
+        //                "bid": "50852.7",
+        //                "ask": "50852.8",
+        //                "high": "51715",
+        //                "low": "48170.8",
+        //                "product_type": "Perpetual",
+        //                "open_interest": "23840.772",
+        //                "mark_price": "50852",
+        //                "index_price": "50865.4",
+        //                "index_name": "Bitcoin",
+        //                "index_currency": "BTC",
+        //                "funding_rate": "0.00004919",
+        //                "funding_cap": "0.00375",
+        //                "funding_floor": "-0.00375",
+        //                "next_funding_rate_timestamp": "1798732800000",
+        //                "brackets": {
+        //                    "1": 600000000,
+        //                    "2": 500000000,
+        //                    "3": 350000000,
+        //                    "5": 200000000,
+        //                    "10": 100000000,
+        //                    "20": 10000000,
+        //                    "50": 1000000,
+        //                    "100": 200000
+        //                },
+        //                "max_leverage": 100,
+        //                "funding_interval_minutes": 480
+        //            }
+        //        ]
+        //    }
         //
         const data: Dict[] = this.safeList (response, 'result', []);
         return this.parseFundingRates (data, symbolsNormalized);
@@ -3608,50 +3606,60 @@ export default class whitebit extends Exchange {
 
     override parseFundingRate (contract: NullableDict, market: Market = undefined): FundingRate {
         //
-        // {
-        //     "ticker_id":"ADA_PERP",
-        //     "stock_currency":"ADA",
-        //     "money_currency":"USDT",
-        //     "last_price":"0.296708",
-        //     "stock_volume":"7982130",
-        //     "money_volume":"2345758.29189",
-        //     "bid":"0.296608",
-        //     "ask":"0.296758",
-        //     "high":"0.298338",
-        //     "low":"0.290171",
-        //     "product_type":"Perpetual",
-        //     "open_interest":"46533000",
-        //     "index_price":"0.29659",
-        //     "index_name":"Cardano",
-        //     "index_currency":"ADA",
-        //     "funding_rate":"0.0001",
-        //     "next_funding_rate_timestamp":"1691193600000",
-        //     "brackets":{
-        //        "1":"0",
-        //        "2":"0",
-        //        "3":"0",
-        //        "5":"0",
-        //        "10":"0",
-        //        "20":"0",
-        //        "50":"-10000",
-        //        "100":"-5000"
-        //     },
-        //     "max_leverage":"100"
-        //  }
+        //    {
+        //        "ticker_id": "BTC_PERP",
+        //        "stock_currency": "BTC",
+        //        "money_currency": "USDT",
+        //        "last_price": "50851.4",
+        //        "stock_volume": "64970.141",
+        //        "money_volume": "3273344849.9935",
+        //        "bid": "50852.7",
+        //        "ask": "50852.8",
+        //        "high": "51715",
+        //        "low": "48170.8",
+        //        "product_type": "Perpetual",
+        //        "open_interest": "23840.772",
+        //        "mark_price": "50852",
+        //        "index_price": "50865.4",
+        //        "index_name": "Bitcoin",
+        //        "index_currency": "BTC",
+        //        "funding_rate": "0.00004919",
+        //        "funding_cap": "0.00375",
+        //        "funding_floor": "-0.00375",
+        //        "next_funding_rate_timestamp": "1798732800000",
+        //        "brackets": {
+        //            "1": 600000000,
+        //            "2": 500000000,
+        //            "3": 350000000,
+        //            "5": 200000000,
+        //            "10": 100000000,
+        //            "20": 10000000,
+        //            "50": 1000000,
+        //            "100": 200000
+        //        },
+        //        "max_leverage": 100,
+        //        "funding_interval_minutes": 480
+        //    }
         //
         const marketId = this.safeString (contract, 'ticker_id');
         const symbol = this.safeSymbol (marketId, market);
-        const markPrice = this.safeNumber (contract, 'markPrice');
-        const indexPrice = this.safeNumber (contract, 'indexPrice');
-        const interestRate = this.safeNumber (contract, 'interestRate');
+        const markPrice = this.safeNumber (contract, 'mark_price');
+        const indexPrice = this.safeNumber (contract, 'index_price');
         const fundingRate = this.safeNumber (contract, 'funding_rate');
         const fundingTime = this.safeInteger (contract, 'next_funding_rate_timestamp');
+        const fundingIntervalMinutes = this.safeInteger (contract, 'funding_interval_minutes');
+        let interval: Str = undefined;
+        // the venue reports minutes, and a sub-hour value has no unified spelling
+        if ((fundingIntervalMinutes !== undefined) && (fundingIntervalMinutes >= 60)) {
+            const hours = this.parseToInt (fundingIntervalMinutes / 60);
+            interval = hours.toString () + 'h';
+        }
         return {
             'info': contract,
             'symbol': symbol,
             'markPrice': markPrice,
             'indexPrice': indexPrice,
-            'interestRate': interestRate,
+            'interestRate': undefined,
             'timestamp': undefined,
             'datetime': undefined,
             'fundingRate': fundingRate,
@@ -3663,7 +3671,7 @@ export default class whitebit extends Exchange {
             'previousFundingRate': undefined,
             'previousFundingTimestamp': undefined,
             'previousFundingDatetime': undefined,
-            'interval': undefined,
+            'interval': interval,
         } as FundingRate;
     }
 
