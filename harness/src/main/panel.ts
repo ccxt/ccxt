@@ -30,7 +30,7 @@ const BRIDGE = `
     if (m.type === 'result') { const c = calls.get(m.id); calls.delete(m.id); if (c) m.error ? c.reject(new Error(m.error)) : c.resolve(m.result); }
     if (m.type === 'data') for (const cb of feeds.get(m.topic) || []) cb(m.value);
     if (m.type === 'metric') for (const cb of metricFeeds.get(m.id) || []) cb(m.values, m.time);
-    if (m.type === 'measure') { const d = document.scrollingElement || document.body; send({ type: 'size', height: d.scrollHeight, seen: d.clientHeight, width: d.scrollWidth, seenWidth: d.clientWidth, blank: !document.body.innerText.trim() && !document.body.querySelector('canvas,svg,img,video,iframe,input,button') }); }
+    if (m.type === 'measure') { const d = document.scrollingElement || document.body; send({ type: 'size', height: d.scrollHeight, seen: d.clientHeight, width: d.scrollWidth, seenWidth: d.clientWidth, film: [...document.querySelectorAll('video')].some((v) => v.readyState < 2), page: Boolean(document.querySelector('iframe')), blank: !document.body.innerText.trim() && !document.body.querySelector('canvas,svg,img,video,iframe,input,button') }); }
     if (m.type === 'theme') { const d = document.documentElement; d.dataset.theme = m.theme; d.removeAttribute('style'); for (const k in m.vars) d.style.setProperty(k, m.vars[k]); }
   });
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();

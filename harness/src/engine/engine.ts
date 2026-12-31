@@ -36,7 +36,7 @@ import { Watches } from './watches';
 
 const APPROVAL_MS = 10 * 60_000;
 
-const LOOK_MS = 15_000;
+const LOOK_MS = 25_000;
 export const PAPER_LIMITS: Limits = { mode: 'auto', maxOrderUsd: 5000, maxDailyUsd: 1_000_000, maxDailyLossUsd: 2000, maxOrdersPerMinute: 60, maxLeverage: 10, allowedSymbols: [] };
 /** Real accounts start strict. The user loosens them on purpose. */
 export const LIVE_LIMITS: Limits = { mode: 'ask', maxOrderUsd: 25, maxDailyUsd: 250, maxDailyLossUsd: 25, maxOrdersPerMinute: 10, maxLeverage: 3, allowedSymbols: [] };

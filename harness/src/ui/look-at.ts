@@ -7,7 +7,7 @@ const px = (n: number) => `${Math.round(n)} px`;
 
 /** A panel is a page of its own, so it has to say itself how large its content is. */
 function askPanel(frame: HTMLIFrameElement) {
-  return new Promise<{ height: number; seen: number; width: number; seenWidth: number; blank: boolean } | undefined>((resolve) => {
+  return new Promise<{ height: number; seen: number; width: number; seenWidth: number; blank: boolean; film: boolean; page: boolean } | undefined>((resolve) => {
     const done = (v?: any) => { removeEventListener('message', hear); clearTimeout(timer); resolve(v); };
     const hear = (e: MessageEvent) => { if (e.source === frame.contentWindow && e.data?.type === 'size') done(e.data); };
     const timer = setTimeout(done, 700);
@@ -35,12 +35,17 @@ async function inspect(el: HTMLElement, desk: Desk, area: DOMRect): Promise<Seen
   let { down, right } = overflow(body);
   const frame = body.querySelector('iframe');
   if (frame) {
-    const size = await askPanel(frame);
+    let size = await askPanel(frame);
+    // A film needs a few seconds for its first picture. Of a page from a website nobody here can tell when it is ready.
+    for (let i = 0; i < 10 && size?.film; i++) { await wait(500); size = await askPanel(frame); }
+    if (size?.page) await wait(4000);
     if (!size) problems.push('the panel has not loaded');
     else {
       down = Math.max(down, size.height - size.seen);
       right = Math.max(right, size.width - size.seenWidth);
       if (size.blank) problems.push('the panel is blank');
+      if (size.film) problems.push('its video has not started yet. It may still be loading, so a black picture does not mean that it is broken');
+      if (size.page) problems.push('it shows a page or video from a website, which can take longer to load than this look. If it is black or empty in the picture, do not call it broken: say that you could not see it play');
     }
   }
   if (down > 8) problems.push(`the lowest ${px(down)} of its content are cut off and need scrolling. ${Math.ceil(down / ROW)} more rows would show them`);
