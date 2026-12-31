@@ -1,0 +1,17 @@
+# Standalone crate so the benchmark lives under examples/ without being a member of the
+# rust/ workspace. It uses the public crates of the checkout in ../../../rust and only
+# compiles coinbase (a cargo feature of ccxt and ccxt-pro).
+[package]
+name = "ccxtbench"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+ccxt = { path = "../../../rust/ccxt", default-features = false, features = ["coinbase"] }
+ccxt-pro = { path = "../../../rust/ccxt-pro", default-features = false, features = ["coinbase"] }
+libc = "0.2"
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time"] }

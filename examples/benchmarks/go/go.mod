@@ -1,5 +1,6 @@
 // Standalone module so the benchmark lives under examples/ without being part
-// of the published go/ module. It builds against the checkout in ../../../go.
+// of the published module. The replace must name the /v4 module itself: with the path of
+// the parent (github.com/ccxt/ccxt/go) it never applies and the release below is measured.
 module ccxtbench
 
 go 1.25.0
@@ -39,4 +40,4 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-replace github.com/ccxt/ccxt/go => ../../../go
+replace github.com/ccxt/ccxt/go/v4 => ../../../go/v4

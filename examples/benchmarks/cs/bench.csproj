@@ -6,8 +6,12 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>ccxtbench</AssemblyName>
     <RootNamespace>ccxtbench</RootNamespace>
+    <!-- run on a newer runtime when .NET 8 is not installed -->
+    <RollForward>Major</RollForward>
+    <!-- the ccxt checkout to measure: -p:CcxtCheckout=/path/to/ccxt -->
+    <CcxtCheckout Condition="'$(CcxtCheckout)' == ''">$(MSBuildThisFileDirectory)../../..</CcxtCheckout>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../cs/ccxt/ccxt.csproj" />
+    <ProjectReference Include="$(CcxtCheckout)/cs/ccxt/ccxt.csproj" />
   </ItemGroup>
 </Project>
