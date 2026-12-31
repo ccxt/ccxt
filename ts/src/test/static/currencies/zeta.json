@@ -1,0 +1,46 @@
+{
+    "USD": {
+        "id": "USD",
+        "code": "USD",
+        "precision": null,
+        "fees": {},
+        "networks": {},
+        "limits": {
+            "deposit": {},
+            "withdraw": {}
+        }
+    },
+    "EUR": {
+        "id": "EUR",
+        "code": "EUR",
+        "precision": null,
+        "fees": {},
+        "networks": {},
+        "limits": {
+            "deposit": {},
+            "withdraw": {}
+        }
+    },
+    "BTC": {
+        "id": "BTC",
+        "code": "BTC",
+        "precision": null,
+        "fees": {},
+        "networks": {},
+        "limits": {
+            "deposit": {},
+            "withdraw": {}
+        }
+    },
+    "XAU": {
+        "id": "XAU",
+        "code": "XAU",
+        "precision": null,
+        "fees": {},
+        "networks": {},
+        "limits": {
+            "deposit": {},
+            "withdraw": {}
+        }
+    }
+}
