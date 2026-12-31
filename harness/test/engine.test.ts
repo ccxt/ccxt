@@ -165,7 +165,7 @@ after(async () => {
   setTimeout(() => process.exit(), 200).unref();
 });
 
-function setup(live: Partial<Limits> = {}) {
+function setup(live: Partial<Limits> = {}, env: 'live' | 'paper' = 'live') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-'));
   const events: [string, any][] = [];
   const engine = new Engine(dir, {}, path.join(import.meta.dirname, '../playbooks'), (e, p) => events.push([e, p]));
@@ -184,7 +184,7 @@ function setup(live: Partial<Limits> = {}) {
     cancel: async () => {}, status: async () => ({ exchangeId: '', status: 'filled' as const, filled: 0, feeUsd: 0 }),
     state: async () => ({ balances: [{ asset: 'USDT', total: broker.usdt, free: broker.usdt }], positions: [], open: [] }), close: async () => {},
   };
-  const config = { id: 'live', name: 'Real', exchange: 'okx', env: 'live' as const, limits: { ...LIVE_LIMITS, ...live } };
+  const config = { id: 'live', name: 'Real', exchange: 'okx', env, limits: { ...LIVE_LIMITS, ...live } };
   engine.settings.accounts.push(config);
   engine.orders.accounts.set('live', { config, broker, refreshed: 0 });
   const ask = async () => { for (let i = 0; i < 100; i++) { const a = engine.snapshot().approvals[0]; if (a) return a; await new Promise((r) => setTimeout(r, 10)); } throw new Error('no approval was requested'); };
@@ -203,6 +203,20 @@ test('a real account asks, and a no means nothing is sent', async () => {
   t.engine.rpc.decide({ id: (await t.ask()).id, ok: true });
   assert.equal((await yes)[0].status, 'filled');
   assert.equal(t.placed.length, 1);
+});
+test('a paper account set to ask also asks, for the AI and for strategies', async () => {
+  const t = setup({}, 'paper');
+  await t.ready;
+  for (const kind of ['agent', 'strategy'] as const) {
+    const no = t.buy(0.2, { kind });
+    t.engine.rpc.decide({ id: (await t.ask()).id, ok: false });
+    await assert.rejects(no, /did not approve/);
+  }
+  assert.equal(t.placed.length, 0);
+  await t.buy(0.2, { kind: 'user' });
+  t.engine.settings.accounts.find((a) => a.id === 'live')!.limits.mode = 'auto';
+  await t.buy(0.05, { tainted: true });
+  assert.equal(t.placed.length, 2, 'by hand and on automatic nothing asks');
 });
 test('the price is checked again after approval', async () => {
   const t = setup();

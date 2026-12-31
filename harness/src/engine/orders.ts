@@ -320,9 +320,8 @@ export class Orders {
     };
     try {
       await checkAll();
-      const live = legs.filter((l) => l.account.config.env !== 'paper');
       // A person who places an order by hand has already decided.
-      const needsClick = origin.kind !== 'user' && (asked.length > 0 || live.some((l) => l.account.config.limits.mode === 'ask' || (l.account.config.env === 'live' && (Boolean(origin.tainted) || l.intent.exchangeParams !== undefined))));
+      const needsClick = origin.kind !== 'user' && (asked.length > 0 || legs.some((l) => l.account.config.limits.mode === 'ask' || (l.account.config.env === 'live' && (Boolean(origin.tainted) || l.intent.exchangeParams !== undefined))));
       if (needsClick) {
         // Do not hold the account while a person decides: their own orders must still get through.
         this.pending = this.pending.filter((p) => !reserved.includes(p));
