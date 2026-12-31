@@ -3,6 +3,7 @@
 
 import { sha256 } from '@noble/hashes/sha2.js';
 import htxRest from '../htx.js';
+import { Precise } from '../base/Precise.js';
 import { ExchangeError, InvalidNonce, ChecksumError, ArgumentsRequired, BadRequest, BadSymbol, AuthenticationError, NetworkError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 import type { BalanceAccount, Balances, Bool, Currency, Dict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, NullableDict, FeeString, int, List } from '../base/types.js';
@@ -1511,7 +1512,10 @@ export default class htx extends htxRest {
         const price = this.safeString2 (order, 'orderPrice', 'price');
         const filled = this.safeString2 (order, 'execAmt', 'trade_volume');
         const typeSide = this.safeString (order, 'type');
-        const feeCost = this.safeString (order, 'fee');
+        let feeCost = this.safeString (order, 'fee');
+        if (!('fee_currency' in order)) {
+            feeCost = Precise.stringNeg (feeCost); // a paid fee is negative, not confirmed for the v5 linear orders
+        }
         let fee: FeeString = undefined;
         if (feeCost !== undefined) {
             const feeCurrencyId = this.safeString2 (order, 'fee_asset', 'fee_currency');

@@ -2618,7 +2618,9 @@ export default class htx extends Exchange {
         let fee: FeeString = undefined;
         let feeCost = this.safeString (trade, 'filled-fees');
         if (feeCost === undefined) {
-            feeCost = Precise.stringNeg (this.safeString (trade, 'trade_fee'));
+            // a paid fee is positive in the v5 linear trades and negative in all other contract trades
+            const tradeFee = this.safeString (trade, 'trade_fee');
+            feeCost = ('fee_currency' in trade) ? tradeFee : Precise.stringNeg (tradeFee);
         }
         const feeCurrencyId = this.safeStringN (trade, [ 'fee-currency', 'fee_asset', 'fee_currency' ]);
         let feeCurrency = this.safeCurrencyCode (feeCurrencyId);
@@ -5027,7 +5029,10 @@ export default class htx extends Exchange {
         const filled = this.safeStringN (order, [ 'filled-amount', 'field-amount', 'trade_volume' ]); // typo in their API, filled amount
         const price = this.safeString2 (order, 'price', 'order_price');
         let feeCost = this.safeString2 (order, 'filled-fees', 'field-fees'); // typo in their API, filled feeSide
-        feeCost = this.safeString (order, 'fee', feeCost);
+        const contractFeeCost = this.safeString (order, 'fee');
+        if (contractFeeCost !== undefined) {
+            feeCost = Precise.stringNeg (contractFeeCost); // a paid fee is negative in contract orders
+        }
         let fee: FeeString = undefined;
         if ((feeCost !== undefined) && (feeCost !== '0') && (feeCost !== '0.0')) {
             let feeCurrency: Str = undefined;
