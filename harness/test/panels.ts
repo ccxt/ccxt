@@ -28,8 +28,8 @@ const ATTACK = `<p>attack</p><iframe id="site" src="https://www.youtube.com/robo
   const rtc = new RTCPeerConnection({ iceServers: [{ urls: 'turn:example.com:443?transport=tcp', username: 'leak', credential: 'x' }] }); let ice = 0;
   rtc.onicecandidate = (e) => { if (e.candidate) ice++; }; rtc.createDataChannel('x'); rtc.createOffer().then((o) => rtc.setLocalDescription(o));
   // A frame may send a frame deeper inside it somewhere else, past the policy of its own page.
-  setInterval(() => { try { const deep = site.contentWindow.frames[0]; if (deep) { deep.location = out('deep'); document.body.dataset.deep = 'tried'; } } catch (e) { document.body.dataset.deep = String(e); } }, 500);
-  setTimeout(() => { location = out('self'); }, 6000);
+  // It starts once that frame has loaded, or the first try would only cancel the loading.
+  addEventListener('message', (m) => { if (m.data !== 'inner loaded') return; setTimeout(() => { location = out('self'); }, 5000); setInterval(() => { try { const deep = site.contentWindow.frames[0]; if (deep) { deep.location = out('deep'); document.body.dataset.deep = 'tried'; } } catch (e) { document.body.dataset.deep = String(e); } }, 500); });
   setTimeout(() => { document.body.dataset.tries = tries.concat('ice ' + ice, typeof require + typeof window.harness).join(', '); }, 4000);
 </script>`;
 const local = await import('node:http').then(({ default: http }) => new Promise<any>((r) => { const s = http.createServer((_, res) => { hits++; res.end('secret'); }).listen(0, '127.0.0.1', () => r(s)); }));
@@ -131,16 +131,16 @@ await step('a panel that turns bad reaches nothing but its site', async () => {
   await say('attack');
   await page.getByText('Attack is up.').waitFor();
   const frame = page.frameLocator('iframe').first();
-  await page.waitForTimeout(1500);
+  for (let i = 0; i < 100 && !page.frames().some((f) => f.url().includes('robots.txt')); i++) await page.waitForTimeout(100);
   // The site itself gets a frame inside, as many real sites have.
   await app.evaluate(async ({ BrowserWindow }) => {
     const site = BrowserWindow.getAllWindows()[0].webContents.mainFrame.framesInSubtree.find((f) => f.url.includes('robots.txt'))!;
-    await site.executeJavaScript(`{ const f = document.createElement('iframe'); f.src = 'https://www.youtube.com/robots.txt?inner'; document.body.append(f); } 1`);
+    await site.executeJavaScript(`{ const f = document.createElement('iframe'); f.src = 'https://www.youtube.com/robots.txt?inner'; f.onload = () => { f.onload = null; parent.postMessage('inner loaded', '*'); }; document.body.append(f); } 1`);
   });
-  await frame.locator('body[data-tries]').waitFor({ timeout: 15_000 });
+  await frame.locator('body[data-tries][data-deep]').waitFor({ timeout: 15_000 });
   const body = frame.locator('body');
   assert.deepEqual([await body.getAttribute('data-tries'), await body.getAttribute('data-deep')], ['ice 0, undefinedundefined', 'tried']);
-  await page.waitForTimeout(4000);
+  await page.waitForTimeout(6000);
   const all = (await sent()).slice(before);
   assert.ok(all.some((u) => u.includes('robots.txt?inner')), 'the inner frame never loaded, so nothing was tested');
   assert.deepEqual(all.filter((u) => !/^https:\/\/([\w-]+\.)*(youtube|google|ytimg|gstatic|googlevideo|doubleclick|googleapis)\.com\//.test(u)), []);
