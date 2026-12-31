@@ -168,7 +168,7 @@ export function LimitsDialog({ ask }: { ask: LimitsAsk }) {
         <h2>Limits of {account.name}{account.env === 'live' && <> <span className="tag live">Real money</span></>}</h2>
         <div className="why"><p>{ask.reason}</p>{ask.limit && <small>Stopped by: {LIMIT_NAMES[ask.limit]}{ask.needed && `. Needed: ${ask.needed}`}</small>}</div>
         {ask.outside && <p className="warn">The AI has read text from outside in this chat, such as news or a file. Make sure this is something you asked for.</p>}
-        <LimitFields limits={limits} onChange={setLimits} needs={ask.limit} />
+        <LimitFields limits={limits} onChange={setLimits} needs={ask.limit} account={ask.account} />
         <p className="muted">Nothing is filled in for you, and the AI cannot change these. A new limit stays until you change it again.</p>
         {error && <p className="error">{error}</p>}
         <div className="bar"><button className="primary" disabled={busy || !ready}>Save limits</button><button type="button" onClick={done}>Leave them as they are</button></div>

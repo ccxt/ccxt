@@ -105,9 +105,9 @@ export interface LimitsAsk {
   id: string;
   deskId: string;
   account: string;
-  limit?: keyof Limits;
+  limit?: keyof typeof LIMIT_NAMES;
   needed?: string;
   reason: string;
   outside: boolean;
 }
-export const LIMIT_NAMES: Record<keyof Limits, string> = { mode: 'Orders from the AI and its strategies', maxOrderUsd: 'Largest order, $', maxDailyUsd: 'Traded per day, $', maxDailyLossUsd: 'Stop after losing, $', maxOrdersPerMinute: 'Orders a minute', maxLeverage: 'Largest leverage', allowedSymbols: 'Only these markets' };
+export const LIMIT_NAMES: Record<Exclude<keyof Limits, 'lossCount'>, string> = { mode: 'Orders from the AI and its strategies', maxOrderUsd: 'Largest order, $', maxDailyUsd: 'Traded per day, $', maxDailyLossUsd: 'Stop after losing, $', totalLossUsd: 'Close everything after losing, $', maxOrdersPerMinute: 'Orders a minute', maxLeverage: 'Largest leverage', allowedSymbols: 'Only these markets' };

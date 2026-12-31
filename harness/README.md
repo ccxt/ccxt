@@ -67,6 +67,7 @@ Settings, Phone connects a Telegram bot that you create yourself. The app sends 
 ## Safety
 
 - **Keys** are encrypted by the operating system (Keychain, DPAPI or the Linux keyring). They go to the engine process and to the exchange. The AI, the window and strategy code never receive them. On a Linux desktop with no keyring they are kept in memory only, and the app says so. There is no withdraw or transfer function, but create keys without withdrawal permission anyway.
+- **A total-loss stop**, off until you set an amount. Once an account has lost that much since the count began, on two complete readings in a row, the app closes all its contracts, sells the coins the app itself bought, cancels their orders, stops its strategies and refuses anything new, yours included, until you start the count again. It keeps trying after a restart, and tells you what it could not close. It cannot tell a withdrawal from a loss, so start the count again after moving money. It works only while the app runs, and a fast market can cost more than the amount you set. Not available yet for real prediction market accounts.
 - **Real and testnet accounts start strict**: every AI or strategy order asks you, $25 an order, $250 a day, stop after a $25 loss. Only you can change this. The limits are kept in the same protected storage as the keys, so editing a file does not change them. When a limit refuses your order, the AI can open the window where you change it, but it cannot fill it in or save it.
 - **Halt trading** stops every strategy, cancels open orders and declines pending approvals. Stop and target orders that protect a position stay. The AI can halt. Only you can resume. Positions are left as they are.
 - **Outside text** (news, MCP results, market titles, files you attach) is marked as untrusted. Once a workspace has read any, the AI's own real-money orders there ask you, even on automatic.
@@ -109,6 +110,7 @@ Apple silicon Macs, Windows (x64) and the Linux AppImage (x64) update themselves
 ## Tests
 
 ```bash
+npm run test:xperp   # total-loss stop and X-Perps on an OKX Europe demo account, needs its key
 npm test             # offline: limits, approvals, sandbox, backtest, AI loop, MCP, Telegram
 npm run test:live    # engine against live public prices, with paper money
 npm run test:panels  # what a panel can reach on the internet, with real sites
@@ -120,7 +122,7 @@ npm run test:app     # the real app, with a scripted model (Linux server: xvfb-r
 
 ## Limits to know about
 
-- OKX accounts from Europe are the exchange `myokx`, and trade USDC or EUR markets rather than USDT.
+- OKX accounts from Europe are the exchange `myokx`, and trade USDC or EUR markets rather than USDT. Their contracts are X-Perps such as `BTC/USD:USD-310404`: they pay funding, settle in USD and allow up to 10x for private customers. A paper account needs USD to trade them. OKX only offers them to accounts it has approved for contracts. Placing one on a real or demo account is untested.
 - Candle backtests rebuild order books from closes, so they say little about arbitrage and market making. Use recordings for those.
 - Recordings start when you start them, and have gaps while the app is closed or the computer sleeps. They hold the best 20 price levels unless the AI asks for up to 50. The files follow [docs/recording-format.md](docs/recording-format.md), so data from other sources can be replayed too.
 - Replays handle every order type in the table above, but not leverage, hedge mode, iceberg orders or expiry times. Stops fire on the middle of the recorded book. Replays ignore the effect of your own orders on other traders, use standard fees, and hold perpetuals at 1x.
@@ -130,5 +132,6 @@ npm run test:app     # the real app, with a scripted model (Linux server: xvfb-r
 - On a Mac, a build without an Apple Developer ID counts as a new app after each update, so macOS asks for the password once. Choose Always Allow.
 - The journal uses average cost for each trader, so its split can differ from an exchange that uses first in, first out. Coins you sent in or held before have no known cost: selling them is listed as missing, not counted as profit.
 - Some sites, such as Twitch and many news pages, refuse to be shown inside another app. Allowing them does not change that.
-- When the app restarts, strategies stay stopped until you start them.
+- When the app restarts, strategies stay stopped until you start them, unless you turn on Settings, General, Start running strategies again. The same page can keep the computer awake while a strategy runs. A closed laptop lid still puts it to sleep.
+- OKX includes open profit in its balances, and the app takes it out so that it counts once. Other exchanges that do the same show open profit twice in the value of the account.
 - Two-exchange arbitrage needs money already on both exchanges. The app does not move funds.

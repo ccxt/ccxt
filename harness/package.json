@@ -14,6 +14,7 @@
     "test:app": "node build.mjs && tsx test/app.ts",
     "test:panels": "node build.mjs && tsx test/panels.ts",
     "test:account": "tsx test/account.ts",
+    "test:xperp": "tsx test/xperp.ts",
     "test:live": "tsx test/live.ts",
     "test:record": "tsx test/record.ts",
     "test:update": "tsx test/update.ts",

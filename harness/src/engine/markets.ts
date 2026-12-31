@@ -130,7 +130,7 @@ export class Markets {
     if (m.prediction) return { ...none, market: 'prediction', known: true };
     const ex = await this.exchange(exchange);
     const f = ex.featureValue(symbol, 'createOrder');
-    const facts = { market: m.type, contractSize: m.contractSize, settle: m.settle, inverse: m.inverse, expiry: m.expiry, strike: m.strike, optionType: m.optionType, minAmount: m.limits?.amount?.min, maxLeverage: m.limits?.leverage?.max } as const;
+    const facts = { market: m.type, contractSize: m.contractSize, settle: m.settle, inverse: m.inverse, expiry: m.expiry, strike: m.strike, optionType: m.optionType, minAmount: m.limits?.amount?.min, maxLeverage: maxLeverage(exchange, m), funding: perpetual(m) || undefined } as const;
     const derivative = m.type === 'swap' || m.type === 'future';
     const leverage = derivative && Boolean(ex.has.setLeverage);
     // Only OKX is known to take both exits in one order. Others would drop one of them without a word.
@@ -359,6 +359,12 @@ export class Markets {
     await Promise.allSettled([...this.exchanges.values()].map(async (p) => (await p).close?.()));
   }
 }
+
+/** Pays funding and is meant to be held. OKX Europe's X-Perps are listed as futures that end in five years. */
+export const perpetual = (m: any) => Boolean(m?.swap || m?.info?.ruleType === 'xperp');
+
+/** OKX lists 50x on some X-Perps, but gives private customers in Europe up to 10x (okx.com/en-eu/x-perps, December 2026). */
+const maxLeverage = (exchange: string, m: any): number | undefined => (exchange === 'myokx' && m.contract && !m.option ? Math.min(10, m.limits?.leverage?.max ?? 10) : m.limits?.leverage?.max);
 
 export async function rerouted(ex: any, route: Route) {
   if (ex.id !== 'interactivebrokers') Object.assign(ex, { httpsProxy: route.httpsProxy, wssProxy: route.wssProxy });

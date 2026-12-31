@@ -3,6 +3,7 @@ import type { BacktestResult, BacktestStats, InputSpec, OrderIntent, ReplayResul
 import { conditionsOf, isWaiting, readIntent } from '../shared/order';
 import { exitWaits, fired, levelOf, waitsOf, type Wait } from './triggers';
 import type { Candle, Markets } from './markets';
+import { lossText } from './lossstop';
 import type { Origin, Orders } from './orders';
 import type { Recorder } from './recorder';
 import { runReplay } from './replay';
@@ -23,6 +24,8 @@ export interface StrategyHooks {
   changed(): void;
   metrics(id: string, time: number, metrics: Record<string, number>): void;
   halted(): boolean;
+  /** The user wants strategies that were running to start again with the app. */
+  resumes?(): boolean;
   stopped?(view: StrategyView): void;
   /** What is drawn on a market in this desk, with the prices its lines stand for now. */
   drawings?(deskId: string, exchange: string, symbol: string): unknown[];
@@ -51,13 +54,65 @@ export class Strategies {
   readonly views = new Map<string, StrategyView>();
   readonly history = new Map<string, [number, Record<string, number>][]>();
   private running = new Map<string, Running>();
+  /** Were running when the app closed, and wait to start again. */
+  private interrupted = new Set<string>();
+  private closed = false;
 
   constructor(private store: Store, private markets: Markets, private orders: Orders, private hooks: StrategyHooks, private recorder?: Recorder) {
     for (const file of store.list('strategies').filter((f) => f.endsWith('.json'))) {
       const spec = store.read<StrategyView | undefined>(`strategies/${file}`, undefined);
-      // Nothing resumes by itself after a restart: the market has moved and the user should choose.
-      if (spec) this.views.set(spec.id, { ...spec, status: spec.status === 'running' ? 'stopped' : spec.status, error: spec.status === 'running' ? 'Stopped because the app was closed' : spec.error });
+      if (!spec) continue;
+      this.views.set(spec.id, spec);
+      if (spec.status !== 'running') continue;
+      // Nothing resumes by itself after a restart unless the user chose that: the market has moved.
+      const resumes = Boolean(hooks.resumes?.());
+      Object.assign(spec, { status: 'stopped', error: resumes ? 'The app was closed. Waiting for prices and accounts to start again' : 'Stopped because the app was closed' });
+      if (resumes) this.interrupted.add(spec.id); // its file still says running, in case the app closes again before that
+      else store.write(`strategies/${spec.id}.json`, spec);
     }
+  }
+
+  /** Starts what was running again, each once its accounts and prices answer. */
+  async resume(patience = 5 * MINUTE, every = 5000) {
+    if (!this.interrupted.size) return;
+    // A strategy that takes the engine down would do so again and again.
+    const times = this.store.read<number[]>('resumed.json', []).filter((t) => t > Date.now() - 30 * MINUTE);
+    const looping = times.length >= 3;
+    this.store.write('resumed.json', [...times, Date.now()]);
+    const until = Date.now() + patience;
+    const started: string[] = [];
+    const failed: string[] = [];
+    await Promise.all([...this.interrupted].map(async (id) => {
+      let why = 'The app closed or stopped several times within half an hour';
+      while (!looping) {
+        try {
+          const view = this.views.get(id);
+          if (!view || !this.interrupted.has(id)) return; // stopped, started or removed in the meantime
+          for (const a of view.accounts) {
+            const { config, view: seen, error } = this.orders.find(a);
+            if (!seen || error) throw new Error(`${config.name} does not answer${error ? `: ${error}` : ''}`);
+          }
+          await this.context(view);
+          if (this.closed || !this.interrupted.has(id)) return;
+          await this.start(id);
+          started.push(view.name);
+          return;
+        } catch (e: any) {
+          why = String(e.message).slice(0, 300);
+        }
+        if (Date.now() >= until) break;
+        await new Promise((r) => setTimeout(r, every).unref());
+        if (this.closed) return;
+      }
+      const view = this.views.get(id);
+      if (!view || !this.interrupted.delete(id)) return;
+      failed.push(`${view.name}: ${why}`);
+      view.error = `Not started again after the app was closed. ${why}`;
+      this.persist(view);
+    }));
+    if (this.closed) return;
+    if (started.length) this.hooks.notice('info', 'Strategies started again', `The app was closed and is open again. Running: ${started.join(', ')}.`);
+    if (failed.length) this.hooks.notice('critical', 'Not every strategy started again', failed.join('. '));
   }
 
   private persist(view: StrategyView) {
@@ -123,11 +178,16 @@ export class Strategies {
     const view = this.get(id);
     if (this.running.has(view.id)) return view;
     if (this.hooks.halted()) throw new Error('Trading is halted. Only the user can resume it.');
+    for (const a of view.accounts) {
+      const { name, limits } = this.orders.find(a).config;
+      if (limits.lossCount?.hit) throw new Error(`${name}: ${lossText(limits.lossCount.hit)}`);
+    }
     const box = await Sandbox.create(view.code);
     const saved = this.store.read<{ version?: number; state?: unknown }>(`strategies/${view.id}.state`, {});
     if (saved.version === view.version) box.setState(saved.state);
     const entry: Running = { box, busy: false, failures: 0, timer: setInterval(() => void this.tick(view.id), view.everySeconds * 1000) };
     this.running.set(view.id, entry);
+    this.interrupted.delete(view.id);
     Object.assign(view, { status: 'running', error: undefined, startedAt: Date.now() });
     this.persist(view);
     void this.tick(view.id);
@@ -138,6 +198,7 @@ export class Strategies {
     const view = this.get(id);
     const entry = this.running.get(view.id);
     const ran = Boolean(entry);
+    this.interrupted.delete(view.id);
     if (entry) {
       clearInterval(entry.timer);
       this.running.delete(view.id);
@@ -151,7 +212,11 @@ export class Strategies {
   }
 
   stopAll(why: string) {
-    for (const id of [...this.running.keys()]) this.stop(id, why);
+    for (const id of [...this.running.keys(), ...this.interrupted]) this.stop(id, why);
+  }
+
+  stopUsing(account: string, why: string) {
+    for (const id of [...this.running.keys(), ...this.interrupted]) if (this.get(id).accounts.includes(account)) this.stop(id, why);
   }
 
   async remove(id: string) {
@@ -387,6 +452,7 @@ export class Strategies {
   }
 
   close() {
+    this.closed = true;
     for (const [id, entry] of this.running) {
       clearInterval(entry.timer);
       const view = this.views.get(id)!;

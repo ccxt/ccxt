@@ -309,7 +309,7 @@ export function buildTools(host: ToolHost) {
     tool({
       name: 'paper_account',
       description: 'Create a paper account on an exchange, with simulated money and real live prices. One account trades one exchange, so an arbitrage between two needs two.',
-      input: z.object({ exchange: z.string(), name: z.string().max(40), start: z.record(z.string(), z.number().nonnegative()).describe('starting balances, e.g. {"USDT": 10000}') }),
+      input: z.object({ exchange: z.string(), name: z.string().max(40), start: z.record(z.string(), z.number().nonnegative()).describe('starting balances, e.g. {"USDT": 10000}. Contracts need the currency they settle in: USD for the X-Perps of myokx, such as BTC/USD:USD-310404') }),
       label: (a) => `Creating paper account ${a.name}`,
       run: async (a) => {
         if (!Markets.exists(a.exchange)) throw new Error(`Unknown exchange "${a.exchange}"`);
@@ -331,7 +331,7 @@ export function buildTools(host: ToolHost) {
     }),
     tool({
       name: 'order_types',
-      description: 'Which order types, time limits, leverage and margin modes one market takes, plus contract size, expiry and strike. Read it before using anything beyond plain market and limit orders, and before the first order in any contract.',
+      description: 'Which order types, time limits, leverage and margin modes one market takes, plus contract size, expiry and strike. Read it before using anything beyond plain market and limit orders, and before the first order in any contract. funding true means it pays funding like a perpetual, even if it has an expiry.',
       input: z.object({ exchange: z.string(), symbol: z.string() }),
       label: (a) => `Checking the order types for ${a.symbol}`,
       run: async (a) => {

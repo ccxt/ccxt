@@ -1,6 +1,6 @@
 import ccxt from 'ccxt';
 import type { Past, PastTrade } from './brokers';
-import { Markets } from './markets';
+import { Markets, perpetual } from './markets';
 
 const DAY = 86_400_000;
 /** Requests for one reading. CCXT spaces them, so this is a few minutes at most. */
@@ -142,7 +142,7 @@ export async function readPast(ex: any, exchange: string, since: number, symbols
   }
 
   const funding = new Map<string, Past['funding'][number]>();
-  const swaps = new Set([...[...trades.values()].map((t) => t.symbol), ...known].filter((s) => ex.markets?.[s]?.swap));
+  const swaps = new Set([...[...trades.values()].map((t) => t.symbol), ...known].filter((s) => perpetual(ex.markets?.[s])));
   if (swaps.size && !ex.has.fetchFundingHistory) missing.push('The exchange does not list funding payments, so they are not included.');
   else if (swaps.size) {
     const read = async (symbol: string | undefined, params: Record<string, unknown>, spec: any) => {
@@ -151,7 +151,7 @@ export async function readPast(ex: any, exchange: string, since: number, symbols
       const list = await sweep<any>((a, b) => ex.fetchFundingHistory(symbol, Math.floor(a), page, { ...params, until: Math.floor(b) }), (x) => `${x.symbol}|${x.id ?? x.timestamp}`, (x) => x.timestamp, { from: Math.max(since, spec?.daysBack ? now - spec.daysBack * DAY : 0), to: now, window, page }, budget);
       for (const x of list) if (x.symbol && Number.isFinite(x.amount)) funding.set(`funding|${x.symbol}|${x.timestamp}|${x.id ?? ''}`, { id: `funding|${x.symbol}|${x.timestamp}|${x.id ?? ''}`, time: x.timestamp, symbol: x.symbol, amount: Number(x.amount), currency: x.code ?? ex.markets[x.symbol]?.settle ?? 'USDT' });
     };
-    for (const [, features, params, match] of families.slice(1, 3)) {
+    for (const [, features, params, match] of families.slice(1)) {
       const mine = [...swaps].filter((s) => match(ex.markets[s]));
       if (!mine.length) continue;
       try {

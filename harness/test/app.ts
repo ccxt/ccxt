@@ -340,6 +340,34 @@ await step('settings and a testnet account', async () => {
   await page.getByRole('button', { name: 'Close' }).last().click();
   await page.keyboard.press('Escape');
 });
+await step('a paper account for X-Perps with a total-loss stop, which only the count button resets', async () => {
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Accounts and limits' }).click();
+  await page.getByRole('button', { name: 'Add an account' }).click();
+  await page.getByLabel('Exchange or prediction market').fill('myokx');
+  await page.getByLabel('Starting with').fill('5000');
+  assert.equal(await page.getByLabel('Currency').inputValue(), 'USD');
+  await page.getByLabel('Close everything after losing, $').fill('2500');
+  await page.getByLabel('Name', { exact: true }).fill('Paper OKX Europe');
+  await page.getByRole('button', { name: 'Save account' }).click();
+  const row = page.locator('.item', { hasText: 'Paper OKX Europe' });
+  await row.getByText('closes everything after losing $2,500').waitFor({ timeout: 30_000 });
+  await row.getByRole('button', { name: 'Edit' }).click();
+  await page.getByText(/Counted from \$5,000\.00/).waitFor({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Count again from now' }).scrollIntoViewIfNeeded();
+  await shot('22-total-loss');
+  await page.getByRole('button', { name: 'Count again from now' }).click();
+  await page.getByText(/Counted from \$5,000\.00/).waitFor();
+  await page.keyboard.press('Escape');
+  const found = await page.evaluate(() => window.harness.call('marketSearch', { exchange: 'myokx', query: 'BTC/USD:USD' })) as { symbol: string }[];
+  const symbol = found[0].symbol;
+  const [o] = await page.evaluate((symbol) => window.harness.call('order', { intent: { account: 'Paper OKX Europe', symbol, side: 'buy', type: 'market', amount: 10, leverage: 5 } }), symbol) as any[];
+  assert.equal(o.status, 'filled', o.error);
+  const over = await page.evaluate((symbol) => window.harness.call('order', { intent: { account: 'Paper OKX Europe', symbol, side: 'buy', type: 'market', amount: 10, leverage: 20 } }).then(() => 'taken', (e: Error) => e.message), symbol);
+  assert.match(String(over), /up to 10x/);
+  await page.evaluate((symbol) => window.harness.call('order', { intent: { account: 'Paper OKX Europe', symbol, side: 'sell', type: 'market', amount: 10, reduceOnly: true } }), symbol);
+  return `${symbol}, $${o.valueUsd.toFixed(2)}`;
+});
 await step('the ChatGPT plan is offered, and the sign-in can be cancelled', async () => {
   // Only up to the browser. The address is caught here, so nothing opens and OpenAI hears nothing.
   await app.evaluate(({ shell }) => { (globalThis as any).opened = []; shell.openExternal = async (url: string) => void (globalThis as any).opened.push(url); });
@@ -628,6 +656,32 @@ await step('everything is there after a restart, with strategies stopped', async
   }
   await app.close();
   return persistent ? 'saved keys were read back' : 'no keyring here, so keys were not saved';
+});
+await step('if the user chose it, strategies start again with the app, and keep the computer awake', async () => {
+  const awake = () => app.evaluate(({ powerSaveBlocker }) => [0, 1, 2, 3].some((i) => powerSaveBlocker.isStarted(i)));
+  ({ app, page, problems } = await launch());
+  await page.locator('.widget').first().waitFor({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'General' }).click();
+  await page.getByLabel(/Start running strategies again/).click();
+  await page.getByLabel(/Keep the computer awake/).click();
+  await page.locator('input:checked').nth(1).waitFor();
+  await shot('23-general');
+  await page.keyboard.press('Escape');
+  assert.equal(await awake(), false);
+  await page.evaluate(async () => { const s = await window.harness.call('snapshot') as any; await window.harness.call('strategyStart', { id: s.strategies.find((x: any) => x.name === 'ETH trend').id }); });
+  await page.waitForTimeout(500);
+  assert.equal(await awake(), true);
+  await app.close();
+  ({ app, page, problems } = await launch());
+  const running = () => page.evaluate(async () => ((await window.harness.call('snapshot')) as any).strategies.filter((x: any) => x.status === 'running').map((x: any) => x.name));
+  const from = Date.now();
+  while (!(await running()).length && Date.now() - from < 60_000) await page.waitForTimeout(300);
+  assert.deepEqual(await running(), ['ETH trend']);
+  assert.equal(await awake(), true);
+  const note = `started again after ${((Date.now() - from) / 1000).toFixed(1)} s`;
+  await app.close();
+  return note;
 });
 mock.close();
 fs.rmSync(data, { recursive: true, force: true });

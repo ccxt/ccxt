@@ -23,7 +23,7 @@ code, pre { font: 12px/1.55 'IBM Plex Mono', monospace; }
 code { background: var(--raised); padding: 1px 4px; border-radius: 3px; }
 pre { margin: 0; background: var(--back); border: 1px solid var(--line); border-radius: 5px; padding: 10px; overflow: auto; max-height: 340px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .num, th { font-family: var(--num-font); font-variant-numeric: tabular-nums; }
-.up { color: var(--up); } .down { color: var(--down); } .muted { color: var(--muted); } .grow { flex: 1; min-height: 0; min-width: 0; } .relative { position: relative; }
+.losscount { margin: -4px 0 14px; } .losscount p { margin: 0 0 6px; } .up { color: var(--up); } .down { color: var(--down); } .muted { color: var(--muted); } .grow { flex: 1; min-height: 0; min-width: 0; } .relative { position: relative; }
 .fill { width: 100%; height: 100%; } .column { display: flex; flex-direction: column; } .big { font-size: 19px; }
 .error { color: var(--down); overflow-wrap: anywhere; } .warn { color: var(--accent); } .empty { color: var(--muted); padding: 6px 0; } .center { display: grid; place-items: center; height: 100%; }
 .bar { display: flex; align-items: center; gap: 10px; }

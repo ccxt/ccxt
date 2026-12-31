@@ -1,5 +1,6 @@
 import { describeOrder, isExit, isTrailing, isWaiting } from '../shared/order';
-import type { AccountConfig, AccountView, Approval, Limits, OrderIntent, OrderRecord, OrderSupport, Settings } from '../shared/types';
+import type { AccountConfig, AccountView, Approval, Limits, LossCount, OrderIntent, OrderRecord, OrderSupport, Settings } from '../shared/types';
+import { lossText, LossStop } from './lossstop';
 import { ExchangeBroker, PaperBroker, walkBook, type Booked, type Broker, type BrokerState } from './brokers';
 import { Markets, type Book } from './markets';
 import type { Route } from './proxy';
@@ -129,6 +130,9 @@ export interface OrderHooks {
   order?(event: 'order_placed' | 'order_filled' | 'order_canceled' | 'order_rejected', record: OrderRecord): void;
   /** A paper account booked a fill or funding. */
   booked?(account: string, e: Booked): void;
+  /** The total-loss stop of an account changed what it remembers. Kept with the limits. */
+  lossCount?(account: string, count: LossCount): void;
+  stopStrategies?(account: string, why: string): void;
   /** For whoever looks after open orders and positions. */
   guard?: {
     flowed(account: string, symbol: string, signed: number): void;
@@ -152,6 +156,10 @@ export class Orders {
   /** How much of each order has been counted as filled. */
   private counted = new Map<string, number>();
   private told = new Map<string, OrderRecord['status']>();
+  /** What each asset was last worth, for the moments when nobody quotes it. */
+  private known: Record<string, { usd: number; time: number }>;
+  private knownSaved = 0;
+  readonly lossStop: LossStop;
 
   constructor(private store: Store, private markets: Markets, private hooks: OrderHooks) {
     const latest = new Map<string, OrderRecord>();
@@ -162,6 +170,18 @@ export class Orders {
       this.told.set(r.id, r.status);
     }
     this.dayStart = store.read('day-start.json', {});
+    this.known = store.read('last-prices.json', {});
+    this.lossStop = new LossStop({
+      config: (id) => this.accounts.get(id)?.config,
+      save: (id, lossCount) => {
+        this.updateLimits(id, { ...this.find(id).config.limits, lossCount });
+        this.hooks.lossCount?.(id, lossCount);
+      },
+      refresh: (id) => this.refresh(id),
+      flatten: (id) => this.flatten(id),
+      stopStrategies: (id, why) => this.hooks.stopStrategies?.(id, why),
+      notice: (level, title, text) => this.hooks.notice(level, title, text),
+    });
   }
 
   setAccount(config: AccountConfig, secrets: Record<string, string> = {}, route: Route = {}) {
@@ -185,6 +205,7 @@ export class Orders {
   async removeAccount(id: string) {
     await this.accounts.get(id)?.broker.close();
     this.accounts.delete(id);
+    this.lossStop.forget(id);
     this.hooks.changed('accounts');
   }
 
@@ -282,6 +303,8 @@ export class Orders {
   private check(account: Account, intent: OrderIntent, priced: Priced, origin: Origin) {
     const halted = this.hooks.settings().halted;
     if (halted && origin.kind !== 'user') throw new RiskError(`Trading is halted (${halted.reason}). Only the user can resume it.`);
+    const hit = account.config.limits.lossCount?.hit;
+    if (hit && !priced.reducing) throw new RiskError(lossText(hit));
     if (account.config.env !== 'paper' && !account.view) throw new RiskError(`${account.config.name} has not reported a balance yet${account.error ? ` (${account.error})` : ''}, so its limits cannot be checked.`);
     if (origin.closingOnly && !priced.reducing) throw new RiskError(`A hook may only send orders that close or protect something, and there is no ${intent.symbol} for this one.`);
     checkLimits(account.config.limits, { ...priced, symbol: intent.symbol }, this.usage(account));
@@ -434,31 +457,130 @@ export class Orders {
       const { id } = account.config;
       await this.refresh(id);
       if (account.error) failed.push(`${account.config.name}: ${account.error}`);
-      const open = account.state?.open ?? [];
-      // Some exchanges do not list every order. The ones sent from here are known anyway.
-      const unlisted = this.records.filter((r) => r.account === id && r.status === 'open' && r.exchangeId && !open.some((o) => o.exchangeId === r.exchangeId))
-        .map((r) => ({ exchangeId: r.exchangeId!, symbol: r.symbol, kind: r.kind, protective: isWaiting(r) && (isExit(r) || Boolean(r.reduceOnly) || (r.side === 'sell' && !r.symbol.includes(':') && isTrailing(r) && !r.marginMode)) }));
-      const wanted = [...open, ...unlisted].filter((o) => !o.protective);
-      kept += open.length + unlisted.length - wanted.length;
-      // All at once: every second a risky order stays open counts. CCXT spaces the requests as the exchange asks.
-      await Promise.all(wanted.map(async (o) => {
-        try {
-          this.hooks.guard?.canceling(o.exchangeId);
-          await account.broker.cancel(o.exchangeId, o.symbol, o.kind);
-          canceled++;
-        } catch (e: any) {
-          failed.push(`${account.config.name} ${o.symbol} ${o.exchangeId}: ${e.message}`);
-        }
-      }));
+      const done = await this.cancelOpen(account, (o) => !o.protective);
+      canceled += done.canceled;
+      kept += done.kept;
+      failed.push(...done.failed);
       await this.refresh(id);
     }));
     return { canceled, kept, failed };
   }
 
+  /** Every open order that is known, also those the exchange does not list but that were sent from here. */
+  private openOf(account: Account) {
+    const { id } = account.config;
+    const open = account.state?.open ?? [];
+    return [...open, ...this.records.filter((r) => r.account === id && r.status === 'open' && r.exchangeId && !open.some((o) => o.exchangeId === r.exchangeId))
+      .map((r) => ({ exchangeId: r.exchangeId!, symbol: r.symbol, kind: r.kind, protective: isWaiting(r) && (isExit(r) || Boolean(r.reduceOnly) || (r.side === 'sell' && !r.symbol.includes(':') && isTrailing(r) && !r.marginMode)) }))];
+  }
+
+  private async cancelOpen(account: Account, which: (o: { symbol: string; protective?: boolean }) => boolean) {
+    const all = this.openOf(account);
+    const wanted = all.filter(which);
+    const failed: string[] = [];
+    // All at once: every second a risky order stays open counts. CCXT spaces the requests as the exchange asks.
+    await Promise.all(wanted.map(async (o) => {
+      try {
+        this.hooks.guard?.canceling(o.exchangeId);
+        await account.broker.cancel(o.exchangeId, o.symbol, o.kind);
+      } catch (e: any) {
+        failed.push(`${account.config.name} ${o.symbol} ${o.exchangeId}: ${e.message}`);
+      }
+    }));
+    return { canceled: wanted.length - failed.length, kept: all.length - wanted.length, failed };
+  }
+
+  /** For the total-loss stop only: one try at closing all contracts and selling the coins this app bought since the count began. */
+  private async flatten(id: string): Promise<string[]> {
+    const account = this.find(id);
+    const release = await this.lock([id]);
+    try {
+      const read = async () => {
+        await this.refresh(id);
+        if (account.error) throw new Error(account.error);
+        if (account.state!.positionsFailed) throw new Error('the exchange did not say which positions are open');
+        return account.state!;
+      };
+      let state = await read();
+      await this.cancelOpen(account, (o) => !o.protective);
+      // Stops stay until their position is gone.
+      await Promise.all(state.positions.map((p) => this.leave(account, p.symbol, p.amount, { reduceOnly: p.symbol.includes(':') || undefined, marginMode: p.marginMode === 'isolated' ? 'isolated' : undefined, hedged: p.hedged })));
+      state = await read();
+      let coins = await this.boughtSince(account);
+      await this.cancelOpen(account, (o) => !o.protective || (o.symbol.includes(':') ? !state.positions.some((p) => p.symbol === o.symbol) : coins.some((c) => c.symbol === o.symbol)));
+      if (coins.length) {
+        await this.refresh(id); // what a stop had locked is free now
+        coins = await this.boughtSince(account);
+        for (const c of coins) await this.leave(account, c.symbol, c.amount);
+      }
+      state = await read();
+      return [
+        ...state.positions.map((p) => `${p.amount} ${p.symbol}`),
+        ...(await this.boughtSince(account)).map((c) => `${c.amount} ${c.symbol}`),
+        ...this.openOf(account).filter((o) => !o.protective).map((o) => `an order on ${o.symbol}`),
+      ];
+    } finally {
+      release();
+    }
+  }
+
+  /** Coins bought through this app since the count began that are still there. What the user held before is not touched. */
+  private async boughtSince(account: Account) {
+    const { id, exchange, limits: { lossCount } } = account.config;
+    const net = new Map<string, number>();
+    for (const r of this.records) if (r.account === id && r.time >= lossCount!.since && r.filled > 0 && !r.symbol.includes(':')) net.set(r.symbol, (net.get(r.symbol) ?? 0) + (r.side === 'buy' ? r.filled : -r.filled));
+    const spare = new Map(account.state!.balances.map((b) => [b.asset, b.total - (lossCount!.held[b.asset] ?? 0)]));
+    const found: { symbol: string; amount: number }[] = [];
+    for (const [symbol, bought] of net) {
+      const market = await this.markets.market(exchange, symbol);
+      const amount = Math.min(bought, spare.get(market.base) ?? 0);
+      if (!(amount > 0) || amount < (market.limits?.amount?.min ?? 0)) continue;
+      const usd = await this.worth(exchange, market.base);
+      if (usd && amount * usd < Math.max(1, (market.limits?.cost?.min ?? 0) * 1.05)) continue; // too little for the exchange to take
+      spare.set(market.base, spare.get(market.base)! - amount);
+      found.push({ symbol, amount });
+    }
+    return found;
+  }
+
+  /** Sends one market order out of something, as large as the exchange and the book take at once. The next try does the rest. */
+  private async leave(account: Account, symbol: string, held: number, more: Partial<OrderIntent> = {}) {
+    const { id, exchange } = account.config;
+    const market = await this.markets.market(exchange, symbol);
+    const side = held > 0 ? 'sell' : 'buy';
+    const book: Book | undefined = await this.markets.read({ id: '', kind: 'book', exchange, symbol }).catch(() => undefined);
+    const levels = (side === 'sell' ? book?.bids : book?.asks) ?? [];
+    const size = market.contractSize ?? 1;
+    const caps = [levels.reduce((s, l) => s + l[1], 0) * 0.9, market.limits?.market?.max, market.contract ? Number(market.info?.maxMktSz) : 0].filter((c) => c > 0);
+    let amount = Math.min(Math.abs(held), ...caps);
+    if (amount < (market.limits?.amount?.min ?? 0)) amount = Math.abs(held);
+    const estimate = levels[0]?.[0] ?? account.state?.positions.find((p) => p.symbol === symbol)?.mark ?? 0;
+    const unit = await this.markets.usd(exchange, market.contract ? (market.inverse ? 'USD' : market.settle) : market.quote).catch(() => 1);
+    // Options have no market orders on most exchanges, so the price goes well through the book instead.
+    const how: Partial<OrderIntent> = market.option && estimate ? { type: 'limit', price: estimate * (side === 'sell' ? 0.8 : 1.25), timeInForce: 'IOC' } : { type: 'market' };
+    const intent = { account: id, symbol, side, amount, ...how, ...more, reason: 'Total-loss stop' } as OrderIntent;
+    await this.send(account, intent, { valueUsd: amount * size * (market.inverse ? 1 : estimate) * unit, estimate, reducing: true }, { kind: 'user', label: 'Total-loss stop' });
+  }
+
+  /** Dollars for one unit. When nobody quotes it, what it was last worth. Undefined if that was never known. */
+  private async worth(exchange: string, asset: string): Promise<number | undefined> {
+    const key = `${exchange}|${asset}`;
+    try {
+      const usd = Markets.isPrediction(exchange) && asset !== 'USDC'
+        ? ((await this.markets.read({ id: '', kind: 'book', exchange, symbol: asset })) as Book).bids[0]?.[0]
+        : await this.markets.usd(exchange, asset);
+      if (usd === undefined) throw new Error('No bids');
+      this.known[key] = { usd, time: Date.now() };
+      return usd;
+    } catch {
+      return this.known[key]?.usd;
+    }
+  }
+
   private async poll() {
     // Resting orders can fill at any moment, so an account that has some is read more often.
     for (const account of this.accounts.values()) {
-      const waiting = account.state?.open.length || this.records.some((r) => r.account === account.config.id && r.status === 'open');
+      const waiting = account.state?.open.length || (account.config.limits.totalLossUsd && account.state?.positions.length) || this.records.some((r) => r.account === account.config.id && r.status === 'open');
       if (waiting || Date.now() - (account.refreshed ?? 0) > 14_000) await this.refresh(account.config.id);
     }
   }
@@ -479,12 +601,8 @@ export class Orders {
         }
       }
       const state = await account.broker.state();
-      const balances = await Promise.all(state.balances.map(async (b) => {
-        const usd = Markets.isPrediction(account.config.exchange) && b.asset !== 'USDC'
-          ? await this.markets.read({ id: '', kind: 'book', exchange: account.config.exchange, symbol: b.asset }).then((k: Book) => (k.bids[0]?.[0] ?? 0) * b.total, () => 0)
-          : (await this.markets.usd(account.config.exchange, b.asset).catch(() => 0)) * b.total;
-        return { ...b, usd };
-      }));
+      const { exchange } = account.config;
+      const balances = await Promise.all(state.balances.map(async (b) => ({ ...b, usd: ((await this.worth(exchange, b.asset)) ?? 0) * b.total })));
       account.state = state;
       account.error = undefined;
       const equityUsd = balances.reduce((s, b) => s + b.usd, 0) + state.positions.reduce((s, p) => s + p.unrealizedUsd, 0);
@@ -502,7 +620,7 @@ export class Orders {
         equityUsd,
         dayStartUsd: this.dayStart[id].usd,
         usedTodayUsd: this.usage(account).todayUsd,
-        balances: balances.filter((b) => b.usd > 0.01 || b.asset in { USDT: 1, USDC: 1, USD: 1 }).sort((a, b) => b.usd - a.usd),
+        balances: balances.filter((b) => Math.abs(b.usd) > 0.01 || b.asset in { USDT: 1, USDC: 1, USD: 1 }).sort((a, b) => b.usd - a.usd),
         positions: state.positions,
         openOrders: state.open.map((o) => {
           const known = this.records.find((r) => r.exchangeId === o.exchangeId);
@@ -511,13 +629,24 @@ export class Orders {
           return { ...rest, id: o.exchangeId, account: id, status: 'open' as const, feeUsd: 0, valueUsd: 0, source: protective ? 'exit of another order' : 'outside this app' };
         }),
       };
-      if (this.accounts.get(id) === account) this.hooks.guard?.seen(account.view, state);
+      if (this.accounts.get(id) === account) {
+        this.hooks.guard?.seen(account.view, state);
+        const old = Markets.isPrediction(exchange) ? undefined : balances.find((b) => Date.now() - (this.known[`${exchange}|${b.asset}`]?.time ?? Infinity) > 3_600_000 && Math.abs(b.usd) > 1);
+        this.lossStop.seen(account.config, { equityUsd, held: Object.fromEntries(balances.map((b) => [b.asset, b.total])), problem: state.positionsFailed ? 'the exchange did not say which positions are open' : old && `there is no current price for ${old.asset}` });
+      }
+      if (Date.now() - this.knownSaved > 60_000) {
+        this.knownSaved = Date.now();
+        this.store.write('last-prices.json', this.known);
+      }
     } catch (e: any) {
       account.error = `${e.constructor?.name ?? 'Error'}: ${String(e.message).slice(0, 300)}`;
       // OKX keeps its regions apart, so a good key looks missing when it is used on the wrong one.
       if (account.config.exchange === 'okx' && account.error.includes('50119')) account.error = 'OKX does not know this key. If the account is from Europe, add it as "myokx" instead. If it is from the US, add it as "okxus".';
     }
-    if (account.error) this.hooks.guard?.failed(account.config, account.error);
+    if (account.error && this.accounts.get(id) === account) {
+      this.hooks.guard?.failed(account.config, account.error);
+      this.lossStop.failed(account.config, account.error);
+    }
     account.refreshed = Date.now();
     this.hooks.changed('accounts');
   }
@@ -531,6 +660,7 @@ export class Orders {
 
   async close() {
     clearInterval(this.timer);
+    this.lossStop.end();
     await Promise.allSettled([...this.accounts.values()].map((a) => a.broker.close()));
   }
 }

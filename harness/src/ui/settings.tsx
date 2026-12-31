@@ -210,20 +210,44 @@ function ProxyPick({ label, hint, value, inherit, onPick }: { label: string; hin
 }
 
 /** The limits of an account. `needs` marks the one that stood in the way. */
-export function LimitFields({ limits, onChange, needs }: { limits: Limits; onChange: (l: Limits) => void; needs?: keyof Limits }) {
+export function LimitFields({ limits, onChange, needs, account }: { limits: Limits; onChange: (l: Limits) => void; needs?: keyof Limits; account?: string }) {
   const [symbols, setSymbols] = useState(limits.allowedSymbols.join(', '));
   const mark = (key: keyof Limits, field: ReactNode) => <div className={needs === key ? 'marked' : undefined}>{field}</div>;
-  const number = (key: keyof Limits, label: string, hint: string) => mark(key, <Field label={label} hint={hint}><input className="num" inputMode="decimal" value={String(limits[key])} onChange={(e) => onChange({ ...limits, [key]: e.target.value })} /></Field>);
+  const number = (key: keyof Limits, label: string, hint: string) => mark(key, <Field label={label} hint={hint}><input className="num" inputMode="decimal" value={String(limits[key] ?? 0)} onChange={(e) => onChange({ ...limits, [key]: e.target.value })} /></Field>);
   return (
     <>
       {mark('mode', <Group label="Orders from the AI and its strategies"><div className="segments wide"><button type="button" aria-pressed={limits.mode === 'ask'} onClick={() => onChange({ ...limits, mode: 'ask' })}>Ask me every time</button><button type="button" aria-pressed={limits.mode === 'auto'} onClick={() => onChange({ ...limits, mode: 'auto' })}>Automatic within limits</button></div></Group>)}
       <div className="pair">{number('maxOrderUsd', 'Largest order, $', 'Per order')}{number('maxDailyUsd', 'Traded per day, $', 'All orders together')}</div>
-      <div className="pair">{number('maxDailyLossUsd', 'Stop after losing, $', 'Since midnight UTC')}{number('maxOrdersPerMinute', 'Orders a minute', 'Stops a runaway strategy')}</div>
+      <div className="pair">{number('maxDailyLossUsd', 'Stop after losing, $', 'Since midnight UTC. Opens nothing new until the next day')}{number('maxOrdersPerMinute', 'Orders a minute', 'Stops a runaway strategy')}</div>
+      {number('totalLossUsd', 'Close everything after losing, $', 'In total, since you turned it on. It closes all contracts, sells the coins the app bought and stops the strategies. 0 is off')}
+      {account && <LossCountLine account={account} />}
       {number('maxLeverage', 'Largest leverage', 'For futures and borrowing. 1 turns it off')}
       {mark('allowedSymbols', <Field label="Only these markets" hint="Empty allows all. For example BTC/USDT, ETH/*"><input value={symbols} onChange={(e) => { setSymbols(e.target.value); onChange({ ...limits, allowedSymbols: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) }); }} /></Field>)}
     </>
   );
 }
+
+/** Where the total-loss stop stands. A withdrawal looks like a loss to it, so the user can start the count again. */
+function LossCountLine({ account }: { account: string }) {
+  const { settings, accounts } = useApp();
+  const { run, error, busy } = useAction();
+  const { totalLossUsd, lossCount: c } = settings.accounts.find((a) => a.id === account)?.limits ?? {};
+  if (!totalLossUsd) return null;
+  const now = accounts.find((v) => v.id === account);
+  const down = c && now && !now.error ? c.from - now.equityUsd : undefined;
+  return (
+    <div className="losscount">
+      {!c && <p className="muted">The count starts once the account holds more than {usd(totalLossUsd, 0)}.</p>}
+      {c && !c.hit && <p className="muted">Counted from {usd(c.from)} on {new Date(c.since).toLocaleString()}.{down !== undefined && ` ${down >= 0.01 ? `Down ${usd(down)}` : down <= -0.01 ? `Up ${usd(-down)}` : 'No change'} since then.`} After a deposit or a withdrawal, start the count again.</p>}
+      {c?.hit && <p className="error">Reached on {new Date(c.hit.time).toLocaleString()}, {usd(c.hit.lostUsd)} down. {c.hit.done ? 'Everything was closed.' : 'Closing everything now.'} Nothing new is opened until you start the count again.</p>}
+      {c && <button type="button" disabled={busy} onClick={() => void run(() => call('restartLossCount', { id: account }))}>{c.hit ? 'Allow trading and count from now' : 'Count again from now'}</button>}
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
+/** What a paper account can start with. X-Perps, the contracts of OKX Europe, need dollars. */
+const STARTS = ['USDT', 'USDC', 'USD', 'EUR'];
 
 function AccountForm({ old, onDone }: { old?: AccountConfig; onDone: () => void }) {
   const [ids, setIds] = useState<{ crypto: string[]; prediction: string[] }>();
@@ -233,6 +257,8 @@ function AccountForm({ old, onDone }: { old?: AccountConfig; onDone: () => void 
   const [name, setName] = useState(old?.name ?? '');
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const [start, setStart] = useState('10000');
+  const [picked, setCoin] = useState<string>();
+  const coin = picked ?? (exchange === 'myokx' ? 'USD' : 'USDT');
   const [limits, setLimits] = useState<Limits>(old?.limits ?? PAPER);
   const { proxies, exchangeProxy } = useApp().settings;
   const [proxy, setProxy] = useState(old?.proxy);
@@ -251,7 +277,7 @@ function AccountForm({ old, onDone }: { old?: AccountConfig; onDone: () => void 
     <form onSubmit={(e) => {
       e.preventDefault();
       void run(async () => {
-        const account: AccountConfig = { ...old, proxy: env === 'paper' ? undefined : proxy, id: old?.id ?? uid('acct'), name: name.trim() || `${exchange} ${env}`, exchange, env, limits, ...(env === 'paper' && !old && { paperStart: { USDT: Number(start) || 10_000 } }) };
+        const account: AccountConfig = { ...old, proxy: env === 'paper' ? undefined : proxy, id: old?.id ?? uid('acct'), name: name.trim() || `${exchange} ${env}`, exchange, env, limits, ...(env === 'paper' && !old && { paperStart: { [coin]: Number(start) || 10_000 } }) };
         const filled = Object.values(secrets).some(Boolean);
         const view = await call('saveAccount', { account, secrets: env !== 'paper' && filled ? secrets : undefined });
         if (view?.error) throw new Error(`Saved, but the exchange answered: ${view.error}`);
@@ -267,13 +293,13 @@ function AccountForm({ old, onDone }: { old?: AccountConfig; onDone: () => void 
         </Group>
       )}
       {env !== 'paper' && needs?.fields.map((f) => <Field key={f} label={CREDENTIALS[f] ?? f}><input type="password" autoComplete="off" required={!old} placeholder={old ? 'Unchanged' : ''} value={secrets[f] ?? ''} onChange={(e) => setSecrets({ ...secrets, [f]: e.target.value.trim() })} /></Field>)}
-      {env === 'paper' && !old && needs && <Field label="Starting USDT"><input className="num" inputMode="decimal" value={start} onChange={(e) => setStart(e.target.value)} /></Field>}
+      {env === 'paper' && !old && needs && <div className="pair"><Field label="Starting with"><input className="num" inputMode="decimal" value={start} onChange={(e) => setStart(e.target.value)} /></Field><Field label="Currency" hint={exchange === 'myokx' ? 'X-Perps settle in USD' : undefined}><select value={coin} onChange={(e) => setCoin(e.target.value)}>{STARTS.map((c) => <option key={c}>{c}</option>)}</select></Field></div>}
       {(needs || old) && (
         <>
           {env !== 'paper' && Boolean(proxies?.length) && <ProxyPick label="Proxy" value={proxy} onPick={setProxy} inherit={`Same as all exchanges (${proxies!.find((p) => p.id === exchangeProxy)?.name ?? 'no proxy'})`} hint="For this account's orders and balances. If its key only works from certain IP addresses, allow the address of the proxy." />}
           <Field label="Name"><input value={name} onChange={(e) => setName(e.target.value)} placeholder={`${exchange} ${env}`} /></Field>
           <h4>Limits only you can change</h4>
-          <LimitFields limits={limits} onChange={setLimits} />
+          <LimitFields limits={limits} onChange={setLimits} account={old?.id} />
         </>
       )}
       {error && <p className="error">{error}</p>}
@@ -298,7 +324,7 @@ function Accounts() {
         const view = accounts.find((v) => v.id === a.id);
         return (
           <div className="item" key={a.id}>
-            <div><b>{a.name}</b><small>{a.exchange}, {a.env === 'live' ? 'real money' : a.env}, {a.limits.mode === 'ask' ? 'asks every time' : 'automatic'}, up to {usd(a.limits.maxOrderUsd, 0)} an order</small>{view?.error && <small className="down">{view.error}</small>}</div>
+            <div><b>{a.name}</b><small>{a.exchange}, {a.env === 'live' ? 'real money' : a.env}, {a.limits.mode === 'ask' ? 'asks every time' : 'automatic'}, up to {usd(a.limits.maxOrderUsd, 0)} an order{a.limits.totalLossUsd ? `, closes everything after losing ${usd(a.limits.totalLossUsd, 0)}` : ''}</small>{a.limits.lossCount?.hit && <small className="down">The total-loss stop was reached. Edit the account to trade again.</small>}{view?.error && <small className="down">{view.error}</small>}</div>
             <span className="grow" /><span className="num">{view && usd(view.equityUsd)}</span>
             <button onClick={() => setEdit(a)}>Edit</button>
             {removing === a.id ? <button className="danger" onClick={() => void call('removeAccount', { id: a.id })}>Really remove</button> : <button onClick={() => setRemoving(a.id)}>Remove</button>}
@@ -553,6 +579,9 @@ function General() {
     <>
       {!custom && <Group label="Appearance"><div className="segments wide">{(['dark', 'light', 'system'] as ThemeChoice[]).map((t) => <button type="button" key={t} aria-pressed={!look && theme === t} onClick={() => { setTheme(t); choose(t); if (look) void call('clearLook'); }}>{t === 'dark' ? 'Dark' : t === 'light' ? 'Light' : 'Follow system'}</button>)}</div>{look && <small>The AI's look “{look.name}” is on. Choose one of these to leave it.</small>}</Group>}
       <Field label="Times an hour the AI may wake itself" hint="Watches can start the AI while you are away, and each wake uses your AI credit. Check-ins count too, so 0 also stops those. Strategies do not count: they run without the AI."><input className="num" inputMode="numeric" value={wakes} onChange={(e) => setWakes(e.target.value)} onBlur={() => void call('saveWakes', { value: wakes })} /></Field>
+      <h4>Strategies</h4>
+      <label className="check"><input type="checkbox" checked={settings.resumeStrategies ?? false} onChange={(e) => void call('saveRunning', { resume: e.target.checked })} /><span>Start running strategies again when the app opens<small>After a restart or an update, once prices and accounts answer. The market may have moved in between. Trading that was halted stays halted</small></span></label>
+      <label className="check"><input type="checkbox" checked={settings.keepAwake ?? false} onChange={(e) => void call('saveRunning', { awake: e.target.checked })} /><span>Keep the computer awake while a strategy runs<small>The screen can still turn off. Closing the lid of a laptop puts it to sleep anyway</small></span></label>
       <UpdateStatus />
       {countsUsage && <><h4>Privacy</h4><label className="check"><input type="checkbox" checked={settings.usage?.allowed ?? false} onChange={(e) => void call('saveUsage', { allowed: e.target.checked })} /><span>Send anonymous usage counts<small>{COUNTED} Turning this off deletes the random number.</small></span></label></>}
       <h4>Playbooks</h4>

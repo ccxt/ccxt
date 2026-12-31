@@ -1,5 +1,5 @@
 import ccxt from 'ccxt';
-import { Markets, rerouted, type Book } from './markets';
+import { Markets, perpetual, rerouted, type Book } from './markets';
 import type { Route } from './proxy';
 import type { AccountConfig, OrderIntent, OrderKind, OrderRecord, Position, Side } from '../shared/types';
 import { isExit, isTrailing, isWaiting } from '../shared/order';
@@ -251,7 +251,10 @@ export class PaperBroker implements Broker {
       const opening = position && Math.sign(position.amount) !== Math.sign(signed) ? amount - Math.abs(position.amount) : amount;
       const need = this.margin(next, Math.sign(signed) * opening, worst);
       const freed = opening < amount ? this.margin(position!) : 0;
-      if (!reducing && this.free(market.settle) + freed < need) throw new Error(`Insufficient ${market.settle} margin: need ${need.toPrecision(6)}, free ${(this.free(market.settle) + freed).toPrecision(6)}`);
+      if (!reducing && this.free(market.settle) + freed < need) {
+        const has = Object.keys(this.data.cash).filter((a) => this.free(a) > 0 && a !== market.settle);
+        throw new Error(`Insufficient ${market.settle} margin: need ${need.toPrecision(6)}, free ${(this.free(market.settle) + freed).toPrecision(6)}${(this.data.cash[market.settle] ?? 0) > 0 || !has.length ? '' : `. ${symbol} settles in ${market.settle}, and this paper account holds ${has.join(', ')}. Use a paper account that starts with ${market.settle}`}`);
+      }
     }
     order.price = limit;
     const { timeInForce } = intent;
@@ -392,7 +395,7 @@ export class PaperBroker implements Broker {
       this.note('A position was liquidated', `${p.amount} ${symbol} was closed at ${p.mark.toPrecision(6)}, because the loss used up its margin.`);
       return true;
     }
-    if (p.expiry) return false; // only perpetuals pay funding
+    if (p.expiry && !perpetual(await this.market(symbol))) return false; // a dated future pays none
     const f = await this.markets.fundingRate(this.config.exchange, symbol).catch(() => undefined);
     if (!f?.next) return false;
     const changed = p.lastFunding !== f.next;
@@ -445,7 +448,7 @@ export class PaperBroker implements Broker {
       const book = await this.book(symbol).catch(() => undefined);
       const mark = book?.bids[0] && book.asks[0] ? (book.bids[0][0] + book.asks[0][0]) / 2 : p.mark ?? p.entry;
       const unit = await this.markets.usd(this.config.exchange, p.settle);
-      return { symbol, amount: p.amount, entry: p.entry, mark, unrealizedUsd: profit(p, p.amount, mark) * unit, leverage: p.option ? undefined : p.leverage ?? 1, expiry: p.expiry };
+      return { symbol, amount: p.amount, entry: p.entry, mark, unrealizedUsd: profit(p, p.amount, mark) * unit, leverage: p.option ? undefined : p.leverage ?? 1, expiry: p.expiry, marginMode: p.isolated ? 'isolated' as const : undefined };
     }));
     return {
       balances: Object.entries(this.data.cash).filter(([, v]) => Math.abs(v) > 1e-12).map(([asset, total]) => ({ asset, total, free: this.free(asset) })),
@@ -628,8 +631,12 @@ export class ExchangeBroker implements Broker {
       ex.has.fetchPositions ? ex.fetchPositions().catch(() => ((positionsFailed = true), [])) : [],
       this.openOrders(ex),
     ]);
+    // OKX counts the open profit into its totals, and the positions below bring it too. If they are missing it stays in.
+    const profitIn: Record<string, number> = {};
+    if (/okx/.test(this.config.exchange) && !positionsFailed) for (const d of balance.info?.data?.[0]?.details ?? []) profitIn[ex.safeCurrencyCode(d.ccy)] = Number(d.upl) || 0;
     return {
-      balances: Object.entries(balance.total ?? {}).filter(([, v]) => Number(v) > 0).map(([asset, total]) => ({ asset, total: Number(total), free: Number(balance.free?.[asset] ?? 0) })),
+      // Below zero is a debt, for example a loss in dollars on an account that holds euros.
+      balances: Object.entries(balance.total ?? {}).map(([asset, total]) => ({ asset, total: Number(total) - (profitIn[asset] ?? 0), free: Number(balance.free?.[asset] ?? 0) })).filter((b) => b.total),
       positions: await Promise.all(positions.filter((p: any) => Number(p.contracts)).map(async (p: any) => ({
         symbol: p.symbol ?? p.outcome,
         amount: Number(p.contracts) * (p.side === 'short' ? -1 : 1),
@@ -640,6 +647,8 @@ export class ExchangeBroker implements Broker {
         leverage: p.leverage ?? undefined,
         liquidation: p.liquidationPrice ?? undefined,
         expiry: ex.markets?.[p.symbol]?.expiry ?? undefined,
+        marginMode: p.marginMode === 'isolated' || p.marginMode === 'cross' ? p.marginMode : undefined,
+        hedged: p.hedged || undefined,
       }))),
       positionsFailed,
       open,

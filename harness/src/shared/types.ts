@@ -17,10 +17,24 @@ export interface Limits {
   /** Stop opening new risk once the account is down this much since midnight UTC. */
   maxDailyLossUsd: number;
   maxOrdersPerMinute: number;
+  /** Once the account has lost this much since the count began, close everything and stop. 0 or missing is off. */
+  totalLossUsd?: number;
+  /** Kept by the engine, never taken from a form. */
+  lossCount?: LossCount;
   /** For derivatives and borrowing. Order values above always count in full, whatever the leverage. */
   maxLeverage: number;
   /** Empty means every market. Accepts "BTC/USDT", "ETH/*" or "*\/USDT". */
   allowedSymbols: string[];
+}
+
+/** What the total-loss stop counts from. Kept with the limits, so that no file on the computer switches it off. */
+export interface LossCount {
+  from: number;
+  since: number;
+  /** What was already held then. It is never sold. */
+  held: Record<string, number>;
+  /** The limit was reached. Nothing new is opened until the user starts the count again. */
+  hit?: { time: number; lostUsd: number; done?: boolean };
 }
 
 export interface AccountConfig {
@@ -102,6 +116,8 @@ export interface OrderSupport {
   settle?: string;
   inverse?: boolean;
   expiry?: number;
+  /** It pays funding like a perpetual, whatever its type and expiry say. */
+  funding?: boolean;
   strike?: number;
   optionType?: string;
   minAmount?: number;
@@ -139,6 +155,9 @@ export interface Position {
   leverage?: number;
   liquidation?: number;
   expiry?: number;
+  marginMode?: 'cross' | 'isolated';
+  /** The account can hold a long and a short in this market at once. */
+  hedged?: boolean;
 }
 
 export interface AccountView {
@@ -484,6 +503,10 @@ export interface Settings {
   /** Disk space recordings may use. */
   recordingLimitGb?: number;
   halted?: { time: number; reason: string; by: string };
+  /** Start the strategies that were running again when the app opens. Off unless the user turns it on. */
+  resumeStrategies?: boolean;
+  /** Keep the computer from going to sleep while a strategy runs. */
+  keepAwake?: boolean;
   telegram?: TelegramSettings;
   /** Tools that are not marked read-only, but that the user lets a feed window call again and again. */
   feeds?: string[];

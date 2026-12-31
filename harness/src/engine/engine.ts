@@ -22,6 +22,7 @@ import { readFeed, type FeedItem } from '../shared/feed';
 import { cleanChartProps, cleanDrawing, describeDrawing, drawingLines, drawingName, indicatorName, type ChartProps, type ChartView, type Drawing, type Indicator } from '../shared/chart';
 import { describeOrder, readIntent } from '../shared/order';
 import { parseProxy, proxyUses } from '../shared/proxy';
+import { lossText } from './lossstop';
 import { Orders } from './orders';
 import { accountProxy, ccxtRoute, checkProxy, proxyUrl, routeOther } from './proxy';
 import { Recorder } from './recorder';
@@ -193,6 +194,13 @@ export class Engine {
       before: (order) => this.hooks.before(order),
       order: (event, record) => this.ordered(event, record),
       booked: (account, e) => this.journal.booked(account, e),
+      lossCount: (id, lossCount) => {
+        const a = this.settings.accounts.find((x) => x.id === id);
+        if (!a) return;
+        a.limits = { ...a.limits, lossCount };
+        this.saveSettings();
+      },
+      stopStrategies: (id, why) => this.strategies.stopUsing(id, why),
       guard: {
         flowed: (...a) => this.guard.flowed(...a),
         order: (...a) => this.guard.order(...a),
@@ -242,6 +250,7 @@ export class Engine {
       changed: () => this.dirty.add('strategies'),
       metrics: (id, time, values) => this.emit('metric', { id, time, values }),
       halted: () => Boolean(this.settings.halted),
+      resumes: () => Boolean(this.settings.resumeStrategies),
       stopped: (s) => this.hooks.emit('strategy_stopped', { strategy: { id: s.id, name: s.name, status: s.status, error: s.error } }),
       drawings: (deskId, exchange, symbol) => (this.desks.find((d) => d.id === deskId)?.drawings?.[`${exchange}|${symbol}`] ?? []).map((d) => ({ id: d.id, by: d.by, kind: d.kind, label: d.label, exchange, symbol, lines: Object.fromEntries(drawingLines(d, Date.now()).map((l) => [l.name, l.price])) })),
     }, this.recorder);
@@ -342,6 +351,7 @@ export class Engine {
     this.saveSettings();
     for (const d of this.desks) this.agent(d.id);
     this.telegram.start();
+    void this.strategies.resume();
     this.startTimer = setTimeout(() => this.hooks.emit('app_started', {}), 20_000);
   }
 
@@ -394,7 +404,7 @@ export class Engine {
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       halted: this.settings.halted?.reason,
       rowsOnScreen: this.rows,
-      accounts: this.orders.views().map((a) => ({ name: a.name, exchange: a.exchange, env: a.env, equityUsd: Math.round(a.equityUsd * 100) / 100, mode: a.limits.mode, maxOrderUsd: a.limits.maxOrderUsd, error: a.error })),
+      accounts: this.orders.views().map((a) => ({ name: a.name, exchange: a.exchange, env: a.env, equityUsd: Math.round(a.equityUsd * 100) / 100, mode: a.limits.mode, maxOrderUsd: a.limits.maxOrderUsd, stopped: a.limits.lossCount?.hit && lossText(a.limits.lossCount.hit), error: a.error })),
       open: this.openNow(),
       strategies: [...this.strategies.views.values()].filter((s) => s.deskId === deskId).map((s) => ({ id: s.id, name: s.name, status: s.status, metrics: s.metrics, error: s.error })),
       watches: this.watches.all.filter((w) => w.deskId === deskId).map((w) => ({ id: w.id, name: w.name, condition: w.condition, action: w.action, error: w.error })),
@@ -1050,6 +1060,9 @@ export class Engine {
     saveAccount: async ({ account, secrets }) => {
       const limits = checkedLimits(account.limits);
       const old = this.settings.accounts.find((a) => a.id === account.id);
+      // A form may be older than the count, so the count is always the engine's own.
+      limits.lossCount = limits.totalLossUsd && old?.limits.totalLossUsd ? old.limits.lossCount : undefined;
+      if (limits.totalLossUsd && account.env !== 'paper' && Markets.isPrediction(account.exchange)) throw new Error('Real prediction market accounts cannot use the total-loss stop yet, because their shares are not counted in the value of the account');
       if (account.proxy !== 'none') account.proxy = this.knownProxy(account.proxy);
       if (!Markets.exists(account.exchange)) throw new Error(`Unknown exchange "${account.exchange}"`);
       if (this.settings.accounts.some((a) => a.id !== account.id && a.name.toLowerCase() === account.name.toLowerCase())) throw new Error('Another account already has this name');
@@ -1068,6 +1081,16 @@ export class Engine {
       this.saveSettings();
       await this.orders.refresh(account.id);
       return this.orders.views().find((v) => v.id === account.id);
+    },
+    /** After a deposit or a withdrawal, or to trade again once the stop was reached. */
+    restartLossCount: async ({ id }) => {
+      const a = this.settings.accounts.find((x) => x.id === id);
+      if (!a) throw new Error('No such account');
+      a.limits = { ...a.limits, lossCount: undefined };
+      this.orders.lossStop.forget(id);
+      this.orders.updateLimits(id, a.limits);
+      this.saveSettings();
+      await this.orders.refresh(id);
     },
     removeAccount: async ({ id }) => {
       for (const s of this.strategies.views.values()) if (s.accounts.includes(id)) {
@@ -1276,6 +1299,11 @@ export class Engine {
       this.settings.guard = { on: Boolean(on), pct: p };
       this.saveSettings();
     },
+    saveRunning: ({ resume, awake }) => {
+      if (resume !== undefined) this.settings.resumeStrategies = Boolean(resume);
+      if (awake !== undefined) this.settings.keepAwake = Boolean(awake);
+      this.saveSettings();
+    },
     saveWakes: ({ value }) => {
       this.settings.maxWakesPerHour = Math.max(0, Math.min(120, Math.round(Number(value) || 0)));
       this.saveSettings();
@@ -1336,6 +1364,8 @@ export function checkedLimits(raw: any): Limits {
     maxOrderUsd: positive(raw.maxOrderUsd, 'Largest order'),
     maxDailyUsd: positive(raw.maxDailyUsd, 'Daily total'),
     maxDailyLossUsd: positive(raw.maxDailyLossUsd, 'Daily loss stop'),
+    totalLossUsd: positive(raw.totalLossUsd ?? 0, 'Total-loss stop') || undefined,
+    lossCount: raw.totalLossUsd ? raw.lossCount : undefined,
     maxOrdersPerMinute: positive(raw.maxOrdersPerMinute, 'Orders a minute'),
     maxLeverage: Math.max(1, positive(raw.maxLeverage ?? 3, 'Largest leverage')),
     allowedSymbols: (raw.allowedSymbols ?? []).map((s: unknown) => String(s).trim().toUpperCase()).filter(Boolean),

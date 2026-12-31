@@ -3,7 +3,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 import { BEAT_MS, diff, folderOf, HOUR, hourName, hourStart, SILENCE_MS, type Level, type RecordingHeader, type RecordingView, type Row } from '../shared/recording';
-import { Markets, type Book, type PublicTrade } from './markets';
+import { Markets, perpetual, type Book, type PublicTrade } from './markets';
 import type { Store } from './store';
 
 const gunzip = promisify(zlib.gunzip);
@@ -75,7 +75,7 @@ class Tape {
     const m = await this.markets.market(exchange, symbol);
     const ex = await this.markets.exchange(exchange);
     const trades = Boolean((ex.has?.watchTrades && !Markets.isPrediction(exchange)) || ex.has?.fetchTrades);
-    const funding = Boolean(m.swap && ex.has?.fetchFundingRate);
+    const funding = Boolean(perpetual(m) && ex.has?.fetchFundingRate);
     this.header = {
       format: 'ccxt-recording', version: 1, exchange, symbol, depth, channels: ['book', ...(trades ? ['trades'] : []), ...(funding ? ['funding'] : [])],
       market: { type: m.type ?? 'spot', base: m.base, quote: m.quote, settle: m.settle, contract: Boolean(m.contract), inverse: Boolean(m.inverse), contractSize: m.contractSize ?? 1, taker: m.taker, maker: m.maker },
