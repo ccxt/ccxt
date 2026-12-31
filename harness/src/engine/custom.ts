@@ -401,7 +401,7 @@ export const LAYOUTS: Record<string, Layout> = {
   main: MAIN,
   trader: {
     name: 'Trader',
-    sidebar: { show: true, side: 'right', width: 300, items: [{ widget: 'portfolio', title: 'Accounts', height: 260 }, { widget: 'watchlist', title: 'Watchlist', props: { markets: ['BTC', 'ETH', 'SOL'].map((c) => ({ exchange: 'okx', symbol: `${c}/USDT` })) }, height: 170 }, { widget: 'orders', title: 'Orders' }] },
+    sidebar: { show: true, side: 'right', width: 300, items: [{ widget: 'portfolio', title: 'Accounts', height: 260 }, { widget: 'watchlist', title: 'Watchlist', props: { markets: ['BTC', 'ETH', 'SOL'].map((c) => ({ exchange: 'okx', symbol: `${c}/USDT` })) } }, { widget: 'orders', title: 'Orders' }] },
     top: { items: ['workspaces', 'space', 'totals', 'decisions', 'alerts', 'update', 'journal', 'settings', 'halt'] },
     chat: { side: 'bottom', size: 260 },
   },

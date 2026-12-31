@@ -38,7 +38,7 @@ Not here, on purpose: exchange keys, accounts and their limits, which websites p
     "show": true, "side": "left", "width": 260,
     "items": [
       "workspaces",
-      { "widget": "watchlist", "title": "Watchlist", "props": { "markets": [{ "exchange": "okx", "symbol": "BTC/USDT" }] }, "height": 180 },
+      { "widget": "watchlist", "title": "Watchlist", "props": { "markets": [{ "exchange": "okx", "symbol": "BTC/USDT" }] } },
       { "widget": "portfolio", "title": "Accounts" },
       "space",
       "logo"
@@ -51,7 +51,7 @@ Not here, on purpose: exchange keys, accounts and their limits, which websites p
 
 - `sidebar`: `side` is `left` or `right`, `width` 150 to 460. `show: false` hides it.
 - Items for the sidebar and the top bar: `workspaces` (a list, or tabs in the top bar), `totals` (value of all accounts), `decisions` (what waits for the user), `alerts`, `update`, `journal`, `settings`, `halt`, `chat` (shows and hides the chat), `logo`, `space` (pushes what follows to the end). Each once, `space` as often as you like.
-- Only the sidebar takes windows: `{ "widget", "title", "props", "height" }`. Kinds: `book` {exchange, symbol}, `watchlist` {markets: [{exchange, symbol}]}, `arbitrage` {symbols, exchanges, sizeUsd}, `funding` {exchanges, symbols}, `portfolio`, `orders`, `equity`, `strategy` {id}, `metric` {strategy, keys}, `news` {query}, `prediction` {exchange, outcomes}, `watches`, `note` {markdown}, `panel` {id}. `book`, `equity`, `metric` and `panel` need a `height`. The others are as tall as what they hold, up to `height`. Below 230 wide, tables get cramped.
+- Only the sidebar takes windows: `{ "widget", "title", "props", "height" }`. Kinds: `book` {exchange, symbol}, `watchlist` {markets: [{exchange, symbol}]}, `arbitrage` {symbols, exchanges, sizeUsd}, `funding` {exchanges, symbols}, `portfolio`, `orders`, `equity`, `strategy` {id}, `metric` {strategy, keys}, `news` {query}, `prediction` {exchange, outcomes}, `watches`, `note` {markdown}, `panel` {id}. `book`, `equity`, `metric` and `panel` need a `height`. The others are as tall as what they hold: leave `height` out for them, unless a long list has to stay short and scroll. Below 230 wide, tables get cramped.
 - `chat`: `side` is `left`, `right` or `bottom`. `size` is its width, or its height at the bottom, 200 to 720.
 - `workspaces`, `decisions`, `settings` and `halt` always stay within reach. If a layout leaves one out, the app puts it in the top bar.
 

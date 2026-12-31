@@ -57,12 +57,14 @@ async function inspect(el: HTMLElement, desk: Desk, area: DOMRect): Promise<Seen
 /** Looks at the workspace as it is on the screen now. It never brings another workspace to the front. */
 async function view(desk: Desk | undefined, widget?: string): Promise<ScreenView> {
   if (!desk) return { hidden: 'This workspace is gone.' };
+  if (!desk.widgets.length) return { hidden: 'This workspace has no windows yet, so there is nothing to look at. A look at the sidebar, the top bar or the chat is not possible: the files you changed were checked when they were saved.' };
+  const shown = () => document.querySelector<HTMLElement>('.stage')?.dataset.shows === desk.id;
   const find = () => document.querySelector<HTMLElement>(`main.workspace[data-desk="${CSS.escape(desk.id)}"]`);
   const open = () => document.querySelector('dialog[open]');
   // A new layout needs a moment to appear, and its windows another one to load.
   for (let i = 0; i < 10 && !find(); i++) await wait(200);
   let main = find();
-  if (!main) return { hidden: 'The user has another workspace on the screen now, so this one cannot be seen.' };
+  if (!main) return { hidden: shown() ? 'The windows have not appeared yet.' : 'The user has another workspace on the screen now, so this one cannot be seen.' };
   await wait(1200);
   for (let i = 0; i < 16 && [...main.querySelectorAll('.empty')].some((e) => e.textContent?.trim().endsWith('…')); i++) await wait(250);
   main = find();

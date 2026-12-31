@@ -501,7 +501,7 @@ export function SideWidget({ item: { widget, title, props = {}, height }, deskId
   const { panels } = useApp();
   const { view: View, title: name, flush } = KINDS[widget];
   return (
-    <section className="side-widget" style={FIXED.has(widget) ? { height: height ?? 220 } : { maxHeight: height }}>
+    <section className={`side-widget of-${widget}`} style={FIXED.has(widget) ? { height: height ?? 220 } : { maxHeight: height }}>
       <h3>{title || (widget === 'panel' && panels.find((p) => p.id === props.id)?.title) || name(props)}</h3>
       <div className={flush ? 'body flush' : 'body'}><Safe on={JSON.stringify(props)}><View props={props} deskId={deskId} /></Safe></div>
     </section>

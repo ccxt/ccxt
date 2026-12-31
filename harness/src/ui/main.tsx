@@ -277,7 +277,7 @@ function App() {
     <div className="app" data-side={sidebar ? layout.sidebar.side : 'none'} data-chat={!split ? undefined : chat ? layout.chat.side : 'none'} style={{ '--side': `${layout.sidebar.width}px`, '--chat': `${layout.chat.size}px` } as CSSProperties}>
       {sidebar && <Rail layout={layout} bar={bar} />}
       <Top items={topItems(layout, sidebar)} bar={bar} />
-      <div ref={stage} className={`stage ${split ? 'split-view' : ''}`}>
+      <div ref={stage} data-shows={desk.id} className={`stage ${split ? 'split-view' : ''}`}>
         {!started ? <Start key={desk.id} desk={desk} onNeedProvider={setHeld} /> : (
           <>
             {split && <Workspace key={desk.id} desk={desk} />}
