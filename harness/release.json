@@ -1,6 +1,7 @@
 {
   "feed": "https://github.com/pcriadoperez/ccxt/releases/download/harness-updates/latest.json",
   "publicKey": "MCowBQYDK2VwAyEARpCzBzRsR9jFIdudKnW7Q0y3v+wFe1p5+f5fu8j9jhE=",
+  "androidCertificate": "3077b1426a424b5cda948bf35445d806a9890025cdc0960a09b8174af7a8336c",
   "usage": {
     "url": "https://eu.i.posthog.com/i/v0/e/",
     "key": "phc_mKuo6w4MMEsq322DxVLiVEb8brRkdZQVx48JaVKdG28C"
