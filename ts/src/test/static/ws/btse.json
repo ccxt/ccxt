@@ -726,7 +726,7 @@
           ],
           "timestamp": 1798555892750,
           "datetime": "2026-12-29T14:51:32.750Z",
-          "nonce": 6117449,
+          "nonce": null,
           "symbol": "BTC/USDT:USDT"
         }
       },
@@ -865,7 +865,7 @@
           ],
           "timestamp": 1798555892750,
           "datetime": "2026-12-29T14:51:32.750Z",
-          "nonce": 6117449,
+          "nonce": null,
           "symbol": "BTC/USDT:USDT"
         }
       },
@@ -2243,6 +2243,404 @@
               "marginRatio": null,
               "marginMode": null,
               "percentage": null,
+              "positionMargin": null
+            }
+          ]
+        ]
+      },
+      {
+        "description": "a position that was opened before the subscription closes, its side is unknown (shape of the docs)",
+        "input": [
+          [
+            "BTC/USDT:USDT"
+          ]
+        ],
+        "url": "wss://ws.btse.com/ws/futures",
+        "apiKey": "test-api-key",
+        "secret": "test-secret",
+        "sentSkipKeys": [
+          "args"
+        ],
+        "sentMessages": [
+          {
+            "op": "authKeyExpires",
+            "args": [
+              "test-api-key",
+              "nonce",
+              "signature"
+            ]
+          },
+          {
+            "op": "subscribe",
+            "args": [
+              "positionsV3"
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "event": "login",
+            "success": true
+          },
+          {
+            "event": "subscribe",
+            "channel": [
+              "positionsV3"
+            ]
+          },
+          {
+            "topic": "positionsV3",
+            "data": [
+              {
+                "requestId": 0,
+                "username": "test",
+                "userCurrency": null,
+                "marketName": "BTC-PERP-USDT",
+                "orderType": 0,
+                "orderMode": 0,
+                "status": 65,
+                "liquidationInProgress": false,
+                "marginType": 0,
+                "entryPrice": 0,
+                "liquidationPrice": 0,
+                "markedPrice": 0,
+                "unrealizedProfitLoss": 0,
+                "totalMaintenanceMargin": 0,
+                "totalContracts": 0,
+                "isolatedLeverage": 0,
+                "totalValue": 0,
+                "orderTypeName": null,
+                "orderModeName": null,
+                "marginTypeName": null,
+                "currentLeverage": 0,
+                "contractSize": 0,
+                "takeProfitOrder": null,
+                "stopLossOrder": null,
+                "positionId": "BTC-PERP-USDT",
+                "activeWalletName": null,
+                "positionMode": null,
+                "positionDirection": null,
+                "settleWithNonUSDAsset": "USDT"
+              }
+            ]
+          }
+        ],
+        "parsedResponses": [
+          [
+            {
+              "info": {
+                "requestId": 0,
+                "username": "test",
+                "userCurrency": null,
+                "marketName": "BTC-PERP-USDT",
+                "orderType": 0,
+                "orderMode": 0,
+                "status": 65,
+                "liquidationInProgress": false,
+                "marginType": 0,
+                "entryPrice": 0,
+                "liquidationPrice": 0,
+                "markedPrice": 0,
+                "unrealizedProfitLoss": 0,
+                "totalMaintenanceMargin": 0,
+                "totalContracts": 0,
+                "isolatedLeverage": 0,
+                "totalValue": 0,
+                "orderTypeName": null,
+                "orderModeName": null,
+                "marginTypeName": null,
+                "currentLeverage": 0,
+                "contractSize": 0,
+                "takeProfitOrder": null,
+                "stopLossOrder": null,
+                "positionId": "BTC-PERP-USDT",
+                "activeWalletName": null,
+                "positionMode": null,
+                "positionDirection": null,
+                "settleWithNonUSDAsset": "USDT"
+              },
+              "id": "BTC-PERP-USDT",
+              "symbol": "BTC/USDT:USDT",
+              "entryPrice": 0,
+              "markPrice": 0,
+              "lastPrice": null,
+              "takeProfitPrice": null,
+              "stopLossPrice": null,
+              "notional": 0,
+              "collateral": null,
+              "unrealizedPnl": 0,
+              "realizedPnl": null,
+              "side": null,
+              "contracts": 0,
+              "contractSize": 0.00001,
+              "timestamp": null,
+              "datetime": null,
+              "lastUpdateTimestamp": null,
+              "hedged": false,
+              "maintenanceMargin": 0,
+              "maintenanceMarginPercentage": null,
+              "initialMargin": null,
+              "initialMarginPercentage": null,
+              "leverage": 0,
+              "liquidationPrice": 0,
+              "marginRatio": null,
+              "marginMode": null,
+              "percentage": null,
+              "positionMargin": null
+            }
+          ]
+        ]
+      },
+      {
+        "description": "a long and a short of one market in one message (shape of the docs)",
+        "input": [
+          [
+            "BTC/USDT:USDT"
+          ]
+        ],
+        "url": "wss://ws.btse.com/ws/futures",
+        "apiKey": "test-api-key",
+        "secret": "test-secret",
+        "sentSkipKeys": [
+          "args"
+        ],
+        "sentMessages": [
+          {
+            "op": "authKeyExpires",
+            "args": [
+              "test-api-key",
+              "nonce",
+              "signature"
+            ]
+          },
+          {
+            "op": "subscribe",
+            "args": [
+              "positionsV3"
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "event": "login",
+            "success": true
+          },
+          {
+            "event": "subscribe",
+            "channel": [
+              "positionsV3"
+            ]
+          },
+          {
+            "topic": "positionsV3",
+            "data": [
+              {
+                "requestId": 0,
+                "username": "test",
+                "userCurrency": null,
+                "marketName": "BTC-PERP-USDT",
+                "orderType": 90,
+                "orderMode": 66,
+                "status": 65,
+                "liquidationInProgress": false,
+                "marginType": 91,
+                "entryPrice": 111126,
+                "liquidationPrice": 0,
+                "markedPrice": 111115.5,
+                "unrealizedProfitLoss": -0.094395,
+                "totalMaintenanceMargin": 5.643945149,
+                "totalContracts": 899,
+                "isolatedLeverage": 0,
+                "totalValue": 998.928345,
+                "orderTypeName": "TYPE_FUTURES_POSITION",
+                "orderModeName": "MODE_BUY",
+                "marginTypeName": "FUTURES_MARGIN_CROSS",
+                "currentLeverage": 0.009991421,
+                "contractSize": 0.00001,
+                "takeProfitOrder": {
+                  "orderId": "72528866-cd9b-4472-a06b-b2d5c5766f5f",
+                  "side": "SELL",
+                  "triggerPrice": 116682.3,
+                  "triggerUseLastPrice": false
+                },
+                "stopLossOrder": null,
+                "positionId": "BTC-PERP-USDT|1",
+                "activeWalletName": "CROSS@",
+                "positionMode": "HEDGE",
+                "positionDirection": "LONG",
+                "settleWithNonUSDAsset": "USDT"
+              },
+              {
+                "requestId": 0,
+                "username": "test",
+                "userCurrency": null,
+                "marketName": "BTC-PERP-USDT",
+                "orderType": 90,
+                "orderMode": 83,
+                "status": 65,
+                "liquidationInProgress": false,
+                "marginType": 91,
+                "entryPrice": 111126,
+                "liquidationPrice": 0,
+                "markedPrice": 111115.5,
+                "unrealizedProfitLoss": -0.094395,
+                "totalMaintenanceMargin": 5.643945149,
+                "totalContracts": 899,
+                "isolatedLeverage": 0,
+                "totalValue": 998.928345,
+                "orderTypeName": "TYPE_FUTURES_POSITION",
+                "orderModeName": "MODE_SELL",
+                "marginTypeName": "FUTURES_MARGIN_CROSS",
+                "currentLeverage": 0.009991421,
+                "contractSize": 0.00001,
+                "takeProfitOrder": {
+                  "orderId": "72528866-cd9b-4472-a06b-b2d5c5766f5f",
+                  "side": "SELL",
+                  "triggerPrice": 116682.3,
+                  "triggerUseLastPrice": false
+                },
+                "stopLossOrder": null,
+                "positionId": "BTC-PERP-USDT|2",
+                "activeWalletName": "CROSS@",
+                "positionMode": "HEDGE",
+                "positionDirection": "SHORT",
+                "settleWithNonUSDAsset": "USDT"
+              }
+            ]
+          }
+        ],
+        "parsedResponses": [
+          [
+            {
+              "info": {
+                "requestId": 0,
+                "username": "test",
+                "userCurrency": null,
+                "marketName": "BTC-PERP-USDT",
+                "orderType": 90,
+                "orderMode": 66,
+                "status": 65,
+                "liquidationInProgress": false,
+                "marginType": 91,
+                "entryPrice": 111126,
+                "liquidationPrice": 0,
+                "markedPrice": 111115.5,
+                "unrealizedProfitLoss": -0.094395,
+                "totalMaintenanceMargin": 5.643945149,
+                "totalContracts": 899,
+                "isolatedLeverage": 0,
+                "totalValue": 998.928345,
+                "orderTypeName": "TYPE_FUTURES_POSITION",
+                "orderModeName": "MODE_BUY",
+                "marginTypeName": "FUTURES_MARGIN_CROSS",
+                "currentLeverage": 0.009991421,
+                "contractSize": 0.00001,
+                "takeProfitOrder": {
+                  "orderId": "72528866-cd9b-4472-a06b-b2d5c5766f5f",
+                  "side": "SELL",
+                  "triggerPrice": 116682.3,
+                  "triggerUseLastPrice": false
+                },
+                "stopLossOrder": null,
+                "positionId": "BTC-PERP-USDT|1",
+                "activeWalletName": "CROSS@",
+                "positionMode": "HEDGE",
+                "positionDirection": "LONG",
+                "settleWithNonUSDAsset": "USDT"
+              },
+              "id": "BTC-PERP-USDT|1",
+              "symbol": "BTC/USDT:USDT",
+              "entryPrice": 111126,
+              "markPrice": 111115.5,
+              "lastPrice": null,
+              "takeProfitPrice": 116682.3,
+              "stopLossPrice": null,
+              "notional": 998.928345,
+              "collateral": null,
+              "unrealizedPnl": -0.094395,
+              "realizedPnl": null,
+              "side": "long",
+              "contracts": 899,
+              "contractSize": 0.00001,
+              "timestamp": null,
+              "datetime": null,
+              "lastUpdateTimestamp": null,
+              "hedged": true,
+              "maintenanceMargin": 5.643945149,
+              "maintenanceMarginPercentage": 0.005649999999749731,
+              "initialMargin": 99978.60614621284,
+              "initialMarginPercentage": 100.085863662436,
+              "leverage": 0.009991421,
+              "liquidationPrice": 0,
+              "marginRatio": null,
+              "marginMode": "cross",
+              "percentage": 0,
+              "positionMargin": null
+            },
+            {
+              "info": {
+                "requestId": 0,
+                "username": "test",
+                "userCurrency": null,
+                "marketName": "BTC-PERP-USDT",
+                "orderType": 90,
+                "orderMode": 83,
+                "status": 65,
+                "liquidationInProgress": false,
+                "marginType": 91,
+                "entryPrice": 111126,
+                "liquidationPrice": 0,
+                "markedPrice": 111115.5,
+                "unrealizedProfitLoss": -0.094395,
+                "totalMaintenanceMargin": 5.643945149,
+                "totalContracts": 899,
+                "isolatedLeverage": 0,
+                "totalValue": 998.928345,
+                "orderTypeName": "TYPE_FUTURES_POSITION",
+                "orderModeName": "MODE_SELL",
+                "marginTypeName": "FUTURES_MARGIN_CROSS",
+                "currentLeverage": 0.009991421,
+                "contractSize": 0.00001,
+                "takeProfitOrder": {
+                  "orderId": "72528866-cd9b-4472-a06b-b2d5c5766f5f",
+                  "side": "SELL",
+                  "triggerPrice": 116682.3,
+                  "triggerUseLastPrice": false
+                },
+                "stopLossOrder": null,
+                "positionId": "BTC-PERP-USDT|2",
+                "activeWalletName": "CROSS@",
+                "positionMode": "HEDGE",
+                "positionDirection": "SHORT",
+                "settleWithNonUSDAsset": "USDT"
+              },
+              "id": "BTC-PERP-USDT|2",
+              "symbol": "BTC/USDT:USDT",
+              "entryPrice": 111126,
+              "markPrice": 111115.5,
+              "lastPrice": null,
+              "takeProfitPrice": 116682.3,
+              "stopLossPrice": null,
+              "notional": 998.928345,
+              "collateral": null,
+              "unrealizedPnl": -0.094395,
+              "realizedPnl": null,
+              "side": "short",
+              "contracts": 899,
+              "contractSize": 0.00001,
+              "timestamp": null,
+              "datetime": null,
+              "lastUpdateTimestamp": null,
+              "hedged": true,
+              "maintenanceMargin": 5.643945149,
+              "maintenanceMarginPercentage": 0.005649999999749731,
+              "initialMargin": 99978.60614621284,
+              "initialMarginPercentage": 100.085863662436,
+              "leverage": 0.009991421,
+              "liquidationPrice": 0,
+              "marginRatio": null,
+              "marginMode": "cross",
+              "percentage": 0,
               "positionMargin": null
             }
           ]

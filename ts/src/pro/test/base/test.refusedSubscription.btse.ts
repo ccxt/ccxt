@@ -2,10 +2,11 @@
 import assert from 'assert';
 import btse from '../../btse.js';
 import Client from '../../../base/ws/Client.js';
-import { BadRequest } from '../../../base/errors.js';
+import { BadRequest, InvalidNonce } from '../../../base/errors.js';
 
-// native ts test, not transpiled and not wired into tests.init.ts, like test.refusedSubscription.hitbtc.ts
+// native ts test, not transpiled
 // a refused topic must reject the call that waits for it, and only that call
+// a broken orderbook must be refilled in place, so that a reference to it stays live
 // Run: npx tsx ts/src/pro/test/base/test.refusedSubscription.btse.ts
 
 const SWAP = 'BTC/USDT:USDT';
@@ -140,6 +141,32 @@ async function testUnsubscribeAfterRefusedSubscribe () {
     assert.strictEqual (unWatch['result'], true, 'a later unWatchTrades must not get the old error');
 }
 
+async function testOrderBookRefilled (delta: any) {
+    const [ exchange, client ] = createHarness ('contractOrderBook');
+    const topic = 'update:BTC-PERP_0';
+    const frame = (data: any) => ({ 'topic': topic, 'data': { 'bids': [ [ '10', '1' ] ], 'asks': [ [ '11', '1' ] ], 'symbol': 'BTC-PERP', 'timestamp': 1798554354249, ...data } });
+    const first = track (exchange.watchOrderBook (SWAP));
+    await waitForSent (client, 'subscribe', topic);
+    exchange.handleMessage (client, frame ({ 'type': 'snapshot', 'seqNum': 5, 'prevSeqNum': 4 }));
+    await sleep (1);
+    const orderbook = first['result'];
+    assert.strictEqual (orderbook['nonce'], 5);
+    const broken = track (exchange.watchOrderBook (SWAP));
+    exchange.handleMessage (client, frame ({ 'type': 'delta', ...delta }));
+    // an update that comes before the unsubscribe must not be applied and must not unsubscribe again
+    exchange.handleMessage (client, frame ({ 'type': 'delta', 'seqNum': 9, 'prevSeqNum': 8 }));
+    await sleep (1);
+    assert (broken['error'] instanceof InvalidNonce, 'a broken orderbook must reject with InvalidNonce, got ' + String (broken['error']));
+    await waitForSent (client, 'unsubscribe', topic);
+    const next = track (exchange.watchOrderBook (SWAP));
+    await waitForSent (client, 'subscribe', topic, 2);
+    exchange.handleMessage (client, frame ({ 'type': 'snapshot', 'bids': [ [ '10.5', '2' ] ], 'seqNum': 20, 'prevSeqNum': 19 }));
+    await sleep (1);
+    assert.strictEqual (next['result'], orderbook, 'the new snapshot must refill the same orderbook');
+    assert.strictEqual (orderbook['nonce'], 20);
+    assert.strictEqual (JSON.stringify (orderbook['bids']), '[[10.5,2]]');
+}
+
 async function testBtseRefusedSubscription () {
     await testPrivateRefused ('contract', 'notificationApiV4', 'watchOrders', [ SWAP ]);
     await testPrivateRefused ('spot', 'notificationApiV3', 'watchOrders', [ SPOT ]);
@@ -150,6 +177,8 @@ async function testBtseRefusedSubscription () {
     await testOtherCallsKeepWaiting ();
     await testUnsubscribeRefused ();
     await testUnsubscribeAfterRefusedSubscribe ();
+    await testOrderBookRefilled ({ 'seqNum': 8, 'prevSeqNum': 7 }); // missed update
+    await testOrderBookRefilled ({ 'seqNum': 6, 'prevSeqNum': 5, 'bids': [ [ '11', '1' ] ] }); // crossed
 }
 
 export default testBtseRefusedSubscription;

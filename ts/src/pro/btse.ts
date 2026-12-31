@@ -474,13 +474,17 @@ export default class btse extends btseRest {
         }
         const orderbook = this.orderbooks[symbol];
         const previousNonce = this.safeInteger (data, 'prevSeqNum');
-        const currentNonce = this.safeInteger (orderbook, 'nonce', 0);
+        const currentNonce = this.safeInteger (orderbook, 'nonce');
+        if (currentNonce === undefined) {
+            // waiting for a new snapshot
+            return;
+        }
         if (nonce <= currentNonce) {
             // the snapshot can be followed by an update that it already contains
             return;
         }
         if (previousNonce !== currentNonce) {
-            delete this.orderbooks[symbol];
+            orderbook['nonce'] = undefined;
             this.spawn (this.dropOrderBook, client, topic, this.id + ' watchOrderBook() missed an update of ' + symbol);
             return;
         }
@@ -491,7 +495,7 @@ export default class btse extends btseRest {
         const bestBid = this.safeString (this.safeList (storedBids, 0, []), 0);
         const bestAsk = this.safeString (this.safeList (storedAsks, 0, []), 0);
         if ((bestBid !== undefined) && (bestAsk !== undefined) && Precise.stringGe (bestBid, bestAsk)) {
-            delete this.orderbooks[symbol];
+            orderbook['nonce'] = undefined;
             this.spawn (this.dropOrderBook, client, topic, this.id + ' watchOrderBook() got a crossed orderbook of ' + symbol);
             return;
         }
@@ -959,15 +963,11 @@ export default class btse extends btseRest {
     override async watchPositions (symbols: Strings = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Position[]> {
         await this.loadMarkets ();
         const symbolsNormalized = this.marketSymbols (symbols);
-        const messageHashes: string[] = [];
+        let messageHash = 'positions';
         if ((symbolsNormalized !== undefined) && !this.isEmpty (symbolsNormalized)) {
-            for (let i = 0; i < symbolsNormalized.length; i++) {
-                messageHashes.push ('positions:' + symbolsNormalized[i]);
-            }
-        } else {
-            messageHashes.push ('positions');
+            messageHash = 'positions::' + symbolsNormalized.join (',');
         }
-        const newPositions = await this.watchPrivate ('swap', 'positionsV3', messageHashes, params) as Position[];
+        const newPositions = await this.watchPrivate ('swap', 'positionsV3', [ messageHash ], params) as Position[];
         if (this.newUpdates) {
             return newPositions;
         }
@@ -991,8 +991,21 @@ export default class btse extends btseRest {
                 position['side'] = this.findPositionSide (cache, position);
             }
             newPositions.push (position);
-            cache.append (position);
-            client.resolve ([ position ], 'positions:' + this.safeString (position, 'symbol', ''));
+            // the side stays unknown when the position was opened before the subscription
+            if (position['side'] !== undefined) {
+                cache.append (position);
+            }
+        }
+        const messageHashes: string[] = this.findMessageHashes (client, 'positions::');
+        for (let i = 0; i < messageHashes.length; i++) {
+            const messageHash = messageHashes[i];
+            const parts = messageHash.split ('::');
+            const symbolsString = parts[1];
+            const symbols = symbolsString.split (',');
+            const positions = this.filterByArray (newPositions, 'symbol', symbols, false);
+            if (!this.isEmpty (positions)) {
+                client.resolve (positions, messageHash);
+            }
         }
         const newPositionsLength = newPositions.length;
         if (newPositionsLength > 0) {
