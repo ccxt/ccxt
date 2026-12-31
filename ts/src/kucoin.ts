@@ -9411,7 +9411,7 @@ export default class kucoin extends Exchange {
         } else if (version === 'v1' && ('v1' in config)) {
             return config['v1'];
         }
-        return this.safeNumber (config, 'cost', 1);
+        return this.parseToNumeric (this.safeString (config, 'cost', '1'));
     }
 
     override parseBorrowRate (info: unknown, currency: Currency = undefined): CrossBorrowRate {
