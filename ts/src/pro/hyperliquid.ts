@@ -1836,18 +1836,7 @@ export default class hyperliquid extends hyperliquidRest {
                 }
             }
             const error = new ExchangeError (this.id + ' ' + ret_msg);
-            // An uncorrelated error is not proof that an in-flight order failed.
-            // Settle these futures with an unknown outcome rather than leave them hanging.
-            const messageHashes: string[] = this.findMessageHashes (client, '');
-            for (let i = 0; i < messageHashes.length; i++) {
-                const pendingHash = messageHashes[i];
-                if (pendingHash.indexOf ('post:') === 0) {
-                    client.reject (new RequestTimeout (this.id + ' order outcome unknown: ' + ret_msg), pendingHash);
-                } else {
-                    client.reject (error, pendingHash);
-                }
-            }
-            return true;
+            return this.rejectPostError (client, error, undefined, ret_msg);
         }
         const data = this.safeDict (message, 'data', {});
         let id = this.safeString (message, 'id');
@@ -1860,22 +1849,37 @@ export default class hyperliquid extends hyperliquidRest {
         const status = this.safeString (payload, 'status');
         if (status !== undefined && status !== 'ok') {
             const error = new ExchangeError (this.id + ' ' + this.json (payload));
-            client.reject (error, messageHash);
-            return true;
+            return this.rejectPostError (client, error, messageHash, this.json (payload));
         }
         const type = this.safeString (payload, 'type');
         if (type === 'error') {
             const error = new ExchangeError (this.id + ' ' + this.json (payload));
-            client.reject (error, messageHash);
-            return true;
+            return this.rejectPostError (client, error, messageHash, this.json (payload));
         }
         try {
             this.handleErrors (0, '', '', '', {}, this.json (payload), payload, {}, undefined);
         } catch (e) {
-            client.reject (e, messageHash);
-            return true;
+            return this.rejectPostError (client, e, messageHash, this.json (payload));
         }
         return false;
+    }
+
+    rejectPostError (client: Client, rejection: unknown, messageHash: Str, reason: string): boolean {
+        if (messageHash !== undefined) {
+            client.reject (rejection, messageHash);
+            return true;
+        }
+        // an error without a request id is not proof that an in-flight order failed, so posts settle as unknown outcome
+        const messageHashes: string[] = this.findMessageHashes (client, '');
+        for (let i = 0; i < messageHashes.length; i++) {
+            const pendingHash = messageHashes[i];
+            if (pendingHash.indexOf ('post:') === 0) {
+                client.reject (new RequestTimeout (this.id + ' order outcome unknown: ' + reason), pendingHash);
+            } else {
+                client.reject (rejection, pendingHash);
+            }
+        }
+        return true;
     }
 
     /**
