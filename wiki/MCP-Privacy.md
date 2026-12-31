@@ -23,6 +23,8 @@ To count distinct clients and detect abuse without identifying anyone, we derive
 
 We do not receive your conversation with the assistant. We do not record the full market data we return, only the shortened sample described above. We do not build person profiles, use the data for advertising, or sell it.
 
+Please avoid sending credentials or personal information in tool inputs. The service does not accept exchange API keys or passwords. Values we recognise as credentials are removed from what we record, but that removal is best effort.
+
 ## If you use price alerts
 
 Alerts work while your chat is closed, so we have to store them. This happens only when you ask your assistant to save an alert or to connect a place for messages.
@@ -39,8 +41,6 @@ If you connect Telegram, Telegram gives our bot your chat identifier and the mes
 If an app such as ChatGPT or Claude Code subscribes to alerts for you, we store the subscription and the address that the app gives us, until it ends.
 
 We do not use your alerts to trade, and we do not sell them or show them to others. Anyone who has your Alerts ID can see, change and delete your alerts, so treat it like a password.
-
-Please avoid sending credentials or personal information in tool inputs. The service does not accept exchange API keys or passwords. Values we recognise as credentials are removed from what we record, but that removal is best effort.
 
 ## Who receives data
 

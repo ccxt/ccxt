@@ -22,6 +22,8 @@ Send alerts only to chats, channels and servers that are yours or whose owner ag
 
 Your Alerts ID is the only key to your alerts. Keep it private. We cannot recover it.
 
+## Acceptable use
+
 Use the service lawfully and respect its rate limits. Do not interfere with its operation or try to bypass access controls. Your use and redistribution of exchange data may be subject to the relevant exchange's terms.
 
 ## Availability and support
