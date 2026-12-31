@@ -3,8 +3,10 @@ import { Markets, rerouted, type Book } from './markets';
 import type { Route } from './proxy';
 import type { AccountConfig, OrderIntent, OrderKind, OrderRecord, Position, Side } from '../shared/types';
 import { isExit, isTrailing, isWaiting } from '../shared/order';
+import type { Fill, Funding, Trade } from '../shared/journal';
 import type { Store } from './store';
 import { uid } from './store';
+import { readPast } from './history';
 import { exitWaits, fired, levelOf, waitsOf, type Wait } from './triggers';
 
 export interface Placed {
@@ -36,7 +38,30 @@ export interface BrokerState {
   open: OpenOrder[];
 }
 
+/** A trade the exchange lists, before its money is turned into dollars. */
+export interface PastTrade extends Omit<Trade, 'unit' | 'feeUsd' | 'feeBase' | 'quote'> {
+  /** What it was paid in, or what a contract settles in. */
+  quote: string;
+  fees: { cost: number; currency: string }[];
+}
+
+export interface Past {
+  trades: PastTrade[];
+  funding: { id: string; time: number; symbol: string; amount: number; currency: string }[];
+  /** Open contracts once everything was read. Missing if the exchange did not say. */
+  positions?: Record<string, number>;
+  /** What could not be read, in plain words. */
+  missing: string[];
+}
+
+/** A paper account says itself what happened, with the money in dollars. */
+export type Booked = Fill | Funding;
+
 export interface Broker {
+  /** Past fills and funding since a moment. Some exchanges only answer market by market, so the ones to ask for are named. */
+  history?(since: number, symbols: string[], assets: string[]): Promise<Past>;
+  /** What a paper account still knows from before the journal existed. */
+  past?(): { trades: PastTrade[]; positions: Record<string, number> };
   place(intent: OrderIntent): Promise<Placed>;
   cancel(exchangeId: string, symbol: string, kind?: OrderKind): Promise<void>;
   status(exchangeId: string, symbol: string, kind?: OrderKind): Promise<Placed>;
@@ -116,7 +141,7 @@ export class PaperBroker implements Broker {
   private busy = false;
   private timer = setInterval(() => void this.settle(), 2000);
 
-  constructor(private config: AccountConfig, private markets: Markets, private store: Store, private note: (title: string, text: string) => void = () => {}) {
+  constructor(private config: AccountConfig, private markets: Markets, private store: Store, private note: (title: string, text: string) => void = () => {}, private booked: (e: Booked) => void = () => {}) {
     this.data = store.read(this.path, { cash: { ...(config.paperStart ?? { USDT: 10_000 }) }, positions: {}, orders: [] });
     // Files from before conditional orders existed have no intent.
     for (const o of this.data.orders) o.intent ??= { account: config.id, symbol: o.symbol, side: o.side, type: 'limit', amount: o.amount, price: o.price };
@@ -276,7 +301,13 @@ export class PaperBroker implements Broker {
     }
     order.filled += amount;
     order.cost += amount * price;
-    order.fee += fee * (await this.markets.usd(this.config.exchange, market.contract ? market.settle : market.quote));
+    const quote = market.contract ? market.settle : market.quote;
+    const unit = await this.markets.usd(this.config.exchange, quote);
+    order.fee += fee * unit;
+    this.booked({
+      kind: 'fill', id: uid('fill'), time: Date.now(), symbol: order.symbol, side: order.side, amount, price, order: order.id, quote, unit, feeUsd: fee * unit,
+      ...(market.contract ? { contract: true, size: market.contractSize ?? 1, inverse: Boolean(market.inverse && !market.option) } : { base: market.base }),
+    });
     if (order.filled >= order.amount - 1e-12) order.done = 'filled';
   }
 
@@ -334,8 +365,11 @@ export class PaperBroker implements Broker {
 
   /** What time does to a position. */
   private async carry(symbol: string, p: PaperPosition): Promise<boolean> {
-    const close = (price: number) => {
+    const unit = () => this.markets.usd(this.config.exchange, p.settle);
+    const close = async (price: number) => {
+      const usd = await unit();
       this.data.cash[p.settle] = (this.data.cash[p.settle] ?? 0) + profit(p, p.amount, price);
+      this.booked({ kind: 'fill', id: uid('fill'), time: Date.now(), symbol, side: p.amount > 0 ? 'sell' : 'buy', amount: Math.abs(p.amount), price, contract: true, size: p.contractSize, inverse: p.inverse, quote: p.settle, unit: usd, feeUsd: 0 });
       delete this.data.positions[symbol];
     };
     if (p.expiry && Date.now() >= p.expiry) {
@@ -343,7 +377,7 @@ export class PaperBroker implements Broker {
       const spot = await this.markets.usd(this.config.exchange, p.option?.base ?? symbol.split('/')[0]);
       if (p.option) price = Math.max(0, p.option.call ? spot - p.option.strike : p.option.strike - spot) / (p.settle === p.option.base ? spot : 1);
       else price = spot;
-      close(price);
+      await close(price);
       this.note('A contract expired', `${p.amount} ${symbol} settled at ${price.toPrecision(6)}.`);
       return true;
     }
@@ -354,7 +388,7 @@ export class PaperBroker implements Broker {
     const left = p.isolated ? this.margin(p) + profit(p, p.amount, p.mark) : (this.data.cash[p.settle] ?? 0) + same.reduce((s, x) => s + profit(x, x.amount, x.mark ?? x.entry), 0);
     const needed = (p.isolated ? [p] : same).reduce((s, x) => s + worth(x, x.amount, x.mark ?? x.entry), 0) * MAINTENANCE;
     if (left <= needed && !(p.option && p.amount > 0)) {
-      close(p.mark);
+      await close(p.mark);
       this.note('A position was liquidated', `${p.amount} ${symbol} was closed at ${p.mark.toPrecision(6)}, because the loss used up its margin.`);
       return true;
     }
@@ -362,9 +396,28 @@ export class PaperBroker implements Broker {
     const f = await this.markets.fundingRate(this.config.exchange, symbol).catch(() => undefined);
     if (!f?.next) return false;
     const changed = p.lastFunding !== f.next;
-    if (p.lastFunding && f.next > p.lastFunding && Date.now() >= p.lastFunding) this.data.cash[p.settle] -= Math.sign(p.amount) * worth(p, p.amount, f.mark ?? p.mark) * f.rate;
+    if (p.lastFunding && f.next > p.lastFunding && Date.now() >= p.lastFunding) {
+      const paid = Math.sign(p.amount) * worth(p, p.amount, f.mark ?? p.mark) * f.rate;
+      const usd = await unit();
+      this.data.cash[p.settle] -= paid;
+      this.booked({ kind: 'funding', id: uid('fund'), time: Date.now(), symbol, usd: -paid * usd });
+    }
     p.lastFunding = f.next;
     return changed;
+  }
+
+  past() {
+    const trades = this.data.orders.filter((o) => o.filled > 0).map((o): PastTrade => {
+      const contract = o.symbol.includes(':');
+      const [base, rest] = this.pair(o.symbol);
+      const quote = contract ? rest.split(':')[1].split('-')[0] : rest;
+      const p = this.data.positions[o.symbol];
+      return {
+        id: `old:${o.id}`, order: o.id, time: o.time, symbol: o.symbol, side: o.side, amount: o.filled, price: o.cost / o.filled, quote, fees: [{ cost: o.fee, currency: 'USD' }],
+        ...(contract ? { contract: true, size: p?.contractSize, inverse: p?.inverse } : { base }),
+      };
+    });
+    return { trades, positions: Object.fromEntries(Object.entries(this.data.positions).map(([k, p]) => [k, p.amount])) };
   }
 
   private view(o: PaperOrder): Placed {
@@ -591,6 +644,11 @@ export class ExchangeBroker implements Broker {
       positionsFailed,
       open,
     };
+  }
+
+  async history(since: number, symbols: string[], assets: string[]): Promise<Past> {
+    const ex = await this.client();
+    return readPast(ex, this.config.exchange, since, symbols, assets);
   }
 
   private async openOrders(ex: any): Promise<OpenOrder[]> {

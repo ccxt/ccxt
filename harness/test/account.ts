@@ -166,6 +166,23 @@ if (usable) {
     assert.equal(orders.find('test').state.open.filter((o: any) => mine.has(o.exchangeId) || o.kind).length, 0);
     return `${base} ${before} before, ${free()} after`;
   });
+  await step('the journal reads the exchange: every fill once, with its real fee', async () => {
+    const lines = () => fs.readFileSync(path.join(dir, 'journal', 'test.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    const mine = orders.records.filter((r: any) => r.filled > 0);
+    await wait(3000);
+    await engine.rpc.journalRead({ id: 'test', days: 30 });
+    const view: any = engine.rpc.journal({ days: 30, scope: 'test' });
+    assert.ok(!view.accounts[0].error, view.accounts[0].error);
+    const fills = lines().filter((l) => l.kind === 'fill');
+    assert.equal(new Set(fills.map((f) => f.id)).size, fills.length, 'a fill is there twice');
+    for (const o of mine) {
+      const found = fills.filter((f) => f.order === o.exchangeId);
+      const filled = found.reduce((sum, f) => sum + f.amount, 0);
+      assert.ok(Math.abs(filled - o.filled) < 1e-9, `order of ${o.filled}: the journal has ${filled} in ${found.length} fills`);
+    }
+    const old = fills.filter((f) => !mine.some((o: any) => o.exchangeId === f.order)).length;
+    return `${mine.length} orders matched, ${old} fills from before this run, result $${view.netUsd.toFixed(2)}, fees $${view.feesUsd.toFixed(2)}, ${view.trades} closed trades. ${view.missing.join(' ')}`;
+  });
 }
 await engine.close();
 fs.rmSync(dir, { recursive: true, force: true });

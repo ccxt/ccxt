@@ -1,4 +1,5 @@
-import type { BacktestResult, BacktestStats, InputSpec, OrderIntent, ReplayResult, StrategySpec, StrategyView } from '../shared/types';
+import crypto from 'node:crypto';
+import type { BacktestResult, BacktestStats, InputSpec, OrderIntent, ReplayResult, StrategySpec, StrategyView, StressResult } from '../shared/types';
 import { conditionsOf, isWaiting, readIntent } from '../shared/order';
 import { exitWaits, fired, levelOf, waitsOf, type Wait } from './triggers';
 import type { Candle, Markets } from './markets';
@@ -7,6 +8,7 @@ import type { Recorder } from './recorder';
 import { runReplay } from './replay';
 import { Sandbox, type TickOutput } from './sandbox';
 import { uid, type Store } from './store';
+import { judge, neighbours, randomTiming, type Findings, type Trace } from './stress';
 
 interface Running {
   box: Sandbox;
@@ -28,6 +30,7 @@ export interface StrategyHooks {
 
 const MAX_FAILURES = 5;
 const MINUTE = 60_000;
+const DAY = 86_400_000;
 
 export interface ReplayOptions {
   /** Only the most recent hours of the development data. */
@@ -87,7 +90,7 @@ export class Strategies {
       box.dispose();
     }
     if (old && this.running.has(old.id)) this.stop(old.id, 'Stopped because its code changed');
-    const view: StrategyView = { ...spec, status: 'stopped', ticks: 0, metrics: onlyScalars(trial.metrics), log: trial.log.map((text) => ({ time: Date.now(), text })), orders: old?.orders ?? 0, replay: old?.replay };
+    const view: StrategyView = { ...spec, status: 'stopped', ticks: 0, metrics: onlyScalars(trial.metrics), log: trial.log.map((text) => ({ time: Date.now(), text })), orders: old?.orders ?? 0, replay: old?.replay, stress: old?.stress };
     this.views.set(view.id, view);
     this.persist({ ...view, log: [] }); // the trial run's log is for the author, not for the running record
     this.views.set(view.id, { ...view, log: [] });
@@ -227,18 +230,10 @@ export class Strategies {
     }
   }
 
-  async backtest(id: string, days: number, options: { slippageBps?: number } = {}): Promise<BacktestResult> {
-    const view = this.get(id);
-    const candles = view.inputs.filter((i) => i.kind === 'candles');
-    const driver = candles[0] ?? { ...view.inputs[0], kind: 'candles' as const, timeframe: '1m' };
-    const series = new Map<string, Candle[]>();
-    const to = Date.now();
-    const from = to - days * 86_400_000;
+  /** Everything a backtest needs, except the candles. */
+  private async prepare(view: StrategyView, slippageBps = 2) {
+    const driver = view.inputs.find((i) => i.kind === 'candles') ?? { ...view.inputs[0], kind: 'candles' as const, timeframe: '1m' };
     const timeframe = driver.timeframe ?? '1m';
-    await Promise.all(view.inputs.filter((i) => i.kind !== 'funding').map(async (i) => {
-      const tf = i.kind === 'candles' ? i.timeframe ?? '1m' : timeframe;
-      series.set(i.id, await this.markets.history(i.exchange, i.symbol, tf, from, to));
-    }));
     const ex = await this.markets.exchange(driver.exchange);
     const accounts = view.accounts.map((a) => this.orders.find(a).config);
     const fees = new Map<string, number>();
@@ -249,14 +244,89 @@ export class Strategies {
       fees.set(`${i.exchange}|${i.symbol}`, m.taker ?? 0.001);
       sizes.set(`${i.exchange}|${i.symbol}`, m.contractSize ?? 1);
     }
-    const result = await runBacktest({
-      code: view.code, inputs: view.inputs, driver: driver.id, series, params: view.params, timeframe,
-      stepMs: (tf: string) => ex.parseTimeframe(tf) * 1000, fees, sizes, slippageBps: options.slippageBps ?? 2,
+    const input: Omit<BacktestInput, 'series'> = {
+      code: view.code, inputs: view.inputs, driver: driver.id, params: view.params, timeframe,
+      stepMs: (tf: string) => ex.parseTimeframe(tf) * 1000, fees, sizes, slippageBps,
       accounts: accounts.map((a) => ({ name: a.name, exchange: a.exchange })),
-    });
-    view.backtest = { ...result, version: view.version };
+    };
+    const candles = async (from: number, to: number) => {
+      const series = new Map<string, Candle[]>();
+      await Promise.all(view.inputs.filter((i) => i.kind !== 'funding').map(async (i) => {
+        series.set(i.id, await this.markets.history(i.exchange, i.symbol, i.kind === 'candles' ? i.timeframe ?? '1m' : timeframe, from, to));
+      }));
+      return series;
+    };
+    return { input, candles, driver, step: input.stepMs(timeframe) };
+  }
+
+  /** Counts the different versions tested on a market. The best of many looks good even when none is. */
+  private countTry(view: StrategyView, symbol: string) {
+    const all = this.store.read<Record<string, Record<string, number>>>('tests.json', {});
+    const mine = (all[`${view.deskId}|${symbol}`] ??= {});
+    mine[crypto.createHash('sha1').update(JSON.stringify([view.code, view.params, view.inputs])).digest('hex').slice(0, 12)] = Date.now();
+    this.store.write('tests.json', all);
+    return Object.keys(mine).length;
+  }
+
+  async backtest(id: string, days: number, options: { slippageBps?: number } = {}): Promise<BacktestResult> {
+    const view = this.get(id);
+    const { version } = view;
+    const { input, candles, driver } = await this.prepare(view, options.slippageBps);
+    const to = Date.now();
+    const { parts, ...result } = await runBacktest({ ...input, series: await candles(to - days * DAY, to) });
+    const tries = this.countTry(view, driver.symbol);
+    if (tries >= 10) result.warnings.push(`This is version number ${tries} tested on ${driver.symbol}. With that many, a good result can be luck. strategy_stress takes the count into account.`);
+    view.backtest = { ...result, version, tries };
     this.persist(view);
     return view.backtest;
+  }
+
+  /** Runs the backtest again in ways that a lucky result does not survive. */
+  async stress(id: string, options: { days?: number; signal?: AbortSignal } = {}): Promise<StressResult> {
+    const view = this.get(id);
+    const { version } = view;
+    if (!view.inputs.some((i) => i.kind === 'candles')) throw new Error('This strategy reads no candles, so past prices cannot test it. For order books, use the final test on recorded data.');
+    if (!view.accounts.length) throw new Error('This strategy places no orders, so there is no result to test.');
+    const { input, candles, driver, step } = await this.prepare(view);
+    const { signal } = options;
+    const to = Date.now();
+    const wanted = options.days ?? (view.backtest ? (view.backtest.to - view.backtest.from) / DAY : (3000 * step) / DAY);
+    const span = Math.min(wanted * DAY, 20_000 * step);
+    const series = await candles(to - span, to);
+    const trace: Trace = { held: new Map(), moves: new Map() };
+    const began = Date.now();
+    const base = await runBacktest({ ...input, series, trace, signal });
+    const each = Date.now() - began;
+    const tries = this.countTry(view, driver.symbol);
+    const notes: string[] = [];
+    const found: Findings = { base: base.full, parts: base.parts, tries, market: driver.symbol, nearby: [], skipped: [], timing: base.full.trades ? randomTiming(trace) : undefined };
+    if (base.full.returnPct > 0) {
+      const more = 3 * input.slippageBps + 4;
+      const fees = new Map([...input.fees].map(([k, v]) => [k, v * 1.5]));
+      found.costs = { result: (await runBacktest({ ...input, fees, slippageBps: more, series, signal })).full, text: `fees half as high again and ${more / 100}% slippage` };
+      const before = await candles(to - 2 * span, to - span).catch(() => undefined);
+      if (before && (before.get(driver.id)?.length ?? 0) > 0.7 * (series.get(driver.id)!.length)) found.earlier = (await runBacktest({ ...input, series: before, signal })).full;
+      else notes.push('The exchange has no complete history for the time before this period, so that check is missing.');
+      const variants = neighbours(view.params);
+      const room = Math.max(2, Math.floor(60_000 / Math.max(each, 1)));
+      for (const v of variants.slice(0, room)) {
+        try {
+          found.nearby.push({ name: v.name, value: v.value, returnPct: (await runBacktest({ ...input, params: v.params, series, signal })).full.returnPct });
+        } catch (e: any) {
+          if (signal?.aborted) throw e;
+          notes.push(`${v.name} ${v.value} could not be tested: ${e.message}`);
+        }
+      }
+      if (variants.length > room) notes.push(`Only ${room} of ${variants.length} nearby settings were tested, because each run takes ${Math.round(each / 1000)} s.`);
+      if (!variants.length) notes.push('The strategy has no numbers in its settings, so nearby settings could not be tried.');
+    }
+    notes.push(...base.warnings);
+    const result: StressResult = { version, time: Date.now(), from: base.from, to: base.to, tries, notes, ...judge(found) };
+    if (this.views.get(view.id) === view) {
+      view.stress = result;
+      this.persist(view);
+    }
+    return result;
   }
 
   /**
@@ -345,13 +415,16 @@ interface BacktestInput {
   slippageBps: number;
   accounts: { name: string; exchange: string }[];
   cash?: number;
+  /** Filled with what was held during each candle, for the stress test. */
+  trace?: Trace;
+  signal?: AbortSignal;
 }
 
 /**
  * Replays the same onTick the live runner uses. It sees only candles that have closed, and its orders fill at the
  * next candle's open plus slippage and fees, never at the price that triggered them.
  */
-export async function runBacktest(input: BacktestInput): Promise<Omit<BacktestResult, 'version'>> {
+export async function runBacktest(input: BacktestInput): Promise<Omit<BacktestResult, 'version' | 'tries'> & { parts: number[] }> {
   const { series, inputs } = input;
   const driver = series.get(input.driver)!;
   const step = input.stepMs(input.timeframe);
@@ -422,7 +495,14 @@ export async function runBacktest(input: BacktestInput): Promise<Omit<BacktestRe
       fill(book, o, at * (hit.limit !== undefined ? 1 : 1 + ((o.side === 'buy' ? 1 : -1) * input.slippageBps) / 10_000), time);
       return true;
     };
+    let breath = Date.now();
     for (let i = 0; i < driver.length; i++) {
+      // Everything else in the app waits while this runs, so it lets go often.
+      if (Date.now() - breath > 30) {
+        await new Promise((r) => setImmediate(r));
+        input.signal?.throwIfAborted();
+        breath = Date.now();
+      }
       const bar = driver[i];
       const now = bar[0] + step;
       for (const o of queue) {
@@ -438,9 +518,19 @@ export async function runBacktest(input: BacktestInput): Promise<Omit<BacktestRe
         else if (!['IOC', 'FOK'].includes(o.timeInForce ?? '')) book.open.push({ ...o, id: `bt_${++orderId}`, filled: 0 });
       }
       queue = [];
+      const was = input.trace && new Map(priceNow);
+      const worthBefore = equity.at(-1)?.[1] ?? start * books.length;
       for (const [key, s] of bySymbol) {
         const n = closedBy(`p|${key}`, s.rows, s.step, now);
         if (n) priceNow.set(key, s.rows[n - 1][4]);
+        if (!input.trace) continue;
+        // What is held from this candle's open, before a stop or target inside it.
+        const [exchange, symbol] = key.split('|') as [string, string];
+        const from = was!.get(key);
+        const amount = books.reduce((t, b) => t + (b.exchange === exchange ? b.held[symbol]?.amount ?? 0 : 0), 0);
+        const list = (m: Map<string, number[]>) => m.get(key) ?? (m.set(key, []), m.get(key)!);
+        list(input.trace.held).push(from && worthBefore > 0 ? (amount * from * (symbol.includes(':') ? sizeOf(exchange, symbol) : 1)) / worthBefore : 0);
+        list(input.trace.moves).push(from ? priceNow.get(key)! / from - 1 : 0);
       }
       for (const book of books) {
         const pending = book.open;
@@ -518,5 +608,6 @@ export async function runBacktest(input: BacktestInput): Promise<Omit<BacktestRe
   return {
     from: driver[0][0], to: driver[driver.length - 1][0] + step, bars: driver.length, timeframe: input.timeframe,
     full: stats(0, equity.length), outOfSample: stats(cut, equity.length), equity: equity.filter((_, i) => i % every === 0 || i === equity.length - 1), warnings,
+    parts: [0, 1, 2, 3].map((q) => (equity[Math.max(Math.floor(((q + 1) * equity.length) / 4) - 1, 0)][1] / equity[Math.max(Math.floor((q * equity.length) / 4) - 1, 0)][1] - 1) * 100),
   };
 }

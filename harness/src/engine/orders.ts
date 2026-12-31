@@ -1,6 +1,6 @@
 import { describeOrder, isExit, isTrailing, isWaiting } from '../shared/order';
 import type { AccountConfig, AccountView, Approval, Limits, OrderIntent, OrderRecord, OrderSupport, Settings } from '../shared/types';
-import { ExchangeBroker, PaperBroker, walkBook, type Broker, type BrokerState } from './brokers';
+import { ExchangeBroker, PaperBroker, walkBook, type Booked, type Broker, type BrokerState } from './brokers';
 import { Markets, type Book } from './markets';
 import type { Route } from './proxy';
 import { uid, type Store } from './store';
@@ -127,6 +127,8 @@ export interface OrderHooks {
   before?(order: OrderIntent & { valueUsd: number; by: string; source: string }): Promise<{ block?: string; ask: string[] }>;
   /** An order got a new status. */
   order?(event: 'order_placed' | 'order_filled' | 'order_canceled' | 'order_rejected', record: OrderRecord): void;
+  /** A paper account booked a fill or funding. */
+  booked?(account: string, e: Booked): void;
   /** For whoever looks after open orders and positions. */
   guard?: {
     flowed(account: string, symbol: string, signed: number): void;
@@ -164,7 +166,7 @@ export class Orders {
 
   setAccount(config: AccountConfig, secrets: Record<string, string> = {}, route: Route = {}) {
     void this.accounts.get(config.id)?.broker.close();
-    const broker = config.env === 'paper' ? new PaperBroker(config, this.markets, this.store, (title, text) => this.hooks.notice('warn', title, `${text} (${config.name})`)) : new ExchangeBroker(config, secrets, this.markets, route);
+    const broker = config.env === 'paper' ? new PaperBroker(config, this.markets, this.store, (title, text) => this.hooks.notice('warn', title, `${text} (${config.name})`), (e) => this.hooks.booked?.(config.id, e)) : new ExchangeBroker(config, secrets, this.markets, route);
     this.accounts.set(config.id, { config, broker, refreshed: 0 });
     void this.refresh(config.id);
   }

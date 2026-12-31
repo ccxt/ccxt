@@ -5,6 +5,7 @@ import { describeOrder, kindName } from '../shared/order';
 import { Chart } from './chartwidget';
 import { LineChart, type Line } from './charts';
 import { ago, amount, clock, decimals, Markdown, price, signed, tone, usd, venue, words } from './format';
+import { Journal } from './journal';
 import { Recordings, Replay } from './recordings';
 import { call, listen, onMetric, useAction, useApp, useFeed, usePoll } from './store';
 import { lookVars, useTheme } from './theme';
@@ -212,6 +213,7 @@ function Strategy({ props }: Props) {
           <p className="muted">{s.description} <span className="num">Checked {s.ticks} times, placed {s.orders} orders.</span></p>
           <Metrics s={s} />
           {s.backtest && <Backtest s={s} />}
+          {s.inputs.some((i) => i.kind === 'candles') && s.accounts.length > 0 && <Stress s={s} />}
           {s.replay && <Replay r={s.replay} version={s.version} />}
           <div className="log num">{[...s.log].reverse().slice(0, 60).map((l, i) => <div key={i}><time>{clock(l.time)}</time>{l.text}</div>)}</div>
         </>
@@ -231,6 +233,28 @@ function Backtest({ s }: { s: StrategyView }) {
         {([['All', b.full], ['Last 30%', b.outOfSample]] as const).map(([name, r]) => <tr key={name}><td>{name}</td><td className={`num ${tone(r.returnPct)}`}>{signed(r.returnPct, 1, '%')}</td><td className="num">{signed(r.holdPct, 1, '%')}</td><td className="num">{r.maxDrawdownPct.toFixed(1)}%</td><td className="num">{r.trades}</td></tr>)}
       </tbody></table>
       {b.warnings.map((w) => <p key={w} className="warn">{w}</p>)}
+    </section>
+  );
+}
+
+const VERDICTS = { holds: 'Passed', weak: 'Weak spots', luck: 'Could be luck', unclear: 'Cannot tell yet', lost: 'Lost money' };
+/** One press: was the good backtest more than luck? */
+function Stress({ s }: { s: StrategyView }) {
+  const { run, error, busy } = useAction();
+  const r = s.stress;
+  return (
+    <section className="backtest">
+      <div className="bar"><h4 className="grow">Was it luck?{r && r.version !== s.version && ' (an older version of the code)'}</h4><button disabled={busy} onClick={() => run(() => call('strategyStress', { id: s.id }))}>{busy ? 'Testing…' : r ? 'Test again' : 'Stress test'}</button></div>
+      {!r && !busy && <p className="muted">Runs it again with random timing, higher costs, nearby settings and an earlier period.</p>}
+      {error && <p className="error">{error}</p>}
+      {r && (
+        <>
+          <p className={`verdict ${r.verdict}`}><b>{VERDICTS[r.verdict]}.</b> {r.headline}</p>
+          <ul className="checks">{r.checks.map((c) => <li key={c.name}><span className={c.ok ? 'up' : c.ok === false ? 'down' : 'muted'} aria-label={c.ok ? 'passed' : c.ok === false ? 'failed' : 'for information'}>{c.ok ? '✓' : c.ok === false ? '✗' : '–'}</span><div><b>{c.name}</b><p>{c.text}</p></div></li>)}</ul>
+          {r.notes.map((n) => <p key={n} className="warn">{n}</p>)}
+          <p className="foot">Tested {ago(r.time) === 'now' ? 'just now' : `${ago(r.time)} ago`} on {new Date(r.from).toLocaleDateString()} to {new Date(r.to).toLocaleDateString()}. Past results do not promise future ones.</p>
+        </>
+      )}
     </section>
   );
 }
@@ -448,6 +472,7 @@ const KINDS: Record<string, { view: (p: Props) => ReactNode; title: (p: any) => 
   watches: { view: Watches, title: () => 'Watching for' },
   compare: { view: Compare, title: (p) => (p.markets ?? []).map((m: any) => m.label ?? m.symbol.split('/')[0]).join(' and '), flush: true },
   recordings: { view: () => <Recordings />, title: () => 'Recordings' },
+  journal: { view: ({ props }) => <Journal props={props} />, title: () => 'Journal' },
   note: { view: Note, title: () => 'Note' },
   panel: { view: Panel, title: () => 'Panel', flush: true },
 };

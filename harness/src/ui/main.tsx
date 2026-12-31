@@ -12,6 +12,7 @@ import { createRoot } from 'react-dom/client';
 import { GridLayout, useContainerWidth } from 'react-grid-layout';
 import type { Desk, Notice } from '../shared/types';
 import { Chat, Composer, type Held } from './chat';
+import { Journal } from './journal';
 import { setLook } from './theme';
 import { ago, signed, tone, usd } from './format';
 import { Modal, ProviderForm, RestartToUpdate, SettingsDialog, UsageQuestion, type SettingsTab } from './settings';
@@ -59,7 +60,7 @@ function Rail({ active, onPick, onAbout }: { active: string; onPick: (id: string
   );
 }
 
-function Top({ onSettings, onPick }: { onSettings: (t: SettingsTab) => void; onPick: (id: string) => void }) {
+function Top({ onSettings, onJournal, onPick }: { onSettings: (t: SettingsTab) => void; onJournal: () => void; onPick: (id: string) => void }) {
   const { accounts, settings, approvals, notices } = useApp();
   const [list, setList] = useState(false);
   const { run } = useAction();
@@ -80,6 +81,7 @@ function Top({ onSettings, onPick }: { onSettings: (t: SettingsTab) => void; onP
         {list && <div className="popover">{notices.length ? [...notices].reverse().slice(0, 40).map((n) => <div key={n.id} className={`alert ${n.level}`}><b>{n.title}</b><p>{n.text}</p><small>{ago(n.time)}</small></div>) : <p className="empty">No alerts yet.</p>}</div>}
       </div>
       <RestartToUpdate className="primary" />
+      <button title="What your trading really made, after fees and funding" onClick={onJournal}>Journal</button>
       <button onClick={() => onSettings('ai')}>Settings</button>
       {settings.halted
         ? <button className="resume" onClick={() => run(() => call('resume'))}>Trading is halted. Resume</button>
@@ -152,6 +154,7 @@ function App() {
   const [picked, setPicked] = useState(() => localStorage.getItem('desk') ?? '');
   const [settings, setSettings] = useState<SettingsTab>();
   const [held, setHeld] = useState<Held>();
+  const [journal, setJournal] = useState(false);
   const [asked, setAsked] = useState(false);
   useEffect(() => {
     const open = (e: Event) => setSettings((e as CustomEvent).detail);
@@ -167,7 +170,7 @@ function App() {
   return (
     <div className="app">
       <Rail active={desk.id} onPick={pick} onAbout={() => setSettings('about')} />
-      <Top onSettings={setSettings} onPick={pick} />
+      <Top onSettings={setSettings} onJournal={() => setJournal(true)} onPick={pick} />
       <div className={`stage ${desk.widgets.length ? 'split-view' : ''}`}>
         {!started ? <Start key={desk.id} desk={desk} onNeedProvider={setHeld} /> : (
           <>
@@ -178,6 +181,7 @@ function App() {
       </div>
       <Toasts />
       {settings && <SettingsDialog tab={settings} onClose={() => setSettings(undefined)} />}
+      {journal && <Modal label="Journal" onClose={() => setJournal(false)}><div className="sheet"><div className="bar"><h2 className="grow">Journal</h2><button onClick={() => setJournal(false)}>Close</button></div><Journal /></div></Modal>}
       {state.countsUsage && !state.settings.usage && !asked && <UsageQuestion onDone={() => setAsked(true)} />}
       {held !== undefined && (
         <Modal label="Choose your AI" onClose={() => setHeld(undefined)}>

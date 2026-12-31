@@ -3,6 +3,7 @@ import ccxt from 'ccxt';
 import { cleanChartProps, computeIndicator, drawingLines, indicatorName, INDICATORS, type ChartProps, type ChartView, type Drawing, type IndicatorKind } from '../../shared/chart';
 import type { Approval, HookEvent, HookSpec, MemoryKind, StrategyView } from '../../shared/types';
 import { HOOK_EVENTS, type Hooks } from '../hooks';
+import type { Journal } from '../journal';
 import type { Mcp } from '../mcp';
 import { kindName, readIntent } from '../../shared/order';
 import { Markets, type Book } from '../markets';
@@ -47,6 +48,7 @@ export interface ToolHost {
   remember(kind: MemoryKind, change: { add?: string; remove?: string }, outside: boolean): string;
   searchChats(query: string, limit: number): { text: unknown; outside: boolean };
   hooks: Hooks;
+  journal: Journal;
   hookId(): string;
   setLook(look: Look | undefined): void;
   addPaperAccount(exchange: string, name: string, start: Record<string, number>): string;
@@ -79,7 +81,7 @@ const Input = z.object({
 });
 
 const Widget = z.object({
-  kind: z.enum(['chart', 'book', 'watchlist', 'arbitrage', 'funding', 'portfolio', 'orders', 'equity', 'strategy', 'metric', 'news', 'ticket', 'prediction', 'watches', 'note', 'compare', 'feed', 'recordings', 'panel']),
+  kind: z.enum(['chart', 'book', 'watchlist', 'arbitrage', 'funding', 'portfolio', 'orders', 'equity', 'strategy', 'metric', 'news', 'ticket', 'prediction', 'watches', 'note', 'compare', 'feed', 'recordings', 'journal', 'panel']),
   title: z.string().optional(),
   props: z.record(z.string(), z.any()).optional(),
   x: z.number().int().min(0).max(11),
@@ -342,6 +344,33 @@ type says how it executes: market, or limit with price. The rest is optional:
       },
     }),
     tool({
+      name: 'strategy_stress',
+      description: 'Find out whether a good candle backtest was just luck. Compares the timing with random timing, counts how many versions were tested on this market, and runs the strategy again with higher costs, nearby settings and the time before. The result also appears in the strategy window, where the user can press the same button. Run it once a backtest looks good, before suggesting to start the strategy, and give the user the verdict as it is.',
+      input: z.object({ id: z.string(), days: z.number().min(1).max(730).optional().describe('default: the period of the last backtest') }),
+      label: () => 'Checking whether the backtest was luck',
+      run: async (a, ctx) => strategies.stress(a.id, { days: a.days, signal: ctx.signal }),
+    }),
+    tool({
+      name: 'journal',
+      description: 'What trading really made: results after fees and funding, from every fill, across accounts. Answers questions like "how did I do this month", "what do fees cost me" or "where do I lose money". netUsd counts what was closed in the period; openUsd is the part still open. Real and practice money are never added together. "missing" lists what the numbers leave out: always tell the user about it when it matters. The user has the same page under Journal at the top.',
+      input: z.object({
+        days: z.number().min(1).max(3650).optional().describe('default 30'), scope: z.string().optional().describe('"real", "practice", or one account name. Default: real if there is a real account'),
+        split: z.array(z.enum(['market', 'source', 'account', 'weekday', 'hour'])).optional().describe('source is who made the trade: You, AI, or a strategy. Hours and weekdays are when the trade was opened'), trades: z.number().int().min(0).max(100).optional().describe('how many single trades to list, newest first'),
+        readBackDays: z.number().min(1).max(730).optional().describe('first read this many days of history from the exchange, when "missing" says older trades are not included'),
+      }),
+      label: (a) => `Reading the journal of the last ${a.days ?? 30} days`,
+      run: async (a) => {
+        if (a.readBackDays) await Promise.all(host.journal.view(a).accounts.map((x) => host.journal.sync(x.id, a.readBackDays)));
+        await host.journal.settled();
+        const { curve, trips, by, accounts, ...rest } = host.journal.view(a);
+        const round = (o: object) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' && !['opened', 'closed', 'from', 'to'].includes(k) ? num(v, 6) : ['opened', 'closed', 'from', 'to'].includes(k) && v ? new Date(v as number).toISOString() : v]));
+        return {
+          ...round(rest), accounts: accounts.map((x) => ({ name: x.name, env: x.env, problem: x.error })), by: Object.fromEntries((a.split ?? ['market', 'source']).map((k) => [k, by[k].slice(0, 40).map(round)])),
+          trades_list: trips.slice(0, a.trades ?? 10).map((t) => round({ ...t, account: accounts.find((x) => x.id === t.account)?.name })),
+        };
+      },
+    }),
+    tool({
       name: 'recording_start',
       description: 'Record live order books, trades and funding of 1 to 20 markets to this computer, for strategy_replay. It keeps recording across restarts while the app is open, until stopped. There is no data from before it starts, so start early. To compare exchanges, record the same symbol on each. Costs no AI usage; uses disk space up to the limit the user set.',
       input: z.object({ markets: z.array(z.object({ exchange: z.string(), symbol: z.string() })).min(1).max(20), depth: z.number().int().min(5).max(50).optional().describe('price levels a side, default 20') }),
@@ -421,13 +450,13 @@ type says how it executes: market, or limit with price. The rest is optional:
         const s = strategies.get(a.id);
         const { equity, ...backtest } = s.backtest ?? ({} as any);
         const { equity: _, ...replay } = s.replay ?? ({} as any);
-        return { ...summary(s), description: s.description, inputs: s.inputs, params: s.params, code: s.code, log: s.log.slice(-30), backtest, replay };
+        return { ...summary(s), stress: s.stress, description: s.description, inputs: s.inputs, params: s.params, code: s.code, log: s.log.slice(-30), backtest, replay };
       },
     }),
     tool({
       name: 'layout_set',
       description: `Arrange the workspace on a grid 12 columns wide; one row is 40 px and about 18 rows fit on screen. "replace" swaps the whole layout, "add" keeps it. Widgets and their props:
-chart {exchange, symbol, timeframe, indicators: [{kind, period}], style, scale} candles, with your open orders and fills if an account trades that exchange and symbol, and all drawings. A chart that stays in a new layout keeps the user's settings unless you send others; chart_set explains the values | book {exchange, symbol} | watchlist {markets: [{exchange, symbol}]} | arbitrage {symbols, exchanges, sizeUsd} | funding {exchanges, symbols} | portfolio {} | orders {} | equity {} | strategy {id} status, log and start/stop | metric {strategy, keys: [names]} live chart of a strategy's metrics | news {query} the built-in headlines | feed {server, tool, arguments, minutes} live list of what an MCP tool returns, such as news, whale transfers or events, refreshed every few minutes (default 2). Call the tool once with mcp_call first, to choose arguments that give useful rows | ticket {exchange, symbol, account} manual order form | prediction {exchange, outcomes: [{outcome, label}], title} | watches {} | recordings {} what is being recorded | note {markdown} | compare {markets: [{exchange, symbol, label}], timeframe} 2 to 4 prices on one scale, with their correlation | panel {id} your own HTML from panel_save.
+chart {exchange, symbol, timeframe, indicators: [{kind, period}], style, scale} candles, with your open orders and fills if an account trades that exchange and symbol, and all drawings. A chart that stays in a new layout keeps the user's settings unless you send others; chart_set explains the values | book {exchange, symbol} | watchlist {markets: [{exchange, symbol}]} | arbitrage {symbols, exchanges, sizeUsd} | funding {exchanges, symbols} | portfolio {} | orders {} | equity {} | strategy {id} status, log and start/stop | metric {strategy, keys: [names]} live chart of a strategy's metrics | news {query} the built-in headlines | feed {server, tool, arguments, minutes} live list of what an MCP tool returns, such as news, whale transfers or events, refreshed every few minutes (default 2). Call the tool once with mcp_call first, to choose arguments that give useful rows | ticket {exchange, symbol, account} manual order form | prediction {exchange, outcomes: [{outcome, label}], title} | watches {} | recordings {} what is being recorded | journal {days, scope} results after fees and funding, with every trade | note {markdown} | compare {markets: [{exchange, symbol, label}], timeframe} 2 to 4 prices on one scale, with their correlation | panel {id} your own HTML from panel_save.
 Prefer these; use a panel only for something they cannot show. Give the main chart at least w 6, h 9.`,
       input: z.object({ mode: z.enum(['replace', 'add']), widgets: z.array(Widget).max(16) }),
       label: (a) => (a.mode === 'replace' ? 'Arranging the workspace' : 'Adding to the workspace'),

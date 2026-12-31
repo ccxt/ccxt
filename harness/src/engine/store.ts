@@ -4,7 +4,7 @@ import path from 'node:path';
 /** Everything the app remembers is a plain file in one folder, so a person or an agent can read and edit it. */
 export class Store {
   constructor(readonly dir: string) {
-    for (const sub of ['', 'chats', 'panels', 'strategies', 'playbooks', 'recordings', 'memory', 'hooks', 'logs']) fs.mkdirSync(path.join(dir, sub), { recursive: true });
+    for (const sub of ['', 'chats', 'panels', 'strategies', 'playbooks', 'recordings', 'memory', 'hooks', 'logs', 'journal']) fs.mkdirSync(path.join(dir, sub), { recursive: true });
   }
 
   file(name: string) {

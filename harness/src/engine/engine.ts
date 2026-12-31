@@ -10,6 +10,7 @@ import { tryExchange, Markets, parseTopic } from './markets';
 import { GUARD, Guard, type GuardEvent } from './guard';
 import { checkInText, eventText, HEARTBEAT, inHours, isDue } from './heartbeat';
 import { hookId, Hooks } from './hooks';
+import { Journal } from './journal';
 import { Mcp } from './mcp';
 import { Memory } from './memory';
 import { News } from './news';
@@ -50,6 +51,9 @@ export class Engine {
   readonly memory: Memory;
   readonly guard: Guard;
   readonly hooks: Hooks;
+  readonly journal: Journal;
+  /** Accounts whose past has been looked at since they were connected. */
+  private journaled = new Set<string>();
   settings: Settings;
   private desks: Desk[];
   private agents = new Map<string, Agent>();
@@ -137,8 +141,16 @@ export class Engine {
       listen: (exchange, symbol, cb) => this.markets.listen({ id: '', kind: 'ticker', exchange, symbol }, cb),
       status: (account, o) => this.orders.find(account).broker.status(o.exchangeId, o.symbol, o.kind),
       happened: (e) => this.happened(e),
-      position: (...a) => this.hooks.position(...a),
-      filledElsewhere: (account, { protective, ...o }, now) => this.hooks.order('order_filled', { ...o, id: o.exchangeId, account, status: 'filled', filled: now.filled, average: now.average, feeUsd: now.feeUsd, valueUsd: 0, source: protective ? 'exit of another order' : 'outside this app' }),
+      position: (...a) => {
+        this.hooks.position(...a);
+        this.journal.soon(a[0]);
+      },
+      filledElsewhere: (account, { protective, ...o }, now) => this.ordered('order_filled', { ...o, id: o.exchangeId, account, status: 'filled', filled: now.filled, average: now.average, feeUsd: now.feeUsd, valueUsd: 0, source: protective ? 'exit of another order' : 'outside this app' }),
+    });
+    this.journal = new Journal(this.store, this.markets, {
+      account: (id) => this.orders.accounts.get(id),
+      views: () => this.orders.views(),
+      records: () => this.orders.records,
     });
     this.orders = new Orders(this.store, this.markets, {
       settings: () => this.settings,
@@ -147,7 +159,8 @@ export class Engine {
       notice: (...a) => this.notice(...a),
       changed: (what) => this.dirty.add(what),
       before: (order) => this.hooks.before(order),
-      order: (event, record) => this.hooks.order(event, record),
+      order: (event, record) => this.ordered(event, record),
+      booked: (account, e) => this.journal.booked(account, e),
       guard: {
         flowed: (...a) => this.guard.flowed(...a),
         order: (...a) => this.guard.order(...a),
@@ -155,6 +168,10 @@ export class Engine {
         seen: (view, state) => {
           this.silent.delete(view.id);
           this.guard.seen(view, state);
+          if (!this.journaled.has(view.id)) {
+            this.journaled.add(view.id);
+            void this.journal.connect(view.id).catch((e) => this.notice('warn', 'The journal could not read an account', `${view.name}: ${e.message}`));
+          }
         },
         failed: (account, error) => this.unreachable(account, error),
       },
@@ -271,6 +288,7 @@ export class Engine {
       remember: (kind, change, outside) => this.memory.change(kind, change, outside),
       searchChats: (query, limit) => this.searchChats(query, limit),
       hooks: this.hooks,
+      journal: this.journal,
       hookId,
       addPaperAccount: (exchange, name, start) => {
         if (this.settings.accounts.some((a) => a.name.toLowerCase() === name.toLowerCase())) throw new Error(`There is already an account called "${name}"`);
@@ -403,8 +421,14 @@ export class Engine {
     return text;
   }
 
+  private ordered(event: Parameters<Hooks['order']>[0], record: OrderRecord) {
+    this.hooks.order(event, record);
+    void this.journal.order(record).catch(() => {});
+  }
+
   private connectAccount(id: string) {
     const config = this.settings.accounts.find((a) => a.id === id)!;
+    this.journaled.delete(id);
     try {
       this.orders.setAccount(config, this.secrets[`account:${id}`], this.routeOf(config));
     } catch (e: any) {
@@ -766,6 +790,11 @@ export class Engine {
       entry.items.catch(() => this.feedCache.delete(key));
       return { time: entry.time, items: await entry.items };
     },
+    journal: ({ days, scope }) => this.journal.view({ days: Math.min(3650, Math.max(1, Number(days) || 30)), scope }),
+    journalRead: async ({ id, days }) => {
+      await this.journal.sync(id, days && Math.min(730, Number(days)));
+    },
+    strategyStress: ({ id, days }) => this.strategies.stress(id, { days }),
     metricHistory: ({ id }) => this.strategies.history.get(id) ?? [],
     marketSearch: async ({ exchange, query }) => {
       if (Markets.isPrediction(exchange)) return (await searchPrediction(exchange, query)).flatMap((e) => e.markets.flatMap((m: any) => m.outcomes.map((o: any) => ({ symbol: o.outcome, title: `${m.title}: ${o.label}` }))));
@@ -1068,6 +1097,7 @@ export class Engine {
     this.guard.close();
     clearTimeout(this.startTimer);
     this.hooks.close();
+    this.journal.close();
     this.usage.close();
     this.chatgpt.cancel();
     for (const t of this.followers.values()) clearTimeout(t);

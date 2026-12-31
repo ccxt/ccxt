@@ -12,4 +12,4 @@
 - Size by risk: `amount = equityUsd * riskPct / stopDistance`, with a cap in dollars.
 - Metrics: `trend`, `stop`, `riskUsd`.
 
-**Check.** Backtest 180 days or more. Compare with holding, look at the out-of-sample part, then change each parameter by 20%: if the result collapses, it was fitted to the past.
+**Check.** Backtest 180 days or more. Compare with holding and look at the out-of-sample part. If it made money, run `strategy_stress`: it changes each setting by 20%, counts the versions tried, and says whether luck explains the result.

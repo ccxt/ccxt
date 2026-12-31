@@ -299,6 +299,31 @@ export class Markets {
     throw new Error(`Cannot value ${asset} in dollars`);
   }
 
+  private pastRates = new Map<string, number>();
+  /** What one unit of an asset was worth at a moment, to the hour. */
+  async usdAt(exchange: string, asset: string, time: number): Promise<number> {
+    if (STABLE.has(asset)) return 1;
+    if (Date.now() - time < 60 * 60_000) return this.usd(exchange, asset);
+    const hour = Math.floor(time / 3_600_000) * 3_600_000;
+    const known = () => this.pastRates.get(`${asset}|${hour}`);
+    if (known()) return known()!;
+    for (const venue of [exchange, 'okx', 'kraken']) {
+      try {
+        const ex = await this.exchange(venue);
+        for (const quote of ['USDT', 'USD', 'USDC']) {
+          if (!ex.markets?.[`${asset}/${quote}`]) continue;
+          // One request brings the hours after it too, which the next trades will need.
+          const rows: Candle[] = await ex.fetchOHLCV(`${asset}/${quote}`, '1h', hour, 100);
+          for (const r of rows) this.pastRates.set(`${asset}|${r[0]}`, r[1]);
+          if (known()) return known()!;
+        }
+      } catch {
+        // try the next venue
+      }
+    }
+    return this.usd(exchange, asset);
+  }
+
   async history(exchange: string, symbol: string, timeframe: string, from: number, to = Date.now()): Promise<Candle[]> {
     const ex = await this.exchange(exchange);
     await this.market(exchange, symbol);

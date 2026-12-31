@@ -71,6 +71,18 @@ const mock = await mockModel({
     ] },
     { text: 'Both hooks are on.' },
   ],
+  'trend please': [
+    { calls: [{ name: 'strategy_save', args: {
+      name: 'ETH trend', description: 'Holds ETH while the short average is above the long one.', accounts: ['Paper OKX'], everySeconds: 60, params: { fast: 12, slow: 48 },
+      inputs: [{ id: 'eth', kind: 'candles', exchange: 'okx', symbol: 'ETH/USDT', timeframe: '1h', limit: 120 }],
+      code: "function onTick(ctx) {\n  const c = closes(ctx.data.eth), a = ctx.accounts['Paper OKX'], held = a.balances.ETH?.total ?? 0;\n  const fast = sma(c, ctx.params.fast), slow = sma(c, ctx.params.slow);\n  if (!slow) return;\n  if (fast > slow && held * c.at(-1) < 100) return { orders: [{ account: 'Paper OKX', symbol: 'ETH/USDT', side: 'buy', type: 'market', amount: 2000 / c.at(-1) }] };\n  if (fast < slow && held * c.at(-1) >= 100) return { orders: [{ account: 'Paper OKX', symbol: 'ETH/USDT', side: 'sell', type: 'market', amount: held }] };\n}",
+    } }] },
+    { calls: [
+      { name: 'strategy_backtest', args: (r: string[]) => ({ id: id(r), days: 180 }) },
+      { name: 'layout_set', args: (r: string[]) => ({ mode: 'add', widgets: [{ kind: 'strategy', props: { id: id(r) }, x: 0, y: 40, w: 6, h: 16 }] }) },
+    ] },
+    { text: 'Backtested over 180 days.' },
+  ],
   'custom panel': [
     { calls: [{ name: 'panel_save', args: { title: 'BTC premium', html: `<h2>KuCoin over OKX</h2><div id="now" style="font-size:26px">…</div><p id="net" class="muted"></p><button id="buy">Buy 0.001 BTC on paper</button><script>
       let a, b; const draw = () => { if (a && b) document.getElementById('now').textContent = desk.number((b / a - 1) * 10000, 2) + ' bps'; };
@@ -361,6 +373,31 @@ await step('hooks: what is always on, the ones the AI wrote, switch off and dele
   assert.deepEqual((await hooks()).map((h: any) => [h.name, h.on]), [['Nothing new after 22:00', false]]);
   await page.keyboard.press('Escape');
 });
+await step('the journal: fills of this session, after fees, by who traded', async () => {
+  await page.getByRole('button', { name: 'Journal' }).click();
+  const sheet = page.locator('dialog .journal');
+  await sheet.getByText('locked in, after fees and funding').waitFor();
+  await sheet.getByRole('button', { name: 'Traded by' }).click();
+  await sheet.getByRole('cell', { name: 'OKX and KuCoin spread', exact: true }).waitFor();
+  assert.match(await sheet.getByText('Fees', { exact: true }).first().locator('xpath=..').innerText(), /−\$[1-9]/);
+  await shot('20-journal');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+});
+await step('stress test: one press in the strategy window', async () => {
+  await page.locator('.composer textarea').first().fill('trend please');
+  await page.keyboard.press('Enter');
+  const window_ = page.locator('.widget', { hasText: 'ETH trend' });
+  const press = window_.getByRole('button', { name: 'Stress test' });
+  await press.waitFor({ timeout: 60_000 });
+  await press.click();
+  await window_.locator('.verdict').waitFor({ timeout: 90_000 });
+  await window_.getByRole('button', { name: 'Fill the workspace' }).click();
+  await page.locator('.verdict').scrollIntoViewIfNeeded();
+  await shot('21-stress');
+  const said = (await page.locator('.verdict').innerText()) + ' ' + (await page.locator('.checks').innerText()).replace(/\n/g, ' ');
+  await page.getByRole('button', { name: 'Back to all widgets' }).click();
+  return said;
+});
 await step('About: logo, version, support and the chart license', async () => {
   await page.getByRole('button', { name: 'About CCXT Harness' }).click();
   await page.getByText(/^Version \d+\.\d+\.\d+$/).waitFor();
@@ -433,7 +470,7 @@ await step('no secret reaches the disk in the clear', async () => {
 await step('everything is there after a restart, with strategies stopped', async () => {
   ({ app, page, problems } = await launch());
   await page.locator('.widget').first().waitFor({ timeout: 20_000 });
-  assert.equal(await page.locator('.widget').count(), 10);
+  assert.equal(await page.locator('.widget').count(), 11);
   await page.getByText('only when the gap beats both fees').waitFor();
   assert.equal(await page.getByText('Running', { exact: true }).count(), 0);
   const { persistent } = await page.evaluate(() => window.harness.vault());
