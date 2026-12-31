@@ -14,6 +14,8 @@ export interface Origin {
   deskId?: string;
   /** This desk has read text from outside (news, MCP). Its AI then never trades a live account without a click. */
   tainted?: boolean;
+  /** A hook sent it. It may only close or protect. */
+  closingOnly?: boolean;
 }
 
 export class RiskError extends Error {}
@@ -121,6 +123,10 @@ export interface OrderHooks {
   carriedOut?(text: string): void;
   notice(level: 'info' | 'warn' | 'critical', title: string, text: string, deskId?: string): void;
   changed(what: 'accounts' | 'orders'): void;
+  /** The user's own checks, for orders that open something. They can only refuse or ask. */
+  before?(order: OrderIntent & { valueUsd: number; by: string; source: string }): Promise<{ block?: string; ask: string[] }>;
+  /** An order got a new status. */
+  order?(event: 'order_placed' | 'order_filled' | 'order_canceled' | 'order_rejected', record: OrderRecord): void;
   /** For whoever looks after open orders and positions. */
   guard?: {
     flowed(account: string, symbol: string, signed: number): void;
@@ -143,12 +149,16 @@ export class Orders {
   private timer = setInterval(() => void this.poll(), 4_000);
   /** How much of each order has been counted as filled. */
   private counted = new Map<string, number>();
+  private told = new Map<string, OrderRecord['status']>();
 
   constructor(private store: Store, private markets: Markets, private hooks: OrderHooks) {
     const latest = new Map<string, OrderRecord>();
     for (const r of store.readLines<OrderRecord>('orders.jsonl', 4000)) latest.set(r.id, r);
     this.records = [...latest.values()];
-    for (const r of this.records) this.counted.set(r.id, r.filled);
+    for (const r of this.records) {
+      this.counted.set(r.id, r.filled);
+      this.told.set(r.id, r.status);
+    }
     this.dayStart = store.read('day-start.json', {});
   }
 
@@ -271,6 +281,7 @@ export class Orders {
     const halted = this.hooks.settings().halted;
     if (halted && origin.kind !== 'user') throw new RiskError(`Trading is halted (${halted.reason}). Only the user can resume it.`);
     if (account.config.env !== 'paper' && !account.view) throw new RiskError(`${account.config.name} has not reported a balance yet${account.error ? ` (${account.error})` : ''}, so its limits cannot be checked.`);
+    if (origin.closingOnly && !priced.reducing) throw new RiskError(`A hook may only send orders that close or protect something, and there is no ${intent.symbol} for this one.`);
     checkLimits(account.config.limits, { ...priced, symbol: intent.symbol }, this.usage(account));
     // It passes as a way out, so it has to stay one: by the time it fills, the position may be gone.
     if (priced.reducing && intent.symbol.includes(':') && !intent.hedged) intent.reduceOnly = true;
@@ -287,12 +298,19 @@ export class Orders {
     const ids = [...new Set(accounts.map((a) => a.config.id))].sort();
     let release = await this.lock(ids);
     const reserved: { account: string; time: number; usd: number }[] = [];
+    let asked: string[] = [];
     const checkAll = async () => {
+      asked = [];
       this.pending = this.pending.filter((p) => !reserved.includes(p));
       reserved.length = 0;
       for (const leg of legs) {
         leg.priced = await this.price(leg.account, leg.intent);
         this.check(leg.account, leg.intent, leg.priced, origin);
+        if (!leg.priced.reducing && this.hooks.before) {
+          const said = await this.hooks.before({ ...leg.intent, valueUsd: leg.priced.valueUsd, by: origin.kind, source: origin.label });
+          if (said.block) throw new RiskError(said.block);
+          asked.push(...said.ask);
+        }
         const hold = { account: leg.account.config.id, time: Date.now(), usd: leg.priced.reducing ? 0 : leg.priced.valueUsd };
         reserved.push(hold);
         this.pending.push(hold);
@@ -301,7 +319,8 @@ export class Orders {
     try {
       await checkAll();
       const live = legs.filter((l) => l.account.config.env !== 'paper');
-      const needsClick = origin.kind !== 'user' && live.some((l) => l.account.config.limits.mode === 'ask' || (l.account.config.env === 'live' && (Boolean(origin.tainted) || l.intent.exchangeParams !== undefined)));
+      // A person who places an order by hand has already decided.
+      const needsClick = origin.kind !== 'user' && (asked.length > 0 || live.some((l) => l.account.config.limits.mode === 'ask' || (l.account.config.env === 'live' && (Boolean(origin.tainted) || l.intent.exchangeParams !== undefined))));
       if (needsClick) {
         // Do not hold the account while a person decides: their own orders must still get through.
         this.pending = this.pending.filter((p) => !reserved.includes(p));
@@ -310,7 +329,7 @@ export class Orders {
           kind: 'order',
           deskId: origin.deskId,
           title: legs.length === 1 ? `${legs[0].intent.side === 'buy' ? 'Buy' : 'Sell'} ${legs[0].intent.symbol}` : `${legs.length} orders together`,
-          why: intents.map((i) => i.reason).filter(Boolean).join(' '),
+          why: [...asked, ...intents.map((i) => i.reason)].filter(Boolean).join(' '),
           lines: legs.flatMap((l) => [
             { label: `${l.account.config.name} (${l.account.config.env})`, value: describeOrder(l.intent) },
             { label: 'Value', value: `$${l.priced!.valueUsd.toFixed(2)}, estimated price ${l.priced!.estimate.toPrecision(7)}` },
@@ -349,7 +368,7 @@ export class Orders {
   }
 
   private async send(account: Account, intent: OrderIntent, priced: Priced, origin: Origin): Promise<OrderRecord> {
-    const record: OrderRecord = { ...intent, id: uid('ord'), status: 'open', filled: 0, feeUsd: 0, valueUsd: priced.valueUsd, source: origin.label, origin: origin.kind, deskId: origin.deskId, time: Date.now() };
+    const record: OrderRecord = { ...intent, id: uid('ord'), status: 'open', filled: 0, feeUsd: 0, valueUsd: priced.valueUsd, reducing: priced.reducing, source: origin.label, origin: origin.kind, deskId: origin.deskId, time: Date.now() };
     // Journal before sending, so a crash in between still leaves a trace of what was attempted.
     this.store.append('journal.jsonl', { event: 'send', origin, order: record });
     try {
@@ -374,6 +393,10 @@ export class Orders {
     const more = record.filled - (this.counted.get(record.id) ?? 0);
     this.counted.set(record.id, record.filled);
     if (more) this.hooks.guard?.flowed(record.account, record.symbol, record.side === 'buy' ? more : -more);
+    const told = this.told.get(record.id);
+    this.told.set(record.id, record.status);
+    if (!told && record.status !== 'rejected') this.hooks.order?.('order_placed', record);
+    if (told !== record.status && record.status !== 'open') this.hooks.order?.(({ filled: 'order_filled', canceled: 'order_canceled', rejected: 'order_rejected' } as const)[record.status], record);
     this.store.append('orders.jsonl', record);
     this.store.append('journal.jsonl', { event: 'result', time: Date.now(), order: record });
     this.hooks.changed('orders');

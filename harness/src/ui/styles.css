@@ -132,3 +132,5 @@ dialog { border: 1px solid var(--line); border-radius: 8px; background: var(--bg
 .about { display: flex; gap: 14px; align-items: center; } .about small { display: block; } a.button { border: 1px solid var(--line); border-radius: 5px; background: var(--raised); color: var(--text); padding: 5px 12px; text-decoration: none; }
 .notes { white-space: pre-line; }
 button.chatgpt { background: #000; color: #fff; border-color: #555; padding: 9px 18px; justify-self: start; }
+
+.hook { border-bottom: 1px solid var(--line); padding-bottom: 10px; } .hook details { margin-left: 26px; } .hook pre { max-height: 260px; overflow: auto; font-size: 12px; white-space: pre-wrap; } .hook small.error { color: var(--down); }

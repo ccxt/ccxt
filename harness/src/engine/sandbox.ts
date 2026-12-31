@@ -21,6 +21,7 @@ Object.assign(globalThis, { sma, ema, stdev, highest, lowest, rsi, atr, bollinge
 const DRIVER = `
 ;(() => {
   const tick = typeof onTick === 'function' ? onTick : undefined;
+  const hook = typeof onEvent === 'function' ? onEvent : undefined;
   const parse = JSON.parse, text = JSON.stringify;
   let series = {}, state = {}, logs = [];
   const candle = (r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4], volume: r[5] });
@@ -34,7 +35,17 @@ const DRIVER = `
     return text({ orders: out.orders || [], cancel: out.cancel || [], alerts: out.alerts || [], metrics: out.metrics || {}, log: logs, state });
   };
   globalThis.__host = Object.freeze({
-    ok: () => !!tick,
+    ok: (name) => !!(name === 'onEvent' ? hook : tick),
+    event: (s) => {
+      const ctx = parse(s);
+      logs = [];
+      ctx.state = state;
+      ctx.log = (...a) => { if (logs.length < 20) logs.push(a.map((x) => typeof x === 'string' ? x : text(x)).join(' ').slice(0, 300)); };
+      const out = hook(ctx) || {};
+      if (typeof out.then === 'function') throw new Error('onEvent cannot be async');
+      state = ctx.state;
+      return text({ out, log: logs, state });
+    },
     setState: (s) => { state = parse(s); },
     tick: (s) => { const ctx = parse(s); for (const k in ctx.data) if (Array.isArray(ctx.data[k])) ctx.data[k] = ctx.data[k].map(candle); return run(ctx); },
     load: (s) => { const raw = parse(s); for (const k in raw) series[k] = { limit: raw[k].limit, rows: raw[k].rows.map(candle) }; },
@@ -66,7 +77,7 @@ export class Sandbox {
     runtime.setInterruptHandler(() => Date.now() > this.deadline);
   }
 
-  static async create(code: string, budgetMs = 400) {
+  static async create(code: string, budgetMs = 400, entry: 'onTick' | 'onEvent' = 'onTick') {
     const quick = await getQuickJS();
     const runtime = quick.newRuntime();
     const box = new Sandbox(runtime, runtime.newContext(), budgetMs);
@@ -75,7 +86,7 @@ export class Sandbox {
       box.eval(PRELUDE, 'helpers.js');
       box.eval(code, 'strategy.js');
       box.eval(DRIVER, 'driver.js');
-      if (!box.call('ok')) throw new Error('The code must define function onTick(ctx) { ... }');
+      if (!box.call('ok', entry)) throw new Error(`The code must define function ${entry}(ctx) { ... }`);
       return box;
     } catch (e) {
       box.dispose();
@@ -118,6 +129,11 @@ export class Sandbox {
 
   tick(ctx: Record<string, unknown>): TickOutput {
     return JSON.parse(this.call('tick', JSON.stringify(ctx)));
+  }
+
+  /** For hooks: one call for one thing that happened. */
+  event(ctx: Record<string, unknown>): { out: any; log: string[]; state: unknown } {
+    return JSON.parse(this.call('event', JSON.stringify(ctx)));
   }
 
   /** Backtests load each series once and then only pass an index, which is what makes them fast. */

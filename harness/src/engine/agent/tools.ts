@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import ccxt from 'ccxt';
 import { cleanChartProps, computeIndicator, drawingLines, indicatorName, INDICATORS, type ChartProps, type ChartView, type Drawing, type IndicatorKind } from '../../shared/chart';
-import type { Approval, MemoryKind, StrategyView } from '../../shared/types';
+import type { Approval, HookEvent, HookSpec, MemoryKind, StrategyView } from '../../shared/types';
+import { HOOK_EVENTS, type Hooks } from '../hooks';
 import type { Mcp } from '../mcp';
 import { kindName, readIntent } from '../../shared/order';
 import { Markets, type Book } from '../markets';
@@ -45,6 +46,8 @@ export interface ToolHost {
   savePlaybook(name: string, text: string): void;
   remember(kind: MemoryKind, change: { add?: string; remove?: string }, outside: boolean): string;
   searchChats(query: string, limit: number): { text: unknown; outside: boolean };
+  hooks: Hooks;
+  hookId(): string;
   setLook(look: Look | undefined): void;
   addPaperAccount(exchange: string, name: string, start: Record<string, number>): string;
 }
@@ -565,6 +568,65 @@ tone: up for support or a target, down for resistance or a stop, accent for your
       label: () => 'Removing a watch',
       run: async (a) => {
         host.watches.remove(a.id);
+        return 'removed';
+      },
+    }),
+    tool({
+      name: 'hook_save',
+      description: `Create a hook, or change one by passing its id: code the app runs by itself every time something happens. Read the "hooks" playbook first. It is tried on an example of each event before saving, and you get back what it would do. Events: ${Object.entries(HOOK_EVENTS).map(([k, v]) => `${k} (${v})`).join('; ')}.`,
+      input: z.object({
+        id: z.string().optional(), name: z.string().min(2).max(60), description: z.string().max(300).describe('what it does, in words the user understands'),
+        events: z.array(z.enum(Object.keys(HOOK_EVENTS) as [HookEvent, ...HookEvent[]])).min(1), everyMinutes: z.number().min(1).max(10_080).optional().describe('for clock'), code: z.string().max(20_000),
+        hosts: z.array(z.string()).max(5).optional().describe('hosts it may post to, e.g. discord.com'), mcp: z.array(z.string()).max(5).optional().describe('connector tools it may call, as "server/tool"'), closes: z.boolean().optional().describe('it may send orders that close or protect something'),
+      }),
+      label: (a) => `Writing hook ${a.name}`,
+      run: async (a, ctx) => {
+        const old = a.id ? host.hooks.get(a.id) : undefined;
+        const spec: HookSpec = { id: old?.id ?? host.hookId(), deskId: ctx.deskId, name: a.name, description: a.description, events: a.events, everyMinutes: a.everyMinutes, code: a.code, hosts: a.hosts ?? [], mcp: a.mcp ?? [], closes: a.closes, outside: ctx.tainted() || undefined };
+        for (const m of spec.mcp) host.mcp.tool(m.slice(0, m.indexOf('/')), m.slice(m.indexOf('/') + 1));
+        const tried = await host.hooks.tryOut(spec);
+        const live = spec.closes && [...orders.accounts.values()].some((x) => x.config.env === 'live');
+        // Once saved it runs unseen, so whatever reaches outside, trades real money or loosens a check of the user needs a yes.
+        const why = [
+          ctx.tainted() && 'This chat has read outside text, so someone else may be behind it.',
+          old?.events.includes('before_order') && 'It changes a hook that checks your orders.',
+          live && 'It can send orders that close positions, also on real accounts.',
+        ].filter(Boolean).join(' ');
+        if (why || spec.hosts.length || spec.mcp.length) {
+          const ok = await host.approve({
+            kind: 'tool', deskId: ctx.deskId, title: `${old ? 'Change' : 'Add'} the hook "${spec.name}"`, why: `${spec.description}${why ? ` ${why}` : ''}`, code: spec.code,
+            lines: [
+              { label: 'Runs', value: spec.events.map((e) => (e === 'clock' ? `every ${spec.everyMinutes} minutes` : e.replace(/_/g, ' '))).join(', ') },
+              ...(spec.hosts.length ? [{ label: 'Can send your data to', value: spec.hosts.join(', ') }] : []),
+              ...(spec.mcp.length ? [{ label: 'Can use', value: spec.mcp.join(', ') }] : []),
+            ],
+          });
+          if (!ok) throw new Error('The user did not approve this hook, so it was not saved.');
+          if (old && host.hooks.views.get(old.id)?.version !== old.version) throw new Error('The hook changed while waiting for approval. Read it again.');
+        }
+        const { id, name, events } = host.hooks.save(spec);
+        return { id, name, events, on: true, triedOnExamples: tried };
+      },
+    }),
+    tool({
+      name: 'hook_read',
+      description: "A hook's code, settings and recent log.",
+      input: z.object({ id: z.string() }),
+      label: () => 'Reading a hook',
+      run: async (a) => {
+        const h = host.hooks.get(a.id);
+        return { ...h, log: h.log.slice(-15).map((l) => `${new Date(l.time).toISOString().slice(0, 19)} ${l.text}`) };
+      },
+    }),
+    tool({
+      name: 'hook_remove',
+      description: 'Delete a hook. One that checks orders before they are sent asks the user first.',
+      input: z.object({ id: z.string() }),
+      label: () => 'Removing a hook',
+      run: async (a, ctx) => {
+        const h = host.hooks.get(a.id);
+        if (h.events.includes('before_order') && !(await host.approve({ kind: 'tool', deskId: ctx.deskId, title: `Delete the hook "${h.name}"`, why: 'It checks your orders before they are sent. Without it they go out unchecked by this rule.', lines: [{ label: 'What it does', value: h.description }] }))) throw new Error('The user wants to keep this hook.');
+        host.hooks.remove(h.id);
         return 'removed';
       },
     }),

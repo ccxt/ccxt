@@ -64,6 +64,13 @@ const mock = await mockModel({
     ] },
     { text: 'The desk is built and the strategy is running on paper.\n\nI started with a stock of $1,000 of each coin on both exchanges, because selling on one while buying on the other needs coins on both. After that it trades $300 at a time, **only when the gap beats both fees by 2 basis points**. Most of the time it will wait: gaps are usually about the size of the fees.\n\nI also set an alert for a 3% BTC drop within an hour.' },
   ],
+  'hooks please': [
+    { calls: [
+      { name: 'hook_save', args: { name: 'Nothing new after 22:00', description: 'Blocks orders that open a trade between 22:00 and 07:00.', events: ['before_order'], code: "function onEvent(ctx) {\n  if (ctx.hour >= 22 || ctx.hour < 7) return { block: 'no new trades at night' };\n}" } },
+      { name: 'hook_save', args: { name: 'Log every fill', description: 'Adds each fill to logs/my-fills.csv, with the time and the price.', events: ['order_filled'], code: "function onEvent(ctx) {\n  const o = ctx.order;\n  return { files: [{ name: 'my-fills.csv', header: ['date', 'market', 'side', 'amount', 'price'], row: [ctx.date, o.symbol, o.side, o.filled, o.average] }] };\n}" } },
+    ] },
+    { text: 'Both hooks are on.' },
+  ],
   'custom panel': [
     { calls: [{ name: 'panel_save', args: { title: 'BTC premium', html: `<h2>KuCoin over OKX</h2><div id="now" style="font-size:26px">…</div><p id="net" class="muted"></p><button id="buy">Buy 0.001 BTC on paper</button><script>
       let a, b; const draw = () => { if (a && b) document.getElementById('now').textContent = desk.number((b / a - 1) * 10000, 2) + ' bps'; };
@@ -336,6 +343,22 @@ await step('memory and check-ins: written, confirmed and kept', async () => {
   assert.deepEqual(g, { on: true, pct: 5 });
   assert.deepEqual(h, { minutes: 480, from: '08:00', to: '22:00' });
   await page.keyboard.press('Escape');
+});
+await step('hooks: what is always on, the ones the AI wrote, switch off and delete', async () => {
+  const hooks = () => page.evaluate(() => window.harness.call('snapshot').then((s) => s.hooks));
+  await page.locator('.composer textarea').first().fill('hooks please');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.harness.call('snapshot').then((s: any) => s.hooks.length === 2), undefined, { timeout: 20_000 });
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Hooks', exact: true }).click();
+  await page.getByText('Order limits').waitFor();
+  await shot('19-hooks');
+  await page.getByRole('checkbox', { name: /Nothing new after 22:00/ }).click();
+  await page.waitForFunction(() => window.harness.call('snapshot').then((s: any) => s.hooks.some((h: any) => !h.on)));
+  await page.locator('.hook', { hasText: 'Log every fill' }).getByText('Code and log').click();
+  await page.locator('.hook', { hasText: 'Log every fill' }).getByRole('button', { name: 'Delete this hook' }).click();
+  await page.locator('.hook', { hasText: 'Log every fill' }).waitFor({ state: 'detached' });
+  assert.deepEqual((await hooks()).map((h: any) => [h.name, h.on]), [['Nothing new after 22:00', false]]);
 });
 await step('About: logo, version, support and the chart license', async () => {
   await page.getByRole('button', { name: 'About CCXT Harness' }).click();

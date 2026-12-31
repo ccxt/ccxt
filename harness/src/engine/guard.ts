@@ -20,6 +20,10 @@ export interface GuardHooks {
   listen(exchange: string, symbol: string, onPrice: (t: Ticker) => void): () => void;
   status(account: string, order: OpenOrder): Promise<Placed>;
   happened(event: GuardEvent): void;
+  /** Every change of a position, whoever made it. */
+  position?(account: string, symbol: string, before: number, amount: number, entry?: number, price?: number): void;
+  /** An order that is not in our own list has filled. */
+  filledElsewhere?(account: string, order: OpenOrder, now: Placed): void;
 }
 
 /** What is remembered about one market on one account while something is open there. */
@@ -109,7 +113,7 @@ export class Guard {
 
   /** An order that was resting has changed. The orders of strategies are left to their code. */
   order(before: { status: string; filled: number }, r: OrderRecord) {
-    if (!this.hooks.settings().on || r.origin === 'strategy' || (!r.origin && r.source !== 'AI' && !r.source.startsWith('You'))) return;
+    if (r.origin === 'strategy' || (!r.origin && r.source !== 'AI' && !r.source.startsWith('You'))) return;
     const what = `${r.side} ${r.type} order ${r.id} for ${num(r.amount)} ${r.symbol}`;
     const at = r.average ? ` at ${num(r.average)}` : '';
     let text = '';
@@ -120,12 +124,12 @@ export class Guard {
   }
 
   private tell(account: string, symbol: string, text: string, urgent = false) {
+    if (!this.hooks.settings().on) return;
     this.hooks.happened({ account, symbol, text, urgent });
   }
 
   /** Called after each reading of an account that worked. */
   seen(view: AccountView, state: BrokerState, now = Date.now()) {
-    if (!this.hooks.settings().on) return this.drop();
     const before = JSON.stringify(this.data);
     const { id } = view;
     const mine = this.hooks.records().filter((r) => r.account === id);
@@ -141,14 +145,18 @@ export class Guard {
     for (const symbol of open) {
       const key = `${id}|${symbol}`;
       const p = state.positions.find((x) => x.symbol === symbol);
+      const fresh = !this.data.held[key];
       const h = (this.data.held[key] ??= { account: id, exchange: view.exchange, symbol, amount: amounts.get(symbol) ?? 0, flow: 0, danger: 0, unread: state.positionsFailed || undefined });
       this.gone.delete(key);
+      if (fresh && h.amount) this.hooks.position?.(id, symbol, 0, h.amount, p?.entry, p?.mark);
       if (!state.positionsFailed) Object.assign(h, { entry: p?.entry || undefined, leverage: p?.leverage, liquidation: p?.liquidation });
       this.follow(key, h);
     }
     for (const [key, h] of Object.entries(this.data.held)) {
       if (h.account !== id) continue;
+      const was = h.amount;
       if (!state.positionsFailed) this.compare(key, h, amounts.get(h.symbol) ?? 0, now);
+      if (h.amount !== was) this.hooks.position?.(id, h.symbol, was, h.amount, h.entry, this.last.get(key));
       if (open.has(h.symbol) || state.positionsFailed || this.odd.has(key)) continue;
       if (!this.gone.has(key)) this.gone.set(key, now);
       if (now - this.gone.get(key)! >= GONE) this.forget(key);
@@ -214,6 +222,7 @@ export class Guard {
     this.save();
     if (!now) return;
     const filled = now.filled - o.filled;
+    if (filled > 0) this.hooks.filledElsewhere?.(o.account, o, now);
     if (filled > 0) this.flowed(o.account, o.symbol, o.side === 'buy' ? filled : -filled);
     const kind = o.protective ? 'stop or target' : `${o.type} order`;
     const what = `The ${o.side} ${kind} for ${num(o.amount)} ${o.symbol}${o.stopLossPrice ?? o.triggerPrice ?? o.takeProfitPrice ? ` waiting for ${o.stopLossPrice ?? o.triggerPrice ?? o.takeProfitPrice}` : o.price ? ` at ${o.price}` : ''}`;
@@ -222,6 +231,13 @@ export class Guard {
   }
 
   private follow(key: string, h: Held) {
+    if (!this.hooks.settings().on) {
+      // Counting from an old price when it is switched on again would be a false alarm.
+      this.feeds.get(key)?.();
+      this.feeds.delete(key);
+      h.base = undefined;
+      return;
+    }
     if (this.feeds.has(key)) return;
     this.feeds.set(key, () => {});
     this.feeds.set(key, this.hooks.listen(h.exchange, h.symbol, (t) => t.last && this.price(key, t.last)));
@@ -260,13 +276,6 @@ export class Guard {
     this.feeds.delete(key);
     delete this.data.held[key];
     for (const m of [this.last, this.odd, this.gone]) m.delete(key);
-  }
-
-  private drop() {
-    if (!Object.keys(this.data.held).length && !Object.keys(this.data.others).length) return;
-    for (const key of Object.keys(this.data.held)) this.forget(key);
-    this.data.others = {};
-    this.save();
   }
 
   /** The user took the account out of the app. */

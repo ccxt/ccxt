@@ -9,6 +9,7 @@ import { buildTools, external, compareMarkets, scanArbitrage, searchPrediction }
 import { tryExchange, Markets, parseTopic } from './markets';
 import { GUARD, Guard, type GuardEvent } from './guard';
 import { checkInText, eventText, HEARTBEAT, inHours, isDue } from './heartbeat';
+import { hookId, Hooks } from './hooks';
 import { Mcp } from './mcp';
 import { Memory } from './memory';
 import { News } from './news';
@@ -48,6 +49,7 @@ export class Engine {
   readonly telegram: Telegram;
   readonly memory: Memory;
   readonly guard: Guard;
+  readonly hooks: Hooks;
   settings: Settings;
   private desks: Desk[];
   private agents = new Map<string, Agent>();
@@ -75,6 +77,7 @@ export class Engine {
   private eventTimer = setInterval(() => this.tellEvents(), 1000);
   /** Accounts with something open that do not answer, since when. */
   private silent = new Map<string, { since: number; told?: boolean }>();
+  private startTimer: NodeJS.Timeout;
   private beat: { last: number; ping: number; equity?: number };
 
   constructor(dir: string, private secrets: Secrets, private playbookDir: string, private emit: Emit) {
@@ -111,12 +114,30 @@ export class Engine {
       decide: (id, ok) => this.decide(id, ok, ok ? 'Approved by you on Telegram.' : 'Declined by you on Telegram.'),
       changed: () => this.dirty.add('telegram'),
     });
+    this.hooks = new Hooks(this.store, {
+      accounts: () => this.orders?.views() ?? [],
+      orders: () => this.orders.records,
+      strategies: () => [...this.strategies.views.values()],
+      notice: (...a) => this.notice(...a),
+      wake: (deskId, text, outside) => this.wake(this.desks.some((d) => d.id === deskId) ? deskId! : this.lastDesk().id, outside ? external('hook', text) : text, outside),
+      submit: async (intent, hook) => {
+        // What was just bought may not be in the balances yet.
+        const account = [...this.orders.accounts.values()].find((x) => [x.config.id, x.config.name].includes(intent.account));
+        if (account) await this.orders.refresh(account.config.id);
+        const [r] = await this.orders.submit([intent], { kind: 'agent', label: `Hook: ${hook.name}`, deskId: hook.deskId, tainted: hook.outside, closingOnly: true });
+        if (r.status === 'rejected') throw new Error(r.error ?? 'The exchange refused the order');
+      },
+      mcp: (server, tool, args) => this.mcp.call(server, tool, args),
+      changed: () => this.dirty.add('hooks'),
+    });
     this.guard = new Guard(this.store, {
       settings: () => this.settings.guard ?? GUARD,
       records: () => this.orders.records,
       listen: (exchange, symbol, cb) => this.markets.listen({ id: '', kind: 'ticker', exchange, symbol }, cb),
       status: (account, o) => this.orders.find(account).broker.status(o.exchangeId, o.symbol, o.kind),
       happened: (e) => this.happened(e),
+      position: (...a) => this.hooks.position(...a),
+      filledElsewhere: (account, { protective, ...o }, now) => this.hooks.order('order_filled', { ...o, id: o.exchangeId, account, status: 'filled', filled: now.filled, average: now.average, feeUsd: now.feeUsd, valueUsd: 0, source: protective ? 'exit of another order' : 'outside this app' }),
     });
     this.orders = new Orders(this.store, this.markets, {
       settings: () => this.settings,
@@ -124,6 +145,8 @@ export class Engine {
       carriedOut: (text) => this.telegram.outcome(text),
       notice: (...a) => this.notice(...a),
       changed: (what) => this.dirty.add(what),
+      before: (order) => this.hooks.before(order),
+      order: (event, record) => this.hooks.order(event, record),
       guard: {
         flowed: (...a) => this.guard.flowed(...a),
         order: (...a) => this.guard.order(...a),
@@ -169,6 +192,7 @@ export class Engine {
       changed: () => this.dirty.add('strategies'),
       metrics: (id, time, values) => this.emit('metric', { id, time, values }),
       halted: () => Boolean(this.settings.halted),
+      stopped: (s) => this.hooks.emit('strategy_stopped', { strategy: { id: s.id, name: s.name, status: s.status, error: s.error } }),
       drawings: (deskId, exchange, symbol) => (this.desks.find((d) => d.id === deskId)?.drawings?.[`${exchange}|${symbol}`] ?? []).map((d) => ({ id: d.id, by: d.by, kind: d.kind, label: d.label, exchange, symbol, lines: Object.fromEntries(drawingLines(d, Date.now()).map((l) => [l.name, l.price])) })),
     }, this.recorder);
     routeOther(this.settings, this.secrets);
@@ -182,6 +206,7 @@ export class Engine {
         return this.mcp.subscribe(c.server, c.event, c.arguments, cb);
       },
       fired: (watch, text, outside) => {
+        this.hooks.emit('alert', { name: watch.name, text }, { outside });
         if (watch.action === 'notify') this.notice('warn', watch.name, text, watch.deskId);
         else this.wake(watch.deskId, `Watch "${watch.name}" fired. ${outside ? external('watch', text) : text}\nWhat you asked yourself to do: ${watch.prompt ?? 'Decide whether this matters to the user.'}`, outside);
       },
@@ -244,6 +269,8 @@ export class Engine {
       },
       remember: (kind, change, outside) => this.memory.change(kind, change, outside),
       searchChats: (query, limit) => this.searchChats(query, limit),
+      hooks: this.hooks,
+      hookId,
       addPaperAccount: (exchange, name, start) => {
         if (this.settings.accounts.some((a) => a.name.toLowerCase() === name.toLowerCase())) throw new Error(`There is already an account called "${name}"`);
         const id = uid('paper');
@@ -255,6 +282,7 @@ export class Engine {
     });
     for (const d of this.desks) this.agent(d.id);
     this.telegram.start();
+    this.startTimer = setTimeout(() => this.hooks.emit('app_started', {}), 20_000);
   }
 
   private blankDesk(name: string): Desk {
@@ -309,6 +337,7 @@ export class Engine {
       open: this.openNow(),
       strategies: [...this.strategies.views.values()].filter((s) => s.deskId === deskId).map((s) => ({ id: s.id, name: s.name, status: s.status, metrics: s.metrics, error: s.error })),
       watches: this.watches.all.filter((w) => w.deskId === deskId).map((w) => ({ id: w.id, name: w.name, condition: w.condition, action: w.action, error: w.error })),
+      hooks: [...this.hooks.views.values()].map((h) => ({ id: h.id, name: h.name, events: h.events, on: h.on, error: h.error })),
       recording: this.recorder.views().filter((r) => r.on).map((r) => `${r.symbol} on ${r.exchange}`),
       layout: desk.widgets.map((w) => ({ id: w.kind === 'chart' ? w.id : undefined, kind: w.kind, props: w.props, x: w.x, y: w.y, w: w.w, h: w.h, onScreen: this.seen(w.id) })),
       drawings: Object.fromEntries(Object.entries(desk.drawings ?? {}).map(([k, list]) => [k, list.map((d) => ({ ...d, pricesNow: ['trend', 'channel', 'fib'].includes(d.kind) ? drawingLines(d, Date.now()).map((l) => `${l.name} ${Number(l.price.toPrecision(7))}`).join(', ') : undefined }))])),
@@ -503,6 +532,7 @@ export class Engine {
   }
 
   private happened(e: GuardEvent) {
+    if (/ moved [+-]/.test(e.text)) this.hooks.emit('big_move', { account: this.accountName(e.account), symbol: e.symbol, text: e.text });
     this.events.push({ ...e, time: Date.now() });
     if (e.urgent) this.notice('critical', `${e.symbol} on ${this.accountName(e.account)}`, e.text, this.deskFor(e));
   }
@@ -664,6 +694,7 @@ export class Engine {
       case 'playbooks': return this.playbooks();
       case 'recordings': return this.recordings();
       case 'memory': return this.memory.view();
+      case 'hooks': return [...this.hooks.views.values()];
     }
   }
 
@@ -675,7 +706,7 @@ export class Engine {
     return {
       settings: this.settings, desks: this.deskViews(), accounts: this.orders.views(), strategies: [...this.strategies.views.values()], watches: this.watches.all,
       approvals: [...this.approvals.values()].map((a) => a.approval), notices: this.notices, orders: this.orders.records.slice(-200), news: this.news.items.slice(0, 100),
-      mcp: this.mcp.views(), telegram: this.telegram.view, panels: this.panels, playbooks: this.playbooks(), memory: this.memory.view(), equity: this.equity, recordings: this.recordings(), countsUsage: this.usage.available,
+      mcp: this.mcp.views(), telegram: this.telegram.view, panels: this.panels, playbooks: this.playbooks(), memory: this.memory.view(), hooks: [...this.hooks.views.values()], equity: this.equity, recordings: this.recordings(), countsUsage: this.usage.available,
     };
   }
 
@@ -999,6 +1030,8 @@ export class Engine {
       this.settings.heartbeat = { minutes: m <= 0 ? 0 : Math.max(15, Math.min(1440, m)), from, to };
       this.saveSettings();
     },
+    switchHook: ({ id, on }) => this.hooks.turn(String(id), Boolean(on)),
+    deleteHook: ({ id }) => void this.hooks.remove(String(id)),
     saveGuard: ({ on, pct }) => {
       const p = Number(pct);
       if (!(p >= 0.1 && p <= 50)) throw new Error('Choose between 0.1 and 50 percent');
@@ -1032,6 +1065,8 @@ export class Engine {
     clearInterval(this.heartbeatTimer);
     clearInterval(this.eventTimer);
     this.guard.close();
+    clearTimeout(this.startTimer);
+    this.hooks.close();
     this.usage.close();
     this.chatgpt.cancel();
     for (const t of this.followers.values()) clearTimeout(t);

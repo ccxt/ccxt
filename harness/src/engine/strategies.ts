@@ -21,6 +21,7 @@ export interface StrategyHooks {
   changed(): void;
   metrics(id: string, time: number, metrics: Record<string, number>): void;
   halted(): boolean;
+  stopped?(view: StrategyView): void;
   /** What is drawn on a market in this desk, with the prices its lines stand for now. */
   drawings?(deskId: string, exchange: string, symbol: string): unknown[];
 }
@@ -133,6 +134,7 @@ export class Strategies {
   stop(id: string, why?: string, failed = false) {
     const view = this.get(id);
     const entry = this.running.get(view.id);
+    const ran = Boolean(entry);
     if (entry) {
       clearInterval(entry.timer);
       this.running.delete(view.id);
@@ -141,6 +143,7 @@ export class Strategies {
     }
     Object.assign(view, { status: failed ? 'error' : 'stopped', error: why });
     this.persist(view);
+    if (ran) this.hooks.stopped?.(view);
     return view;
   }
 

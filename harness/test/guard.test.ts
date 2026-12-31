@@ -4,12 +4,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import type { Placed } from '../src/engine/brokers';
-import { Engine, PAPER_LIMITS } from '../src/engine/engine';
 import { Guard, isBig, lossShare, type GuardEvent } from '../src/engine/guard';
 import { isDue } from '../src/engine/heartbeat';
 import { Store } from '../src/engine/store';
 import type { OrderRecord } from '../src/shared/types';
-import { mockModel, type Step } from './mock-model';
+import { wholeApp } from './fake-exchange';
+import type { Step } from './mock-model';
 
 globalThis.fetch = new Proxy(globalThis.fetch, { apply: (f, self, args) => (String(args[0]?.url ?? args[0]).includes('127.0.0.1') ? Reflect.apply(f, self, args) : Promise.reject(new Error('offline test'))) });
 const open: { close(): unknown }[] = [];
@@ -162,39 +162,7 @@ test('with something open, check-ins go on at night', () => {
 
 // ---- The whole engine, with a fake exchange and a scripted AI ----
 
-async function whole(scripts: Record<string, Step[]>, ai = true) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guard-'));
-  const events: [string, any][] = [];
-  const engine = new Engine(dir, {}, path.join(import.meta.dirname, '../playbooks'), (e, p) => events.push([e, p]));
-  const mock = await mockModel(scripts);
-  open.push(engine, mock);
-  if (ai) engine.rpc.saveProvider({ provider: { id: 'm', name: 'm', kind: 'openai', baseUrl: mock.url, model: 'scripted' }, secrets: { apiKey: 'k' } });
-  for (const a of [...engine.settings.accounts]) await engine.rpc.removeAccount({ id: a.id });
-  let price = 100;
-  const feeds = new Set<(t: any) => void>();
-  Object.assign(engine.markets, {
-    market: async (_: string, symbol: string) => ({ symbol, base: 'BTC', quote: 'USDT', taker: 0.001, maker: 0.001, limits: {} }),
-    read: async () => ({ bids: [[price * 0.999, 1000]], asks: [[price, 1000]], time: Date.now() }),
-    age: () => 0, usd: async (_: string, a: string) => (a === 'USDT' ? 1 : price),
-    listen: (_: any, cb: any) => { feeds.add(cb); cb({ last: price }); return () => feeds.delete(cb); },
-  });
-  const orders = new Map<string, any>();
-  const broker: any = {
-    place: async (o: any) => { const id = `x${orders.size + 1}`; orders.set(id, { ...o, exchangeId: id, status: 'open', filled: 0, feeUsd: 0, time: 1 }); return { exchangeId: id, status: 'open', filled: 0, feeUsd: 0 }; },
-    cancel: async (id: string) => void (orders.get(id).status = 'canceled'),
-    status: async (id: string) => { const { status, filled, average } = orders.get(id); return { exchangeId: id, status, filled, average, feeUsd: 0 }; },
-    state: async () => ({ balances: [{ asset: 'USDT', total: 1000, free: 1000 }], positions: [], open: [...orders.values()].filter((o) => o.status === 'open') }), close: async () => {},
-  };
-  const config = { id: 'demo', name: 'Demo', exchange: 'okx', env: 'sandbox' as const, limits: PAPER_LIMITS };
-  engine.settings.accounts.push(config);
-  engine.orders.accounts.set('demo', { config, broker, refreshed: 0 });
-  await engine.orders.refresh('demo');
-  const e = engine as any;
-  const tell = async (later = 5000) => { e.tellEvents(Date.now() + later); for (let i = 0; i < 300; i++) { await tick(10); if (![...e.agents.values()].some((a: any) => a.busy)) return; } throw new Error('the agent did not finish'); };
-  const buy = (origin: any = { kind: 'agent', label: 'AI' }) => engine.orders.submit([{ account: 'Demo', symbol: 'BTC/USDT', side: 'buy', type: 'limit', amount: 1, price: 99 }], origin);
-  const fill = async (id = 'x1') => { Object.assign(orders.get(id), { status: 'filled', filled: 1, average: 99 }); await engine.orders.refresh('demo'); };
-  return { engine, mock, orders, broker, tell, buy, fill, e, move: (p: number) => { price = p; for (const f of [...feeds]) f({ last: p }); }, notices: () => events.filter(([n]) => n === 'notice').map(([, p]) => p), said: () => JSON.stringify(mock.requests.at(-1)?.messages ?? '') };
-}
+const whole = (scripts: Record<string, Step[]>, ai = true) => wholeApp(open, scripts, ai);
 
 test('a fill wakes the AI on the desk that sent the order, and its answer reaches the user', async () => {
   const t = await whole({ 'has filled': [{ calls: [{ name: 'portfolio', args: {} }] }, { text: 'Your buy filled at 99. I set a stop at 95.' }] });

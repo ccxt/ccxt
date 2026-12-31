@@ -123,6 +123,8 @@ export interface OrderRecord extends OrderIntent {
   kind?: OrderKind;
   /** Where a trailing order would fire right now, if known. */
   level?: number;
+  /** It closed or protected something when it was sent. */
+  reducing?: boolean;
   /** When the last fill was seen. A resting order can fill long after it was placed. */
   filledAt?: number;
 }
@@ -270,6 +272,35 @@ export interface Watch {
   cooldownMinutes?: number;
   lastFired?: number;
   error?: string;
+}
+
+export type HookEvent = 'before_order' | 'order_placed' | 'order_filled' | 'order_canceled' | 'order_rejected' | 'position_opened' | 'position_changed' | 'position_closed' | 'big_move' | 'alert' | 'strategy_stopped' | 'app_started' | 'day_ended' | 'clock';
+
+/** Code the AI wrote for the user, that runs when something happens. */
+export interface HookSpec {
+  id: string;
+  deskId: string;
+  name: string;
+  description: string;
+  events: HookEvent[];
+  everyMinutes?: number;
+  code: string;
+  /** Where it may send data, and which connector tools it may call, as "server/tool". */
+  hosts: string[];
+  mcp: string[];
+  /** May send orders that close or protect something. */
+  closes?: boolean;
+  /** Written in a chat that had read outside text. */
+  outside?: boolean;
+}
+
+export interface HookView extends HookSpec {
+  on: boolean;
+  version: number;
+  runs: number;
+  last?: number;
+  error?: string;
+  log: { time: number; text: string }[];
 }
 
 export interface WidgetSpec {
@@ -450,6 +481,7 @@ export interface Snapshot {
   recordings: { markets: RecordingView[]; usedBytes: number };
   playbooks: { name: string; summary: string; own: boolean }[];
   memory: MemoryView;
+  hooks: HookView[];
   equity: [number, number][];
   /** This build can count usage, so the user may be asked. */
   countsUsage: boolean;

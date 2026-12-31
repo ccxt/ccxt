@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { parseProxy, proxyLabel, proxyUses } from '../shared/proxy';
 import { GUARD } from '../engine/guard';
+import { ALWAYS_ON } from '../shared/hooks';
 import { HEARTBEAT } from '../engine/heartbeat';
 import type { AccountConfig, AccountEnv, Heartbeat, Limits, MemoryKind, McpServerConfig, ProviderConfig, ProxyConfig } from '../shared/types';
 import type { ModelInfo } from '../engine/agent/providers';
@@ -583,6 +584,28 @@ function MemoryPage() {
   );
 }
 
+function HooksPage() {
+  const { hooks } = useApp();
+  const { run, error } = useAction();
+  return (
+    <>
+      <p>A hook runs by itself every time something happens, without using AI credit. Ask the AI for one in the chat, for example: “After every fill, post it to my Discord”, or “Block new orders after 22:00”.</p>
+      <h4>Yours</h4>
+      {!hooks.length && <p className="muted">None yet.</p>}
+      {error && <p className="error">{error}</p>}
+      {hooks.map((h) => (
+        <div className="hook" key={h.id}>
+          <label className="check"><input type="checkbox" checked={h.on} onChange={(e) => void run(() => call('switchHook', { id: h.id, on: e.target.checked }))} /><span>{h.name}<small>{h.description}</small><small>Runs on: {h.events.map((e) => (e === 'clock' ? `every ${h.everyMinutes} minutes` : e.replace(/_/g, ' '))).join(', ')}. {h.runs ? `Ran ${h.runs} ${h.runs === 1 ? 'time' : 'times'}, last ${new Date(h.last!).toLocaleString()}.` : 'Has not run yet.'}{h.hosts.length || h.mcp.length ? ` Sends data to ${[...h.hosts, ...h.mcp].join(', ')}.` : ''}{h.closes ? ' Can send closing orders.' : ''}</small>{h.error && <small className="error">{h.error}</small>}</span></label>
+          <details><summary>Code and log</summary><pre>{h.code}</pre>{h.log.length > 0 && <pre>{h.log.slice(-15).map((l) => `${new Date(l.time).toLocaleTimeString()}  ${l.text}`).join('\n')}</pre>}<button onClick={() => void run(() => call('deleteHook', { id: h.id }))}>Delete this hook</button></details>
+        </div>
+      ))}
+      <h4>Always on</h4>
+      <ul className="plain">{ALWAYS_ON.map((h) => <li key={h.name}><b>{h.name}</b> <span className="muted">{h.when}</span><small>{h.does}</small></li>)}</ul>
+      <button onClick={() => void window.harness.openData()}>Open the data folder</button>
+    </>
+  );
+}
+
 function About() {
   return (
     <>
@@ -597,7 +620,7 @@ function About() {
   );
 }
 
-const TABS = { ai: ['AI', Providers], accounts: ['Accounts and limits', Accounts], mcp: ['MCP connectors', McpServers], memory: ['Memory and check-ins', MemoryPage], phone: ['Phone', Phone], proxies: ['Proxies', Proxies], recordings: ['Recordings', () => <Recordings manage />], general: ['General', General], about: ['About', About] } as const;
+const TABS = { ai: ['AI', Providers], accounts: ['Accounts and limits', Accounts], mcp: ['MCP connectors', McpServers], memory: ['Memory and check-ins', MemoryPage], hooks: ['Hooks', HooksPage], phone: ['Phone', Phone], proxies: ['Proxies', Proxies], recordings: ['Recordings', () => <Recordings manage />], general: ['General', General], about: ['About', About] } as const;
 export type SettingsTab = keyof typeof TABS;
 
 export function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
