@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld('harness', {
   panel: (desk: string, method: string, args?: unknown) => ipcRenderer.invoke('panel', desk, method, args),
   vault: () => ipcRenderer.invoke('vault'),
   update: (action?: string, value?: unknown) => ipcRenderer.invoke('update', action, value),
-  openData: () => ipcRenderer.invoke('openData'),
+  openData: (what?: string) => ipcRenderer.invoke('openData', what),
   on: (listener: (event: string, payload: unknown) => void) => {
     ipcRenderer.on('event', (_, event, payload) => listener(event, payload));
   },

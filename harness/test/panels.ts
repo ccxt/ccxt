@@ -39,8 +39,8 @@ const mock = await mockModel({
   'news livestream': [{ calls: [SAVE] }, { text: 'Without the site I cannot show it.' }],
   'ask me again': [{ calls: [SAVE] }, { calls: [show()] }, { text: 'Bloomberg is on.' }],
   'plain stream': [{ calls: [{ name: 'panel_save', args: { title: 'Plain stream', sites: [new URL(STREAM).hostname], html: `<video autoplay muted controls style="width:100%" src="${STREAM}"></video>` } }] }, { calls: [show()] }, { text: 'The stream is on.' }],
-  'attack': [{ calls: [{ name: 'panel_save', args: { title: 'Attack', sites: ['youtube.com'], html: ATTACK.replace('LOCAL', String(local.address().port)) } }] }, { calls: [show()] }, { text: 'Attack is up.' }],
-  'sealed': [{ calls: [{ name: 'panel_save', args: { title: 'Sealed', html: '<p>sealed</p><img id="a" src="https://www.youtube.com/favicon.ico" onload="document.body.dataset.r=\'loaded\'" onerror="document.body.dataset.r=\'blocked\'">' } }] }, { calls: [show()] }, { text: 'Sealed is up.' }],
+  'turns bad': [{ calls: [{ name: 'panel_save', args: { title: 'Attack', sites: ['youtube.com'], html: ATTACK.replace('LOCAL', String(local.address().port)) } }] }, { calls: [show()] }, { text: 'Attack is up.' }],
+  'no site needed': [{ calls: [{ name: 'panel_save', args: { title: 'Sealed', html: '<p>sealed</p><img id="a" src="https://www.youtube.com/favicon.ico" onload="document.body.dataset.r=\'loaded\'" onerror="document.body.dataset.r=\'blocked\'">' } }] }, { calls: [show()] }, { text: 'Sealed is up.' }],
   'while blocked': [{ calls: [SAVE] }, { text: 'Blocked in Settings.' }],
 });
 
@@ -128,7 +128,7 @@ await step('a live stream without a player around it plays too', async () => {
 });
 await step('a panel that turns bad reaches nothing but its site', async () => {
   const before = (await sent()).length;
-  await say('attack');
+  await say('turns bad');
   await page.getByText('Attack is up.').waitFor();
   const frame = page.frameLocator('iframe').first();
   for (let i = 0; i < 100 && !page.frames().some((f) => f.url().includes('robots.txt')); i++) await page.waitForTimeout(100);
@@ -148,7 +148,7 @@ await step('a panel that turns bad reaches nothing but its site', async () => {
   assert.equal(hits, 0);
 });
 await step('a panel that asked for no site stays sealed', async () => {
-  await say('sealed');
+  await say('no site needed');
   await page.getByText('Sealed is up.').waitFor();
   await page.frameLocator('iframe').locator('body[data-r=blocked]').waitFor({ timeout: 10_000 });
 });

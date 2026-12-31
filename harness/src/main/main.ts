@@ -28,6 +28,9 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'panel', privileges: { standard: true, secure: true } },
 ]);
 
+/** What changes the app, as files for the user and their agents. It is a short path that is easy to name, away from the app's own data. */
+const customDir = process.env.HARNESS_DATA ? path.join(app.getPath('userData'), 'custom') : path.join(process.env.XDG_CONFIG_HOME || path.join(app.getPath('home'), '.config'), 'ccxt-app');
+
 let win: BrowserWindow | undefined;
 let tray: Tray | undefined;
 let engine: UtilityProcess | undefined;
@@ -65,7 +68,7 @@ function startEngine() {
       if (message.event === 'panels') panels = message.payload;
       if (message.event === 'settings') useSettings(message.payload);
       if (message.event === 'notice') notify(message.payload.title, message.payload.text, message.payload.level === 'critical');
-      if (message.event === 'attention') notify('Your approval is needed', message.payload.title, true);
+      if (message.event === 'attention') notify(message.payload.kind ? 'Your approval is needed' : 'Your AI needs you', message.payload.title, true);
       win?.webContents.send('event', message.event, message.payload);
       return;
     }
@@ -81,7 +84,7 @@ function startEngine() {
     notify('The trading engine stopped', `It exited with code ${code} and is restarting. Strategies stay stopped until you start them again.`, true);
     setTimeout(startEngine, 1500);
   });
-  child.postMessage({ start: { dir, secrets: vault.all(), playbooks: path.join(root, 'playbooks').replace('app.asar', 'app.asar.unpacked') } });
+  child.postMessage({ start: { dir, custom: customDir, limits: vault.limits, secrets: vault.all(), playbooks: path.join(root, 'playbooks').replace('app.asar', 'app.asar.unpacked') } });
   started();
 }
 
@@ -240,8 +243,10 @@ void app.whenReady().then(async () => {
     }
     return updates.state;
   });
-  ipcMain.handle('openData', (event) => {
+  ipcMain.handle('openData', (event, what?: string) => {
     fromUi(event);
+    if (what === 'custom') return shell.openPath(customDir);
+    if (typeof what === 'string' && /^shared\/[\w.-]+\.json$/.test(what)) return shell.showItemInFolder(path.join(customDir, what));
     return shell.openPath(path.join(app.getPath('userData'), 'desk'));
   });
 

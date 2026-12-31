@@ -1,5 +1,6 @@
 import { isOpen, reach } from '../shared/access';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { SideWidget as SideSpec } from '../shared/custom';
 import type { AccountView, OrderSupport, StrategyView, WidgetSpec } from '../shared/types';
 import type { FeedItem } from '../shared/feed';
 import { describeOrder, kindName } from '../shared/order';
@@ -482,6 +483,31 @@ const KINDS: Record<string, { view: (p: Props) => ReactNode; title: (p: any) => 
   panel: { view: Panel, title: () => 'Panel', flush: true },
 };
 
+/** A file can hold settings that a window cannot work with. It must not take the rest of the app down. */
+class Safe extends Component<{ on: string; children: ReactNode }, { error?: string }> {
+  state: { error?: string } = {};
+  static getDerivedStateFromError = (e: any) => ({ error: String(e?.message ?? e) });
+  componentDidUpdate(old: { on: string }) {
+    if (this.state.error && old.on !== this.props.on) this.setState({ error: undefined });
+  }
+  render() {
+    return this.state.error ? <p className="empty">This window cannot show what it was asked to. {this.state.error}</p> : this.props.children;
+  }
+}
+
+/** A window in the sidebar: always there, whichever workspace is open. */
+const FIXED = new Set(['book', 'equity', 'metric', 'panel']);
+export function SideWidget({ item: { widget, title, props = {}, height }, deskId }: { item: SideSpec; deskId: string }) {
+  const { panels } = useApp();
+  const { view: View, title: name, flush } = KINDS[widget];
+  return (
+    <section className="side-widget" style={FIXED.has(widget) ? { height: height ?? 220 } : { maxHeight: height }}>
+      <h3>{title || (widget === 'panel' && panels.find((p) => p.id === props.id)?.title) || name(props)}</h3>
+      <div className={flush ? 'body flush' : 'body'}><Safe on={JSON.stringify(props)}><View props={props} deskId={deskId} /></Safe></div>
+    </section>
+  );
+}
+
 export function Widget({ widget, deskId, expanded, onExpand }: { widget: WidgetSpec; deskId: string; expanded?: boolean; onExpand: () => void }) {
   const { strategies, panels } = useApp();
   const kind = KINDS[widget.kind];
@@ -495,7 +521,7 @@ export function Widget({ widget, deskId, expanded, onExpand }: { widget: WidgetS
         <button className="icon" aria-label={expanded ? 'Back to all widgets' : 'Fill the workspace'} title={expanded ? 'Back to all widgets' : 'Fill the workspace'} onMouseDown={(e) => e.stopPropagation()} onClick={onExpand}>{expanded ? '⤡' : '⤢'}</button>
         <button className="icon" aria-label="Remove widget" onMouseDown={(e) => e.stopPropagation()} onClick={() => void call('removeWidget', { deskId, id: widget.id })}>×</button>
       </header>
-      <div className={kind.flush ? 'body flush' : 'body'}><View props={widget.props} deskId={deskId} id={widget.id} /></div>
+      <div className={kind.flush ? 'body flush' : 'body'}><Safe on={JSON.stringify(widget.props)}><View props={widget.props} deskId={deskId} id={widget.id} /></Safe></div>
     </>
   );
 }

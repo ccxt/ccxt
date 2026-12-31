@@ -43,6 +43,19 @@ const SPREAD_CODE = `function onTick(ctx) {
 }`;
 
 const mock = await mockModel({
+  'order of 100 USD': [
+    { calls: [{ name: 'order_place', args: { orders: [{ account: 'Paper OKX', symbol: 'BTC/USDT', side: 'buy', type: 'limit', amount: 0.01, price: 10_000, reason: 'You asked for it' }] } }] },
+    { calls: [{ name: 'limits_open', args: { account: 'Paper OKX', limit: 'maxOrderUsd', needed: '$100 per order', reason: 'You asked for a $100 order. This account allows $50 per order.' } }] },
+    { calls: [{ name: 'order_place', args: { orders: [{ account: 'Paper OKX', symbol: 'BTC/USDT', side: 'buy', type: 'limit', amount: 0.01, price: 10_000, reason: 'You asked for it' }] } }] },
+    { text: 'The $100 order is in.' },
+  ],
+  'watchlist on the right': [
+    { calls: [
+      { name: 'app_files', args: { file: 'layouts/mine.json', text: JSON.stringify({ name: 'Mine', sidebar: { side: 'right', width: 280, items: ['workspaces', { widget: 'watchlist', title: 'My coins', props: { markets: [{ exchange: 'okx', symbol: 'BTC/USDT' }, { exchange: 'okx', symbol: 'ETH/USDT' }] } }, { widget: 'portfolio', title: 'Accounts', height: 300 }] }, top: { items: ['logo', 'totals', 'space', 'alerts'] }, chat: { side: 'left', size: 380 } }) } },
+      { name: 'app_files', args: { file: 'settings.json', text: '{"theme":"midnight","layout":"mine"}' } },
+    ] },
+    { text: 'Your watchlist is on the right now.' },
+  ],
   'arbitrage desk': [
     { calls: [{ name: 'playbook_read', args: { name: 'arbitrage' } }, { name: 'market_scan', args: { kind: 'arbitrage', exchanges: ['okx', 'kucoin', 'bitget'], symbols: ['BTC/USDT', 'ETH/USDT', 'SOL/USDT'], sizeUsd: 1000 } }] },
     { calls: [{ name: 'strategy_save', args: {
@@ -127,8 +140,9 @@ const step = async (name: string, work: () => Promise<unknown>) => {
     console.log(`ok    ${name} (${Date.now() - t} ms)${note ? `: ${note}` : ''}`);
   } catch (e: any) {
     failed.push(name);
-    console.log(`FAIL  ${name}: ${e.message.slice(0, 900)}`);
+    console.log(`FAIL  ${name}: ${e.message.slice(0, 2000)}`);
     await shot(`fail-${failed.length}`).catch(() => {});
+    console.log(await page.evaluate(() => window.harness.call('snapshot').then((s) => JSON.stringify([s.notices.slice(-3), s.desks.map((d: any) => [d.name, d.state, d.chat.slice(-3).map((c: any) => c.text)])]))).catch(String));
   }
 };
 
@@ -456,12 +470,89 @@ await step('a proxy: wrong password refused, live prices through it, in use cann
 });
 await step('light theme', async () => {
   await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'General' }).click();
+  await page.getByRole('button', { name: 'Look and layout' }).click();
   await page.getByRole('button', { name: 'Light', exact: true }).click();
   await page.keyboard.press('Escape');
   await page.locator('.workspace').evaluate((e) => e.scrollTo(0, 0));
   await page.waitForTimeout(1500);
   await shot('9-desk-light');
+});
+const custom = (f: string) => path.join(fs.existsSync(path.join(data, 'custom')) ? data : path.join(data, 'desk'), 'custom', f);
+const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+await step('a limit refuses an order: the AI opens the limits, and only the user changes them', async () => {
+  const limit = (usd: number) => page.evaluate(async (usd) => { const { settings } = await window.harness.call('snapshot'); const a = settings.accounts.find((x: any) => x.name === 'Paper OKX'); await window.harness.call('saveAccount', { account: { ...a, limits: { ...a.limits, maxOrderUsd: usd } } }); }, usd);
+  await limit(50);
+  await page.getByRole('textbox', { name: 'Message' }).fill('put in okx a buy order of 100 USD');
+  await page.keyboard.press('Enter');
+  const box = page.getByRole('dialog', { name: 'Limits of Paper OKX' });
+  await box.waitFor({ timeout: 20_000 });
+  await box.getByText('You asked for a $100 order').waitFor();
+  assert.equal(await box.getByLabel('Largest order, $').inputValue(), '50');
+  await shot('19-limits');
+  await box.getByLabel('Largest order, $').fill('150');
+  await box.getByRole('button', { name: 'Save limits' }).click();
+  await box.waitFor({ state: 'detached', timeout: 400 });
+  await page.getByText('The $100 order is in.').waitFor({ timeout: 20_000 });
+  const snap = await page.evaluate(() => window.harness.call('snapshot'));
+  assert.equal(snap.settings.accounts.find((a: any) => a.name === 'Paper OKX').limits.maxOrderUsd, 150);
+  assert.equal(snap.orders.filter((o: any) => o.price === 10_000 && o.status === 'open').length, 1, JSON.stringify([snap.desks[0].chat.slice(-5).map((c: any) => c.tool?.detail ?? c.text), snap.orders.filter((o: any) => o.origin === 'ai' || o.source === 'AI').slice(-3)]).slice(0, 1800));
+  await limit(5000);
+});
+await step('the AI rearranges the app, a file from outside does too, and shortcuts work', async () => {
+  await page.getByRole('textbox', { name: 'Message' }).fill('put a watchlist on the right');
+  await page.keyboard.press('Enter');
+  await page.getByText('Your watchlist is on the right now.').waitFor({ timeout: 20_000 });
+  await page.locator('.side-widget').first().waitFor();
+  const x = async (sel: string) => (await page.locator(sel).first().boundingBox())!.x;
+  assert.ok((await x('.rail')) > (await x('.workspace')) && (await x('.chat')) < (await x('.workspace')));
+  for (const name of ['Settings', 'Halt trading']) assert.ok(await page.locator('.top').getByRole('button', { name }).isVisible(), name);
+  await page.locator('.side-widget td.num').first().waitFor({ timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  await shot('20-layout-mine');
+  await page.keyboard.press(`${mod}+b`);
+  await page.locator('.rail').waitFor({ state: 'detached' });
+  await page.locator('.top .desk').first().waitFor();
+  await page.keyboard.press(`${mod}+b`);
+  await page.keyboard.press(`${mod}+j`);
+  await page.locator('.chat').waitFor({ state: 'detached' });
+  await page.keyboard.press(`${mod}+l`);
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Message');
+  for (const [theme, layout] of [['blocks', 'trader'], ['phosphor', 'focus'], ['newsprint', 'main'], ['candy', 'trader']]) {
+    fs.writeFileSync(custom('settings.json'), JSON.stringify({ theme, layout }));
+    await page.waitForFunction(([t, l]) => window.harness.call('snapshot').then((s) => s.custom.theme === t && s.custom.layout === l), [theme, layout]);
+    await page.waitForTimeout(2500);
+    await shot(`21-${theme}-${layout}`);
+  }
+  fs.writeFileSync(custom('layouts/broken.json'), '{ "name": "Broken", "sidebar": { "side": "top" } }');
+  await page.getByText('A file that changes the app was not used').first().waitFor({ timeout: 8000 });
+});
+await step('Look and layout: change a shortcut, share a workspace, take one over', async () => {
+  await page.keyboard.press(`${mod}+,`);
+  await page.getByRole('button', { name: 'Look and layout' }).click();
+  await page.locator('.missing', { hasText: 'layouts/broken.json' }).waitFor();
+  await shot('22-look-page');
+  fs.rmSync(custom('layouts/broken.json'));
+  await page.locator('.missing', { hasText: 'layouts/broken.json' }).waitFor({ state: 'detached', timeout: 8000 });
+  await page.getByLabel('Shortcut for Open the journal').click();
+  await page.keyboard.press(`${mod}+Shift+u`);
+  await page.waitForFunction(() => window.harness.call('snapshot').then((s) => s.custom.keys.journal === 'mod+shift+u'));
+  await page.getByRole('button', { name: 'Make the file' }).click();
+  await page.getByText(/^Saved as/).waitFor();
+  const [file] = fs.readdirSync(custom('shared'));
+  await page.getByText(/^Saved as/).scrollIntoViewIfNeeded();
+  await shot('23-share');
+  await page.getByLabel('Shared file').setInputFiles(custom(`shared/${file}`));
+  await page.getByText(/code that someone else wrote/).waitFor();
+  await page.getByRole('button', { name: 'Add what is ticked' }).scrollIntoViewIfNeeded();
+  await shot('24-take-over');
+  const { desks } = await page.evaluate(() => window.harness.call('snapshot'));
+  await page.getByRole('button', { name: 'Add what is ticked' }).click();
+  await page.getByText('Added. The new workspace is in your list.').waitFor();
+  const after = await page.evaluate(() => window.harness.call('snapshot'));
+  assert.equal(after.desks.length, desks.length + 1);
+  await page.evaluate((id) => window.harness.call('removeDesk', { deskId: id }), after.desks.at(-1).id);
+  await page.evaluate(() => window.harness.call('chooseCustom', { theme: 'dark', layout: 'main' }));
+  await page.keyboard.press('Escape');
 });
 await step('no errors in the console', async () => assert.deepEqual(problems.filter((p) => !/example\.com|Fetch API cannot load/.test(p)), []));
 await app.close();

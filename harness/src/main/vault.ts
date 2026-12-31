@@ -36,6 +36,11 @@ export class Vault {
     return fs.existsSync(this.file);
   }
 
+  /** Where the engine may keep the limits of accounts. While the saved keys are locked, writing would set them aside. */
+  get limits() {
+    return this.locked ? 'locked' : this.persistent ? 'vault' : 'file';
+  }
+
   async open() {
     // On macOS this question alone can bring up the password prompt, and the answer is always yes.
     if (process.platform !== 'darwin') {

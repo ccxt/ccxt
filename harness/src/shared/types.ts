@@ -1,4 +1,5 @@
 import type { Drawing } from './chart';
+import type { CustomView, LimitsAsk } from './custom';
 import type { RecordingView } from './recording';
 // Types shared by the engine process, the Electron shell and the interface.
 
@@ -477,6 +478,7 @@ export interface Settings {
   maxWakesPerHour: number;
   heartbeat?: Heartbeat;
   guard?: Guard;
+  /** The theme in use, unless it is plain dark or light. It comes from the files in Custom, and is not saved here. */
   look?: Look;
   panelAccess?: PanelAccess;
   /** Disk space recordings may use. */
@@ -511,6 +513,10 @@ export interface Snapshot {
   playbooks: { name: string; summary: string; own: boolean }[];
   memory: MemoryView;
   hooks: HookView[];
+  /** Themes, layouts and shortcuts, from the files that change the app. */
+  custom?: CustomView;
+  /** The AI asks the user to look at the limits of an account. */
+  limitsAsk?: LimitsAsk | null;
   equity: [number, number][];
   /** This build can count usage, so the user may be asked. */
   countsUsage: boolean;

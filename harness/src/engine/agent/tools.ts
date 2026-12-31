@@ -9,7 +9,9 @@ import type { Mcp } from '../mcp';
 import { kindName, readIntent } from '../../shared/order';
 import { Markets, type Book } from '../markets';
 import type { News } from '../news';
-import { COLORS, lookProblems, type Look } from '../../shared/look';
+import type { Look } from '../../shared/look';
+import { LIMIT_NAMES, type LimitsAsk } from '../../shared/custom';
+import { LookSchema, readLook, WIDGET_KINDS, type Custom } from '../custom';
 import { compare } from '../compare';
 import type { Orders } from '../orders';
 import type { Recorder } from '../recorder';
@@ -23,6 +25,8 @@ export interface ToolContext {
   /** Call when the turn has read text written by strangers. */
   taint(): void;
   tainted(): boolean;
+  /** The user wrote the message that this turn answers. */
+  attended: boolean;
 }
 
 export interface ToolHost {
@@ -54,6 +58,8 @@ export interface ToolHost {
   journal: Journal;
   hookId(): string;
   setLook(look: Look | undefined): void;
+  custom: Custom;
+  askLimits(deskId: string, ask: Omit<LimitsAsk, 'id' | 'deskId'>, signal: AbortSignal): Promise<string>;
   addPaperAccount(exchange: string, name: string, start: Record<string, number>): string;
 }
 
@@ -84,7 +90,7 @@ const Input = z.object({
 });
 
 const Widget = z.object({
-  kind: z.enum(['chart', 'book', 'watchlist', 'arbitrage', 'funding', 'portfolio', 'orders', 'equity', 'strategy', 'metric', 'news', 'ticket', 'prediction', 'watches', 'note', 'compare', 'feed', 'recordings', 'journal', 'panel']),
+  kind: z.enum(WIDGET_KINDS),
   title: z.string().optional(),
   props: z.record(z.string(), z.any()).optional(),
   x: z.number().int().min(0).max(11),
@@ -277,6 +283,19 @@ export function buildTools(host: ToolHost) {
       run: async (a) => {
         if (!Markets.exists(a.exchange)) throw new Error(`Unknown exchange "${a.exchange}"`);
         return { id: host.addPaperAccount(a.exchange, a.name, a.start) };
+      },
+    }),
+    tool({
+      name: 'limits_open',
+      description: 'Open the window where the user can change the limits of an account, after a limit refused something they asked for. You cannot change limits. This waits until they are done and tells you what the limits are then. Use it once per refused request, and never to get more room for a trade that was your own idea.',
+      input: z.object({
+        account: z.string(), limit: z.enum(Object.keys(LIMIT_NAMES) as [keyof typeof LIMIT_NAMES]).describe('the one that refused it'),
+        needed: z.string().max(60).optional().describe('what the request needs, such as "$100 per order"'), reason: z.string().max(200).describe('for the user: what they asked for that did not fit'),
+      }),
+      label: () => 'Opening the limits for you',
+      run: async (a, ctx) => {
+        if (!ctx.attended) throw new Error('The user is not here right now. Tell them with notify_user which limit stopped it.');
+        return host.askLimits(ctx.deskId, { ...a, outside: ctx.tainted() }, ctx.signal);
       },
     }),
     tool({
@@ -553,18 +572,23 @@ tone: up for support or a target, down for resistance or a stop, accent for your
     tool({
       name: 'look_set',
       description: 'Restyle the whole app when the user asks for a look or mood. Send every color as #rrggbb. "blocks" draws pixel textures and beveled buttons, "scanlines" looks like an old monitor. Colors that would make prices or approvals hard to read are refused. null goes back to normal.',
-      input: z.object({
-        look: z.object({
-          name: z.string().max(40), dark: z.boolean(), font: z.enum(['standard', 'pixel', 'mono']), corners: z.enum(['round', 'square']), surface: z.enum(['flat', 'blocks', 'scanlines']),
-          colors: z.object(Object.fromEntries(COLORS.map((c) => [c, z.string().regex(/^#[0-9a-fA-F]{6}$/)])) as Record<(typeof COLORS)[number], z.ZodString>).describe('back: window, rail and inputs. bg: widgets and chat. raised: buttons. onAccent: text on accent'),
-        }).nullable(),
-      }),
+      input: z.object({ look: LookSchema.nullable() }),
       label: ({ look }) => (look ? `Restyling the app: ${look.name}` : 'Restoring the standard look'),
       run: async ({ look }) => {
-        const problems = look ? lookProblems(look) : [];
-        if (problems.length) throw new Error(`Not readable enough: ${problems.join('; ')}`);
-        host.setLook(look ?? undefined);
+        host.setLook(look ? readLook(look) : undefined);
         return 'done';
+      },
+    }),
+    tool({
+      name: 'app_files',
+      description: 'Read or change the app around the workspace: the sidebar, the top bar, where the chat stands, keyboard shortcuts, and themes. These are JSON files. Read the "change-the-app" playbook first: it has the format of each. Without a file you get the list and what is in use. With "text" the file is written, checked and in use at once. text null deletes it.',
+      input: z.object({ file: z.string().max(100).optional().describe('settings.json, keys.json, layouts/<name>.json or themes/<name>.json'), text: z.string().max(50_000).nullable().optional() }),
+      label: (a) => (a.text === undefined ? 'Looking at how the app is arranged' : `Changing the app: ${a.file}`),
+      run: async (a) => {
+        if (a.text === undefined) return host.custom.read(a.file);
+        if (!a.file) throw new Error('Name the file');
+        host.custom.write(a.file, a.text);
+        return { done: a.file, using: (host.custom.read() as any).using };
       },
     }),
     tool({

@@ -6,7 +6,7 @@ import { readFile } from './files';
 import { call, openSettings, useAction, useApp } from './store';
 
 /** A card that appears or moves under the cursor must not take a click meant for the one before it. */
-const SETTLE_MS = 700;
+export const SETTLE_MS = 700;
 
 export function ApprovalCard({ a, place }: { a: Approval; place: number }) {
   const { run, busy } = useAction();

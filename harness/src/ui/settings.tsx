@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { parseProxy, proxyLabel, proxyUses } from '../shared/proxy';
 import { GUARD } from '../engine/guard';
 import { ALWAYS_ON } from '../shared/hooks';
@@ -8,16 +8,17 @@ import type { AccountConfig, AccountEnv, Heartbeat, Limits, MemoryKind, McpServe
 import type { ModelInfo } from '../engine/agent/providers';
 import { Logo } from './logo';
 import { Recordings } from './recordings';
+import { LookPage } from './look';
 import { ago, usd, venue } from './format';
 import { call, useAction, useApp, useUpdate } from './store';
 import { setTheme, themeChoice, type ThemeChoice } from './theme';
 
 declare const APP_VERSION: string;
 const uid = (kind: string) => `${kind}_${crypto.randomUUID().slice(0, 8)}`;
-const Field = ({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) => <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
+export const Field = ({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) => <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
 
 /** Buttons must not sit in a label, or a click on the text presses the first one. */
-const Group = ({ label, children }: { label: string; children: ReactNode }) => <div className="field" role="group" aria-label={label}><span>{label}</span>{children}</div>;
+export const Group = ({ label, children }: { label: string; children: ReactNode }) => <div className="field" role="group" aria-label={label}><span>{label}</span>{children}</div>;
 
 const CREDENTIALS: Record<string, string> = { apiKey: 'API key', secret: 'Secret', password: 'API passphrase', uid: 'User ID', walletAddress: 'Wallet address', privateKey: 'Private key of an API or agent wallet', token: 'Token', twofa: 'Two-factor secret' };
 
@@ -208,6 +209,22 @@ function ProxyPick({ label, hint, value, inherit, onPick }: { label: string; hin
   );
 }
 
+/** The limits of an account. `needs` marks the one that stood in the way. */
+export function LimitFields({ limits, onChange, needs }: { limits: Limits; onChange: (l: Limits) => void; needs?: keyof Limits }) {
+  const [symbols, setSymbols] = useState(limits.allowedSymbols.join(', '));
+  const mark = (key: keyof Limits, field: ReactNode) => <div className={needs === key ? 'marked' : undefined}>{field}</div>;
+  const number = (key: keyof Limits, label: string, hint: string) => mark(key, <Field label={label} hint={hint}><input className="num" inputMode="decimal" value={String(limits[key])} onChange={(e) => onChange({ ...limits, [key]: e.target.value })} /></Field>);
+  return (
+    <>
+      {mark('mode', <Group label="Orders from the AI and its strategies"><div className="segments wide"><button type="button" aria-pressed={limits.mode === 'ask'} onClick={() => onChange({ ...limits, mode: 'ask' })}>Ask me every time</button><button type="button" aria-pressed={limits.mode === 'auto'} onClick={() => onChange({ ...limits, mode: 'auto' })}>Automatic within limits</button></div></Group>)}
+      <div className="pair">{number('maxOrderUsd', 'Largest order, $', 'Per order')}{number('maxDailyUsd', 'Traded per day, $', 'All orders together')}</div>
+      <div className="pair">{number('maxDailyLossUsd', 'Stop after losing, $', 'Since midnight UTC')}{number('maxOrdersPerMinute', 'Orders a minute', 'Stops a runaway strategy')}</div>
+      {number('maxLeverage', 'Largest leverage', 'For futures and borrowing. 1 turns it off')}
+      {mark('allowedSymbols', <Field label="Only these markets" hint="Empty allows all. For example BTC/USDT, ETH/*"><input value={symbols} onChange={(e) => { setSymbols(e.target.value); onChange({ ...limits, allowedSymbols: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) }); }} /></Field>)}
+    </>
+  );
+}
+
 function AccountForm({ old, onDone }: { old?: AccountConfig; onDone: () => void }) {
   const [ids, setIds] = useState<{ crypto: string[]; prediction: string[] }>();
   const [exchange, setExchange] = useState(old?.exchange ?? '');
@@ -219,7 +236,6 @@ function AccountForm({ old, onDone }: { old?: AccountConfig; onDone: () => void 
   const [limits, setLimits] = useState<Limits>(old?.limits ?? PAPER);
   const { proxies, exchangeProxy } = useApp().settings;
   const [proxy, setProxy] = useState(old?.proxy);
-  const [symbols, setSymbols] = useState(old?.limits.allowedSymbols.join(', ') ?? '');
   const { run, error, busy } = useAction();
   useEffect(() => void call('exchanges').then(setIds), []);
   const known = ids && [...ids.crypto, ...ids.prediction].includes(exchange);
@@ -231,12 +247,11 @@ function AccountForm({ old, onDone }: { old?: AccountConfig; onDone: () => void 
     setEnv(e);
     if (!old) setLimits(e === 'paper' ? PAPER : REAL);
   };
-  const number = (key: keyof Limits, label: string, hint: string) => <Field label={label} hint={hint}><input className="num" inputMode="decimal" value={String(limits[key])} onChange={(e) => setLimits({ ...limits, [key]: e.target.value })} /></Field>;
   return (
     <form onSubmit={(e) => {
       e.preventDefault();
       void run(async () => {
-        const account: AccountConfig = { ...old, proxy: env === 'paper' ? undefined : proxy, id: old?.id ?? uid('acct'), name: name.trim() || `${exchange} ${env}`, exchange, env, limits: { ...limits, allowedSymbols: symbols.split(',').map((s) => s.trim()).filter(Boolean) }, ...(env === 'paper' && !old && { paperStart: { USDT: Number(start) || 10_000 } }) };
+        const account: AccountConfig = { ...old, proxy: env === 'paper' ? undefined : proxy, id: old?.id ?? uid('acct'), name: name.trim() || `${exchange} ${env}`, exchange, env, limits, ...(env === 'paper' && !old && { paperStart: { USDT: Number(start) || 10_000 } }) };
         const filled = Object.values(secrets).some(Boolean);
         const view = await call('saveAccount', { account, secrets: env !== 'paper' && filled ? secrets : undefined });
         if (view?.error) throw new Error(`Saved, but the exchange answered: ${view.error}`);
@@ -258,11 +273,7 @@ function AccountForm({ old, onDone }: { old?: AccountConfig; onDone: () => void 
           {env !== 'paper' && Boolean(proxies?.length) && <ProxyPick label="Proxy" value={proxy} onPick={setProxy} inherit={`Same as all exchanges (${proxies!.find((p) => p.id === exchangeProxy)?.name ?? 'no proxy'})`} hint="For this account's orders and balances. If its key only works from certain IP addresses, allow the address of the proxy." />}
           <Field label="Name"><input value={name} onChange={(e) => setName(e.target.value)} placeholder={`${exchange} ${env}`} /></Field>
           <h4>Limits only you can change</h4>
-          <Group label="Orders from the AI and its strategies"><div className="segments wide"><button type="button" aria-pressed={limits.mode === 'ask'} onClick={() => setLimits({ ...limits, mode: 'ask' })}>Ask me every time</button><button type="button" aria-pressed={limits.mode === 'auto'} onClick={() => setLimits({ ...limits, mode: 'auto' })}>Automatic within limits</button></div></Group>
-          <div className="pair">{number('maxOrderUsd', 'Largest order, $', 'Per order')}{number('maxDailyUsd', 'Traded per day, $', 'All orders together')}</div>
-          <div className="pair">{number('maxDailyLossUsd', 'Stop after losing, $', 'Since midnight UTC')}{number('maxOrdersPerMinute', 'Orders a minute', 'Stops a runaway strategy')}</div>
-          {number('maxLeverage', 'Largest leverage', 'For futures and borrowing. 1 turns it off')}
-          <Field label="Only these markets" hint="Empty allows all. For example BTC/USDT, ETH/*"><input value={symbols} onChange={(e) => setSymbols(e.target.value)} /></Field>
+          <LimitFields limits={limits} onChange={setLimits} />
         </>
       )}
       {error && <p className="error">{error}</p>}
@@ -533,13 +544,13 @@ function UpdateStatus() {
 }
 
 function General() {
-  const { settings, playbooks, countsUsage } = useApp();
+  const { settings, playbooks, countsUsage, custom } = useApp();
   const [theme, choose] = useState(themeChoice());
   const { look } = useApp().settings;
   const [wakes, setWakes] = useState(String(settings.maxWakesPerHour));
   return (
     <>
-      <Group label="Appearance"><div className="segments wide">{(['dark', 'light', 'system'] as ThemeChoice[]).map((t) => <button type="button" key={t} aria-pressed={!look && theme === t} onClick={() => { setTheme(t); choose(t); if (look) void call('clearLook'); }}>{t === 'dark' ? 'Dark' : t === 'light' ? 'Light' : 'Follow system'}</button>)}</div>{look && <small>The AI's look “{look.name}” is on. Choose one of these to leave it.</small>}</Group>
+      {!custom && <Group label="Appearance"><div className="segments wide">{(['dark', 'light', 'system'] as ThemeChoice[]).map((t) => <button type="button" key={t} aria-pressed={!look && theme === t} onClick={() => { setTheme(t); choose(t); if (look) void call('clearLook'); }}>{t === 'dark' ? 'Dark' : t === 'light' ? 'Light' : 'Follow system'}</button>)}</div>{look && <small>The AI's look “{look.name}” is on. Choose one of these to leave it.</small>}</Group>}
       <Field label="Times an hour the AI may wake itself" hint="Watches can start the AI while you are away, and each wake uses your AI credit. Check-ins count too, so 0 also stops those. Strategies do not count: they run without the AI."><input className="num" inputMode="numeric" value={wakes} onChange={(e) => setWakes(e.target.value)} onBlur={() => void call('saveWakes', { value: wakes })} /></Field>
       <UpdateStatus />
       {countsUsage && <><h4>Privacy</h4><label className="check"><input type="checkbox" checked={settings.usage?.allowed ?? false} onChange={(e) => void call('saveUsage', { allowed: e.target.checked })} /><span>Send anonymous usage counts<small>{COUNTED} Turning this off deletes the random number.</small></span></label></>}
@@ -650,12 +661,13 @@ function About() {
   );
 }
 
-const TABS = { ai: ['AI', Providers], accounts: ['Accounts and limits', Accounts], mcp: ['MCP connectors', McpServers], memory: ['Memory and check-ins', MemoryPage], hooks: ['Hooks', HooksPage], phone: ['Phone', Phone], proxies: ['Proxies', Proxies], panels: ['Panels and websites', PanelSites], recordings: ['Recordings', () => <Recordings manage />], general: ['General', General], about: ['About', About] } as const;
+const TABS = { ai: ['AI', Providers], accounts: ['Accounts and limits', Accounts], look: ['Look and layout', LookPage], mcp: ['MCP connectors', McpServers], memory: ['Memory and check-ins', MemoryPage], hooks: ['Hooks', HooksPage], phone: ['Phone', Phone], proxies: ['Proxies', Proxies], panels: ['Panels and websites', PanelSites], recordings: ['Recordings', () => <Recordings manage />], general: ['General', General], about: ['About', About] } as const;
 export type SettingsTab = keyof typeof TABS;
 
 export function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   const el = useRef<HTMLDialogElement>(null);
-  useEffect(() => { el.current?.showModal(); }, []);
+  // Closing it, rather than just taking it off the page, puts the cursor back where it was, such as in the chat.
+  useLayoutEffect(() => { const d = el.current!; d.showModal(); return () => d.close(); }, []);
   return <dialog ref={el} aria-label={label} onClose={onClose} onMouseDown={(e) => e.target === el.current && onClose()}>{children}</dialog>;
 }
 

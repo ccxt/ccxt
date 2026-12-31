@@ -10,13 +10,14 @@ declare global {
       panel(desk: string, method: string, args?: unknown): Promise<any>;
       vault(): Promise<{ persistent: boolean; problem?: string; unlocking?: boolean }>;
       update(action?: 'check' | 'auto' | 'restart', value?: unknown): Promise<UpdateState>;
-      openData(): Promise<void>;
+      openData(what?: string): Promise<void>;
       on(listener: (event: string, payload: any) => void): void;
     };
   }
 }
 
 /** Any part of the window can open Settings at a page. */
+export const isMac = window.harness.platform === 'darwin';
 export const openSettings = (tab: string) => void window.dispatchEvent(new CustomEvent('settings', { detail: tab }));
 
 /** Puts the start of a message in the chat box, for the user to finish. */

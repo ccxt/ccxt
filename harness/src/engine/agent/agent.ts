@@ -181,6 +181,7 @@ export class Agent {
       signal,
       taint: () => void (this.history.external = true),
       tainted: () => this.history.external,
+      attended: turn.attended,
     };
     let lengthRetries = 0;
     let shortened = 0;
@@ -318,7 +319,7 @@ export class Agent {
           const reply = await ask(messages, this.hooks.tools.defs);
           if (reply.stop === 'end' && reply.message.text.trim()) return reply.message.text.trim();
           if (reply.stop !== 'tools') break;
-          const ctx = { deskId: this.deskId, signal, taint: () => {}, tainted: () => this.history.external };
+          const ctx = { deskId: this.deskId, signal, taint: () => {}, tainted: () => this.history.external, attended: false };
           const results = await Promise.all(reply.message.calls.map((c) => (c.name === 'remember' ? this.call(c, ctx) : { id: c.id, text: 'Only remember works now. Write the summary.', error: true })));
           messages.push(reply.message, { role: 'tool', results });
         }

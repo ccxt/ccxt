@@ -281,7 +281,7 @@ test('halt declines what is waiting and only the user can resume', async () => {
   await assert.rejects(o, /did not approve/);
   await assert.rejects(t.buy(0.1), /Trading is halted/);
   const names: string[] = (t.engine as any).tools.defs.map((d: any) => d.name);
-  assert.ok(names.includes('trading_halt') && !names.some((n) => /resume|limit|setting|account_save|withdraw|transfer/.test(n)), names.join());
+  assert.ok(names.includes('trading_halt') && !names.some((n) => n !== 'limits_open' && /resume|limit|setting|account_save|withdraw|transfer/.test(n)), names.join());
   t.engine.rpc.resume({});
   const again = t.buy(0.1);
   t.engine.rpc.decide({ id: (await t.ask()).id, ok: true });

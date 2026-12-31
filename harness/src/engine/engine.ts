@@ -27,6 +27,9 @@ import { Recorder } from './recorder';
 import { Store, uid } from './store';
 import { Strategies } from './strategies';
 import { Telegram } from './telegram';
+import { Custom, type WorkspaceFile } from './custom';
+import { describeShared, readShared, share, takeOver } from './share';
+import type { LimitsAsk } from '../shared/custom';
 import { Usage } from './usage';
 import { Watches } from './watches';
 
@@ -53,12 +56,16 @@ export class Engine {
   readonly guard: Guard;
   readonly hooks: Hooks;
   readonly journal: Journal;
+  readonly custom: Custom;
   /** Accounts whose past has been looked at since they were connected. */
   private journaled = new Set<string>();
   settings: Settings;
   private desks: Desk[];
   private agents = new Map<string, Agent>();
-  private panels: PanelSpec[] = [];
+  private asks = new Map<string, { ask: LimitsAsk; before: string; done(answer: string): void }>();
+  /** Where limits are kept. `vault`: encrypted with the keys. `file`: this computer has no key store. `locked`: it did not open this time. */
+  private limitsIn: 'vault' | 'file' | 'locked';
+  private limitsSaved?: string;
   private approvals = new Map<string, { approval: Approval; settle: (ok: boolean, how?: string) => void }>();
   private notices: Notice[];
   private equity: [number, number][];
@@ -85,9 +92,10 @@ export class Engine {
   private startTimer: NodeJS.Timeout;
   private beat: { last: number; ping: number; equity?: number };
 
-  constructor(dir: string, private secrets: Secrets, private playbookDir: string, private emit: Emit) {
+  constructor(dir: string, private secrets: Secrets, private playbookDir: string, private emit: Emit, options: { custom?: string; limits?: 'vault' | 'file' | 'locked' } = {}) {
     this.store = new Store(dir);
-    this.settings = this.store.read<Settings>('settings.json', {
+    this.limitsIn = options.limits ?? 'file';
+    this.settings = this.openSettings(this.store.read<any>('settings.json', {
       accounts: [
         { id: 'paper_okx', name: 'Paper OKX', exchange: 'okx', env: 'paper', limits: PAPER_LIMITS, paperStart: { USDT: 10_000 } },
         { id: 'paper_kucoin', name: 'Paper KuCoin', exchange: 'kucoin', env: 'paper', limits: PAPER_LIMITS, paperStart: { USDT: 10_000 } },
@@ -95,7 +103,7 @@ export class Engine {
       providers: [],
       mcp: [],
       maxWakesPerHour: 12,
-    });
+    }));
     this.memory = new Memory(this.store, () => this.dirty.add('memory'));
     this.beat = this.store.read('heartbeat.json', { last: Date.now(), ping: Date.now() });
     this.store.write('heartbeat.json', this.beat);
@@ -106,9 +114,27 @@ export class Engine {
     for (const d of this.desks) for (const list of Object.values(d.drawings ?? {})) for (const x of list) Object.assign(x, { id: x.id ?? uid('draw'), by: x.by ?? 'ai' });
     this.notices = this.store.readLines<Notice>('notices.jsonl', 100);
     this.equity = this.store.readLines<[number, number]>('equity.jsonl', 5000);
-    for (const f of this.store.list('panels')) {
-      const p = f.endsWith('.json') ? this.store.read<PanelSpec | undefined>(`panels/${f}`, undefined) : undefined;
-      if (p) this.panels.push(p);
+    const oldPanels = this.store.list('panels').filter((f) => f.endsWith('.json')).flatMap((f) => this.store.read<PanelSpec | undefined>(`panels/${f}`, undefined) ?? []);
+    const guide = fs.readFileSync(path.join(playbookDir, 'change-the-app.md'), 'utf8');
+    this.custom = new Custom(options.custom ?? path.join(dir, 'custom'), {
+      changed: () => {
+        this.settings.look = this.custom.look;
+        this.dirty.add('custom').add('settings').add('desks');
+      },
+      panels: (all) => this.emit('panels', all),
+      workspace: (id, file) => this.workspaceFile(id, file),
+      notice: (title, text) => this.notice('warn', title, text),
+    }, guide, { read: () => this.store.read('workspace-files.json', {}), write: (v) => this.store.write('workspace-files.json', v) }, oldPanels);
+    for (const p of oldPanels) this.store.rename(`panels/${p.id}.json`, `panels/${p.id}.json.moved`);
+    // The look of earlier versions was one of the settings.
+    if (this.settings.look) {
+      const old = this.settings.look;
+      try {
+        this.custom.scan();
+        this.custom.choose({ theme: this.custom.add('themes', old) });
+      } catch (e: any) {
+        this.notice('warn', 'Your theme could not be taken over', e.message);
+      }
     }
     this.telegram = new Telegram({
       settings: () => this.settings.telegram,
@@ -278,9 +304,11 @@ export class Engine {
       savePanel: (panel) => this.savePanel(panel),
       panelSites: { access: () => this.settings.panelAccess ?? PANEL_ACCESS, allow: (sites) => this.allowSites(sites) },
       setLook: (look) => {
-        this.settings.look = look;
-        this.saveSettings();
+        const same = look && [...this.custom.themes].find(([, t]) => t.name === look.name)?.[0];
+        this.custom.choose({ theme: look ? this.custom.add('themes', look, same) : this.custom.plain });
       },
+      custom: this.custom,
+      askLimits: (deskId, ask, signal) => this.askLimits(deskId, ask, signal),
       playbook: (name) => this.playbook(name),
       savePlaybook: (name, text) => {
         if (fs.existsSync(path.join(this.playbookDir, `${name}.md`))) throw new Error(`"${name}" is a built-in playbook. Choose another name.`);
@@ -301,6 +329,10 @@ export class Engine {
         return id;
       },
     });
+    this.custom.scan();
+    this.settings.look = this.custom.look;
+    if (this.limitsIn === 'locked' && this.limitsMoved) this.notice('warn', 'Your limits could not be opened', 'They are kept with your saved keys, and your computer did not open those. Until you restart the app and it can, every account has the limits it started with, and changes to them are not kept.');
+    this.saveSettings();
     for (const d of this.desks) this.agent(d.id);
     this.telegram.start();
     this.startTimer = setTimeout(() => this.hooks.emit('app_started', {}), 20_000);
@@ -462,8 +494,99 @@ export class Engine {
   }
 
   private saveSettings() {
-    this.store.write('settings.json', this.settings);
+    const { look, accounts, ...rest } = this.settings;
+    const inFile = this.limitsIn === 'file' || !this.limitsMoved;
+    this.store.write('settings.json', { ...rest, accounts: inFile ? accounts : accounts.map(({ limits, ...a }) => a), limitsMoved: this.limitsMoved || undefined });
+    this.saveLimits();
     this.dirty.add('settings');
+  }
+
+  private limitsMoved = false;
+
+  /**
+   * Limits are kept with the keys, out of the files that a person or an agent edits. An account whose limits are not
+   * there gets the ones it started with, which for real money are the strict ones.
+   */
+  private openSettings({ limitsMoved, ...raw }: any): Settings {
+    const { limits: kept } = this.secrets;
+    delete this.secrets.limits;
+    this.limitsMoved = Boolean(limitsMoved || kept);
+    if (!this.limitsMoved && this.limitsIn === 'vault') this.limitsMoved = true;
+    else if (this.limitsMoved && this.limitsIn === 'file') this.limitsIn = 'locked';
+    this.limitsSaved = kept && JSON.stringify(kept);
+    const old = !limitsMoved && !kept;
+    for (const a of raw.accounts as AccountConfig[]) {
+      const first = a.env === 'paper' ? PAPER_LIMITS : LIVE_LIMITS;
+      try {
+        a.limits = checkedLimits({ ...first, ...(kept?.[a.id] ? JSON.parse(kept[a.id]) : old ? a.limits : {}) });
+      } catch {
+        a.limits = first;
+      }
+    }
+    return raw;
+  }
+
+  private saveLimits() {
+    if (this.limitsIn !== 'vault') return;
+    const own = this.settings.accounts.filter((a) => JSON.stringify(a.limits) !== JSON.stringify(checkedLimits(a.env === 'paper' ? PAPER_LIMITS : LIVE_LIMITS)));
+    // Nothing is written while every account has its first limits, because on a Mac that could ask for the password.
+    if (!own.length && !this.limitsSaved) return;
+    const values = Object.fromEntries(own.map((a) => [a.id, JSON.stringify(a.limits)]));
+    const text = JSON.stringify(values);
+    if (text === this.limitsSaved) return;
+    this.limitsSaved = text;
+    this.emit('vault', { name: 'limits', values });
+  }
+
+  /** Opens the limits of an account on the screen, and waits until the user is done with them. */
+  private askLimits(deskId: string, { account, ...rest }: Omit<LimitsAsk, 'id' | 'deskId'>, signal: AbortSignal): Promise<string> {
+    const { config } = this.orders.find(account);
+    if (this.asks.size) throw new Error('The user already has a limits window open. Wait for them.');
+    const ask: LimitsAsk = { ...rest, id: uid('limits'), deskId, account: config.id };
+    const answer = new Promise<string>((resolve) => {
+      const done = (text: string) => {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', stop);
+        this.asks.delete(ask.id);
+        this.dirty.add('limitsAsk');
+        resolve(text);
+      };
+      const stop = () => done('Stopped.');
+      const timer = setTimeout(() => done('The user did not answer within 10 minutes. Nothing changed.'), APPROVAL_MS);
+      signal.addEventListener('abort', stop);
+      this.asks.set(ask.id, { ask, before: JSON.stringify(config.limits), done });
+    });
+    this.dirty.add('limitsAsk');
+    this.emit('attention', { title: `The AI asks you to look at the limits of ${config.name}` });
+    return this.agent(deskId).block(answer);
+  }
+
+  /** Someone changed a workspace file. What the user set on a chart that stays is kept. */
+  private workspaceFile(id: string | undefined, file: WorkspaceFile): string {
+    let desk = this.desks.find((d) => d.id === id);
+    if (!desk) {
+      desk = this.blankDesk(file.name);
+      // The empty workspace of a first start makes room.
+      if (this.desks.length === 1 && this.desks[0].name === 'New workspace' && !this.desks[0].widgets.length && !this.desks[0].chat.length) {
+        this.agents.delete(this.desks[0].id);
+        this.desks = [];
+      }
+      this.desks.push(desk);
+      this.emit('chatReset', { deskId: desk.id });
+    }
+    const free = [...desk.widgets];
+    const taken = new Set(this.desks.filter((d) => d !== desk).flatMap((d) => d.widgets.map((w) => w.id)));
+    desk.name = file.name;
+    desk.widgets = file.widgets.map(({ id: given, ...w }) => {
+      const at = free.findIndex((o) => (given ? o.id === given : o.kind === w.kind && o.props.symbol === w.props.symbol && o.props.exchange === w.props.exchange));
+      const old = at < 0 ? undefined : free.splice(at, 1)[0];
+      const { exchange, symbol } = w.props;
+      const id = old?.id ?? (given && /^\w+$/.test(given) && !taken.has(given) ? given : uid('w'));
+      taken.add(id);
+      return { ...w, id, props: w.kind === 'chart' ? { exchange, symbol, ...cleanChartProps(w.props) } : w.props };
+    });
+    this.dirty.add('desks');
+    return desk.id;
   }
 
   private layout(deskId: string, widgets: Omit<WidgetSpec, 'id'>[], mode: 'replace' | 'add') {
@@ -492,16 +615,9 @@ export class Engine {
     this.saveSettings();
   }
 
-  private savePanel({ id, title, html, sites }: { id?: string; title: string; html?: string; sites?: string[] }) {
-    const old = id ? this.panels.find((p) => p.id === id) : undefined;
-    if (id && !old) throw new Error(`No panel "${id}"`);
-    const code = html ?? old?.html;
-    if (code === undefined) throw new Error('A new panel needs html');
-    const panel: PanelSpec = { id: old?.id ?? uid('panel'), title, html: code, version: (old?.version ?? 0) + 1, sites: sites ?? old?.sites };
-    this.panels = [...this.panels.filter((p) => p.id !== panel.id), panel];
-    this.store.write(`panels/${panel.id}.json`, panel);
-    this.emit('panels', this.panels);
-    return { id: panel.id, version: panel.version };
+  private savePanel(panel: { id?: string; title: string; html?: string; sites?: string[] }) {
+    const { id, version } = this.custom.savePanel(panel);
+    return { id, version };
   }
 
   private notice(level: Notice['level'], title: string, text: string, deskId?: string) {
@@ -710,6 +826,7 @@ export class Engine {
     for (const w of what) {
       if (w === 'desks') {
         this.store.write('desks.json', this.desks);
+        this.custom.sync(this.desks);
         this.emit('desks', this.deskViews().map(({ chat, ...d }) => d));
       } else this.emit(w, this.part(w));
     }
@@ -730,7 +847,13 @@ export class Engine {
       case 'recordings': return this.recordings();
       case 'memory': return this.memory.view();
       case 'hooks': return [...this.hooks.views.values()];
+      case 'custom': return this.custom.view();
+      case 'limitsAsk': return this.limitsAsk() ?? null;
     }
+  }
+
+  private limitsAsk() {
+    return [...this.asks.values()][0]?.ask;
   }
 
   private recordings() {
@@ -741,7 +864,7 @@ export class Engine {
     return {
       settings: this.settings, desks: this.deskViews(), accounts: this.orders.views(), strategies: [...this.strategies.views.values()], watches: this.watches.all,
       approvals: [...this.approvals.values()].map((a) => a.approval), notices: this.notices, orders: this.orders.records.slice(-200), news: this.news.items.slice(0, 100),
-      mcp: this.mcp.views(), telegram: this.telegram.view, panels: this.panels, playbooks: this.playbooks(), memory: this.memory.view(), hooks: [...this.hooks.views.values()], equity: this.equity, recordings: this.recordings(), countsUsage: this.usage.available,
+      mcp: this.mcp.views(), telegram: this.telegram.view, panels: [...this.custom.panels.values()], custom: this.custom.view(), limitsAsk: this.limitsAsk() ?? null, playbooks: this.playbooks(), memory: this.memory.view(), hooks: [...this.hooks.views.values()], equity: this.equity, recordings: this.recordings(), countsUsage: this.usage.available,
     };
   }
 
@@ -827,6 +950,7 @@ export class Engine {
       this.dirty.add('desks');
     },
     stopAgent: ({ deskId }) => {
+      for (const a of [...this.asks.values()]) if (a.ask.deskId === deskId) a.done('The user stopped you.');
       for (const a of [...this.approvals.values()]) if (a.approval.deskId === deskId) a.settle(false);
       this.agent(deskId).stop();
     },
@@ -848,6 +972,7 @@ export class Engine {
       for (const s of [...this.strategies.views.values()].filter((x) => x.deskId === deskId)) await this.strategies.remove(s.id);
       for (const w of this.watches.all.filter((x) => x.deskId === deskId)) this.watches.remove(w.id);
       this.desks = this.desks.filter((d) => d.id !== deskId);
+      this.custom.closed(deskId);
       this.store.remove(`chats/${deskId}.json`);
       this.store.remove(`chats/${deskId}.jsonl`);
       if (!this.desks.length) this.rpc.addDesk({});
@@ -1066,9 +1191,31 @@ export class Engine {
       });
     },
     saveUsage: ({ allowed }) => void this.usage.choose(Boolean(allowed)),
-    clearLook: () => {
-      this.settings.look = undefined;
-      this.saveSettings();
+    clearLook: () => this.custom.choose({ theme: 'dark' }),
+    chooseCustom: ({ theme, layout }) => this.custom.choose({ ...(theme !== undefined && { theme: String(theme) }), ...(layout !== undefined && { layout: String(layout) }) }),
+    saveKeys: ({ keys }) => this.custom.saveKeys(keys),
+    share: ({ name, parts, deskId }) => {
+      const title = String(name ?? '').trim().slice(0, 60) || 'My workspace';
+      const { shared, left } = share(this.custom, title, parts, deskId && this.desk(deskId));
+      return { file: this.custom.saveShared(title, shared), left };
+    },
+    readShared: ({ text }) => describeShared(readShared(String(text)), this.settings.panelAccess ?? PANEL_ACCESS),
+    /** The user read what is inside, and chose the parts they want. */
+    takeShared: ({ text, parts }) => {
+      const { widgets, name, sites } = takeOver(this.custom, readShared(String(text)), parts);
+      if (sites.length && this.settings.panelAccess?.mode !== 'all') this.allowSites(sites);
+      if (!widgets) return {};
+      const id = this.rpc.addDesk({}) as string;
+      this.desk(id).name = name!;
+      this.layout(id, widgets, 'replace');
+      return { deskId: id };
+    },
+    /** The limits window is closed, with or without a change. */
+    limitsDone: ({ id }) => {
+      const open = this.asks.get(id);
+      if (!open) return;
+      const { name, limits } = this.orders.find(open.ask.account).config;
+      open.done(JSON.stringify(limits) === open.before ? `The user closed the window and left the limits of ${name} as they were. Do not ask again unless they bring it up.` : `The user changed the limits of ${name}. They are now ${JSON.stringify(limits)}. If they asked for an order that did not fit before, you may send it now as they asked for it.`);
     },
     saveMemory: ({ kind, text }) => this.memory.save(memoryKind(kind), String(text)),
     decideMemory: ({ kind, text, keep }) => this.memory.decide(memoryKind(kind), String(text), Boolean(keep)),
@@ -1112,6 +1259,7 @@ export class Engine {
     clearInterval(this.equityTimer);
     clearInterval(this.heartbeatTimer);
     clearInterval(this.eventTimer);
+    this.custom.close();
     this.guard.close();
     clearTimeout(this.startTimer);
     this.hooks.close();

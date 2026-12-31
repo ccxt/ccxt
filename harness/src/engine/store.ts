@@ -65,6 +65,10 @@ export class Store {
     return fs.readdirSync(this.file(dir));
   }
 
+  rename(from: string, to: string) {
+    fs.renameSync(this.file(from), this.file(to));
+  }
+
   remove(name: string) {
     fs.rmSync(this.file(name), { force: true });
   }
