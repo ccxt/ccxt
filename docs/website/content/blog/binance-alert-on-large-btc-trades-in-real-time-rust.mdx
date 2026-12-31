@@ -1,0 +1,83 @@
+---
+title: "Alert on large BTC trades in real time — Binance with CCXT in Rust"
+description: "Stream BTC/USDT trades from Binance with watch_trades from the ccxt-pro crate in Rust and print every trade worth at least a chosen USDT amount."
+author: CCXT Team
+date: 2026-06-23T14:35:00Z
+tags: [tutorials, rust, binance, websockets, alerts]
+---
+
+This program watches the live BTC/USDT trade stream on Binance and prints only the large trades: those worth at least a threshold in USDT.
+
+It multiplies each trade's price by its amount and compares the value with the threshold.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add ccxt-pro --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. `MIN_USDT` is the threshold and defaults to 10000. Public market data needs no API key.
+
+```rust
+use std::env;
+
+use ccxt::Params;
+use ccxt_pro::{Binance, ExchangeRuntime};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let threshold: f64 = env::var("MIN_USDT").unwrap_or("10000".into()).parse()?;
+    let wanted = 5;
+
+    let mut exchange = Binance::new(None);
+    exchange.load_markets(false, ()).await?;
+    println!("Watching {symbol} for trades of {threshold} USDT or more");
+
+    let (mut seen, mut alerts) = (0, 0);
+    while alerts < wanted {
+        let trades = exchange.watch_trades(symbol, None, None, Params::none()).await?;
+        for t in &trades {
+            seen += 1;
+            let (Some(price), Some(amount)) = (t.price, t.amount) else { continue };
+            let value = price * amount;
+            if value >= threshold {
+                alerts += 1;
+                println!(
+                    "{} {:<4} {amount} BTC at {price} = {value:.0} USDT",
+                    t.datetime.as_deref().unwrap_or("-"),
+                    t.side.as_deref().unwrap_or("-")
+                );
+            }
+        }
+    }
+    println!("{alerts} large trades among {seen}");
+    Ok(())
+}
+```
+
+```bash
+MIN_USDT=10000 cargo run
+```
+
+## Check the result
+
+```text
+Watching BTC/USDT for trades of 10000 USDT or more
+2026-12-31T10:37:49.447Z buy  0.197 BTC at 50790.1 = 10006 USDT
+2026-12-31T10:37:52.395Z buy  0.197 BTC at 50790.1 = 10006 USDT
+5 large trades among 165
+```
+
+The program exits after five alerts. With a high threshold on a quiet market that can take a while, so lower `MIN_USDT` to see it work.
+
+Identical trades a few seconds apart, as above, are typical of an algorithm working a large order in equal slices. A single trade is also only one fill: a big market order that sweeps several price levels arrives as several smaller trades, so a size filter on individual trades undercounts large orders.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

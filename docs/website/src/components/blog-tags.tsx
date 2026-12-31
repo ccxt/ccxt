@@ -52,6 +52,7 @@ import {
   SiOkx,
   SiPhp,
   SiPython,
+  SiRust,
   SiTypescript,
 } from 'react-icons/si';
 import { cn } from '@/lib/cn';
@@ -72,6 +73,7 @@ const TAGS: Record<string, TagMeta> = {
   python: { label: 'Python', icon: SiPython, kind: 'language' },
   typescript: { label: 'TypeScript', icon: SiTypescript, kind: 'language' },
   go: { label: 'Go', icon: SiGo, kind: 'language' },
+  rust: { label: 'Rust', icon: SiRust, kind: 'language' },
   php: { label: 'PHP', icon: SiPhp, kind: 'language' },
   // exchanges
   binance: { label: 'Binance', icon: SiBinance, kind: 'exchange' },

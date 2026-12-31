@@ -1,0 +1,82 @@
+---
+title: "Calculate 12- and 26-period EMAs for ETH — Binance with CCXT in Rust"
+description: "Fetch hourly ETH/USDT candles from Binance with fetch_ohlcv in Rust and compute 12- and 26-period exponential moving averages."
+author: CCXT Team
+date: 2026-02-03T14:56:00Z
+tags: [tutorials, rust, binance, indicators, ohlcv]
+---
+
+An exponential moving average weights recent prices more than old ones, so it reacts faster than a simple average. This program computes the 12- and 26-period EMAs of hourly ETH/USDT closes on Binance.
+
+Each new value is `close * k + previous * (1 - k)` with `k = 2 / (period + 1)`. The first value is seeded with a simple average of the first `period` closes.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, ExchangeRuntime, Params};
+
+// Exponential moving average, seeded with a simple average of the first `period` values.
+fn ema(values: &[f64], period: usize) -> Option<f64> {
+    if values.len() < period {
+        return None;
+    }
+    let k = 2.0 / (period as f64 + 1.0);
+    let mut value = values[..period].iter().sum::<f64>() / period as f64;
+    for v in &values[period..] {
+        value = v * k + value * (1.0 - k);
+    }
+    Some(value)
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "ETH/USDT";
+
+    let mut exchange = Binance::new(None);
+    exchange.load_markets(false, ()).await?;
+    let mut candles = exchange
+        .fetch_ohlcv(symbol, Some("1h"), None, Some(300), Params::none())
+        .await?;
+    candles.pop(); // drop the candle that is still forming
+
+    let closes: Vec<f64> = candles.iter().map(|c| c[4]).collect();
+    let (Some(fast), Some(slow)) = (ema(&closes, 12), ema(&closes, 26)) else {
+        return Err("not enough candles".into());
+    };
+    let close = closes[closes.len() - 1];
+    println!("{symbol} 1h close {close}");
+    println!("EMA12 {fast:.2}  EMA26 {slow:.2}");
+    println!("EMA12 is {} EMA26 by {:.2}", if fast > slow { "above" } else { "below" }, (fast - slow).abs());
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+ETH/USDT 1h close 1634.76
+EMA12 1629.38  EMA26 1608.07
+EMA12 is above EMA26 by 21.31
+```
+
+The fast EMA above the slow one means recent prices are higher than the longer average.
+
+An EMA never fully forgets its starting point, so the result depends a little on how much history you feed it. With 300 candles the seed's influence on a 26-period EMA is negligible; with 30 it is not. The forming candle is dropped so the value does not change until the next hour closes.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

@@ -1,0 +1,100 @@
+---
+title: "How to handle crypto exchange API errors in Rust with CCXT"
+description: "Handle errors from Binance, Bybit, OKX and Bitget with one Rust function by matching CCXT's unified error kinds instead of each exchange's own codes."
+author: CCXT Team
+date: 2026-06-22T18:01:00Z
+tags: [tutorials, rust, binance, bybit, okx, bitget, error-handling, comparisons]
+---
+
+Each exchange reports errors in its own way: different codes, different messages, sometimes an error inside a successful HTTP response. CCXT maps them all onto one set of error kinds. This program sends the same bad request to four exchanges and handles the result with one function.
+
+Every CCXT error has a `kind` and an `is` method that follows the error hierarchy.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchanges this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance,bybit,okx,bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, Bitget, Bybit, ExchangeError, ExchangeRuntime, Okx, Params};
+
+fn describe(e: &ExchangeError) -> String {
+    // Most specific first: BadSymbol is also a BadRequest and an ExchangeError.
+    if e.is("BadSymbol") {
+        format!("unknown symbol ({})", e.kind)
+    } else if e.is("RateLimitExceeded") {
+        format!("slow down ({})", e.kind)
+    } else if e.is("NetworkError") {
+        format!("temporary, retry ({})", e.kind)
+    } else if e.is("AuthenticationError") {
+        format!("check the API keys ({})", e.kind)
+    } else {
+        format!("other error ({})", e.kind)
+    }
+}
+
+// The same request and the same handler for every exchange. A macro repeats the code
+// for each concrete type, so the call uses that type's own method.
+macro_rules! probe {
+    ($exchange:expr, $symbol:expr) => {{
+        let mut exchange = $exchange;
+        match exchange.load_markets(false, ()).await {
+            Err(e) => describe(&e),
+            Ok(_) => match exchange.fetch_ticker($symbol, Params::none()).await {
+                Ok(ticker) => format!("ok, last {:?}", ticker.last),
+                Err(e) => describe(&e),
+            },
+        }
+    }};
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // CCXT turns internal panics into Err values; keep the expected failures quiet.
+    std::panic::set_hook(Box::new(|_| {}));
+
+    for symbol in ["BTC/USDT", "NOPE/USDT"] {
+        println!("{symbol}");
+        println!("  binance: {}", probe!(Binance::new(None), symbol));
+        println!("  bybit:   {}", probe!(Bybit::new(None), symbol));
+        println!("  okx:     {}", probe!(Okx::new(None), symbol));
+        println!("  bitget:  {}", probe!(Bitget::new(None), symbol));
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT
+  binance: ok, last Some(51122.11)
+  bybit:   ok, last Some(51113.2)
+NOPE/USDT
+  binance: unknown symbol (BadSymbol)
+  bybit:   unknown symbol (BadSymbol)
+  okx:     unknown symbol (BadSymbol)
+  bitget:  unknown symbol (BadSymbol)
+```
+
+Four exchanges, one error kind. The `describe` function knows nothing about any of them.
+
+Check the most specific kind first. `BadSymbol` is also a `BadRequest` and an `ExchangeError`, so a test for the general kind placed first would swallow it. The useful split is `NetworkError`, which is temporary and worth retrying, against everything else, which will fail again. The program repeats its code per exchange with a small macro, so each call uses that exchange's own method. It also installs an empty panic hook, because CCXT turns internal panics into `Err` values and the default hook would print them.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

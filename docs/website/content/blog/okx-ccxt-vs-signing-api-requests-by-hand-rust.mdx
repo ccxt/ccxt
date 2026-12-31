@@ -1,0 +1,83 @@
+---
+title: "How to sign OKX API requests in Rust (and why CCXT does it for you)"
+description: "Build an OKX request signature by hand in Rust with HMAC-SHA256 and Base64, then make the same private call with CCXT, which signs it for you."
+author: CCXT Team
+date: 2026-03-25T10:38:00Z
+tags: [tutorials, rust, okx, signing, comparisons]
+---
+
+Public data is easy to fetch directly. Private endpoints are where a hand-written integration gets hard, because every request must be signed exactly the way the exchange specifies. This program shows OKX's signature built by hand, then the same private call through CCXT.
+
+OKX signs the timestamp, the HTTP method, the path and the body with HMAC-SHA256 and encodes the result in Base64.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+cargo add hmac sha2 base64
+```
+
+Replace `src/main.rs` with the code below. The first half runs offline with made-up values. For the second half set `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE`; a read-only key is enough.
+
+```rust
+use std::env;
+
+use base64::Engine;
+use ccxt::{Config, ExchangeRuntime, Okx};
+use hmac::{Hmac, KeyInit, Mac};
+use sha2::Sha256;
+
+// What a direct integration has to get exactly right for every private request on OKX.
+fn sign_by_hand(secret: &str, timestamp: &str, method: &str, path: &str, body: &str) -> Result<String, Box<dyn std::error::Error>> {
+    // prehash = timestamp + METHOD + path (with the query string) + body
+    let prehash = format!("{timestamp}{method}{path}{body}");
+    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes())?;
+    mac.update(prehash.as_bytes());
+    Ok(base64::engine::general_purpose::STANDARD.encode(mac.finalize().into_bytes()))
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // The manual part runs offline with made-up values: it only shows the work involved.
+    let signature = sign_by_hand("example-secret", "2026-01-01T00:00:00.000Z", "GET", "/api/v5/account/balance", "")?;
+    println!("by hand: OK-ACCESS-SIGN = {signature}");
+    println!("plus OK-ACCESS-KEY, OK-ACCESS-TIMESTAMP and OK-ACCESS-PASSPHRASE headers,");
+    println!("a clock in sync with the exchange, and different rules on the next exchange");
+
+    // With CCXT the same request is one call; signing happens inside.
+    let (Ok(key), Ok(secret), Ok(passphrase)) = (env::var("OKX_API_KEY"), env::var("OKX_SECRET"), env::var("OKX_PASSPHRASE")) else {
+        println!("set OKX_API_KEY, OKX_SECRET and OKX_PASSPHRASE to run the CCXT half");
+        return Ok(());
+    };
+    let mut exchange = Okx::with_config(Config::new().api_key(&key).secret(&secret).password(&passphrase));
+    exchange.load_markets(false, ()).await?;
+    let balance = exchange.fetch_balance(()).await?;
+    println!("with CCXT: {} currencies in the account", balance.total.len());
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+by hand: OK-ACCESS-SIGN = dRRWYBjmfOGn7IgLbPSjZgujYcsZrFVoHktWOzIJr2o=
+plus OK-ACCESS-KEY, OK-ACCESS-TIMESTAMP and OK-ACCESS-PASSPHRASE headers,
+a clock in sync with the exchange, and different rules on the next exchange
+set OKX_API_KEY, OKX_SECRET and OKX_PASSPHRASE to run the CCXT half
+```
+
+The signing function is short, and every detail in it has to be exact: the order of the parts, the timestamp format, whether the query string is included, the encoding. One wrong character gives an "invalid signature" error with no hint about which part was wrong.
+
+Each exchange has its own scheme. Binance signs the query string and sends hex; Bybit signs a different concatenation; some use RSA or Ed25519 keys. CCXT implements and tests all of them, so the private call is one line and the same on every exchange.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

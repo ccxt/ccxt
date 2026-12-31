@@ -1,0 +1,70 @@
+---
+title: "Look up maker and taker fees for a market — Bitget with CCXT in Rust"
+description: "Read the default maker and taker fee rates of Bitget spot and perpetual markets from the market list in Rust and compute the fee on a 1000 USDT trade."
+author: CCXT Team
+date: 2026-05-03T07:01:00Z
+tags: [tutorials, rust, bitget, markets, orders]
+---
+
+Fees decide whether a small edge is profitable. This program reads the maker and taker rates CCXT holds for two spot markets and two perpetuals on Bitget, and shows what they cost on a 1000 USDT trade.
+
+The rates are part of the market data, so after `load_markets` reading them needs no request and no API key.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bitget, ExchangeBase, ExchangeRuntime};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbols = ["BTC/USDT", "ETH/USDT", "BTC/USDT:USDT", "ETH/USDT:USDT"];
+    let notional = 1000.0; // USDT traded
+
+    let mut exchange = Bitget::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    for symbol in symbols {
+        let market = exchange.market(symbol)?;
+        match (market.maker, market.taker) {
+            (Some(maker), Some(taker)) => println!(
+                "{symbol:<14} maker {:.3}% taker {:.3}%  on {notional} USDT: {:.2} / {:.2} USDT",
+                maker * 100.0,
+                taker * 100.0,
+                notional * maker,
+                notional * taker
+            ),
+            _ => println!("{symbol:<14} no default fee published"),
+        }
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT       maker 0.200% taker 0.200%  on 1000 USDT: 2.00 / 2.00 USDT
+BTC/USDT:USDT  maker 0.020% taker 0.060%  on 1000 USDT: 0.20 / 0.60 USDT
+```
+
+A taker order removes liquidity (a market order, or a limit that fills at once). A maker order rests in the book first. The fee is charged on each side of a trade, so a round trip costs it twice.
+
+These are the default rates in CCXT's market data. They are not your account's rates: a VIP tier, a fee discount token or a promotion changes what you actually pay, and the defaults can lag behind the exchange's published schedule. For the rates of your own account, call `fetch_trading_fee` with API keys.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

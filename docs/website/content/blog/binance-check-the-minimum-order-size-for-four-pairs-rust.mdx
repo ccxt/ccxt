@@ -1,0 +1,77 @@
+---
+title: "Check the minimum order size for four pairs — Binance with CCXT in Rust"
+description: "Read the minimum amount and minimum order value of four Binance spot markets in Rust and compute the smallest valid order at the current price."
+author: CCXT Team
+date: 2026-08-25T08:53:00Z
+tags: [tutorials, rust, binance, markets, orders]
+---
+
+Every market has a smallest order it accepts, and it is defined in two ways: a minimum amount of the base currency and a minimum order value in the quote currency. An order has to satisfy both. This program works out the smallest valid order for four pairs on Binance.
+
+The limits come from the market list; one `fetch_tickers` call supplies the prices.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbols = ["BTC/USDT", "ETH/USDT", "SOL/USDT", "DOGE/USDT"];
+
+    let mut exchange = Binance::new(None);
+    exchange.load_markets(false, ()).await?;
+    let wanted: Vec<String> = symbols.iter().map(|s| s.to_string()).collect();
+    let tickers = exchange.fetch_tickers(Some(wanted), Params::none()).await?;
+
+    for symbol in symbols {
+        let market = exchange.market(symbol)?;
+        let last = tickers.get(symbol).and_then(|t| t.last);
+        let min_amount = market.limits.amount.min;
+        let min_cost = market.limits.cost.min;
+        // The smallest order has to satisfy both the amount and the cost minimum.
+        let smallest = match (min_amount, min_cost, last) {
+            (Some(amount), Some(cost), Some(price)) => Some((amount * price).max(cost)),
+            _ => None,
+        };
+        println!(
+            "{symbol:<10} min amount {:?} min cost {:?} smallest order about {} USDT",
+            min_amount,
+            min_cost,
+            smallest.map_or("n/a".to_string(), |v| format!("{v:.2}"))
+        );
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT   min amount Some(1e-5) min cost Some(5.0) smallest order about 5.00 USDT
+ETH/USDT   min amount Some(0.0001) min cost Some(5.0) smallest order about 5.00 USDT
+SOL/USDT   min amount Some(0.001) min cost Some(5.0) smallest order about 5.00 USDT
+DOGE/USDT  min amount Some(1.0) min cost Some(1.0) smallest order about 1.00 USDT
+```
+
+For BTC the minimum amount is 0.00001 BTC, worth about 0.50 USDT, but the minimum order value is 5 USDT. The larger of the two wins, so the smallest order is 5 USDT.
+
+Which limit binds depends on the price, so compute it at the current price instead of hard-coding a number. Leave some margin above the minimum: a limit order priced below the market is worth less than the same amount at the last price.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

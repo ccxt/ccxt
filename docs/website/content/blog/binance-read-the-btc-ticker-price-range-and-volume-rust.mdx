@@ -1,0 +1,69 @@
+---
+title: "Read the BTC ticker: price, range and volume — Binance with CCXT in Rust"
+description: "Fetch the BTC/USDT ticker from Binance with fetch_ticker in Rust and print the last price, bid, ask, 24-hour range, change and volume."
+author: CCXT Team
+date: 2026-05-22T11:46:00Z
+tags: [tutorials, rust, binance, market-data]
+---
+
+A ticker is the one-request summary of a market: the last price, the best bid and ask, and the statistics of the last 24 hours. This program prints it for BTC/USDT on Binance.
+
+`fetch_ticker` returns a `Ticker` struct. Every number in it is an `Option<f64>`, because exchanges do not all publish the same fields.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Binance::new(None);
+    exchange.load_markets(false, ()).await?;
+    let ticker = exchange.fetch_ticker(symbol, Params::none()).await?;
+
+    // Every numeric field is an Option: print "n/a" instead of guessing a value.
+    let show = |value: Option<f64>| value.map_or("n/a".to_string(), |v| v.to_string());
+    println!("{symbol} at {}", ticker.datetime.as_deref().unwrap_or("n/a"));
+    println!("last      {}", show(ticker.last));
+    println!("bid / ask {} / {}", show(ticker.bid), show(ticker.ask));
+    println!("24h range {} to {}", show(ticker.low), show(ticker.high));
+    println!("24h move  {}%", show(ticker.percentage));
+    println!("24h volume {} BTC, {} USDT", show(ticker.base_volume), show(ticker.quote_volume));
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT at 2026-12-31T10:31:04.012Z
+last      50832.16
+bid / ask 50832.16 / 50832.17
+24h range 48198.09 to 51691.63
+24h move  4.543%
+24h volume 27046.43941 BTC, 1353916345.8510349 USDT
+```
+
+`base_volume` is counted in the base currency (BTC) and `quote_volume` in the quote currency (USDT). `percentage` is the 24-hour change in percent.
+
+The small `show` closure prints `n/a` for a missing field. That is safer than `unwrap_or(0.0)`, which would turn "not published" into a price of zero. On Binance all of these are present; on another exchange the timestamp or the bid and ask can be `None`.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

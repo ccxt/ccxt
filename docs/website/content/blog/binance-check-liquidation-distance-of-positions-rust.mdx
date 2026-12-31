@@ -1,0 +1,90 @@
+---
+title: "How to check your liquidation price on Binance in Rust"
+description: "List open Binance futures positions with CCXT in Rust and compute how far the mark price is from each liquidation price."
+author: CCXT Team
+date: 2026-09-21T18:18:00Z
+tags: [tutorials, rust, binance, derivatives, positions]
+---
+
+The liquidation price is where the exchange closes a position because its margin is used up. What matters is not the price itself but how far away it is. This program lists the open futures positions on a Binance account with that distance.
+
+Distance is the gap between the mark price and the liquidation price, as a percentage of the mark price.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. `WARN_PCT` defaults to 10. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the environment. A read-only key is enough.
+
+```rust
+use std::env;
+
+use ccxt::{Binance, Config, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let warn_pct: f64 = env::var("WARN_PCT").unwrap_or("10".into()).parse()?;
+
+    let mut exchange = Binance::with_config(
+        Config::new()
+            .api_key(&env::var("BINANCE_API_KEY").expect("set BINANCE_API_KEY"))
+            .secret(&env::var("BINANCE_SECRET").expect("set BINANCE_SECRET")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    // Without symbols the plain binance class needs the market type.
+    let positions = exchange
+        .fetch_positions(None, Params::new().with_str("type", "swap"))
+        .await?;
+    let mut open = 0;
+    for p in &positions {
+        if p.contracts.unwrap_or(0.0) == 0.0 {
+            continue;
+        }
+        open += 1;
+        let side = p.side.as_deref().unwrap_or("-");
+        match (p.mark_price, p.liquidation_price) {
+            (Some(mark), Some(liquidation)) if liquidation > 0.0 => {
+                // Distance the mark price has to travel to reach liquidation.
+                let distance = (mark - liquidation).abs() / mark * 100.0;
+                let flag = if distance < warn_pct { "  <-- close" } else { "" };
+                println!(
+                    "{:<16} {side:<5} mark {mark} liquidation {liquidation} distance {distance:.2}%{flag}",
+                    p.symbol
+                );
+            }
+            _ => println!("{:<16} {side:<5} no liquidation price reported", p.symbol),
+        }
+    }
+    println!("{open} open positions, warning below {warn_pct}%");
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+BTC/USDT:USDT    long  mark 50930.1 liquidation 41250.5 distance 19.01%
+ETH/USDT:USDT    short mark 1634.2 liquidation 1750.8 distance 7.13%  <-- close
+2 open positions, warning below 10%
+```
+
+A position is flagged when the price needs to move less than the warning percentage to liquidate it.
+
+The comparison uses the mark price, because that is the price the exchange uses for liquidation, not the last trade. On the plain `binance` class a call without symbols needs the market type, so the program passes `type` as `swap`. A position in cross margin shares the wallet with others, so its liquidation price moves when the other positions or the balance change.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

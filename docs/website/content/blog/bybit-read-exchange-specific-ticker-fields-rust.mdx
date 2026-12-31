@@ -1,0 +1,72 @@
+---
+title: "How to use the Bybit V5 API directly through CCXT in Rust"
+description: "Call the Bybit V5 tickers endpoint through CCXT's implicit API in Rust, translating the unified symbol to Bybit's id, and read fields the unified ticker does not expose."
+author: CCXT Team
+date: 2026-03-19T14:06:00Z
+tags: [tutorials, rust, bybit, rest-api, market-data]
+---
+
+Sometimes the unified ticker lacks a field the exchange does provide. Bybit's spot ticker, for example, includes a USD index price. This program calls the Bybit V5 endpoint through CCXT to read it.
+
+It converts the unified symbol to Bybit's own id first, using the market list, instead of hard-coding it.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bybit, ExchangeBase, ExchangeRuntime, Params, TypedExchange, Value};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Bybit::new(None);
+    exchange.load_markets(false, ()).await?;
+    // Translate the unified symbol into Bybit's id instead of hard-coding it.
+    let market = exchange.market(symbol)?;
+    let id = market.id.as_deref().ok_or("the market has no id")?;
+
+    // GET /v5/market/tickers with Bybit's own parameters.
+    let params: Value = Params::new().with_str("category", "spot").with_str("symbol", id).into();
+    let raw: Value = exchange.call("public_get_v5_market_tickers", vec![params]).await?;
+
+    // Bybit wraps the data: { retCode, result: { list: [ ... ] } }
+    let row = raw.at("result").at("list").as_array().and_then(|list| list.first()).ok_or("empty list")?;
+    println!("{symbol} is {id} on Bybit");
+    for field in ["lastPrice", "usdIndexPrice", "price24hPcnt", "turnover24h"] {
+        println!("{field:<14} {}", row.at(field).as_str().unwrap_or("n/a"));
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT is BTCUSDT on Bybit
+lastPrice      51083.8
+usdIndexPrice  51013.60402
+price24hPcnt   0.0476
+turnover24h    908646024.64079871
+```
+
+`market.id` is the bridge between the two worlds: you keep writing `BTC/USDT`, and the raw call gets `BTCUSDT`.
+
+A raw response has the exchange's own shape. Bybit wraps its data as `result.list`, so the program walks into that with `at` and takes the first row. Field names and units are Bybit's too: `price24hPcnt` is a fraction, 0.0476 for 4.76%, where the unified `percentage` would be 4.76. Code written against raw fields only works on this exchange.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

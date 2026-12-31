@@ -1,0 +1,78 @@
+---
+title: "Find the largest recent BTC trades — OKX with CCXT in Rust"
+description: "Fetch the latest 100 BTC/USDT trades from OKX with fetch_trades in Rust and print the five largest with their side, price and value."
+author: CCXT Team
+date: 2026-11-21T12:17:00Z
+tags: [tutorials, rust, okx, trades, market-data]
+---
+
+Most trades are small. The large ones show where bigger participants are active. This program reads the latest 100 public BTC/USDT trades on OKX and prints the five largest.
+
+It keeps the trades that have both an amount and a price, sorts them by amount, and prints the value of each in USDT.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Okx::new(None);
+    exchange.load_markets(false, ()).await?;
+    let trades = exchange
+        .fetch_trades(symbol, None, Some(100), Params::none())
+        .await?;
+
+    // Keep trades that carry both a price and an amount, largest first.
+    let mut sized: Vec<_> = trades
+        .iter()
+        .filter_map(|t| Some((t.amount?, t.price?, t)))
+        .collect();
+    sized.sort_by(|a, b| b.0.total_cmp(&a.0));
+
+    println!("Largest of the last {} {symbol} trades", trades.len());
+    for (amount, price, t) in sized.iter().take(5) {
+        println!(
+            "{} {:<4} {amount} BTC at {price} ({:.0} USDT)",
+            t.datetime.as_deref().unwrap_or("-"),
+            t.side.as_deref().unwrap_or("-"),
+            amount * price
+        );
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+Largest of the last 100 BTC/USDT trades
+2026-12-31T10:32:13.410Z sell 0.07875176 BTC at 50797.1 (4000 USDT)
+2026-12-31T10:32:25.758Z buy  0.06163136 BTC at 50790.7 (3130 USDT)
+2026-12-31T10:31:59.413Z buy  0.048 BTC at 50815.8 (2439 USDT)
+2026-12-31T10:31:59.413Z buy  0.048 BTC at 50816.3 (2439 USDT)
+```
+
+Several lines with the same timestamp and side are usually one large order filling against several resting orders. To see the true size of that order, add up the trades that share a timestamp and side.
+
+A hundred trades cover only a short time on a busy pair. `side` is the taker's side: a `sell` hit a bid.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

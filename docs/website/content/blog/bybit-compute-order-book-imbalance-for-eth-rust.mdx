@@ -1,0 +1,68 @@
+---
+title: "Compute order book imbalance for ETH — Bybit with CCXT in Rust"
+description: "Fetch the ETH/USDT order book from Bybit with fetch_order_book in Rust and compute the imbalance between the top 20 bid and ask levels."
+author: CCXT Team
+date: 2026-09-20T16:15:00Z
+tags: [tutorials, rust, bybit, order-books, indicators]
+---
+
+Order book imbalance compares the size resting on the bid side with the size on the ask side. It is a simple measure of short-term pressure. This program computes it over the top 20 levels of ETH/USDT on Bybit.
+
+The formula is `(bids - asks) / (bids + asks)`, which ranges from -1 (only asks) to +1 (only bids).
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bybit, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "ETH/USDT";
+    let levels = 20;
+
+    let mut exchange = Bybit::new(None);
+    exchange.load_markets(false, ()).await?;
+    let book = exchange.fetch_order_book(symbol, Some(50), Params::none()).await?;
+
+    let bids: f64 = book.bids.iter().take(levels).map(|l| l[1]).sum();
+    let asks: f64 = book.asks.iter().take(levels).map(|l| l[1]).sum();
+    if bids + asks == 0.0 {
+        return Err("the book is empty".into());
+    }
+    // +1 means only bids, -1 means only asks, 0 means balanced.
+    let imbalance = (bids - asks) / (bids + asks);
+
+    println!("{symbol} top {levels} levels: {bids:.3} ETH bid, {asks:.3} ETH offered");
+    println!("imbalance {imbalance:+.3}");
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+ETH/USDT top 20 levels: 34.783 ETH bid, 14.006 ETH offered
+imbalance +0.426
+```
+
+A positive value means more size is waiting to buy than to sell near the top of the book.
+
+Treat it with care. Resting orders can be cancelled in milliseconds, and a large order placed to look like support is often pulled before the price reaches it. The value also changes with the number of levels you include. It is one snapshot; to follow it over time use the WebSocket order book instead of polling this call.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

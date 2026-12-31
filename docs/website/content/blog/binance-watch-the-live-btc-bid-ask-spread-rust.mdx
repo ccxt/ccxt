@@ -1,0 +1,70 @@
+---
+title: "Watch the live BTC bid-ask spread — Binance with CCXT in Rust"
+description: "Subscribe to the BTC/USDT ticker on Binance with watch_ticker from the ccxt-pro crate in Rust and print the bid, ask and spread on every update."
+author: CCXT Team
+date: 2026-09-17T18:49:00Z
+tags: [tutorials, rust, binance, websockets, market-data]
+---
+
+This program follows the BTC/USDT spread on Binance in real time. It prints the best bid and ask on each ticker update and reports the widest spread it saw.
+
+`watch_ticker` opens a WebSocket connection on the first call. Every call after that waits for the next update and returns it.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add ccxt-pro --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::Params;
+use ccxt_pro::{Binance, ExchangeRuntime};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Binance::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    let mut updates = 0;
+    let mut widest: f64 = 0.0;
+    while updates < 20 {
+        let ticker = exchange.watch_ticker(symbol, Params::none()).await?;
+        let (Some(bid), Some(ask)) = (ticker.bid, ticker.ask) else { continue };
+        let spread = ask - bid;
+        widest = widest.max(spread);
+        println!("bid {bid} ask {ask} spread {spread:.2} last {:?}", ticker.last);
+        updates += 1;
+    }
+    println!("widest spread over {updates} updates: {widest:.2}");
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+bid 50825.98 ask 50825.99 spread 0.01 last Some(50825.99)
+bid 50825.98 ask 50825.99 spread 0.01 last Some(50825.99)
+widest spread over 20 updates: 0.01
+```
+
+On a liquid pair the spread sits at one price tick most of the time. It widens for moments during fast moves, which is what the "widest" line is there to catch; run it longer to see one.
+
+An update without a bid or an ask is skipped with `let ... else { continue }` and is not counted. The loop needs no sleep: the call itself waits for the exchange to push data, so the program uses no rate limit while it runs.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

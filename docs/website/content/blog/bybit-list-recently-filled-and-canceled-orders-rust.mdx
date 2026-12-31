@@ -1,0 +1,88 @@
+---
+title: "List recently filled and canceled orders — Bybit with CCXT in Rust"
+description: "Fetch recently filled and canceled BTC/USDT orders on Bybit with fetch_closed_orders and fetch_canceled_orders in Rust and print them in time order."
+author: CCXT Team
+date: 2026-03-03T17:46:00Z
+tags: [tutorials, rust, bybit, orders]
+---
+
+An order history shows what your orders did after they left the book. This program lists the recent BTC/USDT orders on a Bybit account that are no longer open.
+
+On Bybit this takes two calls. `fetch_closed_orders` returns orders that filled completely, and `fetch_canceled_orders` returns the canceled ones.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the environment. A read-only key is enough.
+
+```rust
+use std::env;
+
+use ccxt::{Bybit, Config, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Bybit::with_config(
+        Config::new()
+            .api_key(&env::var("BYBIT_API_KEY").expect("set BYBIT_API_KEY"))
+            .secret(&env::var("BYBIT_SECRET").expect("set BYBIT_SECRET")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    // On Bybit "closed" means completely filled; canceled orders are a separate call.
+    let filled = exchange
+        .fetch_closed_orders(Some(symbol), None, Some(20), Params::none())
+        .await?;
+    let canceled = exchange
+        .fetch_canceled_orders(Some(symbol), None, Some(20), Params::none())
+        .await?;
+
+    let mut orders: Vec<_> = filled.iter().chain(canceled.iter()).collect();
+    orders.sort_by_key(|o| o.timestamp);
+    for o in &orders {
+        println!(
+            "{} {:<8} {:<4} {:<6} amount {:?} filled {:?} average {:?}",
+            o.datetime.as_deref().unwrap_or("-"),
+            o.status.as_deref().unwrap_or("-"),
+            o.side.as_deref().unwrap_or("-"),
+            o.order_type.as_deref().unwrap_or("-"),
+            o.amount,
+            o.filled,
+            o.average
+        );
+    }
+    println!("{} filled and {} canceled orders on {symbol}", filled.len(), canceled.len());
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+2026-12-30T09:14:02.511Z closed   buy  limit  amount Some(0.001) filled Some(0.001) average Some(49020.5)
+2026-12-30T11:40:27.090Z canceled sell limit  amount Some(0.001) filled Some(0.0) average None
+2 filled and 2 canceled orders on BTC/USDT
+```
+
+This split is specific to Bybit: "closed" there means fully filled. If you call only `fetch_closed_orders` you never see a canceled order, including one that was partly filled before it was canceled.
+
+The two lists are merged and sorted by timestamp to give one timeline. For a canceled order check `filled`: anything above zero is coins that did trade before the cancel.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

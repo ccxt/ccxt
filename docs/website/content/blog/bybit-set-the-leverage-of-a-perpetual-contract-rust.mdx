@@ -1,0 +1,92 @@
+---
+title: "Set the leverage of a perpetual contract — Bybit with CCXT in Rust"
+description: "Change the leverage of the BTC/USDT perpetual on Bybit with set_leverage in Rust, after printing the margin and liquidation distance it implies."
+author: CCXT Team
+date: 2026-08-24T17:37:00Z
+tags: [tutorials, rust, bybit, derivatives, positions]
+---
+
+Leverage decides how much margin a position needs, and how small a move wipes that margin out. This program sets the leverage of the BTC/USDT perpetual on Bybit, and first shows what the number means.
+
+`set_leverage` changes a setting on your account for that contract. It does not open a position.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `LEVERAGE` to a whole number from 1 to 20; it is required. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it changes the account setting**, and then it also needs `BYBIT_API_KEY` and `BYBIT_SECRET`.
+
+```rust
+use std::env;
+
+use ccxt::{Bybit, Config, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT:USDT";
+    let leverage: i64 = env::var("LEVERAGE").expect("set LEVERAGE").parse()?;
+    if !(1..=20).contains(&leverage) {
+        return Err("this example only sets leverage between 1 and 20".into());
+    }
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("BYBIT_API_KEY").expect("set BYBIT_API_KEY"))
+            .secret(&env::var("BYBIT_SECRET").expect("set BYBIT_SECRET"));
+    }
+    let mut exchange = Bybit::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let price = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .last
+        .ok_or("ticker has no last price")?;
+    println!("{symbol} at {price}: {leverage}x leverage");
+    println!("margin for a 1000 USDT position: {:.2} USDT", 1000.0 / leverage as f64);
+    println!("a move of about {:.1}% against the position would wipe out that margin", 100.0 / leverage as f64);
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to change the leverage");
+        return Ok(());
+    }
+    match exchange.set_leverage(leverage, Some(symbol), Params::none()).await {
+        Ok(_) => println!("leverage for {symbol} set to {leverage}x"),
+        // Bybit rejects a request that would not change anything.
+        Err(e) if e.is("BadRequest") => println!("leverage not changed: {}", e.message),
+        Err(e) => return Err(e.into()),
+    }
+    Ok(())
+}
+```
+
+```bash
+LEVERAGE=5 cargo run
+```
+
+## Check the result
+
+A dry run prints the consequences and stops:
+
+```text
+BTC/USDT:USDT at 50970.3: 5x leverage
+margin for a 1000 USDT position: 200.00 USDT
+a move of about 20.0% against the position would wipe out that margin
+Dry run: set SUBMIT=yes to change the leverage
+```
+
+At 5x a 1000 USDT position needs 200 USDT of margin, and a move of roughly 20% against it consumes that margin. Liquidation happens somewhat before that point, because the exchange keeps a maintenance margin.
+
+Bybit rejects a request to set the leverage to its current value. That is not a failure, so the program reports it as "not changed" instead of stopping with an error. The example caps the value at 20 as a guard against a typing mistake.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

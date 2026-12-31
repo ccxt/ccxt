@@ -1,0 +1,74 @@
+---
+title: "CCXT vs calling the Binance API directly in Rust"
+description: "Fetch the BTC/USDT ticker from Binance twice in Rust, once with a direct HTTP request and once with CCXT, and compare what each approach requires."
+author: CCXT Team
+date: 2026-04-07T17:19:00Z
+tags: [tutorials, rust, binance, rest-api, comparisons]
+---
+
+You can talk to Binance with nothing but an HTTP client. This program fetches the same ticker both ways, with `reqwest` and with CCXT, so you can see what each asks of you.
+
+The direct version builds the URL, uses Binance's symbol format and parses the reply. The CCXT version passes a unified symbol and reads typed fields.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+cargo add reqwest --features json
+cargo add serde_json
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, ExchangeRuntime, Params};
+
+// The direct way: build the URL, know the exchange's symbol format, parse string numbers.
+async fn direct() -> Result<(f64, f64), Box<dyn std::error::Error>> {
+    let url = "https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT";
+    let body: serde_json::Value = reqwest::get(url).await?.error_for_status()?.json().await?;
+    let last: f64 = body["lastPrice"].as_str().ok_or("no lastPrice")?.parse()?;
+    let volume: f64 = body["volume"].as_str().ok_or("no volume")?.parse()?;
+    Ok((last, volume))
+}
+
+// The CCXT way: a unified symbol in, typed numbers out.
+async fn unified() -> Result<(f64, f64), Box<dyn std::error::Error>> {
+    let mut exchange = Binance::new(None);
+    exchange.load_markets(false, ()).await?;
+    let ticker = exchange.fetch_ticker("BTC/USDT", Params::none()).await?;
+    Ok((ticker.last.ok_or("no last price")?, ticker.base_volume.ok_or("no volume")?))
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let (last, volume) = direct().await?;
+    println!("direct  last {last} volume {volume}");
+    let (last, volume) = unified().await?;
+    println!("ccxt    last {last} volume {volume}");
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+direct  last 51087.04 volume 27354.09066
+ccxt    last 51087.04 volume 27354.23847
+```
+
+Both reach the same data. For one public endpoint on one exchange the direct call is short and perfectly reasonable.
+
+The difference is what you have to know. The direct code contains four facts about Binance: the host, the path, that the symbol is `BTCUSDT`, and that numbers arrive as strings named `lastPrice` and `volume`. None of them carries over to another exchange. The CCXT code contains none of them, so replacing `Binance` with `Okx` is the whole port. CCXT also spaces requests to respect the rate limit, which the direct call leaves to you.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

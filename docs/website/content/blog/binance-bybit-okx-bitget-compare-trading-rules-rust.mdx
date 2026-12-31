@@ -1,0 +1,84 @@
+---
+title: "How to compare trading rules and minimum order sizes across exchanges in Rust"
+description: "Load the ETH/USDT market from Binance, Bybit, OKX and Bitget with CCXT in Rust and compare price tick, amount step and minimum order size."
+author: CCXT Team
+date: 2026-06-28T08:41:00Z
+tags: [tutorials, rust, binance, bybit, okx, bitget, markets, orders]
+---
+
+An order that is valid on one exchange can be rejected on another: the smallest amount, the price tick and the minimum order value all differ. This program prints those rules for ETH/USDT on four exchanges side by side.
+
+The rules are part of each exchange's market list, so no trading request is made.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchanges this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance,bybit,okx,bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, Bitget, Bybit, ExchangeBase, ExchangeError, Okx, TypedExchange};
+use ccxt::types::Market;
+
+async fn rules<E: TypedExchange>(exchange: &mut E, symbol: &str) -> Result<Market, ExchangeError> {
+    exchange.load_markets(false, ()).await?;
+    // Two traits provide `market` in generic code, so name the one to use.
+    ExchangeBase::market(exchange, symbol)
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "ETH/USDT";
+
+    let rows = [
+        ("binance", rules(&mut Binance::new(None), symbol).await?),
+        ("bybit", rules(&mut Bybit::new(None), symbol).await?),
+        ("okx", rules(&mut Okx::new(None), symbol).await?),
+        ("bitget", rules(&mut Bitget::new(None), symbol).await?),
+    ];
+    let show = |value: Option<f64>| value.map_or("n/a".to_string(), |v| v.to_string());
+    println!("{:<8} {:<10} {:>10} {:>10} {:>10} {:>10}", "venue", "id", "tick", "step", "min amt", "min cost");
+    for (id, market) in &rows {
+        println!(
+            "{id:<8} {:<10} {:>10} {:>10} {:>10} {:>10}",
+            market.id.as_deref().unwrap_or("-"),
+            show(market.precision.price),
+            show(market.precision.amount),
+            show(market.limits.amount.min),
+            show(market.limits.cost.min)
+        );
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+venue    id               tick       step    min amt   min cost
+binance  ETHUSDT          0.01     0.0001     0.0001          5
+bybit    ETHUSDT          0.01    0.00001    0.00001          5
+okx      ETH-USDT         0.01   0.000001     0.0001        n/a
+bitget   ETHUSDT          0.01     0.0001     0.0005          1
+```
+
+The same pair has four different amount steps and three different minimums. Code that hard-codes one exchange's rules breaks on the next.
+
+`n/a` means CCXT has no value for that limit on that exchange, not that there is no limit. The `id` column is each exchange's own name for the market; you never need it with CCXT, since the unified symbol `ETH/USDT` works everywhere. In generic code two traits provide a `market` method, so the function names the one it wants: `ExchangeBase::market`.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

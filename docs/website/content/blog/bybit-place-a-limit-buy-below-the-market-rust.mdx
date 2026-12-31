@@ -1,0 +1,90 @@
+---
+title: "Place a limit buy below the market — Bybit with CCXT in Rust"
+description: "Place an ETH/USDT limit buy on Bybit a chosen percentage below the last price in Rust, with the price rounded by price_to_precision."
+author: CCXT Team
+date: 2026-01-18T10:52:00Z
+tags: [tutorials, rust, bybit, orders]
+---
+
+A limit buy below the market waits for the price to come down to you. This program places one for ETH/USDT on Bybit, a chosen percentage under the last price.
+
+The computed price is rounded to the market's tick size with `price_to_precision`. An unrounded price such as 1619.0658 would be rejected.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `SIZE` to the ETH amount; it is required. `DISCOUNT_PCT` defaults to 1. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `BYBIT_API_KEY` and `BYBIT_SECRET`.
+
+```rust
+use std::env;
+
+use ccxt::{Bybit, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "ETH/USDT";
+    let amount: f64 = env::var("SIZE").expect("set SIZE").parse()?;
+    let discount: f64 = env::var("DISCOUNT_PCT").unwrap_or("1".into()).parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("BYBIT_API_KEY").expect("set BYBIT_API_KEY"))
+            .secret(&env::var("BYBIT_SECRET").expect("set BYBIT_SECRET"));
+    }
+    let mut exchange = Bybit::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let last = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .last
+        .ok_or("ticker has no last price")?;
+    let price: f64 = exchange
+        .price_to_precision(Some(symbol), last * (1.0 - discount / 100.0))
+        .ok_or("cannot round the price")?
+        .parse()?;
+    println!("Limit buy {amount} {symbol} at {price}, {discount}% under the last price {last}");
+    println!("order value {:.2} USDT", amount * price);
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to place the order");
+        return Ok(());
+    }
+    let order = exchange
+        .create_limit_buy_order(symbol, amount, price, Params::none())
+        .await?;
+    println!("placed order {:?}, status {:?}", order.id, order.status);
+    Ok(())
+}
+```
+
+```bash
+SIZE=0.01 cargo run
+```
+
+## Check the result
+
+A dry run prints the order and stops:
+
+```text
+Limit buy 0.01 ETH/USDT at 1619.07, 1% under the last price 1635.42
+order value 16.19 USDT
+Dry run: set SUBMIT=yes to place the order
+```
+
+With `SUBMIT=yes` the order is accepted with a status of `open` and rests in the book until the price reaches it or you cancel it. The USDT it needs is reserved while it rests.
+
+A limit buy never pays more than its price, but it may never fill. Note the order id that is printed: you need it to check or cancel the order later.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

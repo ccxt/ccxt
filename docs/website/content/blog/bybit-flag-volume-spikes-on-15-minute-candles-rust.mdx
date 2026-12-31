@@ -1,0 +1,73 @@
+---
+title: "Flag volume spikes on 15-minute candles — Bybit with CCXT in Rust"
+description: "Fetch 15-minute candles for four pairs from Bybit with fetch_ohlcv in Rust and flag any whose last closed candle traded at least twice the average volume."
+author: CCXT Team
+date: 2026-04-15T07:03:00Z
+tags: [tutorials, rust, bybit, ohlcv, alerts]
+---
+
+An unusual burst of volume often comes before or with a large move. This program scans four spot pairs on Bybit and flags any whose last closed 15-minute candle traded at least twice its recent average volume.
+
+For each symbol it compares the last closed candle with the average of the 20 candles before it.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bybit, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbols = ["BTC/USDT", "ETH/USDT", "SOL/USDT", "DOGE/USDT"];
+    let threshold = 2.0; // times the average volume
+
+    let mut exchange = Bybit::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    for symbol in symbols {
+        let mut candles = exchange
+            .fetch_ohlcv(symbol, Some("15m"), None, Some(22), Params::none())
+            .await?;
+        candles.pop(); // drop the candle that is still forming
+        let Some((last, earlier)) = candles.split_last() else { continue };
+        if earlier.is_empty() {
+            continue;
+        }
+        let average = earlier.iter().map(|c| c[5]).sum::<f64>() / earlier.len() as f64;
+        let ratio = last[5] / average;
+        let flag = if ratio >= threshold { "  <-- spike" } else { "" };
+        println!("{symbol:<10} last 15m volume {:>14.2}, {ratio:.2}x the average{flag}", last[5]);
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT   last 15m volume          96.58, 0.70x the average
+ETH/USDT   last 15m volume         389.09, 0.47x the average
+SOL/USDT   last 15m volume        2194.78, 0.54x the average
+DOGE/USDT  last 15m volume      383187.50, 0.88x the average
+```
+
+A line ends with `<-- spike` when the ratio reaches 2. In the run above the market was quiet and nothing was flagged.
+
+The average excludes the candle being tested; including it would dilute the very spike you are looking for. The forming candle is dropped too, because its volume is only part of a 15-minute total. Volume is in the base currency, so compare each symbol with its own average, never with another symbol.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

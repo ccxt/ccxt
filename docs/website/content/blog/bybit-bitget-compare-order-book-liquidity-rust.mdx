@@ -1,0 +1,81 @@
+---
+title: "How to compare order book liquidity between exchanges in Rust"
+description: "Fetch the BTC/USDT order book from Bybit and Bitget with CCXT in Rust and compare how much is resting within 0.1% of the mid price on each."
+author: CCXT Team
+date: 2026-08-15T13:04:00Z
+tags: [tutorials, rust, bybit, bitget, order-books, market-data]
+---
+
+Two exchanges can show the same price and very different liquidity. Where there is more resting close to the price, a large order moves the market less. This program compares Bybit and Bitget for BTC/USDT.
+
+For each it sums the bids and asks within 0.1% of the mid price.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchanges this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit,bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bitget, Bybit, ExchangeError, Params, TypedExchange};
+
+// Mid price and the base amount resting within `band` of it on each side.
+async fn depth<E: TypedExchange>(exchange: &mut E, symbol: &str, band: f64) -> Result<(f64, f64, f64), ExchangeError> {
+    exchange.load_markets(false, ()).await?;
+    let book = exchange.fetch_order_book(symbol, Some(200), Params::none()).await?;
+    let (Some(bid), Some(ask)) = (book.bids.first(), book.asks.first()) else {
+        return Err(ExchangeError::new("BadResponse", "one side of the book is empty"));
+    };
+    let mid = (bid[0] + ask[0]) / 2.0;
+    let bids = book.bids.iter().filter(|l| l[0] >= mid * (1.0 - band)).map(|l| l[1]).sum();
+    let asks = book.asks.iter().filter(|l| l[0] <= mid * (1.0 + band)).map(|l| l[1]).sum();
+    Ok((mid, bids, asks))
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let band = 0.001; // 0.1% either side of the mid
+
+    let rows = [
+        ("bybit", depth(&mut Bybit::new(None), symbol, band).await?),
+        ("bitget", depth(&mut Bitget::new(None), symbol, band).await?),
+    ];
+    for (id, (mid, bids, asks)) in &rows {
+        println!(
+            "{id:<8} mid {mid:.2}  bids {bids:.3} BTC  asks {asks:.3} BTC  total {:.0} USDT",
+            (bids + asks) * mid
+        );
+    }
+    let deeper = rows.iter().max_by(|a, b| (a.1 .1 + a.1 .2).total_cmp(&(b.1 .1 + b.1 .2))).ok_or("no rows")?;
+    println!("{} has more {symbol} liquidity within {:.1}% of the mid", deeper.0, band * 100.0);
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+bybit    mid 51088.05  bids 13.933 BTC  asks 14.087 BTC  total 1431453 USDT
+bitget   mid 51083.08  bids 137.595 BTC  asks 117.552 BTC  total 13033687 USDT
+bitget has more BTC/USDT liquidity within 0.1% of the mid
+```
+
+In this snapshot one book held about nine times as much as the other near the price.
+
+Do not read too much into one sample. The program requests 200 levels from each exchange, and exchanges group prices differently, so a band of 0.1% may be cut short on one of them if its levels are finely spaced. Displayed size is also not committed size: orders can be pulled before you reach them. Repeat the measurement over time before deciding where to route large orders.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

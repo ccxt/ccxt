@@ -1,0 +1,68 @@
+---
+title: "Read open interest for three perpetuals — OKX with CCXT in Rust"
+description: "Fetch the open interest of the BTC, ETH and SOL USDT perpetuals on OKX with fetch_open_interest in Rust, in contracts and in USD."
+author: CCXT Team
+date: 2026-02-19T15:53:00Z
+tags: [tutorials, rust, okx, derivatives, market-data]
+---
+
+Open interest is the number of contracts currently open, long against short. Rising open interest means new positions are being added; falling means they are being closed. This program reads it for three perpetuals on OKX.
+
+`fetch_open_interest` returns an `OpenInterest` struct with an amount and a value.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbols = ["BTC/USDT:USDT", "ETH/USDT:USDT", "SOL/USDT:USDT"];
+
+    let mut exchange = Okx::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    for symbol in symbols {
+        let interest = exchange.fetch_open_interest(symbol, Params::none()).await?;
+        // On OKX the amount counts contracts; the value is the same position in USD.
+        match (interest.open_interest_amount, interest.open_interest_value) {
+            (Some(contracts), Some(value)) => println!(
+                "{symbol:<14} {contracts:>12.0} contracts open, worth {:.1}M USD",
+                value / 1e6
+            ),
+            _ => println!("{symbol:<14} open interest not published"),
+        }
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT:USDT       3564475 contracts open, worth 1810.9M USD
+ETH/USDT:USDT       7020159 contracts open, worth 1145.1M USD
+SOL/USDT:USDT       2962852 contracts open, worth 179.6M USD
+```
+
+On OKX `open_interest_amount` counts contracts, not coins. One BTC contract is 0.01 BTC, so 3.56 million contracts is about 35,600 BTC. Reading that number as BTC would overstate the market a hundredfold, so use `open_interest_value` for a figure in USD.
+
+Units differ between exchanges, which is why the struct has both fields. Open interest counts each contract once: every long has a matching short.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
