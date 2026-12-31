@@ -1513,8 +1513,10 @@ export default class htx extends htxRest {
         const filled = this.safeString2 (order, 'execAmt', 'trade_volume');
         const typeSide = this.safeString (order, 'type');
         let feeCost = this.safeString (order, 'fee');
+        // todo: v5 linear orders (with fee_currency) are not negated, because no sample with a non-zero fee was found
+        // the REST parseOrder does negate them, if this stream also sends a paid fee as negative, remove the condition
         if (!('fee_currency' in order)) {
-            feeCost = Precise.stringNeg (feeCost); // a paid fee is negative, not confirmed for the v5 linear orders
+            feeCost = Precise.stringNeg (feeCost); // a paid fee is negative
         }
         let fee: FeeString = undefined;
         if (feeCost !== undefined) {
