@@ -754,12 +754,15 @@ export default class btse extends btseRest {
         //         ]
         //     }
         //
+        const topic = this.safeString (message, 'topic', '');
         const rawOrders = this.getWsRows (message);
-        if (this.orders === undefined) {
+        // spot and contracts have their own connection and topic, so each keeps its own cache
+        // positionsByType holds the order and fill caches here, one per topic
+        if (!(topic in this.positionsByType)) {
             const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
-            this.orders = new ArrayCacheBySymbolById (limit);
+            this.positionsByType[topic] = new ArrayCacheBySymbolById (limit);
         }
-        const stored = this.orders;
+        const stored = this.positionsByType[topic];
         const symbols: Dict = {};
         for (let i = 0; i < rawOrders.length; i++) {
             const rawOrder = this.safeDict (rawOrders, i, {});
@@ -920,13 +923,13 @@ export default class btse extends btseRest {
         //         ]
         //     }
         //
-        const topic = this.safeString (message, 'topic');
+        const topic = this.safeString (message, 'topic', '');
         const rawTrades = this.getWsRows (message);
-        if (this.myTrades === undefined) {
+        if (!(topic in this.positionsByType)) {
             const limit = this.safeInteger (this.options, 'myTradesLimit', 1000);
-            this.myTrades = new ArrayCacheBySymbolById (limit);
+            this.positionsByType[topic] = new ArrayCacheBySymbolById (limit);
         }
-        const stored = this.myTrades;
+        const stored = this.positionsByType[topic];
         const symbols: Dict = {};
         for (let i = 0; i < rawTrades.length; i++) {
             const rawTrade = this.safeDict (rawTrades, i, {});

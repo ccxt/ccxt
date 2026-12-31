@@ -7,6 +7,7 @@ import { BadRequest, InvalidNonce } from '../../../base/errors.js';
 // native ts test, not transpiled
 // a refused topic must reject the call that waits for it, and only that call
 // a broken orderbook must be refilled in place, so that a reference to it stays live
+// the orders and trades of spot and contracts must stay apart
 // Run: npx tsx ts/src/pro/test/base/test.refusedSubscription.btse.ts
 
 const SWAP = 'BTC/USDT:USDT';
@@ -24,6 +25,11 @@ function sleep (ms: number) {
 function createHarness (key: string) {
     const exchange: any = new btse ({ 'apiKey': 'test-api-key', 'secret': 'test-secret' });
     exchange.setMarkets (MARKETS);
+    exchange.clients = {};
+    return [ exchange, addClient (exchange, key) ];
+}
+
+function addClient (exchange: any, key: string) {
     const url = exchange.urls['api']['ws'][key];
     const noop = () => {};
     // a transport-less client: connect resolves at once and send records the frame
@@ -37,9 +43,8 @@ function createHarness (key: string) {
     client.send = async (message: any) => {
         client.sentMessages.push (message);
     };
-    exchange.clients = {};
     exchange.clients[url] = client;
-    return [ exchange, client ];
+    return client;
 }
 
 function track (promise: Promise<any>) {
@@ -167,6 +172,38 @@ async function testOrderBookRefilled (delta: any) {
     assert.strictEqual (JSON.stringify (orderbook['bids']), '[[10.5,2]]');
 }
 
+async function testSpotAndContractsApart (method: string, spotTopic: string, contractTopic: string, row: any) {
+    const [ exchange, spotClient ] = createHarness ('spot');
+    const contractClient = addClient (exchange, 'contract');
+    const watch = (type: string) => track (exchange[method] (undefined, undefined, undefined, { 'type': type }));
+    const sendSpot = (id: string) => exchange.handleMessage (spotClient, { 'topic': spotTopic, 'data': [ { ...row, 'symbol': 'BTC-USDT', 'orderID': id, 'tradeId': id } ] });
+    const sendContract = (id: string) => exchange.handleMessage (contractClient, { 'topic': contractTopic, 'data': [ { ...row, 'symbol': 'BTC-PERP', 'positionId': 'BTC-PERP-USDT', 'orderID': id, 'tradeId': id } ] });
+    const ids = (outcome: any) => outcome['result'].map ((entry: any) => entry['symbol'] + ' ' + entry['id']).join (',');
+    const spot = watch ('spot');
+    const contract = watch ('swap');
+    await login (exchange, spotClient);
+    await login (exchange, contractClient);
+    await waitForSent (spotClient, 'subscribe', spotTopic);
+    await waitForSent (contractClient, 'subscribe', contractTopic);
+    sendContract ('c1');
+    sendSpot ('s1');
+    await sleep (1);
+    assert.strictEqual (ids (spot), SPOT + ' s1', method + ' of spot must not return contracts');
+    assert.strictEqual (ids (contract), SWAP + ' c1', method + ' of swap must not return spot');
+    // c2 comes while nobody waits for contracts, the spot call in between must not consume it
+    const nextSpot = watch ('spot');
+    sendContract ('c2');
+    await sleep (1);
+    sendSpot ('s2');
+    await sleep (1);
+    assert.strictEqual (ids (nextSpot), SPOT + ' s2');
+    const nextContract = watch ('swap');
+    await sleep (1);
+    sendContract ('c3');
+    await sleep (1);
+    assert.strictEqual (ids (nextContract), SWAP + ' c2,' + SWAP + ' c3', method + ' of swap must not miss an update');
+}
+
 async function testBtseRefusedSubscription () {
     await testPrivateRefused ('contract', 'notificationApiV4', 'watchOrders', [ SWAP ]);
     await testPrivateRefused ('spot', 'notificationApiV3', 'watchOrders', [ SPOT ]);
@@ -179,6 +216,9 @@ async function testBtseRefusedSubscription () {
     await testUnsubscribeAfterRefusedSubscribe ();
     await testOrderBookRefilled ({ 'seqNum': 8, 'prevSeqNum': 7 }); // missed update
     await testOrderBookRefilled ({ 'seqNum': 6, 'prevSeqNum': 5, 'bids': [ [ '11', '1' ] ] }); // crossed
+    const row = { 'side': 'BUY', 'price': 1, 'size': 1, 'status': 2, 'quote': 'USDT', 'timestamp': 1798555300000 };
+    await testSpotAndContractsApart ('watchOrders', 'notificationApiV3', 'notificationApiV4', row);
+    await testSpotAndContractsApart ('watchMyTrades', 'fills', 'fillsV2', row);
 }
 
 export default testBtseRefusedSubscription;
