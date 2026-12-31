@@ -678,6 +678,7 @@ await step('if the user chose it, strategies start again with the app, and keep 
   const from = Date.now();
   while (!(await running()).length && Date.now() - from < 60_000) await page.waitForTimeout(300);
   assert.deepEqual(await running(), ['ETH trend']);
+  await page.waitForTimeout(500); // the engine tells the window about strategies up to five times a second
   assert.equal(await awake(), true);
   const note = `started again after ${((Date.now() - from) / 1000).toFixed(1)} s`;
   await app.close();
