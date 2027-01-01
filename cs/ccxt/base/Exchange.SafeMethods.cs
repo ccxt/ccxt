@@ -383,6 +383,19 @@ public partial class BaseExchange
             return defaultValue;
         }
 
+        // markets_by_id: read in place, the generic branch below copies the whole map per lookup
+        if (obj is IDictionary<string, List<object>> listDict)
+        {
+            foreach (var key2 in keys)
+            {
+                if (key2 == null)
+                    continue;
+                if (listDict.TryGetValue(key2.ToString(), out var returnList) && returnList != null)
+                    return returnList;
+            }
+            return defaultValue;
+        }
+
         if (obj is IDictionary || (obj.GetType().IsGenericType && obj.GetType().GetGenericTypeDefinition() == typeof(Dictionary<,>))) // is the second cond needed?
         {
             // check if this is a dictionary regardless of the value type

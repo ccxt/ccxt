@@ -87,5 +87,8 @@ public partial class BaseTest
 
         // hand-written C#-only: a wrong-typed option throws BadRequest (offline)
         testOptionTypes();
+
+        // hand-written C#-only: a markets_by_id lookup reads the typed map in place (offline)
+        testSafeValueTypedMap();
     }
 }
