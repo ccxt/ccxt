@@ -5674,8 +5674,9 @@ export default class bybit extends Exchange {
         }
         const canceledOrders = await this.fetchCanceledOrders (symbol, since, limit, params);
         const closedOrders = await this.fetchClosedOrders (symbol, since, limit, params);
-        const orders = this.removeRepeatedElementsFromArray (this.arrayConcat (canceledOrders, closedOrders), false);
-        const sorted = this.sortBy (orders, 'timestamp');
+        const orders: List = this.arrayConcat (canceledOrders, closedOrders);
+        const uniqueOrders = this.toArray (this.indexBy (orders, 'id'));
+        const sorted = this.sortBy (uniqueOrders, 'timestamp');
         // a single request returns the most recent orders of the range, so the most recent ones of both lists are kept,
         // while the paginated calls return the orders starting from since
         const paginate = this.safeBool (params, 'paginate', false);
@@ -5686,10 +5687,6 @@ export default class bybit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, callerMethod, 'paginate', false);
-        if (paginate) {
-            return await this.fetchPaginatedCallCursor (callerMethod, symbol, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', undefined, 50) as Order[];
-        }
         const request: Dict = {};
         let market: Market = undefined;
         if (symbol !== undefined) {
@@ -5697,7 +5694,7 @@ export default class bybit extends Exchange {
             market = symbolMarket;
             request['symbol'] = symbolMarket['id'];
         }
-        const [ type, paramsValue ] = this.getBybitType (callerMethod, market, paramsPaginate);
+        const [ type, paramsValue ] = this.getBybitType (callerMethod, market, params);
         request['category'] = type;
         const isTrigger = this.safeBool2 (paramsValue, 'trigger', 'stop', false);
         if (isTrigger) {
@@ -5805,7 +5802,11 @@ export default class bybit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        return await this.reqOrdersHistory (symbol, since, limit, params, 'fetchClosedOrders');
+        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchClosedOrders', 'paginate', false);
+        if (paginate) {
+            return await this.fetchPaginatedCallCursor ('fetchClosedOrders', symbol, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', undefined, 50) as Order[];
+        }
+        return await this.reqOrdersHistory (symbol, since, limit, paramsPaginate, 'fetchClosedOrders');
     }
 
     /**
@@ -5830,10 +5831,14 @@ export default class bybit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
+        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchCanceledOrders', 'paginate', false);
+        if (paginate) {
+            return await this.fetchPaginatedCallCursor ('fetchCanceledOrders', symbol, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', undefined, 50) as Order[];
+        }
         const request: Dict = {
             'orderStatus': 'Cancelled,Rejected,Deactivated',
         };
-        return await this.reqOrdersHistory (symbol, since, limit, this.extend (request, params), 'fetchCanceledOrders');
+        return await this.reqOrdersHistory (symbol, since, limit, this.extend (request, paramsPaginate), 'fetchCanceledOrders');
     }
 
     /**

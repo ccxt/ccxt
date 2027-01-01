@@ -5547,6 +5547,25 @@ func WithFetchOrdersClassicParams(params map[string]any) FetchOrdersClassicOptio
 	}
 }
 
+type FetchCanceledAndClosedOrderOptionsStruct struct {
+	Symbol *string
+	Params *map[string]any
+}
+
+type FetchCanceledAndClosedOrderOptions func(opts *FetchCanceledAndClosedOrderOptionsStruct)
+
+func WithFetchCanceledAndClosedOrderSymbol(symbol string) FetchCanceledAndClosedOrderOptions {
+	return func(opts *FetchCanceledAndClosedOrderOptionsStruct) {
+		opts.Symbol = &symbol
+	}
+}
+
+func WithFetchCanceledAndClosedOrderParams(params map[string]any) FetchCanceledAndClosedOrderOptions {
+	return func(opts *FetchCanceledAndClosedOrderOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
 type FetchDerivativesOpenInterestHistoryOptionsStruct struct {
 	Timeframe *string
 	Since     *int64
