@@ -7,7 +7,9 @@ import { createInMemoryIRProgram } from '../ir/program.js';
 test('Rust uses native operations only for proven helper operands', () => {
     const { sourceFile, checker } = createInMemoryIRProgram(`
         class demo {
-            check(key: string, rows: any[], more: any[], value: any) {
+            check(key: string, rows: any[], more: any[], value: any, raw: Uint8Array) {
+                const alias = raw;
+                const unchecked = this.binaryConcat(alias, this.encode(key));
                 const literal = this.inArray(key, ['red', 'blue', 'red']);
                 const optional = this.inArray(this.safeString(value, 'key'), ['', 'red']);
                 const bytes = this.encode(key);
@@ -18,6 +20,9 @@ test('Rust uses native operations only for proven helper operands', () => {
                 const part = this.arraySlice(rows, 0, 3);
                 const tail = this.arraySlice(rows, -2);
                 const total = this.sum(this.safeInteger(value, 'n'), 2);
+                const common = this.inArray('spot', rows);
+                const numbers = this.inArray(this.safeInteger(value, 'id'), [1, 2]);
+                const numeric = this.inArray('01', rows);
                 const mixed = this.inArray(key, ['red', 1]);
                 const dynamic = this.inArray(key, value);
                 const fallback = this.arrayConcat(rows, value);
@@ -38,8 +43,12 @@ test('Rust uses native operations only for proven helper operands', () => {
     assert.match(out, /part: List = Arc::new\(rows\[\.\.rows\.len\(\)\.min\(3\)\]\.to_vec\(\)\)/);
     assert.match(out, /rows\.len\(\)\.saturating_sub\(2\)/);
     assert.match(out, /\.flatten\(\)\.reduce\(std::ops::Add::add\)/);
-    assert.equal(out.match(/self\.in_array\(/g)?.length, 2);
-    for (const helper of ['sum', 'array_concat_t', 'array_slice', 'binary_concat', 'binary_length', 'strip']) {
+    assert.match(out, /rows\.contains\(&Value::Str\("spot"\.into\(\)\)\)/);
+    assert.match(out, /matches!\(.*Some\(1 \| 2\)\)/);
+    assert.match(out, /self\.in_array\("01",/);
+    assert.equal(out.match(/self\.in_array\(/g)?.length, 3);
+    assert.equal(out.match(/self\.binary_concat\(/g)?.length, 2);
+    for (const helper of ['sum', 'array_concat_t', 'array_slice', 'binary_length', 'strip']) {
         assert.equal(out.split(`self.${helper}(`).length, 2, helper);
     }
 });
