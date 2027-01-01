@@ -1491,11 +1491,10 @@ class PhpPrintContext {
                 }
                 case 'parseToInt': {
                     // PHP's string precision can round a quotient across an integer boundary.
+                    if (parts.length !== 1) break;
                     const [arg] = expr.args;
-                    if (parts.length === 1 && ((arg.kind === 'intLit' && Number.isSafeInteger(arg.value) && arg.value <= 0x7fffffff)
-                        || (arg.kind === 'mathUnary' && (arg.op === 'ceil' || arg.op === 'floor' || arg.op === 'round')))) {
-                        return args;
-                    }
+                    if (arg.kind === 'intLit' && Number.isSafeInteger(arg.value) && Math.abs(arg.value) <= 0x7fffffff) return args;
+                    if (arg.kind === 'mathUnary' && (arg.op === 'ceil' || arg.op === 'floor' || arg.op === 'round')) return args;
                     break;
                 }
                 case 'binaryConcat':

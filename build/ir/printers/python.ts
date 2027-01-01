@@ -1339,8 +1339,10 @@ class PythonPrintContext {
                     if (arg.kind === 'arith' && arg.op === 'div' && arg.right
                         && (arg.left.type.kind === 'int' || arg.left.type.kind === 'float')
                         && (arg.right.type.kind === 'int' || arg.right.type.kind === 'float')
-                        && !this.shadowsBuiltin('int') && !this.shadowsBuiltin('float')) {
-                        return `int(float(${this.printExpr(arg, level)}))`;
+                        && !someIRNode(arg, (n) => n.kind === 'cast') && !this.shadowsBuiltin('int') && !this.shadowsBuiltin('float')) {
+                        const value = this.printExpr(arg, level);
+                        if ((arg.left.kind === 'strLen' || arg.left.kind === 'arrLen') && arg.right.kind === 'intLit') return `int(${value})`;
+                        return `int(float(${value}))`;
                     }
                     break;
                 }

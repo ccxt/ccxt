@@ -1,7 +1,10 @@
 // Run: npx tsx --test build/tests/test.python-php-small2-helpers.ts
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createInMemoryIRProgram, lowerSourceFile, PhpPrinter, PythonPrinter } from '../ir/index.js';
+import { createInMemoryIRProgram } from '../ir/program.js';
+import { lowerSourceFile } from '../ir/lower.js';
+import { PhpPrinter } from '../ir/printers/php.js';
+import { PythonPrinter } from '../ir/printers/python.js';
 
 const source = `
     type Int = number | undefined;
@@ -12,6 +15,8 @@ const source = `
         demo (since: number, maybe: Int, x: any, s: string, rows: string[], page: string[] | undefined,
               data: Dict, cache: ArrayCache, obj: ArrayAccess, other: any): void {
             const seconds = this.parseToInt (since / 1000);
+            const half = this.parseToInt (s.length / 2);
+            const asserted = this.parseToInt ((x as number) / 2);
             const constant = this.parseToInt (100);
             const rounded = this.parseToInt (Math.ceil (since / 10));
             const down = this.parseToInt (Math.floor (since / 10));
@@ -59,7 +64,7 @@ function lines (output: string, ...expected: string[]) {
 }
 
 test ('Python preserves float rounding on numeric division and respects shadowed builtins', () => {
-    lines (py, 'seconds = int(float(since / 1000))', 'constant = 100',
+    lines (py, 'seconds = int(float(since / 1000))', 'half = int(len(s) / 2)', 'asserted = self.parse_to_int((x) / 2)', 'constant = 100',
         "text = self.parse_to_int('1.5')", 'unknown = self.parse_to_int(x)', 'nullable = self.parse_to_int(maybe)',
         'dynamic = self.parse_to_int(x / 1000)', 'large = self.parse_to_int(9007199254740992)',
         'value = self.parse_to_int(since / 1000)', 'earlier = self.parse_to_int(since / 1000)', 'count = other.parse_to_int(100)');
