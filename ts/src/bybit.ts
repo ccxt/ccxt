@@ -5830,7 +5830,7 @@ export default class bybit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const request = {
+        const request: Dict = {
             'orderStatus': 'Cancelled,Rejected,Deactivated',
         };
         return await this.fetchHelperOrdersHistory (symbol, since, limit, this.extend (request, params), 'fetchCanceledOrders');
