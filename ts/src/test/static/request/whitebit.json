@@ -10,6 +10,20 @@
     },
     "outputType": "json",
     "methods": {
+        "fetchFundingRates": [
+            {
+                "description": "swap funding rates",
+                "method": "fetchFundingRates",
+                "url": "https://whitebit.com/api/v4/public/futures",
+                "input": [
+                    [
+                        "BTC/USDT:USDT",
+                        "ETH/USDT:USDT"
+                    ]
+                ],
+                "output": null
+            }
+        ],
         "fetchFundingRateHistory": [
             {
                 "description": "fetch funding rate history",
