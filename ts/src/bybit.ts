@@ -5636,7 +5636,14 @@ export default class bybit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        
+        const canceledOrders = await this.fetchCanceledOrders (symbol, since, limit, params);
+        const closedOrders = await this.fetchClosedOrders (symbol, since, limit, params);
+        const orders = this.removeRepeatedElementsFromArray (this.arrayConcat (canceledOrders, closedOrders), false);
+        const sorted = this.sortBy (orders, 'timestamp');
+        // a single request returns the most recent orders of the range, so the most recent ones of both lists are kept,
+        // while the paginated calls return the orders starting from since
+        const paginate = this.safeBool (params, 'paginate', false);
+        return this.filterBySinceLimit (sorted, since, limit, 'timestamp', !paginate) as Order[];
     }
 
     /**
@@ -5691,12 +5698,11 @@ export default class bybit extends Exchange {
         }
         const request = {
             'orderStatus': 'Cancelled,Rejected,Deactivated',
-        }
+        };
         return await this.fetchHelperOrdersHistory (symbol, since, limit, this.extend (request, params), 'fetchCanceledOrders');
     }
 
-    
-    async fetchHelperOrdersHistory (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}, callerMethod = 'fetchClosedOrders|fetchCanceledOrders'): Promise<Order[]> {
+    async fetchHelperOrdersHistory (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}, callerMethod: string = 'fetchClosedOrders'): Promise<Order[]> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
