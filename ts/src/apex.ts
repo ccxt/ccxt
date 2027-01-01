@@ -753,7 +753,7 @@ export default class apex extends Exchange {
         const marketResolved: Market = this.safeMarket (marketId, market);
         const symbol = this.safeSymbol (marketId, marketResolved);
         const last = this.safeString (ticker, 'lastPrice');
-        const percentage = this.safeString (ticker, 'price24hPcnt');
+        const percentage = Precise.stringMul (this.safeString (ticker, 'price24hPcnt'), '100');
         const quoteVolume = this.safeString (ticker, 'turnover24h');
         const baseVolume = this.safeString (ticker, 'volume24h');
         const high = this.safeString (ticker, 'highPrice24h');
