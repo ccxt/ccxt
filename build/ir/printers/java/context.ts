@@ -49,6 +49,8 @@ export interface JavaVarBinding {
     javaName: string;
     javaType: string;
     irType: IRType;
+    constInit?: IRExpr;
+    stringPattern?: boolean;
     /** Set when this local is a direct alias of a final WsClient ConcurrentHashMap field (e.g. client.subscriptions). */
     clientMapAlias?: { recvVar: string; field: string };
 }
@@ -612,101 +614,38 @@ function record(types: Map<string, Set<string>>, name: string, value: string): v
 function collectTypeCheckedVars(root: IRNode | readonly IRStmt[], out: Map<string, Set<string>>): void {
     walkIR(root, (node) => {
         if (node.kind === 'typeCheck' && node.check !== 'isNull') {
-            let tgt = node.target;
-            while (tgt.kind === 'paren') tgt = tgt.expr;
-            if (tgt.kind === 'varRef') {
-                record(out, tgt.name, node.check);
-            }
+            const tgt = unwrapParenExpr(node.target);
+            if (tgt.kind === 'varRef') record(out, tgt.name, node.check);
         }
     });
 }
 
-function recordTypeKinds(t: unknown, kinds: Set<string>): void {
-    if (!t || typeof t !== 'object') return;
-    const rec = t as Record<string, unknown>;
-    const k = rec.kind as string | undefined;
-    if (k === 'nullable') {
-        recordTypeKinds(rec.inner, kinds);
-        return;
+function recordTypeKinds(t: IRType, kinds: Set<string>): void {
+    switch (t.kind) {
+    case 'nullable': return recordTypeKinds(t.inner, kinds);
+    case 'union': return t.members.forEach(m => recordTypeKinds(m, kinds));
+    case 'tuple': kinds.add('array'); break;
+    case 'array': case 'dict': case 'float': case 'int': case 'string': case 'bool': kinds.add(t.kind); break;
     }
-    if (k === 'union' && Array.isArray(rec.members)) {
-        for (const m of rec.members) recordTypeKinds(m, kinds);
-        return;
-    }
-    if (k === 'array' || k === 'tuple') kinds.add('array');
-    else if (k === 'dict') kinds.add('dict');
-    else if (k === 'float') kinds.add('float');
-    else if (k === 'int') kinds.add('int');
-    else if (k === 'string') kinds.add('string');
-    else if (k === 'bool') kinds.add('bool');
 }
 
-function addAssignedExprKinds(val: unknown, kinds: Set<string>): void {
-    if (!val || typeof val !== 'object') return;
-    let cur = val as Record<string, unknown>;
-    while (cur.kind === 'paren' && cur.expr && typeof cur.expr === 'object') {
-        cur = cur.expr as Record<string, unknown>;
-    }
-    const k = cur.kind as string | undefined;
-    if (k === 'arrayLit') {
-        kinds.add('array');
-    } else if (k === 'dictLit') {
-        kinds.add('dict');
-    } else if (k === 'floatLit') {
-        kinds.add('float');
-    } else if (k === 'strLit') {
-        kinds.add('string');
-    } else if (k === 'boolLit') {
-        kinds.add('bool');
-    } else if (k === 'parseInt') {
-        kinds.add('int');
-        return;
-    } else if (k === 'mathUnary' && (cur.op === 'floor' || cur.op === 'ceil' || cur.op === 'round' || cur.op === 'trunc')) {
-        kinds.add('int');
-        return;
-    } else if (k === 'arith' && (cur.op === 'div' || cur.op === 'pow')) {
-        kinds.add('float');
-    } else if (k === 'methodCall') {
-        const recv = cur.receiver as Record<string, unknown> | undefined;
-        const method = cur.method as string | undefined;
-        if (recv?.kind === 'thisRef' && method) {
-            if (method === 'arraySlice' || method === 'arrayConcat' || method === 'toArray') {
-                kinds.add('array');
-                return;
-            } else if (
-                method === 'parseToInt'
-                || method === 'safeInteger' || method === 'safeInteger2' || method === 'safeIntegerN'
-                || method === 'safeIntegerProduct' || method === 'safeIntegerProduct2' || method === 'safeIntegerProductN'
-                || method === 'safeIntegerOmitZero'
-                || method === 'safeTimestamp' || method === 'safeTimestamp2' || method === 'safeTimestampN'
-                || method === 'milliseconds' || method === 'seconds' || method === 'microseconds'
-                || method === 'nonce' || method === 'incrementingNonce'
-                || method === 'parse8601' || method === 'parseTimeframe'
-                || method === 'nextCounter' || method === 'nextCounterAbove' || method === 'randNumber'
-            ) {
-                kinds.add('int');
-                return;
-            } else if (
-                method === 'parseNumber'
-                || method === 'safeNumber' || method === 'safeNumber2' || method === 'safeNumberN'
-                || method === 'safeFloat' || method === 'safeFloat2' || method === 'safeFloatN'
-            ) {
-                kinds.add('float');
-                return;
-            } else if (method === 'sum') {
-                const args = (cur.args as unknown[]) ?? [];
-                const allInt = args.length > 0 && args.every((a) => {
-                    if (!a || typeof a !== 'object') return false;
-                    const ar = a as Record<string, unknown>;
-                    if (ar.kind === 'intLit') return true;
-                    const at = ar.type as Record<string, unknown> | undefined;
-                    if (!at) return false;
-                    const inner = at.kind === 'nullable' ? (at.inner as Record<string, unknown> | undefined) : at;
-                    return inner?.kind === 'int';
-                });
-                kinds.add(allInt ? 'int' : 'float');
-                return;
-            }
+// assignedTypes already classifies numeric expressions by their emitted Java type.
+function addAssignedExprKinds(val: IRExpr, kinds: Set<string>): void {
+    const cur = unwrapParenExpr(val);
+    switch (cur.kind) {
+    case 'arrayLit': kinds.add('array'); break;
+    case 'dictLit': kinds.add('dict'); break;
+    case 'strLit': kinds.add('string'); break;
+    case 'boolLit': kinds.add('bool'); break;
+    case 'methodCall':
+        if (cur.receiver.kind !== 'thisRef') break;
+        if (cur.method === 'arraySlice' || cur.method === 'arrayConcat' || cur.method === 'toArray') {
+            kinds.add('array');
+            return;
+        }
+        if (cur.method === 'safeIntegerOmitZero') {
+            kinds.add('int');
+            return;
         }
     }
     recordTypeKinds(cur.type, kinds);
