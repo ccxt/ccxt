@@ -150,6 +150,15 @@ pub fn testDecimalToPrecision() {
     assert!((exchange.decimal_to_precision("-165", Value::Int(ROUND), Value::Int(110i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-220".into())));
     assert!((exchange.decimal_to_precision("-1650", Value::Int(TRUNCATE), Value::Int(1100i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-1100".into())));
     assert!((exchange.decimal_to_precision("-1650", Value::Int(ROUND), Value::Int(1100i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-2200".into())));
+    assert!((exchange.decimal_to_precision("-0.000123456700", Value::Int(ROUND), Value::Float(0.00012f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-0.00012".into())));
+    assert!((exchange.decimal_to_precision("-101.000123456700", Value::Int(ROUND), Value::Int(100i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-100".into())));
+    assert!((exchange.decimal_to_precision("-1.23454", Value::Int(ROUND), Value::Float(0.0001f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-1.2345".into())));
+    assert!((exchange.decimal_to_precision("-1.23456", Value::Int(ROUND), Value::Float(0.0001f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-1.2346".into())));
+    assert!((exchange.decimal_to_precision("-2.55", Value::Int(ROUND), Value::Float(0.5f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-2.5".into())));
+    assert!((exchange.decimal_to_precision("-2.75", Value::Int(ROUND), Value::Float(0.5f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-3".into())));
+    assert!((exchange.decimal_to_precision("-0.05", Value::Int(ROUND), Value::Float(0.1f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-0.1".into())));
+    assert!((exchange.decimal_to_precision("-0.04", Value::Int(ROUND), Value::Float(0.1f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0".into())));
+    assert!((exchange.decimal_to_precision("-0.000123456700", Value::Int(ROUND), Value::Int(100i64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0".into())));
     assert!((exchange.decimal_to_precision("0.0006", Value::Int(TRUNCATE), Value::Float(0.0001f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.0006".into())));
     assert!((exchange.decimal_to_precision("-0.0006", Value::Int(TRUNCATE), Value::Float(0.0001f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("-0.0006".into())));
     assert!((exchange.decimal_to_precision("0.6", Value::Int(TRUNCATE), Value::Float(0.2f64), &[&Value::Int(TICK_SIZE)]) == Value::Str("0.6".into())));
