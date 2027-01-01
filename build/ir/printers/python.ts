@@ -9,9 +9,10 @@ import {
     type IRPrintOptions,
     type IRPrinter,
 } from '../printer.js';
-import { walkIR } from '../walk.js';
+import { someIRNode, walkIR } from '../walk.js';
 import {
     assertNever,
+    isArrayIRType,
     isNullableType,
     unwrapNullable,
     type IRClass,
@@ -490,6 +491,20 @@ class PythonPrintContext {
         return `${header}\n\n${memberBlocks.join('\n\n')}`;
     }
 
+    private currentFunction?: IRMethod;
+
+    private shadowsBuiltin(name: string): boolean {
+        const fn = this.currentFunction;
+        if (!fn || fn.params.some((p) => p.name === name)) return true;
+        return someIRNode(fn.body, (n) => {
+            if (n.kind === 'varDecl' || n.kind === 'varRef') return n.name === name;
+            if (n.kind === 'arrayDestructure' || n.kind === 'objectDestructure') return n.targets.some((t) => t?.name === name);
+            if (n.kind === 'forRange' || n.kind === 'forIn' || n.kind === 'forOf') return n.varName === name;
+            if (n.kind === 'tryStmt') return n.catchVar === name;
+            return n.kind === 'lambda' && n.params.some((p) => p.name === name);
+        });
+    }
+
     private printFunction(fn: IRMethod, level: number, isMethod: boolean): string {
         const ind = this.ind(level);
         const prefixLines: string[] = [];
@@ -546,6 +561,7 @@ class PythonPrintContext {
 
         const prevInAsync = this.inAsyncFunction;
         this.inAsyncFunction = fn.isAsync && this.asyncMode;
+        this.currentFunction = fn;
         const bodyLines: string[] = [];
         if (docstring) {
             bodyLines.push(this.formatDocstring(docstring, level + 1));
@@ -566,6 +582,7 @@ class PythonPrintContext {
             }
         }
         this.inAsyncFunction = prevInAsync;
+        this.currentFunction = undefined;
         if (bodyLines.length === 0) {
             bodyLines.push(`${this.ind(level + 1)}pass`);
         }
@@ -932,7 +949,7 @@ class PythonPrintContext {
         keyword: 'if' | 'elif',
     ): string {
         const ind = this.ind(level);
-        const condStr = this.printExpr(stmt.cond, level);
+        const condStr = this.printExpr(stmt.cond, level, true);
         const thenStr = this.printBlockStmts(stmt.thenBody, level + 1);
         let out = `${ind}${keyword} ${condStr}:\n${thenStr}`;
         if (stmt.elseBody !== undefined && stmt.elseBody.length > 0) {
@@ -960,7 +977,25 @@ class PythonPrintContext {
     // Exhaustive Expression Printer
     // -----------------------------------------------------------------------
 
-    private printExpr(expr: IRExpr, level: number): string {
+    private emptyOperand(expr: IRExpr): IRExpr | undefined {
+        if (expr.kind !== 'methodCall' || expr.receiver.kind !== 'thisRef' || expr.method !== 'isEmpty' || expr.args.length !== 1) return;
+        const [arg] = expr.args;
+        if (arg.kind === 'arrayLit' || arg.kind === 'dictLit') return arg;
+        if (arg.kind !== 'varRef') return;
+        if (isArrayIRType(arg.type)) return arg;
+        if (unwrapNullable(arg.type).kind !== 'dict') return;
+        if (this.currentFunction?.params.some((p) => p.name === arg.name && p.name !== 'params' && p.hasExplicitType)
+            || this.currentFunction?.body.some((s) => s.kind === 'varDecl' && s.name === arg.name && s.isConst && s.init?.kind === 'dictLit')) return arg;
+    }
+
+    private printExpr(expr: IRExpr, level: number, condition = false): string {
+        const negated = expr.kind === 'logical' && expr.op === 'not';
+        const collection = this.emptyOperand(negated ? expr.left : expr);
+        if (collection && (!negated || condition || !this.shadowsBuiltin('bool'))) {
+            const value = this.printExpr(collection, level);
+            if (condition) return negated ? value : `not ${value}`;
+            return negated ? `bool(${value})` : `(not ${value})`;
+        }
         switch (expr.kind) {
         case 'strLit':
             return escapeSingleQuoted(expr.value);
@@ -1297,6 +1332,21 @@ class PythonPrintContext {
             if (expr.receiver.kind === 'thisRef') {
                 const args = expr.args;
                 switch (expr.method) {
+                case 'parseToInt': {
+                    if (args.length !== 1) break;
+                    const [arg] = args;
+                    if (arg.kind === 'intLit' && Number.isSafeInteger(arg.value)) return this.printExpr(arg, level);
+                    // Decimal division can land just below an integer that float rounds up to.
+                    if (arg.kind === 'arith' && arg.op === 'div' && arg.right
+                        && (arg.left.type.kind === 'int' || arg.left.type.kind === 'float')
+                        && (arg.right.type.kind === 'int' || arg.right.type.kind === 'float')
+                        && !someIRNode(arg, (n) => n.kind === 'cast') && !this.shadowsBuiltin('int') && !this.shadowsBuiltin('float')) {
+                        const value = this.printExpr(arg, level);
+                        if ((arg.left.kind === 'strLen' || arg.left.kind === 'arrLen') && arg.right.kind === 'intLit') return `int(${value})`;
+                        return `int(float(${value}))`;
+                    }
+                    break;
+                }
                 case 'strip':
                     return `${this.printOperand(args[0], level)}.strip()`;
                 case 'binaryLength':
