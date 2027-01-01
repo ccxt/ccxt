@@ -646,6 +646,7 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
             ctx.addImport('java.util.HashMap');
             ctx.addImport('java.util.Map');
             const binding = ctx.declareVar(s.name, jType, s.varType);
+            binding.nonNull = s.isConst;
             out.push(`${ind}Map<String, Object> ${binding.javaName} = new HashMap<String, Object>();`);
             for (const ent of s.init.entries) {
                 ctx.pushPreludeFrame();
@@ -664,6 +665,9 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
             : defaultZeroForType(jType);
         flushPrelude(ctx.popPreludeFrame(), ind, out);
         const binding = ctx.declareVar(s.name, jType, s.varType);
+        if (s.isConst && (s.init?.kind === 'arrayLit' || s.init?.kind === 'dictLit'
+            || (s.init?.kind === 'methodCall' && s.init.receiver.kind === 'thisRef' && s.init.method === 'safeList'
+                && !ctx.ownMethods.has('safeList') && s.init.args[2]?.kind === 'arrayLit'))) binding.nonNull = true;
         if (clientAlias) {
             binding.clientMapAlias = clientAlias;
         }
@@ -1338,7 +1342,7 @@ function printCompoundAssign(
 
 function printExprStmt(ctx: JavaPrintContext, e: IRExpr, printBody: (stmts: IRStmt[], lvl: number) => string[]): string {
     if (e.kind === 'paren') return printExprStmt(ctx, e.expr, printBody);
-    const s = printExpr(ctx, e, printBody);
+    const s = printExpr(ctx, e, printBody, true);
     // Java allows assignments, method calls, new expressions, and inc/dec as statements.
     if (
         e.kind === 'methodCall' || e.kind === 'superCall' || e.kind === 'staticCall' || e.kind === 'funcCall'

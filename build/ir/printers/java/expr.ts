@@ -719,6 +719,21 @@ export function formatFloat(value: number, raw?: string): string {
     return s.includes('.') || s.includes('e') || s.includes('E') ? s : `${s}.0`;
 }
 
+function printLocalEmpty(ctx: JavaPrintContext, e: IRExpr, negated: boolean): string | undefined {
+    while (e.kind === 'truthy' || e.kind === 'paren') e = e.expr;
+    if (e.kind !== 'methodCall' || e.method !== 'isEmpty' || e.receiver.kind !== 'thisRef' || e.args.length !== 1
+        || ctx.ownMethods.has(e.method) || (e.calleeSig?.declaringClass && !isJavaBaseClass(e.calleeSig.declaringClass))) return;
+    const arg = e.args[0];
+    if (arg.kind !== 'varRef') return;
+    const binding = ctx.lookupVar(arg.name);
+    if (!binding) return;
+    const { javaName: name, javaType: type } = binding;
+    if (!type.startsWith('List<') && !type.startsWith('Map<') && !type.startsWith('Pair<')
+        && type !== 'io.github.ccxt.ws.ArrayCache' && !MAP_SUBTYPE_CLASSES.has(type)) return;
+    if (binding.nonNull) return `${negated ? '!' : ''}${name}.isEmpty()`;
+    return negated ? `(${name} != null && !${name}.isEmpty())` : `(${name} == null || ${name}.isEmpty())`;
+}
+
 export function printCondition(ctx: JavaPrintContext, e: IRExpr, printStmtList?: PrintStmtListFn): string {
     if (e.kind === 'truthy') return printCondition(ctx, e.expr, printStmtList);
     if (e.kind === 'boolLit') return e.value ? 'true' : 'false';
@@ -726,11 +741,13 @@ export function printCondition(ctx: JavaPrintContext, e: IRExpr, printStmtList?:
         return printExpr(ctx, e, printStmtList);
     }
     if (e.kind === 'logical') {
-        if (e.op === 'not') return `!(${printCondition(ctx, e.left, printStmtList)})`;
+        if (e.op === 'not') return printLocalEmpty(ctx, e.left, true) ?? `!(${printCondition(ctx, e.left, printStmtList)})`;
         const op = e.op === 'and' ? '&&' : '||';
         const lhs = printCondition(ctx, e.left, printStmtList);
         ctx.enterConditional();
+        if (e.op === 'and') ctx.pushScope(e.left);
         const rhs = printCondition(ctx, e.right!, printStmtList);
+        if (e.op === 'and') ctx.popScope();
         ctx.exitConditional();
         return `((${lhs}) ${op} (${rhs}))`;
     }
@@ -783,7 +800,7 @@ export function printCondition(ctx: JavaPrintContext, e: IRExpr, printStmtList?:
     return `((${v}) != null && !Boolean.FALSE.equals(${v}) && !"".equals(${v}))`;
 }
 
-export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: PrintStmtListFn): string {
+export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: PrintStmtListFn, asStatement = false): string {
     const baseExpr = ctx.baseExpr?.(e);
     if (baseExpr !== undefined) return baseExpr;
     switch (e.kind) {
@@ -1393,17 +1410,8 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         const target = printExpr(ctx, e.operand, printStmtList);
         return e.prefix ? `${op}${target}` : `${target}${op}`;
     }
-    case 'logical': {
-        if (e.op === 'not') {
-            return `!(${printCondition(ctx, e.left, printStmtList)})`;
-        }
-        const op = e.op === 'and' ? '&&' : '||';
-        const lhs = printCondition(ctx, e.left, printStmtList);
-        ctx.enterConditional();
-        const rhs = printCondition(ctx, e.right!, printStmtList);
-        ctx.exitConditional();
-        return `((${lhs}) ${op} (${rhs}))`;
-    }
+    case 'logical':
+        return printCondition(ctx, e, printStmtList);
     case 'truthy':
         return printCondition(ctx, e.expr, printStmtList);
     case 'nullishCoalesce': {
@@ -1416,7 +1424,7 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         return `((${ref}) != null ? (${ref}) : (${r}))`;
     }
     case 'methodCall':
-        return printMethodCall(ctx, e, printStmtList);
+        return (!asStatement ? printLocalEmpty(ctx, e, false) : undefined) ?? printMethodCall(ctx, e, printStmtList);
     case 'superCall': {
         if (ctx.isWs && e.method === 'describeData') {
             const parentWs = ctx.mod.metadata.superClass;
