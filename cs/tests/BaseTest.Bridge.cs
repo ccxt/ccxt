@@ -87,5 +87,8 @@ public partial class BaseTest
 
         // hand-written C#-only: a wrong-typed option throws BadRequest (offline)
         testOptionTypes();
+
+        // hand-written C#-only: the direct lookups answer what the generic ones answered (offline)
+        testSafeLookups();
     }
 }
