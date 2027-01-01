@@ -526,10 +526,6 @@ public partial class BaseExchange
         => this.setMarkets(markets == null ? null : new List<object>(markets.Values), currencies);
     public IDictionary<string, object> setMarkets(List<MarketInterface> markets, object currencies = null)
         => this.setMarkets(FromTyped(markets), currencies);
-    public virtual Dictionary<string, object> filterOutByArray(IList<object> objects, string key, object values)
-        => (Dictionary<string, object>)this.filterOutByArray(objects, key, values, true);
-    public virtual List<object> getListFromObjectValues(IDictionary<string, object> objects, string key)
-        => this.getListFromObjectValues(objects == null ? null : new List<object>(objects.Values), key);
     public virtual Dictionary<string, object> filterByArray(IList<object> objects, string key, object values)
         => (Dictionary<string, object>)this.filterByArray(objects, key, values, true);
     public virtual Dictionary<string, object> filterByArray(IDictionary<string, object> objects, string key, object values)

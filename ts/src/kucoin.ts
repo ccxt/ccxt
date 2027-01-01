@@ -2391,8 +2391,8 @@ export default class kucoin extends Exchange {
             currencies = this.safeList (response, 'data', []);
         }
         const brokenCurrencies = this.handleOption ('fetchCurrencies', 'brokenCurrencies', []);
-        const filteredCurrencies = this.filterOutByArray (currencies, 'currency', brokenCurrencies); // remove broken entries
-        return this.parseCurrencies (filteredCurrencies);
+        const filteredCurrencies = this.omit (this.indexBy (currencies, 'currency'), brokenCurrencies); // remove broken entries
+        return this.parseCurrencies (this.toArray (filteredCurrencies));
     }
 
     override parseCurrency (currency: Dict): CurrencyInterface {

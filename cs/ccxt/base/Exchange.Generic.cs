@@ -212,18 +212,6 @@ public partial class BaseExchange
         return this.filterBy(objects, "symbol", symbol);
     }
 
-    public List<object> getListFromObjectValues<T>(IList<T> objects, string key) where T : struct
-    {
-        var results = new List<object>();
-        if (objects == null)
-            return results;
-        for (int i = 0; i < objects.Count; i++)
-        {
-            results.Add(SafeValue(objects[i], key));
-        }
-        return results;
-    }
-
     public string? selectNetworkKeyFromNetworks<T>(object currencyCode, string? networkCode, IDictionary<string, T> indexedNetworkEntries, bool? isIndexedByUnifiedNetworkCode = null) where T : struct
     {
         var keysOnly = new Dictionary<string, object>();
@@ -663,20 +651,6 @@ public partial class BaseExchange
             result.Add(item);
         }
         return result;
-    }
-
-    public List<object> getListFromObjectValues(IList<TransferEntry> objects, string key)
-    {
-        var results = new List<object>();
-        if (objects == null)
-        {
-            return results;
-        }
-        for (int i = 0; i < objects.Count; i++)
-        {
-            results.Add(key == "info" ? (object)objects[i].info : SafeValue(objects[i], key));
-        }
-        return results;
     }
 
 }

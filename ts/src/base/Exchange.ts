@@ -6200,16 +6200,6 @@ export class BaseExchange {
         ];
     }
 
-    getListFromObjectValues (objects: Dict | NullableList, key: string): string[] {
-        const newArray: Dict[] = this.toArray (objects);
-        const results: string[] = [];
-        for (let i = 0; i < newArray.length; i++) {
-            const item: Dict = newArray[i];
-            results.push (item[key]);
-        }
-        return results;
-    }
-
     getListFromArrayIndex (rows: List, index: int): string[] {
         const newArray = this.toArray (rows);
         const results: string[] = [];
@@ -6288,31 +6278,6 @@ export class BaseExchange {
                     results.push (item);
                 }
             } else if (this.inArray (fieldValue, values)) {
-                results.push (item);
-            }
-        }
-        // return indexed ? this.indexBy (results, key) : results;
-        if (indexed) {
-            return this.indexBy (results, key);
-        }
-        return results;
-    }
-
-    filterOutByArray (objects: Dict | object[] | undefined, key: string, values: any = undefined, indexed: boolean = true): any {
-        const objectsValue: Dict[] = this.toArray (objects);
-        // return all of them if no values were passed
-        if (this.isEmptyString (values) || ((typeof values === 'boolean') && (values === false))) {
-            // return indexed ? this.indexBy (objects, key) : objects;
-            if (indexed) {
-                return this.indexBy (objectsValue, key);
-            } else {
-                return objectsValue;
-            }
-        }
-        const results: Dict[] = [];
-        for (let i = 0; i < objectsValue.length; i++) {
-            const item: Dict = objectsValue[i];
-            if (!this.inArray (item[key], values)) {
                 results.push (item);
             }
         }
@@ -8289,15 +8254,6 @@ export class BaseExchange {
         return this.indexBy (this.filterByArray (objects, key, values, false), key) as Dictionary<Ticker>;
     }
 
-    filterByArrayADLRanks (objects: Dict | object[] | undefined, key: string, values: Strings = undefined): ADL[] {
-        /**
-         * @ignore
-         * @method
-         * @description Typed wrapper for filterByArray that returns a list of ADL Ranks
-         */
-        return this.toArray (this.filterByArray (objects, key, values, false)) as ADL[];
-    }
-
     createOHLCVObject (symbol: string, timeframe: string, data: OHLCV[]): Dictionary<Dictionary<OHLCV[]>> {
         const res: Dict = {};
         const inner: Dict = {};
@@ -8690,18 +8646,6 @@ export class BaseExchange {
         }
         const values = Object.values (uniqueResult);
         return values;
-    }
-
-    removeKeysFromDict (dict:Dict, removeKeys: string[]): Dict {
-        const keys = Object.keys (dict);
-        const newDict: Dict = {};
-        for (let i = 0; i < keys.length; i++) {
-            const key = keys[i];
-            if (!this.inArray (key, removeKeys)) {
-                newDict[key] = dict[key];
-            }
-        }
-        return newDict;
     }
 
     handleUntilOption (key: string, request: Dict, params: Dict, multiplier: number = 1): [Dict, Dict] {

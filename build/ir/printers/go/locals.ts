@@ -1204,7 +1204,7 @@ export class GoLocals {
         if (slot === undefined && isThisCall(expr, 'handleOption')) {
             const fallback = expr.args[2];
             if (fallback?.kind === 'arrayLit' && reads.every(({ parent: p, ref }) => p.kind === 'arrayLit'
-                || (p.kind === 'methodCall' && ((p.method === 'inArray' && p.args[1] === ref) || (p.method === 'filterOutByArray' && p.args[2] === ref))))) return list;
+                || (p.kind === 'methodCall' && ((p.method === 'inArray' && p.args[1] === ref) || (p.method === 'omit' && p.args[1] === ref))))) return list;
             if (fallback?.kind === 'dictLit' && reads.every(({ parent: p, ref }) => p.kind === 'methodCall' && safeReaders.has(p.method) && p.args[0] === ref)) return dict;
             if (fallback?.kind === 'intLit' && reads.every(({ parent: p, ref }) => p.kind === 'newExpr' && p.args[0] === ref
                 && p.type.kind === 'class' && p.type.name.startsWith('ArrayCache'))) return 'int64';

@@ -1764,6 +1764,15 @@ export default class grvt extends Exchange {
         return this.toArray (this.safeList (this.filterTransfersByType (transfers, 'internal', false), 1, []));
     }
 
+    getListFromObjectValues (objects: Dict[], key: string): List {
+        const results: List = [];
+        for (let i = 0; i < objects.length; i++) {
+            const item: Dict = objects[i];
+            results.push (item[key]);
+        }
+        return results;
+    }
+
     filterTransfersByType (transfers: Dict[], transferType: string, onlyMainAccount: boolean = true): List[] {
         const matchedResults: List = [];
         const nonMatchedResults: List = [];

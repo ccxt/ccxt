@@ -492,8 +492,6 @@ const BASE_METHOD_GO_RET: Record<string, string> = {
     indexBy: 'map[string]any',
     groupBy: 'map[string]any',
     filterBy: '[]any',
-    getListFromObjectValues: '[]any',
-    filterOutByArray: 'any',
     sortBy: '[]any',
     sortBy2: '[]any',
     arrayConcat: '[]any',
@@ -624,7 +622,6 @@ const BASE_METHOD_GO_RET: Record<string, string> = {
     filterBySinceLimit: '[]any',
     filterByArray: 'any',
     filterByArrayPositions: '[]any',
-    filterByArrayADLRanks: '[]any',
     filterByArrayTickers: 'map[string]any',
     filterByValueSinceLimit: '[]any',
     // WS helpers
@@ -5974,11 +5971,11 @@ function emitBaseCallArgs(ctx: GoEmitCtx, mName: string, args: IRExpr[]): string
 
     const fixedMultiArgBase = (
         mName === 'parseOHLCVs' || mName === 'filterBySymbolSinceLimit' || mName === 'filterBySinceLimit'
-        || mName === 'filterByCurrencySinceLimit' || mName === 'filterOutByArray' || mName === 'parseDepositAddresses'
+        || mName === 'filterByCurrencySinceLimit' || mName === 'parseDepositAddresses'
         || mName === 'isLeveragedCurrency' || mName === 'convertTradingViewToOHLCV' || mName === 'handleParamBool2'
         || mName === 'handleTriggerPricesAndParams' || mName === 'handleTriggerDirectionAndParams'
         || mName === 'filterByValueSinceLimit' || mName === 'filterByLimit' || mName === 'filterByArray'
-        || mName === 'filterByArrayPositions' || mName === 'filterByArrayADLRanks' || mName === 'filterByArrayTickers'
+        || mName === 'filterByArrayPositions' || mName === 'filterByArrayTickers'
         || mName === 'filterBy' || mName === 'marketSymbols' || mName === 'checkRequiredArgument'
         || mName === 'cleanUnsubscription' || mName === 'loadMarkets' || mName === 'fetchPaginatedCallDynamic'
         || mName === 'handleOptionIntegerAndParams' || mName === 'handleOptionBoolAndParams' || mName === 'handleOptionStringAndParams'
@@ -6116,7 +6113,7 @@ function emitBaseCallArgs(ctx: GoEmitCtx, mName: string, args: IRExpr[]): string
             argAt(3, 'bool', 'false'),
         ];
     }
-    if (mName === 'filterByArray' || mName === 'filterOutByArray') {
+    if (mName === 'filterByArray') {
         const objCode = res[0] ? unwrapStructOrSliceForAny(ctx, res[0]) : 'nil';
         return [
             objCode,
@@ -6125,7 +6122,7 @@ function emitBaseCallArgs(ctx: GoEmitCtx, mName: string, args: IRExpr[]): string
             argAt(3, 'bool', 'true'),
         ];
     }
-    if (mName === 'filterByArrayPositions' || mName === 'filterByArrayADLRanks' || mName === 'filterByArrayTickers') {
+    if (mName === 'filterByArrayPositions' || mName === 'filterByArrayTickers') {
         const out = [argAt(0, 'any', 'nil'), argAt(1, 'string', '""')];
         for (let i = 2; i < res.length; i++) out.push(res[i].code);
         return out;

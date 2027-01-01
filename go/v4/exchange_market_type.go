@@ -402,28 +402,3 @@ func (this *BaseExchange) FilterByArrayDict(objects any, key string, values any)
 	res, _ := this.FilterByArray(objects, key, values, true).(map[string]any)
 	return res
 }
-
-// FilterOutByArray is ts/src/base/Exchange.ts filterOutByArray with concrete indexed bool and typed-nil slice normalization.
-func (this *BaseExchange) FilterOutByArray(objects any, key string, values any, indexed bool) any {
-	objectsValue := this.ToArray(objects)
-	if s, ok := values.([]string); ok && s == nil {
-		values = nil
-	}
-	if values == nil || values == false || values == "" {
-		if indexed {
-			return this.IndexBy(objectsValue, key)
-		}
-		return objectsValue
-	}
-	results := []any{}
-	for i := 0; i < len(objectsValue); i++ {
-		item, _ := objectsValue[i].(map[string]any)
-		if !this.InArray(item[key], values) {
-			results = append(results, objectsValue[i])
-		}
-	}
-	if indexed {
-		return this.IndexBy(results, key)
-	}
-	return results
-}

@@ -306,7 +306,7 @@ function isDynamicRead(init: IRExpr): boolean {
 function localProducerType(ctx: JavaPrintContext, init: IRExpr): string {
     const e = unwrapParen(init);
     if (e.kind === 'methodCall' && e.receiver.kind === 'thisRef') {
-        if (e.method === 'filterByArray' || e.method === 'filterOutByArray') {
+        if (e.method === 'filterByArray') {
             const indexed = e.args[3];
             if (!indexed || indexed.kind === 'nullLit') return 'Map<String, Object>';
             if (indexed.kind === 'boolLit') return indexed.value ? 'Map<String, Object>' : 'List<Object>';
