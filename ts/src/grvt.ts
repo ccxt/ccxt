@@ -1133,10 +1133,12 @@ export default class grvt extends Exchange {
         let fee: Fee = undefined;
         const feeString = this.safeString (trade, 'fee');
         if (feeString !== undefined) {
+            // fee_rate is a percentage (e.g. "0.045" for the 0.045% taker fee), unified rate is a fraction
+            const feeRateString = this.safeString (trade, 'fee_rate');
             fee = {
                 'cost': this.parseNumber (feeString),
                 'currency': marketResolved['quote'],
-                'rate': this.safeNumber (trade, 'fee_rate'),
+                'rate': this.parseNumber (Precise.stringDiv (feeRateString, '100')),
             };
         }
         return this.safeTrade ({
