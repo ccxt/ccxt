@@ -148,6 +148,8 @@ export interface TypedExpr {
     varName?: string;
     /** Optional dispatch is valid only when the consumer asks for this exact endpoint shape. */
     endpoint?: { shape: 'Dict' | 'List'; code: string };
+    /** Exact i64 expression when parse_to_int is guaranteed to return Some. */
+    parsedI64?: string;
     /** Originating IRExpr AST node. */
     node?: IRExpr;
 }
@@ -495,6 +497,9 @@ export function irTypeToRustTy(t: IRType, rawTypeName?: string): RustTy {
 
 export function coerce(expr: TypedExpr, target: RustTy, ctx?: RustMethodContext): string {
     const { code: c, ty, endpoint } = expr;
+    if (ty === 'OptI64' && expr.parsedI64 && (target === 'i64' || target === 'Value' || target === 'String' || target === 'f64')) {
+        return coerce(typed(expr.parsedI64, 'i64'), target, ctx);
+    }
     if (endpoint) {
         if (target === `Opt${endpoint.shape}`) return endpoint.code;
         if (target === endpoint.shape) return `(${endpoint.code}).unwrap_or_default()`;
@@ -1166,6 +1171,7 @@ export function toKeyReadArg(expr: TypedExpr): string {
 /** Convert a `TypedExpr` into an expression accepted by `impl ScalarArg`. NEVER calls `owned()`. */
 export function toScalarArg(expr: TypedExpr): string {
     const { code: c, ty } = expr;
+    if (ty === 'OptI64' && expr.parsedI64) return expr.parsedI64;
     if (ty === 'Value' && c === 'Value::Null') return '&NULL';
     switch (ty) {
     case 'String': case 'OptString':
