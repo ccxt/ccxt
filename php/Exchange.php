@@ -797,7 +797,7 @@ class BaseExchange {
                 $monday = $date->modify('monday this week')->setTime(0, 0, 0);
                 $epochMonday = new \DateTimeImmutable('1970-01-05T00:00:00Z');
                 $weeksSinceEpochMonday = (int) (($monday->getTimestamp() - $epochMonday->getTimestamp()) / 604800);
-                $rounded = $epochMonday->modify('+' . ((int) (floor($weeksSinceEpochMonday / $amount) * $amount)) . ' weeks');
+                $rounded = $epochMonday->modify(((int) (floor($weeksSinceEpochMonday / $amount) * $amount)) . ' weeks');
                 if ($direction === ROUND_UP) {
                     $rounded = $rounded->modify('+' . $amount . ' weeks');
                 }
