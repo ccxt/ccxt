@@ -9,6 +9,7 @@ import testUnCamelCase from './test.uncamelcase.js';
 import testThrottle from './test.throttle.js';
 import testCalculateFee from './test.calculateFee.js';
 import testSafeBalance from './test.safeBalance.js';
+import testSafeLedgerEntry from './test.safeLedgerEntry.js';
 import testTypes from './test.type.js';
 import testOnJsonResponse from './test.onJsonResponse.js';
 import testDecodeProtoMsg from './test.decodeProtoMsg.js';
@@ -29,6 +30,7 @@ async function testLanguageSpecific () {
     await testThrottle ();
     testCalculateFee ();
     testSafeBalance ();
+    testSafeLedgerEntry ();
     testTypes ();
     testOnJsonResponse ();
     testDecodeProtoMsg ();
