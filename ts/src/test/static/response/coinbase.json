@@ -1086,6 +1086,68 @@
           }
         },
         {
+          "description": "v2 balance follows the cursor and next_uri without counting an account twice",
+          "method": "fetchBalance",
+          "input": [ { "limit": 2 } ],
+          "httpResponseByUrl": {
+            "starting_after=usd-1": {
+              "pagination": { "next_uri": "/v2/accounts?starting_after=eur-1&limit=2" },
+              "data": [
+                { "id": "usd-1", "type": "fiat", "balance": { "currency": "USD", "amount": "1" } },
+                { "id": "eur-1", "type": "fiat", "balance": { "currency": "EUR", "amount": "5" } }
+              ]
+            },
+            "starting_after=eur-1": {
+              "pagination": { "next_uri": null },
+              "data": [ { "id": "usd-2", "type": "fiat", "balance": { "currency": "USD", "amount": "2" } } ]
+            },
+            "v2/accounts": {
+              "pagination": { "next_starting_after": "usd-1" },
+              "data": [ { "id": "usd-1", "type": "fiat", "balance": { "currency": "USD", "amount": "1" } } ]
+            }
+          },
+          "parsedResponse": {
+            "info": {
+              "pagination": { "next_uri": null },
+              "data": [
+                { "id": "usd-1", "type": "fiat", "balance": { "currency": "USD", "amount": "1" } },
+                { "id": "eur-1", "type": "fiat", "balance": { "currency": "EUR", "amount": "5" } },
+                { "id": "usd-2", "type": "fiat", "balance": { "currency": "USD", "amount": "2" } }
+              ]
+            },
+            "USD": { "free": 3, "used": 0, "total": 3 },
+            "EUR": { "free": 5, "used": 0, "total": 5 },
+            "free": { "USD": 3, "EUR": 5 },
+            "used": { "USD": 0, "EUR": 0 },
+            "total": { "USD": 3, "EUR": 5 }
+          }
+        },
+        {
+          "description": "v2 balance keeps an explicit ending_before on one page",
+          "method": "fetchBalance",
+          "input": [ { "ending_before": "eur-1" } ],
+          "httpResponseByUrl": {
+            "starting_after=usd-1": {
+              "pagination": { "next_starting_after": null },
+              "data": [ { "id": "eur-1", "type": "fiat", "balance": { "currency": "EUR", "amount": "5" } } ]
+            },
+            "v2/accounts": {
+              "pagination": { "next_starting_after": "usd-1" },
+              "data": [ { "id": "usd-1", "type": "fiat", "balance": { "currency": "USD", "amount": "1" } } ]
+            }
+          },
+          "parsedResponse": {
+            "info": {
+              "pagination": { "next_starting_after": "usd-1" },
+              "data": [ { "id": "usd-1", "type": "fiat", "balance": { "currency": "USD", "amount": "1" } } ]
+            },
+            "USD": { "free": 1, "used": 0, "total": 1 },
+            "free": { "USD": 1 },
+            "used": { "USD": 0 },
+            "total": { "USD": 1 }
+          }
+        },
+        {
           "description": "CFM balance summary",
           "method": "fetchBalance",
           "input": [

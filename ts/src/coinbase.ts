@@ -2670,23 +2670,45 @@ export default class coinbase extends Exchange {
         //         "size": 9
         //     }
         //
-        // an explicit params.starting_after means the caller pages manually
-        if (this.safeString (paramsMarketType, 'starting_after') === undefined) {
-            let accountsList: Dict[] = this.safeList (accountsV2, 'data', []);
-            let cursorV2: Str = this.safeString (this.safeDict (accountsV2, 'pagination', {}), 'next_starting_after');
-            while ((cursorV2 !== undefined) && (cursorV2 !== '')) {
-                request['starting_after'] = cursorV2;
-                const pageV2: Dict = await this.v2PrivateGetAccounts (this.extend (request, paramsMarketType));
-                const nextCursorV2 = this.safeString (this.safeDict (pageV2, 'pagination', {}), 'next_starting_after');
-                if (nextCursorV2 === cursorV2) {
-                    break;
-                }
-                accountsList = this.arrayConcat (accountsList, this.safeList (pageV2, 'data', []));
-                cursorV2 = nextCursorV2;
-            }
-            return this.parseCustomBalance (this.extend (accountsV2, { 'data': accountsList }), balanceParams);
+        // An explicit cursor in either direction requests a single page.
+        if (('starting_after' in paramsMarketType) || ('ending_before' in paramsMarketType)) {
+            return this.parseCustomBalance (accountsV2, balanceParams);
         }
-        return this.parseCustomBalance (accountsV2, balanceParams);
+        const accountsList: Dict[] = [];
+        const seenAccountIds: Dict = {};
+        const seenCursorsV2: Dict = {};
+        let pageV2: Dict = accountsV2;
+        while (true) {
+            const pagination = this.safeDict (pageV2, 'pagination', {});
+            let cursorV2 = this.safeString (pagination, 'next_starting_after', '');
+            if (cursorV2 === '') {
+                // Some v2 responses only supply the cursor in next_uri.
+                const nextUri = this.safeString (pagination, 'next_uri', '');
+                const parts = nextUri.split ('starting_after=');
+                const after = this.safeString (parts, 1, '');
+                const values = after.split ('&');
+                cursorV2 = this.safeString (values, 0, '');
+            }
+            if (cursorV2 in seenCursorsV2) {
+                break;
+            }
+            const pageAccountsV2 = this.safeList (pageV2, 'data', []);
+            for (let i = 0; i < pageAccountsV2.length; i++) {
+                const account = this.safeDict (pageAccountsV2, i, {});
+                const accountId = this.safeString (account, 'id', '');
+                if ((accountId === '') || !(accountId in seenAccountIds)) {
+                    seenAccountIds[accountId] = true;
+                    accountsList.push (account);
+                }
+            }
+            if (cursorV2 === '') {
+                break;
+            }
+            seenCursorsV2[cursorV2] = true;
+            request['starting_after'] = cursorV2;
+            pageV2 = await this.v2PrivateGetAccounts (this.extend (request, paramsMarketType));
+        }
+        return this.parseCustomBalance (this.extend (pageV2, { 'data': accountsList }), balanceParams);
     }
 
     /**
