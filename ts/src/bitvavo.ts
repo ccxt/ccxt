@@ -1186,13 +1186,18 @@ export default class bitvavo extends Exchange {
             const pageLimit = this.safeInteger (request, 'limit', 1440);
             const pageEnd = this.sum (pageStart, pageLimit * duration);
             const until = this.safeInteger2 (paramsOmitted, 'until', 'till', pageEnd);
-            // Keep the entire candle within the requested interval.
-            const alignedUntil = this.parseToInt (Math.floor (until / duration)) * duration;
-            if (pageStart >= alignedUntil) {
+            // Intersect each page with any narrower Bitvavo bounds before sending it.
+            const startTime = this.safeInteger (paramsOmitted, 'start', pageStart);
+            const endTime = Math.min (until, this.safeInteger (paramsOmitted, 'end', until));
+            const alignedStart = this.parseToInt (Math.ceil (startTime / duration)) * duration;
+            const alignedEnd = this.parseToInt (Math.floor (endTime / duration)) * duration;
+            const requestStart = Math.max (pageStart, alignedStart);
+            const requestEnd = Math.min (pageEnd, alignedEnd);
+            if (requestStart >= requestEnd) {
                 return [];
             }
-            request['start'] = pageStart;
-            request['end'] = Math.min (pageEnd, alignedUntil);
+            request['start'] = requestStart;
+            request['end'] = requestEnd;
         }
         const response = await this.publicGetMarketCandles (request);
         //
