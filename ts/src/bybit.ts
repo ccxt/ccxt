@@ -5682,7 +5682,7 @@ export default class bybit extends Exchange {
         return this.filterBySinceLimit (sorted, since, limit, 'timestamp', !paginate) as Order[];
     }
 
-    async fetchHelperOrdersHistory (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}, callerMethod: string = 'fetchClosedOrders'): Promise<Order[]> {
+    async reqOrdersHistory (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}, callerMethod: string = 'fetchClosedOrders'): Promise<Order[]> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -5805,7 +5805,7 @@ export default class bybit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        return await this.fetchHelperOrdersHistory (symbol, since, limit, params, 'fetchClosedOrders');
+        return await this.reqOrdersHistory (symbol, since, limit, params, 'fetchClosedOrders');
     }
 
     /**
@@ -5833,7 +5833,7 @@ export default class bybit extends Exchange {
         const request: Dict = {
             'orderStatus': 'Cancelled,Rejected,Deactivated',
         };
-        return await this.fetchHelperOrdersHistory (symbol, since, limit, this.extend (request, params), 'fetchCanceledOrders');
+        return await this.reqOrdersHistory (symbol, since, limit, this.extend (request, params), 'fetchCanceledOrders');
     }
 
     /**
