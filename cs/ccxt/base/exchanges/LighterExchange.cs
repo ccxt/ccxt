@@ -1,14 +1,10 @@
-
 namespace ccxt;
 
 using LighterSigner;
 
-using System.Linq;
-using System.Text;
-using System.Numerics;
-
-public partial class BaseExchange
+public partial class LighterExchange : Exchange
 {
+    public LighterExchange(object args = null) : base(args) {}
 
     public async Task<LighterSigner.Signer> loadLighterLibrary(object path, object chainId, object privateKey, object apiKeyIndex, object accountIndex, bool createClient = false)
     {

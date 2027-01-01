@@ -6,7 +6,7 @@
 // -------------------------------------------------------------------------------
 
 import { Dict, List } from '../base/types.js';
-import { Exchange as _Exchange } from '../base/Exchange.js';
+import { LighterExchange as _Exchange } from '../base/exchanges/LighterExchange.js';
 
 abstract class Exchange extends _Exchange {
     rootGet (params = {}): Promise<Dict> {

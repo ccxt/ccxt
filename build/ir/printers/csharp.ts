@@ -157,6 +157,7 @@ function parseCSharpParam(rawParam: string): CSharpParamContract {
 
 const EXCHANGE_SUBCLASS_BASES: Record<string, string> = {
     dydx: 'DydxExchange',
+    lighter: 'LighterExchange',
     mexc: 'MexcExchange',
     paradex: 'StarknetExchange',
     extended: 'StarknetExchange',
@@ -202,7 +203,6 @@ export function getBaseContracts(cwd: string, handWrittenOnly = false): LoadedBa
         'cs/ccxt/base/Exchange.Functions.cs',
         'cs/ccxt/base/Exchange.SafeMethods.cs',
         'cs/ccxt/base/Exchange.Generic.cs',
-        'cs/ccxt/base/Exchange.Lighter.cs',
         'cs/ccxt/ws/Exchange.WsBridge.cs',
         ...exchangeSubclassFiles,
         ...handWrittenOnly ? [] : ['cs/ccxt/base/PredictionExchange.cs'],
