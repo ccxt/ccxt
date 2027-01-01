@@ -3,7 +3,7 @@
 
 import { sha256 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/coinbase.js';
-import { ExchangeError, ArgumentsRequired, AuthenticationError, BadRequest, InvalidOrder, NotSupported, OrderNotFound, RateLimitExceeded, InvalidNonce, PermissionDenied, InsufficientFunds } from './base/errors.js';
+import { ExchangeError, ArgumentsRequired, AuthenticationError, BadRequest, BadResponse, InvalidOrder, NotSupported, OrderNotFound, RateLimitExceeded, InvalidNonce, PermissionDenied, InsufficientFunds } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { jwt } from './base/functions/rsa.js';
@@ -2575,18 +2575,35 @@ export default class coinbase extends Exchange {
             const response: Dict = await this.v3PrivateGetBrokerageAccounts (this.extend (request, paramsMarketType));
             // an explicit params.cursor means the caller pages manually
             if (this.safeString (paramsMarketType, 'cursor') === undefined) {
-                let accounts: Dict[] = this.safeList (response, 'accounts', []);
+                const accounts: Dict[] = [];
+                const seen: Dict = {};
                 let page: Dict = response;
-                let cursor: Str = this.safeString (page, 'cursor');
-                while (this.safeBool (page, 'has_next', false) && (cursor !== undefined) && (cursor !== '')) {
-                    request['cursor'] = cursor;
-                    page = await this.v3PrivateGetBrokerageAccounts (this.extend (request, paramsMarketType));
-                    accounts = this.arrayConcat (accounts, this.safeList (page, 'accounts', []));
-                    const nextCursor = this.safeString (page, 'cursor');
-                    if (nextCursor === cursor) {
-                        break;
+                let hasNext: Bool = true;
+                while (hasNext) {
+                    hasNext = this.safeBool (page, 'has_next');
+                    if (hasNext === undefined) {
+                        throw new BadResponse (this.id + ' fetchBalance() accounts page requires a boolean has_next');
                     }
-                    cursor = nextCursor;
+                    const pageAccounts = this.safeList (page, 'accounts', []);
+                    for (let i = 0; i < pageAccounts.length; i++) {
+                        const account = this.safeDict (pageAccounts, i, {});
+                        const uuid = this.safeString (account, 'uuid', '');
+                        const uuidKey = 'uuid:' + uuid;
+                        if ((uuid === '') || !(uuidKey in seen)) {
+                            seen[uuidKey] = true;
+                            accounts.push (account);
+                        }
+                    }
+                    if (hasNext) {
+                        const cursor = this.safeString (page, 'cursor', '');
+                        const cursorKey = 'cursor:' + cursor;
+                        if ((cursor === '') || (cursorKey in seen)) {
+                            throw new BadResponse (this.id + ' fetchBalance() accounts page requires a new cursor when has_next is true');
+                        }
+                        seen[cursorKey] = true;
+                        request['cursor'] = cursor;
+                        page = await this.v3PrivateGetBrokerageAccounts (this.extend (request, paramsMarketType));
+                    }
                 }
                 const combined: Dict = this.extend (response, {
                     'accounts': accounts,
