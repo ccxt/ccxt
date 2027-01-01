@@ -482,6 +482,7 @@ const BASE_METHOD_CS_RETURN: Record<string, string> = {
     parsePrecision: 'string',
     omitZero: 'string',
     inArray: 'bool',
+    strip: 'string',
     isEmpty: 'bool',
     arrayConcat: 'List<object>',
     arraysConcat: 'List<object>',
@@ -948,6 +949,7 @@ export class CSharpPrinter implements IRPrinter {
     private localUses?: Map<string, LocalFlow>;
     private readonly methodLocalUses = new WeakMap<IRMethod, Map<string, LocalFlow>>();
     private readonly guardedLists = new WeakSet<IRStmt>();
+    private readonly guardedStrings = new WeakMap<IRExpr, string>();
     private readonly listEndpoints = new WeakSet<IRExpr>();
     private readonly mixedEndpoints = new WeakSet<IRExpr>();
     private readonly caughtExceptions = new WeakSet<IRExpr>();
@@ -3144,8 +3146,21 @@ export class CSharpPrinter implements IRPrinter {
         // Unlike object-valued endpoints, a sealed scalar or a collection
         // cannot hold JSON text. Keep the surviving block's scope intact.
         const cond = stmt.cond;
+        let stringGuard: string | undefined;
         if (cond.kind === 'typeCheck' && cond.check === 'isString' && cond.target.kind === 'varRef') {
             const type = this.inferExprCsType(cond.target);
+            if (type === 'object' && cond.negated && !stmt.elseBody && stmt.thenBody.length === 1 && stmt.thenBody[0].kind === 'returnStmt') {
+                const body = this.currentMethod!.body;
+                const i = body.indexOf(stmt);
+                const next = i >= 0 ? body[i + 1] : undefined;
+                const call = next?.kind === 'varDecl' ? next.init : undefined;
+                if (call?.kind === 'methodCall' && call.receiver.kind === 'thisRef' && call.method === 'strip' && call.args.length === 1
+                    && call.args[0].kind === 'varRef' && call.args[0].name === cond.target.name) {
+                    const text = this.nextTemp('_text');
+                    this.guardedStrings.set(call, text);
+                    stringGuard = `${this.printExpr(cond.target)} is not string ${text}`;
+                }
+            }
             if (isListCsType(type) || isDictCsType(type) || isStructCsType(type) || isValueCsType(type) || isNullableValueCsType(type)) {
                 const live = cond.negated ? stmt.thenBody : stmt.elseBody;
                 if (live?.length) {
@@ -3176,7 +3191,7 @@ export class CSharpPrinter implements IRPrinter {
             }
         }
         const condCode = listView ? `${listView.target} is System.Collections.IList ${listView.name}`
-            : rows && cond.kind === 'typeCheck' ? `${this.printExpr(cond.target)} is IList<object> ${rows}` : this.printBoolExpr(cond);
+            : rows && cond.kind === 'typeCheck' ? `${this.printExpr(cond.target)} is IList<object> ${rows}` : stringGuard ?? this.printBoolExpr(cond);
         const prefix = isElseIf ? `${ind}else if` : `${ind}if`;
         lines.push(`${prefix} (${condCode})`);
         lines.push(`${ind}{`);
@@ -3407,13 +3422,16 @@ export class CSharpPrinter implements IRPrinter {
                 return 'new Dictionary<string, object>() {}';
             }
             const parts: string[] = [];
+            let nativeEntry = false;
             for (const entry of expr.entries) {
                 const k = this.coerceExpr(entry.key, 'string');
                 const tiers = feeTiers || (this.currentMethod?.name === 'describe' && entry.key.kind === 'strLit' && entry.key.value === 'tiers');
                 const v = tiers ? this.printExpr(entry.value, undefined, true) : this.printPayload(entry.value);
-                parts.push(`{ ${k}, ${v} }`);
+                if (entry.value.kind === 'methodCall' && ['sum', 'inArray'].includes(entry.value.method) && !v.startsWith('this.')) nativeEntry = true;
+                const sep = nativeEntry && v.length > 350 ? '\n' + indentOf(this.scopes.length + 2, this.indentUnit) : ' ';
+                parts.push(`{ ${k},${sep}${v} }`);
             }
-            if (this.multiline && (parts.length > 1 || parts[0].includes('\n'))) {
+            if ((this.multiline && (parts.length > 1 || parts[0].includes('\n'))) || (nativeEntry && parts.join(', ').length > 300)) {
                 const ind = indentOf(this.scopes.length + 1, this.indentUnit);
                 const entries = parts.map(part => ind + this.indentUnit + part.split('\n').join('\n' + this.indentUnit));
                 return `new Dictionary<string, object>() {\n${entries.join(',\n')}\n${ind}}`;
@@ -3484,17 +3502,9 @@ export class CSharpPrinter implements IRPrinter {
         }
         case 'arrLen': {
             const tt = this.inferExprCsType(expr.target);
-            const nonNull = this.isProvenNonNullList(expr.target);
-            if (tt === 'IReadOnlyList<object>') {
-                const raw = this.printExpr(expr.target);
-                return nonNull ? `(${raw}).Count` : `((${raw})?.Count ?? 0)`;
-            }
-            if (tt === 'byte[]') {
-                const raw = this.printExpr(expr.target);
-                return nonNull ? `(${raw}).Length` : `((${raw})?.Length ?? 0)`;
-            }
-            const t = this.printListTarget(expr.target);
-            return nonNull ? `(${t}).Count` : `((${t})?.Count ?? 0)`;
+            const member = tt === 'byte[]' ? 'Length' : 'Count';
+            const t = tt === 'IReadOnlyList<object>' || tt === 'byte[]' ? this.printExpr(expr.target) : this.printListTarget(expr.target);
+            return this.freshCollection(expr.target, true) ? `(${t}).${member}` : `((${t})?.${member} ?? 0)`;
         }
         case 'dictLen': {
             const t = this.printDictTarget(expr.target);
@@ -3724,11 +3734,8 @@ export class CSharpPrinter implements IRPrinter {
             const a = this.printListTarget(expr.target);
             return `((List<object>)${a}).Reverse()`;
         }
-        case 'arrConcat': {
-            const a = this.printExpr(expr.target);
-            const b = this.printExpr(expr.other);
-            return `this.arrayConcat(${a}, ${b})`;
-        }
+        case 'arrConcat':
+            return this.printConcat(expr.target, expr.other);
         case 'dictKeys': {
             const view = this.dictionaryView(expr.target);
             if (view) return `new List<object>(${view}?.Keys ?? Array.Empty<string>())`;
@@ -4052,23 +4059,22 @@ export class CSharpPrinter implements IRPrinter {
         return wrapS(`${sRef}.Substring(${clampedSt}, Math.Max(0, ${clampedEn} - ${clampedSt}))`, binds.length > 0 ? binds.join(' && ') : undefined);
     }
 
+    private printConcat(left: IRExpr, right: IRExpr): string {
+        const type = this.inferExprCsType(left);
+        const a = this.printExpr(left);
+        const b = this.printExpr(right);
+        return (type === 'List<object>' || isStructListCsType(type)) && type === this.inferExprCsType(right)
+            && this.freshCollection(left) && this.freshCollection(right) ? `${a}.Concat(${b}).ToList()` : `this.arrayConcat(${a}, ${b})`;
+    }
+
     private printArraySlice(a: string, start: IRExpr, end?: IRExpr): string {
-        const st = this.coerceExpr(start, 'int');
-        if (end === undefined) {
-            return `this.arraySlice(${a}, ${st})`;
-        }
-        const en = this.coerceExpr(end, 'int');
-        return `this.arraySlice(${a}, ${st}, ${en})`;
+        return `this.arraySlice(${a}, ${this.coerceExpr(start, 'int')}${end ? `, ${this.coerceExpr(end, 'int')}` : ''})`;
     }
 
     private printBytesSlice(b: string, start: IRExpr, end?: IRExpr): string {
         const st = this.coerceExpr(start, 'int');
-        if (end === undefined) {
-            const tmp = this.nextTemp('_bs');
-            return `(this.arraySlice(${b}, ${st}) is byte[] ${tmp} ? ${tmp} : ((List<byte>)this.arraySlice(${b}, ${st})).ToArray())`;
-        }
-        const en = this.coerceExpr(end, 'int');
-        return `((byte[])this.arraySlice(${b}, ${st}, ${en}))`;
+        if (end) return `${b}[${st}..${this.coerceExpr(end, 'int')}]`;
+        return `((List<byte>)this.arraySlice(${b}, ${st})).ToArray()`;
     }
 
     private printNullCheck(code: string, type: string, negated: boolean): string {
@@ -4659,19 +4665,37 @@ export class CSharpPrinter implements IRPrinter {
                 const args = expr.args.map((a, i) => i === 1 ? this.coerceExpr(a, 'string') : this.printExpr(a));
                 return `this.${option.method}(${args.join(', ')})`;
             }
+            const [a, b] = expr.args;
             if (m === 'sum' && expr.args.length === 2) {
-                const left = this.inferExprCsType(expr.args[0]);
-                const right = this.inferExprCsType(expr.args[1]);
-                // Select sum(double, double?) instead of the object overload
-                // for a nullable left operand and a floating-point pair.
+                const [left, right] = expr.args.map(x => this.inferExprCsType(x));
+                // The double overload defaults null to zero, unlike lifted +.
                 if ((left === 'double?' && this.isNumericCsType(right)) || (left === 'Int64?' && right.startsWith('double'))) {
-                    return `this.sum(${this.coerceExpr(expr.args[0], 'double')}, ${this.printExpr(expr.args[1])})`;
+                    return `this.sum(${this.coerceExpr(a, 'double')}, ${this.printExpr(b)})`;
                 }
-                // A proven integral parameter still promotes to double here.
-                if (left === 'double' && (right === 'double?' || right === 'double' || (right === 'Int64' && expr.args[1].kind === 'varRef'))) {
-                    const [a, b] = expr.args.map(x => this.printExpr(x));
-                    return `(${a} + ${right === 'double?' ? `(${b} ?? 0.0)` : b})`;
+                if (left === 'double' && right === 'double?') return `(${this.printExpr(a)} + ${this.coerceExpr(b, 'double')})`;
+                if ([left, right].includes('double') && [left, right].every(t => this.isNumericCsType(t) && !t.endsWith('?'))) return `(${this.printExpr(a)} + ${this.printExpr(b)})`;
+                if (this.exactSumOperand(a, left) && this.exactSumOperand(b, right)) {
+                    const widen = left === 'int' && right === 'int' && a.kind !== 'intLit' && b.kind !== 'intLit';
+                    return `(${widen ? `((Int64)${this.printExpr(a)})` : this.printExpr(a, 'Int64')} + ${this.printExpr(b, 'Int64')})`;
                 }
+            }
+            if (m === 'inArray' && expr.args.length === 2 && (a.kind === 'varRef' || a.kind === 'strLit') && /^string\??$/.test(this.inferExprCsType(a))
+                && (this.isSimpleTarget(b) || (b.kind === 'arrayLit' && b.elements.every(x => ['strLit', 'varRef', 'intLit'].includes(x.expr.kind))))
+                && /^List<(object|string)>$/.test(this.inferExprCsType(b))) {
+                const contains = `Contains(${this.printExpr(a)})`;
+                return this.freshCollection(b) ? `${this.printExpr(b)}.${contains}` : `(${this.printExpr(b)}?.${contains} ?? false)`;
+            }
+            if (m === 'arrayConcat' && expr.args.length === 2) return this.printConcat(a, b);
+            if (m === 'binaryConcat' && !expr.args.length) return 'Array.Empty<byte>()';
+            if (m === 'binaryConcat' && expr.args.length === 2 && expr.args.every(x => this.inferExprCsType(x) === 'byte[]' && this.freshCollection(x))) {
+                return `${this.printExpr(a)}.Concat(${this.printExpr(b)}).ToArray()`;
+            }
+            if (m === 'binaryLength' && expr.args.length === 1 && this.inferExprCsType(a) === 'byte[]') {
+                return this.freshCollection(a) ? `${this.printExpr(a)}.Length` : `(${this.printExpr(a)}?.Length ?? 0)`;
+            }
+            if (m === 'strip' && expr.args.length === 1) {
+                const text = this.guardedStrings.get(expr) ?? (this.inferExprCsType(a) === 'string' ? this.printExpr(a) : undefined);
+                if (text) return `${text}.Trim()`;
             }
             const typedRead = this.typedRead(expr);
             if (typedRead) return typedRead.render();
@@ -4714,8 +4738,14 @@ export class CSharpPrinter implements IRPrinter {
                 const args = [this.coerceExpr(expr.args[0].args[0], 'string'), ...expr.args.slice(1).map(a => this.printExpr(a))];
                 return `this.hash(${args.join(', ')})`;
             }
-            if (m === 'arraySlice' && expr.args.length === 3 && this.inferExprCsType(expr.args[0]) === 'byte[]') {
-                return `((byte[])this.arraySlice(${expr.args.map(a => this.printExpr(a)).join(', ')}))`;
+            if (m === 'arraySlice' && expr.args.length === 3 && this.inferExprCsType(a) === 'byte[]') {
+                if (expr.args.slice(1).every(x => x.kind === 'intLit' && x.value >= 0 && x.value <= 2147483647)) return this.printBytesSlice(this.printExpr(a), b, expr.args[2]);
+                return `((byte[])this.arraySlice(${expr.args.map(x => this.printExpr(x)).join(', ')}))`;
+            }
+            // Split with StringSplitOptions.None always has at least one entry.
+            if (m === 'arraySlice' && expr.args.length === 2 && b.kind === 'intLit' && b.value === 1 && a.kind === 'varRef' && this.inferExprCsType(a) === 'List<object>') {
+                const flow = this.localFlow(a.name);
+                if (flow?.declarations === 1 && flow.init?.kind === 'strSplit' && flow.next?.kind === 'varDecl' && flow.next.init === expr) return `${this.printExpr(a)}.Skip(1).ToList()`;
             }
             // Special case: this.encode(str) -> UTF8 byte[] (no instance encode() on C# Exchange)
             if (m === 'encode' && expr.args.length >= 1) {
@@ -6254,28 +6284,36 @@ export class CSharpPrinter implements IRPrinter {
         return this.localFlow(name)?.writes.some(w => w.kind === 'methodCall' && w.receiver.kind === 'thisRef' && w.method === 'parseToNumeric') ?? false;
     }
 
-    private isProvenNonNullList(expr: IRExpr, seen = new Set<string>()): boolean {
+    private stableSource(expr: IRExpr, seen = new Set<string>()): IRExpr {
         while (expr.kind === 'paren' || expr.kind === 'cast') expr = expr.expr;
-        if (expr.kind === 'arrayLit' || expr.kind === 'strSplit' || expr.kind === 'arrConcat'
-            || expr.kind === 'dictKeys' || expr.kind === 'dictValues' || expr.kind === 'newExpr') {
-            return true;
-        }
-        if (expr.kind === 'methodCall' && expr.receiver.kind === 'thisRef') {
-            if ((expr.method === 'safeList' || expr.method === 'safeListN') && expr.args.length >= 3 && expr.args[2].kind !== 'nullLit') {
-                return true;
-            }
-            if (expr.method === 'safeList2' && expr.args.length >= 4 && expr.args[3].kind !== 'nullLit') {
-                return true;
-            }
-        }
         if (expr.kind === 'varRef' && !seen.has(expr.name)) {
             seen.add(expr.name);
             const flow = this.localFlow(expr.name);
-            if (flow && flow.declarations === 1 && !flow.writes.length && !flow.slots.length && flow.init !== undefined) {
-                return this.isProvenNonNullList(flow.init, seen);
-            }
+            if (flow?.declarations === 1 && !flow.writes.length && !flow.slots.length && flow.init
+                && !flow.reads.some(({ parent }) => parent.kind === 'compoundAssign' || parent.kind === 'update')) return this.stableSource(flow.init, seen);
         }
-        return false;
+        return expr;
+    }
+
+    private freshCollection(value: IRExpr, forLength = false): boolean {
+        const expr = this.stableSource(value);
+        if (expr.kind === 'ternary') return expr.thenExpr.kind === 'arrayLit' && expr.elseExpr.kind === 'arrayLit';
+        if (expr.kind === 'methodCall' && expr.receiver.kind === 'thisRef') {
+            if (expr.method === 'arrayConcat' && value === expr && expr.args.length === 2) return expr.args.every(x => this.inferExprCsType(x) === 'List<object>' && this.freshCollection(x));
+            // safeList can return null even with a default (IList<object> need not be List<object>).
+            if (forLength && /^safeList(?:2|N)?$/.test(expr.method)) return (expr.args[expr.method === 'safeList2' ? 3 : 2]?.kind ?? 'nullLit') !== 'nullLit';
+            return ['encode', 'stringToBinary', 'base16ToBinary', 'base64ToBinary', 'binaryConcat'].includes(expr.method);
+        }
+        return ['arrayLit', 'strSplit', 'dictKeys', 'dictValues', 'newExpr'].includes(expr.kind) || (forLength && expr.kind === 'arrConcat');
+    }
+
+    // Integral sum converts both arguments to double before adding. Two values
+    // below 2^52 (including .NET Unix seconds/milliseconds) add exactly.
+    private exactSumOperand(value: IRExpr, type: string): boolean {
+        if (type !== 'Int64') return type === 'int';
+        const expr = this.stableSource(value);
+        return (expr.kind === 'intLit' && Math.abs(expr.value) < 2 ** 52)
+            || (expr.kind === 'methodCall' && expr.receiver.kind === 'thisRef' && ['seconds', 'milliseconds'].includes(expr.method));
     }
 
     private isFreshLocalOrderBook(expr: IRExpr): boolean {
