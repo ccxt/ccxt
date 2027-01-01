@@ -1245,6 +1245,11 @@ export default class blofin extends Exchange {
         }
         const market = this.market (symbol);
         const [ paginate, query ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
+        const isSpot = this.safeBool (market, 'spot', false);
+        const price = this.safeString (query, 'price');
+        if (isSpot && (price !== undefined)) {
+            throw new NotSupported (this.id + ' fetchOHLCV() does not support mark or index candles for spot markets');
+        }
         if (paginate) {
             return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, since, limit, timeframe, query, 100) as OHLCV[];
         }
@@ -1263,21 +1268,20 @@ export default class blofin extends Exchange {
         if (until !== undefined) {
             request['after'] = until;
         }
-        const price = this.safeString (query, 'price');
+        if (isSpot) {
+            request['instType'] = 'SPOT';
+        }
         const requestParams = this.extend (request, this.omit (query, [ 'until', 'price' ]));
         let data: List = [];
-        if (price === 'mark') {
-            this.checkSpotMarket (market, 'fetchMarkOHLCV');
+        if (isSpot) {
+            const spotResponse = await this.publicGetSpotMarketCandles (requestParams);
+            data = this.safeList (spotResponse, 'data', []);
+        } else if (price === 'mark') {
             const markResponse = await this.publicGetMarketMarkPriceCandles (requestParams);
             data = this.safeList (markResponse, 'data', []);
         } else if (price === 'index') {
-            this.checkSpotMarket (market, 'fetchIndexOHLCV');
             const indexResponse = await this.publicGetMarketIndexCandles (requestParams);
             data = this.safeList (indexResponse, 'data', []);
-        } else if (market['spot']) {
-            requestParams['instType'] = 'SPOT';
-            const spotResponse = await this.publicGetSpotMarketCandles (requestParams);
-            data = this.safeList (spotResponse, 'data', []);
         } else {
             const response = await this.publicGetMarketCandles (requestParams);
             data = this.safeList (response, 'data', []);
