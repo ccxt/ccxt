@@ -521,6 +521,7 @@ const BASE_METHOD_GO_RET: Record<string, string> = {
     binaryToString: 'string',
     binaryConcat: '[]byte',
     binaryLength: 'int',
+    strip: 'string',
     removeRepeatedTradesFromArray: '[]any',
     lighterCreateClient: 'LighterSigner',
     lighterGenerateApiKey: '[]string',
@@ -1088,7 +1089,7 @@ class GoEmitCtx {
                         this.localsCache.set(callee, calleeLocals);
                     }
                     const nextType = calleeLocals.symbolListInput(param.tsName);
-                    if (nextType && nextType !== param.goType) {
+                    if (nextType) {
                         param.goType = nextType;
                         mutated = true;
                     }
@@ -2920,34 +2921,28 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr, returnType?: string): GoExprResu
         const coerced = coerceGoExpr(ctx, val.code, val.goType, elemType);
         return { code: `${arr.code}[${idx}] = ${coerced}`, goType: elemType };
     }
-    case 'strIncludes': {
+    case 'strIncludes':
+    case 'strIndexOf':
+    case 'strStartsWith':
+    case 'strEndsWith': {
         ctx.imports.useStd('strings');
-        const [s, q] = ctx.withExprDepth(ctx.exprDepth + 1, () => [emitStringVal(ctx, expr.target), emitStringVal(ctx, expr.search)]);
-        return { code: `strings.Contains(${s}, ${q})`, goType: 'bool' };
+        const arg = expr.kind === 'strStartsWith' ? expr.prefix : expr.kind === 'strEndsWith' ? expr.suffix : expr.search;
+        const [s, q] = ctx.withExprDepth(ctx.exprDepth + 1, () => [emitStringVal(ctx, expr.target), emitStringVal(ctx, arg)]);
+        if (expr.kind === 'strIndexOf') return { code: `int64(strings.Index(${s}, ${q}))`, goType: 'int64' };
+        const fn = expr.kind === 'strStartsWith' ? 'HasPrefix' : expr.kind === 'strEndsWith' ? 'HasSuffix' : 'Contains';
+        return { code: `strings.${fn}(${s}, ${q})`, goType: 'bool' };
     }
-    case 'arrIncludes': {
-        ctx.imports.useStd('slices');
-        const [arr, item] = ctx.withExprDepth(ctx.exprDepth + 1, () => [emitExpr(ctx, expr.target), emitExpr(ctx, expr.item)]);
-        const elemType = arr.goType.startsWith('[]') ? arr.goType.slice(2) : 'any';
-        const arrCode = arr.goType.startsWith('[]') ? arr.code : coerceGoExpr(ctx, arr.code, arr.goType, '[]any');
-        const itemCode = coerceGoExpr(ctx, item.code, item.goType, elemType);
-        return { code: `slices.Contains(${arrCode}, ${itemCode})`, goType: 'bool' };
-    }
-    case 'dictHasKey':
-        return emitDictHasKey(ctx, expr);
-    case 'strIndexOf': {
-        ctx.imports.useStd('strings');
-        const [s, q] = ctx.withExprDepth(ctx.exprDepth + 1, () => [emitStringVal(ctx, expr.target), emitStringVal(ctx, expr.search)]);
-        return { code: `int64(strings.Index(${s}, ${q}))`, goType: 'int64' };
-    }
+    case 'arrIncludes':
     case 'arrIndexOf': {
         ctx.imports.useStd('slices');
         const [arr, item] = ctx.withExprDepth(ctx.exprDepth + 1, () => [emitExpr(ctx, expr.target), emitExpr(ctx, expr.item)]);
-        const elemType = arr.goType.startsWith('[]') ? arr.goType.slice(2) : 'any';
-        const arrCode = arr.goType.startsWith('[]') ? arr.code : coerceGoExpr(ctx, arr.code, arr.goType, '[]any');
-        const itemCode = coerceGoExpr(ctx, item.code, item.goType, elemType);
-        return { code: `int64(slices.Index(${arrCode}, ${itemCode}))`, goType: 'int64' };
+        const type = arr.goType.startsWith('[]') ? arr.goType : '[]any';
+        const args = `${coerceGoExpr(ctx, arr.code, arr.goType, type)}, ${coerceGoExpr(ctx, item.code, item.goType, type.slice(2))}`;
+        return expr.kind === 'arrIncludes' ? { code: `slices.Contains(${args})`, goType: 'bool' }
+            : { code: `int64(slices.Index(${args}))`, goType: 'int64' };
     }
+    case 'dictHasKey':
+        return emitDictHasKey(ctx, expr);
     case 'strSplit': {
         ctx.imports.useStd('strings');
         const [s, sep] = ctx.withExprDepth(ctx.exprDepth + 1, () => [emitStringVal(ctx, expr.target), emitStringVal(ctx, expr.sep)]);
@@ -2999,30 +2994,12 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr, returnType?: string): GoExprResu
         const [s, oldS, newS] = ctx.withExprDepth(ctx.exprDepth + 1, () => [emitStringVal(ctx, expr.target), emitStringVal(ctx, expr.search), emitStringVal(ctx, expr.replacement)]);
         return { code: `strings.ReplaceAll(${s}, ${oldS}, ${newS})`, goType: 'string' };
     }
-    case 'strTrim': {
-        ctx.imports.useStd('strings');
-        const s = emitStringVal(ctx, expr.target);
-        return { code: `strings.TrimSpace(${s})`, goType: 'string' };
-    }
-    case 'strToLower': {
-        ctx.imports.useStd('strings');
-        const s = emitStringVal(ctx, expr.target);
-        return { code: `strings.ToLower(${s})`, goType: 'string' };
-    }
+    case 'strTrim':
+    case 'strToLower':
     case 'strToUpper': {
         ctx.imports.useStd('strings');
-        const s = emitStringVal(ctx, expr.target);
-        return { code: `strings.ToUpper(${s})`, goType: 'string' };
-    }
-    case 'strStartsWith': {
-        ctx.imports.useStd('strings');
-        const [s, pre] = ctx.withExprDepth(ctx.exprDepth + 1, () => [emitStringVal(ctx, expr.target), emitStringVal(ctx, expr.prefix)]);
-        return { code: `strings.HasPrefix(${s}, ${pre})`, goType: 'bool' };
-    }
-    case 'strEndsWith': {
-        ctx.imports.useStd('strings');
-        const [s, suf] = ctx.withExprDepth(ctx.exprDepth + 1, () => [emitStringVal(ctx, expr.target), emitStringVal(ctx, expr.suffix)]);
-        return { code: `strings.HasSuffix(${s}, ${suf})`, goType: 'bool' };
+        const fn = expr.kind === 'strTrim' ? 'TrimSpace' : expr.kind.slice(3);
+        return { code: `strings.${fn}(${emitStringVal(ctx, expr.target)})`, goType: 'string' };
     }
     case 'strPadStart': {
         ctx.imports.useStd('strings');
@@ -3462,7 +3439,7 @@ function emitDictLit(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'dictLit' }>,
     return { code: `${goType}{\n${lines.join('\n')}\n${prevIndent}}`, goType };
 }
 
-function emitSum(ctx: GoEmitCtx, args: IRExpr[]): GoExprResult {
+function emitSum(ctx: GoEmitCtx, args: IRExpr[], floatResult: boolean): GoExprResult {
     // A native sum is parenthesized. At that depth additive operands
     // become part of the same chain, while products stay one level deeper.
     // Keep the compact spelling for arguments of the variadic fallback.
@@ -3471,12 +3448,19 @@ function emitSum(ctx: GoEmitCtx, args: IRExpr[]): GoExprResult {
         const additive = arg.kind === 'numAdd' || (arg.kind === 'arith' && arg.op === 'sub');
         return ctx.withExprDepth(additive ? depth : depth + 1, () => emitExpr(ctx, arg));
     });
-    // Sum is variadic and propagates absence. Use + only when each operand
-    // is an actual Go integer or the current read proves a present integer.
-    if (values.length >= 2 && values.every((v, i) => v.goType === 'int64' || v.goType === 'int'
+    // Sum boxes integral subtotals as int64, even when a ternary widened them.
+    if (values.length >= 2 && values.every((v, i) => isGoNumericType(v.goType)
+        || (v.goType === '*float64' && ctx.locals?.narrowedScalar(args[i]))
         || (v.goType === '*int64' && (ctx.locals?.narrowedInteger(args[i]) || ctx.locals?.hasIntegerDefault(args[i]))))) {
-        const sum = ctx.withExprDepth(depth, () => values.reduce((a, b) => formatGoNumericOp(ctx, '+', 4, a, b, 'int64')));
-        return { code: wrapParen(sum.code), goType: 'int64' };
+        const first = values[0].goType === 'float64' && ctx.locals?.cacheSource(args[0]);
+        if (first && first.kind === 'ternary' && [first.thenExpr, first.elseExpr].every(e => e.kind === 'methodCall' && e.receiver.kind === 'thisRef' && ctx.localCallType(e) === 'int64')) {
+            values[0] = { code: `int64(${values[0].code})`, goType: 'int64' };
+        }
+        const goType = values.some(v => floatOperand(v.goType)) ? 'float64' : 'int64';
+        if (goType === 'int64' || floatResult) {
+            const sum = ctx.withExprDepth(depth, () => values.reduce((a, b) => formatGoNumericOp(ctx, '+', 4, a, b, goType)));
+            return { code: wrapParen(sum.code), goType };
+        }
     }
     const operands = values.map(v => v.compactCode ?? v.code).join(', ');
     const numeric = values.length > 0 && values.every(v => isGoNumericType(derefScalarGoType(v.goType)));
@@ -3508,20 +3492,9 @@ function emitNumAdd(ctx: GoEmitCtx, left: IRExpr, right: IRExpr, resType: IRType
 }
 
 function emitSliceOp(ctx: GoEmitCtx, target: IRExpr, start: IRExpr, end: IRExpr | undefined, mode: 'string' | 'array' | 'bytes'): GoExprResult {
-    let tgtCode: string;
-    let resType: string;
-    if (mode === 'string') {
-        tgtCode = emitStringVal(ctx, target);
-        resType = 'string';
-    } else if (mode === 'bytes') {
-        const b = emitExpr(ctx, target);
-        tgtCode = b.goType === '[]byte' ? b.code : coerceGoExpr(ctx, b.code, b.goType, '[]byte');
-        resType = '[]byte';
-    } else {
-        const a = emitExpr(ctx, target);
-        tgtCode = a.goType.startsWith('[]') ? a.code : coerceGoExpr(ctx, a.code, a.goType, '[]any');
-        resType = a.goType.startsWith('[]') ? a.goType : '[]any';
-    }
+    const value = mode === 'string' ? { code: emitStringVal(ctx, target), goType: 'string' } : emitExpr(ctx, target);
+    const resType = mode === 'string' ? 'string' : mode === 'bytes' ? '[]byte' : value.goType.startsWith('[]') ? value.goType : '[]any';
+    let tgtCode = coerceGoExpr(ctx, value.code, value.goType, resType);
     if (mode === 'array') {
         // JS slice always returns a fresh array, even for empty ranges.
         // Clamp to length, not capacity, and evaluate source and bounds once.
@@ -3533,6 +3506,7 @@ function emitSliceOp(ctx: GoEmitCtx, target: IRExpr, start: IRExpr, end: IRExpr 
         const length = `int64(len(${tgtCode}))`;
         const bound = (arg: IRExpr): string => {
             if (arg.kind === 'intLit' && arg.value >= 0) return arg.value ? `min(${arg.value}, ${length})` : '0';
+            if (arg.kind === 'arith' && arg.op === 'neg' && arg.left.kind === 'intLit') return `max(0, ${length}-${arg.left.value})`;
             const pos = ctx.nextTmp('pos');
             ctx.hoist(`var ${pos} int64 = ${ctx.withExprDepth(1, () => emitIntVal(ctx, arg))}`);
             ctx.hoist(`if ${pos} < 0 {`);
@@ -3544,22 +3518,12 @@ function emitSliceOp(ctx: GoEmitCtx, target: IRExpr, start: IRExpr, end: IRExpr 
         const hi = end ? (lo === '0' ? bound(end) : `max(${lo}, ${bound(end)})`) : '';
         return { code: `append(${resType}{}, ${tgtCode}[${lo === '0' ? '' : lo}:${hi}]...)`, goType: resType };
     }
-    const startIsNegLit = start.kind === 'arith' && start.op === 'neg' && start.left.kind === 'intLit';
-    const startIsLitNonNeg = start.kind === 'intLit' && start.value >= 0;
-    const endIsNegLit = end !== undefined && end.kind === 'arith' && end.op === 'neg' && end.left.kind === 'intLit';
-    const endIsLitNonNeg = end !== undefined && end.kind === 'intLit' && end.value >= 0;
-
     const sliced = tgtCode.startsWith('*') ? `(${tgtCode})` : tgtCode;
-    // Fast path for non-negative constant bounds clamped to len (JS slice never panics on short strings/bytes)
-    if (startIsLitNonNeg && (end === undefined || endIsLitNonNeg)) {
+    if (start.kind === 'intLit' && start.value >= 0 && (!end || (end.kind === 'intLit' && end.value >= 0))) {
         const sVal = start.value;
-        const eVal = end !== undefined ? (end as Extract<IRExpr, { kind: 'intLit' }>).value : undefined;
-        if (sVal === 0 && eVal === undefined) {
-            return { code: tgtCode, goType: resType };
-        }
-        if (eVal !== undefined && eVal <= sVal) {
-            return { code: mode === 'bytes' ? '[]byte{}' : '""', goType: resType };
-        }
+        const eVal = end?.value;
+        if (sVal === 0 && eVal === undefined) return { code: tgtCode, goType: resType };
+        if (eVal !== undefined && eVal <= sVal) return { code: mode === 'bytes' ? '[]byte{}' : '""', goType: resType };
         let safeTgt = tgtCode;
         if (!isSimpleIdentOrField(safeTgt)) {
             const tmp = ctx.nextTmp(mode === 'bytes' ? 'sliceBytes' : 'sliceStr');
@@ -3574,45 +3538,27 @@ function emitSliceOp(ctx: GoEmitCtx, target: IRExpr, start: IRExpr, end: IRExpr 
     const sVar = ctx.nextTmp('sliceStart');
     const lVar = ctx.nextTmp('sliceLen');
     ctx.hoist(`${lVar} := int64(len(${tgtCode}))`);
-    if (startIsNegLit) {
-        const n = (start.left as Extract<IRExpr, { kind: 'intLit' }>).value;
-        ctx.hoist(`${sVar} := ${lVar} - ${n}`);
-    } else {
-        const sCode = ctx.withExprDepth(1, () => emitIntVal(ctx, start));
-        ctx.hoist(`var ${sVar} int64 = ${sCode}`);
-        if (!startIsLitNonNeg) {
-            ctx.hoist(`if ${sVar} < 0 {`);
-            ctx.hoist(`\t${sVar} = ${lVar} + ${sVar}`);
-            ctx.hoist(`}`);
+    const bound = (arg: IRExpr, name: string, lower: string) => {
+        if (arg.kind === 'arith' && arg.op === 'neg' && arg.left.kind === 'intLit') {
+            ctx.hoist(`${name} := ${lVar} - ${arg.left.value}`);
+        } else {
+            ctx.hoist(`var ${name} int64 = ${ctx.withExprDepth(1, () => emitIntVal(ctx, arg))}`);
+            if (arg.kind !== 'intLit' || arg.value < 0) {
+                ctx.hoist(`if ${name} < 0 {`);
+                ctx.hoist(`\t${name} = ${lVar} + ${name}`);
+                ctx.hoist('}');
+            }
         }
-    }
-    ctx.hoist(`if ${sVar} < 0 {`);
-    ctx.hoist(`\t${sVar} = 0`);
-    ctx.hoist(`} else if ${sVar} > ${lVar} {`);
-    ctx.hoist(`\t${sVar} = ${lVar}`);
-    ctx.hoist(`}`);
-    if (end === undefined) {
-        return { code: `${sliced}[${sVar}:]`, goType: resType };
-    }
-    const eVar = ctx.nextTmp('sliceEnd');
-    if (endIsNegLit) {
-        const n = (end.left as Extract<IRExpr, { kind: 'intLit' }>).value;
-        ctx.hoist(`${eVar} := ${lVar} - ${n}`);
-    } else {
-        const eCode = ctx.withExprDepth(1, () => emitIntVal(ctx, end));
-        ctx.hoist(`var ${eVar} int64 = ${eCode}`);
-        if (!endIsLitNonNeg) {
-            ctx.hoist(`if ${eVar} < 0 {`);
-            ctx.hoist(`\t${eVar} = ${lVar} + ${eVar}`);
-            ctx.hoist(`}`);
-        }
-    }
-    ctx.hoist(`if ${eVar} < ${sVar} {`);
-    ctx.hoist(`\t${eVar} = ${sVar}`);
-    ctx.hoist(`} else if ${eVar} > ${lVar} {`);
-    ctx.hoist(`\t${eVar} = ${lVar}`);
-    ctx.hoist(`}`);
-    return { code: `${sliced}[${sVar}:${eVar}]`, goType: resType };
+        ctx.hoist(`if ${name} < ${lower} {`);
+        ctx.hoist(`\t${name} = ${lower}`);
+        ctx.hoist(`} else if ${name} > ${lVar} {`);
+        ctx.hoist(`\t${name} = ${lVar}`);
+        ctx.hoist('}');
+        return name;
+    };
+    bound(start, sVar, '0');
+    const hi = end ? bound(end, ctx.nextTmp('sliceEnd'), sVar) : '';
+    return { code: `${sliced}[${sVar}:${hi}]`, goType: resType };
 }
 
 function emitUrlRead(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'methodCall' }>, path: string[]): GoExprResult {
@@ -5115,6 +5061,7 @@ function emitSafeCollectionRead(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'm
         }
     }
     if (defaultCode) {
+        if (list && fallback && ctx.locals?.presentList(fallback)) ctx.locals.presentLists.add(call);
         ctx.hoist(`if ${name} == nil {`);
         ctx.hoist(`\t${name} = ${defaultCode}`);
         ctx.hoist('}');
@@ -5437,7 +5384,8 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
         // Omit passes non-dictionaries through unchanged. Only the emitted
         // type of the first argument, not the TS result, proves the dict twin.
         if (mName === 'omit' && expr.args.length) {
-            const args = ctx.withExprDepth(ctx.exprDepth + (expr.args.length > 1 ? 1 : 0), () => expr.args.map(a => emitExpr(ctx, a)));
+            const args = ctx.withExprDepth(ctx.exprDepth + (expr.args.length > 1 ? 1 : 0), () => expr.args.map((a, i) =>
+                emitExpr(ctx, a, i === 1 && a.kind === 'methodCall' && a.method === 'arrayConcat' ? '[]string' : undefined)));
             const dict = args[0].goType === 'map[string]any';
             return { code: `this.${dict ? 'OmitDict' : 'Omit'}(${args.map(a => a.code).join(', ')})`, goType: dict ? 'map[string]any' : 'any' };
         }
@@ -5584,7 +5532,8 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
         if (mName === 'arraySlice' && expr.args[0]?.kind === 'varRef' && expr.args.length >= 2 && expr.args.length <= 3) {
             const [source, start, end] = expr.args;
             const type = ctx.lookupVarType(source.name);
-            if (type === '[]any' || (type === '[]string' && ctx.locals?.isInitializer(expr))) {
+            if (type === '[]any' || (type === '[]string' && (ctx.locals?.isInitializer(expr) || expected === type))
+                || (type === '[]byte' && (ctx.locals?.binarySeed(expr) || expected === type))) {
                 return emitSliceOp(ctx, source, start, end, 'array');
             }
         }
@@ -5680,7 +5629,48 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
             if (expected === '*string') return { code: option, goType: '*string' };
             return { code: `*${option}`, goType: 'string' };
         }
-        if (mName === 'sum') return emitSum(ctx, expr.args);
+        if (mName === 'sum') return emitSum(ctx, expr.args, expected === 'float64' || !!ctx.locals?.isInitializer(expr));
+        if (['inArray', 'arrayConcat', 'binaryConcat', 'binaryLength', 'strip'].includes(mName)) {
+            const args = ctx.withExprDepth(ctx.exprDepth + (expr.args.length > 1 ? 1 : 0), () => expr.args.map(arg =>
+                emitExpr(ctx, arg, mName === 'arrayConcat' && arg.kind === 'methodCall' && arg.method === mName ? expected : undefined)));
+            const [a, b] = args;
+            const goType = BASE_METHOD_GO_RET[mName];
+            const binary = args.every(v => v.goType === '[]byte' || v.goType === 'string');
+            if (mName === 'binaryLength' && args.length === 1 && binary) return { code: `len(${a.code})`, goType };
+            if (mName === 'strip' && args.length === 1 && a.goType === 'string' && !ctx.lookupVarType('strings')) {
+                ctx.imports.useStd('strings');
+                return { code: `strings.TrimSpace(${a.code})`, goType };
+            }
+            if (mName === 'binaryConcat' && binary && !ctx.lookupVarType('slices')) {
+                if (!args.length) return { code: '[]byte(nil)', goType };
+                ctx.imports.useStd('slices');
+                return { code: `slices.Concat(${args.map(v => coerceGoExpr(ctx, v.code, v.goType, '[]byte')).join(', ')})`, goType };
+            }
+            if (args.length === 2 && !ctx.lookupVarType('slices')) {
+                const [needle, list] = expr.args;
+                if (mName === 'inArray' && b.goType === '[]string' && (a.goType === 'string' || (a.goType === '*string' && needle.kind === 'varRef'))
+                    && (list.kind === 'varRef' || (list.kind === 'propGet' && list.target.kind === 'thisRef')
+                        || (list.kind === 'arrayLit' && list.elements.every(el => !el.spread && el.expr.kind === 'strLit')))) {
+                    ctx.imports.useStd('slices');
+                    const pointer = a.goType === '*string';
+                    const has = `slices.Contains(${b.code}, ${pointer ? '*' : ''}${a.code})`;
+                    return { code: pointer && !ctx.locals?.narrowedScalar(needle) ? `(${a.code} != nil && ${has})` : has, goType };
+                }
+                if (mName === 'arrayConcat' && a.goType === b.goType && (a.goType === '[]any' || (a.goType === '[]string' && expected === '[]string'))
+                    && expr.args.every(arg => ctx.locals?.presentList(arg))) {
+                    ctx.locals?.presentLists.add(expr);
+                    ctx.imports.useStd('slices');
+                    // Concat returns nil for two empty slices. Clone preserves a present empty first input.
+                    const nonempty = expr.args.some(arg => {
+                        const init = ctx.locals?.cacheSource(arg);
+                        return init?.kind === 'arrayLit' && init.elements.some(el => !el.spread);
+                    });
+                    return { code: nonempty ? `slices.Concat(${a.code}, ${b.code})` : `append(slices.Clone(${a.code}), ${b.code}...)`, goType: a.goType };
+                }
+            }
+            const codes = args.map(v => mName === 'arrayConcat' ? unwrapStructOrSliceForAny(ctx, v) : v.code);
+            return { code: `this.${goMethod}(${codes.join(', ')})`, goType };
+        }
         // TS numberToString is the identity on strings, including empty IDs.
         if (mName === 'numberToString' && expr.args.length === 1 && expr.args[0].kind === 'varRef') {
             const type = ctx.lookupVarType(expr.args[0].name);
@@ -5719,27 +5709,10 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
             ctx.hoist(`${ceiling}, _ := ${callCode}.(int64)`);
             return { code: ceiling, goType: 'int64' };
         }
-        const knownRet = BASE_METHOD_GO_RET[mName];
-        if (knownRet !== undefined) {
-            const qRet = ctx.q(knownRet);
-            if (isAsyncBase) {
-                return { code: callCode, goType: `<-chan ${p}AsyncResult[${qRet || 'any'}]` };
-            }
-            return { code: callCode, goType: qRet };
-        }
-        if (Object.prototype.hasOwnProperty.call(GO_METHOD_RETURN_OVERRIDES, mName)) {
-            const qRet = ctx.q(GO_METHOD_RETURN_OVERRIDES[mName]);
-            if (isAsyncBase) {
-                return { code: callCode, goType: `<-chan ${p}AsyncResult[${qRet || 'any'}]` };
-            }
-            return { code: callCode, goType: qRet };
-        }
+        const knownRet = BASE_METHOD_GO_RET[mName] ?? GO_METHOD_RETURN_OVERRIDES[mName];
         const rawRet = isAsyncBase && expr.type.kind === 'promise' ? expr.type.inner : expr.type;
-        const inferred = ctx.irTypeToGo(rawRet, { structAsMap: !isAsyncBase });
-        if (isAsyncBase) {
-            return { code: callCode, goType: `<-chan ${p}AsyncResult[${inferred || 'any'}]` };
-        }
-        return { code: callCode, goType: inferred };
+        const goType = knownRet !== undefined ? ctx.q(knownRet) : ctx.irTypeToGo(rawRet, { structAsMap: !isAsyncBase });
+        return { code: callCode, goType: isAsyncBase ? `<-chan ${p}AsyncResult[${goType || 'any'}]` : goType };
     }
 
     // 2. Non-this receiver method call
@@ -6071,7 +6044,6 @@ function emitBaseCallArgs(ctx: GoEmitCtx, mName: string, args: IRExpr[]): string
     if (mName === 'handleOptionStringAndParams2') {
         return res.map(({ code, goType }, i) => i >= 1 && i <= 3 ? coerceGoExpr(ctx, code, goType, 'string') : code);
     }
-    if (mName === 'arrayConcat') return res.map(r => unwrapStructOrSliceForAny(ctx, r));
     if ((mName === 'orderBook' || mName === 'indexedOrderBook' || mName === 'countedOrderBook') && res[1]?.goType === 'float64') {
         return [res[0].code, argAt(1, 'int64', 'nil')];
     }

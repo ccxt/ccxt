@@ -803,6 +803,25 @@ export class GoLocals {
         return this.initializers.has(expr);
     }
 
+    // Only the signer consumes a raw seed and a boxed byte list identically.
+    binarySeed(expr: IRExpr): boolean {
+        const b = this.initializers.get(expr);
+        return !!b && !b.unsupported && !b.writes.length && !!b.reads.length && b.reads.every(({ parent, ref }) =>
+            parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef' && parent.args[1] === ref && (parent.method === 'eddsa' || parent.method === 'jwt'));
+    }
+
+    readonly presentLists = new WeakSet<IRExpr>();
+
+    // A typed nil []any or []string is absent to ArrayConcat, not an empty input.
+    presentList(expr: IRExpr): boolean {
+        const literal = (e: IRExpr) => e.kind === 'arrayLit' && !e.elements.some(el => el.spread);
+        const present = (e: IRExpr) => this.presentLists.has(e) || literal(e) || e.kind === 'ternary' && literal(e.thenExpr) && literal(e.elseExpr);
+        if (expr.kind !== 'varRef') return present(expr);
+        const b = this.refs.get(expr);
+        return !!b?.init && !b.unsupported && present(b.init) && b.writes.every(w => w.slot === undefined && present(w.expr))
+            && b.reads.every(({ parent }) => parent.kind !== 'arrPop' && parent.kind !== 'arrShift');
+    }
+
     // Published dictionaries (e.g. decoded WS frames passed to REST parsers)
     // have JSON-shaped fields. Keep native slices on internal subscription bags.
     needsListFields(expr: IRExpr): boolean {
@@ -1098,6 +1117,9 @@ export class GoLocals {
         const b = this.refs.get(e);
         if (!b) return false;
         if (b === this.parameters.get(e.name)) return this.method.params.some(p => p.name === e.name && p.type.kind === 'nullable');
+        if (b.init?.kind === 'varRef' && !b.writes.length && this.narrowedInteger(b.init)) return true;
+        if (b.init?.kind === 'nullLit' && !b.unsupported && b.writes.length && b.writes.every(w => w.slot === undefined
+            && w.expr.kind !== 'cast' && (w.expr.type.kind === 'int' || w.expr.type.kind === 'float'))) return true;
         return b.init?.type.kind === 'nullable' || this.isInteger(e);
     }
 
