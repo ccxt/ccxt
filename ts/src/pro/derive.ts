@@ -90,7 +90,8 @@ export default class derive extends deriveRest {
         const limitResolved: Int = (limit === undefined) ? 10 : limit;
         const market = this.market (symbol);
         const marketId = this.safeString (market, 'id', '');
-        const topic = 'orderbook.' + marketId + '.10.' + this.numberToString (limitResolved);
+        // orderbook.{instrument}.{group}.{depth}, a group of 10 merges the prices of ten ticks into one
+        const topic = 'orderbook.' + marketId + '.1.' + this.numberToString (limitResolved);
         const request: Dict = {
             'method': 'subscribe',
             'params': {
@@ -334,7 +335,7 @@ export default class derive extends deriveRest {
         const limit: Int = (limitRaw === undefined) ? 10 : limitRaw;
         const market = this.market (symbol);
         const marketId = this.safeString (market, 'id', '');
-        const topic = 'orderbook.' + marketId + '.10.' + limit.toString ();
+        const topic = 'orderbook.' + marketId + '.1.' + limit.toString ();
         const messageHash = 'unwatch' + topic;
         const request: Dict = {
             'method': 'unsubscribe',
