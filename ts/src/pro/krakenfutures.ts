@@ -2,12 +2,13 @@
 
 import { sha256, sha512 } from '@noble/hashes/sha2.js';
 import krakenfuturesRest from '../krakenfutures.js';
-import { ArgumentsRequired, AuthenticationError, ExchangeError } from '../base/errors.js';
+import { ArgumentsRequired, AuthenticationError, BadSymbol, ExchangeError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 import { Precise } from '../base/Precise.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, BalanceAccount, Balances, Dict, NullableDict, Market, List } from '../base/types.js';
+import type { Int, int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, BalanceAccount, Balances, Dict, NullableDict, Market, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -41,10 +42,15 @@ export default class krakenfutures extends krakenfuturesRest {
             },
             'urls': {
                 'api': {
-                    'ws': 'wss://futures.kraken.com/ws/v1',
+                    'ws': {
+                        'public': 'wss://uws.kraken.com/v2/public',
+                        'private': 'wss://futures.kraken.com/ws/v1',
+                    },
                 },
                 'test': {
-                    'ws': 'wss://demo-futures.kraken.com/ws/v1',
+                    'ws': {
+                        'private': 'wss://demo-futures.kraken.com/ws/v1',
+                    },
                 },
             },
             'options': {
@@ -76,7 +82,7 @@ export default class krakenfutures extends krakenfuturesRest {
         // Base64-decode your api_secret
         // Use the result of step 2 to hash the result of step 1 with the HMAC-SHA-512 algorithm
         // Base64-encode the result of step 3
-        const url = this.urls['api']['ws'];
+        const url = this.urls['api']['ws']['private'];
         const messageHash = 'challenge';
         const client = this.client (url);
         const future = client.reusableFuture (messageHash);
@@ -96,52 +102,28 @@ export default class krakenfutures extends krakenfuturesRest {
      * @method
      * @name krakenfutures#watchOrderBookForSymbols
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @see https://docs.kraken.com/exchange/api-reference/futures-websocket/book
+     * @see https://docs.kraken.com/exchange/api-reference/unified-ws/book
      * @param {string[]} symbols unified array of symbols
-     * @param {int} [limit] the maximum amount of order book entries to return
+     * @param {int} [limit] the number of order book levels, rounded up to 10, 25, 100, 500 or 1000 (default)
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.depth] the exact depth to subscribe to, overrides limit
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     override async watchOrderBookForSymbols (symbols: string[], limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
-        const orderbook = await this.watchMultiHelper ('orderbook', 'book', symbols, { 'limit': limit }, params) as WsOrderBook;
+        const depths = [ 10, 25, 100, 500, 1000 ];
+        let depth = 1000;
+        if (limit !== undefined) {
+            for (let i = 0; i < depths.length; i++) {
+                if (limit <= depths[i]) {
+                    depth = depths[i];
+                    break;
+                }
+            }
+        }
+        depth = this.safeInteger (params, 'depth', depth);
+        const request: Dict = { 'depth': depth };
+        const orderbook = await this.watchMultiHelper ('orderbook', 'book', symbols, { 'limit': depth }, this.extend (request, params)) as WsOrderBook;
         return orderbook.limit ();
-    }
-
-    /**
-     * @ignore
-     * @method
-     * @description Connects to a websocket channel
-     * @param {string} name name of the channel
-     * @param {string[]} symbols CCXT market symbols
-     * @param {object} [params] extra parameters specific to the krakenfutures api
-     * @returns {object} data from the websocket stream
-     */
-    async subscribePublic (name: string, symbols: string[], params: Dict = {}): Promise<unknown> {
-        if (this.markets === undefined) {
-            await this.loadMarkets ();
-        }
-        const url = this.urls['api']['ws'];
-        const subscribe: Dict = {
-            'event': 'subscribe',
-            'feed': name,
-        };
-        const marketIds: Str[] = [];
-        const feed: string = this.safeString (subscribe, 'feed', '');
-        let messageHashSuffix = '';
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
-            marketIds.push (this.marketId (symbol));
-        }
-        const length = symbols.length;
-        if (length === 1) {
-            const market = this.market (symbols[0]);
-            const marketSymbol: string = market['symbol'];
-            messageHashSuffix = ':' + marketSymbol;
-        }
-        const messageHash: string = feed + messageHashSuffix;
-        subscribe['product_ids'] = marketIds;
-        const request = this.extend (subscribe, params);
-        return await this.watch (url, messageHash, request, messageHash);
     }
 
     /**
@@ -158,7 +140,7 @@ export default class krakenfutures extends krakenfuturesRest {
             await this.loadMarkets ();
         }
         await this.authenticate ();
-        const url = this.urls['api']['ws'];
+        const url = this.urls['api']['ws']['private'];
         const subscribe: Dict = {
             'event': 'subscribe',
             'feed': name,
@@ -174,7 +156,7 @@ export default class krakenfutures extends krakenfuturesRest {
      * @method
      * @name krakenfutures#watchTicker
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @see https://docs.kraken.com/exchange/api-reference/futures-websocket/ticker
+     * @see https://docs.kraken.com/exchange/api-reference/unified-ws/ticker
      * @param {string} symbol unified symbol of the market to fetch the ticker for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
@@ -192,7 +174,7 @@ export default class krakenfutures extends krakenfuturesRest {
      * @method
      * @name krakenfutures#watchTickers
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @see https://docs.kraken.com/exchange/api-reference/futures-websocket/ticker
+     * @see https://docs.kraken.com/exchange/api-reference/unified-ws/ticker
      * @param {string[]} symbols unified symbols of the markets to fetch the ticker for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
@@ -202,7 +184,7 @@ export default class krakenfutures extends krakenfuturesRest {
             await this.loadMarkets ();
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false);
-        const ticker = await this.watchMultiHelper ('ticker', 'ticker', symbolsNormalized, undefined, params);
+        const ticker = await this.watchMultiHelper ('ticker', 'ticker', symbolsNormalized, {}, params);
         if (this.newUpdates) {
             const result: Dict = {};
             const tickerSymbol = this.safeString (ticker, 'symbol');
@@ -217,14 +199,14 @@ export default class krakenfutures extends krakenfuturesRest {
     /**
      * @method
      * @name krakenfutures#watchBidsAsks
-     * @see https://docs.kraken.com/exchange/api-reference/futures-websocket/ticker_lite
+     * @see https://docs.kraken.com/exchange/api-reference/unified-ws/ticker
      * @description watches best bid & ask for symbols
      * @param {string[]} symbols unified symbol of the market to fetch the ticker for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     override async watchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
-        const ticker = await this.watchMultiHelper ('bidask', 'ticker_lite', symbols, undefined, params);
+        const ticker = await this.watchMultiHelper ('bidask', 'ticker', symbols, {}, params);
         if (this.newUpdates) {
             const result: Dict = {};
             const tickerSymbol = this.safeString (ticker, 'symbol');
@@ -240,7 +222,7 @@ export default class krakenfutures extends krakenfuturesRest {
      * @method
      * @name krakenfutures#watchTrades
      * @description get the list of most recent trades for a particular symbol
-     * @see https://docs.kraken.com/exchange/api-reference/futures-websocket/trade
+     * @see https://docs.kraken.com/exchange/api-reference/unified-ws/trade
      * @param {string} symbol unified symbol of the market to fetch trades for
      * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch
@@ -254,7 +236,7 @@ export default class krakenfutures extends krakenfuturesRest {
     /**
      * @method
      * @name krakenfutures#watchTradesForSymbols
-     * @see https://docs.kraken.com/exchange/api-reference/futures-websocket/trade
+     * @see https://docs.kraken.com/exchange/api-reference/unified-ws/trade
      * @description get the list of most recent trades for a list of symbols
      * @param {string[]} symbols unified symbol of the market to fetch trades for
      * @param {int} [since] timestamp in ms of the earliest trade to fetch
@@ -263,7 +245,7 @@ export default class krakenfutures extends krakenfuturesRest {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     override async watchTradesForSymbols (symbols: string[], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
-        const trades = await this.watchMultiHelper ('trade', 'trade', symbols, undefined, params) as ArrayCache;
+        const trades = await this.watchMultiHelper ('trade', 'trade', symbols, {}, params) as ArrayCache;
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved: Int = limit;
@@ -277,10 +259,11 @@ export default class krakenfutures extends krakenfuturesRest {
      * @method
      * @name krakenfutures#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @see https://docs.kraken.com/exchange/api-reference/futures-websocket/book
+     * @see https://docs.kraken.com/exchange/api-reference/unified-ws/book
      * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] not used by krakenfutures watchOrderBook
+     * @param {int} [limit] the number of order book levels, rounded up to 10, 25, 100, 500 or 1000 (default)
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.depth] the exact depth to subscribe to, overrides limit
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     override async watchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
@@ -533,81 +516,54 @@ export default class krakenfutures extends krakenfuturesRest {
 
     handleTrade (client: Client, message: Dict): void {
         //
-        // snapshot
-        //
         //    {
-        //        "feed": "trade_snapshot",
-        //        "product_id": "PI_XBTUSD",
-        //        "trades": [
+        //        "channel": "trade",
+        //        "type": "update",
+        //        "data": [
         //            {
-        //                "feed": "trade",
-        //                "product_id": "PI_XBTUSD",
-        //                "uid": "caa9c653-420b-4c24-a9f2-462a054d86f1",
+        //                "symbol": "PF_ETHUSD",
         //                "side": "sell",
-        //                "type": "fill",
-        //                "seq": 655508,
-        //                "time": 1612269657781,
-        //                "qty": 440,
-        //                "price": 34893
-        //            },
-        //            ...
+        //                "price": 1606.7,
+        //                "qty": 0.059,
+        //                "ord_type": "market",
+        //                "trade_id": 80025828,
+        //                "timestamp": "2027-01-01T14:51:33.443408093Z"
+        //            }
         //        ]
         //    }
         //
-        // update
-        //
-        //    {
-        //        "feed": "trade",
-        //        "product_id": "PI_XBTUSD",
-        //        "uid": "05af78ac-a774-478c-a50c-8b9c234e071e",
-        //        "side": "sell",
-        //        "type": "fill",
-        //        "seq": 653355,
-        //        "time": 1612266317519,
-        //        "qty": 15000,
-        //        "price": 34969.5
-        //    }
-        //
-        const channel = this.safeString (message, 'feed');
-        const marketId = this.safeString (message, 'product_id');
-        if (marketId !== undefined) {
-            const market = this.market (marketId);
-            const symbol = market['symbol'];
-            const messageHash = this.getMessageHash ('trade', undefined, symbol);
+        const data = this.safeList (message, 'data', []);
+        const symbols: Dict = {};
+        for (let i = 0; i < data.length; i++) {
+            const trade = this.parseWsTrade (this.safeDict (data, i, {}));
+            const symbol = this.safeString (trade, 'symbol', '');
             if (!(symbol in this.trades)) {
                 const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
                 this.trades[symbol] = new ArrayCache (tradesLimit);
             }
             const tradesArray = this.trades[symbol];
-            if (channel === 'trade_snapshot') {
-                const trades: Dict[] = this.safeList (message, 'trades', []);
-                const length = trades.length;
-                for (let i = 0; i < length; i++) {
-                    // need reverse to correct chronology
-                    const item = this.safeDict (trades, length - 1 - i, {});
-                    const trade = this.parseWsTrade (item);
-                    tradesArray.append (trade);
-                }
-            } else {
-                const trade = this.parseWsTrade (message);
-                tradesArray.append (trade);
-            }
-            client.resolve (tradesArray, messageHash);
+            tradesArray.append (trade);
+            symbols[symbol] = true;
+        }
+        const keys = Object.keys (symbols);
+        for (let i = 0; i < keys.length; i++) {
+            const symbol = keys[i];
+            client.resolve (this.trades[symbol], this.getMessageHash ('trade', undefined, symbol));
         }
     }
 
     override parseWsTrade (trade: Dict, market: Market = undefined): Trade {
         //
+        // public trade
+        //
         //    {
-        //        "feed": "trade",
-        //        "product_id": "PI_XBTUSD",
-        //        "uid": "caa9c653-420b-4c24-a9f1-462a054d86f1",
+        //        "symbol": "PF_ETHUSD",
         //        "side": "sell",
-        //        "type": "fill",
-        //        "seq": 655508,
-        //        "time": 1612269657781,
-        //        "qty": 440,
-        //        "price": 34893
+        //        "price": 1606.7,
+        //        "qty": 0.059,
+        //        "ord_type": "market",
+        //        "trade_id": 80025828,
+        //        "timestamp": "2027-01-01T14:51:33.443408093Z"
         //    }
         //
         // order update
@@ -625,17 +581,17 @@ export default class krakenfutures extends krakenfuturesRest {
         //         "reduce_only": false
         //     }
         //
-        const marketId = this.safeString (trade, 'product_id');
+        const marketId = this.safeString (trade, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const timestamp = this.safeInteger (trade, 'time');
+        const timestamp = this.safeInteger (trade, 'time', this.parse8601 (this.safeString (trade, 'timestamp')));
         return this.safeTrade ({
             'info': trade,
-            'id': this.safeString (trade, 'uid'),
+            'id': this.safeString (trade, 'trade_id'),
             'symbol': this.safeString (marketResolved, 'symbol'),
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
             'order': undefined,
-            'type': this.safeString (trade, 'type'),
+            'type': this.safeString2 (trade, 'ord_type', 'type'),
             'side': this.safeString (trade, 'side'),
             'takerOrMaker': 'taker',
             'price': this.safeString2 (trade, 'price', 'limit_price'),
@@ -1077,129 +1033,87 @@ export default class krakenfutures extends krakenfuturesRest {
     handleTicker (client: Client, message: Dict): void {
         //
         //    {
-        //        "time": 1680811086487,
-        //        "product_id": "PI_XBTUSD",
-        //        "funding_rate": 7.792297e-12,
-        //        "funding_rate_prediction": -4.2671095e-11,
-        //        "relative_funding_rate": 2.18013888889e-7,
-        //        "relative_funding_rate_prediction": -0.0000011974,
-        //        "next_funding_rate_time": 1680811200000,
-        //        "feed": "ticker",
-        //        "bid": 28060,
-        //        "ask": 28070,
-        //        "bid_size": 2844,
-        //        "ask_size": 1902,
-        //        "volume": 19628180,
-        //        "dtm": 0,
-        //        "leverage": "50x",
-        //        "index": 28062.14,
-        //        "premium": 0,
-        //        "last": 28053.5,
-        //        "change": -0.7710945651981715,
-        //        "suspended": false,
-        //        "tag": "perpetual",
-        //        "pair": "XBT:USD",
-        //        "openInterest": 28875946,
-        //        "markPrice": 28064.92082724592,
-        //        "maturityTime": 0,
-        //        "post_only": false,
-        //        "volumeQuote": 19628180
+        //        "channel": "ticker",
+        //        "type": "snapshot",
+        //        "data": [
+        //            {
+        //                "symbol": "PF_XBTUSD",
+        //                "timestamp": "2027-01-01T14:51:31.000037988Z",
+        //                "volume": 6439.5742,
+        //                "volume_quote": 318362087.5545,
+        //                "suspended": false,
+        //                "bid": 48876,
+        //                "ask": 48877,
+        //                "last": 48877,
+        //                "low": 48472,
+        //                "high": 50755,
+        //                "open": 50556,
+        //                "mark": 48871.19068300118,
+        //                "premium": 0.000184,
+        //                "bid_qty": 0.1241,
+        //                "ask_qty": 0.0464,
+        //                "vwap": 49438.37553024857,
+        //                "change": -1679,
+        //                "change_pct": -3.3200,
+        //                "open_interest": 2417.8582,
+        //                "funding_rate": 0.058554039300566843,
+        //                "funding_rate_prediction": -0.073729097988,
+        //                "relative_funding_rate": 0.000001183608333333,
+        //                "relative_funding_rate_prediction": -0.000001508325,
+        //                "trades": 131034,
+        //                "next_funding_rate_time": "2027-01-01T15:00:00.000000000Z"
+        //            }
+        //        ]
         //    }
         //
-        const marketId = this.safeString (message, 'product_id');
-        if (marketId !== undefined) {
-            const ticker = this.parseWsTicker (message);
-            const symbol = ticker['symbol'];
-            if (symbol !== undefined) {
-                this.tickers[symbol] = ticker;
-            }
-            const messageHash = this.getMessageHash ('ticker', undefined, symbol);
-            client.resolve (ticker, messageHash);
-        }
-    }
-
-    handleBidAsk (client: Client, message: Dict): void {
-        //
-        //    {
-        //        "feed": "ticker_lite",
-        //        "product_id": "FI_ETHUSD_210625",
-        //        "bid": 1753.45,
-        //        "ask": 1760.35,
-        //        "change": 13.448175559936647,
-        //        "premium": 9.1,
-        //        "volume": 6899673.0,
-        //        "tag": "semiannual",
-        //        "pair": "ETH:USD",
-        //        "dtm": 141,
-        //        "maturityTime": 1624633200000,
-        //        "volumeQuote": 6899673.0
-        //    }
-        //
-        const marketId = this.safeString (message, 'product_id');
-        if (marketId !== undefined) {
-            const ticker = this.parseWsTicker (message);
-            const symbol = ticker['symbol'];
-            if (symbol !== undefined) {
-                this.bidsasks[symbol] = ticker;
-            }
-            const messageHash = this.getMessageHash ('bidask', undefined, symbol);
-            client.resolve (ticker, messageHash);
+        // the exchange has one ticker channel, it feeds watchTickers and watchBidsAsks
+        const data = this.safeList (message, 'data', []);
+        for (let i = 0; i < data.length; i++) {
+            const ticker = this.parseWsTicker (this.safeDict (data, i, {}));
+            const symbol = this.safeString (ticker, 'symbol', '');
+            this.tickers[symbol] = ticker;
+            this.bidsasks[symbol] = ticker;
+            client.resolve (ticker, this.getMessageHash ('ticker', undefined, symbol));
+            client.resolve (ticker, this.getMessageHash ('bidask', undefined, symbol));
         }
     }
 
     parseWsTicker (ticker: Dict, market: Market = undefined): Ticker {
         //
         //    {
-        //        "time": 1680811086487,
-        //        "product_id": "PI_XBTUSD",
-        //        "funding_rate": 7.792297e-12,
-        //        "funding_rate_prediction": -4.2671095e-11,
-        //        "relative_funding_rate": 2.18013888889e-7,
-        //        "relative_funding_rate_prediction": -0.0000011974,
-        //        "next_funding_rate_time": 1680811200000,
-        //        "feed": "ticker",
-        //        "bid": 28060,
-        //        "ask": 28070,
-        //        "bid_size": 2844,
-        //        "ask_size": 1902,
-        //        "volume": 19628180,
-        //        "dtm": 0,
-        //        "leverage": "50x",
-        //        "index": 28062.14,
-        //        "premium": 0,
-        //        "last": 28053.5,
-        //        "change": -0.7710945651981715,
+        //        "symbol": "PF_XBTUSD",
+        //        "timestamp": "2027-01-01T14:51:31.000037988Z",
+        //        "volume": 6439.5742,
+        //        "volume_quote": 318362087.5545,
         //        "suspended": false,
-        //        "tag": "perpetual",
-        //        "pair": "XBT:USD",
-        //        "openInterest": 28875946,
-        //        "markPrice": 28064.92082724592,
-        //        "maturityTime": 0,
-        //        "post_only": false,
-        //        "volumeQuote": 19628180
+        //        "bid": 48876,
+        //        "ask": 48877,
+        //        "last": 48877,
+        //        "low": 48472,
+        //        "high": 50755,
+        //        "open": 50556,
+        //        "mark": 48871.19068300118,
+        //        "premium": 0.000184,
+        //        "bid_qty": 0.1241,
+        //        "ask_qty": 0.0464,
+        //        "vwap": 49438.37553024857,
+        //        "change": -1679,
+        //        "change_pct": -3.3200,
+        //        "open_interest": 2417.8582,
+        //        "funding_rate": 0.058554039300566843,
+        //        "funding_rate_prediction": -0.073729097988,
+        //        "relative_funding_rate": 0.000001183608333333,
+        //        "relative_funding_rate_prediction": -0.000001508325,
+        //        "trades": 131034,
+        //        "next_funding_rate_time": "2027-01-01T15:00:00.000000000Z"
         //    }
         //
-        // ticker_lite
+        // bid and ask are omitted when that side of the book is empty
         //
-        //    {
-        //        "feed": "ticker_lite",
-        //        "product_id": "FI_ETHUSD_210625",
-        //        "bid": 1753.45,
-        //        "ask": 1760.35,
-        //        "change": 13.448175559936647,
-        //        "premium": 9.1,
-        //        "volume": 6899673.0,
-        //        "tag": "semiannual",
-        //        "pair": "ETH:USD",
-        //        "dtm": 141,
-        //        "maturityTime": 1624633200000,
-        //        "volumeQuote": 6899673.0
-        //    }
-        //
-        const marketId = this.safeString (ticker, 'product_id');
+        const marketId = this.safeString (ticker, 'symbol');
         const marketResolved = this.safeMarket (marketId, market);
         const symbol = marketResolved['symbol'];
-        const timestamp = this.safeInteger (ticker, 'time'); // server time in milliseconds
+        const timestamp = this.parse8601 (this.safeString (ticker, 'timestamp'));
         const last = this.safeString (ticker, 'last');
         return this.safeTicker ({
             'info': ticker,
@@ -1209,107 +1123,93 @@ export default class krakenfutures extends krakenfuturesRest {
             'high': this.safeString (ticker, 'high'),
             'low': this.safeString (ticker, 'low'),
             'bid': this.safeString (ticker, 'bid'),
-            'bidVolume': this.safeString (ticker, 'bid_size'),
+            'bidVolume': this.safeString (ticker, 'bid_qty'),
             'ask': this.safeString (ticker, 'ask'),
-            'askVolume': this.safeString (ticker, 'ask_size'),
-            'vwap': undefined,
+            'askVolume': this.safeString (ticker, 'ask_qty'),
+            'vwap': this.safeString (ticker, 'vwap'),
             'open': this.safeString (ticker, 'open'),
             'close': last,
             'last': last,
             'previousClose': undefined,
-            'change': undefined,
-            'percentage': this.safeString (ticker, 'change'), // the frame's 'change' is the venue's 24h percent, not an absolute change
+            'change': this.safeString (ticker, 'change'),
+            'percentage': this.safeString (ticker, 'change_pct'),
             'average': undefined,
             'baseVolume': this.safeString (ticker, 'volume'),
-            'quoteVolume': this.safeString (ticker, 'volumeQuote'),
-            'markPrice': this.safeString (ticker, 'markPrice'),
-            'indexPrice': this.safeString (ticker, 'index'),
+            'quoteVolume': this.safeString (ticker, 'volume_quote'),
+            'markPrice': this.safeString (ticker, 'mark'),
+            'indexPrice': undefined,
         });
-    }
-
-    handleOrderBookSnapshot (client: Client, message: Dict): void {
-        //
-        //    {
-        //        "feed": "book_snapshot",
-        //        "product_id": "PI_XBTUSD",
-        //        "timestamp": 1612269825817,
-        //        "seq": 326072249,
-        //        "tickSize": null,
-        //        "bids": [
-        //            {
-        //                "price": 34892.5,
-        //                "qty": 6385
-        //            },
-        //            {
-        //                "price": 34892,
-        //                "qty": 10924
-        //            },
-        //        ],
-        //        "asks": [
-        //            {
-        //                "price": 34911.5,
-        //                "qty": 20598
-        //            },
-        //            {
-        //                "price": 34912,
-        //                "qty": 2300
-        //            },
-        //        ]
-        //    }
-        //
-        const marketId = this.safeString (message, 'product_id');
-        const symbol = this.safeSymbol (marketId);
-        const messageHash = this.getMessageHash ('orderbook', undefined, symbol);
-        const subscription = this.safeDict (client.subscriptions, messageHash, {});
-        const limit = this.safeInteger (subscription, 'limit');
-        const timestamp = this.safeInteger (message, 'timestamp');
-        if (!(symbol in this.orderbooks)) {
-            this.orderbooks[symbol] = this.orderBook ({}, limit);
-        }
-        const orderbook = this.orderbooks[symbol];
-        const bids = this.safeList (message, 'bids');
-        if (bids === undefined) {
-            return;
-        }
-        const asks = this.safeList (message, 'asks');
-        if (asks === undefined) {
-            return;
-        }
-        const snapshot = this.parseOrderBook (message, symbol, timestamp, 'bids', 'asks', 'price', 'qty');
-        orderbook.reset (snapshot);
-        client.resolve (orderbook, messageHash);
     }
 
     handleOrderBook (client: Client, message: Dict): void {
         //
+        // snapshot
+        //
         //    {
-        //        "feed": "book",
-        //        "product_id": "PI_XBTUSD",
-        //        "side": "sell",
-        //        "seq": 326094134,
-        //        "price": 34981,
-        //        "qty": 0,
-        //        "timestamp": 1612269953629
+        //        "channel": "book",
+        //        "type": "snapshot",
+        //        "data": [
+        //            {
+        //                "symbol": "PF_SOLUSD",
+        //                "bids": [ { "price": 60.47, "qty": 123.07 }, ... ],
+        //                "asks": [ { "price": 60.48, "qty": 435.50 }, ... ],
+        //                "checksum": 2132972360,
+        //                "timestamp": "2027-01-01T14:51:32.013128466Z"
+        //            }
+        //        ]
         //    }
         //
-        const marketId = this.safeString (message, 'product_id');
-        const symbol = this.safeSymbol (marketId);
-        const messageHash = this.getMessageHash ('orderbook', undefined, symbol);
-        const orderbook = this.orderbooks[symbol];
-        const side = this.safeString (message, 'side');
-        const price = this.safeNumber (message, 'price');
-        const qty = this.safeNumber (message, 'qty');
-        const timestamp = this.safeInteger (message, 'timestamp');
-        if (side === 'sell') {
-            const asks = orderbook['asks'];
-            asks.store (price, qty);
-        } else {
-            const bids = orderbook['bids'];
-            bids.store (price, qty);
+        // update, a qty of 0 removes the level
+        //
+        //    {
+        //        "channel": "book",
+        //        "type": "update",
+        //        "data": [
+        //            {
+        //                "symbol": "PF_SOLUSD",
+        //                "checksum": 1499460989,
+        //                "timestamp": "2027-01-01T14:51:32.395368093Z",
+        //                "bids": [ { "price": 60.47, "qty": 33.07 } ],
+        //                "asks": []
+        //            }
+        //        ]
+        //    }
+        //
+        const type = this.safeString (message, 'type');
+        const data = this.safeList (message, 'data', []);
+        for (let i = 0; i < data.length; i++) {
+            const entry = this.safeDict (data, i, {});
+            const symbol = this.safeSymbol (this.safeString (entry, 'symbol'));
+            const messageHash = this.getMessageHash ('orderbook', undefined, symbol);
+            const timestamp = this.parse8601 (this.safeString (entry, 'timestamp'));
+            if (type === 'snapshot') {
+                if (!(symbol in this.orderbooks)) {
+                    const subscription = this.safeDict (client.subscriptions, messageHash, {});
+                    const limit = this.safeInteger (subscription, 'limit');
+                    this.orderbooks[symbol] = this.orderBook ({}, limit);
+                }
+                const snapshot = this.parseOrderBook (entry, symbol, timestamp, 'bids', 'asks', 'price', 'qty');
+                const book = this.orderbooks[symbol];
+                book.reset (snapshot);
+                client.resolve (book, messageHash);
+            } else if (symbol in this.orderbooks) {
+                const orderbook = this.orderbooks[symbol];
+                this.customHandleDeltas (orderbook['bids'], this.safeList (entry, 'bids', []));
+                this.customHandleDeltas (orderbook['asks'], this.safeList (entry, 'asks', []));
+                // levels pushed out of the subscribed depth get no further updates
+                orderbook.limit ();
+                orderbook['timestamp'] = timestamp;
+                orderbook['datetime'] = this.iso8601 (timestamp);
+                client.resolve (orderbook, messageHash);
+            }
         }
-        orderbook['timestamp'] = timestamp;
-        orderbook['datetime'] = this.iso8601 (timestamp);
-        client.resolve (orderbook, messageHash);
+    }
+
+    customHandleDeltas (bookside: OrderBookSide, deltas: List): void {
+        for (let i = 0; i < deltas.length; i++) {
+            const delta = this.safeDict (deltas, i);
+            bookside.store (this.safeNumber (delta, 'price'), this.safeNumber (delta, 'qty'));
+        }
     }
 
     handleBalance (client: Client, message: Dict): void {
@@ -1676,33 +1576,50 @@ export default class krakenfutures extends krakenfuturesRest {
         });
     }
 
-    async watchMultiHelper (unifiedName: string, channelName: string, symbols: Strings = undefined, subscriptionArgs: Dict | undefined = undefined, params: Dict = {}): Promise<unknown> {
+    async watchMultiHelper (unifiedName: string, channelName: string, symbols: Strings, subscriptionArgs: Dict, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api']['ws'], 'public');
+        if (url === undefined) {
+            throw new NotSupported (this.id + ' public websocket streams are not available in sandbox mode');
+        }
         // symbols are required
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true, false);
+        // a second subscription to a channel is rejected, so watchBidsAsks shares the one of watchTickers
+        const subscriptionName = (unifiedName === 'bidask') ? 'ticker' : unifiedName;
         const messageHashes: string[] = [];
+        const subscribeHashes: string[] = [];
         const rawSubs: Str[] = [];
         for (let i = 0; i < symbolsNormalized.length; i++) {
-            const messageHash = this.getMessageHash (unifiedName, undefined, this.symbol (symbolsNormalized[i]));
-            messageHashes.push (messageHash);
             const market = this.market (symbolsNormalized[i]);
-            if (!this.subscriptionExistsForHash (url, messageHash)) {
+            const subscribeHash = this.getMessageHash (subscriptionName, undefined, market['symbol']);
+            messageHashes.push (this.getMessageHash (unifiedName, undefined, market['symbol']));
+            subscribeHashes.push (subscribeHash);
+            if (!this.subscriptionExistsForHash (url, subscribeHash)) {
                 rawSubs.push (market['id']);
             }
         }
-        let request: Dict = {};
-        const length = rawSubs.length;
-        if (length > 0) {
-            request = {
-                'event': 'subscribe',
-                'feed': channelName,
-                'product_ids': rawSubs,
-            };
-        }
-        return await this.watchMultiple (url, messageHashes, this.extend (request, params), messageHashes, subscriptionArgs);
+        const requestId = this.requestId ();
+        const request: Dict = {
+            'method': 'subscribe',
+            'params': this.extend ({
+                'channel': channelName,
+                'asset_class': 'derivatives',
+                'symbol': rawSubs,
+            }, params),
+            'req_id': requestId,
+        };
+        const subscription = this.extend ({ 'id': requestId }, subscriptionArgs);
+        return await this.watchMultiple (url, messageHashes, request, subscribeHashes, subscription);
+    }
+
+    requestId (): int {
+        this.lockId ();
+        const reqid = this.sum (this.safeInteger (this.options, 'reqid', 0), 1);
+        this.options['reqid'] = reqid;
+        this.unlockId ();
+        return reqid;
     }
 
     subscriptionExistsForHash (url: string, hash: string): boolean {
@@ -1754,7 +1671,75 @@ export default class krakenfutures extends krakenfuturesRest {
         }
     }
 
+    handleSubscribe (client: Client, message: Dict): void {
+        //
+        //    {
+        //        "error": "Unknown symbol: PF_NOPE",
+        //        "method": "subscribe",
+        //        "req_id": 1,
+        //        "result": { "channel": "ticker", "symbol": "PF_NOPE" },
+        //        "success": false,
+        //        "time_in": "2027-01-01T14:51:31.731731Z",
+        //        "time_out": "2027-01-01T14:51:31.731833Z"
+        //    }
+        //
+        // an invalid parameter fails the whole request, the response has no symbol then
+        //
+        //    {
+        //        "error": "Unknown 'params' key: foo",
+        //        "method": "subscribe",
+        //        "req_id": 1,
+        //        "success": false,
+        //        "time_in": "2027-01-01T14:51:31.731917Z",
+        //        "time_out": "2027-01-01T14:51:31.731926Z"
+        //    }
+        //
+        const errorMessage = this.safeString (message, 'error');
+        if ((errorMessage === undefined) || (errorMessage.indexOf ('Already subscribed') >= 0)) {
+            return;
+        }
+        const result = this.safeDict (message, 'result', {});
+        const marketId = this.safeString (result, 'symbol');
+        const requestId = this.safeInteger (message, 'req_id');
+        const subscribeHashes = Object.keys (client.subscriptions);
+        for (let i = 0; i < subscribeHashes.length; i++) {
+            const subscribeHash = subscribeHashes[i];
+            const subscription = this.safeDict (client.subscriptions, subscribeHash, {});
+            const sameRequest = this.safeInteger (subscription, 'id') === requestId;
+            const sameSymbol = (marketId === undefined) || subscribeHash.endsWith (':' + this.safeSymbol (marketId));
+            if (sameRequest && sameSymbol) {
+                delete client.subscriptions[subscribeHash];
+                const messageHashes = [ subscribeHash, subscribeHash.replace ('ticker:', 'bidask:') ];
+                for (let j = 0; j < messageHashes.length; j++) {
+                    const messageHash = messageHashes[j];
+                    if (messageHash in client.futures) {
+                        if (errorMessage.indexOf ('Unknown symbol') >= 0) {
+                            client.reject (new BadSymbol (this.id + ' ' + errorMessage), messageHash);
+                        } else {
+                            client.reject (new ExchangeError (this.id + ' ' + errorMessage), messageHash);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     override handleMessage (client: Client, message: Dict): void {
+        const channel = this.safeString (message, 'channel');
+        if (channel === 'ticker') {
+            this.handleTicker (client, message);
+            return;
+        } else if (channel === 'trade') {
+            this.handleTrade (client, message);
+            return;
+        } else if (channel === 'book') {
+            this.handleOrderBook (client, message);
+            return;
+        }
+        if (this.safeString (message, 'method') === 'subscribe') {
+            this.handleSubscribe (client, message);
+            return;
+        }
         const event = this.safeString (message, 'event');
         if (event === 'challenge') {
             this.handleAuthenticate (client, message);
@@ -1765,13 +1750,7 @@ export default class krakenfutures extends krakenfuturesRest {
         } else if (event === undefined) {
             const feed = this.safeString (message, 'feed');
             const methods: Dict = {
-                'ticker': this.handleTicker,
-                'ticker_lite': this.handleBidAsk,
-                'trade': this.handleTrade,
-                'trade_snapshot': this.handleTrade,
                 // 'heartbeat': this.handleStatus,
-                'book': this.handleOrderBook,
-                'book_snapshot': this.handleOrderBookSnapshot,
                 'open_orders_verbose': this.handleOrder,
                 'open_orders_verbose_snapshot': this.handleOrderSnapshot,
                 'fills': this.handleMyTrades,
