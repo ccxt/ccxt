@@ -234,7 +234,8 @@ export default class cex extends cexRest {
             'symbols': [ symbol ],
         };
         this.cleanCache (subscription);
-        this.cleanUnsubscription (client, subscriptionHash, 'unsubscribe:' + subscriptionHash);
+        const unsubHash = 'unsubscribe:' + subscriptionHash;
+        this.cleanUnsubscription (client, subscriptionHash, unsubHash);
         return true;
     }
 
