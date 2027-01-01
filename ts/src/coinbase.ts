@@ -2576,30 +2576,31 @@ export default class coinbase extends Exchange {
             // an explicit params.cursor means the caller pages manually
             if (this.safeString (paramsMarketType, 'cursor') === undefined) {
                 const accounts: Dict[] = [];
-                const seenUuids: Dict = {};
-                const seenCursors: Dict = {};
+                const seen: Dict = {};
                 let page: Dict = response;
                 let hasNext: Bool = true;
                 while (hasNext) {
                     hasNext = this.safeBool (page, 'has_next');
                     if (hasNext === undefined) {
-                        throw new BadResponse (this.id + ' fetchBalance() accounts page has no boolean has_next: ' + this.json (page));
+                        throw new BadResponse (this.id + ' fetchBalance() accounts page requires a boolean has_next');
                     }
                     const pageAccounts = this.safeList (page, 'accounts', []);
                     for (let i = 0; i < pageAccounts.length; i++) {
                         const account = this.safeDict (pageAccounts, i, {});
                         const uuid = this.safeString (account, 'uuid', '');
-                        if ((uuid === '') || !(uuid in seenUuids)) {
-                            seenUuids[uuid] = true;
+                        const uuidKey = 'uuid:' + uuid;
+                        if ((uuid === '') || !(uuidKey in seen)) {
+                            seen[uuidKey] = true;
                             accounts.push (account);
                         }
                     }
-                    const cursor = this.safeString (page, 'cursor', '');
-                    if (hasNext && ((cursor === '') || (cursor in seenCursors))) {
-                        throw new BadResponse (this.id + ' fetchBalance() accounts page has has_next true but no new cursor: ' + this.json (page));
-                    }
                     if (hasNext) {
-                        seenCursors[cursor] = true;
+                        const cursor = this.safeString (page, 'cursor', '');
+                        const cursorKey = 'cursor:' + cursor;
+                        if ((cursor === '') || (cursorKey in seen)) {
+                            throw new BadResponse (this.id + ' fetchBalance() accounts page requires a new cursor when has_next is true');
+                        }
+                        seen[cursorKey] = true;
                         request['cursor'] = cursor;
                         page = await this.v3PrivateGetBrokerageAccounts (this.extend (request, paramsMarketType));
                     }

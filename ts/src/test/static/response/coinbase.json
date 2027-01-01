@@ -679,6 +679,42 @@
       ],
       "fetchBalance": [
         {
+          "description": "v3 follows an opaque cursor and counts overlapping accounts once",
+          "method": "fetchBalance",
+          "input": [ { "v3": true, "limit": 2 } ],
+          "httpResponseByUrl": {
+            "cursor=constructor": {
+              "accounts": [
+                { "uuid": "a", "type": "ACCOUNT_TYPE_FIAT", "available_balance": { "value": "3", "currency": "EUR" }, "hold": { "value": "1", "currency": "EUR" } },
+                { "uuid": "b", "type": "ACCOUNT_TYPE_FIAT", "available_balance": { "value": "2", "currency": "EUR" }, "hold": { "value": "0", "currency": "EUR" } }
+              ],
+              "has_next": false,
+              "cursor": ""
+            },
+            "limit=2": {
+              "accounts": [
+                { "uuid": "a", "type": "ACCOUNT_TYPE_FIAT", "available_balance": { "value": "3", "currency": "EUR" }, "hold": { "value": "1", "currency": "EUR" } }
+              ],
+              "has_next": true,
+              "cursor": "constructor"
+            }
+          },
+          "parsedResponse": {
+            "info": {
+              "accounts": [
+                { "uuid": "a", "type": "ACCOUNT_TYPE_FIAT", "available_balance": { "value": "3", "currency": "EUR" }, "hold": { "value": "1", "currency": "EUR" } },
+                { "uuid": "b", "type": "ACCOUNT_TYPE_FIAT", "available_balance": { "value": "2", "currency": "EUR" }, "hold": { "value": "0", "currency": "EUR" } }
+              ],
+              "has_next": false,
+              "cursor": null
+            },
+            "EUR": { "free": 5, "used": 1, "total": 6 },
+            "free": { "EUR": 5 },
+            "used": { "EUR": 1 },
+            "total": { "EUR": 6 }
+          }
+        },
+        {
           "description": "v3 balance",
           "method": "fetchBalance",
           "input": [
