@@ -255,6 +255,10 @@ export default class dydx extends dydxRest {
         if (orderbook === undefined) {
             orderbook = this.orderBook ();
         }
+        if (this.safeString (message, 'type') === 'subscribed') {
+            // the subscription reply is a full snapshot, it replaces the book kept from before a reconnect
+            orderbook.reset ({});
+        }
         const orderbookDict: Dict = orderbook;
         orderbookDict['symbol'] = symbol;
         const asks = this.safeList (content, 'asks', []);
