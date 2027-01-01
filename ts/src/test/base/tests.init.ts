@@ -20,7 +20,6 @@ import testSafeMethods from './test.safeMethods.js';
 import testSafeTicker from './test.safeTicker.js';
 import testSafePosition from './test.safePosition.js';
 import testMergeBalanceAccount from './test.mergeBalanceAccount.js';
-import testSafeLedgerEntry from './test.safeLedgerEntry.js';
 import testJson from './test.json.js';
 import testIo from './test.io.js';
 import testExtractParams from './test.extractParams.js';
@@ -96,7 +95,6 @@ async function baseTestsInit () {
     testSafeTicker ();
     testSafePosition ();
     testMergeBalanceAccount ();
-    testSafeLedgerEntry ();
     testBase58ToBinary ();
     testToArray ();
     testBinaryToBase58 ();

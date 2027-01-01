@@ -1,10 +1,7 @@
-// AUTO_TRANSPILE_ENABLED
-
-
-
+// NO_AUTO_TRANSPILE
 
 import assert from 'assert';
-import ccxt from '../../../ccxt.js';
+import ccxt from '../../../../ccxt.js';
 
 function testSafeLedgerEntry () {
 
