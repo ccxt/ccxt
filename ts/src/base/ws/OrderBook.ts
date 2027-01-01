@@ -109,6 +109,7 @@ class OrderBook implements CustomOrderBookProp {
     reset (snapshot: Dict = {}): OrderBook {
         this.asks.index.fill (Number.MAX_VALUE)
         this.asks.length = 0
+        this.asks.hashmap?.clear () // the ids go with the rows, only indexed sides have them
         if (snapshot.asks) {
             for (let i = 0; i < snapshot.asks.length; i++) {
                 this.asks.storeArray (snapshot.asks[i])
@@ -116,6 +117,7 @@ class OrderBook implements CustomOrderBookProp {
         }
         this.bids.index.fill (Number.MAX_VALUE)
         this.bids.length = 0
+        this.bids.hashmap?.clear ()
         if (snapshot.bids) {
             for (let i = 0; i < snapshot.bids.length; i++) {
                 this.bids.storeArray (snapshot.bids[i])
