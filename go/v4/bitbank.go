@@ -306,6 +306,7 @@ func (this *Bitbank) Describe() map[string]any {
 		"precisionMode": TICK_SIZE,
 		"exceptions": map[string]any{
 			"exact": map[string]any{
+				"10010": PermissionDenied,
 				"20001": AuthenticationError,
 				"20002": AuthenticationError,
 				"20003": AuthenticationError,
@@ -1501,6 +1502,7 @@ func (this *Bitbank) HandleErrors(code int64, reason string, url string, method 
 			"10002": "Invalid JSON format. Please check the contents of transmission",
 			"10003": "A system error occurred. Please contact support",
 			"10005": "A timeout error occurred. Please wait for a while and try again",
+			"10010": "Access denied, the request comes from a blocked IP address or region",
 			"20001": "API authentication failed",
 			"20002": "Illegal API key",
 			"20003": "API key does not exist",
