@@ -210,6 +210,8 @@ class ArrayCacheByTimestamp(BaseCache):
 
 
 class ArrayCacheBySymbolById(ArrayCache):
+    _TAIL_PROBE = 64
+
     def __init__(self, max_size: int | None = None) -> None:
         super(ArrayCacheBySymbolById, self).__init__(max_size)
         self._nested_new_updates_by_symbol = True
@@ -237,12 +239,11 @@ class ArrayCacheBySymbolById(ArrayCache):
             if reference is not item:
                 reference.update(item)
             item = reference
-            # updates mostly hit recent orders, which sit at the end of the deque,
-            # so probe the tail before scanning everything from the front
+            # Updates mostly hit recent orders. Probe the tail first, then only the older rows.
             try:
-                index = self._index.index(token, -64)
+                index = self._index.index(token, -self._TAIL_PROBE)
             except ValueError:
-                index = self._index.index(token)
+                index = self._index.index(token, 0, -self._TAIL_PROBE)
             # move the order to the end of the deque
             del self._deque[index]
             del self._index[index]
