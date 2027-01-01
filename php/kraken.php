@@ -113,36 +113,52 @@ class kraken extends Exchange {
                 ),
                 'www' => 'https://www.kraken.com',
                 'doc' => 'https://docs.kraken.com/api-reference/',
-                'fees' => 'https://www.kraken.com/en-us/features/fee-schedule',
+                'fees' => 'https://www.kraken.com/pro/fees',
             ),
             'fees' => array(
                 'trading' => array(
                     'tierBased' => true,
                     'percentage' => true,
-                    'taker' => $this->parse_number('0.0026'),
-                    'maker' => $this->parse_number('0.0016'),
+                    'taker' => $this->parse_number('0.008'),
+                    'maker' => $this->parse_number('0.004'),
                     'tiers' => array(
                         'taker' => array(
-                            array($this->parse_number('0'), $this->parse_number('0.0026')),
-                            array($this->parse_number('50000'), $this->parse_number('0.0024')),
-                            array($this->parse_number('100000'), $this->parse_number('0.0022')),
-                            array($this->parse_number('250000'), $this->parse_number('0.0020')),
-                            array($this->parse_number('500000'), $this->parse_number('0.0018')),
-                            array($this->parse_number('1000000'), $this->parse_number('0.0016')),
-                            array($this->parse_number('2500000'), $this->parse_number('0.0014')),
+                            array($this->parse_number('0'), $this->parse_number('0.008')),
+                            array($this->parse_number('2500'), $this->parse_number('0.006')),
+                            array($this->parse_number('10000'), $this->parse_number('0.0038')),
+                            array($this->parse_number('25000'), $this->parse_number('0.0035')),
+                            array($this->parse_number('50000'), $this->parse_number('0.003')),
+                            array($this->parse_number('100000'), $this->parse_number('0.0025')),
+                            array($this->parse_number('250000'), $this->parse_number('0.0022')),
+                            array($this->parse_number('500000'), $this->parse_number('0.002')),
+                            array($this->parse_number('1000000'), $this->parse_number('0.0018')),
+                            array($this->parse_number('2500000'), $this->parse_number('0.0015')),
                             array($this->parse_number('5000000'), $this->parse_number('0.0012')),
-                            array($this->parse_number('10000000'), $this->parse_number('0.0001')),
+                            array($this->parse_number('10000000'), $this->parse_number('0.001')),
+                            array($this->parse_number('50000000'), $this->parse_number('0.0009')),
+                            array($this->parse_number('100000000'), $this->parse_number('0.0008')),
+                            array($this->parse_number('250000000'), $this->parse_number('0.0007')),
+                            array($this->parse_number('400000000'), $this->parse_number('0.0006')),
+                            array($this->parse_number('500000000'), $this->parse_number('0.0005')),
                         ),
                         'maker' => array(
-                            array($this->parse_number('0'), $this->parse_number('0.0016')),
-                            array($this->parse_number('50000'), $this->parse_number('0.0014')),
+                            array($this->parse_number('0'), $this->parse_number('0.004')),
+                            array($this->parse_number('2500'), $this->parse_number('0.003')),
+                            array($this->parse_number('10000'), $this->parse_number('0.0022')),
+                            array($this->parse_number('25000'), $this->parse_number('0.002')),
+                            array($this->parse_number('50000'), $this->parse_number('0.0015')),
                             array($this->parse_number('100000'), $this->parse_number('0.0012')),
-                            array($this->parse_number('250000'), $this->parse_number('0.0010')),
+                            array($this->parse_number('250000'), $this->parse_number('0.001')),
                             array($this->parse_number('500000'), $this->parse_number('0.0008')),
                             array($this->parse_number('1000000'), $this->parse_number('0.0006')),
                             array($this->parse_number('2500000'), $this->parse_number('0.0004')),
                             array($this->parse_number('5000000'), $this->parse_number('0.0002')),
-                            array($this->parse_number('10000000'), $this->parse_number('0.0')),
+                            array($this->parse_number('10000000'), $this->parse_number('0')),
+                            array($this->parse_number('50000000'), $this->parse_number('0')),
+                            array($this->parse_number('100000000'), $this->parse_number('0')),
+                            array($this->parse_number('250000000'), $this->parse_number('0')),
+                            array($this->parse_number('400000000'), $this->parse_number('0')),
+                            array($this->parse_number('500000000'), $this->parse_number('0')),
                         ),
                     ),
                 ),
@@ -770,6 +786,80 @@ class kraken extends Exchange {
         return $this->decimal_to_precision($fee, TRUNCATE, $marketPrecision['amount'], $this->precisionMode);
     }
 
+    public function spot_market_fee_defaults(string $base, string $quote): array {
+        // https://www.kraken.com/pro/fees
+        // https://support.kraken.com/articles/360039299431-how-do-stablecoin-fx-fees-work-
+        if (($base === 'USDE') || ($quote === 'USDE')) {
+            return array(
+                'maker' => $this->parse_number('0'),
+                'taker' => $this->parse_number('0'),
+            );
+        }
+        if ($base === 'USDG') {
+            return array(
+                'maker' => $this->parse_number('0'),
+                'taker' => $this->parse_number('0.0001'),
+            );
+        }
+        $stablecoins = array(
+            'APXUSD',
+            'AUDX',
+            'AUSD',
+            'BRL1',
+            'CASH',
+            'DAI',
+            'EURC',
+            'EURCV',
+            'EUROP',
+            'EURQ',
+            'EURR',
+            'EURT',
+            'FIDD',
+            'FRNT',
+            'MXNB',
+            'OUSD',
+            'PYUSD',
+            'QCAD',
+            'RLUSD',
+            'SOFID',
+            'TGBP',
+            'TUSD',
+            'USD1',
+            'USAT',
+            'USDC',
+            'USDD',
+            'USDGO',
+            'USDPT',
+            'USDQ',
+            'USDR',
+            'USDS',
+            'USDSUI',
+            'USDT',
+            'USDSM',
+            'USTABLES',
+            'ZCHF',
+        );
+        $fiatCurrencies = array(
+            'AED',
+            'AUD',
+            'CAD',
+            'CHF',
+            'EUR',
+            'GBP',
+            'JPY',
+            'USD',
+        );
+        $fxPair = in_array($base, $fiatCurrencies, true) && in_array($quote, $fiatCurrencies, true);
+        $peggedPair = ($quote === 'BTC') && (($base === 'TBTC') || ($base === 'WBTC'));
+        if (in_array($base, $stablecoins, true) || $fxPair || $peggedPair) {
+            return array(
+                'maker' => $this->parse_number('0.002'),
+                'taker' => $this->parse_number('0.002'),
+            );
+        }
+        return $this->fees['trading'];
+    }
+
     public function fetch_markets($params = array()): array {
         /**
          * retrieves data on all markets for kraken
@@ -853,17 +943,19 @@ class kraken extends Exchange {
             if (($base === null) || ($quote === null)) {
                 continue;
             }
+            // Use the public fee schedule when AssetPairs returns empty fee arrays.
+            $feeDefaults = $this->spot_market_fee_defaults($base, $quote);
             $makerFees = $this->safe_list($market, 'fees_maker', array());
             $firstMakerFee = $this->safe_list($makerFees, 0, array());
             $firstMakerFeeRate = $this->safe_string($firstMakerFee, 1);
-            $maker = null;
+            $maker = $this->safe_number($feeDefaults, 'maker');
             if ($firstMakerFeeRate !== null) {
                 $maker = $this->parse_number(Precise::string_div($firstMakerFeeRate, '100'));
             }
             $takerFees = $this->safe_list($market, 'fees', array());
             $firstTakerFee = $this->safe_list($takerFees, 0, array());
             $firstTakerFeeRate = $this->safe_string($firstTakerFee, 1);
-            $taker = null;
+            $taker = $this->safe_number($feeDefaults, 'taker');
             if ($firstTakerFeeRate !== null) {
                 $taker = $this->parse_number(Precise::string_div($firstTakerFeeRate, '100'));
             }
