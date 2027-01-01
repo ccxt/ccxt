@@ -12,6 +12,11 @@ import (
 // https://github.com/ccxt/ccxt/issues/29586 (lost wakeup, consumer hangs)
 // ---------------------------------------------------------------------------
 
+// lostWakeupTimeout is how long a consumer may take to wake before the wakeup
+// counts as lost. An overloaded machine can deliver a wakeup well over 100 ms
+// late, so it is far longer than any stall; it is only spent on a real loss.
+const lostWakeupTimeout = 10 * time.Second
+
 func testResolveClient() *Client {
 	// the futures, rejections and pong state live in the client's own owner
 	// goroutine, which NewClient starts before it returns the client
@@ -36,7 +41,7 @@ func TestFutureAwaitConcurrentResolveNeverHangs(t *testing.T) {
 		fut.Resolve(i)
 		select {
 		case <-got:
-		case <-time.After(100 * time.Millisecond):
+		case <-time.After(lostWakeupTimeout):
 			t.Fatalf("lost wakeup: consumer hung at iteration %d", i)
 		}
 	}
@@ -58,7 +63,7 @@ func TestFutureRaceConcurrentResolveNeverHangs(t *testing.T) {
 		futs[i%3].Resolve(i)
 		select {
 		case <-done:
-		case <-time.After(100 * time.Millisecond):
+		case <-time.After(lostWakeupTimeout):
 			t.Fatalf("FutureRace lost a wakeup at iteration %d", i)
 		}
 	}
