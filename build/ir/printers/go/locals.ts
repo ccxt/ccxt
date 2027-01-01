@@ -813,12 +813,13 @@ export class GoLocals {
     readonly presentLists = new WeakSet<IRExpr>();
 
     // A typed nil []any or []string is absent to ArrayConcat, not an empty input.
-    presentList(expr: IRExpr): boolean {
+    presentList(expr: IRExpr, concat?: IRExpr): boolean {
         const literal = (e: IRExpr) => e.kind === 'arrayLit' && !e.elements.some(el => el.spread);
         const present = (e: IRExpr) => this.presentLists.has(e) || literal(e) || e.kind === 'ternary' && literal(e.thenExpr) && literal(e.elseExpr);
         if (expr.kind !== 'varRef') return present(expr);
         const b = this.refs.get(expr);
-        return !!b?.init && !b.unsupported && present(b.init) && b.writes.every(w => w.slot === undefined && present(w.expr))
+        // A self-concat preserves presence when both inputs pass this check.
+        return !!b?.init && !b.unsupported && present(b.init) && b.writes.every(w => w.slot === undefined && (w.expr === concat || present(w.expr)))
             && b.reads.every(({ parent }) => parent.kind !== 'arrPop' && parent.kind !== 'arrShift');
     }
 

@@ -5648,16 +5648,17 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
             }
             if (args.length === 2 && !ctx.lookupVarType('slices')) {
                 const [needle, list] = expr.args;
-                if (mName === 'inArray' && b.goType === '[]string' && (a.goType === 'string' || (a.goType === '*string' && needle.kind === 'varRef'))
+                const empty = list.kind === 'arrayLit' && !list.elements.length;
+                if (mName === 'inArray' && (b.goType === '[]string' || empty) && (a.goType === 'string' || (a.goType === '*string' && needle.kind === 'varRef'))
                     && (list.kind === 'varRef' || (list.kind === 'propGet' && list.target.kind === 'thisRef')
                         || (list.kind === 'arrayLit' && list.elements.every(el => !el.spread && el.expr.kind === 'strLit')))) {
                     ctx.imports.useStd('slices');
                     const pointer = a.goType === '*string';
-                    const has = `slices.Contains(${b.code}, ${pointer ? '*' : ''}${a.code})`;
+                    const has = `slices.Contains(${empty ? '[]string{}' : b.code}, ${pointer ? '*' : ''}${a.code})`;
                     return { code: pointer && !ctx.locals?.narrowedScalar(needle) ? `(${a.code} != nil && ${has})` : has, goType };
                 }
                 if (mName === 'arrayConcat' && a.goType === b.goType && (a.goType === '[]any' || (a.goType === '[]string' && expected === '[]string'))
-                    && expr.args.every(arg => ctx.locals?.presentList(arg))) {
+                    && expr.args.every(arg => ctx.locals?.presentList(arg, expr))) {
                     ctx.locals?.presentLists.add(expr);
                     ctx.imports.useStd('slices');
                     // Concat returns nil for two empty slices. Clone preserves a present empty first input.
