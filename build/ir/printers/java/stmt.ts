@@ -252,7 +252,7 @@ export function printStmtList(ctx: JavaPrintContext, stmts: IRStmt[], level: num
                 continue;
             }
         }
-        out.push(...printStmt(ctx, s, level));
+        out.push(...printStmt(ctx, s, level, stmts[i + 1]));
     }
     return out;
 }
@@ -621,7 +621,7 @@ function printClientMapReassign(
     out.push(`${ind}}`);
 }
 
-export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): string[] {
+export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number, next?: IRStmt): string[] {
     const ind = ctx.ind(level);
     const out: string[] = [];
     ctx.emitLeadingComments(s.comments, ind, out);
@@ -664,9 +664,8 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
             : defaultZeroForType(jType);
         flushPrelude(ctx.popPreludeFrame(), ind, out);
         const binding = ctx.declareVar(s.name, jType, s.varType);
-        if (clientAlias) {
-            binding.clientMapAlias = clientAlias;
-        }
+        if (clientAlias) binding.clientMapAlias = clientAlias;
+        if (s.isConst && s.init) binding.constInit = unwrapParen(s.init);
         out.push(`${ind}${jType} ${binding.javaName} = ${initStr};`);
         return out;
     }
@@ -935,7 +934,16 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
 
     case 'ifStmt': {
         ctx.pushPreludeFrame();
-        const cond = printCondition(ctx, s.cond, printBody);
+        const test = s.cond;
+        let cond = printCondition(ctx, test, printBody);
+        if (next?.kind === 'varDecl' && !s.elseBody && test.kind === 'typeCheck' && test.check === 'isString' && test.negated
+            && test.target.kind === 'varRef' && exprJavaType(ctx, test.target) === 'Object' && !ctx.varAssignments.has(test.target.name)
+            && s.thenBody.length === 1 && s.thenBody[0].kind === 'returnStmt' && s.thenBody[0].value?.kind === 'nullLit') {
+            const source = printExpr(ctx, test.target, printBody);
+            const text = ctx.declareVar(test.target.name, 'String', { kind: 'string' });
+            text.stringPattern = true;
+            cond = `!(${source} instanceof String ${text.javaName})`;
+        }
         flushPrelude(ctx.popPreludeFrame(), ind, out);
         out.push(`${ind}if (${cond}) {`);
         ctx.pushScope();
@@ -1338,7 +1346,7 @@ function printCompoundAssign(
 
 function printExprStmt(ctx: JavaPrintContext, e: IRExpr, printBody: (stmts: IRStmt[], lvl: number) => string[]): string {
     if (e.kind === 'paren') return printExprStmt(ctx, e.expr, printBody);
-    const s = printExpr(ctx, e, printBody);
+    const s = printExpr(ctx, e, printBody, true);
     // Java allows assignments, method calls, new expressions, and inc/dec as statements.
     if (
         e.kind === 'methodCall' || e.kind === 'superCall' || e.kind === 'staticCall' || e.kind === 'funcCall'

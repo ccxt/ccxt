@@ -117,6 +117,47 @@ function extractConstInt(e: IRExpr): number | null {
     return null;
 }
 
+function constantSource(ctx: JavaPrintContext, e: IRExpr): IRExpr {
+    return e.kind === 'varRef' ? ctx.lookupVar(e.name)?.constInit ?? e : e;
+}
+
+// Generic.sum adds in double and boxes whole results as Long. Bound both integers
+// to keep the addition exact; arbitrary doubles can also produce a Long.
+function sumType(ctx: JavaPrintContext, args: IRExpr[]): string {
+    if (args.length !== 2) return 'Number';
+    const types = args.map(a => exprJavaType(ctx, a));
+    if (types.every(isIntegralJavaType)) {
+        const bounded = args.every((arg, i) => {
+            const x = constantSource(ctx, arg);
+            return types[i] === 'int' || Math.abs(extractConstInt(x) ?? Infinity) <= 2 ** 52
+                || ['strLen', 'arrLen', 'bytesLen', 'dictLen', 'strIndexOf', 'arrIndexOf'].includes(x.kind);
+        });
+        return bounded ? 'long' : 'Long';
+    }
+    const [a, b] = args;
+    if ((a.kind === 'floatLit' || a.kind === 'intLit') && (b.kind === 'floatLit' || b.kind === 'intLit')
+        && !Number.isInteger(a.value + b.value)) return 'double';
+    return 'Number';
+}
+
+// Generic.inArray coerces a Long-headed list, even for a String needle. Use
+// freshly built string lists, not erased JSON lists or nullable parameters.
+function printInArray(ctx: JavaPrintContext, item: IRExpr, list: IRExpr, body?: PrintStmtListFn): string {
+    const needle = printExpr(ctx, item, body);
+    const init = constantSource(ctx, list);
+    if (exprJavaType(ctx, item) === 'String') {
+        const literal = init.kind === 'arrayLit' && init.elements.every(el => !el.spread && el.expr.kind === 'strLit');
+        if (literal && list.kind === 'arrayLit') {
+            ctx.addImport('java.util.Arrays');
+            return `Arrays.asList(${list.elements.map(el => printExpr(ctx, el.expr, body)).join(', ')}).contains(${needle})`;
+        }
+        if (list.kind === 'varRef' && exprJavaType(ctx, list) === 'List<String>' && (literal || init.kind === 'strSplit' || init.kind === 'dictKeys')) {
+            return `${printExpr(ctx, list, body)}.contains(${needle})`;
+        }
+    }
+    return `${ctx.thisRefExpr()}.inArray(${needle}, ${printExpr(ctx, list, body)})`;
+}
+
 function isStringArrayLit(ctx: JavaPrintContext, e: Extract<IRExpr, { kind: 'arrayLit' }>): boolean {
     if (e.elements.some((el) => el.spread)) return false;
     const elem = e.type.kind === 'array' ? unwrapNullable(e.type.elem) : null;
@@ -307,14 +348,7 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
             if (e.method === 'omitZero') {
                 return (e.args.length >= 1 && exprJavaType(ctx, e.args[0]) === 'String') ? 'String' : 'Object';
             }
-            if (e.method === 'sum') {
-                if (e.args.length === 2) {
-                    const a0 = exprJavaType(ctx, e.args[0]);
-                    const a1 = exprJavaType(ctx, e.args[1]);
-                    if (isIntegralJavaType(a0) && isIntegralJavaType(a1)) return 'Long';
-                }
-                return 'Number';
-            }
+            if (e.method === 'sum') return sumType(ctx, e.args);
             if (e.method === 'convertToBigInt') {
                 return (e.args.length === 1 && exprJavaType(ctx, e.args[0]) === 'String') ? 'String' : 'Object';
             }
@@ -625,6 +659,14 @@ export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string,
         }
     }
     if (targetType === 'List<String>') {
+        // split(..., -1) always has a first element. Copy the tail rather than returning a view.
+        if (e.kind === 'methodCall' && e.receiver.kind === 'thisRef' && e.method === 'arraySlice' && !ctx.ownMethods.has(e.method)
+            && e.args.length === 2 && e.args[0].kind === 'varRef' && extractConstInt(e.args[1]) === 1) {
+            const list = ctx.lookupVar(e.args[0].name);
+            if (list?.javaType === 'List<String>' && list.constInit?.kind === 'strSplit' && !ctx.varMutatedAsArray.has(e.args[0].name)) {
+                return `new ArrayList<>(${list.javaName}.subList(1, ${list.javaName}.size()))`;
+            }
+        }
         if (e.kind === 'arrayLit' && !e.elements.length) {
             ctx.addImport('java.util.ArrayList');
             return 'new ArrayList<String>()';
@@ -783,7 +825,7 @@ export function printCondition(ctx: JavaPrintContext, e: IRExpr, printStmtList?:
     return `((${v}) != null && !Boolean.FALSE.equals(${v}) && !"".equals(${v}))`;
 }
 
-export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: PrintStmtListFn): string {
+export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: PrintStmtListFn, asStatement = false): string {
     const baseExpr = ctx.baseExpr?.(e);
     if (baseExpr !== undefined) return baseExpr;
     switch (e.kind) {
@@ -1118,11 +1160,8 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         const ref = ensureRepeatable(ctx, e.target, 'String', t, '_s');
         return `((${ref}) != null && (${ref}).contains(${s}))`;
     }
-    case 'arrIncludes': {
-        const t = printExpr(ctx, e.target, printStmtList);
-        const item = printExpr(ctx, e.item, printStmtList);
-        return `${ctx.thisRefExpr()}.inArray(${item}, ${t})`;
-    }
+    case 'arrIncludes':
+        return printInArray(ctx, e.item, e.target, printStmtList);
     case 'dictHasKey': {
         const t = printExpr(ctx, e.target, printStmtList);
         const k = printExpr(ctx, e.key, printStmtList);
@@ -1416,6 +1455,23 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         return `((${ref}) != null ? (${ref}) : (${r}))`;
     }
     case 'methodCall':
+        if (!asStatement && e.receiver.kind === 'thisRef' && !ctx.ownMethods.has(e.method)) {
+            const [a, b] = e.args;
+            if (e.method === 'sum' && isPrimitiveNumericJavaType(sumType(ctx, e.args))) {
+                const widen = e.args.every(x => boxedJavaType(exprJavaType(ctx, x)) === 'Integer');
+                return `(${widen ? '(long) ' : ''}${printExpr(ctx, a, printStmtList)} + ${printExpr(ctx, b, printStmtList)})`;
+            }
+            if (e.method === 'inArray' && e.args.length === 2) return printInArray(ctx, a, b, printStmtList);
+            if (e.method === 'binaryConcat' && !e.args.length) return 'new byte[0]';
+            if (e.method === 'binaryLength' && e.args.length === 1 && exprJavaType(ctx, a) === 'byte[]') {
+                const bytes = printExpr(ctx, a, printStmtList);
+                return a.kind === 'varRef' ? `${bytes}.length` : `(${bytes}).length`;
+            }
+            if (e.method === 'strip' && e.args.length === 1 && exprJavaType(ctx, a) === 'String'
+                && (constantSource(ctx, a).kind === 'strLit' || (a.kind === 'varRef' && ctx.lookupVar(a.name)?.stringPattern))) {
+                return `${printExpr(ctx, a, printStmtList)}.trim()`;
+            }
+        }
         return printMethodCall(ctx, e, printStmtList);
     case 'superCall': {
         if (ctx.isWs && e.method === 'describeData') {
@@ -2174,15 +2230,11 @@ function printMethodCall(
             const witness = watchTypeArg && watchTypeArg !== 'void' ? `<${watchTypeArg}>` : '<Object>';
             return `${self}.${witness}${e.method}(${args.join(', ')})`;
         }
-        // this.sum(a, b) with two integral operands -> bind BaseExchange.sum(Long, Long) returning Long
-        if (e.method === 'sum' && e.args.length === 2) {
-            const a0 = exprJavaType(ctx, e.args[0]);
-            const a1 = exprJavaType(ctx, e.args[1]);
-            if (isIntegralJavaType(a0) && isIntegralJavaType(a1)) {
-                const s0 = coerceExpr(ctx, e.args[0], 'Long', printStmtList);
-                const s1 = a1 === 'int' ? printExpr(ctx, e.args[1], printStmtList) : coerceExpr(ctx, e.args[1], 'Long', printStmtList);
-                return `${self}.sum(${s0}, ${s1})`;
-            }
+        if (e.method === 'sum' && sumType(ctx, e.args) === 'Long' && !ctx.ownMethods.has(e.method)) {
+            const [a, b] = e.args;
+            const left = coerceExpr(ctx, a, 'Long', printStmtList);
+            const right = exprJavaType(ctx, b) === 'int' ? printExpr(ctx, b, printStmtList) : coerceExpr(ctx, b, 'Long', printStmtList);
+            return `${self}.sum(${left}, ${right})`;
         }
         // Keyed readers accept heterogeneous JSON. TS dictionary assertions must not cast their receiver.
         if (SAFE_READER.test(e.method) && e.args[0]?.kind === 'cast' && javaTypeOf(e.args[0].targetType) === 'Map<String, Object>') {
