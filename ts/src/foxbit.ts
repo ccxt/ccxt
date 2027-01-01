@@ -1869,6 +1869,22 @@ export default class foxbit extends Exchange {
         return this.safeString (statuses, status, status);
     }
 
+    parseOrderType (orderType: Str): Str {
+        if (orderType === undefined) {
+            return undefined;
+        }
+        const lowercaseType = orderType.toLowerCase ();
+        const types: Dict = {
+            'instant': 'market',
+            'stop_limit': 'limit',
+            'stop_market': 'market',
+            'trailing_stop_limit': 'limit',
+            'trailing_stop_market': 'market',
+            'oco': 'limit',
+        };
+        return this.safeString (types, lowercaseType, lowercaseType);
+    }
+
     override parseOrder (order: Dict, market: Market = undefined): Order {
         let symbol = this.safeString (order, 'market_symbol');
         let marketResolved: Market = market;
@@ -1902,7 +1918,7 @@ export default class foxbit extends Exchange {
             'lastTradeTimestamp': undefined,
             'status': this.parseOrderStatus (this.safeString (order, 'state')),
             'symbol': this.safeString (marketResolved, 'symbol'),
-            'type': this.safeStringLower (order, 'type'),
+            'type': this.parseOrderType (this.safeString (order, 'type')),
             'timeInForce': this.safeString (order, 'time_in_force'),
             'postOnly': this.safeBool (order, 'post_only'),
             'reduceOnly': undefined,
