@@ -8400,6 +8400,289 @@
                     }
                 }
             }
+        ],
+        "fetchMarkets": [
+            {
+                "description": "uta: maker and taker fees, active and created of a spot and a swap market",
+                "method": "fetchMarkets",
+                "input": [
+                    {
+                        "uta": true
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "tradeType=SPOT": {
+                        "code": "200000",
+                        "data": {
+                            "tradeType": "SPOT",
+                            "list": [
+                                {
+                                    "symbol": "BTC-USDT",
+                                    "name": "BTC-USDT",
+                                    "baseCurrency": "BTC",
+                                    "quoteCurrency": "USDT",
+                                    "market": "USDS",
+                                    "minBaseOrderSize": "0.00001",
+                                    "minQuoteOrderSize": "0.1",
+                                    "maxBaseOrderSize": "10000000000",
+                                    "maxQuoteOrderSize": "99999999",
+                                    "baseOrderStep": "0.00000001",
+                                    "quoteOrderStep": "0.000001",
+                                    "tickSize": "0.1",
+                                    "feeCurrency": "USDT",
+                                    "tradingStatus": "TradingEnabled",
+                                    "priceLimitRatio": "0.01",
+                                    "feeCategory": "classA",
+                                    "makerFeeCoefficient": "1.00",
+                                    "takerFeeCoefficient": "1.00",
+                                    "st": false,
+                                    "minFunds": "0.1",
+                                    "callauctionIsEnabled": false,
+                                    "callauctionPriceFloor": null,
+                                    "callauctionPriceCeiling": null,
+                                    "callauctionFirstStageStartTime": null,
+                                    "callauctionSecondStageStartTime": null,
+                                    "callauctionThirdStageStartTime": null,
+                                    "tradingStartTime": null,
+                                    "expiryTime": null
+                                }
+                            ]
+                        }
+                    },
+                    "tradeType=FUTURES": {
+                        "code": "200000",
+                        "data": {
+                            "tradeType": "FUTURES",
+                            "list": [
+                                {
+                                    "baseCurrency": "XBT",
+                                    "buyLimit": "50334.1",
+                                    "displayBaseCurrency": "XBT",
+                                    "name": "XBTUSDTM",
+                                    "expiryTime": null,
+                                    "f": "1.3",
+                                    "tradingStartTime": "1585555200000",
+                                    "isInverse": false,
+                                    "quoteCurrency": "USDT",
+                                    "k": "490.0000000000",
+                                    "lotSize": "1",
+                                    "maxMarketOrderSize": "1000000",
+                                    "m": "300.0000000000",
+                                    "makerFeeRate": "0.00020",
+                                    "marketStage": "NORMAL",
+                                    "marketType": "CRYPTO",
+                                    "maxLeverage": "125",
+                                    "maxBaseOrderSize": "1000000",
+                                    "maxPrice": "1000000.0000000000",
+                                    "priceLimitRatio": "0.0500000000",
+                                    "preMarketToPerpDate": null,
+                                    "mmrLevConstant": "125.00",
+                                    "mmrLimit": "0.3",
+                                    "unitSize": "0.001",
+                                    "indexSourceExchanges": [
+                                        "okex",
+                                        "binance",
+                                        "kucoin",
+                                        "bybit",
+                                        "gateio"
+                                    ],
+                                    "tradingStatus": "Open",
+                                    "symbol": "XBTUSDTM",
+                                    "takerFeeRate": "0.00060",
+                                    "tickSize": "0.1",
+                                    "settlementFeeRate": null,
+                                    "settlementTime": null,
+                                    "settlementCurrency": "USDT",
+                                    "sellLimit": "45540.4",
+                                    "indexPriceTickSize": "0.01",
+                                    "contractType": "0",
+                                    "assetClass": "CRYPTO",
+                                    "subMarketType": null,
+                                    "st": false
+                                }
+                            ]
+                        }
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "id": "BTC-USDT",
+                        "symbol": "BTC/USDT",
+                        "base": "BTC",
+                        "quote": "USDT",
+                        "settle": null,
+                        "baseId": "BTC",
+                        "quoteId": "USDT",
+                        "settleId": null,
+                        "type": "spot",
+                        "spot": true,
+                        "margin": null,
+                        "swap": false,
+                        "future": false,
+                        "option": false,
+                        "active": true,
+                        "contract": false,
+                        "linear": false,
+                        "inverse": false,
+                        "taker": null,
+                        "maker": null,
+                        "contractSize": null,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 1e-08,
+                            "price": 0.1
+                        },
+                        "limits": {
+                            "leverage": {
+                                "min": null,
+                                "max": null
+                            },
+                            "amount": {
+                                "min": 1e-05,
+                                "max": 10000000000
+                            },
+                            "price": {
+                                "min": null,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": 0.1,
+                                "max": 99999999
+                            }
+                        },
+                        "created": null,
+                        "info": {
+                            "symbol": "BTC-USDT",
+                            "name": "BTC-USDT",
+                            "baseCurrency": "BTC",
+                            "quoteCurrency": "USDT",
+                            "market": "USDS",
+                            "minBaseOrderSize": "0.00001",
+                            "minQuoteOrderSize": "0.1",
+                            "maxBaseOrderSize": "10000000000",
+                            "maxQuoteOrderSize": "99999999",
+                            "baseOrderStep": "0.00000001",
+                            "quoteOrderStep": "0.000001",
+                            "tickSize": "0.1",
+                            "feeCurrency": "USDT",
+                            "tradingStatus": "TradingEnabled",
+                            "priceLimitRatio": "0.01",
+                            "feeCategory": "classA",
+                            "makerFeeCoefficient": "1.00",
+                            "takerFeeCoefficient": "1.00",
+                            "st": false,
+                            "minFunds": "0.1",
+                            "callauctionIsEnabled": false,
+                            "callauctionPriceFloor": null,
+                            "callauctionPriceCeiling": null,
+                            "callauctionFirstStageStartTime": null,
+                            "callauctionSecondStageStartTime": null,
+                            "callauctionThirdStageStartTime": null,
+                            "tradingStartTime": null,
+                            "expiryTime": null
+                        }
+                    },
+                    {
+                        "id": "XBTUSDTM",
+                        "symbol": "BTC/USDT:USDT",
+                        "base": "BTC",
+                        "quote": "USDT",
+                        "settle": "USDT",
+                        "baseId": "XBT",
+                        "quoteId": "USDT",
+                        "settleId": "USDT",
+                        "type": "swap",
+                        "spot": false,
+                        "margin": false,
+                        "swap": true,
+                        "future": false,
+                        "option": false,
+                        "active": true,
+                        "contract": true,
+                        "linear": true,
+                        "inverse": false,
+                        "taker": 0.0006,
+                        "maker": 0.0002,
+                        "contractSize": 0.001,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 1,
+                            "price": 0.1
+                        },
+                        "limits": {
+                            "leverage": {
+                                "min": null,
+                                "max": 125
+                            },
+                            "amount": {
+                                "min": null,
+                                "max": 1000000
+                            },
+                            "price": {
+                                "min": null,
+                                "max": 1000000
+                            },
+                            "cost": {
+                                "min": null,
+                                "max": null
+                            }
+                        },
+                        "created": 1585555200000,
+                        "info": {
+                            "baseCurrency": "XBT",
+                            "buyLimit": "50334.1",
+                            "displayBaseCurrency": "XBT",
+                            "name": "XBTUSDTM",
+                            "expiryTime": null,
+                            "f": "1.3",
+                            "tradingStartTime": "1585555200000",
+                            "isInverse": false,
+                            "quoteCurrency": "USDT",
+                            "k": "490.0000000000",
+                            "lotSize": "1",
+                            "maxMarketOrderSize": "1000000",
+                            "m": "300.0000000000",
+                            "makerFeeRate": "0.00020",
+                            "marketStage": "NORMAL",
+                            "marketType": "CRYPTO",
+                            "maxLeverage": "125",
+                            "maxBaseOrderSize": "1000000",
+                            "maxPrice": "1000000.0000000000",
+                            "priceLimitRatio": "0.0500000000",
+                            "preMarketToPerpDate": null,
+                            "mmrLevConstant": "125.00",
+                            "mmrLimit": "0.3",
+                            "unitSize": "0.001",
+                            "indexSourceExchanges": [
+                                "okex",
+                                "binance",
+                                "kucoin",
+                                "bybit",
+                                "gateio"
+                            ],
+                            "tradingStatus": "Open",
+                            "symbol": "XBTUSDTM",
+                            "takerFeeRate": "0.00060",
+                            "tickSize": "0.1",
+                            "settlementFeeRate": null,
+                            "settlementTime": null,
+                            "settlementCurrency": "USDT",
+                            "sellLimit": "45540.4",
+                            "indexPriceTickSize": "0.01",
+                            "contractType": "0",
+                            "assetClass": "CRYPTO",
+                            "subMarketType": null,
+                            "st": false
+                        }
+                    }
+                ]
+            }
         ]
     }
 }
