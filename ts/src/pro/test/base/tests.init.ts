@@ -4,6 +4,7 @@ import testWsCache from "./test.cache.js";
 import testWsCacheNative from "./test.cacheNative.js";
 import testWsSingleFlight from "./test.singleFlight.js";
 import testWsSingleFlightWiring from "./test.singleFlightWiring.js";
+import testBitvavoOrderBookReconnect from "./test.orderBookReconnect.bitvavo.js";
 import testWsKeepAliveTimeout from "./test.keepAliveTimeout.js";
 import testWsClientThrottleWiring from "./test.clientThrottleWiring.js";
 import testBingxOrderFreshness from "./test.bingxOrderFreshness.js";
@@ -20,6 +21,7 @@ async function testBaseWs () {
     // todo : testWsClose ();
     await testWsSingleFlight ();
     await testWsSingleFlightWiring ();
+    await testBitvavoOrderBookReconnect ();
     await testWsKeepAliveTimeout ();
     await testWsClientThrottleWiring ();
     await testHyperliquidPendingUnsubscribe ();
