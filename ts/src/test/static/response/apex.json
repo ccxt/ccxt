@@ -9278,6 +9278,77 @@
                     }
                 }
             }
+        ],
+        "fetchTicker": [
+            {
+                "description": "swap ticker, price24hPcnt is a fraction",
+                "method": "fetchTicker",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "fundingRate": "0.0000125",
+                            "highPrice24h": "48445.4",
+                            "indexPrice": "48238.62",
+                            "lastPrice": "48233.3",
+                            "lowPrice24h": "46136.7",
+                            "nextFundingTime": "2026-12-24T13:00:00Z",
+                            "openInterest": "1543.37",
+                            "oraclePrice": "",
+                            "markPrice": "48235.3",
+                            "predictedFundingRate": "0.0000125",
+                            "price24hPcnt": "0.0184052059052059",
+                            "symbol": "BTCUSDT",
+                            "tradeCount": "",
+                            "turnover24h": "250255901.6642",
+                            "volume24h": "5290.852"
+                        }
+                    ],
+                    "timeCost": 491
+                },
+                "parsedResponse": {
+                    "symbol": "BTC/USDT:USDT",
+                    "timestamp": null,
+                    "datetime": null,
+                    "high": 48445.4,
+                    "low": 46136.7,
+                    "bid": null,
+                    "bidVolume": null,
+                    "ask": null,
+                    "askVolume": null,
+                    "vwap": 47299.73578247889,
+                    "open": 47361.6,
+                    "close": 48233.3,
+                    "last": 48233.3,
+                    "previousClose": null,
+                    "change": 871.6999999999997,
+                    "percentage": 1.84052059052059,
+                    "average": 47797.4,
+                    "baseVolume": 5290.852,
+                    "quoteVolume": 250255901.6642,
+                    "markPrice": 48235.3,
+                    "indexPrice": 48238.62,
+                    "info": {
+                        "fundingRate": "0.0000125",
+                        "highPrice24h": "48445.4",
+                        "indexPrice": "48238.62",
+                        "lastPrice": "48233.3",
+                        "lowPrice24h": "46136.7",
+                        "nextFundingTime": "2026-12-24T13:00:00Z",
+                        "openInterest": "1543.37",
+                        "oraclePrice": "",
+                        "markPrice": "48235.3",
+                        "predictedFundingRate": "0.0000125",
+                        "price24hPcnt": "0.0184052059052059",
+                        "symbol": "BTCUSDT",
+                        "tradeCount": "",
+                        "turnover24h": "250255901.6642",
+                        "volume24h": "5290.852"
+                    }
+                }
+            }
         ]
     }
 }
