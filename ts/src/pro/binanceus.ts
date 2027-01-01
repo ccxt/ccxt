@@ -24,6 +24,9 @@ export default class binanceus extends binance {
                 'api': {
                     'ws': {
                         'spot': 'wss://stream.binance.us:9443/ws',
+                        'ws-api': {
+                            'spot': 'wss://ws-api.binance.us:443/ws-api/v3',
+                        },
                     },
                     'web': 'https://www.binance.us',
                     'sapi': 'https://api.binance.us/sapi/v1',

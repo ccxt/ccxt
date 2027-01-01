@@ -1339,6 +1339,10 @@ class BaseExchange {
         if ($camelcase == 'fetchADLRank') {
             return 'fetch_adl_rank';
         }
+        // handle edgecase: fetchOHLCVWs -> fetch_ohlcv_ws
+        if ($camelcase == 'fetchOHLCVWs') {
+            return 'fetch_ohlcv_ws';
+        }
         if ($camelcase == 'fetchPositionADLRank') {
             return 'fetch_position_adl_rank';
         }
