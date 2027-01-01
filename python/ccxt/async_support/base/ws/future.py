@@ -100,6 +100,7 @@ class Future(asyncio.Future):
 class SharedFuture(Future):
 
     def __await__(self):
-        # callers must await this directly, so that each one gets its own mirror
-        # and a cancelled caller does not cancel the login for the others
+        # Await directly so cancellation affects only the caller's mirror.
+        # gather, ensure_future, shield and wait_for (Python <= 3.11) bypass
+        # this method when given the shared future instead of a coroutine.
         return Future.race([self]).__await__()
