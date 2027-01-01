@@ -1262,6 +1262,11 @@ export default class blofin extends Exchange {
         }
         const market = this.market (symbol);
         const [ paginate, query ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
+        const isSpot = this.safeBool (market, 'spot', false);
+        const price = this.safeString (query, 'price');
+        if (isSpot && (price !== undefined)) {
+            throw new NotSupported (this.id + ' fetchOHLCV() does not support mark or index candles for spot markets');
+        }
         if (paginate) {
             return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, since, limit, timeframe, query, 100) as OHLCV[];
         }
@@ -1280,11 +1285,9 @@ export default class blofin extends Exchange {
         if (until !== undefined) {
             request['after'] = until;
         }
-        const isSpot = this.safeBool (market, 'spot', false);
         if (isSpot) {
             request['instType'] = 'SPOT';
         }
-        const price = this.safeString (query, 'price');
         const requestParams = this.extend (request, this.omit (query, [ 'until', 'price' ]));
         let data: List = [];
         if (isSpot) {
