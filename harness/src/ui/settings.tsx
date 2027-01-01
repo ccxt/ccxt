@@ -578,10 +578,11 @@ function General() {
   return (
     <>
       {!custom && <Group label="Appearance"><div className="segments wide">{(['dark', 'light', 'system'] as ThemeChoice[]).map((t) => <button type="button" key={t} aria-pressed={!look && theme === t} onClick={() => { setTheme(t); choose(t); if (look) void call('clearLook'); }}>{t === 'dark' ? 'Dark' : t === 'light' ? 'Light' : 'Follow system'}</button>)}</div>{look && <small>The AI's look “{look.name}” is on. Choose one of these to leave it.</small>}</Group>}
+      <h4>While the app is open</h4>
+      <label className="check"><input type="checkbox" checked={settings.keepAwake ?? true} onChange={(e) => void call('saveRunning', { awake: e.target.checked })} /><span>Keep the computer awake<small>So strategies, alerts and check-ins go on while you are away. The screen can still turn off. Closing the lid of a laptop puts it to sleep anyway, and on battery this uses more power</small></span></label>
       <Field label="Times an hour the AI may wake itself" hint="Watches can start the AI while you are away, and each wake uses your AI credit. Check-ins count too, so 0 also stops those. Strategies do not count: they run without the AI."><input className="num" inputMode="numeric" value={wakes} onChange={(e) => setWakes(e.target.value)} onBlur={() => void call('saveWakes', { value: wakes })} /></Field>
       <h4>Strategies</h4>
       <label className="check"><input type="checkbox" checked={settings.resumeStrategies ?? false} onChange={(e) => void call('saveRunning', { resume: e.target.checked })} /><span>Start running strategies again when the app opens<small>After a restart or an update, once prices and accounts answer. The market may have moved in between. Trading that was halted stays halted</small></span></label>
-      <label className="check"><input type="checkbox" checked={settings.keepAwake ?? false} onChange={(e) => void call('saveRunning', { awake: e.target.checked })} /><span>Keep the computer awake while a strategy runs<small>The screen can still turn off. Closing the lid of a laptop puts it to sleep anyway</small></span></label>
       <UpdateStatus />
       {countsUsage && <><h4>Privacy</h4><label className="check"><input type="checkbox" checked={settings.usage?.allowed ?? false} onChange={(e) => void call('saveUsage', { allowed: e.target.checked })} /><span>Send anonymous usage counts<small>{COUNTED} Turning this off deletes the random number.</small></span></label></>}
       <h4>Playbooks</h4>

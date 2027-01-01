@@ -132,6 +132,6 @@ npm run test:app     # the real app, with a scripted model (Linux server: xvfb-r
 - On a Mac, a build without an Apple Developer ID counts as a new app after each update, so macOS asks for the password once. Choose Always Allow.
 - The journal uses average cost for each trader, so its split can differ from an exchange that uses first in, first out. Coins you sent in or held before have no known cost: selling them is listed as missing, not counted as profit.
 - Some sites, such as Twitch and many news pages, refuse to be shown inside another app. Allowing them does not change that.
-- When the app restarts, strategies stay stopped until you start them, unless you turn on Settings, General, Start running strategies again. The same page can keep the computer awake while a strategy runs. A closed laptop lid still puts it to sleep.
+- When the app restarts, strategies stay stopped until you start them, unless you turn on Settings, General, Start running strategies again. The app keeps the computer awake while it is open, also with its window closed; Settings, General, Keep the computer awake turns that off. A closed laptop lid still puts it to sleep.
 - OKX includes open profit in its balances, and the app takes it out so that it counts once. Other exchanges that do the same show open profit twice in the value of the account.
 - Two-exchange arbitrage needs money already on both exchanges. The app does not move funds.

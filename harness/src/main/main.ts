@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, Notification, powerSaveBlocker, protocol, session, shell, Tray, utilityProcess, type UtilityProcess } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { PanelSpec, Settings, StrategyView } from '../shared/types';
+import type { PanelSpec, Settings } from '../shared/types';
 import { PanelNetwork } from './network';
 import { panelCsp, panelDocument } from './panel';
 import { proxyUrl, routeOther } from '../engine/proxy';
@@ -41,7 +41,6 @@ let reopen = false;
 let nextId = 1;
 let panels: PanelSpec[] = [];
 let settings: Settings | undefined;
-let running = false;
 let awake: number | undefined;
 const network = new PanelNetwork({
   access: () => settings?.panelAccess,
@@ -56,9 +55,9 @@ function useSettings(next: Settings) {
   if (changed) network.reset();
   stayAwake();
 }
-/** The screen may go dark, but the computer does not go to sleep by itself. Closing the lid still does it. */
+/** As long as the app is open, unless the user turned it off. The screen may go dark, and closing the lid still puts a laptop to sleep. */
 function stayAwake() {
-  const wanted = running && Boolean(settings?.keepAwake);
+  const wanted = settings !== undefined && settings.keepAwake !== false;
   if (wanted === (awake !== undefined)) return;
   if (awake !== undefined) powerSaveBlocker.stop(awake);
   awake = wanted ? powerSaveBlocker.start('prevent-app-suspension') : undefined;
@@ -77,10 +76,6 @@ function startEngine() {
     if (message.event) {
       if (message.event === 'panels') panels = message.payload;
       if (message.event === 'settings') useSettings(message.payload);
-      if (message.event === 'strategies') {
-        running = message.payload.some((s: StrategyView) => s.status === 'running');
-        stayAwake();
-      }
       if (message.event === 'notice') notify(message.payload.title, message.payload.text, message.payload.level === 'critical');
       if (message.event === 'attention') notify(message.payload.kind ? 'Your approval is needed' : 'Your AI needs you', message.payload.title, true);
       win?.webContents.send('event', message.event, message.payload);
@@ -94,8 +89,6 @@ function startEngine() {
   child.on('exit', (code) => {
     for (const w of waiting.values()) w.reject(new Error('The trading engine stopped'));
     waiting.clear();
-    running = false;
-    stayAwake();
     if (quitting) return;
     notify('The trading engine stopped', `It exited with code ${code} and is restarting. ${settings?.resumeStrategies ? 'Strategies start again once prices and accounts answer.' : 'Strategies stay stopped until you start them again.'}`, true);
     setTimeout(startEngine, 1500);

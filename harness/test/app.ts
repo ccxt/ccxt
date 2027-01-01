@@ -657,28 +657,36 @@ await step('everything is there after a restart, with strategies stopped', async
   await app.close();
   return persistent ? 'saved keys were read back' : 'no keyring here, so keys were not saved';
 });
-await step('if the user chose it, strategies start again with the app, and keep the computer awake', async () => {
+await step('if the user chose it, strategies start again with the app, and the computer stays awake unless the user says no', async () => {
   const awake = () => app.evaluate(({ powerSaveBlocker }) => [0, 1, 2, 3].some((i) => powerSaveBlocker.isStarted(i)));
   ({ app, page, problems } = await launch());
   await page.locator('.widget').first().waitFor({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'General' }).click();
   await page.getByLabel(/Start running strategies again/).click();
-  await page.getByLabel(/Keep the computer awake/).click();
   await page.locator('input:checked').nth(1).waitFor();
   await shot('23-general');
-  await page.keyboard.press('Escape');
+  const keep = page.getByLabel(/Keep the computer awake/);
+  assert.equal(await keep.isChecked(), true);
+  assert.equal(await awake(), true);
+  await keep.click();
+  await page.waitForTimeout(500);
+  assert.equal(await keep.isChecked(), false);
   assert.equal(await awake(), false);
+  await page.keyboard.press('Escape');
   await page.evaluate(async () => { const s = await window.harness.call('snapshot') as any; await window.harness.call('strategyStart', { id: s.strategies.find((x: any) => x.name === 'ETH trend').id }); });
   await page.waitForTimeout(500);
-  assert.equal(await awake(), true);
+  assert.equal(await awake(), false);
   await app.close();
   ({ app, page, problems } = await launch());
   const running = () => page.evaluate(async () => ((await window.harness.call('snapshot')) as any).strategies.filter((x: any) => x.status === 'running').map((x: any) => x.name));
   const from = Date.now();
   while (!(await running()).length && Date.now() - from < 60_000) await page.waitForTimeout(300);
   assert.deepEqual(await running(), ['ETH trend']);
-  await page.waitForTimeout(500); // the engine tells the window about strategies up to five times a second
+  await page.waitForTimeout(500);
+  assert.equal(await awake(), false);
+  await page.evaluate(() => window.harness.call('saveRunning', { awake: true }));
+  await page.waitForTimeout(500);
   assert.equal(await awake(), true);
   const note = `started again after ${((Date.now() - from) / 1000).toFixed(1)} s`;
   await app.close();

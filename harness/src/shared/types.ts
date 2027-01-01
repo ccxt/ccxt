@@ -505,7 +505,7 @@ export interface Settings {
   halted?: { time: number; reason: string; by: string };
   /** Start the strategies that were running again when the app opens. Off unless the user turns it on. */
   resumeStrategies?: boolean;
-  /** Keep the computer from going to sleep while a strategy runs. */
+  /** Keep the computer from going to sleep while the app is open. On unless the user turns it off, so only false means off. */
   keepAwake?: boolean;
   telegram?: TelegramSettings;
   /** Tools that are not marked read-only, but that the user lets a feed window call again and again. */
