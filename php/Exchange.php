@@ -1068,6 +1068,11 @@ class BaseExchange {
     }
 
     public function urlencode_nested($array) {
+        array_walk_recursive($array, function (&$value) {
+            if (is_bool($value)) {
+                $value = var_export($value, true);
+            }
+        });
         return str_replace(array('%5B', '%5D'), array('[', ']'), $this->urlencode($array));
     }
 
