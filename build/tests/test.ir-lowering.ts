@@ -308,3 +308,29 @@ test('Rust keeps the type of an error held in a variable, whatever its class nam
         assert.match(out, new RegExp(`error: ExchangeError = ${ctor}\\(`), cls);
     }
 });
+
+test('removeRepeatedElementsFromArray can be called from an exchange class in C#, Rust and Java', () => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        import Exchange from '../base/Exchange.js';
+        import type { List } from '../base/types.js';
+        export default class demo extends Exchange {
+            dedupeById(first: List, second: List): List {
+                const rows = this.removeRepeatedElementsFromArray (this.arrayConcat (first, second), false);
+                return this.sortBy (rows, 'timestamp');
+            }
+            dedupeDefault(rows: List): List {
+                return this.removeRepeatedElementsFromArray (rows);
+            }
+        }`, 'ts/src/virtual.ts');
+    const mod = lowerSourceFile(sourceFile, checker, { strict: true });
+    const cs = new CSharpPrinter().printModule(mod);
+    assert.match(cs, /List<object> rows = this\.removeRepeatedElementsFromArray\(this\.arrayConcat\(.*\), false\);/);
+    assert.doesNotMatch(cs, /List<T>/);
+    const rust = new RustPrinter().printModule(mod);
+    assert.match(rust, /remove_repeated_elements_from_array\(.*, &\[Value::from\(false\)\]\)/);
+    assert.match(rust, /remove_repeated_elements_from_array\(.*, &\[\]\)/);
+    // the omitted flag must match the default declared in Exchange.ts
+    const java = new JavaPrinter().printModule(mod);
+    assert.match(java, /removeRepeatedElementsFromArray\(.*, false\)/);
+    assert.match(java, /removeRepeatedElementsFromArray\(rows, true\)/);
+});

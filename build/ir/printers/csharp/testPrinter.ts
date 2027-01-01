@@ -424,7 +424,7 @@ export class CSharpTestPrinter {
         if (m === 'sum' && operands.length === 2 && operands.every(x => numeric(x.type))) type = operands.some(x => x.type.startsWith('double')) ? 'double' : 'long';
         if (m === 'omit' && map(operands[0].type)) type = DICT;
         if (m === 'omitZero' && operands[0].type === 'string') type = 'string';
-        if (m === 'removeRepeatedElementsFromArray') type = `IList<${inner(operands[0].type)}>`;
+        if (m === 'removeRepeatedElementsFromArray') type = `List<${inner(operands[0].type)}>`;
         if (m === 'safeIntegerProduct2' && args.length === 5 || m === 'safeIntegerProductN' && args.length === 4) type = 'object';
         const call = `${r.code}.${method}(${operands.map((x, i) => as(x, params[i])).join(', ')})`;
         return value(call, type);

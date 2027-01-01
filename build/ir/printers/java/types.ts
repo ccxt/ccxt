@@ -463,7 +463,7 @@ export const BASE_CALL_PADS: Record<string, BaseCallPadSpec> = {
     parseWsTrades: { arity: 5, defaults: { 1: 'null', 2: 'null', 3: 'null', 4: 'new HashMap<String, Object>()' }, paramTypes: { 1: 'Map<String, Object>', 2: 'Long', 3: 'Long', 4: 'Map<String, Object>' } },
     reduceFeesByCurrency: { arity: 1, defaults: {}, paramTypes: { 0: 'List<Object>' } },
     removeKeysFromDict: { arity: 2, defaults: {}, paramTypes: { 0: 'Map<String, Object>' } },
-    removeRepeatedElementsFromArray: { arity: 2, defaults: { 1: 'false' }, paramTypes: { 0: 'List<Object>', 1: 'Boolean' } },
+    removeRepeatedElementsFromArray: { arity: 2, defaults: { 1: 'true' }, paramTypes: { 0: 'List<Object>', 1: 'Boolean' } },
     request: { arity: 5, defaults: { 1: 'new ArrayList<String>(Arrays.asList("public"))', 2: '"GET"', 3: 'new HashMap<String, Object>()', 4: 'new HashMap<String, Object>()' }, paramTypes: { 0: 'String', 1: 'List<String>', 4: 'Map<String, Object>' } },
     requireValue: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 1: 'String' } },
     rlpEncodeBytes: { arity: 1, defaults: {}, paramTypes: { 0: 'String' } },

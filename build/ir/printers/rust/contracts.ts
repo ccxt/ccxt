@@ -1259,6 +1259,7 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     arraySlice: { fixedArgs: ['rows', 'val'], restKind: 'slice_val', retTy: 'List' },
     toArray: { rustName: 'to_array_t', fixedArgs: ['into_val'], retTy: 'List' },
     unique: { fixedArgs: ['val'], retTy: 'Value' },
+    removeRepeatedElementsFromArray: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
     // Exchange::sum has no fixed operand, even for one or two TS arguments.
     sum: { fixedArgs: [], restKind: 'slice_ref_val', retTy: 'Value' },
 
