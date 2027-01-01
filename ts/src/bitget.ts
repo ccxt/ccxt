@@ -5005,7 +5005,7 @@ export default class bitget extends Exchange {
         let calculatedEndTime: Int = now;
         if (since !== undefined) {
             request['startTime'] = since;
-            if ((until === undefined) || limitDefined) {
+            if (until === undefined) {
                 const sinceEndTime: int = this.sum (since, recentDuration);
                 calculatedEndTime = sinceEndTime;
                 if (since > now - recentDuration) {
@@ -5018,7 +5018,7 @@ export default class bitget extends Exchange {
             }
         }
         if (until !== undefined) {
-            const untilEndTime: int = (until > calculatedEndTime) ? calculatedEndTime : until;
+            const untilEndTime: int = (until > now) ? now : until;
             calculatedEndTime = untilEndTime;
             request['endTime'] = untilEndTime;
             if (since === undefined) {
