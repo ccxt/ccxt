@@ -1680,7 +1680,7 @@ class aster(Exchange, ImplicitAPI):
 
     async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-        get the list of most recent trades for a particular symbol
+        fetches recent trades or aggregate trades for a historical range
 
         https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-list
         https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-aggregated
@@ -1691,6 +1691,8 @@ class aster(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest trade to fetch
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [params.until]: timestamp in ms of the latest trade to fetch
+        :param int [params.fromId]: inclusive aggregate trade ID to start from
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
         if self.markets is None:
@@ -1701,17 +1703,15 @@ class aster(Exchange, ImplicitAPI):
         }
         if limit is not None:
             request['limit'] = min(limit, 1000)
-        sinceDefined = since is not None
-        untilDefined = ('until' in params)
-        if sinceDefined:
+        if since is not None:
             request['startTime'] = since
-        paramsUntil = params
-        if untilDefined:
-            request, paramsUntil = self.handle_until_option('endTime', request, params)
-        query = self.extend(request, paramsUntil)
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
+        query = self.extend(requestUntil, paramsUntil)
+        hasTimeRange = (self.safe_integer_2(query, 'startTime', 'endTime') is not None)
+        fromId = self.safe_string(query, 'fromId')
         swap = market['swap']
         # use historical endpoint for targeted requests
-        if sinceDefined:
+        if hasTimeRange or (fromId is not None):
             trades = await self.fapiPublicGetV3AggTrades(query) if (swap) else await self.sapiPublicGetV3AggTrades(query)
             #
             # both FAPI and SAPI have same response format
@@ -2294,7 +2294,7 @@ class aster(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest funding rate to fetch
         :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: timestamp in ms of the latest funding rate
+        :param int [params.until]: inclusive timestamp in ms of the latest funding rate, returns the last rates up to this time when since is omitted
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if self.markets is None:
@@ -2309,7 +2309,37 @@ class aster(Exchange, ImplicitAPI):
         if limit is not None:
             request['limit'] = min(limit, 1000)
         requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
-        response = await self.fapiPublicGetV3FundingRate(self.extend(requestUntil, paramsUntil))
+        query = self.extend(requestUntil, paramsUntil)
+        startTime = self.safe_integer(query, 'startTime')
+        endTime = self.number_to_string(self.safe_integer(query, 'endTime'))
+        resultLimit = Precise.string_min(self.number_to_string(self.safe_integer(query, 'limit', 100)), '1000')
+        if (startTime is None) and Precise.string_ge(endTime, '0') and Precise.string_gt(resultLimit, '0'):
+            # Aster returns the earliest rows in a bounded window. Scan windows backwards.
+            eightHours = '28800000'
+            window = Precise.string_mul(Precise.string_add(resultLimit, '1'), eightHours)
+            rows = []
+            # Aster treats endTime=0 as unbounded and would return the most recent rates.
+            while Precise.string_gt(endTime, '0'):
+                windowStart = Precise.string_max('0', Precise.string_sub(endTime, window))
+                query['limit'] = 1000
+                query['startTime'] = self.parse_to_int(windowStart)
+                query['endTime'] = self.parse_to_int(endTime)
+                page = await self.fapiPublicGetV3FundingRate(query)
+                pageLength = len(page)
+                if (pageLength >= 1000) and Precise.string_lt(windowStart, endTime):
+                    # A capped page may omit later rows. Retry a smaller window at the same end.
+                    window = Precise.string_div(Precise.string_sub(endTime, windowStart), '2', 0)
+                else:
+                    rows = (page + rows)
+                    rowsLength = len(rows)
+                    excess = Precise.string_sub(self.number_to_string(rowsLength), resultLimit)
+                    if Precise.string_ge(excess, '0'):
+                        rows = rows[self.parse_to_int(excess):]
+                        break
+                    endTime = Precise.string_sub(windowStart, '1')
+                    window = Precise.string_max('1', Precise.string_mul(window, '2'))
+            return self.parse_funding_rate_histories(rows, market)
+        response = await self.fapiPublicGetV3FundingRate(query)
         #
         #     [
         #         {

@@ -1802,9 +1802,21 @@ class okx(ccxt.async_support.okx):
             'instType': 'ANY',
         }
         newPositions = await self.subscribe_multiple('private', 'positions', symbolsNormalized, self.extend(request, params))
-        if self.newUpdates:
-            return newPositions
-        return self.filter_by_symbols_since_limit(self.positions, symbolsNormalized, since, limit, True)
+        # one socket read can carry several position pushes, and only the first one
+        # resolves the pending future, so read every row cached since the last call
+        # (as watchOrders does) rather than the rows of the resolving push alone
+        positionsCache = self.positions
+        if self.newUpdates and (positionsCache is not None):
+            if self.is_empty(newPositions):
+                # a push without position rows appended nothing, while the cache's
+                # update count still holds the last call's rows
+                return newPositions
+            # the update count spans every symbol, so take the new rows before the symbol filter
+            newRowsCount = positionsCache.getLimit(None, None)
+            newRows = self.filter_by_since_limit(positionsCache, None, newRowsCount, 'timestamp', True)
+            symbolRows = self.filter_by_array(newRows, 'symbol', symbolsNormalized, False)
+            return self.filter_by_since_limit(symbolRows, since, limit, 'timestamp', True)
+        return self.filter_by_symbols_since_limit(positionsCache, symbolsNormalized, since, limit, True)
 
     def handle_positions(self, client: Client, message: dict):
         #

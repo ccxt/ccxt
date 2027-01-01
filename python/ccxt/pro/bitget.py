@@ -1345,7 +1345,8 @@ class bitget(ccxt.async_support.bitget):
         args = {
             'instType': instType,
         }
-        messageHash = self.safe_string(args, 'instType', '') + ':positions' + messageHash
+        instTypeValue = self.safe_string(args, 'instType', '')
+        messageHash = instTypeValue + ':positions' + messageHash
         topicOrChannel = 'channel'
         if uta:
             topicOrChannel = 'topic'
@@ -1360,10 +1361,17 @@ class bitget(ccxt.async_support.bitget):
             })
         if not uta:
             args['instId'] = 'default'
-        newPositions = await self.watch_private(uta, messageHash, subscriptionHash, args, paramsRequest)
+        await self.watch_private(uta, messageHash, subscriptionHash, args, paramsRequest)
+        # Only the first push in a socket read resolves the future. Read the cache
+        # after waking so we also see later pushes, including replacement snapshots.
+        positionsCache = self.positionsByType[instTypeValue]
         if self.newUpdates:
-            return newPositions
-        return self.filter_by_symbols_since_limit(newPositions, symbolsNormalized, since, limit, True)
+            # the update count spans every symbol, so take the new rows before the symbol filter
+            newRowsCount = positionsCache.getLimit(None, None)
+            newRows = self.filter_by_since_limit(positionsCache, None, newRowsCount, 'timestamp', True)
+            symbolRows = self.filter_by_array(newRows, 'symbol', symbolsNormalized, False)
+            return self.filter_by_since_limit(symbolRows, since, limit, 'timestamp', True)
+        return self.filter_by_symbols_since_limit(positionsCache, symbolsNormalized, since, limit, True)
 
     def handle_positions(self, client: Client, message: dict):
         #
@@ -1449,6 +1457,9 @@ class bitget(ccxt.async_support.bitget):
             self.positionsByType[instType] = ArrayCacheBySymbolBySide()
         cache = self.positionsByType[instType]
         rawPositions = self.safe_list(message, 'data', [])
+        if self.newUpdates and (action == 'update') and self.is_empty(rawPositions):
+            # Without an append the cache still counts the previous batch. An empty snapshot, in contrast, clears it.
+            return
         newPositions = []
         for i in range(0, len(rawPositions)):
             rawPosition = rawPositions[i]

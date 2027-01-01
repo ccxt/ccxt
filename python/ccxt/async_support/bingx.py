@@ -2234,7 +2234,9 @@ class bingx(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch (max 1000)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest funding rate to fetch
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate backwards from params.until (or the latest record) using funding timestamps, independently of the settlement interval
+        :param int [params.paginationCalls]: maximum number of requests when paginating (default 10); without since, pagination can use the full budget even when limit is small
+        :param str [params.paginationDirection]: ignored, funding rate history always paginates backwards
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if symbol is None:
@@ -2246,7 +2248,17 @@ class bingx(Exchange, ImplicitAPI):
             raise NotSupported(self.id + ' fetchFundingRateHistory() is not supported for inverse swap markets')
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchFundingRateHistory', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_deterministic('fetchFundingRateHistory', symbol, since, limit, '8h', paramsPaginate)
+            # The endpoint returns the latest records in a range; settlement intervals can change over time.
+            until = self.safe_integer_n(paramsPaginate, ['endTime', 'until', 'untill', 'till'])
+            paramsOmitted = self.omit(paramsPaginate, ['endTime', 'until', 'untill', 'till'])
+            paramsDynamic = self.extend(paramsOmitted, {
+                'paginationDirection': 'backward',
+            })
+            if until is not None:
+                paramsDynamic = self.extend(paramsDynamic, {
+                    'until': until,
+                })
+            return await self.fetch_paginated_call_dynamic('fetchFundingRateHistory', symbol, since, limit, paramsDynamic, 1000)
         request = {
             'symbol': market['id'],
         }
