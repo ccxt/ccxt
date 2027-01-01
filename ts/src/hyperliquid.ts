@@ -5622,8 +5622,8 @@ export default class hyperliquid extends Exchange {
         for (let i = 0; i < records.length; i++) {
             const record = records[i];
             if (this.safeString (record, 'type') === 'vaultDeposit') {
-                const deltaVault: string = this.safeString (this.safeDict (record, 'delta', {}), 'vault', '');
-                if (deltaVault === '0x' + vaultAddress) {
+                const deltaVault: string = this.safeStringLower (this.safeDict (record, 'delta', {}), 'vault', '');
+                if (deltaVault === '0x' + vaultAddress.toLowerCase ()) {
                     deposits.push (record);
                 }
             }
@@ -5689,8 +5689,8 @@ export default class hyperliquid extends Exchange {
         for (let i = 0; i < records.length; i++) {
             const record = records[i];
             if (this.safeString (record, 'type') === 'vaultWithdraw') {
-                const deltaVault: string = this.safeString (this.safeDict (record, 'delta', {}), 'vault', '');
-                if (deltaVault === '0x' + vaultAddress) {
+                const deltaVault: string = this.safeStringLower (this.safeDict (record, 'delta', {}), 'vault', '');
+                if (deltaVault === '0x' + vaultAddress.toLowerCase ()) {
                     withdrawals.push (record);
                 }
             }
