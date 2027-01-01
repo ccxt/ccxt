@@ -5650,7 +5650,6 @@ export default class bybit extends Exchange {
         const [ type, paramsValue ] = this.getBybitType ('fetchCanceledAndClosedOrders', market, paramsPaginate);
         request['category'] = type;
         const isTrigger = this.safeBool2 (paramsValue, 'trigger', 'stop', false);
-        const paramsOmitted: Dict = this.omit (paramsValue, [ 'trigger', 'stop' ]);
         if (isTrigger) {
             request['orderFilter'] = 'StopOrder';
         }
@@ -5660,13 +5659,13 @@ export default class bybit extends Exchange {
         if (since !== undefined) {
             request['startTime'] = since;
         }
-        const until = this.safeInteger (paramsOmitted, 'until'); // unified in milliseconds
-        const endTime = this.safeInteger (paramsOmitted, 'endTime', until); // exchange-specific in milliseconds
-        const paramsOmitted2: Dict = this.omit (paramsOmitted, [ 'endTime', 'until' ]);
-        if (endTime !== undefined) {
-            request['endTime'] = endTime;
+        const until = this.safeInteger (paramsValue, 'until');
+        if (until !== undefined) {
+            request['endTime'] = until;
         }
-        const response = await this.privateGetV5OrderHistory (this.extend (request, paramsOmitted2));
+        request['orderStatus'] = 'Filled,Cancelled,Deactivated,Rejected';
+        const paramsOmitted: Dict = this.omit (paramsValue, [ 'until', 'trigger', 'stop' ]);
+        const response = await this.privateGetV5OrderHistory (this.extend (request, paramsOmitted));
         //
         //     {
         //         "retCode": 0,
