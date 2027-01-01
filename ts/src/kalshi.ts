@@ -1038,7 +1038,8 @@ export default class kalshi extends Exchange {
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const endpoint = '/trade-api/v2/margin/' + this.implodeParams (path, params);
         const hostKey = (method === 'GET') ? 'restRead' : 'rest';
-        let url = this.safeString (this.urls['api'], hostKey, '') + endpoint;
+        const restUrl = this.safeString (this.urls['api'], 'rest', '');
+        let url = this.safeString (this.urls['api'], hostKey, restUrl) + endpoint;
         const query = this.omit (params, this.extractParams (path));
         let body: Str = undefined;
         let headers: Dict = {};
