@@ -1,0 +1,69 @@
+---
+title: "How to keep a Binance trade journal without duplicates in Python"
+description: "Use CCXT fetch_my_trades in Python on Binance. Use a compound key of market and exchange trade ID."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, portfolio]
+---
+
+Use a compound key of market and exchange trade ID. Replaying a page after a restart should insert only previously unseen fills.
+
+In CCXT, `fetch_my_trades` returns individual fills associated with your account.
+
+## Run the example
+
+Save the code as `example.py`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. Use a read-only key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import json
+import os
+import sqlite3
+import time
+
+import ccxt
+
+exchange = ccxt.binance(
+    {"apiKey": os.environ["BINANCE_API_KEY"], "secret": os.environ["BINANCE_SECRET"]}
+)
+symbol = "BTC/USDT"
+db = sqlite3.connect("journal.db")
+db.execute(
+    "CREATE TABLE IF NOT EXISTS fills (venue TEXT,pair TEXT,id TEXT,data TEXT,PRIMARY KEY(venue,pair,id))"
+)
+while True:
+    for t in exchange.fetch_my_trades(symbol, limit=100):
+        if not t["id"]:
+            continue
+        with db:
+            added = db.execute(
+                "INSERT OR IGNORE INTO fills VALUES(?,?,?,?)",
+                (exchange.id, t["symbol"], t["id"], json.dumps(t)),
+            ).rowcount
+        if added:
+            print(
+                t["id"],
+                t["price"],
+                t["amount"],
+                t.get("fee"),
+                flush=True,
+            )
+    time.sleep(15)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Keep the account, currency and observation time alongside each value. When reconciling changes, separate transfers from trading activity.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

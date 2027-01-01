@@ -7,6 +7,7 @@ func TestLanguageSpecificAsync() <-chan ccxt.AsyncResult[any] {
 	TestStructs()
 	TestOptionTypes()
 	TestThreadSafety()
+	TestDerivedSetMarkets()
 
 	ch := make(chan ccxt.AsyncResult[any])
 	close(ch)

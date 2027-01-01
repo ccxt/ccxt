@@ -1633,7 +1633,6 @@
             "loadMarkets": {
                 "currencyIdAndCode": "different"
             },
-            "fetchTrades": "private",
             "fetchCurrencies": {
                 "id": "skip",
                 "precision": "skip",

@@ -3361,6 +3361,7 @@ class whitebit(Exchange, ImplicitAPI):
             '15': 'pending',
             '16': 'pending',
             '17': 'pending',
+            '26': 'pending',
         }
         return self.safe_string(statuses, (status), status)
 

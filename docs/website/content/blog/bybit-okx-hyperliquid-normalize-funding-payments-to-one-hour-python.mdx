@@ -1,0 +1,58 @@
+---
+title: "How to normalize funding rates across exchanges in Python"
+description: "Use CCXT fetch_funding_rate in Python on Bybit, OKX and Hyperliquid. A rate of 0.01 percent every eight hours is one eighth of the same rate paid hourly."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, okx, hyperliquid, funding, derivatives]
+---
+
+A rate of 0.01 percent every eight hours is one eighth of the same rate paid hourly. Keep unsupported intervals out of the ranking.
+
+In CCXT, `fetch_funding_rate` reads the current funding estimate for a single contract.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+bybit = ccxt.bybit({})
+okx = ccxt.okx({})
+hyperliquid = ccxt.hyperliquid({})
+for v in [bybit, okx, hyperliquid]:
+    pair = "BTC/USDC:USDC" if v.id == "hyperliquid" else "BTC/USDT:USDT"
+    r = v.fetch_funding_rate(pair)
+    interval = r.get("interval") or os.environ[v.id.upper() + "_INTERVAL"]
+    hours = v.parse_timeframe(interval) / 3600
+    print(
+        v.iso8601(v.milliseconds()),
+        v.id,
+        pair,
+        r["fundingRate"] / hours,
+        "per hour",
+        r.get("fundingDatetime"),
+    )
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+For example, 0.0008 over eight hours equals 0.0001 per hour. If a venue omits its interval, set its uppercase exchange ID followed by `_INTERVAL` to a verified duration such as `8h` or `1h`.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

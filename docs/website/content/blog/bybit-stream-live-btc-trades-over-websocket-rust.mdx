@@ -1,0 +1,80 @@
+---
+title: "How to stream live trades from Bybit over WebSocket in Rust"
+description: "Subscribe to live BTC/USDT trades on Bybit with watch_trades from the ccxt-pro crate in Rust and print each trade as it arrives."
+author: CCXT Team
+date: 2026-12-18T16:23:00Z
+tags: [tutorials, rust, bybit, websockets, trades]
+---
+
+Polling the REST API for trades wastes requests and still misses executions between calls. A WebSocket subscription pushes every trade as it happens. This program streams BTC/USDT trades from Bybit and stops after 50.
+
+WebSocket methods live in the `ccxt-pro` crate. `watch_trades` opens the connection and subscribes on the first call; each call then resolves with the batch of trades the exchange just published.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add ccxt-pro --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::Params;
+use ccxt_pro::{Bybit, ExchangeRuntime};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let wanted = 50;
+
+    let mut exchange = Bybit::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    let mut seen = 0;
+    while seen < wanted {
+        // each call resolves with the batch of trades the exchange just published
+        let trades = exchange
+            .watch_trades(symbol, None, None, Params::none())
+            .await?;
+        for t in &trades {
+            println!(
+                "{} {:<4} {:?} {:?}",
+                t.datetime.as_deref().unwrap_or("-"),
+                t.side.as_deref().unwrap_or("-"),
+                t.price,
+                t.amount
+            );
+            seen += 1;
+        }
+    }
+    println!("Printed {seen} live trades");
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+Trades scroll by as they happen:
+
+```text
+2026-12-30T15:50:55.629Z buy  Some(48938.9) Some(0.001023)
+2026-12-30T15:50:55.629Z buy  Some(48939.2) Some(0.00102)
+Printed 50 live trades
+```
+
+One call can return several trades, because exchanges batch executions that happen close together. That is why the program counts trades, not calls. Each trade is delivered once; a call does not repeat trades from the previous one.
+
+The price and amount print as `Some(...)` because they are `Option<f64>`. Unwrap them, as the REST examples do, before doing arithmetic. To watch several symbols on one connection, use `watch_trades_for_symbols`.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

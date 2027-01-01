@@ -1,0 +1,47 @@
+---
+title: "How to export Binance tick sizes and minimum order sizes in Python"
+description: "Use CCXT load_markets in Python on Binance. A price increment describes formatting while minimum cost describes order value."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, market-data]
+---
+
+A price increment describes formatting while minimum cost describes order value. Check both fields because either can rule out an order.
+
+In CCXT, `load_markets` caches the exchange’s instrument definitions on the client.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import ccxt
+
+exchange = ccxt.binance({})
+for m in exchange.load_markets().values():
+    if m["spot"]:
+        print(
+            m["symbol"],
+            m["precision"]["price"],
+            m["precision"]["amount"],
+            m["limits"]["cost"]["min"],
+        )
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Use the unified symbol when calling CCXT. Keep the native market ID for matching the instrument to its exchange documentation. Refresh the market cache when listings change.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

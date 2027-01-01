@@ -1,0 +1,47 @@
+---
+title: "How to calculate your total exposure on Hyperliquid in Python"
+description: "Use CCXT fetch_positions in Python on Hyperliquid. Long and short positions can cancel in a net total."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, hyperliquid, derivatives]
+---
+
+Long and short positions can cancel in a net total. Add absolute notionals to measure gross exposure and flag missing values.
+
+In CCXT, `fetch_positions` reads position sizes, margin information and PnL for the selected account.
+
+## Run the example
+
+Save the code as `example.py`. Set `HL_ADDRESS` in the process environment.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+exchange = ccxt.hyperliquid({})
+positions = exchange.fetch_positions(params={"user": os.environ["HL_ADDRESS"]})
+held = [p for p in positions if p["contracts"]]
+missing = [p["symbol"] for p in held if p["notional"] is None]
+if missing:
+    print("Missing notional", missing)
+print(sum(abs(p["notional"]) for p in held if p["notional"] is not None))
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Read the settlement asset after the colon in a CCXT contract symbol. For example, `BTC/USDT:USDT` settles in USDT. Check `contractSize` before interpreting a contract count as BTC.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

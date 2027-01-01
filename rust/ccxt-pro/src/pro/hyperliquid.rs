@@ -1858,7 +1858,7 @@ impl Hyperliquid {
 
     pub async fn expire_pending_unsubscribe(&mut self, client: &ClientHandle, subHash: &str, unsubHash: &str) {
         if (client).has_subscription(Some(unsubHash)) {
-            let mut error: Dict = <Dict as EndpointBody>::from_body(Value::from(request_timeout(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unsubscribe ", subHash, " was not acknowledged")))).unwrap_or_default();
+            let mut error: ExchangeError = request_timeout(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unsubscribe ", subHash, " was not acknowledged"));
             { (client).reject(error, Some(unsubHash)); };
             { let __ba0 = (client).as_value(); self.clean_unsubscription(&__ba0, Value::from(subHash), Value::from(unsubHash), &[]) };
         }

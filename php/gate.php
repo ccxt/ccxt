@@ -1813,6 +1813,8 @@ class gate extends Exchange {
                 'HIT' => 'HITCHAIN',
                 'MM' => 'MILLION',
                 'MPH' => 'MORPHER',
+                'NANO' => 'XNO',
+                'XNO' => 'XNOETH',
                 'POINT' => 'GATEPOINT',
                 'RAI' => 'RAIREFLEXINDEX',
                 'SBTC' => 'SUPERBITCOIN',

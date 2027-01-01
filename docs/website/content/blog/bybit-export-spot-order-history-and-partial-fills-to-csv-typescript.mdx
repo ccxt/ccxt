@@ -1,0 +1,65 @@
+---
+title: "How to export your Bybit order history to CSV in TypeScript"
+description: "Use CCXT fetchMyTrades in TypeScript on Bybit. Each execution deserves its own row."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, orders]
+---
+
+Each execution deserves its own row. Preserve the order ID to join partial fills back to one parent order and leave unmatched history visible.
+
+In CCXT, `fetchMyTrades` returns individual fills associated with your account.
+
+## Run the example
+
+Save the code as `example.mts`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Use a read-only key. `SYMBOL` defaults to `BTC/USDT`. On Bybit, `fetchClosedOrders` returns fully filled orders only, so the status lookup combines open orders with `fetchCanceledAndClosedOrders`.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+import { writeFile } from 'node:fs/promises'
+const e = new ccxt.bybit({
+  apiKey: process.env.BYBIT_API_KEY,
+  secret: process.env.BYBIT_SECRET,
+})
+const s = 'BTC/USDT'
+const pair = process.env.SYMBOL ?? s
+const orders = [
+  ...(await e.fetchOpenOrders(pair)),
+  ...(await e.fetchCanceledAndClosedOrders(pair)),
+]
+const byId = new Map(orders.map((o) => [o.id, o.status]))
+const rows = (await e.fetchMyTrades(pair)).map((t) =>
+  [
+    t.timestamp,
+    t.id,
+    t.order,
+    byId.get(t.order!) ?? 'unknown',
+    t.price,
+    t.amount,
+  ].join(','),
+)
+await writeFile(
+  'fills.csv',
+  ['time,id,order,status,price,amount', ...rows].join('\n'),
+  { flag: 'wx' },
+)
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

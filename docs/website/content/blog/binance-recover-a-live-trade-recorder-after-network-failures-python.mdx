@@ -1,0 +1,64 @@
+---
+title: "How to keep a Binance WebSocket trade recorder running after disconnects in Python"
+description: "Use CCXT watch_trades in Python on Binance. Log the failure time and exception class."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, websockets]
+---
+
+Log the failure time and exception class. Use execution IDs to check for missing trades after reconnecting.
+
+In CCXT, `watch_trades` streams batches of public trade events.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import asyncio
+import json
+import logging
+
+import ccxt.pro as ccxt
+
+
+async def main():
+    exchange = ccxt.binance({})
+    symbol = "BTC/USDT"
+    try:
+        with open("ticks.jsonl", "a") as f:
+            while True:
+                try:
+                    for t in await exchange.watch_trades(symbol):
+                        print(json.dumps(t), file=f, flush=True)
+                except ccxt.NetworkError as err:
+                    logging.warning(
+                        "%s %s",
+                        exchange.iso8601(exchange.milliseconds()),
+                        type(err).__name__,
+                    )
+                    await asyncio.sleep(5)
+    finally:
+        await exchange.close()
+
+
+asyncio.run(main())
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+A reconnect can leave a gap between the last event and the new subscription. Record the last event time or identifier so you can reconcile the gap against a REST snapshot or recent trades.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

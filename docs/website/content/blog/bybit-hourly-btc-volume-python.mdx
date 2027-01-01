@@ -1,0 +1,65 @@
+---
+title: "How to fetch hourly Bybit candles and 24-hour BTC volume in Python"
+description: "Read BTC/USDT spot candles with CCXT, skip the unfinished hour and verify 24 consecutive closes before adding up volume."
+author: CCXT Team
+date: 2026-12-28T15:15:00Z
+tags: [tutorials, python, bybit, ohlcv]
+---
+
+At 14:37 UTC, the latest Bybit spot candle still has 23 minutes to run.
+If you include it in a sum of 24 hourly candles, the result covers only
+23 hours and 37 minutes. For an hourly report, use the 24 bars that ended
+at 14:00 and print the close of the 13:00 bar.
+
+CCXT's `fetch_ohlcv` returns the opening timestamp in milliseconds,
+followed by open, high, low, close and volume. For BTC/USDT spot that
+volume counts BTC. You can use those fields directly without parsing
+Bybit's native kline response or reversing the exchange's row order.
+
+## Fetch and validate the hourly bars
+
+Install `python -m pip install ccxt`. Save as `hourly.py` and run
+`python hourly.py`. The script uses public spot data.
+
+```python
+from datetime import datetime, timezone
+from decimal import Decimal
+import ccxt
+
+hour = 3_600_000
+
+def report(bars, end):
+    start = end - 24 * hour
+    closed = [row for row in bars if start <= row[0] < end]
+    if [row[0] for row in closed] != list(range(start, end, hour)):
+        raise ValueError("Missing, duplicated or out-of-order hourly candle")
+    close = Decimal(str(closed[-1][4]))
+    volume = sum(Decimal(str(row[5])) for row in closed)
+    return close, volume
+
+if __name__ == "__main__":
+    exchange = ccxt.bybit()
+    end = exchange.milliseconds() // hour * hour
+    bars = exchange.fetch_ohlcv(
+        "BTC/USDT", "1h", since=end - 24 * hour, limit=25
+    )
+    close, volume = report(bars, end)
+    boundary = datetime.fromtimestamp(end / 1000, tz=timezone.utc)
+    print(f"Through {boundary.isoformat()} | close {close} USDT | 24h {volume} BTC")
+```
+
+## Why does the ticker show a different volume?
+
+Suppose each completed hour has 2 BTC of volume and another 5 BTC has
+traded since 14:00. The hourly report prints 48 BTC. A rolling ticker
+sampled at 14:37 may include those 5 BTC and exclude the first 37 minutes
+of yesterday's window.
+
+The program requests 25 rows to leave room for the open candle. It accepts
+24 if all expected timestamps are present. A duplicated row can hide a
+missing hour even when the count looks right, which is why the check
+compares timestamps. If you run exactly on the hour and the latest closed
+bar is still missing, wait for Bybit to publish it before retrying.
+
+To compare the same hours on Binance and Bybit, see
+[downloading historical OHLCV in Python](/blog/historical-ohlcv-python).

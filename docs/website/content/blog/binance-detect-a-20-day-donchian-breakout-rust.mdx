@@ -1,0 +1,80 @@
+---
+title: "How to detect a Donchian channel breakout on Binance in Rust"
+description: "Fetch daily SOL/USDT candles from Binance with fetch_ohlcv in Rust and check whether the last daily close broke out of the 20-day Donchian channel."
+author: CCXT Team
+date: 2026-05-26T11:36:00Z
+tags: [tutorials, rust, binance, indicators, strategies]
+---
+
+A Donchian channel is the highest high and the lowest low of the last N days. A close above it is a classic breakout signal. This program checks the last daily close of SOL/USDT on Binance against its 20-day channel.
+
+The channel is built from the 20 days before the candle being tested.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "SOL/USDT";
+    let period = 20;
+
+    let mut exchange = Binance::new(None);
+    exchange.load_markets(false, ()).await?;
+    let mut candles = exchange
+        .fetch_ohlcv(symbol, Some("1d"), None, Some(period as i64 + 2), Params::none())
+        .await?;
+    candles.pop(); // today's candle is still forming
+    let Some((last, channel)) = candles.split_last() else {
+        return Err("no candles returned".into());
+    };
+    if channel.len() < period {
+        return Err("not enough candles".into());
+    }
+
+    // The channel is built from the days before the candle being tested.
+    let upper = channel.iter().map(|c| c[2]).fold(f64::NEG_INFINITY, f64::max);
+    let lower = channel.iter().map(|c| c[3]).fold(f64::INFINITY, f64::min);
+    let close = last[4];
+
+    println!("{symbol} {period}-day channel: {lower} to {upper}");
+    if close > upper {
+        println!("breakout: the last daily close {close} is above the channel");
+    } else if close < lower {
+        println!("breakdown: the last daily close {close} is below the channel");
+    } else {
+        println!("no breakout: the last daily close {close} is inside the channel");
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+SOL/USDT 20-day channel: 52.97 to 62.69
+no breakout: the last daily close 60.4 is inside the channel
+```
+
+Excluding the tested candle from the channel is the important detail. If it were included, its own high would be part of the upper band, and the close could never be above it.
+
+`split_last` separates the last closed candle from the ones before it in one step. The program tests the close, not the high: a day that spiked above the channel and closed back inside is not a breakout by this rule. Run it once a day, after the daily candle closes at 00:00 UTC.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

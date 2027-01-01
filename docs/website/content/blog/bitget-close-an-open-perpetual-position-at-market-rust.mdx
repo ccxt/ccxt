@@ -1,0 +1,103 @@
+---
+title: "How to close a futures position on Bitget in Rust"
+description: "Read the open BTC/USDT perpetual position on Bitget with fetch_positions in Rust, close it with close_position and confirm it is flat."
+author: CCXT Team
+date: 2026-03-02T11:03:00Z
+tags: [tutorials, rust, bitget, derivatives, positions]
+---
+
+Closing a derivatives position means trading the opposite side for exactly the open size. This program closes the BTC/USDT perpetual position on a Bitget account and confirms that nothing is left.
+
+`close_position` does the work: it sends a market order for the whole position on the given side, so you do not compute the size or the direction yourself.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `BITGET_API_KEY`, `BITGET_SECRET` and `BITGET_PASSPHRASE` in the environment. Without `SUBMIT=yes` the program is a dry run: it reads the account and prints what it would do. **With `SUBMIT=yes` it sends real orders.**
+
+```rust
+use std::env;
+
+use ccxt::{Bitget, Config, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT:USDT";
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut exchange = Bitget::with_config(
+        Config::new()
+            .api_key(&env::var("BITGET_API_KEY").expect("set BITGET_API_KEY"))
+            .secret(&env::var("BITGET_SECRET").expect("set BITGET_SECRET"))
+            .password(&env::var("BITGET_PASSPHRASE").expect("set BITGET_PASSPHRASE")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let positions = exchange
+        .fetch_positions(Some(vec![symbol.to_string()]), Params::none())
+        .await?;
+    let open: Vec<_> = positions
+        .iter()
+        .filter(|p| p.contracts.unwrap_or(0.0) > 0.0)
+        .collect();
+    if open.is_empty() {
+        println!("No open position on {symbol}");
+        return Ok(());
+    }
+    for p in &open {
+        println!(
+            "{} {:?} contracts, entry {:?}, mark {:?}, unrealized {:?}",
+            p.side.as_deref().unwrap_or("-"),
+            p.contracts,
+            p.entry_price,
+            p.mark_price,
+            p.unrealized_pnl
+        );
+    }
+    if !live {
+        println!("Dry run: set SUBMIT=yes to close at market");
+        return Ok(());
+    }
+    for p in &open {
+        // close_position sends a market order for the whole position on that side.
+        let order = exchange
+            .close_position(symbol, p.side.as_deref(), Params::none())
+            .await?;
+        println!("close order {:?} accepted", order.id);
+    }
+    let after = exchange
+        .fetch_positions(Some(vec![symbol.to_string()]), Params::none())
+        .await?;
+    let left: f64 = after.iter().map(|p| p.contracts.unwrap_or(0.0)).sum();
+    println!("contracts still open: {left}");
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+long Some(0.01) contracts, entry Some(49200.0), mark Some(50810.5), unrealized Some(16.1)
+Dry run: set SUBMIT=yes to close at market
+```
+
+Building the closing order by hand is where mistakes happen: a sell that is larger than the position flips it into a short. `close_position` avoids that.
+
+The program passes the position's own `side`. In hedge mode an account can hold a long and a short on the same contract, and the side says which one to close. After closing it fetches the positions again and prints the contracts still open, which should be zero. Unrealized PnL becomes realized at the fill price, which for a market order can differ from the mark price shown.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

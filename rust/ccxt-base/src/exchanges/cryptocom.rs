@@ -2387,7 +2387,7 @@ impl Cryptocom {
             if !((market).swap) {
                 panic!("{}", bad_symbol(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchFundingRate() supports swap contracts only")));
             }
-            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("instrument_name".to_string(), Value::from(((market).id).as_deref())); __m.insert("valuation_type".to_string(), Value::from("estimated_funding_rate")); __m.insert("count".to_string(), Value::from(1i64)); __m };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("instrument_name".to_string(), Value::from(((market).id).as_deref())); __m.insert("valuation_type".to_string(), Value::from("funding_rate")); __m.insert("count".to_string(), Value::from(1i64)); __m };
             let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("v1_public_get_public_get_valuations", __a0).await }).unwrap_or_default();
             //
             //     {

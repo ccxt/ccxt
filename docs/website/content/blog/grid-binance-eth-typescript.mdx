@@ -1,0 +1,70 @@
+---
+title: "How to build a 10-level ETH trading grid on Binance in TypeScript"
+description: "Generate a Binance ETH/USDT grid from 3,000 to 4,000 with CCXT, format each level and estimate the spot inventory required before submitting orders."
+author: CCXT Team
+date: 2026-12-28T15:46:00Z
+tags: [tutorials, typescript, binance, orders]
+---
+
+A grid with ten prices including 3,000 and 4,000 has **nine gaps**.
+Dividing the range by ten instead produces a last price of 3,900 or
+an extra eleventh order. Decide which count you want before estimating
+how much ETH and USDT the grid will reserve.
+
+This preview uses the midpoint of the current Binance book. Levels
+below the midpoint become buys and those above it become sells. Each
+level represents 0.01 ETH. The script only reads public market data.
+
+## Build the price ladder
+
+Run `npm install ccxt` and `npm install -D tsx`. Save as `grid.mts` and
+run `npx tsx grid.mts`.
+
+```typescript
+import ccxt from 'ccxt'
+
+const exchange = new ccxt.binance()
+const symbol = 'ETH/USDT'
+const low = 3000, high = 4000, levels = 10
+
+try {
+    await exchange.loadMarkets()
+    const market = exchange.market(symbol)
+    const book = await exchange.fetchOrderBook(symbol)
+    const bid = book.bids[0]?.[0], ask = book.asks[0]?.[0]
+    if (bid == null || ask == null || bid >= ask) throw new Error('Invalid book')
+    const mid = (bid + ask) / 2
+    const amount = Number(exchange.amountToPrecision(symbol, 0.01))
+    const prices = new Set<number>()
+    let eth = 0, usdt = 0
+    for (let i = 0; i < levels; i++) {
+        const raw = low + (high - low) * i / (levels - 1)
+        const price = Number(exchange.priceToPrecision(symbol, raw))
+        if (prices.has(price)) throw new Error('Two levels share a tick')
+        prices.add(price)
+        if (amount < (market.limits?.amount?.min ?? 0) ||
+            price * amount < (market.limits?.cost?.min ?? 0)) {
+            throw new Error('Level below market minimum')
+        }
+        if (price === mid) continue
+        const side = price < mid ? 'buy' : 'sell'
+        if (side === 'buy') usdt += amount * price
+        else eth += amount
+        console.log(side, amount, 'ETH at', price)
+    }
+    console.log('Inventory before fees', { eth, usdt })
+} finally {
+    await exchange.close()
+}
+```
+
+## Check the shape of the grid
+
+At a midpoint of 3,500 the preview prints five buys and five sells.
+Those sells require 0.05 ETH on hand. If the midpoint rises above 4,000,
+all ten levels become buys. An exact midpoint match is skipped.
+
+A working grid bot also needs to track partial fills and remember which
+levels are still open after a restart. Store the exchange order ID for
+each submitted level before scheduling replacements. Rebuilding the
+ladder from prices alone can duplicate existing orders.

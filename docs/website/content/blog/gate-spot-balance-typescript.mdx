@@ -1,0 +1,47 @@
+---
+title: "How to check your Gate spot balance in TypeScript with CCXT"
+description: "Use a read-only Gate API key to print available, locked and total BTC and USDT balances and distinguish spot funds from a unified account."
+author: CCXT Team
+date: 2026-12-28T16:37:00Z
+tags: [tutorials, typescript, gate, balances]
+---
+
+Gate shows 500 USDT in your spot wallet, but a new order can only use 350. Where is the rest? An existing limit buy may already reserve 150 USDT. Read the available and locked amounts separately.
+
+## Check BTC and USDT
+
+Create a Gate key with read-only access for the account you want to inspect. Set `GATE_API_KEY` and `GATE_SECRET` in your environment. Keep the output private. Trading and withdrawal permissions are unnecessary.
+
+Install `npm install ccxt` and `npm install -D tsx`. Save as `balance.mts` and run `npx tsx balance.mts`.
+
+```typescript
+import ccxt from 'ccxt'
+
+const gate = new ccxt.gate({
+    apiKey: process.env.GATE_API_KEY,
+    secret: process.env.GATE_SECRET,
+})
+try {
+    const balance = await gate.fetchBalance({ type: 'spot' })
+    for (const asset of ['BTC', 'USDT']) {
+        const row = balance[asset]
+        if (!row) {
+            console.log(asset, 'No balance reported')
+            continue
+        }
+        console.log(asset, { free: row.free, used: row.used, total: row.total })
+    }
+} finally {
+    await gate.close()
+}
+```
+
+## Read the numbers
+
+For the wallet above, expect `free` of 350, `used` of 150 and `total` of 500. Check `free` when sizing a new spot order. An omitted asset stays visibly different from a reported zero balance.
+
+If you're checking a unified account, use `gate.fetchBalance({ unifiedAccount: true })` and compare the result to that account's dashboard. The scope of the request changes which funds you see.
+
+CCXT handles authentication and rate limiting automatically. It maps Gate's available and locked funds into the same fields used by other exchanges. For reconciliation, `balance.info` contains the original account data. Avoid sending it to shared logs. When Gate changes a field or signing requirement, upgrading to a CCXT release that supports the new version can keep your balance display working without edits.
+
+To check how much a reserved buy might cost, see [Gate spot prices with the REST API and CCXT](/blog/gate-rest-api-vs-ccxt-python).

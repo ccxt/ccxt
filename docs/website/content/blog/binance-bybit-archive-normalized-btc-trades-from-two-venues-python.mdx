@@ -1,0 +1,74 @@
+---
+title: "How to record Bitcoin trades from Binance and Bybit in Python"
+description: "Use CCXT watch_trades in Python on Binance and Bybit. Include the exchange ID in each row."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, bybit, websockets]
+---
+
+Include the exchange ID in each row. Numeric trade IDs can overlap across venues even for the same symbol.
+
+In CCXT, `watch_trades` streams batches of public trade events.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import asyncio
+import json
+
+import ccxt.pro as ccxt
+
+
+async def main():
+    binance = ccxt.binance({})
+    bybit = ccxt.bybit({})
+    symbol = "BTC/USDT"
+    try:
+
+        async def collect(v, out):
+            while True:
+                for t in await v.watch_trades(symbol):
+                    row = {
+                        k: t[k]
+                        for k in [
+                            "symbol",
+                            "timestamp",
+                            "id",
+                            "price",
+                            "amount",
+                            "side",
+                        ]
+                    }
+                    row["venue"] = v.id
+                    print(json.dumps(row), file=out, flush=True)
+
+        with open("btc.jsonl", "a") as out:
+            await asyncio.gather(collect(binance, out), collect(bybit, out))
+    finally:
+        await binance.close()
+        await bybit.close()
+
+
+asyncio.run(main())
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+A reconnect can leave a gap between the last event and the new subscription. Record the last event time or identifier so you can reconcile the gap against a REST snapshot or recent trades.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

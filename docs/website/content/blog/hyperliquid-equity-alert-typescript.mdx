@@ -1,0 +1,69 @@
+---
+title: "How to monitor Hyperliquid account equity and send a threshold alert in TypeScript"
+description: "Read Hyperliquid perpetual account value with CCXT using a public address. Trigger a console alert below a configurable threshold and rearm it after recovery."
+author: CCXT Team
+date: 2026-12-28T16:44:00Z
+tags: [tutorials, typescript, hyperliquid, alerts]
+---
+
+To monitor a standard Hyperliquid perpetual account, call `fetchBalance` with the public trading address and read `balance.USDC.total`. For the main perpetual clearinghouse, CCXT maps that value from `marginSummary.accountValue`. A read-only monitor needs no private key.
+
+This example alerts once when equity falls below a threshold. It also alerts on startup if the account is already below the threshold. It prints a recovery message when equity returns to or above it.
+
+## Monitor a public address
+
+Install `npm install ccxt` and `npm install -D tsx`. Save as `equity.mts`. Set `HL_ADDRESS` to the public address that owns the positions. Run `npx tsx equity.mts 5000` to use a 5,000 USDC threshold. Press Ctrl+C to stop.
+
+```typescript
+import ccxt from 'ccxt'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+const user = process.env.HL_ADDRESS
+const threshold = Number(process.argv[2])
+if (!user || !/^0x[0-9a-fA-F]{40}$/.test(user)) {
+    throw new Error('Set HL_ADDRESS to a public trading account address')
+}
+if (!Number.isFinite(threshold) || threshold <= 0) {
+    throw new Error('Pass a positive equity threshold in USDC')
+}
+
+const exchange = new ccxt.hyperliquid({ walletAddress: user })
+let below = false
+try {
+    while (true) {
+        try {
+            const balance = await exchange.fetchBalance({ type: 'swap' })
+            const raw = balance.info?.marginSummary?.accountValue
+            const equity = balance.USDC?.total
+            if (raw == null || String(raw).trim() === '' ||
+                equity == null || !Number.isFinite(equity)) {
+                throw new Error('Expected main perpetual account equity. Check account mode.')
+            }
+            const nowBelow = equity < threshold
+            const time = new Date().toISOString()
+            if (nowBelow && !below) console.warn(time, 'ALERT', equity, 'USDC')
+            if (!nowBelow && below) console.log(time, 'RECOVERED', equity, 'USDC')
+            console.log(time, 'Equity', equity, 'USDC')
+            below = nowBelow
+        } catch (error) {
+            if (!(error instanceof ccxt.NetworkError)) throw error
+            console.warn('Reading unavailable. Keeping the last alert state.')
+        }
+        await sleep(30_000)
+    }
+} finally {
+    await exchange.close()
+}
+```
+
+## Check the alert logic
+
+At a threshold of 5,000, readings of 5,100, 4,980, 4,900 and 5,000 produce one alert and one recovery. A failed request in the middle keeps the previous state. Replace the two notification lines with your own delivery function to send alerts outside the terminal. The state lives in memory, so a restart can repeat an alert.
+
+## Which balance does the monitor read?
+
+Hyperliquid's [implicit API](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api) exposes `POST /info` as `publicPostInfo`. A custom request for this snapshot is `await exchange.publicPostInfo({ type: 'clearinghouseState', user })`. The [unified balance method](https://docs.ccxt.com/docs/exchanges/hyperliquid#fetchbalance) already preserves the exchange response in `balance.info`.
+
+The guard prevents a spot USDC wallet from silently standing in for perpetual equity. Unified accounts can return a different structure. This script stops if the expected margin summary is missing. It does not aggregate spot holdings, subaccounts or other perpetual DEXs. If the value looks unexpected, confirm the address against [your open positions](/blog/positions-hyperliquid-typescript).
+
+CCXT rate-limits requests by default. The 30-second delay sets the sampling interval, so short dips can go unseen. An updated adapter can handle endpoint changes while keeping the unified balance fields stable. Review the native account check if Hyperliquid changes its schema.

@@ -1,0 +1,91 @@
+---
+title: "How to build a weekly Bitcoin DCA bot on Binance in TypeScript"
+description: "Schedule a 50 USDT BTC purchase every Monday on Binance Spot Testnet using CCXT, with a persistent guard against duplicate runs."
+author: CCXT Team
+date: 2026-12-28T15:35:00Z
+tags: [tutorials, typescript, binance, automation]
+---
+
+A weekly Bitcoin purchase has a fixed budget and a variable quantity.
+Passing `50` as a BTC amount would have a very different meaning from
+spending 50 USDT. Binance Spot supports market buys by quote cost, so
+CCXT can send the budget with `createMarketBuyOrderWithCost`.
+
+The second issue is scheduling. If a job runs twice on Monday, it should
+leave the first purchase alone. We'll reserve a dated file before sending
+the order and keep that file even if the request times out.
+
+## Run one scheduled job on Spot Testnet
+
+Install `npm install ccxt` and `npm install -D tsx`. Save as `weekly.mts`
+and run `npx tsx weekly.mts`. A preview works on any day without keys
+and creates no files.
+
+```typescript
+import ccxt from 'ccxt'
+import { writeFile } from 'node:fs/promises'
+
+const submit = process.env.SUBMIT_WEEKLY_TESTNET === 'yes'
+const symbol = 'BTC/USDT'
+const cost = 50
+const exchange = new ccxt.binance({
+    options: { fetchMarkets: { types: ['spot'] } },
+    apiKey: submit ? process.env.BINANCE_TESTNET_KEY : undefined,
+    secret: submit ? process.env.BINANCE_TESTNET_SECRET : undefined,
+})
+exchange.setSandboxMode(true)
+
+try {
+    await exchange.loadMarkets()
+    const market = exchange.market(symbol)
+    if (!market.spot || !exchange.has.createMarketBuyOrderWithCost ||
+        cost < (market.limits?.cost?.min ?? 0)) {
+        throw new Error('Check market support and minimum spend')
+    }
+    const now = new Date()
+    const day = now.toISOString().slice(0, 10)
+    const clientOrderId = 'weekly-btc-' + day
+    console.log({ day, symbol, cost, clientOrderId })
+    if (!submit) {
+        console.log('Preview only')
+    } else if (now.getUTCDay() !== 1) {
+        console.log('Skipping outside Monday UTC')
+    } else {
+        exchange.checkRequiredCredentials()
+        const file = new URL('./' + clientOrderId + '.json', import.meta.url)
+        await writeFile(file, JSON.stringify({ clientOrderId, state: 'reserved' }),
+            { flag: 'wx' })
+        const order = await exchange.createMarketBuyOrderWithCost(
+            symbol, cost, { clientOrderId }
+        )
+        await writeFile(file, JSON.stringify({ clientOrderId, orderId: order.id }))
+        console.log('Testnet order ID', order.id)
+    }
+} finally {
+    await exchange.close()
+}
+```
+
+Set `BINANCE_TESTNET_KEY` and `BINANCE_TESTNET_SECRET` in the scheduler's
+environment. Set `SUBMIT_WEEKLY_TESTNET=yes` for testnet submissions.
+For a cron scheduler configured to UTC, this runs at 09:00 every Monday.
+Replace the directory with your project path and ensure Node is on the
+scheduler's PATH.
+
+```text
+0 9 * * 1 cd /srv/btc-dca && ./node_modules/.bin/tsx weekly.mts
+```
+
+## What if Monday's job fails?
+
+An `EEXIST` error means another invocation already reserved that date.
+If the file still says `reserved`, the process may have stopped before
+submission or after Binance accepted the order. Look for the client order
+ID in testnet history and reconcile fills before considering a retry.
+
+This guard assumes a single persistent directory. Two containers with
+independent disks could each reserve a file. For multiple workers, use
+a shared database with a unique constraint on the strategy and UTC date.
+
+For a fixed price instead of a fixed spend, see
+[placing a Binance limit order](/blog/binance-spot-trading-typescript).

@@ -1,0 +1,49 @@
+---
+title: "How to stream Binance tickers over WebSocket in PHP"
+description: "Use CCXT watch_ticker in PHP on Binance. The asynchronous client responds to protocol pings."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, php, binance, websockets]
+---
+
+The asynchronous client responds to protocol pings. Yield to its event loop while waiting for the next ticker so control frames keep flowing.
+
+In CCXT, `watch_ticker` waits for the next ticker update.
+
+## Run the example
+
+Save the code as `example.php`. Public market data requires no API key.
+
+```bash
+composer require ccxt/ccxt
+```
+
+```php
+<?php
+require __DIR__ . '/vendor/autoload.php';
+$e = new \ccxt\pro\binance([]);
+$s = 'BTC/USDT';
+use function React\Async\await;
+try {
+    while (true) {
+        $t = await($e->watch_ticker($s));
+        echo $t['datetime'], ' ', $t['last'], PHP_EOL;
+    }
+} finally {
+    $e->close();
+}
+```
+
+```bash
+php example.php
+```
+
+## Check the result
+
+A reconnect can leave a gap between the last event and the new subscription. Record the last event time or identifier so you can reconcile the gap against a REST snapshot or recent trades.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

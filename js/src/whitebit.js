@@ -3263,6 +3263,7 @@ export default class whitebit extends Exchange {
             '15': 'pending',
             '16': 'pending',
             '17': 'pending',
+            '26': 'pending', // waiting for an AML check
         };
         return this.safeString(statuses, status, status);
     }

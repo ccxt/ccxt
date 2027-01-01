@@ -1,0 +1,45 @@
+---
+title: "How to validate a trading symbol on Bybit in TypeScript"
+description: "Use CCXT loadMarkets in TypeScript on Bybit. Check the symbol in the loaded catalog before sending any request for prices."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, market-data]
+---
+
+Check the symbol in the loaded catalog before sending any request for prices. Print the market type so a similarly named swap is easy to spot.
+
+In CCXT, `loadMarkets` caches the exchange’s instrument definitions on the client.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.bybit({})
+const catalog = await e.loadMarkets()
+console.log(Object.keys(catalog))
+const pair = process.argv[2]
+if (!pair || !catalog[pair] || catalog[pair].active === false)
+  throw Error('Choose a listed active pair')
+console.log(pair, catalog[pair].type)
+```
+
+```bash
+npx tsx example.mts BTC/USDT
+```
+
+## Check the result
+
+Use the unified symbol when calling CCXT. Keep the native market ID for matching the instrument to its exchange documentation. Refresh the market cache when listings change.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

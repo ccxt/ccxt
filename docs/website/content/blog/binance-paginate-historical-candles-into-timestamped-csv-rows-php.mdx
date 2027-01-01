@@ -1,0 +1,59 @@
+---
+title: "How to download historical candles from Binance with pagination in PHP"
+description: "Use CCXT fetch_ohlcv in PHP on Binance. Advance from the last returned candle."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, php, binance, ohlcv, rest-api]
+---
+
+Advance from the last returned candle. Stop on an empty page or a stalled cursor to avoid repeating the same request.
+
+In CCXT, `fetch_ohlcv` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.php`. Public market data requires no API key.
+
+```bash
+composer require ccxt/ccxt
+```
+
+```php
+<?php
+require __DIR__ . '/vendor/autoload.php';
+$e = new \ccxt\binance([]);
+$s = 'BTC/USDT';
+$end = intdiv(time(), 3600) * 3600000;
+$cursor = $end - 720 * 3600000;
+$out = fopen('history.csv', 'w');
+fputcsv($out, ['UTC', 'open', 'high', 'low', 'close', 'volume']);
+while ($cursor < $end) {
+    $start = $cursor;
+    foreach ($e->fetch_ohlcv($s, '1h', $cursor, 100) as $row) {
+        if ($row[0] < $cursor || $row[0] >= $end) {
+            continue;
+        }
+        $cursor = $row[0] + 3600000;
+        $row[0] = gmdate('c', intdiv($row[0], 1000));
+        fputcsv($out, $row);
+    }
+    if ($cursor == $start) {
+        break;
+    }
+}
+fclose($out);
+```
+
+```bash
+php example.php
+```
+
+## Check the result
+
+The six values in a CCXT candle are opening time in milliseconds, open, high, low, close and volume. A candle beginning at 10:00 on an hourly chart remains provisional until 11:00.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

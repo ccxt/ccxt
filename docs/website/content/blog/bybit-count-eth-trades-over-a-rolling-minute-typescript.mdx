@@ -1,0 +1,53 @@
+---
+title: "How to count trades per minute on Bybit in TypeScript"
+description: "Use CCXT watchTrades in TypeScript on Bybit. Select ETH/USDT on Bybit spot."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, market-data, websockets]
+---
+
+Select ETH/USDT on Bybit spot. Count unique execution IDs rather than WebSocket messages. The window keeps trades whose exchange timestamp is within 60 seconds of the local clock.
+
+In CCXT, `watchTrades` streams batches of public trade events.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.pro.bybit({})
+const s = 'ETH/USDT'
+try {
+  let rows: { id: string; ms: number }[] = []
+  while (true) {
+    for (const t of await e.watchTrades(s)) {
+      if (t.id && t.timestamp && !rows.some((r) => r.id === t.id))
+        rows.push({ id: t.id, ms: t.timestamp })
+    }
+    rows = rows.filter((t) => t.ms > Date.now() - 60000)
+    console.log(rows.length)
+  }
+} finally {
+  await e.close()
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+A reconnect can leave a gap between the last event and the new subscription. Record the last event time or identifier so you can reconcile the gap against a REST snapshot or recent trades.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

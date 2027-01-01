@@ -1,0 +1,50 @@
+---
+title: "Gate REST API vs CCXT — how to get the Bitcoin price in Python"
+description: "Fetch the Gate BTC/USDT spot price with requests and with CCXT. Compare the symbol format, response fields and access to Gate’s original ticker."
+author: CCXT Team
+date: 2026-12-28T16:33:00Z
+tags: [tutorials, python, gate, market-data]
+---
+
+You need one number for a price widget, the last BTC/USDT spot trade on Gate. Here are two ways to get it without an API key. Install `python -m pip install requests ccxt` and run the snippets separately.
+
+## Direct Gate REST API
+
+The [Gate API v4](https://www.gate.com/docs/developers/apiv4/en/) expects `BTC_USDT`. The tickers endpoint returns a list even when you request just one pair.
+
+```python
+import requests
+
+response = requests.get(
+    "https://api.gateio.ws/api/v4/spot/tickers",
+    params={"currency_pair": "BTC_USDT"},
+    timeout=10,
+)
+response.raise_for_status()
+rows = response.json()
+if not rows:
+    raise ValueError("No Gate ticker")
+print(float(rows[0]["last"]))
+```
+
+## With CCXT
+
+```python
+import ccxt
+
+gate = ccxt.gate()
+ticker = gate.fetch_ticker("BTC/USDT")
+if ticker["last"] is None:
+    raise ValueError("No last trade price")
+print(ticker["last"])
+```
+
+The second version accepts the same `BTC/USDT` symbol as other CCXT exchanges and returns a numeric `last`. If the two scripts print different prices, compare them again using the same snapshot. Another trade may have arrived between requests.
+
+## Can I still use Gate-specific fields?
+
+Yes. Compare `ticker["last"]` with `ticker["info"]["last"]` to see the parsed number and Gate's original string from the same request. For full control over the native query, `gate.public_spot_get_tickers({"currency_pair": "BTC_USDT"})` returns the Gate list through CCXT.
+
+For repeated updates, reuse `gate`. The built-in rate limiter is enabled by default and the client caches market metadata. If Gate changes the endpoint or response layout, an updated CCXT adapter can keep your widget reading `last` without changes to the script.
+
+A last trade can be several seconds old. To see the lowest current offer, read [Gate's spot order book](/blog/gate-order-book-typescript).

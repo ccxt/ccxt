@@ -1919,13 +1919,13 @@ abstract class kucoin extends \ccxt\Exchange {
      * @return array<string, mixed>
      */
     public function uta_get_market_index_price($params = array()) {
-        return $this->request('market/index-price', array('uta'), 'GET', $params, array("cost" => 20));
+        return $this->request('market/index-price', array('uta'), 'GET', $params, array("cost" => 4));
     }
     /**
      * @return array<string, mixed>
      */
     public function uta_get_market_position_tiers($params = array()) {
-        return $this->request('market/position-tiers', array('uta'), 'GET', $params, array("cost" => 40));
+        return $this->request('market/position-tiers', array('uta'), 'GET', $params, array("cost" => 30));
     }
     /**
      * @return array<string, mixed>
@@ -2098,6 +2098,12 @@ abstract class kucoin extends \ccxt\Exchange {
     /**
      * @return array<string, mixed>
      */
+    public function utaprivate_get_account_get_dcp($params = array()) {
+        return $this->request('account/get-dcp', array('utaPrivate'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
     public function utaprivate_get_unified_account_leverage($params = array()) {
         return $this->request('unified/account/leverage', array('utaPrivate'), 'GET', $params, array("cost" => 20));
     }
@@ -2165,13 +2171,19 @@ abstract class kucoin extends \ccxt\Exchange {
      * @return array<string, mixed>
      */
     public function utaprivate_post_sub_account_cantransferout($params = array()) {
-        return $this->request('sub-account/canTransferOut', array('utaPrivate'), 'POST', $params, array("cost" => 10));
+        return $this->request('sub-account/canTransferOut', array('utaPrivate'), 'POST', $params, array("cost" => 30));
     }
     /**
      * @return array<string, mixed>
      */
     public function utaprivate_post_dcp_set($params = array()) {
         return $this->request('dcp/set', array('utaPrivate'), 'POST', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function utaprivate_post_account_set_dcp($params = array()) {
+        return $this->request('account/set-dcp', array('utaPrivate'), 'POST', $params, array("cost" => 4));
     }
     /**
      * @return array<string, mixed>
@@ -4091,13 +4103,13 @@ abstract class kucoin extends \ccxt\Exchange {
      * @return array<string, mixed>
      */
     public function utaGetMarketIndexPrice($params = array()) {
-        return $this->request('market/index-price', array('uta'), 'GET', $params, array("cost" => 20));
+        return $this->request('market/index-price', array('uta'), 'GET', $params, array("cost" => 4));
     }
     /**
      * @return array<string, mixed>
      */
     public function utaGetMarketPositionTiers($params = array()) {
-        return $this->request('market/position-tiers', array('uta'), 'GET', $params, array("cost" => 40));
+        return $this->request('market/position-tiers', array('uta'), 'GET', $params, array("cost" => 30));
     }
     /**
      * @return array<string, mixed>
@@ -4270,6 +4282,12 @@ abstract class kucoin extends \ccxt\Exchange {
     /**
      * @return array<string, mixed>
      */
+    public function utaPrivateGetAccountGetDcp($params = array()) {
+        return $this->request('account/get-dcp', array('utaPrivate'), 'GET', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
     public function utaPrivateGetUnifiedAccountLeverage($params = array()) {
         return $this->request('unified/account/leverage', array('utaPrivate'), 'GET', $params, array("cost" => 20));
     }
@@ -4337,13 +4355,19 @@ abstract class kucoin extends \ccxt\Exchange {
      * @return array<string, mixed>
      */
     public function utaPrivatePostSubAccountCanTransferOut($params = array()) {
-        return $this->request('sub-account/canTransferOut', array('utaPrivate'), 'POST', $params, array("cost" => 10));
+        return $this->request('sub-account/canTransferOut', array('utaPrivate'), 'POST', $params, array("cost" => 30));
     }
     /**
      * @return array<string, mixed>
      */
     public function utaPrivatePostDcpSet($params = array()) {
         return $this->request('dcp/set', array('utaPrivate'), 'POST', $params, array("cost" => 4));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function utaPrivatePostAccountSetDcp($params = array()) {
+        return $this->request('account/set-dcp', array('utaPrivate'), 'POST', $params, array("cost" => 4));
     }
     /**
      * @return array<string, mixed>

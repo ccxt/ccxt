@@ -1,0 +1,75 @@
+---
+title: "How to stream the Bybit order book over WebSocket in Rust"
+description: "Subscribe to the ETH/USDT order book on Bybit with watch_order_book from the ccxt-pro crate in Rust and print the best bid and ask whenever they change."
+author: CCXT Team
+date: 2026-11-02T09:53:00Z
+tags: [tutorials, rust, bybit, websockets, order-books]
+---
+
+This program keeps a live copy of the ETH/USDT order book on Bybit and prints the best bid and ask each time either price changes.
+
+`watch_order_book` subscribes once. CCXT applies every update from the exchange to a local book, and each call returns that book after the next change.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add ccxt-pro --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::Params;
+use ccxt_pro::{Bybit, ExchangeRuntime};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "ETH/USDT";
+
+    let mut exchange = Bybit::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    let mut previous: Option<(f64, f64)> = None;
+    let mut changes = 0;
+    while changes < 15 {
+        // CCXT keeps the local book up to date; each call returns it after an update.
+        let book = exchange.watch_order_book(symbol, Some(50), Params::none()).await?;
+        let (Some(bid), Some(ask)) = (book.bids.first(), book.asks.first()) else { continue };
+        let top = (bid[0], ask[0]);
+        if previous == Some(top) {
+            continue; // the update changed deeper levels only
+        }
+        println!("best bid {} x {}  best ask {} x {}", bid[0], bid[1], ask[0], ask[1]);
+        previous = Some(top);
+        changes += 1;
+    }
+    println!("the top of the book changed {changes} times");
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+best bid 1632.08 x 8.47928  best ask 1632.09 x 0.418
+best bid 1632.1 x 8.40737  best ask 1632.11 x 1.14906
+best bid 1632.07 x 0.01244  best ask 1632.08 x 12.17448
+the top of the book changed 15 times
+```
+
+Most updates change levels deeper in the book and leave the best prices alone. The program remembers the last best bid and ask and prints only when one of them moved.
+
+You never merge updates yourself: the book returned is always complete and sorted, best price first. The depth limit is a request, and some exchanges send more levels than asked, so take what you need with `first()` or `iter().take(n)`.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

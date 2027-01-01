@@ -45,6 +45,10 @@ export class FakeExchange {
         'fetchMyTrades': true,
         'fetchPositions': false,
         'fetchFundingRate': true,
+        'fetchFundingRates': true,
+        'fetchFundingRateHistory': true,
+        'fetchOpenInterest': true,
+        'fetchOpenInterestHistory': true,
         'watchTicker': true,
         'watchOHLCV': true,
         'watchTrades': true,
@@ -166,6 +170,34 @@ export class FakeExchange {
 
     async fetchFundingRate (symbol: string): Promise<any> {
         return { symbol, 'fundingRate': 0.0001, 'info': { 'raw': true } };
+    }
+
+    async fetchFundingRates (symbols: string[]): Promise<any> {
+        const result: Record<string, any> = {};
+        for (const symbol of symbols) {
+            if (symbol !== 'NOPE/USDT:USDT') {
+                result[symbol] = { symbol, 'fundingRate': 0.0001, 'fundingTimestamp': 1700006400000, 'fundingDatetime': '2023-11-15T00:00:00.000Z', 'markPrice': 50000, 'indexPrice': 49990, 'interval': '8h', 'info': { 'raw': true } };
+            }
+        }
+        return result;
+    }
+
+    async fetchFundingRateHistory (symbol: string, since?: number, limit = 100): Promise<any> {
+        const start = since ?? 1700000000000;
+        return Array.from ({ 'length': limit }, (_, i) => ({ symbol, 'fundingRate': (i % 2 === 0) ? 0.0001 : -0.00005, 'timestamp': start + i * 28800000, 'datetime': new Date (start + i * 28800000).toISOString (), 'info': { 'raw': true } }));
+    }
+
+    async fetchOpenInterest (symbol: string): Promise<any> {
+        return { symbol, 'openInterestAmount': 1234.5, 'openInterestValue': 61725000, 'timestamp': 1700000000000, 'datetime': '2023-11-14T22:13:20.000Z', 'info': { 'raw': true } };
+    }
+
+    async fetchOpenInterestHistory (symbol: string, _timeframe = '1h', since?: number, limit = 100): Promise<any> {
+        // like binance, which keeps only the last 30 days and answers an older startTime with a 400
+        if (since !== undefined && since < OPEN_INTEREST_HISTORY_START) {
+            throw new BadRequest ('fakex GET https://fakex.test/openInterestHist 400 Bad Request {"code":-1130,"msg":"startTime invalid"}');
+        }
+        const start = since ?? 1700000000000;
+        return Array.from ({ 'length': limit }, (_, i) => ({ symbol, 'openInterestAmount': 1000 + i, 'openInterestValue': (1000 + i) * 50000, 'timestamp': start + i * 3600000, 'datetime': new Date (start + i * 3600000).toISOString (), 'info': { 'raw': true } }));
     }
 
     openOrdersFetches = 0;
@@ -314,6 +346,12 @@ export class FakeExchange {
 
 // constructor.name === 'BadSymbol' matches the registry's fatal-error regex
 class BadSymbol extends Error {}
+
+// matched by class name, as ccxt's BadRequest is
+class BadRequest extends Error {}
+
+// the earliest since fakex's open interest history accepts
+export const OPEN_INTEREST_HISTORY_START = 1690000000000;
 
 // ccxt.pro rejects pending watch futures with this when a socket is closed
 class ExchangeClosedByUser extends Error {}

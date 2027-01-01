@@ -1,0 +1,65 @@
+---
+title: "OKX API vs CCXT in Python — how to read five levels of market depth"
+description: "Compare the OKX books endpoint with fetch_order_book and convert price levels into a common numeric format for a depth display."
+author: CCXT Team
+date: 2026-12-28T16:13:00Z
+tags: [tutorials, python, okx, order-books]
+---
+
+An order book widget needs two columns per level, price and quantity. The [OKX books endpoint](https://www.okx.com/docs-v5/en/#order-book-trading-market-data-get-order-book) wraps the snapshot in a data array and includes additional fields at each level. We'll keep the best five bids and asks for ETH/USDT spot.
+
+Install `python -m pip install requests ccxt`. Save the two scripts as `direct.py` and `unified.py` and run them with `python direct.py` and `python unified.py`.
+
+**71% fewer lines in this example.** The adapter unwraps `data` and parses prices and sizes.
+
+| Integration | Request | Nonblank lines |
+| --- | --- | ---: |
+| Direct REST | `GET /api/v5/market/books` | 14 |
+| CCXT | `fetch_order_book("ETH/USDT", limit=5)` | 4 |
+
+The counts include imports and cleanup.
+
+## Direct API calls
+
+```python
+import requests
+
+response = requests.get(
+    "https://www.okx.com/api/v5/market/books",
+    params={"instId": "ETH-USDT", "sz": 5},
+    timeout=10,
+)
+response.raise_for_status()
+body = response.json()
+if body["code"] != "0":
+    raise RuntimeError(body["msg"])
+book = body["data"][0]
+for side in ("bids", "asks"):
+    levels = [(float(row[0]), float(row[1])) for row in book[side]]
+    print(side, levels)
+```
+
+## With CCXT
+
+```python
+import ccxt
+
+book = ccxt.okx().fetch_order_book("ETH/USDT", limit=5)
+for side in ("bids", "asks"):
+    print(side, [(price, size) for price, size, *_ in book[side]])
+```
+
+### What CCXT handles for you
+
+- **Unified requests and responses** — Choose a symbol and level count with `fetch_order_book`. Each bid and ask starts with price and size, so the widget can read the same two columns across exchanges.
+- **Rate limiting is enabled by default** — For a live widget, create `exchange = ccxt.okx()` once outside the refresh loop and call `exchange.fetch_order_book` inside it. Each new instance would start with a fresh limiter.
+- **API upgrades** — If OKX replaces its default books endpoint, installing an updated CCXT release can leave the widget and its default request unchanged.
+- **Custom parameters** — Pass `params={"method": "publicGetMarketBooksFull"}` alongside `limit=5` to select the full depth endpoint while keeping the five-level display. Review explicit route overrides when upgrading.
+
+## Reuse the display across exchanges
+
+An ask of `(3200.0, 0.4)` means sellers are offering 0.4 ETH at 3,200 USDT per ETH. To buy one ETH, the widget must include the next levels. Displaying the first price alone hides the cost of the remainder.
+
+CCXT converts numeric strings and handles the response envelope. The unpacking deliberately keeps just the first two fields because some adapters include extra level data.
+
+Two runs can show different prices seconds apart. Compare the shape and ordering of the rows, or use one captured snapshot to test both parsers.

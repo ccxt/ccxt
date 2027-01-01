@@ -1,0 +1,69 @@
+---
+title: "How to record your Hyperliquid fills to a JSON Lines file in Go"
+description: "Use CCXT WatchMyTrades in Go on Hyperliquid. Append one execution per line."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, hyperliquid, portfolio, websockets]
+---
+
+Append one execution per line. Record the event ID so a consumer can remove duplicates after the recorder restarts. Each new subscription begins with a snapshot of recent fills. The recorder stops on the first error.
+
+In CCXT, `WatchMyTrades` delivers account executions as they arrive.
+
+## Run the example
+
+Save the code as `main.go`. Set `HL_ADDRESS` in the process environment. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4/pro
+```
+
+```go
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	ccxtpro "github.com/ccxt/ccxt/go/v4/pro"
+	"os"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func check(err error) {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+}
+func main() {
+	e := ccxtpro.NewHyperliquid(map[string]any{"timeout": 10000})
+	f := must(os.OpenFile("fills.jsonl", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600))
+	defer f.Close()
+	enc := json.NewEncoder(f)
+	for {
+		for _, t := range must(e.WatchMyTrades(ccxt.WithWatchMyTradesParams(map[string]any{"user": os.Getenv("HL_ADDRESS")}))) {
+			check(enc.Encode(t))
+		}
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Each line uses the Go field names of the CCXT trade, such as `Id`, `Price` and `Amount`. Keep the account, currency and observation time alongside each value. When reconciling changes, separate transfers from trading activity.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)
