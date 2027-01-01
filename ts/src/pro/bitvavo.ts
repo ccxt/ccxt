@@ -614,6 +614,28 @@ export default class bitvavo extends bitvavoRest {
     }
 
     /**
+     * @ignore
+     * @method
+     * @name bitvavo#restartOrderBook
+     * @description makes a stored orderbook wait for a new snapshot when its market is not subscribed on the current connection, because the updates sent while disconnected are lost
+     * @param {string} url the websocket url
+     * @param {string} messageHash the message hash of the orderbook subscription
+     * @param {string} symbol unified market symbol
+     */
+    restartOrderBook (url: string, messageHash: string, symbol: string): void {
+        let subscriptions: Dict = {};
+        if (url in this.clients) {
+            const client = this.client (url);
+            subscriptions = client.subscriptions;
+        }
+        if ((symbol in this.orderbooks) && !(messageHash in subscriptions)) {
+            const stored: WsOrderBook = this.orderbooks[symbol];
+            stored['nonce'] = undefined;
+            stored.cache = [];
+        }
+    }
+
+    /**
      * @method
      * @name bitvavo#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
@@ -652,6 +674,7 @@ export default class bitvavo extends bitvavoRest {
             'params': params,
         };
         const message = this.extend (request, params);
+        this.restartOrderBook (url, messageHash, symbolValue);
         const orderbook: WsOrderBook = await this.watch (url, messageHash, message, messageHash, subscription);
         return orderbook.limit ();
     }
@@ -698,6 +721,9 @@ export default class bitvavo extends bitvavoRest {
             'params': params,
         };
         const message = this.extend (request, params);
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            this.restartOrderBook (url, this.safeString (messageHashes, i, ''), symbolsNormalized[i]);
+        }
         const orderbook: WsOrderBook = await this.watchMultiple (url, messageHashes, message, messageHashes, subscription);
         return orderbook.limit ();
     }
