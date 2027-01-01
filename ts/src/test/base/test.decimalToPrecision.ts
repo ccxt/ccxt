@@ -182,6 +182,11 @@ function testDecimalToPrecision () {
     assert (exchange.decimalToPrecision ('0.000123456789', ROUND, 0.00000012, TICK_SIZE) === '0.00012348');
     assert (exchange.decimalToPrecision ('0.000123456789', TRUNCATE, 0.00000012, TICK_SIZE) === '0.00012336');
     assert (exchange.decimalToPrecision ('0.000273398', ROUND, 1e-7, TICK_SIZE) === '0.0002734');
+    // the remainder is just under half a tick, so the price rounds down
+    assert (exchange.decimalToPrecision ('0.0000134974', ROUND, 0.000001, TICK_SIZE) === '0.000013');
+    assert (exchange.decimalToPrecision ('0.0357446466', ROUND, 0.0000001, TICK_SIZE) === '0.0357446');
+    assert (exchange.decimalToPrecision ('0.5731327487', ROUND, 0.0000005, TICK_SIZE) === '0.5731325');
+    assert (exchange.decimalToPrecision ('0.028138122', ROUND, 0.000000005, TICK_SIZE) === '0.02813812');
 
     assert (exchange.decimalToPrecision ('0.00005714', TRUNCATE, 0.00000001, TICK_SIZE) === '0.00005714');
     assert (exchange.decimalToPrecision ('0.0000571495257361', TRUNCATE, 0.00000001, TICK_SIZE) === '0.00005714');

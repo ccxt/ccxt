@@ -2472,8 +2472,8 @@ class BaseExchange {
                 return static::decimal_to_precision($x, ROUND, $newNumPrecisionDigits, DECIMAL_PLACES, $paddingMode);
             }
             // inlined equivalent of
-            //     floatval(decimal_to_precision(fmod($x, $numPrecisionDigits), ROUND, 8, DECIMAL_PLACES))
-            $missing = round(fmod($x, $numPrecisionDigits), 8, PHP_ROUND_HALF_UP);
+            //     floatval(decimal_to_precision(fmod($x, $numPrecisionDigits), ROUND, max($newNumPrecisionDigits + 4, 8), DECIMAL_PLACES))
+            $missing = round(fmod($x, $numPrecisionDigits), max($newNumPrecisionDigits + 4, 8), PHP_ROUND_HALF_UP);
             // See: https://github.com/ccxt/ccxt/pull/6486
             // the original tested precisionFromString(decimal_to_precision($missing / $tick, ROUND,
             // max($newNumPrecisionDigits, 8), DECIMAL_PLACES, NO_PADDING)) !== 0, which is just asking
