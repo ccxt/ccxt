@@ -2965,6 +2965,10 @@ export function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr
     const spec: BaseCallSpec | undefined = m === 'hash' && expr.args[2]?.kind === 'strLit' && expr.args[2].value === 'binary'
         ? { rustName: 'hash_binary', fixedArgs: ['into_val', 'str'], retTy: 'Bytes' } : ctx.base?.calls.get(m) ?? BASE_CALL_SPECS[m];
     if (spec) {
+        if (m === 'isEmpty' && args.length === 1 && ['Dict', 'DictRef', 'IndexMap', 'List', 'ListRef', 'VecValue', 'VecString'].includes(args[0].ty)) {
+            const a = args[0];
+            return typed(`${a.varName ? a.code : `(${a.code})`}.is_empty()`, 'bool');
+        }
         const tryHelper = (ctx.inTrySync || ctx.fallible) && spec.tryHelper;
         const rustFn = (tryHelper ? 'try_' : '') + (spec.rustName ?? snake);
         const isAsync = Boolean(spec.isAsync) || awaited;
