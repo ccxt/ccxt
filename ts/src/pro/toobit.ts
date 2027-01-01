@@ -321,7 +321,8 @@ export default class toobit extends toobitRest {
         }
         for (let i = 0; i < subHashes.length; i++) {
             const subHash = this.safeString (subHashes, i, '');
-            this.cleanUnsubscription (client, subHash, 'unsubscribe::' + subHash);
+            const unsubHash = 'unsubscribe::' + subHash;
+            this.cleanUnsubscription (client, subHash, unsubHash);
         }
         if ((rawTopic === 'depth') || (rawTopic === 'diffDepth')) {
             // Both book channels share the cache for a symbol.
