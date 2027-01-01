@@ -1,6 +1,7 @@
 
 import testWsOrderBook from "./test.orderBook.js";
 import testWsCache from "./test.cache.js";
+import testBackpackOrderBookReconnect from "./test.orderBookReconnect.backpack.js";
 import testWsCacheNative from "./test.cacheNative.js";
 import testWsSingleFlight from "./test.singleFlight.js";
 import testWsSingleFlightWiring from "./test.singleFlightWiring.js";
@@ -16,6 +17,7 @@ import testWatchPositionsNewUpdatesBinance from "./test.watchPositionsNewUpdates
 async function testBaseWs () {
     testWsOrderBook ();
     testWsCache ();
+    await testBackpackOrderBookReconnect ();
     testWsCacheNative (); // js-only: removeAt () has no port equivalent
     testBingxOrderFreshness (); // js-only: native handler/cache regression test
     // todo : testWsClose ();
