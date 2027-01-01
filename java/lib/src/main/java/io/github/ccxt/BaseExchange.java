@@ -1498,8 +1498,16 @@ public class BaseExchange implements SharedExchangeSurface {
                 return decimalToPrecisionImpl(parsedX, null, ROUND, newNumPrecisionDigits, DECIMAL_PLACES, padMode);
             }
 
+            if (newNumPrecisionDigits > 4) {
+                // Round the decimal tick count once, without a floating-point remainder.
+                java.math.BigDecimal tick = java.math.BigDecimal.valueOf(numPrecisionDigits);
+                java.math.BigDecimal price = new java.math.BigDecimal(numberToStringImpl(rawX).trim());
+                java.math.BigDecimal rounded = price.divide(tick, 0, java.math.RoundingMode.HALF_UP).multiply(tick);
+                return (padMode == NO_PADDING) ? rounded.stripTrailingZeros().toPlainString()
+                        : rounded.setScale(newNumPrecisionDigits, java.math.RoundingMode.HALF_UP).toPlainString();
+            }
             double missing = parsedX % numPrecisionDigits;
-            missing = Double.parseDouble(decimalToPrecisionImpl(missing, null, ROUND, Math.max(newNumPrecisionDigits + 4, 8), DECIMAL_PLACES, NO_PADDING));
+            missing = Double.parseDouble(decimalToPrecisionImpl(missing, null, ROUND, 8, DECIMAL_PLACES, NO_PADDING));
             String fpError = decimalToPrecisionImpl(missing / numPrecisionDigits, null, ROUND, Math.max(newNumPrecisionDigits, 8), DECIMAL_PLACES, NO_PADDING);
             int fpErrorResult = precisionFromStringImpl(fpError);
 

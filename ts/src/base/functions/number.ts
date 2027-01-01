@@ -218,9 +218,17 @@ const _decimalToPrecision = (x: any, roundingMode: number, numPrecisionDigits: a
             }
             return (result === '-0') ? '0' : result;
         }
+        if (newNumPrecisionDigits > 4) {
+            // Rounding a float remainder can turn a near miss into a tie, or lose a real tie.
+            // Truncating the decimal tick count to one fractional digit preserves the half-tick decision.
+            const quotient = Precise.stringDiv (numberToString (x), precisionDigitsString, 1);
+            const ticks = _decimalToPrecision (quotient, ROUND, 0, DECIMAL_PLACES, NO_PADDING);
+            const rounded = Precise.stringMul (ticks, precisionDigitsString);
+            return _decimalToPrecision (rounded, ROUND, newNumPrecisionDigits, DECIMAL_PLACES, paddingMode);
+        }
         let missing = x % numPrecisionDigits;
         // See: https://github.com/ccxt/ccxt/pull/6486
-        missing = Number (_decimalToPrecision (missing, ROUND, Math.max (newNumPrecisionDigits + 4, 8), DECIMAL_PLACES, NO_PADDING));
+        missing = Number (_decimalToPrecision (missing, ROUND, 8, DECIMAL_PLACES, NO_PADDING));
         const fpError = _decimalToPrecision (missing / numPrecisionDigits, ROUND, Math.max (newNumPrecisionDigits, 8), DECIMAL_PLACES, NO_PADDING);
         if (precisionFromString (fpError) !== 0) {
             if (roundingMode === ROUND) {

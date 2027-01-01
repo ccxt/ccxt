@@ -120,9 +120,17 @@ public partial class BaseExchange
                 return DecimalToPrecision(parsedX, ROUND, newNumPrecisionDigits, DECIMAL_PLACES, paddingMode);
             }
 
+            if (newNumPrecisionDigits > 4)
+            {
+                // Truncate the decimal tick count to tenths before rounding it to a whole tick.
+                var quotient = Precise.stringDiv(x as string ?? NumberToString(parsedX), precisionDigitsString, 1);
+                var ticks = DecimalToPrecision(quotient, ROUND, 0, DECIMAL_PLACES, NO_PADDING);
+                var rounded = Precise.stringMul(ticks, precisionDigitsString);
+                return DecimalToPrecision(rounded, ROUND, newNumPrecisionDigits, DECIMAL_PLACES, paddingMode);
+            }
             var missing = parsedX % numPrecisionDigits;
             // See: https://github.com/ccxt/ccxt/pull/6486
-            missing = Convert.ToDouble(DecimalToPrecision(missing, ROUND, Math.Max(newNumPrecisionDigits + 4, 8), DECIMAL_PLACES, NO_PADDING), CultureInfo.InvariantCulture);
+            missing = Convert.ToDouble(DecimalToPrecision(missing, ROUND, 8, DECIMAL_PLACES, NO_PADDING), CultureInfo.InvariantCulture);
             var fpError = DecimalToPrecision(missing / numPrecisionDigits, ROUND, Math.Max(newNumPrecisionDigits, 8), DECIMAL_PLACES, NO_PADDING);
             var fpErrorResult = PrecisionFromString(fpError);
             if (fpErrorResult != 0)
