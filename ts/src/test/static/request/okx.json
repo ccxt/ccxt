@@ -97,7 +97,7 @@
             {
                 "description": "Spot limit order with expTime sent as a header",
                 "method": "createOrder",
-                "url": "https://www.okx.com/api/v5/trade/batch-orders",
+                "url": "https://www.okx.com/api/v5/trade/order",
                 "input": [
                     "BTC/USDT",
                     "limit",
@@ -108,19 +108,17 @@
                         "expTime": "1700000000000"
                     }
                 ],
-                "output": [
-                    {
-                        "instId": "BTC-USDT",
-                        "side": "buy",
-                        "ordType": "limit",
-                        "sz": "0.0001",
-                        "tdMode": "cash",
-                        "tgtCcy": "base_ccy",
-                        "px": "25000",
-                        "clOrdId": "6b9ad766b55dBCDE1bfb3daac4a18656",
-                        "tag": "6b9ad766b55dBCDE"
-                    }
-                ],
+                "output": {
+                    "instId": "BTC-USDT",
+                    "side": "buy",
+                    "ordType": "limit",
+                    "sz": "0.0001",
+                    "tdMode": "cash",
+                    "tgtCcy": "base_ccy",
+                    "px": "25000",
+                    "clOrdId": "6b9ad766b55dBCDE1bfb3daac4a18656",
+                    "tag": "6b9ad766b55dBCDE"
+                },
                 "headers": {
                     "expTime": "1700000000000"
                 }
