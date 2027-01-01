@@ -5239,7 +5239,7 @@ export default class coinbase extends Exchange {
                 'available_to_trade_fiat': this.parseNumber (this.safeString (position, 'available_to_trade_fiat', '0')),
                 'available_to_trade_crypto': this.parseNumber (this.safeString (position, 'available_to_trade_crypto', '0')),
                 'available_to_transfer_fiat': this.parseNumber (this.safeString (position, 'available_to_transfer_fiat', '0')),
-                'available_to_transfer_crypto': this.parseNumber (this.safeString (position, 'available_to_trade_crypto', '0')),
+                'available_to_transfer_crypto': this.parseNumber (this.safeString (position, 'available_to_transfer_crypto', '0')),
                 'allocation': this.parseNumber (this.safeString (position, 'allocation', '0')),
                 'cost_basis': this.parseNumber (costBasisStr),
                 'cost_basis_currency': this.safeString (costBasisDict, 'currency', 'USD'),
