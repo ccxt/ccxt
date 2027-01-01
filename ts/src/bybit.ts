@@ -7068,7 +7068,12 @@ export default class bybit extends Exchange {
             notional = this.safeString2 (position, 'positionValue', 'cumExitValue');
         }
         const unrealisedPnl = this.omitZero (this.safeString (position, 'unrealisedPnl'));
-        let initialMarginString = this.safeString2 (position, 'positionIM', 'cumEntryValue');
+        let initialMarginString = this.safeString (position, 'positionIM');
+        if ((initialMarginString === undefined) && isHistory) {
+            // cumEntryValue is the entry notional (qty * avgEntryPrice), not the
+            // margin locked up, so the margin is that value over the leverage
+            initialMarginString = Precise.stringDiv (this.safeString (position, 'cumEntryValue'), this.safeString (position, 'leverage'));
+        }
         let maintenanceMarginString = this.safeString (position, 'positionMM');
         const timestamp = this.safeInteger2 (position, 'createdTime', 'createdAt');
         let lastUpdateTimestamp = this.parse8601 (this.safeString (position, 'updated_at'));
