@@ -1318,7 +1318,7 @@ export default class okx extends Exchange {
                 'fetchPositions': {
                     'method': 'privateGetAccountPositions', // privateGetAccountPositions or privateGetAccountPositionsHistory
                 },
-                'createOrder': 'privatePostTradeBatchOrders', // or 'privatePostTradeOrder' or 'privatePostTradeOrderAlgo'
+                'createOrder': 'privatePostTradeOrder', // or 'privatePostTradeOrderAlgo'
                 'createMarketBuyOrderRequiresPrice': false,
                 'fetchMarkets': {
                     'types': [ 'spot', 'future', 'swap', 'option' ], // spot, future, swap, option
@@ -3568,7 +3568,6 @@ export default class okx extends Exchange {
      * @name okx#createOrder
      * @description create a trade order
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-order
-     * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit', or 'rpi' for a retail price improvement maker order
@@ -3603,7 +3602,7 @@ export default class okx extends Exchange {
         }
         const market = this.market (symbol);
         const request = this.createOrderRequest (symbol, type, side, amount, price, params);
-        let method = this.safeString (this.options, 'createOrder', 'privatePostTradeBatchOrders');
+        let method = this.safeString (this.options, 'createOrder', 'privatePostTradeOrder');
         const requestOrdType = this.safeString (request, 'ordType');
         if ((requestOrdType === 'trigger') || (requestOrdType === 'conditional') || (requestOrdType === 'move_order_stop') || (requestOrdType === 'oco') || (type === 'move_order_stop') || (type === 'oco') || (type === 'iceberg') || (type === 'twap')) {
             method = 'privatePostTradeOrderAlgo';
@@ -3625,7 +3624,6 @@ export default class okx extends Exchange {
             return await this.privatePostTradeOrderAlgo (request);
         }
         if (method === 'privatePostTradeBatchOrders') {
-            // Submit a single order in an array to the batch endpoint for the lower rate limit.
             return await this.privatePostTradeBatchOrders ([ request ]);
         }
         throw new ExchangeError (this.id + ' createOrder() this.options["createOrder"] must be either privatePostTradeBatchOrders or privatePostTradeOrder or privatePostTradeOrderAlgo');
