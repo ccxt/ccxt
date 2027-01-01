@@ -4656,6 +4656,17 @@ export class CSharpPrinter implements IRPrinter {
                 if (type === 'Int64?' && arg.kind === 'methodCall' && arg.receiver.kind === 'thisRef'
                     && /^(?:safeInteger(?:2|N)?|handleOption|handleOptionInteger)$/.test(arg.method)) return this.printExpr(arg);
                 if (type === 'int') return arg.kind === 'intLit' ? this.printExpr(arg, 'Int64') : `((Int64)${this.printExpr(arg)})`;
+                // Arbitrary Int64 values can lose precision in the helper's double round trip.
+                if (type === 'Int64') {
+                    const source = this.stableSource(arg);
+                    if (this.inferExprCsType(source) === 'int' || (source.kind === 'intLit' && Number.isSafeInteger(source.value))) return this.printExpr(arg);
+                }
+                // Lengths are nonnegative Int32s: division by a positive integer agrees with floor.
+                if (arg.kind === 'arith' && arg.op === 'div' && arg.right?.kind === 'intLit'
+                    && arg.right.value > 0 && arg.right.value <= 2147483647
+                    && ['strLen', 'bytesLen', 'arrLen', 'dictLen'].includes(arg.left.kind)) {
+                    return `(${this.printExpr(arg.left)} / ${this.printExpr(arg.right, 'Int64')})`;
+                }
             }
             const option = this.optionContract(expr, expectedCsType);
             if (option) {
@@ -6262,6 +6273,14 @@ export class CSharpPrinter implements IRPrinter {
 
     private hasBoxedNumericWrite(name: string): boolean {
         return this.localFlow(name)?.writes.some(w => w.kind === 'methodCall' && w.receiver.kind === 'thisRef' && w.method === 'parseToNumeric') ?? false;
+    }
+
+    private stableSource(expr: IRExpr): IRExpr {
+        if (expr.kind !== 'varRef') return expr;
+        const flow = this.localFlow(expr.name);
+        if (!flow?.init || flow.writes.length || flow.slots.length
+            || flow.reads.some(({ parent }) => parent.kind === 'compoundAssign' || parent.kind === 'update')) return expr;
+        return flow.init;
     }
 
     private isProvenNonNullList(expr: IRExpr, seen = new Set<string>()): boolean {
