@@ -2687,7 +2687,46 @@ export default class coinbase extends Exchange {
         //         "size": 9
         //     }
         //
-        return this.parseCustomBalance (accountsV2, balanceParams);
+        // An explicit cursor in either direction requests a single page.
+        if (('starting_after' in paramsMarketType) || ('ending_before' in paramsMarketType)) {
+            return this.parseCustomBalance (accountsV2, balanceParams);
+        }
+        const accountsList: Dict[] = [];
+        const seenV2: Dict = {};
+        let pageV2: Dict = accountsV2;
+        while (true) {
+            const pagination = this.safeDict (pageV2, 'pagination', {});
+            let cursorV2 = this.safeString (pagination, 'next_starting_after', '');
+            if (cursorV2 === '') {
+                // Some v2 responses only supply the cursor in next_uri.
+                const nextUri = this.safeString (pagination, 'next_uri', '');
+                const parts = nextUri.split ('starting_after=');
+                const after = this.safeString (parts, 1, '');
+                const values = after.split ('&');
+                cursorV2 = this.safeString (values, 0, '');
+            }
+            const cursorKeyV2 = 'cursor:' + cursorV2;
+            if (cursorKeyV2 in seenV2) {
+                break;
+            }
+            const pageAccountsV2 = this.safeList (pageV2, 'data', []);
+            for (let i = 0; i < pageAccountsV2.length; i++) {
+                const account = this.safeDict (pageAccountsV2, i, {});
+                const accountId = this.safeString (account, 'id', '');
+                const accountKey = 'id:' + accountId;
+                if ((accountId === '') || !(accountKey in seenV2)) {
+                    seenV2[accountKey] = true;
+                    accountsList.push (account);
+                }
+            }
+            if (cursorV2 === '') {
+                break;
+            }
+            seenV2[cursorKeyV2] = true;
+            request['starting_after'] = cursorV2;
+            pageV2 = await this.v2PrivateGetAccounts (this.extend (request, paramsMarketType));
+        }
+        return this.parseCustomBalance (this.extend (pageV2, { 'data': accountsList }), balanceParams);
     }
 
     /**
