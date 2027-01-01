@@ -3855,7 +3855,7 @@ export class CSharpPrinter implements IRPrinter {
         }
         case 'logical': {
             if (expr.op === 'not') {
-                return `!(${this.printBoolExpr(expr.left)})`;
+                return this.printCollectionEmpty(expr.left, true) ?? `!(${this.printBoolExpr(expr.left)})`;
             }
             const op = expr.op === 'and' ? '&&' : '||';
             const l = this.printBoolExpr(expr.left);
@@ -4645,12 +4645,33 @@ export class CSharpPrinter implements IRPrinter {
         }
     }
 
+    private printCollectionEmpty(expr: IRExpr, negated: boolean): string | undefined {
+        while (expr.kind === 'paren') expr = expr.expr;
+        if (expr.kind !== 'methodCall' || expr.receiver.kind !== 'thisRef' || expr.method !== 'isEmpty' || expr.args.length !== 1) return;
+        const arg = expr.args[0];
+        const type = this.inferExprCsType(arg);
+        // Other generic interfaces can take isEmpty's IEnumerable fallback rather than Count.
+        if (!isDictCsType(type) && type !== 'IList<object>' && !type.startsWith('List<') && type !== 'ccxt.pro.ArrayCache') return;
+        const source = this.stableSource(arg);
+        const raw = this.printExpr(arg);
+        const target = this.isSimpleTarget(arg) || arg.kind === 'methodCall' ? raw : `(${raw})`;
+        if (source.kind === 'arrayLit' || source.kind === 'dictLit' || (source.kind === 'methodCall'
+            && source.receiver.kind === 'thisRef' && source.method === 'omit' && isDictCsType(this.inferExprCsType(source)))) {
+            return `(${target}.Count ${negated ? '!=' : '=='} 0)`;
+        }
+        return negated ? `(${target}?.Count > 0)` : `((${target}?.Count ?? 0) == 0)`;
+    }
+
     private printMethodCall(expr: Extract<IRExpr, { kind: 'methodCall' }>, expectedCsType?: string): string {
         const m = expr.method;
         const recv = expr.receiver;
 
         // Calls on `this`
         if (recv.kind === 'thisRef') {
+            if (m === 'isEmpty') {
+                const empty = this.printCollectionEmpty(expr, false);
+                if (empty) return empty;
+            }
             // parseNumber with no fallback returns a nullable double unchanged.
             if (m === 'parseNumber' && expr.args.length === 1 && this.inferExprCsType(expr.args[0]) === 'double?') return this.printExpr(expr.args[0]);
             if (m === 'parseToInt' && expr.args.length === 1) {
