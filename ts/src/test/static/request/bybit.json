@@ -7,10 +7,10 @@
     ],
     "outputType": "json",
     "methods": {
-        "fetchClosedAndCanceledOrder": [
+        "fetchCanceledAndClosedOrder": [
             {
                 "description": "canceled order id",
-                "method": "fetchClosedAndCanceledOrder",
+                "method": "fetchCanceledAndClosedOrder",
                 "url": "https://api.bybit.com/v5/order/history?category=linear&orderId=f1050d8c-f348-4c7a-8329-61a2603a202e",
                 "input": [
                     "f1050d8c-f348-4c7a-8329-61a2603a202e"
@@ -19,7 +19,7 @@
             },
             {
                 "description": "closed order id",
-                "method": "fetchClosedAndCanceledOrder",
+                "method": "fetchCanceledAndClosedOrder",
                 "url": "https://api.bybit.com/v5/order/history?category=linear&orderId=fc7c7293-7084-4d10-a57f-4d2a568eecbf",
                 "input": [
                     "fc7c7293-7084-4d10-a57f-4d2a568eecbf"

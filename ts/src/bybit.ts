@@ -5578,7 +5578,7 @@ export default class bybit extends Exchange {
 
     /**
      * @method
-     * @name bybit#fetchClosedAndCanceledOrder
+     * @name bybit#fetchCanceledAndClosedOrder
      * @description fetches information on a closed or canceled order made by the user
      * @see https://bybit-exchange.github.io/docs/v5/order/order-list
      * @param {string} id order id
@@ -5591,7 +5591,7 @@ export default class bybit extends Exchange {
      * @param {string} [params.orderFilter] 'Order' or 'StopOrder' or 'tpslOrder'
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    async fetchClosedAndCanceledOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
+    async fetchCanceledAndClosedOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
