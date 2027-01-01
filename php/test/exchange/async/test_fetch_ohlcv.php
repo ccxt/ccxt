@@ -9,6 +9,7 @@ namespace ccxt;
 // -----------------------------------------------------------------------------
 use React\Async;
 use React\Promise;
+use \ccxt\Precise;
 include_once PATH_TO_CCXT . '/test/exchange/base/test_ohlcv.php';
 
 function test_fetch_ohlcv($exchange, $skipped_properties, $symbol) {
@@ -36,6 +37,9 @@ function test_fetch_ohlcv($exchange, $skipped_properties, $symbol) {
                 // testSharedMethods.assertNonEmtpyArray (exchange, skippedProperties, method, ohlcvs, symbol);
                 helper_fetch_ohlcv_checker($exchange, $skipped_properties, $symbol, $ohlcvs, $chosen_timeframe_key, $since_current, $limit);
             }
+        }
+        if ($exchange->in_array('1d', $timeframe_keys)) {
+            Async\await(helper_fetch_ohlcv_volume_notional($exchange, $skipped_properties, $symbol));
         }
         return true;
     }) ();
@@ -107,4 +111,91 @@ function helper_fetch_ohlcv_checker($exchange, $skipped_properties, $symbol, $oh
             }
         }
     }
+}
+
+function helper_fetch_ohlcv_volume_notional($exchange, $skipped_properties, $symbol) {
+    return Async\async(function () use ($exchange, $skipped_properties, $symbol) {
+        $method = 'fetchOHLCV';
+        // compare one closed 1d candle to ticker quoteVolume when the volume unit is declared
+        if ($exchange->has['fetchTicker'] !== true) {
+            return true;
+        }
+        if (is_array($skipped_properties) && array_key_exists('ohlcvVolumeNotional', $skipped_properties)) {
+            return true;
+        }
+        $market = $exchange->market($symbol);
+        // the Rust test harness exposes features but not featureValue
+        $methods = $exchange->safe_dict($exchange->features, $market['type']);
+        $sub_type = $exchange->safe_string($market, 'subType');
+        if ($sub_type !== null) {
+            $methods = $exchange->safe_dict($methods, $sub_type);
+        }
+        $features = $exchange->safe_dict($methods, $method);
+        $volume_unit = $exchange->safe_string($features, 'volume');
+        $allowed_volume_units = array('base', 'quote', 'contracts');
+        if (!$exchange->in_array($volume_unit, $allowed_volume_units)) {
+            return true;
+        }
+        // inverse tickers report quoteVolume in the base coin, so it is not comparable with the candle notional
+        if ($market['inverse']) {
+            return true;
+        }
+        $candle_limit = 100;
+        $max_limit = $exchange->safe_integer($features, 'limit');
+        if (($max_limit !== null) && ($max_limit < $candle_limit)) {
+            $candle_limit = $max_limit;
+        }
+        $ticker = Async\await($exchange->fetch_ticker($symbol));
+        $daily_candles = Async\await($exchange->fetch_ohlcv($symbol, '1d', null, $candle_limit));
+        $now_ms = $exchange->milliseconds();
+        $one_day = 86400000;
+        $whole_days = $exchange->parse_to_int($now_ms / $one_day);
+        $utc_day_start = $whole_days * $one_day;
+        $closed_candle = null;
+        $closed_timestamp = null;
+        $candles_length = count($daily_candles);
+        for ($i = 0; $i < $candles_length; $i++) {
+            $candle = $daily_candles[$i];
+            $candle_timestamp = $exchange->safe_integer($candle, 0);
+            if (($candle_timestamp !== null) && ($candle_timestamp < $utc_day_start)) {
+                if (($closed_timestamp === null) || ($candle_timestamp > $closed_timestamp)) {
+                    $closed_candle = $candle;
+                    $closed_timestamp = $candle_timestamp;
+                }
+            }
+        }
+        if ($closed_candle === null) {
+            return true;
+        }
+        $close = $exchange->omit_zero($exchange->safe_string($closed_candle, 4));
+        $candle_volume = $exchange->omit_zero($exchange->safe_string($closed_candle, 5));
+        $quote_volume = $exchange->omit_zero($exchange->safe_string($ticker, 'quoteVolume'));
+        if (($close === null) || ($candle_volume === null) || ($quote_volume === null)) {
+            return true;
+        }
+        $contract_size = $exchange->safe_string($market, 'contractSize');
+        if ($contract_size === null) {
+            $contract_size = '1';
+        }
+        $notional = $candle_volume;
+        if ($volume_unit === 'quote') {
+            $notional = $candle_volume;
+        } else {
+            $multiplier = '1';
+            if ($volume_unit === 'contracts') {
+                $multiplier = $contract_size;
+            }
+            $notional = Precise::string_mul(Precise::string_mul($candle_volume, $multiplier), $close);
+        }
+        $larger = $notional;
+        $smaller = $quote_volume;
+        if (Precise::string_gt($quote_volume, $notional)) {
+            $larger = $quote_volume;
+            $smaller = $notional;
+        }
+        $threshold = Precise::string_mul($smaller, '10');
+        $log_text = log_template($exchange, $method, $closed_candle);
+        assert(Precise::string_lt($larger, $threshold), $exchange->id . ' ' . $symbol . ' ' . $method . ' candle notional ' . $notional . ' (' . $volume_unit . ') is not within 10x of ticker quoteVolume ' . $quote_volume . $log_text);
+        return true;
+    }) ();
 }

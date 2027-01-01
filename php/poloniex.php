@@ -54,7 +54,7 @@ class poloniex extends Exchange {
                 'fetchFundingInterval' => false,
                 'fetchFundingIntervals' => false,
                 'fetchFundingRate' => true,
-                'fetchFundingRateHistory' => false,
+                'fetchFundingRateHistory' => true,
                 'fetchFundingRates' => null,
                 'fetchGreeks' => false,
                 'fetchLedger' => null,
@@ -3159,6 +3159,77 @@ class poloniex extends Exchange {
             'previousFundingTimestamp' => $previousFundingTimestamp,
             'previousFundingDatetime' => $this->iso8601($previousFundingTimestamp),
             'interval' => $this->parse_funding_interval($intervalMilliseconds),
+        );
+    }
+
+    public function fetch_funding_rate_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
+        /**
+         * fetches historical funding rate prices. The exchange chooses which rows it returns: the row limit defaults to 100, its ordering and boundaries are not documented, and its Chinese docs say the start time defaults to the start of the current day (timezone not stated, not independently verified), so pass since to ask for older data. since and until are sent as milliseconds although the English docs say seconds. The result is not guaranteed to be complete or to start at since
+         *
+         * @see https://api-docs.poloniex.com/v3/futures/api/market/get-the-historical-funding-rates
+         *
+         * @param {string} $symbol unified symbol of the swap market to fetch the funding rate history for (required)
+         * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch, max 1000, the exchange default is 100
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$params.until] timestamp in ms of the latest funding rate to fetch
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
+         */
+        if ($symbol === null) {
+            throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
+        }
+        $this->load_markets();
+        $market = $this->market($symbol);
+        if (!$market['swap']) {
+            throw new BadSymbol($this->id . ' fetchFundingRateHistory() supports swap contracts only');
+        }
+        $request = array(
+            'symbol' => $market['id'],
+        );
+        if ($since !== null) {
+            $request['sT'] = $since;
+        }
+        if ($limit !== null) {
+            $request['limit'] = $limit;
+        }
+        $until = $this->safe_integer_2($params, 'until', 'till');
+        if ($until !== null) {
+            $request['eT'] = $until;
+        }
+        $response = $this->swapPublicGetV3MarketFundingRateHistory($this->extend($request, $this->omit($params, array('until', 'till'))));
+        //
+        //    {
+        //        "code": 200,
+        //        "data": [
+        //            {
+        //                "fR": "0.000004",
+        //                "fT": "1719964800000",
+        //                "s": "BTC_USDT_PERP"
+        //            }
+        //        ],
+        //        "msg": "Success"
+        //    }
+        //
+        $data = $this->safe_list($response, 'data', array());
+        return $this->parse_funding_rate_histories($data, $market, $since, $limit);
+    }
+
+    public function parse_funding_rate_history(array $contract, ?array $market = null): array {
+        //
+        //    {
+        //        "fR": "0.000004",
+        //        "fT": "1719964800000",
+        //        "s": "BTC_USDT_PERP"
+        //    }
+        //
+        $marketId = $this->safe_string($contract, 's');
+        $timestamp = $this->safe_integer($contract, 'fT');
+        return array(
+            'info' => $contract,
+            'symbol' => $this->safe_symbol($marketId, $market),
+            'fundingRate' => $this->safe_number($contract, 'fR'),
+            'timestamp' => $timestamp,
+            'datetime' => $this->iso8601($timestamp),
         );
     }
 

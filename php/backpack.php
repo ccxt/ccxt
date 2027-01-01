@@ -714,7 +714,7 @@ class backpack extends Exchange {
         $currencies = array();
         for ($i = 0; $i < count($response); $i++) {
             $currency = $this->parse_currency($this->safe_dict($response, $i, array()));
-            if (!$stock || ($this->safe_string($currency, 'type') === 'stock')) {
+            if (!$stock || ($this->safe_string($currency, 'type') === 'other')) {
                 $currencyCode = $this->safe_string($currency, 'code', '');
                 $currencies[$currencyCode] = $currency;
             }
@@ -767,7 +767,7 @@ class backpack extends Exchange {
             $deposit = false;
             $withdraw = false;
         }
-        $assetType = ($stock) ? 'stock' : 'crypto';
+        $assetType = ($stock) ? 'other' : 'crypto';
         return $this->safe_currency_structure(array(
             'id' => $currencyId,
             'code' => $code,
@@ -1836,24 +1836,36 @@ class backpack extends Exchange {
         $untilResolved = ($until !== null) ? $until : $now;
         $defaultStart = $untilResolved - $windowLength;
         $startSeconds = $this->parse_to_int($defaultStart / 1000); // convert milliseconds to seconds
-        if ($since !== null) {
-            $startSeconds = $this->parse_to_int($since / 1000);
-        }
         $endSeconds = $this->parse_to_int($untilResolved / 1000);
-        if (($since !== null) && ($until === null)) {
-            $windowEnd = $this->parse_to_int(($since + $windowLength));
-            $cappedEnd = ($windowEnd > $now) ? $now : $windowEnd;
-            $endSeconds = $this->parse_to_int($cappedEnd / 1000);
+        if ($since !== null) {
+            $windowStart = $since;
+            // Align intraday and daily windows to the first requested candle.
+            $fixedWindow = $duration <= 86400000;
+            if ($fixedWindow) {
+                $windowStart = $this->parse_to_int(((int) ceil($since / $duration))) * $duration;
+            }
+            $startSeconds = $this->parse_to_int($windowStart / 1000);
+            if (($until === null) || ($fixedWindow && ($limit !== null))) {
+                // Cap the exclusive end to the requested number of intervals.
+                $windowEnd = $this->parse_to_int((($windowStart ?? 0) + $windowLength));
+                $windowEndSeconds = $this->parse_to_int($windowEnd / 1000);
+                if ($windowEndSeconds < $endSeconds) {
+                    $endSeconds = $windowEndSeconds;
+                }
+            }
         }
-        $request['startTime'] = $startSeconds;
-        $request['endTime'] = $endSeconds;
-        $price = $this->safe_string($paramsUntil, 'price');
-        $paramsOmitted = ($price !== null) ? $this->omit($paramsUntil, 'price') : $paramsUntil;
-        if ($price !== null) {
-            $request['priceType'] = $this->capitalize($price);
+        $ohlcvs = array();
+        if ($startSeconds < $endSeconds) {
+            $request['startTime'] = $startSeconds;
+            $request['endTime'] = $endSeconds;
+            $price = $this->safe_string($paramsUntil, 'price');
+            $paramsOmitted = ($price !== null) ? $this->omit($paramsUntil, 'price') : $paramsUntil;
+            if ($price !== null) {
+                $request['priceType'] = $this->capitalize($price);
+            }
+            $response = $this->publicGetApiV1Klines($this->extend($request, $paramsOmitted));
+            $ohlcvs = $this->to_array($response);
         }
-        $response = $this->publicGetApiV1Klines($this->extend($request, $paramsOmitted));
-        $ohlcvs = $this->to_array($response);
         return $this->parse_ohlcvs($ohlcvs, $market, $timeframe, $since, $limitResolved);
     }
 

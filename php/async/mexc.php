@@ -1213,6 +1213,9 @@ class mexc extends Exchange {
                 'swap' => array(
                     'linear' => array(
                         'extends' => 'forDerivs',
+                        'fetchOHLCV' => array(
+                            'volume' => 'contracts',
+                        ),
                     ),
                     'inverse' => array(
                         'extends' => 'forDerivs',

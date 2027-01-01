@@ -1790,13 +1790,26 @@ class gate extends \ccxt\async\gate {
         $fetchPositionsSnapshot = $this->handle_option('watchPositions', 'fetchPositionsSnapshot', true);
         $awaitPositionsSnapshot = $this->handle_option('watchPositions', 'awaitPositionsSnapshot', true);
         if (($fetchPositionsSnapshot === true) && ($awaitPositionsSnapshot === true) && !(is_array($this->positionsByType) && array_key_exists($type ?? '', $this->positionsByType))) {
-            return Async\await($client->future($type . ':fetchPositionsSnapshot'));
+            $snapshot = Async\await($client->future($type . ':fetchPositionsSnapshot'));
+            return $this->filter_by_symbols_since_limit($snapshot, $symbolsNormalized, $since, $limit, true);
         }
-        $positions = Async\await($this->subscribe_private($url, $messageHash, $payload, $channel, $query, true));
-        if ($this->newUpdates) {
-            return $positions;
-        }
+        $newPositions = Async\await($this->subscribe_private($url, $messageHash, $payload, $channel, $query, true));
+        // One socket read can carry several pushes, but only the first resolves the future.
         $cache = (is_array($this->positionsByType) && array_key_exists($type ?? '', $this->positionsByType)) ? $this->positionsByType[$type] : null;
+        if ($this->newUpdates) {
+            if (($cache === null) || $this->is_empty($newPositions)) {
+                // An empty push leaves the previous update count in the cache.
+                return $newPositions;
+            }
+            // The update count spans every symbol, so take the new rows before the symbol filter.
+            $newRowsCount = $cache->getLimit(null, null);
+            $newRows = $this->filter_by_since_limit($cache, null, $newRowsCount, 'timestamp', true);
+            if ($this->is_empty($symbolsNormalized)) {
+                return $this->filter_by_since_limit($newRows, $since, $limit, 'timestamp', true);
+            }
+            $symbolRows = $this->filter_by_array($newRows, 'symbol', $symbolsNormalized, false);
+            return $this->filter_by_since_limit($symbolRows, $since, $limit, 'timestamp', true);
+        }
         return $this->filter_by_symbols_since_limit($cache, $symbolsNormalized, $since, $limit, true);
     }
 
@@ -1832,6 +1845,10 @@ class gate extends \ccxt\async\gate {
             if (($contracts !== null) && ($contracts > 0)) {
                 $cache->append($position);
             }
+        }
+        if ($this->newUpdates) {
+            // Count only subsequent pushes, even when the caller did not await the snapshot.
+            $cache->getLimit(null, null);
         }
         // don't remove the future from the .futures cache
         if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {

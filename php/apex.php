@@ -897,6 +897,7 @@ class apex extends Exchange {
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @param {int} [$params.paginationCalls] maximum requests to scan from since, default 10
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -907,17 +908,54 @@ class apex extends Exchange {
             'interval' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
             'symbol' => $this->safe_string($market, 'id2'),
         );
-        // default is 200 when requested with `since`, max 200
-        $limitResolved = ($limit === null || $limit > 200) ? 200 : $limit;
+        $pageSize = 200;
+        $limitResolved = ($limit === null || $limit > $pageSize) ? $pageSize : $limit;
+        if ($limitResolved <= 0) {
+            return array();
+        }
         $request['limit'] = $limitResolved;
         list($requestUntil, $paramsUntil) = $this->handle_until_option('end', $request, $params, 0.001);
-        if ($since !== null) {
-            $requestUntil['start'] = ((int) floor($since / 1000));
+        list($paginationCalls, $paramsPagination) = $this->handle_option_integer_and_params($paramsUntil, 'fetchOHLCV', 'paginationCalls', 10);
+        $maxCalls = $this->parse_to_int($paginationCalls);
+        $query = $this->extend($requestUntil, $paramsPagination);
+        $marketId = $this->safe_string($market, 'id2');
+        if ($since === null) {
+            $response = $this->publicGetV3Klines($query);
+            $data = $this->safe_dict($response, 'data', array());
+            $rows = $this->safe_list($data, $marketId, array());
+            return $this->parse_ohlcvs($rows, $market, $timeframe, $since, $limitResolved);
         }
-        $response = $this->publicGetV3Klines($this->extend($requestUntil, $paramsUntil));
-        $data = $this->safe_dict($response, 'data', array());
-        $OHLCVs = $this->safe_list($data, $this->safe_string($market, 'id2'), array());
-        return $this->parse_ohlcvs($OHLCVs, $market, $timeframe, $since, $limitResolved);
+        $start = $this->parse_to_int(((int) ceil($since / 1000)));
+        $end = $this->safe_integer($query, 'end', $this->seconds());
+        // Use the shortest calendar month to keep each window within the server limit.
+        $duration = ($timeframe === '1M') ? 2419200 : $this->parse_timeframe($timeframe);
+        if ($duration <= 0) {
+            throw new BadRequest($this->id . ' fetchOHLCV() requires a positive timeframe');
+        }
+        $window = $duration * $pageSize;
+        $candles = array();
+        $query['limit'] = $pageSize;
+        $cursor = $start;
+        for ($i = 0; $i < $maxCalls; $i++) {
+            if ($cursor > $end) {
+                break;
+            }
+            $nextStart = $this->parse_to_int(($cursor + $window));
+            $windowEnd = $nextStart - 1;
+            $query['start'] = $cursor;
+            $query['end'] = ($windowEnd < $end) ? $windowEnd : $end;
+            $response = $this->publicGetV3Klines($query);
+            $data = $this->safe_dict($response, 'data', array());
+            $rows = $this->safe_list($data, $marketId, array());
+            $parsed = $this->parse_ohlcvs($rows, $market, $timeframe, $since);
+            $candles = array_merge($candles, $parsed);
+            $candleCount = count($candles);
+            if ($candleCount >= $limitResolved) {
+                break;
+            }
+            $cursor = $nextStart;
+        }
+        return $this->filter_by_since_limit($candles, $since, $limitResolved, 0);
     }
 
     public function parse_ohlcv(mixed $ohlcv, ?array $market = null): array {
@@ -1007,11 +1045,10 @@ class apex extends Exchange {
          * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-newest-trading-data-v3
          *
          * @param {string} $symbol unified symbol of the market to fetch trades for
-         * @param {int} [$since] timestamp in ms of the earliest trade to fetch
+         * @param {int} [$since] timestamp in ms of the earliest trade to include from the latest 500 trades
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params.until] the latest time in ms to fetch trades for
-         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times
+         * @param {int} [$params.until] inclusive upper timestamp in ms, applied to the latest 500 trades
          * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
@@ -1021,9 +1058,11 @@ class apex extends Exchange {
         $request = array(
             'symbol' => $this->safe_string($market, 'id2'),
         );
-        $limitResolved = ($limit === null) ? 500 : $limit; // default is 50
-        $request['limit'] = $limitResolved;
-        $response = $this->publicGetV3Trades($this->extend($request, $params));
+        $until = $this->safe_integer($params, 'until');
+        $limitResolved = ($limit === null || $limit > 500) ? 500 : $limit;
+        $request['limit'] = ($since === null && $until === null) ? $limitResolved : 500;
+        $query = $this->extend($request, $this->omit($params, array('until', 'paginate')));
+        $response = $this->publicGetV3Trades($query);
         //
         // [
         //  {
@@ -1045,7 +1084,18 @@ class apex extends Exchange {
         //  ]
         //
         $trades = $this->safe_list($response, 'data', array());
-        return $this->parse_trades($trades, $market, $since, $limitResolved);
+        if ($until === null) {
+            return $this->parse_trades($trades, $market, $since, $limitResolved);
+        }
+        $filtered = array();
+        for ($i = 0; $i < count($trades); $i++) {
+            $trade = $trades[$i];
+            $timestamp = $this->safe_integer($trade, 'T');
+            if ($timestamp !== null && $timestamp <= $until) {
+                $filtered[] = $trade;
+            }
+        }
+        return $this->parse_trades($filtered, $market, $since, $limitResolved);
     }
 
     public function parse_trade(array $trade, ?array $market = null): array {
@@ -1070,7 +1120,7 @@ class apex extends Exchange {
         $side = $this->safe_string_lower_2($trade, 'S', 'side');
         $type = $this->safe_string($trade, 'type');
         $fee = $this->safe_string($trade, 'fee');
-        return $this->safe_trade(array(
+        $parsed = array(
             'info' => $trade,
             'id' => $id,
             'order' => null,
@@ -1084,7 +1134,8 @@ class apex extends Exchange {
             'amount' => $amountString,
             'cost' => null,
             'fee' => $fee,
-        ), $marketResolved);
+        );
+        return $this->safe_trade($parsed, $marketResolved);
     }
 
     public function fetch_open_interest(string $symbol, $params = array()): array {
@@ -1256,8 +1307,11 @@ class apex extends Exchange {
          * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
          * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params.until] timestamp in ms of the latest funding rate
-         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {int} [$params.until] exclusive upper timestamp in ms
+         * @param {int} [$params.page] zero-based page number for a single server page
+         * @param {boolean} [$params.paginate] whether to explicitly enable pagination and apply paginationCalls, default false
+         * @param {int} [$params.paginationCalls] maximum pages when paginate is true, default 10
+         * @param {int} [$params.maxEntriesPerRequest] page size for multiple requests, default 100
          * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($symbol === null) {
@@ -1272,46 +1326,68 @@ class apex extends Exchange {
         if ($since !== null) {
             $request['beginTimeInclusive'] = $since;
         }
-        if ($limit !== null) {
-            $request['limit'] = $limit;
-        }
         $page = $this->safe_integer($params, 'page');
-        if ($page !== null) {
-            $request['page'] = $page;
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'paginate', false);
+        list($paginationCalls, $paramsCalls) = $this->handle_option_integer_and_params($paramsPaginate, 'fetchFundingRateHistory', 'paginationCalls', 10);
+        list($requestedPageSize, $paramsPageSize) = $this->handle_option_integer_and_params($paramsCalls, 'fetchFundingRateHistory', 'maxEntriesPerRequest', 100);
+        $pageSize = $this->parse_to_int($requestedPageSize);
+        if ($pageSize <= 0) {
+            $pageSize = 100;
         }
         $endTimeExclusive = $this->safe_integer_n($params, array('endTime', 'endTimeExclusive', 'until'));
+        $query = $this->extend($request, $this->omit($paramsPageSize, array('endTime', 'endTimeExclusive', 'until', 'page')));
+        $multiplePages = $paginate || ($since !== null && $page === null);
         if ($endTimeExclusive !== null) {
-            $request['endTimeExclusive'] = $endTimeExclusive;
+            $query['endTimeExclusive'] = $endTimeExclusive;
+        } elseif ($multiplePages) {
+            $query['endTimeExclusive'] = $this->milliseconds();
         }
-        $response = $this->publicGetV3HistoryFunding($this->extend($request, $params));
-        //
-        // {
-        //     "historyFunds": [
-        //     {
-        //         "symbol": "BTC-USD",
-        //         "rate": "0.0000125000",
-        //         "price": "31297.5000008009374142",
-        //         "fundingTime": 12315555,
-        //         "fundingTimestamp": 12315555
-        //     }
-        // ],
-        //     "totalSize": 11
-        // }
-        //
+        if ($multiplePages) {
+            $query['limit'] = $pageSize;
+        } elseif ($limit !== null) {
+            $query['limit'] = $limit;
+        }
+        if ($page !== null || $multiplePages) {
+            $query['page'] = ($page === null) ? 0 : $page;
+        }
         $rates = array();
-        $data = $this->safe_dict($response, 'data', array());
-        $resultList = $this->safe_list($data, 'historyFunds', array());
-        for ($i = 0; $i < count($resultList); $i++) {
-            $entry = $resultList[$i];
-            $timestamp = $this->safe_integer($entry, 'fundingTimestamp');
-            $marketId = $this->safe_string($entry, 'symbol');
-            $rates[] = array(
-                'info' => $entry,
-                'symbol' => $this->safe_symbol($marketId, $market),
-                'fundingRate' => $this->safe_number($entry, 'rate'),
-                'timestamp' => $timestamp,
-                'datetime' => $this->iso8601($timestamp),
-            );
+        $calls = 0;
+        $maxCalls = $this->parse_to_int($paginationCalls);
+        $lowerBound = ($since === null) ? -1 : $since;
+        $upperBound = $this->parse_to_int($this->safe_integer($query, 'endTimeExclusive', 8640000000000000));
+        while (true) {
+            $response = $this->publicGetV3HistoryFunding($query);
+            $data = $this->safe_dict($response, 'data', array());
+            $resultList = $this->safe_list($data, 'historyFunds', array());
+            $pageUpperBound = $this->parse_to_int($upperBound);
+            $oldest = $pageUpperBound;
+            for ($i = 0; $i < count($resultList); $i++) {
+                $entry = $resultList[$i];
+                $timestamp = $this->parse_to_int($this->safe_integer($entry, 'fundingTimestamp', -1));
+                if ($timestamp < 0 || $timestamp >= $pageUpperBound) {
+                    continue;
+                }
+                $oldestSoFar = $this->parse_to_int($oldest);
+                if ($timestamp < $oldestSoFar) {
+                    $oldest = $timestamp;
+                }
+                $marketId = $this->safe_string($entry, 'symbol');
+                $rates[] = array(
+                    'info' => $entry,
+                    'symbol' => $this->safe_symbol($marketId, $market),
+                    'fundingRate' => $this->safe_number($entry, 'rate'),
+                    'timestamp' => $timestamp,
+                    'datetime' => $this->iso8601($timestamp),
+                );
+            }
+            $calls = $calls + 1;
+            $rowsCount = count($resultList);
+            $oldestTimestamp = $this->parse_to_int($oldest);
+            if (!$multiplePages || $rowsCount < $pageSize || $oldestTimestamp === $pageUpperBound || $oldestTimestamp <= $lowerBound || ($paginate && $calls >= $maxCalls)) {
+                break;
+            }
+            $upperBound = $oldestTimestamp;
+            $query['page'] = $this->safe_integer($query, 'page', 0) + 1;
         }
         $sorted = $this->sort_by($rates, 'timestamp');
         return $this->filter_by_symbol_since_limit($sorted, $symbol, $since, $limit);
@@ -1405,7 +1481,7 @@ class apex extends Exchange {
         // const average = this.omitZero (this.safeString (order, 'avg_fill_price'));
         $remaining = $this->omit_zero($this->safe_string($order, 'remainingSize'));
         $lastUpdateTimestamp = $this->safe_integer($order, 'updatedTime');
-        return $this->safe_order(array(
+        $parsed = array(
             'id' => $orderId,
             'clientOrderId' => $clientOrderId,
             'timestamp' => $timestamp,
@@ -1434,7 +1510,8 @@ class apex extends Exchange {
                 'currency' => $marketResolved['settleId'],
             ),
             'info' => $order,
-        ), $marketResolved);
+        );
+        return $this->safe_order($parsed, $marketResolved);
     }
 
     public function parse_time_in_force(?string $timeInForce): ?string {
@@ -1477,21 +1554,18 @@ class apex extends Exchange {
     public function safe_market(?string $marketId = null, ?array $market = null, ?string $delimiter = null, ?string $marketType = null): array {
         $marketResolved = $market;
         if ($market === null && $marketId !== null) {
-            if (($this->markets !== null) && (is_array($this->markets) && array_key_exists($marketId ?? '', $this->markets))) {
-                $marketResolved = $this->safe_dict($this->markets, $marketId);
-            } elseif (($this->markets_by_id !== null) && (is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id))) {
-                $marketResolved = $this->safe_dict($this->safe_list($this->markets_by_id, $marketId), 0);
+            $directMarket = $this->safe_dict($this->markets, $marketId);
+            $marketsById = $this->safe_list($this->markets_by_id, $marketId);
+            if ($directMarket !== null) {
+                $marketResolved = $directMarket;
+            } elseif ($marketsById !== null) {
+                $marketResolved = $this->safe_dict($marketsById, 0);
             } else {
-                $newMarketId = $this->add_hyphen_before_usdt($marketId);
-                if (($this->markets_by_id !== null) && (is_array($this->markets_by_id) && array_key_exists($newMarketId ?? '', $this->markets_by_id))) {
-                    $markets = $this->safe_list($this->markets_by_id, $newMarketId, array());
-                    $numMarkets = count($markets);
-                    for ($i = 0; $i < $numMarkets; $i++) {
-                        $secondId = $this->safe_string($markets[$i], 'id2');
-                        if (($i === 0) && ($marketId === $secondId)) {
-                            $marketResolved = $markets[$i];
-                        }
-                    }
+                $alternateId = $this->add_hyphen_before_usdt($marketId);
+                $alternateMarkets = $this->safe_list($this->markets_by_id, $alternateId);
+                $alternateMarket = $this->safe_dict($alternateMarkets, 0);
+                if ($this->safe_string($alternateMarket, 'id2') === $marketId) {
+                    $marketResolved = $alternateMarket;
                 }
             }
         }
@@ -1569,7 +1643,8 @@ class apex extends Exchange {
         $fees = $this->fees['swap'];
         $taker = $this->safe_string($fees, 'taker', '0.0005');
         $maker = $this->safe_string($fees, 'maker', '0.0002');
-        $pricePrecision = $this->safe_number($market['precision'], 'price');
+        $precision = $this->safe_dict($market, 'precision');
+        $pricePrecision = $this->safe_number($precision, 'price');
         $limitFee = $this->decimal_to_precision(Precise::string_add(Precise::string_mul(Precise::string_mul($orderPrice, $orderSize), $taker), $this->number_to_string($pricePrecision)), TRUNCATE, $pricePrecision, $this->precisionMode, $this->paddingMode);
         $timeNow = $this->milliseconds();
         $triggerPrice = $this->safe_string($params, 'triggerPrice');
