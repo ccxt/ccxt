@@ -59,16 +59,6 @@
                             }
                         ],
                         "type": "l2_updates"
-                    },
-                    {
-                        "event_id": 1794985104057304,
-                        "price": "48089.86",
-                        "quantity": "0.00206704",
-                        "side": "sell",
-                        "symbol": "BTCUSD",
-                        "tid": 2840141041323797,
-                        "timestamp": 1798110103948,
-                        "type": "trade"
                     }
                 ],
                 "parsedResponse": [
