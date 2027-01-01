@@ -1149,6 +1149,20 @@ export default class foxbit extends foxbitRest {
         return this.safeString (statuses, status, status);
     }
 
+    parseWsOrderType (type: Str): Str {
+        const types: Dict = {
+            'LIMIT': 'limit',
+            'MARKET': 'market',
+            'INSTANT': 'market',
+            'STOP_LIMIT': 'limit',
+            'STOP_MARKET': 'market',
+            'TRAILING_STOP_LIMIT': 'limit',
+            'TRAILING_STOP_MARKET': 'market',
+            'OCO': 'limit',
+        };
+        return this.safeStringLower (types, type, type);
+    }
+
     override parseWsOrder (order: Dict, market: Market = undefined): Order {
         const marketId = this.safeString (order, 'market_symbol');
         const orderMarket = this.safeMarket (marketId, market);
@@ -1172,7 +1186,7 @@ export default class foxbit extends foxbitRest {
             'lastUpdateTimestamp': this.safeInteger (order, 'updated_at'),
             'status': status,
             'symbol': orderMarket['symbol'],
-            'type': this.safeStringLower (order, 'type'),
+            'type': this.parseWsOrderType (this.safeString (order, 'type')),
             'timeInForce': undefined,
             'postOnly': undefined,
             'reduceOnly': undefined,
