@@ -57,6 +57,8 @@ function shiftRowsDown (self: Array<any>, index: Int): void {
     self.pop ();
 }
 
+// every index slot past the live rows holds Number.MAX_VALUE, that is why the
+// index moves below can stop at the row count instead of the end of the buffer
 const SIZE = 1024
 const SEED = new Float64Array (new Array (SIZE).fill (Number.MAX_VALUE))
 
@@ -103,7 +105,7 @@ class OrderBookSide extends Array implements IOrderBookSide<any> {
             if (this.index[index] === index_price) {
                 this[index][1] = size
             } else {
-                this.index.copyWithin (index + 1, index, this.index.length)
+                this.index.copyWithin (index + 1, index, this.length)
                 this.index[index] = index_price
                 shiftRowsUp (this, index)
                 this[index] = delta
@@ -116,7 +118,7 @@ class OrderBookSide extends Array implements IOrderBookSide<any> {
                 }
             }
         } else if (this.index[index] === index_price) {
-            this.index.copyWithin (index, index + 1, this.index.length)
+            this.index.copyWithin (index, index + 1, this.length)
             this.index[this.length - 1] = Number.MAX_VALUE
             shiftRowsDown (this, index)
         }
@@ -169,7 +171,7 @@ class CountedOrderBookSide extends OrderBookSide {
                 entry[1] = size
                 entry[2] = count
             } else {
-                this.index.copyWithin (index + 1, index, this.index.length)
+                this.index.copyWithin (index + 1, index, this.length)
                 this.index[index] = index_price
                 shiftRowsUp (this, index)
                 this[index] = delta
@@ -182,7 +184,7 @@ class CountedOrderBookSide extends OrderBookSide {
                 }
             }
         } else if (this.index[index] === index_price) {
-            this.index.copyWithin (index, index + 1, this.index.length)
+            this.index.copyWithin (index, index + 1, this.length)
             this.index[this.length - 1] = Number.MAX_VALUE
             shiftRowsDown (this, index)
         }
@@ -272,7 +274,7 @@ class IndexedOrderBookSide extends Array implements IOrderBookSide<any> {
                         old_index++
                     }
                     if (old_index < this.length) {
-                        this.index.copyWithin (old_index, old_index + 1, this.index.length)
+                        this.index.copyWithin (old_index, old_index + 1, this.length)
                         this.index[this.length - 1] = Number.MAX_VALUE
                         shiftRowsDown (this, old_index)
                     }
@@ -287,7 +289,7 @@ class IndexedOrderBookSide extends Array implements IOrderBookSide<any> {
                 index++
             }
             // insert new price level into index
-            this.index.copyWithin (index + 1, index, this.index.length)
+            this.index.copyWithin (index + 1, index, this.length)
             this.index[index] = index_price
             shiftRowsUp (this, index)
             this[index] = delta
@@ -305,7 +307,7 @@ class IndexedOrderBookSide extends Array implements IOrderBookSide<any> {
                 index++
             }
             if (index < this.length) {
-                this.index.copyWithin (index, index + 1, this.index.length)
+                this.index.copyWithin (index, index + 1, this.length)
                 this.index[this.length - 1] = Number.MAX_VALUE
                 shiftRowsDown (this, index)
             }
