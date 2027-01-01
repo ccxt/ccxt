@@ -19,6 +19,7 @@ import {
     isNullableType,
     isNumericType,
     isStringIRType,
+    unwrapNullable,
     type IRClass,
     type IRComment,
     type IRComments,
@@ -545,7 +546,10 @@ class PhpPrintContext {
         return lines.join('\n');
     }
 
+    private currentFunction?: IRMethod;
+
     private renderFunctionBodyLines(fn: IRMethod, level: number): string[] {
+        this.currentFunction = fn;
         const lines: string[] = [];
         for (const c of fn.comments?.leading ?? []) {
             if (c.kind === 'jsdoc') {
@@ -558,6 +562,7 @@ class PhpPrintContext {
                 lines.push(rendered);
             }
         }
+        this.currentFunction = undefined;
         return lines;
     }
 
@@ -1469,6 +1474,30 @@ class PhpPrintContext {
                     return `($this->${expr.method})(${args})`;
                 }
                 switch (expr.method) {
+                case 'encode':
+                    if (parts.length === 1) return this.groupOperand(expr.args[0], args);
+                    break;
+                case 'isEmpty': {
+                    if (parts.length !== 1) break;
+                    const [arg] = expr.args;
+                    if (arg.kind === 'arrayLit' || arg.kind === 'dictLit') return `empty(${args})`;
+                    if (arg.kind !== 'varRef') break;
+                    // An untyped params bag can pass through omit unchanged, including ArrayAccess objects.
+                    const plainDict = unwrapNullable(arg.type).kind === 'dict' && (
+                        this.currentFunction?.params.some((p) => p.name === arg.name && p.name !== 'params' && p.hasExplicitType)
+                        || this.currentFunction?.body.some((s) => s.kind === 'varDecl' && s.name === arg.name && s.isConst && s.init?.kind === 'dictLit'));
+                    if (isArrayIRType(arg.type) || plainDict) return `empty(${args})`;
+                    break;
+                }
+                case 'parseToInt': {
+                    // PHP's string precision can round a quotient across an integer boundary.
+                    const [arg] = expr.args;
+                    if (parts.length === 1 && ((arg.kind === 'intLit' && Number.isSafeInteger(arg.value) && arg.value <= 0x7fffffff)
+                        || (arg.kind === 'mathUnary' && (arg.op === 'ceil' || arg.op === 'floor' || arg.op === 'round')))) {
+                        return args;
+                    }
+                    break;
+                }
                 case 'binaryConcat':
                     if (!parts.length) return "''";
                     if (parts.length === 1) return this.groupOperand(expr.args[0], parts[0]);
