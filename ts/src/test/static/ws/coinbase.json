@@ -554,6 +554,70 @@
                     "symbol": "BTC/USD"
                 }
             }
+        ],
+        "unWatchTrades": [
+            {
+                "description": "spot trades unsubscribe while another product stays subscribed",
+                "input": [
+                    "ETH/USDT"
+                ],
+                "url": "wss://advanced-trade-ws.coinbase.com",
+                "messages": [
+                    {
+                        "channel": "subscriptions",
+                        "timestamp": "2027-01-01T18:54:33.89679964Z",
+                        "sequence_num": 23,
+                        "events": [
+                            {
+                                "subscriptions": {
+                                    "market_trades": [
+                                        "BTC-USD"
+                                    ]
+                                }
+                            }
+                        ]
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "type": "unsubscribe",
+                        "product_ids": [
+                            "ETH-USDT"
+                        ],
+                        "channel": "market_trades"
+                    }
+                ],
+                "parsedResponse": true
+            },
+            {
+                "description": "spot trades unsubscribe of the last product",
+                "input": [
+                    "ETH/USDT"
+                ],
+                "url": "wss://advanced-trade-ws.coinbase.com",
+                "messages": [
+                    {
+                        "channel": "subscriptions",
+                        "timestamp": "2027-01-01T18:54:33.89679964Z",
+                        "sequence_num": 23,
+                        "events": [
+                            {
+                                "subscriptions": {}
+                            }
+                        ]
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "type": "unsubscribe",
+                        "product_ids": [
+                            "ETH-USDT"
+                        ],
+                        "channel": "market_trades"
+                    }
+                ],
+                "parsedResponse": true
+            }
         ]
     }
 }

@@ -142,6 +142,8 @@ export default class coinbase extends coinbaseRest {
         const subscription = {
             'messageHashes': [ unWatchMessageHash ],
             'subMessageHashes': [ watchMessageHash ],
+            'channel': name,
+            'productIds': productIds,
             'topic': topic,
             'unsubscribe': true,
             'symbols': subscriptionSymbols,
@@ -241,6 +243,8 @@ export default class coinbase extends coinbaseRest {
         const subscription = {
             'messageHashes': unWatchMessageHashes,
             'subMessageHashes': watchMessageHashes,
+            'channel': name,
+            'productIds': productIds,
             'topic': topic,
             'unsubscribe': true,
             'symbols': symbolsNormalized,
@@ -1088,24 +1092,33 @@ export default class coinbase extends coinbaseRest {
         //        events: [ { subscriptions: {} } ]
         //      }
         //
+        // it lists what is still subscribed, so after an unsubscribe of one product of several
+        //
+        //        events: [ { subscriptions: { market_trades: [ 'BTC-USD' ] } } ]
+        //
         const events = this.safeList (message, 'events', []);
         const firstEvent = this.safeDict (events, 0, {});
-        const isUnsub = ('subscriptions' in firstEvent);
-        const subKeys = Object.keys (this.safeDict (firstEvent, 'subscriptions', {}));
-        const subKeysLength = subKeys.length;
-        if (isUnsub && subKeysLength === 0) {
-            const unSubObject = this.safeDict (this.options, 'unSubscription', {});
-            const messageHashes: Strings = this.safeStringList (unSubObject, [ 'messageHashes' ]);
-            const subMessageHashes: string[] = this.safeList (unSubObject, 'subMessageHashes', []);
-            if (messageHashes !== undefined) {
-                for (let i = 0; i < messageHashes.length; i++) {
-                    const messageHash = messageHashes[i];
-                    const subHash = this.safeString (subMessageHashes, i);
-                    this.cleanUnsubscription (client, subHash, messageHash);
-                }
-            }
-            this.cleanCache (unSubObject);
+        const subscriptions = this.safeDict (firstEvent, 'subscriptions');
+        const unSubObject = this.safeDict (this.options, 'unSubscription');
+        if ((subscriptions === undefined) || (unSubObject === undefined)) {
+            return message;
         }
+        const channel = this.safeString (unSubObject, 'channel', '');
+        const remaining = this.safeList (subscriptions, channel, []);
+        const productIds = this.safeList (unSubObject, 'productIds', []);
+        for (let i = 0; i < productIds.length; i++) {
+            if (this.inArray (productIds[i], remaining)) {
+                return message; // not the answer to the unsubscribe yet
+            }
+        }
+        const messageHashes: string[] = this.safeList (unSubObject, 'messageHashes', []);
+        const subMessageHashes: string[] = this.safeList (unSubObject, 'subMessageHashes', []);
+        for (let i = 0; i < messageHashes.length; i++) {
+            const messageHash = messageHashes[i];
+            const subHash = this.safeString (subMessageHashes, i);
+            this.cleanUnsubscription (client, subHash, messageHash);
+        }
+        this.cleanCache (unSubObject);
         return message;
     }
 
