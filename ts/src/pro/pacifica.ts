@@ -1455,10 +1455,9 @@ export default class pacifica extends pacificaRest {
         //      }
         //  }
         //
-        const data = this.safeDict (message, 'data', {});
         const method = this.safeString (message, 'channel');
         if (method === 'unsubscribe') {
-            const subscription = this.safeDict (data, 'data', {});
+            const subscription = this.safeDict (message, 'data', {});
             const type = this.safeString (subscription, 'source');
             if (type === 'book') {
                 this.handleOrderBookUnsubscription (client, subscription);
