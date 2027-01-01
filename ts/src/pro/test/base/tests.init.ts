@@ -1,5 +1,6 @@
 
 import testWsOrderBook from "./test.orderBook.js";
+import testWsOrderBookSideNative from "./test.orderBookSideNative.js";
 import testWsCache from "./test.cache.js";
 import testBackpackOrderBookReconnect from "./test.orderBookReconnect.backpack.js";
 import testWsCacheNative from "./test.cacheNative.js";
@@ -16,6 +17,7 @@ import testWatchPositionsNewUpdatesBinance from "./test.watchPositionsNewUpdates
 
 async function testBaseWs () {
     testWsOrderBook ();
+    testWsOrderBookSideNative (); // js-only: compares with a reference that moves the whole index
     testWsCache ();
     await testBackpackOrderBookReconnect ();
     testWsCacheNative (); // js-only: removeAt () has no port equivalent
