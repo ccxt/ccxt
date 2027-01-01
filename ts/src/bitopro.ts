@@ -947,8 +947,12 @@ export default class bitopro extends Exchange {
         //         ]
         //     }
         //
-        const sparse = this.parseOHLCVs (data, market, timeframe, since, limitResolved);
-        return this.insertMissingCandles (sparse, timeframeInMilliseconds, alignedSince, limitResolved) as OHLCV[];
+        // the exchange can send a candle twice, so the limit is applied once those are merged
+        const sparse = this.parseOHLCVs (data, market, timeframe, since);
+        const sparseLength = sparse.length;
+        const maxCandles = this.parseToInt (this.sum (limitResolved, sparseLength));
+        const candles = this.insertMissingCandles (sparse, timeframeInMilliseconds, alignedSince, maxCandles);
+        return this.filterBySinceLimit (candles, since, limitResolved, 0) as OHLCV[];
     }
 
     insertMissingCandles (candles: List[], distanceInMs: int, since: Int, limit: int): List[] {
