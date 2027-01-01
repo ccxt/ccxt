@@ -379,6 +379,133 @@
                     }
                 ],
                 "disabledCS": "the replayed coinbase frames do not resolve the watch future in c# - message routing parity, investigate separately"
+            },
+            {
+                "description": "swap ticker: volume_24_h is in contracts, baseVolume is in the base currency",
+                "input": [
+                    "BTC/USD:USD"
+                ],
+                "url": "wss://advanced-trade-ws.coinbase.com",
+                "messages": [
+                    {
+                        "channel": "ticker",
+                        "timestamp": "2026-12-22T09:14:20.215282803Z",
+                        "sequence_num": 0,
+                        "events": [
+                            {
+                                "type": "snapshot",
+                                "tickers": [
+                                    {
+                                        "type": "ticker",
+                                        "product_id": "BIP-20DEC30-CDE",
+                                        "price": "45475",
+                                        "volume_24_h": "540240",
+                                        "low_24_h": "44405",
+                                        "high_24_h": "45860",
+                                        "low_52_w": "40795",
+                                        "high_52_w": "97975",
+                                        "price_percent_chg_24_h": "0.33094318808605",
+                                        "best_bid": "45495",
+                                        "best_ask": "45505",
+                                        "best_bid_quantity": "44",
+                                        "best_ask_quantity": "116"
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "channel": "subscriptions",
+                        "timestamp": "2026-12-22T09:14:20.215305147Z",
+                        "sequence_num": 1,
+                        "events": [
+                            {
+                                "subscriptions": {
+                                    "ticker": [
+                                        "BIP-20DEC30-CDE"
+                                    ]
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "channel": "ticker",
+                        "timestamp": "2026-12-22T09:14:20.427249784Z",
+                        "sequence_num": 2,
+                        "events": [
+                            {
+                                "type": "update",
+                                "tickers": [
+                                    {
+                                        "type": "ticker",
+                                        "product_id": "BIP-20DEC30-CDE",
+                                        "price": "45475",
+                                        "volume_24_h": "540240",
+                                        "low_24_h": "44405",
+                                        "high_24_h": "45860",
+                                        "low_52_w": "40795",
+                                        "high_52_w": "97975",
+                                        "price_percent_chg_24_h": "0.33094318808605",
+                                        "best_bid": "45495",
+                                        "best_ask": "45505",
+                                        "best_bid_quantity": "44",
+                                        "best_ask_quantity": "2"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "type": "subscribe",
+                        "product_ids": [
+                            "BIP-20DEC30-CDE"
+                        ],
+                        "channel": "ticker"
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "info": {
+                            "type": "ticker",
+                            "product_id": "BIP-20DEC30-CDE",
+                            "price": "45475",
+                            "volume_24_h": "540240",
+                            "low_24_h": "44405",
+                            "high_24_h": "45860",
+                            "low_52_w": "40795",
+                            "high_52_w": "97975",
+                            "price_percent_chg_24_h": "0.33094318808605",
+                            "best_bid": "45495",
+                            "best_ask": "45505",
+                            "best_bid_quantity": "44",
+                            "best_ask_quantity": "116"
+                        },
+                        "symbol": "BTC/USD:USD",
+                        "timestamp": 1797930860215,
+                        "datetime": "2026-12-22T09:14:20.215282803Z",
+                        "high": 45860,
+                        "low": 44405,
+                        "bid": 45495,
+                        "bidVolume": 44,
+                        "ask": 45505,
+                        "askVolume": 116,
+                        "vwap": null,
+                        "open": 45325,
+                        "close": 45475,
+                        "last": 45475,
+                        "previousClose": null,
+                        "change": 150.00000000000216,
+                        "percentage": 0.33094318808605,
+                        "average": 45400,
+                        "baseVolume": 5402.4,
+                        "quoteVolume": null,
+                        "indexPrice": null,
+                        "markPrice": null
+                    }
+                ],
+                "disabledCS": "the replayed coinbase frames do not resolve the watch future in c# - message routing parity, investigate separately"
             }
         ],
         "watchOrderBook": [

@@ -3,6 +3,7 @@ import type { Market } from './../base/types.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import coinbaseRest from '../coinbase.js';
 import { ArgumentsRequired, ExchangeError, NotSupported } from '../base/errors.js';
+import { Precise } from '../base/Precise.js';
 import { ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import { Strings, Tickers, Ticker, Int, Trade, OrderBook, Order, Str, Dict, OHLCV } from '../base/types.js';
 import type Client from '../base/ws/Client.js';
@@ -506,9 +507,16 @@ export default class coinbase extends coinbaseRest {
         const marketId = this.safeString (ticker, 'product_id');
         const timestamp = undefined;
         const last = this.safeNumber (ticker, 'price');
+        const marketResolved: Market = this.safeMarket (marketId, market, '-');
+        let baseVolume = this.safeString (ticker, 'volume_24_h');
+        const contractSize = this.safeString (marketResolved, 'contractSize');
+        if ((baseVolume !== undefined) && (contractSize !== undefined)) {
+            // futures report volume_24_h in contracts
+            baseVolume = Precise.stringMul (baseVolume, contractSize);
+        }
         return this.safeTicker ({
             'info': ticker,
-            'symbol': this.safeSymbol (marketId, market, '-'),
+            'symbol': marketResolved['symbol'],
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
             'high': this.safeString (ticker, 'high_24_h'),
@@ -525,7 +533,7 @@ export default class coinbase extends coinbaseRest {
             'change': undefined,
             'percentage': this.safeString (ticker, 'price_percent_chg_24_h'),
             'average': undefined,
-            'baseVolume': this.safeString (ticker, 'volume_24_h'),
+            'baseVolume': baseVolume,
             'quoteVolume': undefined,
         });
     }

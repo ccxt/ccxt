@@ -2448,6 +2448,12 @@ export default class coinbase extends Exchange {
         const marketResolved: Market = this.safeMarket (marketId, market);
         const last = this.safeNumber (ticker, 'price');
         const datetime = this.safeString (ticker, 'time');
+        let baseVolume = this.safeString (ticker, 'volume_24h');
+        const contractSize = this.safeString (marketResolved, 'contractSize');
+        if ((baseVolume !== undefined) && (contractSize !== undefined)) {
+            // futures report volume_24h in contracts, approximate_quote_24h_volume is already in the quote currency
+            baseVolume = Precise.stringMul (baseVolume, contractSize);
+        }
         return this.safeTicker ({
             'symbol': marketResolved['symbol'],
             'timestamp': this.parse8601 (datetime),
@@ -2466,7 +2472,7 @@ export default class coinbase extends Exchange {
             'change': undefined,
             'percentage': this.safeNumber (ticker, 'price_percentage_change_24h'),
             'average': undefined,
-            'baseVolume': this.safeNumber (ticker, 'volume_24h'),
+            'baseVolume': this.parseNumber (baseVolume),
             'quoteVolume': this.safeNumber (ticker, 'approximate_quote_24h_volume'),
             'info': ticker,
         }, marketResolved);
