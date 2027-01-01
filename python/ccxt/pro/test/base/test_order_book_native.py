@@ -57,6 +57,12 @@ def random_rows(rng, descending):
 
 
 def test_fill_matches_one_store_per_row():
+    # The constructor copies a dict's keys as the row, so its price is 0, not 3.
+    mixed_rows = [[1, 1], [2, 1], {0: 3, 1: 1}, [4, 1], [5, 1]]
+    expected = Asks()
+    reference_fill(expected, mixed_rows, True)
+    assert state(Asks(mixed_rows)) == state(expected), mixed_rows
+
     rng = random.Random(1)
     for _ in range(1000):
         for book_class, asks_class, bids_class in BOOKS:
