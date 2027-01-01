@@ -1,8 +1,85 @@
 {
     "exchange": "coinmate",
-    "skipKeys": [],
-    "outputType": "json",
+    "skipKeys": [
+        "clientId",
+        "nonce",
+        "publicKey",
+        "signature"
+    ],
+    "outputType": "urlencoded",
     "methods": {
+        "createOrder": [
+            {
+                "description": "market buy spends amount * price",
+                "method": "createOrder",
+                "url": "https://coinmate.io/api/buyInstant",
+                "input": [
+                    "BTC/EUR",
+                    "market",
+                    "buy",
+                    0.002,
+                    80000.5
+                ],
+                "output": "clientId=uid&nonce=1&publicKey=key&signature=sig&currencyPair=BTC_EUR&total=160"
+            },
+            {
+                "description": "market buy with the cost param",
+                "method": "createOrder",
+                "url": "https://coinmate.io/api/buyInstant",
+                "input": [
+                    "BTC/EUR",
+                    "market",
+                    "buy",
+                    0.002,
+                    null,
+                    {
+                        "cost": 25.5
+                    }
+                ],
+                "output": "clientId=uid&nonce=1&publicKey=key&signature=sig&currencyPair=BTC_EUR&total=25.5"
+            },
+            {
+                "description": "market buy with the cost to spend in amount",
+                "method": "createOrder",
+                "url": "https://coinmate.io/api/buyInstant",
+                "input": [
+                    "BTC/EUR",
+                    "market",
+                    "buy",
+                    25.5,
+                    null,
+                    {
+                        "createMarketBuyOrderRequiresPrice": false
+                    }
+                ],
+                "output": "clientId=uid&nonce=1&publicKey=key&signature=sig&currencyPair=BTC_EUR&total=25.5"
+            },
+            {
+                "description": "market sell",
+                "method": "createOrder",
+                "url": "https://coinmate.io/api/sellInstant",
+                "input": [
+                    "BTC/EUR",
+                    "market",
+                    "sell",
+                    0.002
+                ],
+                "output": "clientId=uid&nonce=1&publicKey=key&signature=sig&currencyPair=BTC_EUR&amount=0.002"
+            },
+            {
+                "description": "limit buy",
+                "method": "createOrder",
+                "url": "https://coinmate.io/api/buyLimit",
+                "input": [
+                    "BTC/EUR",
+                    "limit",
+                    "buy",
+                    0.002,
+                    80000.5
+                ],
+                "output": "clientId=uid&nonce=1&publicKey=key&signature=sig&currencyPair=BTC_EUR&amount=0.002&price=80000.5"
+            }
+        ],
         "fetchTime": [
             {
                 "description": "fetchTime",
