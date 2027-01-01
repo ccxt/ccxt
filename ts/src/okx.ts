@@ -4761,16 +4761,17 @@ export default class okx extends Exchange {
             request['limit'] = Math.min (limit, maxLimit); // default 100, max 100
         }
         const algoOrderTypes: Dict = this.options['algoOrderTypes'];
-        if (this.safeString (paramsPaginate, 'method', this.safeString (this.safeDict (this.options, 'fetchOpenOrders'), 'method')) !== undefined) {
-            throw new BadRequest (this.id + ' fetchOpenOrders no longer uses the "method" parameter, for trigger orders use unified approach by setting params["trigger"] = true');
-        }
-        let isAlgoEndpoint = false;
         const ordType = this.safeString (paramsPaginate, 'ordType');
         const trigger = this.safeBool2 (paramsPaginate, 'stop', 'trigger');
         const trailing = this.safeBool (paramsPaginate, 'trailing', false);
         const isTrigger = (trigger === true);
-        if ((trailing) || isTrigger || ((ordType !== undefined) && (ordType in algoOrderTypes))) {
-            isAlgoEndpoint = true;
+        const isCombinedStop = (ordType === 'conditional,oco') || (ordType === 'oco,conditional');
+        const isAlgoType = (ordType !== undefined) && ((ordType in algoOrderTypes) || (ordType === 'chase') || (ordType === 'smart_iceberg') || isCombinedStop);
+        const isAlgoEndpoint = trailing || isTrigger || isAlgoType;
+        const legacyMethod = this.safeString (paramsPaginate, 'method', this.safeString (this.safeDict (this.options, 'fetchOpenOrders'), 'method'));
+        const matchesAlgo = isAlgoEndpoint && (legacyMethod === 'privateGetTradeOrdersAlgoPending');
+        if ((legacyMethod !== undefined) && (legacyMethod !== 'privateGetTradeOrdersPending') && !matchesAlgo) {
+            throw new BadRequest (this.id + ' fetchOpenOrders no longer uses the "method" parameter, for trigger orders use unified approach by setting params["trigger"] = true');
         }
         if (trailing) {
             request['ordType'] = 'move_order_stop';
