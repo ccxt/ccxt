@@ -99,6 +99,7 @@ impl ExchangeBase for Aster {
         Box::pin(async move {
             match method {
                 "get_account_type_from_url" => { let __da0 = arg_ref(args, 0).as_text(); Value::from(self.get_account_type_from_url(__da0.as_deref().unwrap_or(""))) },
+                "request_id" => { let __da0 = arg_ref(args, 0).as_text(); Value::from(self.request_id(__da0.as_deref().unwrap_or(""))) },
                 "handle_ticker" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_ticker(&__da0, arg_dict_borrow(args, 1)); Value::Null },
                 "parse_ws_ticker" => { let __da1 = arg_ref(args, 1).as_text(); Value::Dict(self.parse_ws_ticker(arg_dict_borrow(args, 0), __da1.as_deref())) },
                 "handle_bid_ask" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_bid_ask(&__da0, arg_dict_borrow(args, 1)); Value::Null },
@@ -121,6 +122,8 @@ impl ExchangeBase for Aster {
                 "get_market_from_order" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); (self.get_market_from_order(&__da0, arg_dict_borrow(args, 1))).raw },
                 "handle_balance_and_position" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_balance_and_position(&__da0, arg_dict_borrow(args, 1)); Value::Null },
                 "handle_message" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_message(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_subscription_status" => { self.handle_subscription_status(ClientHandle::from_value(arg_ref(args, 0)), arg_dict_borrow(args, 1)); Value::Null },
+                "handle_un_subscription" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_un_subscription(&__da0, arg_dict_borrow(args, 1)); Value::Null },
                 _ => ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
             }
         })
@@ -141,6 +144,7 @@ impl Aster {
         let __n = match __name.strict() { Some(s) => s, None => return };
         match __n {
             "get_account_type_from_url" => { let __da0 = arg_ref_ref(args, 0).as_text(); self.get_account_type_from_url(__da0.as_deref().unwrap_or("")); },
+            "request_id" => { let __da0 = arg_ref_ref(args, 0).as_text(); self.request_id(__da0.as_deref().unwrap_or("")); },
             "watch_ticker" => enqueue_spawn_refs("watch_ticker", args),
             "un_watch_ticker" => enqueue_spawn_refs("un_watch_ticker", args),
             "watch_tickers" => enqueue_spawn_refs("watch_tickers", args),
@@ -194,12 +198,14 @@ impl Aster {
             "get_market_from_order" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.get_market_from_order(&__da0, arg_dict_borrow_ref(args, 1)); },
             "handle_balance_and_position" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_balance_and_position(&__da0, arg_dict_borrow_ref(args, 1)); },
             "handle_message" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_message(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "handle_subscription_status" => { self.handle_subscription_status(ClientHandle::from_value(arg_ref_ref(args, 0)), arg_dict_borrow_ref(args, 1)); },
+            "handle_un_subscription" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_un_subscription(&__da0, arg_dict_borrow_ref(args, 1)); },
             _ => {}
         }
     }
 
     pub fn describe(&self) -> Dict {
-        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = IndexMap::with_capacity(5); __m.insert("has".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(27); __m.insert("ws".to_string(), Value::from(true)); __m.insert("watchBalance".to_string(), Value::from(true)); __m.insert("watchBidsAsks".to_string(), Value::from(true)); __m.insert("watchMarkPrice".to_string(), Value::from(true)); __m.insert("watchMarkPrices".to_string(), Value::from(true)); __m.insert("watchTrades".to_string(), Value::from(true)); __m.insert("watchTradesForSymbols".to_string(), Value::from(true)); __m.insert("watchOrders".to_string(), Value::from(true)); __m.insert("watchOrderBook".to_string(), Value::from(true)); __m.insert("watchOrderBookForSymbols".to_string(), Value::from(true)); __m.insert("watchOHLCV".to_string(), Value::from(true)); __m.insert("watchOHLCVForSymbols".to_string(), Value::from(true)); __m.insert("watchPositions".to_string(), Value::from(true)); __m.insert("watchTicker".to_string(), Value::from(true)); __m.insert("watchTickers".to_string(), Value::from(true)); __m.insert("watchMyTrades".to_string(), Value::from(true)); __m.insert("unWatchTicker".to_string(), Value::from(true)); __m.insert("unWatchTickers".to_string(), Value::from(true)); __m.insert("unWatchMarkPrice".to_string(), Value::from(true)); __m.insert("unWatchMarkPrices".to_string(), Value::from(true)); __m.insert("unWatchBidsAsks".to_string(), Value::from(true)); __m.insert("unWatchTrades".to_string(), Value::from(true)); __m.insert("unWatchTradesForSymbols".to_string(), Value::from(true)); __m.insert("unWatchOrderBook".to_string(), Value::from(true)); __m.insert("unWatchOrderBookForSymbols".to_string(), Value::from(true)); __m.insert("unWatchOHLCV".to_string(), Value::from(true)); __m.insert("unWatchOHLCVForSymbols".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("urls".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("api".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("ws".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("public".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("spot".to_string(), Value::from("wss://sstream.asterdex.com/stream")); __m.insert("swap".to_string(), Value::from("wss://fstream.asterdex.com/stream")); Arc::new(__m) })); __m.insert("private".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("spot".to_string(), Value::from("wss://sstream.asterdex.com/ws")); __m.insert("swap".to_string(), Value::from("wss://fstream.asterdex.com/ws")); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); __m.insert("options".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(6); __m.insert("listenKey".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("spot".to_string(), Value::Null); __m.insert("swap".to_string(), Value::Null); Arc::new(__m) })); __m.insert("lastAuthenticatedTime".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("spot".to_string(), Value::from(0i64)); __m.insert("swap".to_string(), Value::from(0i64)); Arc::new(__m) })); __m.insert("listenKeyRefreshRate".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("spot".to_string(), Value::from(3600000i64)); __m.insert("swap".to_string(), Value::from(3600000i64)); Arc::new(__m) })); __m.insert("watchBalance".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("fetchBalanceSnapshot".to_string(), Value::from(false)); __m.insert("awaitBalanceSnapshot".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("wallet".to_string(), Value::from("wb")); __m.insert("watchPositions".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("fetchPositionsSnapshot".to_string(), Value::from(true)); __m.insert("awaitPositionsSnapshot".to_string(), Value::from(true)); Arc::new(__m) })); Arc::new(__m) })); __m.insert("streaming".to_string(), Value::Dict(Dict::default())); __m.insert("exceptions".to_string(), Value::Dict(Dict::default())); Arc::new(__m) })]);
+        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = IndexMap::with_capacity(5); __m.insert("has".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(27); __m.insert("ws".to_string(), Value::from(true)); __m.insert("watchBalance".to_string(), Value::from(true)); __m.insert("watchBidsAsks".to_string(), Value::from(true)); __m.insert("watchMarkPrice".to_string(), Value::from(true)); __m.insert("watchMarkPrices".to_string(), Value::from(true)); __m.insert("watchTrades".to_string(), Value::from(true)); __m.insert("watchTradesForSymbols".to_string(), Value::from(true)); __m.insert("watchOrders".to_string(), Value::from(true)); __m.insert("watchOrderBook".to_string(), Value::from(true)); __m.insert("watchOrderBookForSymbols".to_string(), Value::from(true)); __m.insert("watchOHLCV".to_string(), Value::from(true)); __m.insert("watchOHLCVForSymbols".to_string(), Value::from(true)); __m.insert("watchPositions".to_string(), Value::from(true)); __m.insert("watchTicker".to_string(), Value::from(true)); __m.insert("watchTickers".to_string(), Value::from(true)); __m.insert("watchMyTrades".to_string(), Value::from(true)); __m.insert("unWatchTicker".to_string(), Value::from(true)); __m.insert("unWatchTickers".to_string(), Value::from(true)); __m.insert("unWatchMarkPrice".to_string(), Value::from(true)); __m.insert("unWatchMarkPrices".to_string(), Value::from(true)); __m.insert("unWatchBidsAsks".to_string(), Value::from(true)); __m.insert("unWatchTrades".to_string(), Value::from(true)); __m.insert("unWatchTradesForSymbols".to_string(), Value::from(true)); __m.insert("unWatchOrderBook".to_string(), Value::from(true)); __m.insert("unWatchOrderBookForSymbols".to_string(), Value::from(true)); __m.insert("unWatchOHLCV".to_string(), Value::from(true)); __m.insert("unWatchOHLCVForSymbols".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("urls".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("api".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("ws".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("public".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("spot".to_string(), Value::from("wss://sstream.asterdex.com/stream")); __m.insert("swap".to_string(), Value::from("wss://fstream.asterdex.com/stream")); Arc::new(__m) })); __m.insert("private".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("spot".to_string(), Value::from("wss://sstream.asterdex.com/ws")); __m.insert("swap".to_string(), Value::from("wss://fstream.asterdex.com/ws")); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); __m.insert("options".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(7); __m.insert("requestId".to_string(), self.create_safe_dictionary(&[])); __m.insert("listenKey".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("spot".to_string(), Value::Null); __m.insert("swap".to_string(), Value::Null); Arc::new(__m) })); __m.insert("lastAuthenticatedTime".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("spot".to_string(), Value::from(0i64)); __m.insert("swap".to_string(), Value::from(0i64)); Arc::new(__m) })); __m.insert("listenKeyRefreshRate".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("spot".to_string(), Value::from(3600000i64)); __m.insert("swap".to_string(), Value::from(3600000i64)); Arc::new(__m) })); __m.insert("watchBalance".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("fetchBalanceSnapshot".to_string(), Value::from(false)); __m.insert("awaitBalanceSnapshot".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("wallet".to_string(), Value::from("wb")); __m.insert("watchPositions".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("fetchPositionsSnapshot".to_string(), Value::from(true)); __m.insert("awaitPositionsSnapshot".to_string(), Value::from(true)); Arc::new(__m) })); Arc::new(__m) })); __m.insert("streaming".to_string(), Value::Dict(Dict::default())); __m.insert("exceptions".to_string(), Value::Dict(Dict::default())); Arc::new(__m) })]);
     }
 
     pub fn get_account_type_from_url(&self, url: &str) -> String {
@@ -207,6 +213,18 @@ impl Aster {
             return ("swap").to_string();
         }
         return ("spot").to_string();
+    }
+
+    pub fn request_id(&mut self, url: &str) -> i64 {
+        let _ = self.lock_id(&[]);
+        let mut previousIds: Dict = self.safe_dict_k_t(&(self.options), "requestId");
+        let previousValue: i64 = self.safe_integer_i64(&(previousIds), url).unwrap_or(0i64);
+        let newValue: i64 = ((previousValue) + (1i64));
+        let mut options: Dict = self.extend_t(previousIds, &[&(Dict::default())]);
+        { let __key = (url).to_string(); let __item = Value::from(newValue); Arc::make_mut(&mut options).insert(__key, __item); }
+        { let __key = ("requestId").to_string(); let __item = Value::Dict(options); Arc::make_mut(&mut self.options).insert(__key, __item); }
+        let _ = self.unlock_id(&[]);
+        return newValue;
     }
 
     pub async fn watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
@@ -243,14 +261,15 @@ impl Aster {
             let (__d0_1, __d1_2) = self.handle_param_string(params, Value::from("callerMethodName"), &[Value::from("watchTickers")]);
             let mut methodName: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
             let mut paramsCallerMethodName: Dict = __d1_2;
-            let mut symbolsLength: i64 = 0i64;
-            if (symbolsNormalized).is_some() {
-                symbolsLength = (if let Some(__a) = (symbolsNormalized).as_ref() { __a.len() as i64 } else { 0i64 });
-            }
-            if (((symbolsNormalized).is_none()) || (((symbolsLength) == (0i64)))) {
+            if (symbolsNormalized).is_none() {
                 panic!("{}", arguments_required(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", (methodName).as_deref().unwrap_or(""), "() requires a non-empty array of symbols")));
             }
-            let mut firstMarket: Option<Market> = self.get_market_from_symbols((symbolsNormalized).as_deref());
+            let symbolsList: Option<&List> = (symbolsNormalized).as_ref();
+            let numSymbols: i64 = (if let Some(__a) = symbolsList { __a.len() as i64 } else { 0i64 });
+            if ((numSymbols) == (0i64)) {
+                panic!("{}", arguments_required(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", (methodName).as_deref().unwrap_or(""), "() requires a non-empty array of symbols")));
+            }
+            let mut firstMarket: Option<Market> = self.get_market_from_symbols((if let Some(__l) = symbolsList { Some(__l.as_ref()) } else { None }));
             let mut type_var: String = { let __d: &str = "swap"; self.safe_string_k_opt(&(firstMarket), "type", &[&__d]).unwrap_or_default() };
             let mut url: Option<String> = self.safe_string_opt(&(KeyRead::key_read(&(&(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws"))), "public")), &(type_var), &[]);
             if (url).is_none() {
@@ -260,17 +279,17 @@ impl Aster {
             let mut messageHashes: Vec<Value> = Vec::new();
             {
                 let mut i: i64 = 0i64;
-                let __end_3: i64 = (if let Some(__a) = (symbolsNormalized).as_ref() { __a.len() as i64 } else { 0i64 });
+                let __end_3: i64 = numSymbols;
                 let __step_4: i64 = 1i64;
                 let mut __first_5 = true;
                 while { if !__first_5 { i += __step_4; } __first_5 = false; i < __end_3 } {
-                    let mut market: Market = { let __ba0 = self.safe_string_opt(&(symbolsNormalized), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
+                    let mut market: Market = { let __ba0 = self.safe_string_opt((if let Some(__a) = symbolsList { __a.as_slice() } else { &[][..] }), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
                     subscriptionArgs.push(Value::from(format!("{}{}", self.safe_string_lower_k_opt(&(market), "id", &[Value::from("")]).unwrap_or_default(), "@ticker")));
                     messageHashes.push(Value::from(format!("{}{}", "ticker:", (market).symbol)));
                 }
             }
-            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("SUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m };
-            let mut newTicker: Value = self.watch_multiple((url).as_deref(), (messageHashes).as_slice(), self.extend_t(Value::Map(request), &[&(self.omit_t(paramsCallerMethodName, &["callerMethodName"], &[]))]), (messageHashes).as_slice(), Value::Null).await;
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("SUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m.insert("id".to_string(), Value::from(self.request_id((url).as_deref().unwrap_or("")))); __m };
+            let mut newTicker: Value = self.watch_multiple((url).as_deref(), (messageHashes).as_slice(), self.extend_t(Value::Map(request), &[&(self.omit_t(paramsCallerMethodName, &["callerMethodName", "id"], &[]))]), (messageHashes).as_slice(), Value::Null).await;
             if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
                 let mut result: IndexMap<String, Value> = IndexMap::new();
                 let mut newTickerSymbol: Option<String> = self.safe_string_k_opt(&(newTicker), "symbol", &[]);
@@ -294,34 +313,39 @@ impl Aster {
             let (__d0_1, __d1_2) = self.handle_param_string(params, Value::from("callerMethodName"), &[Value::from("unWatchTickers")]);
             let mut methodName: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
             let mut paramsCallerMethodName: Dict = __d1_2;
-            let mut symbolsLength: i64 = 0i64;
-            if (symbolsNormalized).is_some() {
-                symbolsLength = (if let Some(__a) = (symbolsNormalized).as_ref() { __a.len() as i64 } else { 0i64 });
-            }
-            if (((symbolsNormalized).is_none()) || (((symbolsLength) == (0i64)))) {
+            if (symbolsNormalized).is_none() {
                 panic!("{}", arguments_required(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", (methodName).as_deref().unwrap_or(""), "() requires a non-empty array of symbols")));
             }
-            let mut firstMarket: Option<Market> = self.get_market_from_symbols((symbolsNormalized).as_deref());
+            let symbolsList: Option<&List> = (symbolsNormalized).as_ref();
+            let numSymbols: i64 = (if let Some(__a) = symbolsList { __a.len() as i64 } else { 0i64 });
+            if ((numSymbols) == (0i64)) {
+                panic!("{}", arguments_required(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", (methodName).as_deref().unwrap_or(""), "() requires a non-empty array of symbols")));
+            }
+            let mut firstMarket: Option<Market> = self.get_market_from_symbols((if let Some(__l) = symbolsList { Some(__l.as_ref()) } else { None }));
             let mut type_var: String = { let __d: &str = "swap"; self.safe_string_k_opt(&(firstMarket), "type", &[&__d]).unwrap_or_default() };
             let mut url: Option<String> = self.safe_string_opt(&(KeyRead::key_read(&(&(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws"))), "public")), &(type_var), &[]);
             if (url).is_none() {
                 panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
             }
+            let requestId: i64 = self.request_id((url).as_deref().unwrap_or(""));
             let mut subscriptionArgs: Vec<Value> = Vec::new();
-            let mut messageHashes: Vec<Value> = Vec::new();
+            let mut messageHashes: List = List::default();
+            let mut subMessageHashes: Vec<Value> = Vec::new();
             {
                 let mut i: i64 = 0i64;
-                let __end_3: i64 = (if let Some(__a) = (symbolsNormalized).as_ref() { __a.len() as i64 } else { 0i64 });
+                let __end_3: i64 = numSymbols;
                 let __step_4: i64 = 1i64;
                 let mut __first_5 = true;
                 while { if !__first_5 { i += __step_4; } __first_5 = false; i < __end_3 } {
-                    let mut market: Market = { let __ba0 = self.safe_string_opt(&(symbolsNormalized), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
+                    let mut market: Market = { let __ba0 = self.safe_string_opt((if let Some(__a) = symbolsList { __a.as_slice() } else { &[][..] }), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
                     subscriptionArgs.push(Value::from(format!("{}{}", self.safe_string_lower_k_opt(&(market), "id", &[Value::from("")]).unwrap_or_default(), "@ticker")));
-                    messageHashes.push(Value::from(format!("{}{}", "unsubscribe:ticker:", (market).symbol)));
+                    Arc::make_mut(&mut messageHashes).push(Value::from(format!("{}{}", "unsubscribe:ticker:", (market).symbol)));
+                    subMessageHashes.push(Value::from(format!("{}{}", "ticker:", (market).symbol)));
                 }
             }
-            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("UNSUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m };
-            return self.watch_multiple((url).as_deref(), (messageHashes).as_slice(), self.extend_t(Value::Map(request), &[&(self.omit_t(paramsCallerMethodName, &["callerMethodName"], &[]))]), (messageHashes).as_slice(), Value::Null).await;
+            let mut subscription: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(6); __m.insert("id".to_string(), Value::from(self.number_to_string(&(requestId)))); __m.insert("unsubscribe".to_string(), Value::from(true)); __m.insert("symbols".to_string(), (if let Some(__a) = symbolsList { Value::from(__a) } else { Value::Null })); __m.insert("topic".to_string(), Value::from("ticker")); __m.insert("messageHashes".to_string(), Value::from(&(messageHashes))); __m.insert("subMessageHashes".to_string(), Value::Array(subMessageHashes)); __m };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("UNSUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m.insert("id".to_string(), Value::from(requestId)); __m };
+            return self.watch_multiple((url).as_deref(), &(messageHashes), self.extend_t(Value::Map(request), &[&(self.omit_t(paramsCallerMethodName, &["callerMethodName", "id"], &[]))]), &(messageHashes), subscription).await;
         }).await?))
     }
 
@@ -359,16 +383,17 @@ impl Aster {
             let (__d0_1, __d1_2) = self.handle_param_string(params, Value::from("callerMethodName"), &[Value::from("watchMarkPrices")]);
             let mut methodName: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
             let mut paramsCallerMethodName: Dict = __d1_2;
-            let mut symbolsLength: i64 = 0i64;
-            if (symbolsNormalized).is_some() {
-                symbolsLength = (if let Some(__a) = (symbolsNormalized).as_ref() { __a.len() as i64 } else { 0i64 });
-            }
-            if (((symbolsNormalized).is_none()) || (((symbolsLength) == (0i64)))) {
+            if (symbolsNormalized).is_none() {
                 panic!("{}", arguments_required(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", (methodName).as_deref().unwrap_or(""), "() requires a non-empty array of symbols")));
             }
-            let mut firstMarket: Option<Market> = self.get_market_from_symbols((symbolsNormalized).as_deref());
+            let symbolsList: Option<&List> = (symbolsNormalized).as_ref();
+            let numSymbols: i64 = (if let Some(__a) = symbolsList { __a.len() as i64 } else { 0i64 });
+            if ((numSymbols) == (0i64)) {
+                panic!("{}", arguments_required(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", (methodName).as_deref().unwrap_or(""), "() requires a non-empty array of symbols")));
+            }
+            let mut firstMarket: Option<Market> = self.get_market_from_symbols((if let Some(__l) = symbolsList { Some(__l.as_ref()) } else { None }));
             let mut type_var: String = { let __d: &str = "swap"; self.safe_string_k_opt(&(firstMarket), "type", &[&__d]).unwrap_or_default() };
-            let mut paramsOmitted: Dict = self.omit_t(paramsCallerMethodName, &["callerMethodName"], &[]);
+            let mut paramsOmitted: Dict = self.omit_t(paramsCallerMethodName, &["callerMethodName", "id"], &[]);
             let mut url: Option<String> = self.safe_string_opt(&(KeyRead::key_read(&(&(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws"))), "public")), &(type_var), &[]);
             if (url).is_none() {
                 panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
@@ -378,11 +403,11 @@ impl Aster {
             let use1sFreq: bool = self.safe_bool_k_opt(&(paramsOmitted), "use1sFreq", &[]).unwrap_or(true);
             {
                 let mut i: i64 = 0i64;
-                let __end_3: i64 = (if let Some(__a) = (symbolsNormalized).as_ref() { __a.len() as i64 } else { 0i64 });
+                let __end_3: i64 = numSymbols;
                 let __step_4: i64 = 1i64;
                 let mut __first_5 = true;
                 while { if !__first_5 { i += __step_4; } __first_5 = false; i < __end_3 } {
-                    let mut market: Market = { let __ba0 = self.safe_string_opt(&(symbolsNormalized), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
+                    let mut market: Market = { let __ba0 = self.safe_string_opt((if let Some(__a) = symbolsList { __a.as_slice() } else { &[][..] }), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
                     let mut suffix: Option<String> = Some(("").to_string());
                     if use1sFreq {
                         suffix = Some(("@1s").to_string());
@@ -391,7 +416,7 @@ impl Aster {
                     messageHashes.push(Value::from(format!("{}{}", "ticker:", (market).symbol)));
                 }
             }
-            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("SUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("SUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m.insert("id".to_string(), Value::from(self.request_id((url).as_deref().unwrap_or("")))); __m };
             let mut newTicker: Value = self.watch_multiple((url).as_deref(), (messageHashes).as_slice(), self.extend_t(Value::Map(request), &[&(paramsOmitted)]), (messageHashes).as_slice(), Value::Null).await;
             if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
                 let mut result: IndexMap<String, Value> = IndexMap::new();
@@ -416,40 +441,45 @@ impl Aster {
             let (__d0_1, __d1_2) = self.handle_param_string(params, Value::from("callerMethodName"), &[Value::from("unWatchMarkPrices")]);
             let mut methodName: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
             let mut paramsCallerMethodName: Dict = __d1_2;
-            let mut symbolsLength: i64 = 0i64;
-            if (symbolsNormalized).is_some() {
-                symbolsLength = (if let Some(__a) = (symbolsNormalized).as_ref() { __a.len() as i64 } else { 0i64 });
-            }
-            if (((symbolsNormalized).is_none()) || (((symbolsLength) == (0i64)))) {
+            if (symbolsNormalized).is_none() {
                 panic!("{}", arguments_required(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", (methodName).as_deref().unwrap_or(""), "() requires a non-empty array of symbols")));
             }
-            let mut firstMarket: Option<Market> = self.get_market_from_symbols((symbolsNormalized).as_deref());
+            let symbolsList: Option<&List> = (symbolsNormalized).as_ref();
+            let numSymbols: i64 = (if let Some(__a) = symbolsList { __a.len() as i64 } else { 0i64 });
+            if ((numSymbols) == (0i64)) {
+                panic!("{}", arguments_required(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", (methodName).as_deref().unwrap_or(""), "() requires a non-empty array of symbols")));
+            }
+            let mut firstMarket: Option<Market> = self.get_market_from_symbols((if let Some(__l) = symbolsList { Some(__l.as_ref()) } else { None }));
             let mut type_var: String = { let __d: &str = "swap"; self.safe_string_k_opt(&(firstMarket), "type", &[&__d]).unwrap_or_default() };
-            let mut paramsOmitted: Dict = self.omit_t(paramsCallerMethodName, &["callerMethodName"], &[]);
+            let mut paramsOmitted: Dict = self.omit_t(paramsCallerMethodName, &["callerMethodName", "id"], &[]);
             let mut url: Option<String> = self.safe_string_opt(&(KeyRead::key_read(&(&(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws"))), "public")), &(type_var), &[]);
             if (url).is_none() {
                 panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
             }
+            let requestId: i64 = self.request_id((url).as_deref().unwrap_or(""));
             let mut subscriptionArgs: Vec<Value> = Vec::new();
-            let mut messageHashes: Vec<Value> = Vec::new();
+            let mut messageHashes: List = List::default();
+            let mut subMessageHashes: Vec<Value> = Vec::new();
             let use1sFreq: bool = self.safe_bool_k_opt(&(paramsOmitted), "use1sFreq", &[]).unwrap_or(true);
             {
                 let mut i: i64 = 0i64;
-                let __end_3: i64 = (if let Some(__a) = (symbolsNormalized).as_ref() { __a.len() as i64 } else { 0i64 });
+                let __end_3: i64 = numSymbols;
                 let __step_4: i64 = 1i64;
                 let mut __first_5 = true;
                 while { if !__first_5 { i += __step_4; } __first_5 = false; i < __end_3 } {
-                    let mut market: Market = { let __ba0 = self.safe_string_opt(&(symbolsNormalized), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
+                    let mut market: Market = { let __ba0 = self.safe_string_opt((if let Some(__a) = symbolsList { __a.as_slice() } else { &[][..] }), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
                     let mut suffix: Option<String> = Some(("").to_string());
                     if use1sFreq {
                         suffix = Some(("@1s").to_string());
                     }
                     subscriptionArgs.push(Value::from(format!("{}{}{}", self.safe_string_lower_k_opt(&(market), "id", &[Value::from("")]).unwrap_or_default(), "@markPrice", (suffix).as_deref().unwrap_or(""))));
-                    messageHashes.push(Value::from(format!("{}{}", "unsubscribe:ticker:", (market).symbol)));
+                    Arc::make_mut(&mut messageHashes).push(Value::from(format!("{}{}", "unsubscribe:ticker:", (market).symbol)));
+                    subMessageHashes.push(Value::from(format!("{}{}", "ticker:", (market).symbol)));
                 }
             }
-            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("UNSUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m };
-            return self.watch_multiple((url).as_deref(), (messageHashes).as_slice(), self.extend_t(Value::Map(request), &[&(paramsOmitted)]), (messageHashes).as_slice(), Value::Null).await;
+            let mut subscription: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(6); __m.insert("id".to_string(), Value::from(self.number_to_string(&(requestId)))); __m.insert("unsubscribe".to_string(), Value::from(true)); __m.insert("symbols".to_string(), (if let Some(__a) = symbolsList { Value::from(__a) } else { Value::Null })); __m.insert("topic".to_string(), Value::from("ticker")); __m.insert("messageHashes".to_string(), Value::from(&(messageHashes))); __m.insert("subMessageHashes".to_string(), Value::Array(subMessageHashes)); __m };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("UNSUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m.insert("id".to_string(), Value::from(requestId)); __m };
+            return self.watch_multiple((url).as_deref(), &(messageHashes), self.extend_t(Value::Map(request), &[&(paramsOmitted)]), &(messageHashes), subscription).await;
         }).await?))
     }
 
@@ -516,14 +546,15 @@ impl Aster {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let mut symbolsNormalized: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __br1 = Value::Null; let __br2 = Value::from(true); let __br3 = Value::from(true); let __br4 = Value::from(true); self.market_symbols(&[&__br0, &__br1, &__br2, &__br3, &__br4]) };
-            let mut symbolsLength: i64 = 0i64;
-            if (symbolsNormalized).is_some() {
-                symbolsLength = (if let Some(__a) = (symbolsNormalized).as_ref() { __a.len() as i64 } else { 0i64 });
-            }
-            if (((symbolsNormalized).is_none()) || (((symbolsLength) == (0i64)))) {
+            if (symbolsNormalized).is_none() {
                 panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchBidsAsks() requires a non-empty array of symbols")));
             }
-            let mut firstMarket: Option<Market> = self.get_market_from_symbols((symbolsNormalized).as_deref());
+            let symbolsList: Option<&List> = (symbolsNormalized).as_ref();
+            let numSymbols: i64 = (if let Some(__a) = symbolsList { __a.len() as i64 } else { 0i64 });
+            if ((numSymbols) == (0i64)) {
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchBidsAsks() requires a non-empty array of symbols")));
+            }
+            let mut firstMarket: Option<Market> = self.get_market_from_symbols((if let Some(__l) = symbolsList { Some(__l.as_ref()) } else { None }));
             let mut type_var: String = { let __d: &str = "swap"; self.safe_string_k_opt(&(firstMarket), "type", &[&__d]).unwrap_or_default() };
             let mut url: Option<String> = self.safe_string_opt(&(KeyRead::key_read(&(&(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws"))), "public")), &(type_var), &[]);
             if (url).is_none() {
@@ -533,17 +564,17 @@ impl Aster {
             let mut messageHashes: Vec<Value> = Vec::new();
             {
                 let mut i: i64 = 0i64;
-                let __end_1: i64 = (if let Some(__a) = (symbolsNormalized).as_ref() { __a.len() as i64 } else { 0i64 });
+                let __end_1: i64 = numSymbols;
                 let __step_2: i64 = 1i64;
                 let mut __first_3 = true;
                 while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
-                    let mut market: Market = { let __ba0 = self.safe_string_opt(&(symbolsNormalized), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
+                    let mut market: Market = { let __ba0 = self.safe_string_opt((if let Some(__a) = symbolsList { __a.as_slice() } else { &[][..] }), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
                     subscriptionArgs.push(Value::from(format!("{}{}", self.safe_string_lower_k_opt(&(market), "id", &[Value::from("")]).unwrap_or_default(), "@bookTicker")));
                     messageHashes.push(Value::from(format!("{}{}", "bidask:", (market).symbol)));
                 }
             }
-            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("SUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m };
-            let mut newTicker: Value = self.watch_multiple((url).as_deref(), (messageHashes).as_slice(), self.extend_t(Value::Map(request), &[&(params)]), (messageHashes).as_slice(), Value::Null).await;
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("SUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m.insert("id".to_string(), Value::from(self.request_id((url).as_deref().unwrap_or("")))); __m };
+            let mut newTicker: Value = self.watch_multiple((url).as_deref(), (messageHashes).as_slice(), self.extend_t(Value::Map(request), &[&(self.omit_t(params, &["id"], &[]))]), (messageHashes).as_slice(), Value::Null).await;
             if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
                 let mut result: IndexMap<String, Value> = IndexMap::new();
                 let mut newTickerSymbol: Option<String> = self.safe_string_k_opt(&(newTicker), "symbol", &[]);
@@ -564,34 +595,39 @@ impl Aster {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let mut symbolsNormalized: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __br1 = Value::Null; let __br2 = Value::from(true); let __br3 = Value::from(true); let __br4 = Value::from(true); self.market_symbols(&[&__br0, &__br1, &__br2, &__br3, &__br4]) };
-            let mut symbolsLength: i64 = 0i64;
-            if (symbolsNormalized).is_some() {
-                symbolsLength = (if let Some(__a) = (symbolsNormalized).as_ref() { __a.len() as i64 } else { 0i64 });
-            }
-            if (((symbolsNormalized).is_none()) || (((symbolsLength) == (0i64)))) {
+            if (symbolsNormalized).is_none() {
                 panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unWatchBidsAsks() requires a non-empty array of symbols")));
             }
-            let mut firstMarket: Option<Market> = self.get_market_from_symbols((symbolsNormalized).as_deref());
+            let symbolsList: Option<&List> = (symbolsNormalized).as_ref();
+            let numSymbols: i64 = (if let Some(__a) = symbolsList { __a.len() as i64 } else { 0i64 });
+            if ((numSymbols) == (0i64)) {
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unWatchBidsAsks() requires a non-empty array of symbols")));
+            }
+            let mut firstMarket: Option<Market> = self.get_market_from_symbols((if let Some(__l) = symbolsList { Some(__l.as_ref()) } else { None }));
             let mut type_var: String = { let __d: &str = "swap"; self.safe_string_k_opt(&(firstMarket), "type", &[&__d]).unwrap_or_default() };
             let mut url: Option<String> = self.safe_string_opt(&(KeyRead::key_read(&(&(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws"))), "public")), &(type_var), &[]);
             if (url).is_none() {
                 panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
             }
+            let requestId: i64 = self.request_id((url).as_deref().unwrap_or(""));
             let mut subscriptionArgs: Vec<Value> = Vec::new();
-            let mut messageHashes: Vec<Value> = Vec::new();
+            let mut messageHashes: List = List::default();
+            let mut subMessageHashes: Vec<Value> = Vec::new();
             {
                 let mut i: i64 = 0i64;
-                let __end_1: i64 = (if let Some(__a) = (symbolsNormalized).as_ref() { __a.len() as i64 } else { 0i64 });
+                let __end_1: i64 = numSymbols;
                 let __step_2: i64 = 1i64;
                 let mut __first_3 = true;
                 while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
-                    let mut market: Market = { let __ba0 = self.safe_string_opt(&(symbolsNormalized), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
+                    let mut market: Market = { let __ba0 = self.safe_string_opt((if let Some(__a) = symbolsList { __a.as_slice() } else { &[][..] }), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
                     subscriptionArgs.push(Value::from(format!("{}{}", self.safe_string_lower_k_opt(&(market), "id", &[Value::from("")]).unwrap_or_default(), "@bookTicker")));
-                    messageHashes.push(Value::from(format!("{}{}", "unsubscribe:bidask:", (market).symbol)));
+                    Arc::make_mut(&mut messageHashes).push(Value::from(format!("{}{}", "unsubscribe:bidask:", (market).symbol)));
+                    subMessageHashes.push(Value::from(format!("{}{}", "bidask:", (market).symbol)));
                 }
             }
-            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("UNSUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m };
-            return self.watch_multiple((url).as_deref(), (messageHashes).as_slice(), self.extend_t(Value::Map(request), &[&(params)]), (messageHashes).as_slice(), Value::Null).await;
+            let mut subscription: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(6); __m.insert("id".to_string(), Value::from(self.number_to_string(&(requestId)))); __m.insert("unsubscribe".to_string(), Value::from(true)); __m.insert("symbols".to_string(), (if let Some(__a) = symbolsList { Value::from(__a) } else { Value::Null })); __m.insert("topic".to_string(), Value::from("bidsasks")); __m.insert("messageHashes".to_string(), Value::from(&(messageHashes))); __m.insert("subMessageHashes".to_string(), Value::Array(subMessageHashes)); __m };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("UNSUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m.insert("id".to_string(), Value::from(requestId)); __m };
+            return self.watch_multiple((url).as_deref(), &(messageHashes), self.extend_t(Value::Map(request), &[&(self.omit_t(params, &["id"], &[]))]), &(messageHashes), subscription).await;
         }).await?))
     }
 
@@ -703,8 +739,8 @@ impl Aster {
                     messageHashes.push(Value::from(format!("{}{}", "trade::", (market).symbol)));
                 }
             }
-            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("SUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m.insert("id".to_string(), Value::from(1i64)); __m };
-            let mut trades: Option<Cache> = Option::<Cache>::from(self.watch_multiple((url).as_deref(), (messageHashes).as_slice(), self.extend_t(Value::Map(request), &[&(self.omit_t(paramsCallerMethodName, &["callerMethodName"], &[]))]), (messageHashes).as_slice(), Value::Null).await);
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("SUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m.insert("id".to_string(), Value::from(self.request_id((url).as_deref().unwrap_or("")))); __m };
+            let mut trades: Option<Cache> = Option::<Cache>::from(self.watch_multiple((url).as_deref(), (messageHashes).as_slice(), self.extend_t(Value::Map(request), &[&(self.omit_t(paramsCallerMethodName, &["callerMethodName", "id"], &[]))]), (messageHashes).as_slice(), Value::Null).await);
             let mut first: Option<Dict> = self.safe_dict_or_o((if let Some(__x) = (trades).as_ref() { Value::from(__x) } else { Value::Null }), &(0i64), Value::Null);
             let mut tradeSymbol: Option<String> = self.safe_string_k_opt(&(first), "symbol", &[]);
             let mut limitResolved: Option<i64> = limit;
@@ -736,8 +772,10 @@ impl Aster {
             if (url).is_none() {
                 panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
             }
+            let requestId: i64 = self.request_id((url).as_deref().unwrap_or(""));
             let mut subscriptionArgs: Vec<Value> = Vec::new();
-            let mut messageHashes: Vec<Value> = Vec::new();
+            let mut messageHashes: List = List::default();
+            let mut subMessageHashes: Vec<Value> = Vec::new();
             {
                 let mut i: i64 = 0i64;
                 let __end_3: i64 = (if let Some(__a) = (symbolsNormalized).as_ref() { __a.len() as i64 } else { 0i64 });
@@ -746,11 +784,13 @@ impl Aster {
                 while { if !__first_5 { i += __step_4; } __first_5 = false; i < __end_3 } {
                     let mut market: Market = { let __ba0 = self.safe_string_opt(&(symbolsNormalized), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
                     subscriptionArgs.push(Value::from(format!("{}{}", self.safe_string_lower_k_opt(&(market), "id", &[Value::from("")]).unwrap_or_default(), "@aggTrade")));
-                    messageHashes.push(Value::from(format!("{}{}", "unsubscribe:trade:", (market).symbol)));
+                    Arc::make_mut(&mut messageHashes).push(Value::from(format!("{}{}", "unsubscribe:trade:", (market).symbol)));
+                    subMessageHashes.push(Value::from(format!("{}{}", "trade::", (market).symbol)));
                 }
             }
-            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("UNSUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m };
-            return self.watch_multiple((url).as_deref(), (messageHashes).as_slice(), self.extend_t(Value::Map(request), &[&(self.omit_t(paramsCallerMethodName, &["callerMethodName"], &[]))]), (messageHashes).as_slice(), Value::Null).await;
+            let mut subscription: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(6); __m.insert("id".to_string(), Value::from(self.number_to_string(&(requestId)))); __m.insert("unsubscribe".to_string(), Value::from(true)); __m.insert("symbols".to_string(), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null })); __m.insert("topic".to_string(), Value::from("trades")); __m.insert("messageHashes".to_string(), Value::from(&(messageHashes))); __m.insert("subMessageHashes".to_string(), Value::Array(subMessageHashes)); __m };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("UNSUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m.insert("id".to_string(), Value::from(requestId)); __m };
+            return self.watch_multiple((url).as_deref(), &(messageHashes), self.extend_t(Value::Map(request), &[&(self.omit_t(paramsCallerMethodName, &["callerMethodName", "id"], &[]))]), &(messageHashes), subscription).await;
         }).await?))
     }
 
@@ -984,8 +1024,8 @@ impl Aster {
                     messageHashes.push(Value::from(format!("{}{}", "orderbook:", (market).symbol)));
                 }
             }
-            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("SUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m };
-            let mut orderbook: Option<Book> = Option::<Book>::from(self.watch_multiple((url).as_deref(), (messageHashes).as_slice(), self.extend_t(Value::Map(request), &[&(self.omit_t(paramsCallerMethodName, &["callerMethodName"], &[]))]), (messageHashes).as_slice(), Value::Null).await);
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("SUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m.insert("id".to_string(), Value::from(self.request_id((url).as_deref().unwrap_or("")))); __m };
+            let mut orderbook: Option<Book> = Option::<Book>::from(self.watch_multiple((url).as_deref(), (messageHashes).as_slice(), self.extend_t(Value::Map(request), &[&(self.omit_t(paramsCallerMethodName, &["callerMethodName", "id"], &[]))]), (messageHashes).as_slice(), Value::Null).await);
             return BookSlot::limit(&mut orderbook);
         }).await?))
     }
@@ -1004,7 +1044,7 @@ impl Aster {
             let (__d0_1, __d1_2) = self.handle_param_string(params, Value::from("callerMethodName"), &[Value::from("unWatchOrderBookForSymbols")]);
             let mut methodName: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
             let mut paramsCallerMethodName: Dict = __d1_2;
-            let mut paramsOmitted: Dict = self.omit_t(paramsCallerMethodName, &["callerMethodName"], &[]);
+            let mut paramsOmitted: Dict = self.omit_t(paramsCallerMethodName, &["callerMethodName", "id"], &[]);
             if ((symbolsLength) == (0i64)) {
                 panic!("{}", arguments_required(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", (methodName).as_deref().unwrap_or(""), "() requires a non-empty array of symbols")));
             }
@@ -1012,8 +1052,10 @@ impl Aster {
             if (url).is_none() {
                 panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
             }
+            let requestId: i64 = self.request_id((url).as_deref().unwrap_or(""));
             let mut subscriptionArgs: Vec<Value> = Vec::new();
-            let mut messageHashes: Vec<Value> = Vec::new();
+            let mut messageHashes: List = List::default();
+            let mut subMessageHashes: Vec<Value> = Vec::new();
             let limit: Option<f64> = self.safe_number_k_f64(&(paramsOmitted), "limit");
             let mut depthSuffix: String = ("@depth20").to_string();
             if (if let Some(__a) = limit { (__a as f64) == ((5i64) as f64) } else { false }) {
@@ -1029,11 +1071,13 @@ impl Aster {
                 while { if !__first_5 { i += __step_4; } __first_5 = false; i < __end_3 } {
                     let mut market: Market = { let __ba0 = self.safe_string_opt(&(symbolsNormalized), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
                     subscriptionArgs.push(Value::from(format!("{}{}", self.safe_string_lower_k_opt(&(market), "id", &[Value::from("")]).unwrap_or_default(), depthSuffix)));
-                    messageHashes.push(Value::from(format!("{}{}", "unsubscribe:orderbook:", (market).symbol)));
+                    Arc::make_mut(&mut messageHashes).push(Value::from(format!("{}{}", "unsubscribe:orderbook:", (market).symbol)));
+                    subMessageHashes.push(Value::from(format!("{}{}", "orderbook:", (market).symbol)));
                 }
             }
-            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("UNSUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m };
-            return self.watch_multiple((url).as_deref(), (messageHashes).as_slice(), self.extend_t(Value::Map(request), &[&(self.omit_t(paramsOmitted, &["limit"], &[]))]), (messageHashes).as_slice(), Value::Null).await;
+            let mut subscription: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(6); __m.insert("id".to_string(), Value::from(self.number_to_string(&(requestId)))); __m.insert("unsubscribe".to_string(), Value::from(true)); __m.insert("symbols".to_string(), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null })); __m.insert("topic".to_string(), Value::from("orderbook")); __m.insert("messageHashes".to_string(), Value::from(&(messageHashes))); __m.insert("subMessageHashes".to_string(), Value::Array(subMessageHashes)); __m };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("UNSUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m.insert("id".to_string(), Value::from(requestId)); __m };
+            return self.watch_multiple((url).as_deref(), &(messageHashes), self.extend_t(Value::Map(request), &[&(self.omit_t(paramsOmitted, &["limit"], &[]))]), &(messageHashes), subscription).await;
         }).await?))
     }
 
@@ -1150,8 +1194,8 @@ impl Aster {
                     messageHashes.push(Value::from(format!("{}{}{}{}", "ohlcv:", (market).symbol, ":", unfiedTimeframe)));
                 }
             }
-            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("SUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m };
-            let mut __destr_6 = (Arc::unwrap_or_clone(<List as EndpointBody>::from_body(self.watch_multiple((url).as_deref(), (messageHashes).as_slice(), self.extend_t(Value::Map(request), &[&(self.omit_t(paramsCallerMethodName, &["callerMethodName"], &[]))]), (messageHashes).as_slice(), Value::Null).await).unwrap_or_default())).into_iter();
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("SUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m.insert("id".to_string(), Value::from(self.request_id((url).as_deref().unwrap_or("")))); __m };
+            let mut __destr_6 = (Arc::unwrap_or_clone(<List as EndpointBody>::from_body(self.watch_multiple((url).as_deref(), (messageHashes).as_slice(), self.extend_t(Value::Map(request), &[&(self.omit_t(paramsCallerMethodName, &["callerMethodName", "id"], &[]))]), (messageHashes).as_slice(), Value::Null).await).unwrap_or_default())).into_iter();
             let mut symbol: Value = __destr_6.next().unwrap_or(Value::Null);
             let mut timeframe: Value = __destr_6.next().unwrap_or(Value::Null);
             let mut stored: Value = __destr_6.next().unwrap_or(Value::Null);
@@ -1186,8 +1230,11 @@ impl Aster {
             if (url).is_none() {
                 panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
             }
+            let requestId: i64 = self.request_id((url).as_deref().unwrap_or(""));
             let mut subscriptionArgs: Vec<Value> = Vec::new();
-            let mut messageHashes: Vec<Value> = Vec::new();
+            let mut messageHashes: List = List::default();
+            let mut subMessageHashes: Vec<Value> = Vec::new();
+            let mut symbolsAndTimeframesResolved: Vec<Value> = Vec::new();
             {
                 let mut i: i64 = 0i64;
                 let __end_3: i64 = symbolsLength;
@@ -1204,11 +1251,14 @@ impl Aster {
                     let mut unfiedTimeframe: String = self.safe_string_opt(&(data), &(1i64), &[]).unwrap_or_default();
                     let mut timeframeId: String = { self.safe_string_opt(&(self.timeframes), &(unfiedTimeframe), &[&(unfiedTimeframe)]).unwrap_or_default() };
                     subscriptionArgs.push(Value::from(format!("{}{}{}", self.safe_string_lower_k_opt(&(market), "id", &[Value::from("")]).unwrap_or_default(), "@kline_", timeframeId)));
-                    messageHashes.push(Value::from(format!("{}{}{}{}", "unsubscribe:ohlcv:", (market).symbol, ":", unfiedTimeframe)));
+                    Arc::make_mut(&mut messageHashes).push(Value::from(format!("{}{}{}{}", "unsubscribe:ohlcv:", (market).symbol, ":", unfiedTimeframe)));
+                    subMessageHashes.push(Value::from(format!("{}{}{}{}", "ohlcv:", (market).symbol, ":", unfiedTimeframe)));
+                    symbolsAndTimeframesResolved.push(Value::Arr(Arc::new(vec![Value::from(symbolString), Value::from(unfiedTimeframe)])));
                 }
             }
-            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("UNSUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m };
-            return self.watch_multiple((url).as_deref(), (messageHashes).as_slice(), self.extend_t(Value::Map(request), &[&(self.omit_t(paramsCallerMethodName, &["callerMethodName"], &[]))]), (messageHashes).as_slice(), Value::Null).await;
+            let mut subscription: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(7); __m.insert("id".to_string(), Value::from(self.number_to_string(&(requestId)))); __m.insert("unsubscribe".to_string(), Value::from(true)); __m.insert("symbols".to_string(), (if let Some(__a) = marketSymbols { Value::Arr(__a) } else { Value::Null })); __m.insert("symbolsAndTimeframes".to_string(), Value::Array(symbolsAndTimeframesResolved)); __m.insert("topic".to_string(), Value::from("ohlcv")); __m.insert("messageHashes".to_string(), Value::from(&(messageHashes))); __m.insert("subMessageHashes".to_string(), Value::Array(subMessageHashes)); __m };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("UNSUBSCRIBE")); __m.insert("params".to_string(), Value::Array(subscriptionArgs)); __m.insert("id".to_string(), Value::from(requestId)); __m };
+            return self.watch_multiple((url).as_deref(), &(messageHashes), self.extend_t(Value::Map(request), &[&(self.omit_t(paramsCallerMethodName, &["callerMethodName", "id"], &[]))]), &(messageHashes), subscription).await;
         }).await?))
     }
 
@@ -2075,7 +2125,73 @@ impl Aster {
         if (((event).is_some()) && ((methods).contains_key((event).as_deref().unwrap_or("")))) {
             let method: &Value = (methods).get((event).as_deref().unwrap_or("")).unwrap_or(&NULL);
             { let __da0 = (client).as_value(); let __da1 = Value::Dict(messageInner); self.dispatch_ws_handler(method, &[&__da0, &__da1]); };
+        } else if (((event).is_none()) && ((self.safe_string_k_opt(message, "id", &[])).is_some())) {
+            self.handle_subscription_status((client).clone(), message);
         }
+    }
+
+    pub fn handle_subscription_status(&mut self, mut client: ClientHandle, message: &Dict) {
+        //
+        // every SUBSCRIBE and UNSUBSCRIBE request is answered with its id
+        //
+        //     {
+        //         "result": null,
+        //         "id": 2
+        //     }
+        //
+        let mut messageId: Option<String> = self.safe_string_k_opt(message, "id", &[]);
+        let mut subscriptionHashes: List = Arc::new((client).subscription_keys());
+        {
+            let mut i: i64 = 0i64;
+            let __end_1: i64 = ((subscriptionHashes).len() as i64);
+            let __step_2: i64 = 1i64;
+            let mut __first_3 = true;
+            while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                // the subscriptions of the watch* methods are stored as `true`, safeDict skips them
+                let mut subscription: Option<Dict> = self.safe_dict_or_o(&((client).subscriptions), { let __i = i; if __i >= 0 { (subscriptionHashes).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::Null);
+                if (subscription).is_some() {
+                    let mut subscriptionId: Option<String> = self.safe_string_k_opt(&(subscription), "id", &[]);
+                    let isUnSubscription: bool = self.safe_bool_k_opt(&(subscription), "unsubscribe", &[]).unwrap_or(false);
+                    if ((isUnSubscription) && (((subscriptionId) == (messageId)))) {
+                        if (((message).contains_key("code")) || ((message).contains_key("error"))) {
+                            // A rejected unsubscribe leaves the original streams and their caches active.
+                            let mut messageHashes: List = self.safe_list_k_t(&(subscription), "messageHashes");
+                            {
+                                let mut j: i64 = 0i64;
+                                let __end_4: i64 = ((messageHashes).len() as i64);
+                                let __step_5: i64 = 1i64;
+                                let mut __first_6 = true;
+                                while { if !__first_6 { j += __step_5; } __first_6 = false; j < __end_4 } {
+                                    let mut messageHash: String = { let __v: &Value = { let __i = j; if __i >= 0 { (messageHashes).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }; if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+                                    client.remove_subscription(Some((messageHash).as_str()));
+                                    { (client).reject(exchange_error(format!("{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", { let __v = &(self.json(message)); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } })), Some((messageHash).as_str())); };
+                                }
+                            }
+                        } else if (((message).contains_key("result")) && (matches!((message).get("result").unwrap_or(&NULL), Value::Null))) {
+                            self.handle_un_subscription(&(client), (subscription).as_ref().unwrap_or_else(|| empty_dict()));
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn handle_un_subscription(&mut self, client: &ClientHandle, subscription: &Dict) {
+        let mut messageHashes: List = self.safe_list_k_t(subscription, "messageHashes");
+        let mut subMessageHashes: List = self.safe_list_k_t(subscription, "subMessageHashes");
+        {
+            let mut i: i64 = 0i64;
+            let __end_1: i64 = ((messageHashes).len() as i64);
+            let __step_2: i64 = 1i64;
+            let mut __first_3 = true;
+            while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                let mut unsubHash: String = { let __v: &Value = { let __i = i; if __i >= 0 { (messageHashes).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }; if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+                let mut subHash: Option<String> = self.safe_string_opt(&(subMessageHashes), &(i), &[]);
+                { let __ba0 = (client).as_value(); self.clean_unsubscription(&__ba0, Value::from(subHash), Value::from(unsubHash), &[]) };
+            }
+        }
+        self.clean_cache(Value::from(subscription));
     }
 
 }

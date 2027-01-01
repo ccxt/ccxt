@@ -1637,13 +1637,26 @@ impl Gate {
             let fetchPositionsSnapshot: Option<bool> = (self.handle_option(Value::from("watchPositions"), Value::from("fetchPositionsSnapshot"), &[Value::from(true)])).as_bool();
             let awaitPositionsSnapshot: Option<bool> = (self.handle_option(Value::from("watchPositions"), Value::from("awaitPositionsSnapshot"), &[Value::from(true)])).as_bool();
             if ((((((fetchPositionsSnapshot) == Some(true))) && (((awaitPositionsSnapshot) == Some(true))))) && (!(self.positionsByType.has(&(type_var))))) {
-                return Value::from((client).future(format!("{}{}", (type_var).as_deref().unwrap_or(""), ":fetchPositionsSnapshot")));
+                let mut snapshot: Flight = (client).future(format!("{}{}", (type_var).as_deref().unwrap_or(""), ":fetchPositionsSnapshot"));
+                return Value::Arr(self.filter_by_symbols_since_limit(Value::from(snapshot), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null }), since, limit, &[Value::from(true)]));
             }
-            let mut positions: Value = self.subscribe_private((url).as_deref(), (messageHash).as_str(), Some(&(payload)), (channel).as_str(), (query).as_ref().unwrap_or_else(|| empty_dict()), Some(true)).await;
-            if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
-                return positions;
-            }
+            let mut newPositions: Value = self.subscribe_private((url).as_deref(), (messageHash).as_str(), Some(&(payload)), (channel).as_str(), (query).as_ref().unwrap_or_else(|| empty_dict()), Some(true)).await;
+            // One socket read can carry several pushes, but only the first resolves the future.
             let mut cache: Option<Cache> = (if self.positionsByType.has(&(type_var)) { self.positionsByType.lookup(&(type_var)) } else { None });
+            if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
+                if (((cache).is_none()) || ({ let __v = &(self.is_empty(&(newPositions))); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) })) {
+                    // An empty push leaves the previous update count in the cache.
+                    return newPositions;
+                }
+                // The update count spans every symbol, so take the new rows before the symbol filter.
+                let newRowsCount: Option<i64> = (cache).get_limit(None::<&str>, { let __v = &(Value::Null); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } });
+                let mut newRows: List = self.filter_by_since_limit(&(cache), { let __v = &(Value::Null); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } }, newRowsCount, &[Value::from("timestamp"), Value::from(true)]);
+                if { let __v = &(self.is_empty(&(symbolsNormalized))); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
+                    return Value::Arr(self.filter_by_since_limit(newRows, since, limit, &[Value::from("timestamp"), Value::from(true)]));
+                }
+                let mut symbolRows: List = self.filter_by_array_list(newRows, Value::from("symbol"), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null }));
+                return Value::Arr(self.filter_by_since_limit(symbolRows, since, limit, &[Value::from("timestamp"), Value::from(true)]));
+            }
             return Value::Arr(self.filter_by_symbols_since_limit(&(cache), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null }), since, limit, &[Value::from(true)]));
         }).await?))
     }
@@ -1680,6 +1693,10 @@ impl Gate {
                     { (cache).append(position); };
                 }
             }
+        }
+        if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
+            // Count only subsequent pushes, even when the caller did not await the snapshot.
+            let _ = (cache).get_limit(None::<&str>, { let __v = &(Value::Null); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } });
         }
         // don't remove the future from the .futures cache
         if (client).has_future(Some(messageHash)) {
