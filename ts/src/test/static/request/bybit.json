@@ -1122,6 +1122,20 @@
         ],
         "fetchClosedOrders": [
             {
+                "description": "include canceled",
+                "method": "fetchClosedOrders",
+                "url": "https://api.bybit.com/v5/order/history?category=linear&limit=2&orderStatus=Filled,Canceled,Deactivated,Rejected",
+                "input": [
+                    null,
+                    null,
+                    2,
+                    {
+                        "includeCanceled": true
+                    }
+                ],
+                "output": null
+            },
+            {
                 "description": "Swap fetchClosedOrders",
                 "method": "fetchClosedOrders",
                 "url": "https://api-testnet.bybit.com/v5/order/history?category=linear&orderStatus=Filled",
