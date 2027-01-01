@@ -5,6 +5,7 @@ import { createInMemoryIRProgram, createIRProgram } from '../ir/program.js';
 import { GoPrinter } from '../ir/printers/go.js';
 import { JavaPrinter } from '../ir/printers/java.js';
 import { CSharpPrinter } from '../ir/printers/csharp.js';
+import { baseSignature } from '../ir/printers/csharp/baseSignatures.js';
 import { RustPrinter } from '../ir/printers/rust.js';
 import { RustBasePrinter } from '../ir/printers/rust/basePrinter.js';
 import { IR_FLOAT, IR_INT, irNullable, type IRStmt } from '../ir/types.js';
@@ -309,7 +310,7 @@ test('Rust keeps the type of an error held in a variable, whatever its class nam
     }
 });
 
-test('removeRepeatedElementsFromArray can be called from an exchange class in C#, Rust and Java', () => {
+test('removeRepeatedElementsFromArray can be called from an exchange class in C#, Rust, Java and Go', () => {
     const { sourceFile, checker } = createInMemoryIRProgram(`
         import Exchange from '../base/Exchange.js';
         import type { List } from '../base/types.js';
@@ -333,4 +334,20 @@ test('removeRepeatedElementsFromArray can be called from an exchange class in C#
     const java = new JavaPrinter().printModule(mod);
     assert.match(java, /removeRepeatedElementsFromArray\(.*, false\)/);
     assert.match(java, /removeRepeatedElementsFromArray\(rows, true\)/);
+    const go = new GoPrinter().printModule(mod);
+    assert.match(go, /RemoveRepeatedElementsFromArray\(.*, false\)/);
+    assert.match(go, /RemoveRepeatedElementsFromArray\(rows, true\)/);
+});
+
+test('C# base removeRepeatedElementsFromArray returns the List<T> its callers expect', () => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        type List = any[];
+        class BaseExchange {
+            removeRepeatedElementsFromArray (input: List, fallbackToTimestamp: boolean = true): List { return input; }
+        }`);
+    const method = lowerSourceFile(sourceFile, checker, { strict: true }).classes[0].methods[0];
+    const sig = baseSignature(method, 'BaseExchange', { base: {}, prediction: {}, snapshot: {}, venue: {}, sync: {}, venueParents: {} });
+    assert.equal(sig.typeParams, '<T>');
+    assert.equal(sig.returnCs, 'List<T>');
+    assert.deepEqual(sig.paramTypes, ['IList<T>', 'bool?']);
 });
