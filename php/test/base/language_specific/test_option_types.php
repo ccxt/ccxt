@@ -65,6 +65,5 @@ function test_numeric_options() {
             $isZero = $window === 0 || $window === 0.0;
             assert($exchange->tokenBucket['algorithm'] === ($isZero ? 'leakyBucket' : 'rollingWindow'));
         }
-        assert($exchange->timeframe_from_milliseconds(60000) === '1m');
     }
 }

@@ -1953,9 +1953,6 @@ class BaseExchange(object):
         offset = timestamp % ms
         return timestamp - offset + (ms if direction == ROUND_UP else 0)
 
-    def check_required_dependencies(self):
-        pass
-
     @staticmethod
     def remove0x_prefix(value):
         if value[:2] == '0x':
@@ -2047,13 +2044,6 @@ class BaseExchange(object):
             return string_number
         except Exception:
             return string_number
-
-    def check_order_arguments(self, market, type, side, amount, price, params):
-        if price is None:
-            if type == 'limit':
-                raise ArgumentsRequired(self.id + ' create_order() requires a price argument for a limit order')
-        if amount <= 0:
-            raise InvalidOrder(self.id + ' create_order() amount should be above 0')
 
     def handle_http_status_code(self, code, reason, url, method, body):
         codeAsString = str(code)

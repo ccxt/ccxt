@@ -2677,10 +2677,6 @@ class BaseExchange {
         return static::VERSION;
     }
 
-    public function check_required_dependencies() {
-        // no-op, mirrors ts/src/base/Exchange.ts checkRequiredDependencies()
-    }
-
     public static function hashMessage($message) {
         $trimmed = ltrim($message, '0x');
         $buffer = unpack('C*', hex2bin($trimmed));
@@ -2813,17 +2809,6 @@ class BaseExchange {
 
     public function sleep($milliseconds) {
         sleep($milliseconds / 1000);
-    }
-
-    public function check_order_arguments($market, $type, $side, $amount, $price, $params) {
-        if ($price === null) {
-            if ($type === 'limit') {
-                throw new ArgumentsRequired($this->id + ' create_order() requires a price argument for a limit order');
-            }
-        }
-        if ($amount <= 0) {
-            throw new ArgumentsRequired($this->id + ' create_order() amount should be above 0');
-        }
     }
 
     public function handle_http_status_code($http_status_code, $status_text, $url, $method, $body) {

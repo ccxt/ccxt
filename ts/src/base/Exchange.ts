@@ -46,7 +46,6 @@ import type { Market, Trade, FeeInterface, Ticker, OHLCV, OHLCVC, Order, OrderBo
 // ----------------------------------------------------------------------------
 // move this elsewhere.
 import { ArrayCache, ArrayCacheByTimestamp } from './ws/Cache.js';
-import { totp } from './functions/totp.js';
 import { decryptPrivateKey } from './functions/crypto-decrypt.js';
 import { abiEncode, TypedDataEncoder } from './functions/ethabi.js';
 import { dynamicImport } from './functions/dynamicImport.js';
@@ -153,7 +152,6 @@ const {
     DECIMAL_PLACES,
     NO_PADDING,
     TICK_SIZE,
-    SIGNIFICANT_DIGITS,
     sleep,
     readFile, writeFile, existsFile, getTempDir, filePathToFileUrlForWindows,
 } = functions;
@@ -1596,10 +1594,6 @@ export class BaseExchange {
         });
     }
 
-    checkRequiredDependencies (): void {
-
-    }
-
     parseNumber (value: unknown, d: Num = undefined): number {
         if (value === undefined) {
             return d as number;
@@ -1621,17 +1615,6 @@ export class BaseExchange {
             } catch (e) {
                 return d as number;
             }
-        }
-    }
-
-    checkOrderArguments (market: Market, type: OrderType, side: OrderSide, amount: number, price: Num, params: Dict): void {
-        if (price === undefined) {
-            if (type === 'limit') {
-                throw new ArgumentsRequired (this.id + ' createOrder() requires a price argument for a limit order');
-            }
-        }
-        if (amount <= 0) {
-            throw new ArgumentsRequired (this.id + ' createOrder() amount should be above 0');
         }
     }
 
@@ -4577,12 +4560,6 @@ export class BaseExchange {
         return this;
     }
 
-    getDescribeForExtendedWsExchange (currentRestInstance: any, parentRestInstance: any, wsBaseDescribe: Dict): Dict {
-        const extendedRestDescribe = this.deepExtend (parentRestInstance.describe (), currentRestInstance.describe ());
-        const superWithRestDescribe = this.deepExtend (extendedRestDescribe, wsBaseDescribe);
-        return superWithRestDescribe;
-    }
-
     safeBalance (balance: Dict): Balances {
         const balances: Dict = this.omit (balance, [ 'info', 'timestamp', 'datetime', 'free', 'used', 'total' ]);
         const codes = Object.keys (balances);
@@ -5562,17 +5539,6 @@ export class BaseExchange {
         return result;
     }
 
-    marketsForSymbols (symbols: Strings = undefined): Market[] | undefined {
-        if (symbols === undefined) {
-            return undefined;
-        }
-        const result: Market[] = [];
-        for (let i = 0; i < symbols.length; i++) {
-            result.push (this.market (symbols[i]));
-        }
-        return result;
-    }
-
     // allowEmpty: false always returns string[] (throws on empty/undefined at runtime)
     marketSymbols (symbols: Strings, type: Str | undefined, allowEmpty: false, sameTypeOnly?: boolean, sameSubTypeOnly?: boolean): string[];
     marketSymbols (symbols: string[], type?: Str, allowEmpty?: boolean, sameTypeOnly?: boolean, sameSubTypeOnly?: boolean): string[];
@@ -6476,13 +6442,6 @@ export class BaseExchange {
         return [ value, paramsOmitted ];
     }
 
-    resolvePath (path: string, params: Dict): List {
-        return [
-            this.implodeParams (path, params),
-            this.omit (params, this.extractParams (path)),
-        ];
-    }
-
     getListFromObjectValues (objects: Dict | NullableList, key: string): string[] {
         const newArray: Dict[] = this.toArray (objects);
         const results: string[] = [];
@@ -6498,29 +6457,6 @@ export class BaseExchange {
         const results: string[] = [];
         for (let i = 0; i < newArray.length; i++) {
             results.push (this.safeString (newArray[i], index, ''));
-        }
-        return results;
-    }
-
-    getSymbolsForMarketType (marketType: Str = undefined, subType: Str = undefined, symbolWithActiveStatus: boolean = true, symbolWithUnknownStatus: boolean = true): string[] {
-        let filteredMarkets: Dict[] = this.toArray (this.markets);
-        if (marketType !== undefined) {
-            filteredMarkets = this.filterBy (filteredMarkets, 'type', marketType);
-        }
-        if (subType !== undefined) {
-            this.checkRequiredArgument ('getSymbolsForMarketType', subType, 'subType', [ 'linear', 'inverse', 'quanto' ]);
-            filteredMarkets = this.filterBy (filteredMarkets, 'subType', subType);
-        }
-        const results: string[] = [];
-        for (let i = 0; i < filteredMarkets.length; i++) {
-            const market = this.safeDict (filteredMarkets, i, {});
-            const active = this.safeBool (market, 'active');
-            if ((symbolWithActiveStatus && (active === true)) || (symbolWithUnknownStatus && (active === undefined))) {
-                const symbol = this.safeString (market, 'symbol');
-                if (symbol !== undefined) {
-                    results.push (symbol);
-                }
-            }
         }
         return results;
     }
@@ -6917,14 +6853,6 @@ export class BaseExchange {
             }
         }
         return true;
-    }
-
-    oath (): string {
-        if (this.twofa !== undefined) {
-            return totp (this.twofa);
-        } else {
-            throw new ExchangeError (this.id + ' exchange.twofa has not been set for 2FA Two-Factor Authentication');
-        }
     }
 
     async fetchBalance (params: Dict = {}): Promise<Balances> {
@@ -7717,10 +7645,6 @@ export class BaseExchange {
         return this.precisionMode === TICK_SIZE;
     }
 
-    isSignificantPrecision (): boolean {
-        return this.precisionMode === SIGNIFICANT_DIGITS;
-    }
-
     safeNumber (obj: unknown, key: NullableIndexType, defaultNumber: Num = undefined): Num {
         const value = this.safeString (obj, key);
         return this.parseNumber (value, defaultNumber);
@@ -8384,21 +8308,6 @@ export class BaseExchange {
         }
     }
 
-    checkRequiredMarginArgument (methodName: string, symbol: Str, marginMode: string): void {
-        /**
-         * @ignore
-         * @method
-         * @param {string} symbol unified symbol of the market
-         * @param {string} methodName name of the method that requires a symbol
-         * @param {string} marginMode is either 'isolated' or 'cross'
-         */
-        if ((marginMode === 'isolated') && (symbol === undefined)) {
-            throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires a symbol argument for isolated margin');
-        } else if ((marginMode === 'cross') && (symbol !== undefined)) {
-            throw new ArgumentsRequired (this.id + ' ' + methodName + '() cannot have a symbol argument for cross margin');
-        }
-    }
-
     parseDepositWithdrawFees (response: any, codes: Strings = undefined, currencyIdKey: Str = undefined): Dict {
         /**
          * @ignore
@@ -8525,14 +8434,6 @@ export class BaseExchange {
         }
         const market = this.market (firstMarket);
         return market;
-    }
-
-    parseWsOHLCVs (ohlcvs: object[], market: Market = undefined, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined): OHLCV[] {
-        const results: OHLCV[] = [];
-        for (let i = 0; i < ohlcvs.length; i++) {
-            results.push (this.parseWsOHLCV (ohlcvs[i], market));
-        }
-        return results;
     }
 
     async fetchTransactions (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
@@ -9483,34 +9384,6 @@ export class BaseExchange {
                 }
             }
         }
-    }
-
-    timeframeFromMilliseconds (ms: number): string {
-        const msInt = this.parseToInt (ms);
-        if (msInt <= 0) {
-            return '';
-        }
-        const second = 1000;
-        const minute = 60 * second;
-        const hour = 60 * minute;
-        const day = 24 * hour;
-        const week = 7 * day;
-        if (msInt % week === 0) {
-            return this.parseToInt (msInt / week).toString () + 'w';
-        }
-        if (msInt % day === 0) {
-            return this.parseToInt (msInt / day).toString () + 'd';
-        }
-        if (msInt % hour === 0) {
-            return this.parseToInt (msInt / hour).toString () + 'h';
-        }
-        if (msInt % minute === 0) {
-            return this.parseToInt (msInt / minute).toString () + 'm';
-        }
-        if (msInt % 1000 === 0) {
-            return this.parseToInt (msInt / 1000).toString () + 's';
-        }
-        return '';
     }
 
     async isUTAEnabled (params: Dict = {}): Promise<boolean> {

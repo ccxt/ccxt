@@ -864,11 +864,6 @@ public partial class BaseExchange
 
     // }
 
-    public void checkRequiredDependencies()
-    {
-        // stub to implement later
-    }
-
     private async Task closeClient(string key, WebSocketClient client)
     {
         await client.Close();

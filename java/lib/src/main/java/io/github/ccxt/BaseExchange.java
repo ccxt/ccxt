@@ -4157,11 +4157,6 @@ public class BaseExchange implements SharedExchangeSurface {
         return out;
     }
 
-    public void checkRequiredDependencies()
-    {
-        // stub to implement later
-    }
-
     public int randNumber(int size) {
         if (size <= 0) {
             return 0;

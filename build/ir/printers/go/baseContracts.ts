@@ -12,16 +12,16 @@ const payloads = new Set([
     'parsePredictionTrades', 'parseTickersDict', 'parseTickersList', 'parseTransactions', 'parseTransfers',
     'parseWsOHLCV', 'parseWsOrder', 'parseWsOrderTrade', 'parseWsTrades', 'parsedFeeAndFees', 'safeOpenInterest', 'safePredictionOrder',
     'safePredictionOrderBook', 'safePredictionPosition', 'safePredictionTicker', 'safePredictionTrade', 'safeSymbol',
-    'setMarkets', 'timeframeFromMilliseconds', 'waitForTransactionReceipt',
+    'setMarkets', 'waitForTransactionReceipt',
 ]);
 
 const exceptions = 'map[string]func(...any) error';
 const slots: Record<string, Record<number, string>> = {
-    setMarketsFromExchange: { 0: '*BaseExchange' }, getDescribeForExtendedWsExchange: { 0: 'Describer', 1: 'Describer', 2: 'any' },
+    setMarketsFromExchange: { 0: '*BaseExchange' },
     handleTriggerDirectionAndParams: { 1: 'string' }, findNearestCeiling: { 0: '[]int64', 1: 'int64' },
     filterBySymbolsSinceLimit: { 0: 'any', 1: 'any' }, getListFromArrayIndex: { 0: 'any', 1: 'any' },
     handleOption: { 0: 'any', 1: 'any' }, parseOrderBook: { 0: 'any', 1: 'any' }, parseOrderBookL3: { 0: 'any', 1: 'any' },
-    checkRequiredMarginArgument: { 2: 'any' }, fetchWebEndpoint: { 2: 'any' }, mergeBalanceAccount: { 2: 'any' },
+    fetchWebEndpoint: { 2: 'any' }, mergeBalanceAccount: { 2: 'any' },
     // A missing dict default must be nil, not a nil map boxed in an interface.
     safeDict: { 2: 'any' }, safeDict2: { 2: 'any', 3: 'any' }, safeDictN: { 1: 'any', 2: 'any' },
     calculateRateLimiterCost: { 3: 'any' }, fetch2: { 3: 'any' }, request: { 3: 'any' },
@@ -58,10 +58,10 @@ const projected = new Set([
     'costToPredictionPrecision', 'amountToPredictionPrecision', 'priceToPredictionPrecision',
 ]);
 const boxed = new Set([
-    'checkProxyUrlSettings', 'setMarketsFromExchange', 'parseWsOHLCVs', 'featuresMapper', 'resolvePath',
-    'convertOHLCVToTradingView', 'oath', 'getSymbolsForMarketType', 'safeNetwork', 'calculateFeeWithRate',
-    'isSignificantPrecision', 'parseFeeNumeric', 'checkWsProxySettings', 'calculateFee', 'timeframeFromMilliseconds',
-    'urlEncoderForProxyUrl', 'getDefaultOptions', 'marketsForSymbols', 'sortCursorPaginatedResult',
+    'checkProxyUrlSettings', 'setMarketsFromExchange', 'featuresMapper',
+    'convertOHLCVToTradingView', 'safeNetwork', 'calculateFeeWithRate',
+    'parseFeeNumeric', 'checkWsProxySettings', 'calculateFee',
+    'urlEncoderForProxyUrl', 'getDefaultOptions', 'sortCursorPaginatedResult',
     'parseOrderBookBidAskL3', 'filterByOutcomesSinceLimit', 'isPrediction',
 ]);
 

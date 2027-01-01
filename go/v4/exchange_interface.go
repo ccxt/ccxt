@@ -516,10 +516,6 @@ type IDerivedExchange interface {
 	FetchOpenInterestsAsync(optionalArgs ...any) <-chan AsyncResult[map[string]OpenInterest]
 }
 
-type Describer interface {
-	Describe() map[string]any
-}
-
 type IParseMarketLeverageTiers interface {
 	ParseMarketLeverageTiers(info any, optionalArgs ...any) []any
 }

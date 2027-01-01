@@ -569,7 +569,7 @@ const CSHARP_COLLECTION_RETURN_METHODS: Record<string, string> = {
         'createWithdrawalSettlementData', 'customParseOrderBook', 'defaultSignature', 'depositWithdrawFee', 'describe',
         'describeData', 'editContractOrderRequest', 'editOrdersRequest', 'editSpotOrderRequest', 'eipDefinitions',
         'eipDomainData', 'fetchDepositsRequest', 'fetchMyTradesRequest', 'fetchOHLCVRequest', 'fetchOrdersRequest',
-        'fetchWithdrawalsRequest', 'getDefaultOptions', 'getDescribeForExtendedWsExchange',
+        'fetchWithdrawalsRequest', 'getDefaultOptions',
         'getMarketFromClientAndMessage', 'getMarketFromOrder', 'getMarketFromSymbols', 'getPositionFromClobEntry',
         'getSubscriptionRequest', 'handlePaginationParams', 'handleRouteAndParams', 'hardcodedCurrencies',
         'indexPositionBreakList', 'invertFlatStringDictionary', 'opinionOrderRawAmounts', 'parseADLRank',

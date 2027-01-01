@@ -147,7 +147,7 @@ function dynamicArg(kind: BaseDefArgKind, ty: RustTy, i: number): string {
     case 'val': case 'borrow_val': case 'into_val': case 'scalar': case 'rows': case 'extend_head':
     case 'i64': case 'opt_i64': case 'bool': case 'f64': case 'opt_f64': case 'list': case 'dict':
         return dynArgExtract(ty, i, false);
-    case 'mut_book': case 'exchange': case 'exchange_base': case 'key_read': case 'side': case 'mut_side':
+    case 'mut_book': case 'exchange': case 'key_read': case 'side': case 'mut_side':
     case 'omit_source': case 'encode_op': case 'bytes': case 'err_msg': case 'ws_hash_list':
     case 'in_array_needle': case 'container_arg': case 'opt_dict':
         throw new Error(`Not a dynamic base argument: ${kind}`);
@@ -264,7 +264,7 @@ function dynamicArm(plan: MethodPlan, trait: string): string | undefined {
     if (unified) {
         args = unified.map((s, i) => s.fromDynArg(i));
     } else {
-        if (!fixedArgs || fixedArgs.some(k => k === 'key_read' || k === 'exchange' || k === 'exchange_base')) return;
+        if (!fixedArgs || fixedArgs.some(k => k === 'key_read' || k === 'exchange')) return;
         args = fixedArgs.map((kind, i) => dynamicArg(kind, paramTys[i], i));
         if (restKind) {
             const rest = `args[${fixedArgs.length}.min(args.len())..]`;
@@ -324,7 +324,7 @@ export class RustBasePrinter implements IRPrinter {
             ownMethodSigs.set(key, plan);
             // Base-only utility methods have no venue call contract yet.
             if (!BASE_CALL_SPECS[key] && plan.fixedArgs) {
-                const fixedArgs = plan.fixedArgs.filter(k => k !== 'exchange' && k !== 'exchange_base' && k !== 'borrow_val' && k !== 'mut_book');
+                const fixedArgs = plan.fixedArgs.filter(k => k !== 'exchange' && k !== 'borrow_val' && k !== 'mut_book');
                 if (fixedArgs.length === plan.fixedArgs.length) calls.set(key, { fixedArgs, retTy: plan.retTy, restKind: plan.restKind, isAsync: plan.isAsync });
             }
         }
